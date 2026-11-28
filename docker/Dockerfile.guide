@@ -19,6 +19,9 @@ COPY docs/noesis-services-beginner-guide.html /usr/share/nginx/html/index.html
 # Reports are also served at the short path /reports/ (index built by
 # scripts/build-reports-index.py). The apex proxy forwards /reports/ here unchanged.
 COPY docs/reports/ /usr/share/nginx/html/reports/
+# Live Grid view at /grids/: the viewer page ships here; its data (grids/data/*.json) is NOT in the
+# image — the builder pushes it to a host directory mounted read-only over /grids/data (compose).
+COPY docs/grids/ /usr/share/nginx/html/grids/
 
 EXPOSE 80
 

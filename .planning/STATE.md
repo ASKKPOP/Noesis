@@ -321,6 +321,18 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   - **Open follow-ups (tracked):** authenticated Brain-key rotation path (D-SEC-05); fixing the exact Police fine amount/duration at conviction time so `fine` regains monetary teeth (D-SEC-07). Both are latent-until-write-back-milestone (brain_tokens + civic_did_registry currently EMPTY in prod).
   - **DEPLOYED to prod 2026-07-10** (commit `a9dfa1f5`, `./deploy.sh grid` with `NOESIS_DEPLOY_KEY=~/.ssh/sierrabiolab-aws.pem` — the deploy.sh default key path is wrong). Prod fast-forwarded `a4d8bf9→a9dfa1f` (also carried the already-merged D-SEC-04 governance fix `fe9942c8` + PR #11 registry census). +0 migrations (code-only rebuild). Verified: `noesis-grid` container healthy, internal `/health` 200, public `https://api.noesiis.com/health` → 200 `{"status":"ok"}`, `https://noesiis.com` 200. The whole `x-operator-tier` header-trust class + the 3 QA-round auth findings are now closed in production.
 
+## Grid Station View = the crew-built Grid — BUILT 2026-11-28 (D-V3-46, supersedes D-V3-44's ring layout)
+
+- Operator 2026-11-28: "replace noesiis map", then "keep going until the first version is done, don't wait for me".
+- The Grid Builder Crew (separate repo `ASKKPOP/noesis-grid-builder`, runs on the operator's Mac; online after v1)
+  publishes each landed main to `noesiis.com/grids/data/<grid>.json`. Genesis v1: 12 home chambers (Wing A),
+  28 civic fit-outs (B offices, C market halls, E workshops, F plant rooms), 6 exteriors; 779 checks, 0 failed.
+- `/map` and `/worldmap/orbital` now embed the crew's viewer (`GridStationModel.tsx`, `grid-model.ts`); the ring
+  view moved to `/worldmap/ring` because it is the only view of the live parcel registry.
+- **Open for the operator:** key the Grid's ParcelRegistry by the crew's parcels (money and ownership — class A);
+  port the crew model to Bevy (D-V3-45); remove the ring view once both are done.
+- Verification: P-GRIDMAP-01..04 (TLA+ `GridMap`, Lean `GridMap`, fast-check in the dashboard).
+
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 
 Operator, in three steps the same day: (1) "implement all step functions" of the Grid extension loop (enter → goal →
