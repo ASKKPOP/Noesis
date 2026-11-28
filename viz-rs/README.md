@@ -14,7 +14,7 @@ which also draws every room) and the three.js ring scenes (`orbital-station-scen
 | `src/crew.rs` | The crew-built Grid's outside: same app, its own camera on render layer 2, world at y = 60000; a click on a parcel reports its crew id (`onCrewPick`). |
 | `src/web.rs` | wasm-bindgen exports used by `dashboard/src/components/worldmap/orbital-bevy.ts` (`set_crew_model`, `crew_close`, `crew_stats` for the crew view). |
 | `fixtures/layout-parity.json` | Recorded from the TypeScript; `tests/parity.rs` replays it. |
-| `fixtures/crew-parity.json` | The crew layout recorded from `crew-layout.ts` on Genesis and 150 generated models; `tests/crew_parity.rs` replays it within 1e-6. |
+| `fixtures/crew-parity.json` | The crew layout recorded from `crew-layout.ts` on Genesis and 150 generated models; `tests/parity.rs (mod crew)` replays it within 1e-6. |
 | `fixtures/genesis.json` | A copy of the published `/grids/data/genesis.json` (the crew's Genesis v1). |
 | `tests/scene_smoke.rs` | Runs the real scene systems headless (no window, no GPU). |
 

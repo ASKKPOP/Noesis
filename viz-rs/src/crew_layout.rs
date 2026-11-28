@@ -1,6 +1,6 @@
 //! The outside of the Grid as the Grid Builder Crew built it (D-V3-46) — a port of
 //! `dashboard/src/components/worldmap/crew-layout.ts`. The layout is one definition: the
-//! TypeScript records `fixtures/crew-parity.json`, `tests/crew_parity.rs` replays it here
+//! TypeScript records `fixtures/crew-parity.json`, `tests/parity.rs (mod crew)` replays it here
 //! within 1e-6. Pure (no Bevy), so `cargo test --no-default-features` checks it.
 //!
 //! A wing point at u ∈ [-1, 1] is at angle θ + u·arc/2 around the spine and at x = xc + u·twist
