@@ -601,6 +601,107 @@ const BUILD = {
     const n = Math.max(8, Math.min(48, Math.round(2 * Math.PI * r / 0.7)));
     for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; sprite(LAB.hWhite, k, Math.sin(a) * r, 0, Math.cos(a) * r, 0.9); }
   },
+  // ---- civic fit-outs. Fronts face −z (where people stand); turn with rotY. Every part stays inside its box. ----
+  work_desk(k, it, [sx, sy, sz], ctx) { // a white desk with a screen inset in its top along the back edge, cyan edge
+    const t = Math.min(0.06, sy / 4); mesh(new T.BoxGeometry(sx, t, sz), tint(LAB.white, undefined), k, 0, sy / 2 - t / 2, 0);
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(0.06, sy - t, sz * 0.9), LAB.steel, k, e * (sx / 2 - 0.05), -t / 2, 0);
+    const scr = mesh(new T.PlaneGeometry(sx * 0.7, sz * 0.35), new T.MeshBasicMaterial({ map: LAB.hudTex(ctx.seed++) }), k, 0, sy / 2 + 0.004, sz * 0.25); scr.rotation.x = -Math.PI / 2;
+    mesh(new T.BoxGeometry(sx, 0.015, 0.03), it.color ? LAB.emis(new T.Color(it.color), 1.6) : LAB.cyan, k, 0, sy / 2, -sz / 2 + 0.015);
+  },
+  meeting_table(k, it, [sx, sy, sz], ctx) { // a long white table on two steel pedestals, a shared screen at its centre
+    const t = Math.min(0.07, sy / 4); mesh(new T.BoxGeometry(sx, t, sz), tint(LAB.white, it.color), k, 0, sy / 2 - t / 2, 0);
+    for (const e of [-1, 1]) mesh(new T.CylinderGeometry(Math.min(sz, 0.5) * 0.3, Math.min(sz, 0.5) * 0.5, sy - t, 16), LAB.steel, k, e * sx * 0.3, -t / 2, 0);
+    const s2 = Math.min(sx * 0.3, sz * 0.6), scr = mesh(new T.PlaneGeometry(s2, s2), new T.MeshBasicMaterial({ map: LAB.hudTex(ctx.seed++) }), k, 0, sy / 2 + 0.004, 0); scr.rotation.x = -Math.PI / 2;
+  },
+  partition(k, it, [sx, sy, sz]) { // frosted glass in a steel frame, along its longer horizontal side
+    const along = sx >= sz, L = along ? sx : sz, d = along ? sz : sx, f = Math.min(0.06, L / 10);
+    const glass = new T.MeshStandardMaterial({ color: 0xdfe8ee, roughness: 0.6, metalness: 0.05, transparent: true, opacity: 0.55 });
+    mesh(along ? new T.BoxGeometry(L - 2 * f, sy - 2 * f, d * 0.4) : new T.BoxGeometry(d * 0.4, sy - 2 * f, L - 2 * f), glass, k);
+    for (const e of [-1, 1]) mesh(along ? new T.BoxGeometry(f, sy, d) : new T.BoxGeometry(d, sy, f), tint(LAB.steel, it.color), k, along ? e * (L - f) / 2 : 0, 0, along ? 0 : e * (L - f) / 2);
+    for (const e of [-1, 1]) mesh(along ? new T.BoxGeometry(L, f, d) : new T.BoxGeometry(d, f, L), tint(LAB.steel, it.color), k, 0, e * (sy - f) / 2, 0);
+  },
+  counter(k, it, [sx, sy, sz]) { // a white service counter with a dark top and a light strip along its front
+    mesh(new T.BoxGeometry(sx, sy * 0.94, sz), tint(LAB.white, it.color), k, 0, -sy * 0.03, 0);
+    mesh(new T.BoxGeometry(sx * 1.01, sy * 0.06, sz * 1.04), LAB.black, k, 0, sy * 0.47, 0);
+    mesh(new T.BoxGeometry(sx * 0.96, 0.03, 0.02), LAB.cool, k, 0, sy * 0.3, -sz / 2 - 0.011);
+  },
+  shelf(k, it, [sx, sy, sz]) { // steel shelving with goods (plain boxes) on four levels
+    const n = 4, posts = Math.max(2, Math.round(sx / 1.5) + 1);
+    for (let i = 0; i < posts; i++) mesh(new T.BoxGeometry(0.04, sy, sz), tint(LAB.steel, it.color), k, -sx / 2 + 0.02 + (sx - 0.04) * i / (posts - 1), 0, 0);
+    for (let j = 0; j < n; j++) {
+      const y = -sy / 2 + 0.05 + (sy - 0.1) * j / (n - 1) * 0.92;
+      mesh(new T.BoxGeometry(sx, 0.03, sz), LAB.steel, k, 0, y, 0);
+      if (j === n - 1) continue;
+      const gap = (sy - 0.1) / (n - 1) * 0.92;
+      for (let x = -sx / 2 + 0.25; x < sx / 2 - 0.2; x += 0.45) {
+        const v = hash(Math.round(x * 10), j, 5, 91), h = gap * (0.35 + 0.45 * v), c = [0xd7dadd, 0x9aa1a8, 0xeef0f2, 0x5c6470][Math.floor(v * 4)];
+        mesh(new T.BoxGeometry(0.32, h, sz * 0.7), LAB.mat(c, 0.6, 0.05), k, x, y + 0.015 + h / 2, 0);
+      }
+    }
+  },
+  kiosk(k, it, [sx, sy, sz], ctx) { // a black pedestal with a tilted screen facing −z
+    mesh(new T.BoxGeometry(sx * 0.5, sy * 0.7, sz * 0.5), LAB.black, k, 0, -sy * 0.15, 0);
+    const scr = mesh(new T.BoxGeometry(sx * 0.95, sy * 0.28, 0.04), LAB.black, k, 0, sy * 0.33, 0); scr.rotation.x = -0.35;
+    const face = mesh(new T.PlaneGeometry(sx * 0.88, sy * 0.24), new T.MeshBasicMaterial({ map: LAB.hudTex(ctx.seed++) }), scr, 0, 0, -0.021); face.rotation.y = Math.PI;
+    mesh(new T.BoxGeometry(sx * 0.5, 0.02, 0.02), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, -sy / 2 + 0.05, -sz * 0.25 - 0.011);
+  },
+  fabricator(k, it, [sx, sy, sz]) { // a machine: white base, glass build chamber lit cyan inside, steel gantry
+    mesh(new T.BoxGeometry(sx, sy * 0.35, sz), LAB.white, k, 0, -sy * 0.325, 0);
+    mesh(new T.BoxGeometry(sx * 0.96, sy * 0.6, sz * 0.96), LAB.glass, k, 0, sy * 0.15, 0);
+    mesh(new T.BoxGeometry(sx * 0.7, 0.04, sz * 0.7), it.color ? LAB.emis(new T.Color(it.color), 1.6) : LAB.cyan, k, 0, -sy * 0.14, 0);
+    mesh(new T.BoxGeometry(sx, sy * 0.05, sz), LAB.steel, k, 0, sy * 0.475, 0);
+    mesh(new T.BoxGeometry(0.08, 0.08, sz * 0.9), LAB.steel, k, 0, sy * 0.38, 0);
+    mesh(new T.BoxGeometry(0.2, 0.3, 0.2), LAB.black, k, 0, sy * 0.25, 0);
+    sprite(LAB.hCyan, k, 0, 0, 0, Math.min(sx, sz) * 0.8);
+  },
+  workbench(k, it, [sx, sy, sz]) { // a steel bench with a lower shelf and a tool rail on its back edge
+    const t = Math.min(0.06, sy / 6); mesh(new T.BoxGeometry(sx, t, sz), tint(LAB.steel, it.color), k, 0, sy / 2 - t / 2, 0);
+    for (const ex of [-1, 1]) for (const ez of [-1, 1]) mesh(new T.BoxGeometry(0.05, sy - t, 0.05), LAB.steel, k, ex * (sx / 2 - 0.05), -t / 2, ez * (sz / 2 - 0.05));
+    mesh(new T.BoxGeometry(sx * 0.95, 0.03, sz * 0.9), LAB.steel, k, 0, -sy / 2 + 0.15, 0);
+    mesh(new T.BoxGeometry(sx * 0.95, 0.03, 0.03), LAB.black, k, 0, sy / 2 - t - 0.02, sz / 2 - 0.03);
+  },
+  storage_rack(k, it, [sx, sy, sz]) { // tall steel racking with stacked crates
+    const levels = Math.max(2, Math.min(5, Math.round(sy / 0.9))), bays = Math.max(1, Math.round(sx / 2.4));
+    for (let i = 0; i <= bays; i++) for (const ez of [-1, 1]) mesh(new T.BoxGeometry(0.07, sy, 0.07), tint(LAB.steel, it.color), k, -sx / 2 + 0.035 + (sx - 0.07) * i / bays, 0, ez * (sz / 2 - 0.035));
+    for (let j = 0; j < levels; j++) {
+      const y = -sy / 2 + 0.1 + (sy - 0.2) * j / levels, gap = (sy - 0.2) / levels;
+      mesh(new T.BoxGeometry(sx, 0.05, sz), LAB.steel, k, 0, y, 0);
+      for (let b = 0; b < bays; b++) if (hash(b, j, 3, 61) > 0.2) { const w = sx / bays * 0.8; mesh(new T.BoxGeometry(w, gap * 0.7, sz * 0.8), LAB.mat(0x8a929a, 0.7, 0.1), k, -sx / 2 + sx / bays * (b + 0.5), y + 0.025 + gap * 0.35, 0); }
+    }
+  },
+  robot_arm(k, it, [sx, sy, sz]) { // an assembly arm: round base, two links and a gripper, reaching −z
+    const r = Math.min(sx, sz) / 2;
+    mesh(new T.CylinderGeometry(r * 0.8, r, sy * 0.12, 24), tint(LAB.white, it.color), k, 0, -sy * 0.44, 0);
+    const l1 = sy * 0.45; mesh(new T.BoxGeometry(r * 0.35, l1, r * 0.35), LAB.white, k, 0, -sy * 0.38 + l1 / 2, 0);
+    const joint = mesh(new T.SphereGeometry(r * 0.28, 16, 12), LAB.steel, k, 0, -sy * 0.38 + l1, 0);
+    const l2 = Math.min(sy * 0.45, r * 1.6), a2 = mesh(new T.BoxGeometry(r * 0.28, r * 0.28, l2), LAB.white, joint, 0, 0, -l2 / 2);
+    mesh(new T.BoxGeometry(r * 0.4, r * 0.2, r * 0.15), LAB.black, a2, 0, -r * 0.12, -l2 / 2);
+  },
+  server_rack(k, it, [sx, sy, sz]) { // a black rack, front (−z) full of status lights
+    mesh(new T.BoxGeometry(sx, sy, sz), LAB.black, k);
+    const rows = Math.max(4, Math.min(24, Math.round(sy / 0.09))), m = it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan;
+    for (let i = 0; i < rows; i++) { mesh(new T.BoxGeometry(sx * 0.86, sy / rows * 0.6, 0.01), LAB.rack, k, 0, -sy / 2 + sy * (i + 0.5) / rows, -sz / 2 - 0.006); if (hash(i, 1, 7, 13) > 0.3) mesh(new T.BoxGeometry(sx * 0.08, sy / rows * 0.25, 0.012), m, k, sx * 0.34, -sy / 2 + sy * (i + 0.5) / rows, -sz / 2 - 0.01); }
+  },
+  battery_bank(k, it, [sx, sy, sz]) { // a row of grey cells, each with an amber charge bar on its front (−z)
+    const n = Math.max(1, Math.round(sx / 0.8)), w = sx / n, m = it.color ? LAB.emis(new T.Color(it.color), 2.0) : LAB.amber;
+    for (let i = 0; i < n; i++) {
+      const x = -sx / 2 + w * (i + 0.5); mesh(new T.BoxGeometry(w * 0.92, sy, sz), LAB.mat(0x5c6470, 0.5, 0.4), k, x, 0, 0);
+      const lvl = 0.4 + 0.6 * hash(i, 2, 4, 17); mesh(new T.BoxGeometry(w * 0.12, sy * 0.7 * lvl, 0.012), m, k, x, -sy * 0.35 + sy * 0.35 * lvl, -sz / 2 - 0.007);
+    }
+  },
+  life_support_unit(k, it, [sx, sy, sz]) { // air and water plant: white housing, two tanks, fan grilles, a cyan level gauge
+    mesh(new T.BoxGeometry(sx * 0.6, sy, sz), LAB.white, k, -sx * 0.2, 0, 0);
+    const r = Math.min(sx * 0.2, sz * 0.45) * 0.95;
+    for (const e of [-1, 1]) mesh(new T.CylinderGeometry(r, r, sy * 0.9, 24), LAB.steel, k, sx * 0.3, -sy * 0.05, e * sz * 0.25);
+    for (const e of [-1, 1]) { const g = mesh(new T.CircleGeometry(Math.min(sy, sx * 0.25) * 0.3, 32), LAB.black, k, -sx * 0.2 + e * sx * 0.15, sy * 0.15, -sz / 2 - 0.006); g.rotation.y = Math.PI; }
+    mesh(new T.BoxGeometry(0.05, sy * 0.6, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, -sx * 0.45, 0, -sz / 2 - 0.007);
+  },
+  pipe_run(k, it, [sx, sy, sz]) { // a pipe along its longest side with a flange every 3 m
+    const xs = [sx, sy, sz], ax = xs.indexOf(Math.max(...xs)), L = xs[ax], r = Math.min(...xs) / 2;
+    const p = mesh(new T.CylinderGeometry(r, r, L, 16), tint(LAB.steel, it.color), k);
+    if (ax === 0) p.rotation.z = Math.PI / 2; else if (ax === 2) p.rotation.x = Math.PI / 2;
+    for (let d = -L / 2 + 1.5; d < L / 2; d += 3) { const f = mesh(new T.CylinderGeometry(r * 1.3, r * 1.3, Math.min(0.08, L / 20), 16), LAB.steel, k, ax === 0 ? d : 0, ax === 1 ? d : 0, ax === 2 ? d : 0); if (ax === 0) f.rotation.z = Math.PI / 2; else if (ax === 2) f.rotation.x = Math.PI / 2; }
+  },
   light(k, it, [sx, sy, sz], ctx) { // a light fitting; the first few also light the room
     mesh(new T.BoxGeometry(sx, sy, sz), it.color ? LAB.emis(new T.Color(it.color), 2.6) : LAB.cool, k);
     sprite(LAB.hWhite, k, 0, 0, 0, Math.max(0.6, Math.min(3, Math.max(sx, sz) * 1.5)));
@@ -678,6 +779,8 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
   mesh(new T.BoxGeometry(L, 0.1, Wd), LAB.ceil, g, 0, H - 0.1, 0);
   for (const e of [-1, 1]) mesh(new T.BoxGeometry(0.15, H, Wd), LAB.shell, g, e * (L / 2 + 0.075), H / 2, 0);
   mesh(new T.BoxGeometry(L, H, 0.15), LAB.shell, g, 0, H / 2, -Wd / 2 - 0.075);
+  // a hall (no round room inside) is closed on its fourth side too
+  if (doc && !items.some(it => it.kind === 'round_wall')) mesh(new T.BoxGeometry(L, H, 0.15), LAB.shell, g, 0, H / 2, Wd / 2 + 0.075);
   if (!doc) { // build-yourself (or not yet built): an empty shell with a door from the corridor
     mesh(new T.BoxGeometry(L, H, 0.15), LAB.shell, g, 0, H / 2, Wd / 2 + 0.075);
     const k = new T.Group(); k.position.set(0, 1.3, -Wd / 2 + 0.1); g.add(k); BUILD.door(k, { label: p.id }, [2.6, 2.6, 0.2], ctx);
