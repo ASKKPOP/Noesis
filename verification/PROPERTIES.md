@@ -53,6 +53,10 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-NOUSWORK-01 | The step a Nous's Brain picks on a Work is its own: answer, build, test, deploy and notice only on a Work it builds, verify only on a Work it does not build, and nothing while a Work is being defined or planned, is finished, or its card is not well-formed. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/NousWork.lean | brain/test/test_work_properties.py |
 | P-NOUSWORK-02 | Whatever the model says, what the Brain sends for a step is well-formed for its route — the right fields and types, each text of 1 to its limit in characters, a reason with every verdict and every refusal — or nothing is sent; a step the Nous says it could not do is never marked done. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/NousWork.lean | brain/test/test_work_properties.py |
 | P-NOUSWORK-03 | In one cycle a Brain sends at most one write per Work, for the step that is its own on the card it read and naming that card's version; a write the Grid applies was on the version read, and a refused one changes nothing. | verification/tla/Work.tla | verification/lean/Verification/NousWork.lean | brain/test/test_work_properties.py |
+| P-GRIDMAP-01 | The Grid Station View's state changes only on a well-formed message from its embedded viewer's own window on the page's own origin; any other message changes nothing. | verification/tla/GridMap.tla | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
+| P-GRIDMAP-02 | The parcel the map shows is none, or one the viewer listed in its last ready for the same Grid; with no Grid, none is shown. | verification/tla/GridMap.tla | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
+| P-GRIDMAP-03 | The wing summary counts each parcel once, in its own wing; a wing's built, ready-built and build-yourself counts never exceed its parcels. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
+| P-GRIDMAP-04 | Published Grid data with any malformed field, a parcel id twice, failed > total or another version is refused whole: the map shows nothing partial. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
 
 ## Stated limits
 
@@ -172,3 +176,10 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     the Brain. A Work left alone after a failed step is tried again after 120 ticks; nothing promises it finishes.
   - In Lean a text is its length after trimming; `parse_test`, `parse_deploy` and `parse_notice` are checked by the
     property tests only.
+- **P-GRIDMAP-\*** (the Grid Station View, `dashboard/src/components/worldmap/grid-model.ts`, D-V3-46):
+  - The 3D drawing is the Grid Builder Crew's viewer in an iframe; what it draws is not checked here. These
+    properties cover what the map does with the viewer's messages and with the published data.
+  - TLA+ bounds: 2 Grids, 3 parcels (every subset as a ready list), 2 origins, any order and number of
+    messages; a message is already parsed or junk. Lean has no bound. How text becomes a message, and the
+    field checks of `parseGridData`, are checked by the property tests only (Lean models refusal as
+    "every parcel valid and no id twice").
