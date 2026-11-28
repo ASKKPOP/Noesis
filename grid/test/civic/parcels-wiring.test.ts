@@ -76,4 +76,21 @@ describe('GET /api/v1/civic/parcels — registry-not-wired smoke check (R-H-01 /
         expect((res.json() as { parcels: unknown[] }).parcels.length).toBe(24);
         await app.close();
     });
+
+    it('D-V3-46: each Genesis parcel in the feed names its crew-built room (homes 0001-0012 Wing A, then Wing D)', async () => {
+        const registry = new ParcelRegistry('genesis');
+        registry.seedZone({ zoneId: 'residential', count: 24, priceWei: 400, ring: 3 });
+        const store = new ParcelStore(makeMockPool(), 'genesis');
+        const app = Fastify({ logger: false });
+        registerCivicParcelRoutes(app, {
+            audit: new AuditChain(),
+            parcels: { registry, store },
+        } as unknown as Parameters<typeof registerCivicParcelRoutes>[1]);
+        const res = await app.inject({ method: 'GET', url: '/api/v1/civic/parcels' });
+        const byId = new Map((res.json() as { parcels: { id: string; crew_parcel: string | null }[] }).parcels.map(p => [p.id, p.crew_parcel]));
+        expect(byId.get('genesis:residential:0001')).toBe('A-01-d1');
+        expect(byId.get('genesis:residential:0013')).toBe('D-01-d1');
+        expect(byId.get('genesis:residential:0024')).toBe('D-12-d1');
+        await app.close();
+    });
 });

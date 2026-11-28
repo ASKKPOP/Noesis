@@ -63,6 +63,24 @@ describe('GridStationModel', () => {
         expect(post).toHaveBeenLastCalledWith({ source: 'noesis-grid-map', type: 'overview' }, window.location.origin);
     });
 
+    it('shows the parcel registry\'s sale status per room when the Grid API is set', async () => {
+        vi.stubEnv('NEXT_PUBLIC_GRID_ORIGIN', 'https://api.example');
+        vi.resetModules();
+        const { default: Model } = await import('../GridStationModel');
+        const feed = { parcels: [
+            { id: 'genesis:residential:0001', crew_parcel: 'A-01-d1', status: 'available', price_wei: 400, zone_kind: 'home' },
+            { id: 'genesis:business:0001', crew_parcel: 'B-01-d1', status: 'owned', price_wei: 900, zone_kind: 'business' },
+        ] };
+        vi.stubGlobal('fetch', vi.fn(async (u: string) => ({ ok: true, status: 200, json: async () => (u.includes('/api/v1/civic/parcels') ? feed : data) })));
+        render(<Model />);
+        await screen.findByText(/779 checks/);
+        fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: COMMIT, parcels: ['A-01-d1', 'B-01-d1'] });
+        expect(await screen.findByRole('button', { name: /A-01-d1 · ready-built · for sale · 400/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /B-01-d1 · business · owned/ })).toBeTruthy();
+        expect(fetch).toHaveBeenCalledWith('https://api.example/api/v1/civic/parcels', { cache: 'no-store' });
+        vi.unstubAllEnvs();
+    });
+
     it('ignores messages from another origin or another window', async () => {
         mockFetch(data);
         render(<GridStationModel />);

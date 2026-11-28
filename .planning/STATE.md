@@ -329,8 +329,9 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   28 civic fit-outs (B offices, C market halls, E workshops, F plant rooms), 6 exteriors; 779 checks, 0 failed.
 - `/map` and `/worldmap/orbital` now embed the crew's viewer (`GridStationModel.tsx`, `grid-model.ts`); the ring
   view moved to `/worldmap/ring` because it is the only view of the live parcel registry.
-- **Open for the operator:** key the Grid's ParcelRegistry by the crew's parcels (money and ownership — class A);
-  port the crew model to Bevy (D-V3-45); remove the ring view once both are done.
+- Operator (same day): the registry follows the crew's parcels → `GENESIS_CREW_PARCELS` in founding-law.ts (fixed table,
+  ids/prices/audit unchanged; prod had 0 owned parcels). Feed field `crew_parcel`; map shows sale status. Bevy port of the crew
+  model: ASAP (in progress, separate PR). Remove the ring view once the Bevy port lands.
 - Verification: P-GRIDMAP-01..04 (TLA+ `GridMap`, Lean `GridMap`, fast-check in the dashboard).
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)

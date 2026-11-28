@@ -57,6 +57,11 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-GRIDMAP-02 | The parcel the map shows is none, or one the viewer listed in its last ready for the same Grid; with no Grid, none is shown. | verification/tla/GridMap.tla | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
 | P-GRIDMAP-03 | The wing summary counts each parcel once, in its own wing; a wing's built, ready-built and build-yourself counts never exceed its parcels. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
 | P-GRIDMAP-04 | Published Grid data with any malformed field, a parcel id twice, failed > total or another version is refused whole: the map shows nothing partial. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
+| P-GRIDMAP-05 | A room on the map shows "for sale" at a price only when the parcel registry lists that room's parcel available, on land that is not civic, at that positive price; a feed naming a room twice or malformed is refused whole. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
+| P-CREWPARCEL-01 | Each Genesis Core parcel is exactly one crew-built parcel and each crew-built parcel exactly one Genesis Core parcel: the table maps one-to-one both ways. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
+| P-CREWPARCEL-02 | A parcel is a room of its own zone in the crew model; homes 0001–0012 are the ready-built Wing A and 0013–0024 the build-yourself Wing D. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
+| P-CREWPARCEL-03 | The table covers exactly the founding seed plan (same count per zone) and every crew parcel once. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
+| P-CREWPARCEL-04 | Any other id (another Grid, unknown zone, land opened later, malformed) maps to no crew parcel, and never throws. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
 
 ## Stated limits
 
@@ -183,3 +188,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     messages; a message is already parsed or junk. Lean has no bound. How text becomes a message, and the
     field checks of `parseGridData`, are checked by the property tests only (Lean models refusal as
     "every parcel valid and no id twice").
+- **P-CREWPARCEL-\*** (`grid/src/civic/founding-law.ts` GENESIS_CREW_PARCELS, D-V3-46):
+  - Correctness-critical (which room a Nous buys): property tests run 10,000 cases × 10 seeds.
+  - Registry ids, prices, rings and the audit chain do not change; only the table says which room a parcel is.
+  - The crew model is the fixture `grid/test/fixtures/crew-genesis-parcels.json`, copied from the published
+    model at commit c63378a. If the crew adds or renames parcels, the fixture and the table change together.

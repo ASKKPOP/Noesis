@@ -45,7 +45,7 @@ import { appendZoningInteriorExtended } from '../../audit/append-zoning-interior
 import { appendZoningRoleGranted } from '../../audit/append-zoning-role-granted.js';
 import { appendZoningRoleRevoked } from '../../audit/append-zoning-role-revoked.js';
 import { appendZoningParcelReclaimed } from '../../audit/append-zoning-parcel-reclaimed.js';
-import { parcelDutyCredit } from '../../civic/founding-law.js';
+import { crewParcelOf, parcelDutyCredit } from '../../civic/founding-law.js';
 import { appendZoningCoworkSession } from '../../audit/append-zoning-cowork-session.js';
 import { appendSkillBlueprintExecuted } from '../../audit/append-skill-blueprint-executed.js';
 import { isHumanDid, type RoleEdge } from '../../civic/roles.js';
@@ -78,6 +78,8 @@ function currentTick(services: GridServices): number {
 function publicView(p: Parcel, occupantCount: number, zone?: { kind: string; label: string }): Record<string, unknown> {
     return {
         id: p.id,
+        // D-V3-46: the crew-built parcel (room) this parcel is, e.g. "A-01-d1"; null if none yet.
+        crew_parcel: crewParcelOf(p.id),
         zone: p.zoneId,
         // D-V3-40: zones are free per Grid — readers key on the kind, and show the Polis's label.
         zone_kind: zone?.kind ?? null,
