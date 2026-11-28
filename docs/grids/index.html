@@ -832,6 +832,9 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
     const x = -L / 2 + L * (i + 0.5) / nx, z = -Wd / 2 + Wd * (j + 0.5) / nz, Lt = new T.PointLight(0xf2f6fa, 0, 30, 2); Lt.position.set(x, H - 0.6, z); Lt.userData.i = 45; g.add(Lt); ctx.lights.push(Lt);
     mesh(new T.BoxGeometry(1.2, 0.04, 1.2), LAB.cool, g, x, H - 0.17, z);
   }
+  // a hall (no round room) is long and wide: one soft hemisphere light fills it while you are inside,
+  // instead of dozens of point lights (each one costs every pixel of the frame)
+  if (doc && !items.some(it => it.kind === 'round_wall')) { const hemi = new T.HemisphereLight(0xf4f8fb, 0x25292d, 0); hemi.position.set(0, H, 0); hemi.userData.i = 1.6; g.add(hemi); ctx.lights.push(hemi); }
   if (ctx.lights[0]) { const L0 = ctx.lights[0]; L0.castShadow = true; L0.shadow.mapSize.set(1024, 1024); L0.shadow.bias = -0.003; L0.shadow.camera.near = 0.1; L0.shadow.camera.far = 20; }
   g.traverse(o => { if (o.isMesh) { const tr = o.material.transparent; o.castShadow = !tr && o.geometry.type !== 'CircleGeometry' && o.geometry.type !== 'PlaneGeometry'; o.receiveShadow = !tr; } });
   // where to stand: just inside the door, looking at the compute column (else the room's middle)
