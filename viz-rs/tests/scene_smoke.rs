@@ -178,3 +178,49 @@ fn district_opens_draws_and_closes() {
     app.update();
     assert_eq!(dstats(), (true, n, 0));
 }
+
+fn cstats() -> (bool, usize, usize, usize, usize) {
+    noesis_viz::crew::CSTATS.with(|s| *s.borrow())
+}
+
+fn crew_genesis() -> String {
+    let f: Value = serde_json::from_str(include_str!("../fixtures/crew-parity.json")).unwrap();
+    f["genesis"]["model"].to_string()
+}
+
+#[test]
+fn crew_grid_opens_draws_picks_and_closes() {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let mut app = headless(seen);
+    for _ in 0..3 {
+        app.update();
+    }
+    // Bad input is ignored: the crew view stays closed.
+    scene::push(Cmd::CrewModel("not json".into()));
+    app.update();
+    assert!(!noesis_viz::crew::camera_active(app.world_mut()));
+
+    scene::push(Cmd::CrewModel(crew_genesis()));
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(cstats(), (true, 6, 52, 12, 2291), "open: 6 wings, a cell per parcel, 12 spokes, every block");
+    assert_eq!(active_cameras(&mut app), 1, "one camera draws");
+    assert!(noesis_viz::crew::camera_active(app.world_mut()), "and it is the crew view's");
+    // A click on the side of a parcel picks that parcel (the side faces the camera there).
+    for id in ["A-01-d1", "B-04-d1", "F-04-d1"] {
+        assert_eq!(noesis_viz::crew::pick_through(app.world_mut(), id).as_deref(), Some(id));
+    }
+
+    // A second model replaces the first (no duplicates), and closing puts the ring station back.
+    scene::push(Cmd::CrewModel(crew_genesis()));
+    app.update();
+    app.update();
+    assert_eq!(cstats().2, 52);
+    scene::push(Cmd::CrewClose);
+    app.update();
+    app.update();
+    assert_eq!(cstats(), (false, 0, 0, 0, 0));
+    assert_eq!(active_cameras(&mut app), 1);
+    assert!(!noesis_viz::crew::camera_active(app.world_mut()), "the station's camera draws again");
+}

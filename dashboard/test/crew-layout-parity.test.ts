@@ -1,0 +1,85 @@
+/**
+ * P-CREWLAYOUT-03: records the crew-model layout from the TypeScript (crew-layout.ts) into
+ * viz-rs/fixtures/crew-parity.json, which `cargo test` in viz-rs/ replays against the Rust port
+ * (src/crew_layout.rs) within 1e-6: the published Genesis (viz-rs/fixtures/genesis.json, a copy of
+ * /grids/data/genesis.json) and 150 generated models (fixed seed). The fixture is checked in; this
+ * test fails when the TypeScript and the fixture disagree. After a deliberate change, re-record with
+ * `UPDATE_VIZ_PARITY=1 npx vitest run test/crew-layout-parity.test.ts` and change crew_layout.rs in
+ * the same PR.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { layoutCrew, parseCrewModel, type CrewLayout } from '@/components/worldmap/crew-layout';
+import { crewModelArb } from './crew-model-arb';
+
+const FIXTURE = path.resolve(__dirname, '../../viz-rs/fixtures/crew-parity.json');
+const GENESIS = path.resolve(__dirname, '../../viz-rs/fixtures/genesis.json');
+const SEED = 20261128;
+const GENERATED = 150;
+
+/** Numbers rounded to 1e-7 so the fixture stays small; the Rust side compares within 1e-6. */
+function round(x: unknown): unknown {
+    if (typeof x === 'number') return Math.round(x * 1e7) / 1e7;
+    if (Array.isArray(x)) return x.map(round);
+    if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, round(v)]));
+    return x;
+}
+
+const flat = (x: unknown): number[] => (typeof x === 'number' ? [x] : Array.isArray(x) ? x.flatMap(flat) : []);
+const sum = (x: unknown): number => flat(x).reduce((a, b) => a + b, 0);
+
+/**
+ * What Rust compares, by order: every parcel cell and spoke whole; every `every`-th shell ring and
+ * block whole; and the sums of all shell points and of all block numbers (so a drift anywhere shows).
+ */
+function view(l: CrewLayout, every: number): unknown {
+    const blockNums = (b: CrewLayout['blocks'][number]) => [b.pos, b.basis, b.size, b.shade, b.lit];
+    return {
+        rs: l.rs, x0: l.x0, x1: l.x1, xm: l.xm, ext: l.ext, spine: l.spine, hub: l.hub,
+        wings: l.wings.map((w) => ({
+            id: w.id, color: w.color, rIn: w.rIn, rOut: w.rOut, n: w.n, decks: w.decks,
+            rings: w.shell.map((r, i) => [i, r]).filter(([i]) => (i as number) % every === 0), shellSum: sum(w.shell),
+        })),
+        spokes: l.spokes.map((s) => ({ id: s.id, p0: s.p0, p1: s.p1, width: s.width })),
+        parcels: l.parcels.map((c) => ({ id: c.id, wing: c.wing, color: c.color, built: c.built, u0: c.u0, u1: c.u1, rLo: c.rLo, rHi: c.rHi, center: c.center, corners: c.corners })),
+        blockCount: l.blocks.length,
+        blocks: l.blocks.map((b, i) => ({ i, wing: b.wing, pos: b.pos, basis: b.basis, size: b.size, shade: b.shade, lit: b.lit })).filter((b) => b.i % every === 0),
+        blockSum: sum(l.blocks.map(blockNums)),
+    };
+}
+
+function record(): unknown {
+    const genesis = parseCrewModel(JSON.parse(fs.readFileSync(GENESIS, 'utf8')));
+    if (!genesis) throw new Error('genesis.json does not parse');
+    const models = fc.sample(crewModelArb, { seed: SEED, numRuns: GENERATED }).map((model) => parseCrewModel({ model }));
+    const ok = models.filter((m): m is NonNullable<typeof m> => m !== null);
+    if (ok.length !== GENERATED) throw new Error(`${GENERATED - ok.length} generated models did not parse`);
+    // the models as they are (Rust lays them out again); only the answers are rounded
+    return {
+        seed: SEED,
+        genesis: { model: genesis, layout: round(view(layoutCrew(genesis), 10)) },
+        generated: ok.map((m) => ({ model: m, layout: round(view(layoutCrew(m), 35)) })),
+    };
+}
+
+describe('crew layout parity fixture (P-CREWLAYOUT-03)', () => {
+    it('matches the TypeScript layout', () => {
+        const now = JSON.stringify(record());
+        if (process.env.UPDATE_VIZ_PARITY === '1') fs.writeFileSync(FIXTURE, now + '\n');
+        const saved = JSON.stringify(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')));
+        expect(saved, 'viz-rs/fixtures/crew-parity.json is stale: re-record it (see the header) and change crew_layout.rs').toBe(now);
+    });
+
+    it('lays out the published Genesis: 6 wings, 12 spokes, every parcel in a cell, every block', () => {
+        const g = parseCrewModel(JSON.parse(fs.readFileSync(GENESIS, 'utf8')))!;
+        const l = layoutCrew(g);
+        expect(l.wings.map((w) => w.id)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+        expect(l.spokes).toHaveLength(12);
+        expect(l.parcels).toHaveLength(52);
+        expect(l.parcels[0].id).toBe('A-01-d1');
+        expect(l.blocks).toHaveLength(2291);
+        expect(l.parcels.filter((c) => c.built)).toHaveLength(40);
+    });
+});

@@ -1,31 +1,44 @@
 /**
  * GridStationStore — the Grid Station View's live data (D-V3-46), as a subscribe/getSnapshot store
- * for useSyncExternalStore: the crew's published Grid (fetched once, on first subscribe) and the map
- * state, which changes only through applyViewerEvent (P-GRIDMAP-01/02) as the embedded viewer posts.
+ * for useSyncExternalStore: the crew's published Grid (fetched once, on first subscribe), the map
+ * state, which changes only through applyViewerEvent (P-GRIDMAP-01/02) as the embedded viewer posts,
+ * and which renderer draws the outside (crew-view.ts, P-CREWVIEW-01/02): Bevy (D-V3-45) once it has
+ * mounted in the box the page hands over (setBevyHost), the viewer's three.js otherwise.
  * No React import; SSR-safe (nothing touches window until a client subscribes).
  */
 
 import {
     applyViewerEvent,
+    enterMessage,
     INITIAL_MAP_STATE,
     parseGridData,
     type GridData,
     type MapState,
 } from '@/components/worldmap/grid-model';
+import { parseCrewModel, type CrewModel } from '@/components/worldmap/crew-layout';
+import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
+import { mountCrewBevy, rendererChoice, type CrewHandle } from '@/components/worldmap/orbital-bevy';
 
 export type GridLoad = { kind: 'loading' } | { kind: 'ok'; data: GridData } | { kind: 'none'; why: string };
-export type GridStationSnapshot = { load: GridLoad; map: MapState };
+export type GridStationSnapshot = { load: GridLoad; map: MapState; outside: OutsideState };
+export type MountCrew = (host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal: (why: string) => void) => Promise<CrewHandle>;
 
 export class GridStationStore {
-    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE };
+    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, outside: INITIAL_OUTSIDE };
     private readonly listeners = new Set<() => void>();
     private started = false;
     private frame: Window | null = null;
+    private crew: CrewModel | null = null;
+    private host: HTMLElement | null = null;
+    private handle: CrewHandle | null = null;
+    private mounting: HTMLElement | null = null;
+    private shown: boolean | null = null;
 
     constructor(
         private readonly grid: string,
         private readonly base: string,
         private readonly fetchFn: typeof fetch = (...a) => fetch(...a),
+        private readonly mountFn: MountCrew = mountCrewBevy,
     ) {}
 
     subscribe = (listener: () => void): (() => void) => {
@@ -51,6 +64,17 @@ export class GridStationStore {
         this.frame = w;
     }
 
+    /** The box Bevy draws the outside into (a ref callback); null when it leaves the page. */
+    setBevyHost = (el: HTMLElement | null): void => {
+        if (el === this.host) return;
+        this.host = el;
+        if (el) { this.tryMount(); return; }
+        this.handle?.dispose();
+        this.handle = null;
+        this.shown = null;
+        this.step({ type: 'detached' });
+    };
+
     /** Ask the viewer to open a parcel (or the overview), same origin only. */
     post(msg: unknown): void {
         if (this.frame && typeof window !== 'undefined') this.frame.postMessage(msg, window.location.origin);
@@ -58,9 +82,18 @@ export class GridStationStore {
 
     private set(next: Partial<GridStationSnapshot>): void {
         const s = { ...this.snap, ...next };
-        if (s.load === this.snap.load && s.map === this.snap.map) return;
+        if (s.load === this.snap.load && s.map === this.snap.map && s.outside === this.snap.outside) return;
         this.snap = s;
+        // Bevy draws only while it shows (a room open in the viewer hides it)
+        const show = bevyShown(s.outside);
+        if (this.handle && show !== this.shown) { this.shown = show; this.handle.show(show); }
         for (const l of this.listeners) l();
+    }
+
+    private step(e: OutsideEvent): void {
+        const { s, open } = outsideStep(this.snap.outside, e);
+        this.set({ outside: s });
+        if (open !== null) this.post(enterMessage(open));
     }
 
     private onMessage = (e: MessageEvent): void => {
@@ -69,18 +102,54 @@ export class GridStationStore {
             { origin: e.origin, fromViewer: this.frame !== null && e.source === this.frame, data: e.data },
             window.location.origin,
         );
+        if (map === this.snap.map) return;
         this.set({ map });
+        this.step({ type: 'map', inside: map.inside, enterable: map.parcels });
     };
+
+    private tryMount(): void {
+        const host = this.host;
+        if (!host || !this.crew || this.handle || this.mounting === host || this.snap.outside.renderer === 'three') return;
+        if (typeof window !== 'undefined' && rendererChoice(window.location.search) === 'three') { this.fail(); return; }
+        this.mounting = host;
+        this.mountFn(host, JSON.stringify(this.crew), (id) => this.step({ type: 'pick', id }), () => {
+            this.handle = null; // it has stopped and left the page
+            this.fail();
+        }).then(
+            (h) => {
+                if (this.mounting === host) this.mounting = null;
+                if (this.host !== host || this.handle || this.snap.outside.renderer === 'three') { h.dispose(); return; } // gone, or replaced, meanwhile
+                this.handle = h;
+                this.shown = null;
+                this.step({ type: 'mounted' });
+            },
+            () => {
+                if (this.mounting === host) this.mounting = null;
+                this.fail();
+            },
+        );
+    }
+
+    /** Bevy cannot run on this page: the viewer draws the outside from now on. */
+    private fail(): void {
+        this.handle?.dispose();
+        this.handle = null;
+        this.step({ type: 'failed' });
+    }
 
     private async load(): Promise<void> {
         try {
             const r = await this.fetchFn(`${this.base}/data/${this.grid}.json`, { cache: 'no-store' });
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            const d = parseGridData(await r.json());
+            const raw: unknown = await r.json();
+            const d = parseGridData(raw);
+            this.crew = d ? parseCrewModel(raw) : null;
             this.set({ load: d ? { kind: 'ok', data: d } : { kind: 'none', why: 'The published Grid data is not in a format this map reads.' } });
         } catch {
             this.set({ load: { kind: 'none', why: `Grid ${this.grid} has not been published yet.` } });
         }
+        // the outside in Bevy needs the crew's geometry; without it the viewer draws it
+        if (this.crew) this.tryMount(); else this.fail();
     }
 }
 

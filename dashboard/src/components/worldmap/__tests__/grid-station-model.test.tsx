@@ -86,3 +86,67 @@ describe('GridStationModel', () => {
         expect(screen.queryByText('business')).toBeNull();
     });
 });
+
+describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
+    // a fake viz-rs module (jsdom has no WebGL2 and no /viz/ bundle); the real mount code runs
+    async function withBevy() {
+        const { __testing } = await import('../orbital-bevy');
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const genesis = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../viz-rs/fixtures/genesis.json'), 'utf8'));
+        const calls: string[] = [];
+        const cbs: { onReady(): void; onCrewPick(id: unknown): void; onFatal(why: string): void }[] = [];
+        const mod = {
+            default: async () => undefined,
+            start: (_s: string, c: object) => { calls.push('start'); cbs.push(c as (typeof cbs)[number]); },
+            set_crew_model: (j: string) => calls.push(`crew:${JSON.parse(j).parcels.length}`),
+            crew_close: () => calls.push('crew.close'),
+            set_paused: (p: boolean) => calls.push(`paused:${p}`),
+        };
+        __testing.use({ module: async () => mod as never, webgl2: true });
+        mockFetch(genesis);
+        return { genesis, calls, last: () => cbs[cbs.length - 1] };
+    }
+
+    it('draws the outside in Bevy once it has a frame, hides the viewer, and opens a clicked parcel in the viewer', async () => {
+        const { genesis, calls, last } = await withBevy();
+        render(<GridStationModel />);
+        await screen.findByText(/checks/);
+        await waitFor(() => expect(calls).toContain('start'));
+        expect(frame().style.visibility).toBe('visible'); // the viewer shows while Bevy starts
+        act(() => last().onReady());
+        await waitFor(() => expect(calls).toContain('crew:52'));
+        await waitFor(() => expect(screen.getByTestId('grid-bevy').dataset.renderer).toBe('bevy'));
+        expect(frame().style.visibility).toBe('hidden');
+        expect(screen.getByTestId('grid-renderer').textContent).toMatch(/by Bevy/);
+
+        const post = vi.spyOn(frame().contentWindow!, 'postMessage');
+        fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: genesis.commit, parcels: ['A-01-d1'] });
+        act(() => last().onCrewPick('A-02-d1')); // no room there: nothing opens
+        expect(post).not.toHaveBeenCalled();
+        await screen.findByText(/A-02-d1: no room built here yet/);
+        act(() => last().onCrewPick('A-01-d1'));
+        expect(post).toHaveBeenCalledWith({ source: 'noesis-grid-map', type: 'enter', parcel: 'A-01-d1' }, window.location.origin);
+        // the viewer opens the room: it shows, Bevy hides and stops drawing
+        fromViewer({ source: 'noesis-grid-viewer', type: 'state', grid: 'genesis', commit: genesis.commit, inside: 'A-01-d1' });
+        await waitFor(() => expect(frame().style.visibility).toBe('visible'));
+        expect(calls.at(-1)).toBe('paused:true');
+        fromViewer({ source: 'noesis-grid-viewer', type: 'state', grid: 'genesis', commit: genesis.commit, inside: null });
+        await waitFor(() => expect(frame().style.visibility).toBe('hidden'));
+        cleanup();
+        expect(calls.slice(-2)).toEqual(['crew.close', 'paused:true']);
+    });
+
+    it('keeps the three.js viewer when Bevy stops', async () => {
+        const { calls, last } = await withBevy();
+        render(<GridStationModel />);
+        await screen.findByText(/checks/);
+        await waitFor(() => expect(calls).toContain('start'));
+        act(() => last().onReady());
+        await waitFor(() => expect(frame().style.visibility).toBe('hidden'));
+        act(() => last().onFatal('panicked'));
+        await waitFor(() => expect(frame().style.visibility).toBe('visible'));
+        expect(screen.getByTestId('grid-bevy').dataset.renderer).toBe('three');
+        expect(screen.getByTestId('grid-renderer').textContent).toMatch(/three\.js/);
+    });
+});
