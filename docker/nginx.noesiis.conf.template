@@ -4,7 +4,7 @@
 #   Route 53 ── HTTPS:443 (ACM cert) ──▶ ALB ── HTTP ──▶ this nginx :80 ──▶ containers
 #
 # The ALB terminates TLS, so nginx speaks plain HTTP. Routing is by Host header:
-#   ${DOMAIN}        → dashboard (/, landing page) · guide (/docs, /reports) · wiki (/wiki) · steward (/console)
+#   ${DOMAIN}        → dashboard (/, landing page) · guide (/docs, /reports, /grids) · wiki (/wiki) · steward (/console)
 #   api.${DOMAIN}    → grid (Portal + Grid · REST + WS + Portal)
 #   portal.${DOMAIN} → dashboard, the PUBLIC Portal (/ → /portal)
 #   system.${DOMAIN} → dashboard, the Tier-3 Portal Manager OPERATOR console (/ → /system/portal-manager)
@@ -69,6 +69,9 @@ server {
     # Reports — every HTML report for the project, listed at /reports/ (guide container).
     location /reports/  { proxy_pass http://noesis_guide; }
     location = /reports { return 302 /reports/; }
+    # Live Grid view (viewer page + data pushed by the builder) — served by the guide container.
+    location /grids/  { proxy_pass http://noesis_guide; }
+    location = /grids { return 302 /grids/; }
     # Wiki (single source of truth — MkDocs static site) under /wiki/.
     location /wiki/   { proxy_pass http://noesis_wiki; }
     location = /wiki  { return 302 /wiki/; }

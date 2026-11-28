@@ -57,6 +57,10 @@ services:
       dockerfile: docker/Dockerfile.guide
     container_name: noesis-guide
     restart: unless-stopped
+    volumes:
+      # Live Grid data at ${DOMAIN}/grids/data/: written over SSH by the builder on the operator's
+      # Mac after every land (outside the repo checkout, so git never touches it).
+      - ${GRIDS_DATA_DIR:-/home/ec2-user/noesiis-grids}:/usr/share/nginx/html/grids/data:ro
 
   # ── Wiki (single source of truth — MkDocs static at /wiki) ──────────────────
   wiki:
