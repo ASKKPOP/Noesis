@@ -37,6 +37,12 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:#16203a;
 .lbl::before{content:"";position:absolute;left:-8px;top:14px;width:5px;height:5px;border-radius:50%;background:#dfe6f3}
 #fresh{display:none;margin:8px 0;padding:8px 12px;border:1px solid var(--a);border-radius:8px;background:#0d2630}
 #fresh.on{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* embed mode (?embed=1): only the view and its controls, for the Noesis Grid Station View */
+body.embed .wrap{max-width:none;padding:8px}
+body.embed .wrap>p.meta,body.embed h1,body.embed #summary,body.embed h2,body.embed .scroll{display:none}
+body.embed .layout{margin-top:0}
+body.embed canvas{height:calc(100vh - 24px)}
+@media (max-width:880px){body.embed canvas{height:62vh}}
 </style>
 </head>
 <body>
@@ -107,6 +113,27 @@ function render(d) {
     const cell = document.createElement('span'); cell.append(res); if (!r.ok && r.detail) cell.append(' · ' + r.detail);
     const tr = row([r.rule, el('code', r.path), cell]); tr.className = 'rr ' + (r.ok ? 'ok' : 'fail'); C.append(tr);
   }
+}
+// embed mode: tell the parent page (same origin only) what is shown; let it open a parcel or the overview
+const EMBED = new URLSearchParams(location.search).get('embed') === '1' && window.parent !== window;
+if (EMBED) document.body.classList.add('embed');
+function tell(msg) { if (EMBED) window.parent.postMessage(Object.assign({ source: 'noesis-grid-viewer' }, msg), location.origin); }
+function embedBridge(grid, commit) {
+  if (!EMBED || !window.__gridScene) return;
+  const sc = window.__gridScene, pick = $('pick');
+  const state = () => tell({ type: 'state', grid, commit, inside: sc.state().inside });
+  pick.addEventListener('change', () => setTimeout(state, 0));
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== window.parent) return;
+    const m = e.data;
+    if (!m || m.source !== 'noesis-grid-map') return;
+    if (m.type === 'enter' && typeof m.parcel === 'string') {
+      const i = sc.PICKS.findIndex((p) => p.id === m.parcel);
+      if (i < 0) return tell({ type: 'error', parcel: m.parcel, error: 'no such parcel to enter' });
+      pick.value = String(i); pick.dispatchEvent(new Event('change'));
+    } else if (m.type === 'overview') { pick.value = ''; pick.dispatchEvent(new Event('change')); }
+  });
+  tell({ type: 'ready', grid, commit, parcels: sc.PICKS.map((p) => p.id) });
 }
 function watch(grid, commit) {
   setInterval(async () => {
@@ -805,6 +832,9 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
     const x = -L / 2 + L * (i + 0.5) / nx, z = -Wd / 2 + Wd * (j + 0.5) / nz, Lt = new T.PointLight(0xf2f6fa, 0, 30, 2); Lt.position.set(x, H - 0.6, z); Lt.userData.i = 45; g.add(Lt); ctx.lights.push(Lt);
     mesh(new T.BoxGeometry(1.2, 0.04, 1.2), LAB.cool, g, x, H - 0.17, z);
   }
+  // a hall (no round room) is long and wide: one soft hemisphere light fills it while you are inside,
+  // instead of dozens of point lights (each one costs every pixel of the frame)
+  if (doc && !items.some(it => it.kind === 'round_wall')) { const hemi = new T.HemisphereLight(0xf4f8fb, 0x25292d, 0); hemi.position.set(0, H, 0); hemi.userData.i = 1.6; g.add(hemi); ctx.lights.push(hemi); }
   if (ctx.lights[0]) { const L0 = ctx.lights[0]; L0.castShadow = true; L0.shadow.mapSize.set(1024, 1024); L0.shadow.bias = -0.003; L0.shadow.camera.near = 0.1; L0.shadow.camera.far = 20; }
   g.traverse(o => { if (o.isMesh) { const tr = o.material.transparent; o.castShadow = !tr && o.geometry.type !== 'CircleGeometry' && o.geometry.type !== 'PlaneGeometry'; o.receiveShadow = !tr; } });
   // where to stand: just inside the door, looking at the compute column (else the room's middle)
@@ -950,7 +980,8 @@ setPreset('overview'); requestAnimationFrame(frame);
 window.__gridScene = { enter, BUILD, PICKS, ROOMS, station, WINGS, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value }) };
 
       })();
-    } catch (e) { $('hud').textContent = 'The 3D view could not start here (' + (e && e.message ? e.message : e) + '). The tables below are complete.'; }
+      embedBridge(grid, data.commit);
+    } catch (e) { $('hud').textContent = 'The 3D view could not start here (' + (e && e.message ? e.message : e) + '). The tables below are complete.'; tell({ type: 'error', error: 'no 3D view' }); }
   } else if (data) fail('Grid ' + grid + ': data in an unknown format.');
 }
 }
