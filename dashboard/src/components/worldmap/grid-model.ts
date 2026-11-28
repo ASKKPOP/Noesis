@@ -142,3 +142,35 @@ export function applyViewerEvent(s: MapState, e: MapEvent, ownOrigin: string): M
 export function enterMessage(parcel: string | null): { source: 'noesis-grid-map'; type: 'enter'; parcel: string } | { source: 'noesis-grid-map'; type: 'overview' } {
     return parcel === null ? { source: 'noesis-grid-map', type: 'overview' } : { source: 'noesis-grid-map', type: 'enter', parcel };
 }
+
+// ---- the Grid's parcel registry, per room (D-V3-46: each Genesis parcel is one crew-built room) ----
+
+/** What the registry says about one room: for sale at a price, owned, or civic land. */
+export type RoomSale = { kind: 'for_sale'; priceWei: number } | { kind: 'owned' } | { kind: 'civic' };
+
+/**
+ * P-GRIDMAP-05: the registry feed (`GET /api/v1/civic/parcels`) as room → sale status, or null when the
+ * feed is malformed (refused whole: never a half-right price list). A room is "for sale" only when the
+ * feed lists its parcel available, on land that is not civic, at a positive whole price.
+ */
+export function parseRoomSales(x: unknown): Map<string, RoomSale> | null {
+    if (!isObj(x) || !Array.isArray(x.parcels) || x.parcels.length > MAX_PARCELS) return null;
+    const out = new Map<string, RoomSale>();
+    for (const p of x.parcels) {
+        if (!isObj(p)) return null;
+        const c = p.crew_parcel;
+        if (c === null || c === undefined) continue; // land with no crew-built room yet
+        if (typeof c !== 'string' || !PARCEL_ID.test(c) || out.has(c)) return null;
+        if (p.status !== 'available' && p.status !== 'owned') return null;
+        if (!isNat(p.price_wei)) return null;
+        const civic = p.zone_kind === 'civic';
+        out.set(c, p.status === 'owned' ? { kind: 'owned' } : civic || p.price_wei === 0 ? { kind: 'civic' } : { kind: 'for_sale', priceWei: p.price_wei });
+    }
+    return out;
+}
+
+/** Short text for a room's sale status. */
+export function saleText(s: RoomSale | undefined): string {
+    if (!s) return '';
+    return s.kind === 'for_sale' ? `for sale · ${s.priceWei}` : s.kind === 'owned' ? 'owned' : 'civic';
+}

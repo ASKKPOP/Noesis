@@ -12,19 +12,22 @@ import {
     enterMessage,
     INITIAL_MAP_STATE,
     parseGridData,
+    parseRoomSales,
     type GridData,
     type MapState,
+    type RoomSale,
 } from '@/components/worldmap/grid-model';
 import { parseCrewModel, type CrewModel } from '@/components/worldmap/crew-layout';
 import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
 import { mountCrewBevy, rendererChoice, type CrewHandle } from '@/components/worldmap/orbital-bevy';
 
 export type GridLoad = { kind: 'loading' } | { kind: 'ok'; data: GridData } | { kind: 'none'; why: string };
-export type GridStationSnapshot = { load: GridLoad; map: MapState; outside: OutsideState };
+/** `sales`: the registry's word on each room; null until loaded, or when the feed cannot be read. */
+export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; outside: OutsideState };
 export type MountCrew = (host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal: (why: string) => void) => Promise<CrewHandle>;
 
 export class GridStationStore {
-    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, outside: INITIAL_OUTSIDE };
+    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, outside: INITIAL_OUTSIDE };
     private readonly listeners = new Set<() => void>();
     private started = false;
     private frame: Window | null = null;
@@ -37,6 +40,8 @@ export class GridStationStore {
     constructor(
         private readonly grid: string,
         private readonly base: string,
+        /** The Grid API origin (the parcel registry); '' = do not read it. */
+        private readonly gridOrigin: string = '',
         private readonly fetchFn: typeof fetch = (...a) => fetch(...a),
         private readonly mountFn: MountCrew = mountCrewBevy,
     ) {}
@@ -47,6 +52,7 @@ export class GridStationStore {
             this.started = true;
             window.addEventListener('message', this.onMessage);
             void this.load();
+            void this.loadSales();
         }
         return (): void => {
             this.listeners.delete(listener);
@@ -82,7 +88,7 @@ export class GridStationStore {
 
     private set(next: Partial<GridStationSnapshot>): void {
         const s = { ...this.snap, ...next };
-        if (s.load === this.snap.load && s.map === this.snap.map && s.outside === this.snap.outside) return;
+        if (s.load === this.snap.load && s.map === this.snap.map && s.sales === this.snap.sales && s.outside === this.snap.outside) return;
         this.snap = s;
         // Bevy draws only while it shows (a room open in the viewer hides it)
         const show = bevyShown(s.outside);
@@ -137,6 +143,18 @@ export class GridStationStore {
         this.step({ type: 'failed' });
     }
 
+    /** The parcel registry's feed, per room. A failure leaves `sales` null (the map then shows no prices). */
+    private async loadSales(): Promise<void> {
+        if (!this.gridOrigin) return;
+        try {
+            const r = await this.fetchFn(`${this.gridOrigin}/api/v1/civic/parcels`, { cache: 'no-store' });
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            this.set({ sales: parseRoomSales(await r.json()) });
+        } catch (e) {
+            console.warn('[grid-station] parcel registry feed unavailable:', e instanceof Error ? e.message : e);
+        }
+    }
+
     private async load(): Promise<void> {
         try {
             const r = await this.fetchFn(`${this.base}/data/${this.grid}.json`, { cache: 'no-store' });
@@ -155,12 +173,12 @@ export class GridStationStore {
 
 const stores = new Map<string, GridStationStore>();
 
-/** One store per Grid and base. */
-export function gridStationStore(grid: string, base: string): GridStationStore {
-    const k = `${base}|${grid}`;
+/** One store per Grid, base and Grid API origin. */
+export function gridStationStore(grid: string, base: string, gridOrigin = ''): GridStationStore {
+    const k = `${base}|${grid}|${gridOrigin}`;
     let s = stores.get(k);
     if (!s) {
-        s = new GridStationStore(grid, base);
+        s = new GridStationStore(grid, base, gridOrigin);
         stores.set(k, s);
     }
     return s;

@@ -6,24 +6,26 @@
  * Bevy (viz-rs, D-V3-45) from the same published model (crew-layout.ts); the crew's own three.js
  * viewer, embedded same-origin from /grids/, draws the rooms and is the fallback for the outside
  * whenever Bevy cannot run (crew-view.ts). This component adds the per-wing summary and the parcel
- * list, and opens a parcel — clicked in Bevy or in the list — in the viewer. Ownership, prices and
- * occupants are not shown here (see the ring view at /worldmap/ring for the live registry).
+ * list with each room's sale status from the Grid's parcel registry, and opens a parcel — clicked in
+ * Bevy or in the list — in the viewer. Occupants are still shown on the ring view (/worldmap/ring).
  */
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-station-store';
-import { enterMessage, GRID_ID, INITIAL_MAP_STATE, wingSummary } from './grid-model';
+import { enterMessage, GRID_ID, INITIAL_MAP_STATE, saleText, wingSummary } from './grid-model';
 import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
 
-const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, outside: INITIAL_OUTSIDE };
+const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, outside: INITIAL_OUTSIDE };
+/** The Grid API (the parcel registry: owners and prices). */
+const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
 
 export default function GridStationModel({ grid = 'genesis' }: { grid?: string }): React.ReactElement {
     const id = GRID_ID.test(grid) ? grid : 'genesis';
-    const store = gridStationStore(id, GRIDS_BASE);
-    const { load, map, outside } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    const store = gridStationStore(id, GRIDS_BASE, GRID_ORIGIN);
+    const { load, map, sales, outside } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
     // ref callbacks, not effects: the store learns which window is the viewer's and where Bevy draws
     const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
     const bevyRef = store.setBevyHost;
@@ -87,6 +89,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                                         onClick={() => open(p.id)}
                                     >
                                         {p.id} · {p.offer ? p.offer.replace('_', '-') : p.zone}
+                                        {sales?.has(p.id) ? ` · ${saleText(sales.get(p.id))}` : ''}
                                     </button>
                                 ))}
                         </div>
@@ -103,8 +106,10 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                     Outside drawn by {outside.renderer === 'bevy' ? 'Bevy' : outside.renderer === 'three' ? 'the crew viewer (three.js)' : 'the crew viewer while Bevy starts'}; rooms by the crew viewer.
                 </p>
                 <p style={S.meta}>
-                    Owners, prices and occupants live in the Grid's parcel registry, still shown on the{' '}
-                    <a href="/worldmap/ring" style={S.a}>ring view</a>.
+                    {sales
+                        ? 'Prices and owners: the Grid’s parcel registry, live (each Genesis parcel is one of these rooms).'
+                        : 'The Grid’s parcel registry (prices, owners) could not be read just now.'}{' '}
+                    The earlier <a href="/worldmap/ring" style={S.a}>ring view</a> stays for occupants.
                 </p>
             </aside>
         </div>

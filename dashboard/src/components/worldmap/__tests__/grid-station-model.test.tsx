@@ -63,6 +63,24 @@ describe('GridStationModel', () => {
         expect(post).toHaveBeenLastCalledWith({ source: 'noesis-grid-map', type: 'overview' }, window.location.origin);
     });
 
+    it('shows the parcel registry\'s sale status per room when the Grid API is set', async () => {
+        vi.stubEnv('NEXT_PUBLIC_GRID_ORIGIN', 'https://api.example');
+        vi.resetModules();
+        const { default: Model } = await import('../GridStationModel');
+        const feed = { parcels: [
+            { id: 'genesis:residential:0001', crew_parcel: 'A-01-d1', status: 'available', price_wei: 400, zone_kind: 'home' },
+            { id: 'genesis:business:0001', crew_parcel: 'B-01-d1', status: 'owned', price_wei: 900, zone_kind: 'business' },
+        ] };
+        vi.stubGlobal('fetch', vi.fn(async (u: string) => ({ ok: true, status: 200, json: async () => (u.includes('/api/v1/civic/parcels') ? feed : data) })));
+        render(<Model />);
+        await screen.findByText(/779 checks/);
+        fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: COMMIT, parcels: ['A-01-d1', 'B-01-d1'] });
+        expect(await screen.findByRole('button', { name: /A-01-d1 · ready-built · for sale · 400/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /B-01-d1 · business · owned/ })).toBeTruthy();
+        expect(fetch).toHaveBeenCalledWith('https://api.example/api/v1/civic/parcels', { cache: 'no-store' });
+        vi.unstubAllEnvs();
+    });
+
     it('ignores messages from another origin or another window', async () => {
         mockFetch(data);
         render(<GridStationModel />);
@@ -90,7 +108,10 @@ describe('GridStationModel', () => {
 describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
     // a fake viz-rs module (jsdom has no WebGL2 and no /viz/ bundle); the real mount code runs
     async function withBevy() {
+        // one fresh module registry, so the page and the fake share one orbital-bevy (another test resets modules)
+        vi.resetModules();
         const { __testing } = await import('../orbital-bevy');
+        const { default: Model } = await import('../GridStationModel');
         const fs = await import('node:fs');
         const path = await import('node:path');
         const genesis = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../viz-rs/fixtures/genesis.json'), 'utf8'));
@@ -105,12 +126,12 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         };
         __testing.use({ module: async () => mod as never, webgl2: true });
         mockFetch(genesis);
-        return { genesis, calls, last: () => cbs[cbs.length - 1] };
+        return { Model, genesis, calls, last: () => cbs[cbs.length - 1] };
     }
 
     it('draws the outside in Bevy once it has a frame, hides the viewer, and opens a clicked parcel in the viewer', async () => {
-        const { genesis, calls, last } = await withBevy();
-        render(<GridStationModel />);
+        const { Model, genesis, calls, last } = await withBevy();
+        render(<Model />);
         await screen.findByText(/checks/);
         await waitFor(() => expect(calls).toContain('start'));
         expect(frame().style.visibility).toBe('visible'); // the viewer shows while Bevy starts
@@ -138,8 +159,8 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
     });
 
     it('keeps the three.js viewer when Bevy stops', async () => {
-        const { calls, last } = await withBevy();
-        render(<GridStationModel />);
+        const { Model, calls, last } = await withBevy();
+        render(<Model />);
         await screen.findByText(/checks/);
         await waitFor(() => expect(calls).toContain('start'));
         act(() => last().onReady());

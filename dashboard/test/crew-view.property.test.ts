@@ -122,7 +122,7 @@ describe('grid station store (stateful)', () => {
                     });
                 };
                 const fetchFn = (async () => ({ ok: true, status: 200, json: async () => GENESIS })) as unknown as typeof fetch;
-                const store = new GridStationStore('genesis', '/grids', fetchFn, mount);
+                const store = new GridStationStore('genesis', '/grids', '', fetchFn, mount);
                 const unsub = store.subscribe(() => {});
                 store.setFrame(win);
                 await flush();

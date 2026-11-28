@@ -183,6 +183,49 @@ theorem parseAll_dup (valid : α → Bool) (xs : List α) (h : ¬ xs.Nodup) : pa
   unfold parseAll
   exact if_neg (fun hc => h hc.2)
 
+/-! ## Sale status per room (P-GRIDMAP-05) -/
+
+/-- One registry feed entry, as `parseRoomSales` reads it. -/
+structure Entry (C : Type) where
+  crew : Option C
+  owned : Bool
+  civic : Bool
+  price : Nat
+
+inductive Sale where
+  | forSale (price : Nat)
+  | owned
+  | civic
+
+/-- What one entry says about its room. -/
+def saleOf {C : Type} (e : Entry C) : Sale :=
+  if e.owned then .owned else if e.civic || e.price == 0 then .civic else .forSale e.price
+
+/-- A room's status: from the entry that names it (rooms named twice refuse the feed before this). -/
+def saleFor {C : Type} [DecidableEq C] (es : List (Entry C)) (c : C) : Option Sale :=
+  (es.find? (fun e => e.crew == some c)).map saleOf
+
+/-- P-GRIDMAP-05: "for sale at p" only from an entry for that room: not owned, not civic, price p > 0. -/
+theorem forSale_sound {C : Type} [DecidableEq C] (es : List (Entry C)) (c : C) (p : Nat)
+    (h : saleFor es c = some (.forSale p)) :
+    ∃ e ∈ es, e.crew = some c ∧ e.owned = false ∧ e.civic = false ∧ e.price = p ∧ 0 < p := by
+  unfold saleFor at h
+  cases hf : es.find? (fun e => e.crew == some c) with
+  | none => simp [hf] at h
+  | some e =>
+      simp [hf] at h
+      have hmem := List.mem_of_find?_eq_some hf
+      have hc : e.crew = some c := by simpa using List.find?_some hf
+      unfold saleOf at h
+      by_cases ho : e.owned = true
+      · simp [ho] at h
+      · by_cases hv : (e.civic || e.price == 0) = true
+        · simp [ho, hv] at h
+        · simp [ho, hv] at h
+          simp at ho hv
+          refine ⟨e, hmem, hc, by simpa using ho, hv.1, h, ?_⟩
+          omega
+
 end GridMap
 
 #print axioms GridMap.apply_rejects
@@ -193,3 +236,4 @@ end GridMap
 #print axioms GridMap.parseAll_sound
 #print axioms GridMap.parseAll_bad
 #print axioms GridMap.parseAll_dup
+#print axioms GridMap.forSale_sound
