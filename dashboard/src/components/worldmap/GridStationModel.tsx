@@ -9,54 +9,22 @@
  * ring view at /worldmap/ring for the live registry).
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-    applyViewerEvent,
-    enterMessage,
-    GRID_ID,
-    INITIAL_MAP_STATE,
-    parseGridData,
-    wingSummary,
-    type GridData,
-    type MapState,
-} from './grid-model';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-station-store';
+import { enterMessage, GRID_ID, INITIAL_MAP_STATE, wingSummary } from './grid-model';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
 
-type Load = { kind: 'loading' } | { kind: 'ok'; data: GridData } | { kind: 'none'; why: string };
+const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE };
 
 export default function GridStationModel({ grid = 'genesis' }: { grid?: string }): React.ReactElement {
     const id = GRID_ID.test(grid) ? grid : 'genesis';
-    const frame = useRef<HTMLIFrameElement>(null);
-    const [load, setLoad] = useState<Load>({ kind: 'loading' });
-    const [map, setMap] = useState<MapState>(INITIAL_MAP_STATE);
-
-    useEffect(() => {
-        let live = true;
-        fetch(`${GRIDS_BASE}/data/${id}.json`, { cache: 'no-store' })
-            .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-            .then(j => {
-                if (!live) return;
-                const d = parseGridData(j);
-                setLoad(d ? { kind: 'ok', data: d } : { kind: 'none', why: 'The published Grid data is not in a format this map reads.' });
-            })
-            .catch(() => live && setLoad({ kind: 'none', why: `Grid ${id} has not been published yet.` }));
-        return () => {
-            live = false;
-        };
-    }, [id]);
-
-    useEffect(() => {
-        const own = window.location.origin;
-        const on = (e: MessageEvent) =>
-            setMap(s => applyViewerEvent(s, { origin: e.origin, fromViewer: e.source === frame.current?.contentWindow, data: e.data }, own));
-        window.addEventListener('message', on);
-        return () => window.removeEventListener('message', on);
-    }, []);
-
-    const open = (parcel: string | null) =>
-        frame.current?.contentWindow?.postMessage(enterMessage(parcel), window.location.origin);
+    const store = gridStationStore(id, GRIDS_BASE);
+    const { load, map } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    // a ref callback, not an effect: the store learns which window is the viewer's
+    const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
+    const open = (parcel: string | null) => store.post(enterMessage(parcel));
 
     const wings = useMemo(() => (load.kind === 'ok' ? wingSummary(load.data.model) : []), [load]);
     const enterable = new Set(map.parcels);
@@ -65,7 +33,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
         <div style={S.page}>
             <div style={S.view}>
                 <iframe
-                    ref={frame}
+                    ref={frameRef}
                     title={`Grid ${id}: 3D view of the station as built`}
                     src={`${GRIDS_BASE}/?grid=${id}&embed=1`}
                     style={S.frame}

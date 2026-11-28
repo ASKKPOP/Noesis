@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetGridStationStores } from '@/lib/stores/grid-station-store';
 import GridStationModel from '../GridStationModel';
 
 const COMMIT = 'c63378a2fc569e027925b75635486247ec24c795';
@@ -32,6 +33,7 @@ function fromViewer(msg: unknown, origin = window.location.origin, source: Messa
 
 afterEach(() => {
     cleanup();
+    resetGridStationStores();
     vi.unstubAllGlobals();
 });
 
@@ -77,6 +79,7 @@ describe('GridStationModel', () => {
         render(<GridStationModel grid="nowhere" />);
         await screen.findByText('Grid nowhere has not been published yet.');
         cleanup();
+        resetGridStationStores();
         mockFetch({ ...data, version: 2 });
         render(<GridStationModel />);
         await screen.findByText(/not in a format this map reads/);
