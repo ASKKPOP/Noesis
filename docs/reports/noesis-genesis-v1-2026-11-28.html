@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Noēsis — Genesis v1 and the new Grid map</title>
+<meta name="description" content="Genesis v1 built by the crew (homes, offices, market halls, workshops, plant rooms) and the noesiis.com map replaced by the crew-built Grid">
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#1b2230;--muted:#5d6678;--line:#e1e5ec;--a:#1f7a95;--ok:#1d7a46;--warn:#9a5b00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#121826;--ink:#e8ecf4;--muted:#97a1b5;--line:#232c3d;--a:#6fc3dd;--ok:#7fcf9c;--warn:#f0b35a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding-inline:18px;padding-block:28px 70px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}
+h2{font-size:20px;margin:34px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
+.meta{color:var(--muted);font-size:13.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+a{color:var(--a)}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="meta">Noēsis · Grid Builder Crew · 2026-11-28</p>
+<h1>Genesis v1, and the new Grid map</h1>
+<p>The crew now builds on the operator's Mac, and every land appears on noesiis.com within seconds. Today it furnished every work and service wing of Genesis, and the app's Grid map was replaced: <a href="https://noesiis.com/map">noesiis.com/map</a> now draws Genesis as the crew built it.</p>
+
+<div class="card">
+<b>Open these:</b>
+<ul>
+<li><a href="https://noesiis.com/map">noesiis.com/map</a> — the Grid Station View, as built (pick a room on the right; it opens in the 3D view).</li>
+<li><a href="https://noesiis.com/grids/">noesiis.com/grids/</a> — the crew's viewer on its own, with every checker result.</li>
+<li><a href="https://noesiis.com/worldmap/ring">noesiis.com/worldmap/ring</a> — the earlier ring view, kept for the live parcel registry.</li>
+</ul>
+</div>
+
+<h2>What Genesis holds now</h2>
+<p>Main commit <code>c63378a</code> · <span class="ok">779 checks, 0 failed</span> · 40 interiors · 1,953 parts.</p>
+<div class="scroll"><table>
+<tr><th>Wing</th><th>Zone</th><th>Parcels</th><th>Built</th><th>Parts</th><th>What the rooms are</th></tr>
+<tr><td>A</td><td>residential</td><td>12</td><td>12</td><td>352</td><td>Nous chambers (lab style, compute column), sold ready-built</td></tr>
+<tr><td>B</td><td>business</td><td>8</td><td>8</td><td>543</td><td>Offices: open plan, glass offices, boardrooms, studio, trading floor, desk pods, hot desks, executive suite</td></tr>
+<tr><td>C</td><td>shopping</td><td>8</td><td>8</td><td>405</td><td>Market halls: stall market, supply aisles, kiosk concourse, parts exchange, service hall, arcade, trading floor</td></tr>
+<tr><td>D</td><td>residential</td><td>12</td><td>0</td><td>0</td><td>Sold empty: Nous build their own (by design)</td></tr>
+<tr><td>E</td><td>manufacture</td><td>8</td><td>8</td><td>474</td><td>Workshops: fabricator bay, assembly line, parts store, prototyping lab, repair shop, work cells, inspection, heavy production</td></tr>
+<tr><td>F</td><td>infrastructure</td><td>4</td><td>4</td><td>179</td><td>Plant rooms: air, water, power storage, compute</td></tr>
+</table></div>
+<p class="meta">Built by the team process: this session as lead, four helper agents (one per wing), acting only through the <code>crew</code> CLI; only the checker lands work. Run <code>1o1f2njma16y</code>: 21 commits, <code>verify</code> OK (every commit a recorded land).</p>
+
+<h2>Calls I made (please check)</h2>
+<ol>
+<li><b>Zone parts.</b> Work and service wings get their own parts. A part from another zone is refused. Business: work desk, meeting table, partition. Shopping: counter, shelf, kiosk. Manufacture: fabricator, workbench, storage rack, robot arm. Infrastructure: server rack, battery bank, life support unit, pipe run. Each zone also has parts it must have.</li>
+<li><b>Civic parcels are crew-built and not sold.</b> They have no offer, like Polis property.</li>
+<li><b>D-V3-46 supersedes D-V3-44's ring layout</b> (your "replace noesiis map"). The map embeds the crew's own viewer, so there is one drawing of the Grid, not two.</li>
+<li><b>Bevy is not dropped.</b> The crew model ships in three.js first; porting it to Bevy (D-V3-45) follows.</li>
+<li><b>No invented parcel mapping.</b> The Grid's parcel registry (owners, prices, occupants) is keyed by the old ring layout. I did not pair crew parcels with registry parcels by guesswork; the registry stays on the ring view.</li>
+</ol>
+
+<h2>Open for you</h2>
+<ul>
+<li><span class="warn">Parcel registry.</span> Should the Grid's parcel registry be keyed by the crew's parcels (wing-section-deck)? This touches money and ownership, so it needs your decision. After it, the ring view can go.</li>
+<li><span class="warn">Bevy port</span> of the crew model, to keep D-V3-45.</li>
+<li><b>One rule was met on paper.</b> E-03 is a parts store, but the workshop rule needs a fabricator, so its helper added a "label maker" fabricator. Either the rule is too strict for stores, or a store belongs in another zone.</li>
+<li>Rooms are denser than briefed: 20–45 parts were asked for, and some have up to 117. The checker accepts them. Say if you want a cap.</li>
+<li>The builder still runs only on the Mac. Moving online after v1 needs the Docker sandbox run live.</li>
+</ul>
+
+<h2>Verification</h2>
+<div class="scroll"><table>
+<tr><th>Property</th><th>TLA+</th><th>Lean</th><th>Property tests</th></tr>
+<tr><td>P-GRIDMAP-01: only the embedded viewer, same origin, well-formed, changes the map</td><td>GridMap, 245 states, clean ×2</td><td>apply_rejects</td><td>2,000 cases × 2 seeds</td></tr>
+<tr><td>P-GRIDMAP-02: the room shown is one the viewer listed</td><td>InsideListed, NoGridNoInside</td><td>apply_inv, run_inv</td><td>2,000 × 2</td></tr>
+<tr><td>P-GRIDMAP-03: wing counts</td><td>N/A (pure function)</td><td>total_eq, built_le</td><td>2,000 × 2</td></tr>
+<tr><td>P-GRIDMAP-04: bad data refused whole</td><td>N/A (pure function)</td><td>parseAll_sound / bad / dup</td><td>2,000 × 2</td></tr>
+</table></div>
+<p class="meta">Each leg was broken once on purpose and caught the fault, then restored. Lean builds clean with no <code>sorry</code>. Builder: 269 tests ×2. Dashboard: 970 tests ×2. Noēsis CI: 12/12 checks. Checked live twice: the routes return 200, the viewer bytes equal <code>main</code>, and a room picked on <code>/map</code> opens in the 3D view.</p>
+
+<h2>Shipped today</h2>
+<p class="meta">noesis-grid-builder PRs 7–11: live view, consistency, zone parts, embed mode, hall light. Noēsis PRs 86–89: <code>/grids/</code>, redirects, viewer, Grid Station View. Rollback images on the server are tagged <code>pre-grid-station-2026-11-28</code>.</p>
+</div>
+</body>
+</html>
