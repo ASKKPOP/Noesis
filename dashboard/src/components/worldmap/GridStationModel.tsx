@@ -11,17 +11,19 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-station-store';
-import { enterMessage, GRID_ID, INITIAL_MAP_STATE, wingSummary } from './grid-model';
+import { enterMessage, GRID_ID, INITIAL_MAP_STATE, saleText, wingSummary } from './grid-model';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
 
-const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE };
+const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null };
+/** The Grid API (the parcel registry: owners and prices). */
+const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
 
 export default function GridStationModel({ grid = 'genesis' }: { grid?: string }): React.ReactElement {
     const id = GRID_ID.test(grid) ? grid : 'genesis';
-    const store = gridStationStore(id, GRIDS_BASE);
-    const { load, map } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    const store = gridStationStore(id, GRIDS_BASE, GRID_ORIGIN);
+    const { load, map, sales } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
     // a ref callback, not an effect: the store learns which window is the viewer's
     const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
     const open = (parcel: string | null) => store.post(enterMessage(parcel));
@@ -81,6 +83,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                                         onClick={() => open(p.id)}
                                     >
                                         {p.id} · {p.offer ? p.offer.replace('_', '-') : p.zone}
+                                        {sales?.has(p.id) ? ` · ${saleText(sales.get(p.id))}` : ''}
                                     </button>
                                 ))}
                         </div>
@@ -89,8 +92,10 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                 )}
                 {map.error && <p style={S.meta} role="status">View: {map.error}</p>}
                 <p style={S.meta}>
-                    Owners, prices and occupants live in the Grid's parcel registry, still shown on the{' '}
-                    <a href="/worldmap/ring" style={S.a}>ring view</a>.
+                    {sales
+                        ? 'Prices and owners: the Grid’s parcel registry, live (each Genesis parcel is one of these rooms).'
+                        : 'The Grid’s parcel registry (prices, owners) could not be read just now.'}{' '}
+                    The earlier <a href="/worldmap/ring" style={S.a}>ring view</a> stays for occupants.
                 </p>
             </aside>
         </div>

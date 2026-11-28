@@ -68,6 +68,49 @@ export const GENESIS_CORE_SEED_PLAN: readonly SeedPlanEntry[] = [
     { ring: 3, zoneId: 'residential', count: 24 },
 ];
 
+/* ───────────────────── Crew-built parcels (D-V3-46, 2026-11-28) ─────────────────────
+ * Genesis is drawn as the Grid Builder Crew built it: a hub, and wings of wing-section-deck
+ * parcels. Each Genesis Core seed slot above IS one crew-built parcel — a fixed table, part of the
+ * founding plan (operator: "the parcel registry follows the crew's parcels"). Registry ids, prices,
+ * rings and the audit chain are unchanged; the table only says which room each parcel is.
+ *   government_quarter 0001       → hub (the gravity generator / Government Core)
+ *   infrastructure 0001–0004      → F-01-d1 … F-04-d1
+ *   business 0001–0008            → B-01-d1 … B-08-d1
+ *   shopping 0001–0008            → C-01-d1 … C-08-d1
+ *   manufacture 0001–0008         → E-01-d1 … E-08-d1
+ *   residential 0001–0012         → A-01-d1 … A-12-d1 (sold ready-built)
+ *   residential 0013–0024         → D-01-d1 … D-12-d1 (sold empty: build it yourself)
+ * Land a Polis law opens later (seq past the table) has no crew-built parcel yet: null.
+ */
+const wing = (w: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${w}-${String(i + 1).padStart(2, '0')}-d1`);
+export const GENESIS_CREW_PARCELS: Readonly<Record<string, readonly string[]>> = {
+    government_quarter: ['hub'],
+    infrastructure: wing('F', 4),
+    business: wing('B', 8),
+    shopping: wing('C', 8),
+    manufacture: wing('E', 8),
+    residential: [...wing('A', 12), ...wing('D', 12)],
+};
+/** The only Grid the crew has built. */
+export const CREW_BUILT_GRID = 'genesis';
+
+/** The crew-built parcel a registry parcel is (e.g. genesis:residential:0013 → D-01-d1), or null. */
+export function crewParcelOf(parcelId: string): string | null {
+    const m = /^([a-z0-9_-]+):([a-z0-9_]+):(\d{4})$/.exec(parcelId);
+    if (!m || m[1] !== CREW_BUILT_GRID || !Object.hasOwn(GENESIS_CREW_PARCELS, m[2]!)) return null;
+    const seq = Number(m[3]);
+    return GENESIS_CREW_PARCELS[m[2]!]![seq - 1] ?? null;
+}
+
+/** The registry parcel a crew-built parcel is (e.g. D-01-d1 → genesis:residential:0013), or null. */
+export function registryParcelOf(crewParcel: string): string | null {
+    for (const [zone, ids] of Object.entries(GENESIS_CREW_PARCELS)) {
+        const i = ids.indexOf(crewParcel);
+        if (i >= 0) return `${CREW_BUILT_GRID}:${zone}:${String(i + 1).padStart(4, '0')}`;
+    }
+    return null;
+}
+
 /* ───────────────────────── Upkeep (D-59-05 / D-NH-03) ─────────────────────────
  * Ownership carries an ongoing upkeep burden. These constants are the SINGLE patch
  * point — Phase 60 Polis amendments edit only this file; nothing downstream
