@@ -8,6 +8,7 @@ import {
     applyViewerEvent,
     INITIAL_MAP_STATE,
     parseGridData,
+    parseRoomSales,
     parseViewerMessage,
     wingSummary,
     type MapEvent,
@@ -157,6 +158,37 @@ describe('P-GRIDMAP-04: data that is not a well-formed published Grid is refused
                 }
                 if (how === 'badParcel') x.model.parcels.push({ id: 'ok-id', address: { wing: 'A', section: -1, deck: 1 }, zone: 'z' });
                 expect(parseGridData(x)).toBeNull();
+            }),
+            opts,
+        );
+    });
+});
+
+describe('P-GRIDMAP-05: a room shows "for sale" only when the registry lists its parcel available, not civic, at a positive price', () => {
+    const entry = fc.record({
+        crew_parcel: fc.option(parcelId, { nil: null }),
+        status: fc.constantFrom('available', 'owned', 'gone'),
+        price_wei: fc.oneof(fc.nat(2000), fc.constant(-1), fc.constant(1.5)),
+        zone_kind: fc.constantFrom('home', 'business', 'civic', null),
+    });
+    it('any feed parses to null or to statuses that each follow from one feed entry', () => {
+        fc.assert(
+            fc.property(fc.oneof(fc.record({ parcels: fc.array(entry, { maxLength: 30 }) }), anyJson), feed => {
+                const m = parseRoomSales(feed);
+                if (m === null) return;
+                const ps = (feed as { parcels: { crew_parcel: string | null; status: string; price_wei: number; zone_kind: string | null }[] }).parcels;
+                for (const [room, sale] of m) {
+                    const es = ps.filter(e => e.crew_parcel === room);
+                    expect(es.length).toBe(1); // a room listed twice refuses the whole feed
+                    const e = es[0]!;
+                    if (sale.kind === 'for_sale') {
+                        expect(e.status).toBe('available');
+                        expect(e.zone_kind).not.toBe('civic');
+                        expect(sale.priceWei).toBe(e.price_wei);
+                        expect(sale.priceWei).toBeGreaterThan(0);
+                    }
+                    if (sale.kind === 'owned') expect(e.status).toBe('owned');
+                }
             }),
             opts,
         );
