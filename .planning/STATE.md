@@ -374,6 +374,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   crew round that adds loads must keep both sums; the figures live in `packages/model/src/energy.ts` (builder). Not modelled:
   per-wing feeders, batteries/eclipse, hull skin heat. Still open: ring too thin for a room; `/map` list lacks the two halls.
   Merged `ae00157`; round `qn2f43nc82g8` (amber on the Power Hall's 22 power machines). Genesis main `7d7e522`, 894 checks, 0 failed.
+- **Registry = crew rooms (operator 2026-11-29, D-V3-46) — BUILT on `feat/registry-crew-built` (PR open, not merged/deployed):** every crew-built Genesis parcel is built in the registry (A home private, B venue, C shop, E workshop, F + hub venue); only Wing D (residential 0013–0024) and Polis-opened land are build-yourself. Fresh seed via `crewBuilt` bands (residential split 12 + 12, ids unchanged); live Grid via a boot reconcile (`reconcileCrewBuilt`, unowned + unbuilt only, idempotent, no audit event; expect `[civic] crew-built rooms reconciled: 37 set` on the first prod boot, then 0); a reclaimed/given crew room returns built. P-CREWBUILT-01…04.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 

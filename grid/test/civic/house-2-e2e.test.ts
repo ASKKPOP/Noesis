@@ -49,8 +49,8 @@ const NOUS_B = 'did:civic:noesis:bob';     // visitor
 const NOUS_C = 'did:civic:noesis:carol';   // funded owner whose upkeep is collected
 
 /** Ring-3 residential parcels from the Genesis Core seed — gravityPrice(3) === 400. */
-const HOME_A = 'genesis:residential:0001'; // Nous A's home (furnish → decay → reclaim)
-const HOME_C = 'genesis:residential:0002'; // Nous C's home (funded upkeep collected)
+const HOME_A = 'genesis:residential:0013'; // Nous A's home (furnish → decay → reclaim)
+const HOME_C = 'genesis:residential:0014'; // Nous C's home (funded upkeep collected)
 /** A Polis Commons parcel — ring 1 infrastructure, pre-built open venue, owner NULL. */
 const COMMONS = 'genesis:infrastructure:0001';
 

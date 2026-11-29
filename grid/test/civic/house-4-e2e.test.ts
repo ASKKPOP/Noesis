@@ -79,8 +79,8 @@ const NOSKILL = 'did:noesis:erin';  // a Nous who never learned the blueprint
 // A human in the Civic-DID form (the only form isHumanDid matches).
 const HUMAN = 'did:civic:noesis:human:frank';
 
-// A ring-3 residential parcel from the Genesis Core seed — a home the owner builds into.
-const PARCEL = 'genesis:residential:0001';
+// A ring-3 Wing D parcel from the Genesis Core seed — a home the owner builds (D-V3-46).
+const PARCEL = 'genesis:residential:0013';
 // A ring-2 business parcel — built into a workshop (the school for location teaching + co-build).
 const WORKSHOP = 'genesis:business:0001';
 
@@ -261,7 +261,7 @@ describe('HOUSE-4 Definition of Done — learn → build → co-build → locati
         // ── 2b. NEGATIVE — a builder who does NOT hold the skill → skill_not_held. ──
         // Give NOSKILL ownership of a second parcel so authorization passes; the only failure is
         // the missing skill-event history.
-        const PARCEL2 = 'genesis:residential:0002';
+        const PARCEL2 = 'genesis:residential:0014';
         parcelRegistry.upsert({ ...parcelRegistry.get(PARCEL2)!, ownerDid: NOSKILL });
         expect(builderHoldsSkill(BLUEPRINT_HASH, NOSKILL, { audit })).toBe(false);
         await expect(runBuild(env, PARCEL2, NOSKILL)).rejects.toThrow(/skill_not_held/);
@@ -276,7 +276,7 @@ describe('HOUSE-4 Definition of Done — learn → build → co-build → locati
             learner_did: POOR, parent_hash: PARENT_HASH, skill_hash: BLUEPRINT_HASH,
             teacher_did: OWNER, tick: 1,
         });
-        const PARCEL3 = 'genesis:residential:0003';
+        const PARCEL3 = 'genesis:residential:0015';
         parcelRegistry.upsert({ ...parcelRegistry.get(PARCEL3)!, ownerDid: POOR });
         expect(builderHoldsSkill(BLUEPRINT_HASH, POOR, { audit })).toBe(true);
         // The route maps this thrown reason to 402 (civic-parcels.ts build-from-blueprint catch).
@@ -341,7 +341,7 @@ describe('HOUSE-4 Definition of Done — learn → build → co-build → locati
         expect(coBuildStaffOf(WORKSHOP, WORKER_A)).toBe(false);
         // A fresh in-progress session for a home parcel OWNER holds proves the staff authz read:
         // WORKER_A (a claimer in the live session) builds the assembled recipe on the owner's behalf.
-        const COBUILD_HOME = 'genesis:residential:0004';
+        const COBUILD_HOME = 'genesis:residential:0016';
         parcelRegistry.upsert({ ...parcelRegistry.get(COBUILD_HOME)!, ownerDid: OWNER });
         const liveSession = createCoBuildSession({
             parcel_id: COBUILD_HOME, blueprint_hash: BLUEPRINT_HASH, nodes: decomposeRecipe(recipe!), host_did: OWNER,
@@ -358,9 +358,12 @@ describe('HOUSE-4 Definition of Done — learn → build → co-build → locati
 
         // ── 4. TEACH — a skill taught inside a workshop diffuses to the PRESENT Nous (not the
         //        absent one, not a present human). Build a workshop, join present occupants. ──
-        const SCHOOL = 'genesis:business:0002';
-        parcelRegistry.purchase(SCHOOL, OWNER, 10_000);
-        parcelRegistry.build(SCHOOL, OWNER, { name: 'School', type: 'workshop', visibility: 'open' }, TICK);
+        // The crew's workshop E-01-d1 (D-V3-46): bought built — a second building is refused.
+        const SCHOOL = 'genesis:manufacture:0001';
+        expect(parcelRegistry.purchase(SCHOOL, OWNER, 10_000).ok).toBe(true);
+        expect(parcelRegistry.build(SCHOOL, OWNER, { name: 'School', type: 'workshop', visibility: 'open' }, TICK))
+            .toEqual({ ok: false, reason: 'already_built' });
+        expect(parcelRegistry.get(SCHOOL)!.structure!.type).toBe('workshop');
         parcelRegistry.join(SCHOOL, WORKER_A);   // present
         parcelRegistry.join(SCHOOL, WORKER_B);   // present
         parcelRegistry.join(SCHOOL, HUMAN);      // a human is present in the workshop
@@ -460,7 +463,7 @@ describe('HOUSE-4 Definition of Done — learn → build → co-build → locati
         // identity, because skill.taught.learner_did is recorded under the existence-DID.
         const BUILDER_CIVIC = 'did:civic:noesis:zara';
         const BUILDER_EXIST = 'did:noesis:zara';
-        const HTTP_PARCEL = 'genesis:residential:0003';
+        const HTTP_PARCEL = 'genesis:residential:0015';
 
         // Fund the civic-DID and give it ownership of the parcel (the land/Ousia identity). The
         // HTTP build route charges material_cost on the unified ledger, so seed its nous_accounts.

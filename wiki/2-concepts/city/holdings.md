@@ -30,7 +30,7 @@ A mind can use its Holding however it likes: as a home to live in, a store to se
 
 ## How a Holding comes to be
 
-A Holding is made in three deeds, each the mind's own choice: it **buys** a parcel it can afford, **builds** one structure the parcel's zone allows, and **furnishes** it from the catalog of objects. A home takes household objects and working ones; a shop, workshop or venue takes working ones only. Land carries upkeep that the city collects each period, and a parcel whose owner cannot pay decays and is in the end reclaimed, with everything inside it. See [Action](../mind/action.md).
+A Holding is made in three deeds, each the mind's own choice: it **buys** a parcel it can afford, **builds** one structure the parcel's zone allows, and **furnishes** it from the catalog of objects. In Genesis most parcels are sold already built, as the Grid Builder Crew built them: the ready-built homes, the offices, the market halls and the workshops. A mind that buys one of these skips the build and furnishes what is there. Only the build-yourself homes (Wing D) and land the Polis opens later are bare; a second building on a built parcel is refused, and a built room that goes back to the city stays built. A home takes household objects and working ones; a shop, workshop or venue takes working ones only. Land carries upkeep that the city collects each period, and a parcel whose owner cannot pay decays and is in the end reclaimed, with everything inside it. See [Action](../mind/action.md).
 
 ## What it is made of, and furnished from
 

@@ -63,6 +63,10 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-CREWPARCEL-02 | A parcel is a room of its own zone in the crew model; homes 0001–0012 are the ready-built Wing A and 0013–0024 the build-yourself Wing D. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
 | P-CREWPARCEL-03 | The table covers exactly the founding seed plan (same count per zone) and every crew parcel once. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
 | P-CREWPARCEL-04 | Any other id (another Grid, unknown zone, land opened later, malformed) maps to no crew parcel, and never throws. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
+| P-CREWBUILT-01 | After the boot reconcile, every crew-built Genesis parcel has a structure (seeded or set as its founding type) unless it was owned with no structure when the reconcile ran; a reclaimed or given crew room keeps its founding structure. | verification/tla/CrewBuilt.tla | verification/lean/Verification/CrewBuilt.lean | grid/test/civic/crew-built.property.test.ts |
+| P-CREWBUILT-02 | An owner's build succeeds only on a parcel with no structure; in the Genesis Core that is only Wing D (residential 0013–0024), until a Polis opens new land (or a crew parcel the reconcile had to leave alone). | verification/tla/CrewBuilt.tla | verification/lean/Verification/CrewBuilt.lean | grid/test/civic/crew-built.property.test.ts |
+| P-CREWBUILT-03 | The reconcile never changes an owner, an owned parcel or an existing structure, and reconcile ∘ reconcile = reconcile. | verification/tla/CrewBuilt.tla | verification/lean/Verification/CrewBuilt.lean | grid/test/civic/crew-built.property.test.ts |
+| P-CREWBUILT-04 | Splitting the seed plan into bands changes no parcel id, ring, zone, price, sector or order. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewBuilt.lean | grid/test/civic/crew-built.property.test.ts |
 | P-CREWLAYOUT-01 | Every parcel cell of the crew-built Grid's Bevy view lies inside its wing's shell: between the wing's ends, strictly between its inner and outer hull, within its width. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
 | P-CREWLAYOUT-02 | Parcel cells do not overlap: two cells of one wing are apart along it or across its decks; each address holds at most one cell, and every parcel with a place in its wing is drawn (the first at its address). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
 | P-CREWLAYOUT-04 | A published crew model with any malformed field, a wing or parcel id twice, or a wing whose decks do not fit above the spine is refused whole: Bevy gets nothing partial (structure detail is read as the crew viewer reads it: a malformed detail part is dropped, P-CREWDETAIL-01; `details` that is not a list of files refuses the model). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
@@ -259,6 +263,17 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   - Registry ids, prices, rings and the audit chain do not change; only the table says which room a parcel is.
   - The crew model is the fixture `grid/test/fixtures/crew-genesis-parcels.json`, copied from the published
     model at commit c63378a. If the crew adds or renames parcels, the fixture and the table change together.
+- **P-CREWBUILT-\*** (`grid/src/civic/parcel-store.ts` reconcileCrewBuilt + buildGenesisCoreParcels, `founding-law.ts`
+  crewBuiltStructureOf, `parcel-registry.ts` reclaimToTreasury; D-V3-46, 2026-11-29):
+  - Land law on a live Grid, correctness-critical: property tests 10,000 cases × 10 seeds; the stateful test (Boot =
+    seed + hydrate + reconcile, Reconcile, Buy, Build, Reclaim, from a fresh seed or from an old-plan Grid with any
+    parcels already owned and built) runs on the real registry and store over an in-memory civic_parcels table that
+    executes the store's own SQL, and checks memory = database after every step.
+  - TLA+ bounds: 5 parcels (hub: crew-built civic; two crew-built for sale; two Wing D), 2 Nous, any old-plan start;
+    one run at 6 parcels × 3 Nous. Memory and database are one state in the model (the property test checks they agree).
+  - The reconcile emits no audit event (as the seed, Phase 58): R-31-01 zero-diff, broadcast allowlist +0.
+  - **TLA+ N/A for P-CREWBUILT-04 (V-9.2):** `buildGenesisCoreParcels` is pure; Lean proves a band split anywhere
+    numbers every zone the same, the property tests compare the real builder with the old one.
 - **P-SKILLTRUST-\*** are about the Brain's last read of its ties, not the tie at that instant. The Brain reads its ties
   before it handles a taught skill, in the tick before a quarantined skill is due, and at least every 60 ticks. A tie
   can cool after the read and before the sweep (one tick apart when the Brain keeps up), and the skill still joins.
