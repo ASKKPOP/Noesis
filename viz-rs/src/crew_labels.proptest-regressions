@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 217e46a6f7457707b3175f37eada8b099aa41a62f6d49e391b6e0dc57163bae3 # shrinks to b = [LabelBox { x0: 101.0, y0: 29.5, x1: 136.5, y1: 40.75, rank: 1 }, LabelBox { x0: 72.5, y0: 14.0, x1: 101.25, y1: 29.75, rank: 0 }]
+cc 8520a64c0f2b08616913fdeef8ae745ff1899dd028863905fedddf47ae452f1d # shrinks to b = [LabelBox { x0: 74.5, y0: 15.25, x1: 109.5, y1: 22.75, rank: 1 }, LabelBox { x0: 20.75, y0: 0.0, x1: 74.75, y1: 15.5, rank: 0 }]
