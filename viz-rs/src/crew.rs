@@ -9,6 +9,7 @@
 //! parcel cell tells the page its id ([`crate::scene::Host::crew_pick`]).
 
 use crate::crew_detail;
+use crate::crew_labels::{self, LabelBox};
 use crate::crew_layout::{self, cell_triangles, layout_crew, pick, pick_scene, station_ray, wing_point, CrewLayout, CrewModel, PickScene, V3};
 use crate::scene::{basic, hex, lin, points, Blend, Cmd, HostRes, Kit, MainCam};
 use bevy::asset::RenderAssetUsages;
@@ -27,8 +28,15 @@ use std::f32::consts::PI;
 const ORIGIN: Vec3 = Vec3::new(0.0, 60000.0, 0.0);
 const LAYER: usize = 2;
 const FOV_DEG: f32 = 42.0;
-/// The crew viewer plays the station's turn this many times faster than real time.
+/// The crew viewer plays the station's turn this many times faster than real time (its default
+/// of Real time, 60×, 600×; the page's Time buttons change it, Cmd::CrewSpeed).
 const SPEED: f32 = 60.0;
+/// A name label's height on screen, px: the viewer's 12 px text (crew labels are drawn 26 px + 12).
+const LABEL_PX: f32 = 17.5;
+/// Earth's atmosphere for the limb glow (the viewer's 1.012 × Earth's radius).
+const ATMO: f32 = 1.012;
+/// Rings and segments of the limb glow.
+const RIM_SEG: usize = 160;
 /// Frames the crew view draws before it tells the page it is ready.
 const READY_FRAMES: u32 = 2;
 
@@ -68,8 +76,14 @@ struct Crew {
     goal: Option<(f32, f32, f32, Vec3)>,
     follow: bool,
     preset: String,
-    /// Simulated seconds (the viewer's simT: real time × SPEED).
+    /// Simulated seconds (the viewer's simT: real time × speed).
     sim: f32,
+    /// × real time (SPEED until the page says otherwise).
+    speed: f32,
+    /// Name labels shown at all (the page's Labels button).
+    labels_on: bool,
+    /// The sun's direction (world), for the limb glow's day side.
+    sun: Vec3,
     turn: f32,
     drag: bool,
     last: Vec2,
@@ -78,7 +92,7 @@ struct Crew {
 
 impl Default for Crew {
     fn default() -> Self {
-        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO }
+        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, speed: SPEED, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO }
     }
 }
 
@@ -106,11 +120,21 @@ struct EarthBody;
 struct Clouds;
 #[derive(Component)]
 struct SunDisc;
+/// The soft glare around the sun (a camera-facing sprite far behind the station: it never covers it).
+#[derive(Component)]
+struct SunGlare(f32);
+/// Earth's limb glow: a thin blue rim just outside Earth's edge as seen from the camera, rebuilt each frame.
+#[derive(Component)]
+struct AtmoRim(Handle<Mesh>);
 /// A name label (wing, spine section, hub) at an anchor that turns with the station; kept a fixed size on screen.
 #[derive(Component)]
 struct CrewLabel {
     anchor: Entity,
     aspect: f32,
+    /// crew_labels rank: 0 the hub and wings, 1 spine sections.
+    rank: u8,
+    /// Its place in the list (ties in rank: the earlier wins).
+    idx: usize,
 }
 /// An elevator car running up and down its spoke.
 #[derive(Component)]
@@ -194,7 +218,7 @@ fn pick_ray(c: &Crew, root_inv: Mat4, origin: Vec3, dir: Vec3) -> Option<usize> 
 }
 
 pub(crate) fn install(app: &mut App) {
-    app.init_resource::<CrewInbox>().init_resource::<Crew>().add_systems(Startup, spawn_camera).add_systems(PostUpdate, labels_follow.after(bevy::transform::TransformSystems::Propagate));
+    app.init_resource::<CrewInbox>().init_resource::<Crew>().add_systems(Startup, spawn_camera).add_systems(PostUpdate, (labels_follow, sky_follow).after(bevy::transform::TransformSystems::Propagate));
 }
 
 /// The crew systems, to run after the station's command drain.
@@ -644,8 +668,15 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     let cloud_mat = k.mats.add(StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(ct), perceptual_roughness: 1.0, alpha_mode: AlphaMode::Blend, ..default() });
     let cm = k.meshes.add(Sphere::new(RE * 1.0018).mesh().uv(160, 80));
     k.cmd.spawn((Mesh3d(cm), MeshMaterial3d(cloud_mat), Transform::from_translation(earth_at).with_rotation(earth_tilt()), RenderLayers::layer(LAYER), CrewTag, Clouds, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
-    let atmo = k.mesh(None, Sphere::new(RE * 1.006).mesh().uv(128, 64), StandardMaterial { base_color: Color::srgba(0.35, 0.62, 1.0, 0.22), unlit: true, alpha_mode: AlphaMode::Add, cull_mode: Some(bevy::render::render_resource::Face::Front), ..default() }, Transform::from_translation(earth_at));
-    k.cmd.entity(atmo).insert((CrewTag, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
+    // the limb glow (scene.js atmo): placed each frame where Earth's edge is, seen from the camera
+    let rim = k.meshes.add(rim_mesh(Vec3::ZERO, Vec3::Y, 0.0, 1.0, Vec3::ZERO, Vec3::Y));
+    let rim_mat = k.mats.add(StandardMaterial { base_color: Color::WHITE, unlit: true, alpha_mode: AlphaMode::Add, cull_mode: None, ..default() });
+    k.cmd.spawn((Mesh3d(rim.clone()), MeshMaterial3d(rim_mat), Transform::default(), RenderLayers::layer(LAYER), CrewTag, AtmoRim(rim), bevy::camera::visibility::NoFrustumCulling, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
+    // the sun's glare (scene.js sunSprite): additive, far behind the station, so the station is drawn over it
+    let glare_tex = k.images.add(glare_image(128));
+    let glare_mat = k.mats.add(StandardMaterial { base_color: Color::srgb(1.0, 0.94, 0.82), base_color_texture: Some(glare_tex), unlit: true, alpha_mode: AlphaMode::Add, cull_mode: None, ..default() });
+    let glare_quad = k.meshes.add(Rectangle::new(1.0, 1.0));
+    k.cmd.spawn((Mesh3d(glare_quad), MeshMaterial3d(glare_mat), Transform::from_translation(ORIGIN + sun * far * 0.9).with_scale(Vec3::splat(far * 0.9 * 0.2)), RenderLayers::layer(LAYER), CrewTag, SunGlare(far * 0.9), bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
 
     // spine: the core tube end to end, then each named section
     cyl_x(k, station, l.spine.0, l.spine.1, l.spine.2, hull_dark(), 24);
@@ -834,18 +865,19 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     }
 
     // name labels (scene.js LBL_SPOTS): spine sections, the hub, the wings
-    let mut spots: Vec<(String, V3)> = Vec::new();
+    // (rank: crew_labels — the hub and the wings above the spine's sections when they crowd)
+    let mut spots: Vec<(String, V3, u8)> = Vec::new();
     for s in &l.sections {
         if s.name != "hub" {
-            spots.push((s.name.replace('_', " "), [(s.x0 + s.x1) / 2.0, 40.0 * rs + 10.0, 0.0]));
+            spots.push((s.name.replace('_', " "), [(s.x0 + s.x1) / 2.0, 40.0 * rs + 10.0, 0.0], crew_labels::RANK_SECTION));
         }
     }
-    spots.push(("hub · gravity generator".into(), [l.hub.gen_x, l.hub.r * 1.8, 0.0]));
+    spots.push(("hub · gravity generator".into(), [l.hub.gen_x, l.hub.r * 1.8, 0.0], crew_labels::RANK_MAJOR));
     for a in &l.wings {
-        spots.push((format!("Wing {} · {}", a.id, a.zone), crew_layout::radial(a.r + 30.0 * rs, a.th, a.x)));
+        spots.push((format!("Wing {} · {}", a.id, a.zone), crew_layout::radial(a.r + 30.0 * rs, a.th, a.x), crew_labels::RANK_MAJOR));
     }
     c.labels = spots.len();
-    for (text, at) in spots {
+    for (idx, (text, at, rank)) in spots.into_iter().enumerate() {
         let anchor = k.group(Some(station), Transform::from_translation(v(at)));
         let (w, h, data) = host.label(&text, 26, "#dfe6f3");
         let (w, h) = (w.max(1), h.max(1));
@@ -853,7 +885,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         let tex = k.images.add(rgba_image(w, h, data, false));
         let m = k.mats.add(StandardMaterial { base_color_texture: Some(tex), unlit: true, alpha_mode: AlphaMode::Blend, cull_mode: None, depth_bias: 1e9, ..default() });
         let quad = k.meshes.add(Rectangle::new(1.0, 1.0));
-        k.cmd.spawn((Mesh3d(quad), MeshMaterial3d(m), Transform::default(), RenderLayers::layer(LAYER), CrewTag, CrewLabel { anchor, aspect: w as f32 / h as f32 }, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
+        k.cmd.spawn((Mesh3d(quad), MeshMaterial3d(m), Transform::default(), Visibility::default(), RenderLayers::layer(LAYER), CrewTag, CrewLabel { anchor, aspect: w as f32 / h as f32, rank, idx }, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
     }
 
     // small craft around the station: in Earth orbit with it, not turning with it (scene.js CRAFT)
@@ -922,6 +954,10 @@ fn fixed_world(xm: f64, p: V3) -> Vec3 {
 pub fn camera_preset(world: &mut World) -> String {
     world.resource::<Crew>().preset.clone()
 }
+/// The spin speed, × real time (for tests).
+pub fn speed(world: &mut World) -> f32 {
+    world.resource::<Crew>().speed
+}
 /// Name labels drawn (for tests).
 pub fn labels(world: &mut World) -> usize {
     world.resource::<Crew>().labels
@@ -960,7 +996,7 @@ fn commands(
                     cmd.entity(e).despawn();
                 }
                 let l = layout_crew(&model);
-                *c = Crew { open: true, ..Crew::default() };
+                *c = Crew { open: true, speed: c.speed, labels_on: c.labels_on, ..Crew::default() };
                 let _ = &window;
                 let (az, el, dist, at, _) = preset(&l, "overview");
                 (c.az, c.el, c.dist, c.target) = (az, el, dist, fixed_world(l.xm, at));
@@ -987,6 +1023,8 @@ fn commands(
                 c.follow = follow;
                 c.preset = if known { name } else { "overview".into() };
             }
+            Cmd::CrewSpeed(x) => c.speed = if x.is_finite() { x.clamp(0.0, 600.0) } else { SPEED },
+            Cmd::CrewLabels(on) => c.labels_on = on,
             Cmd::CrewSelect(id) => {
                 let k = id.and_then(|id| c.layout.as_ref().and_then(|l| l.parcels.iter().position(|p| p.id == id)));
                 select(&mut c, &mut mats, k);
@@ -1035,7 +1073,7 @@ fn frame(
     )>,
     mut mats: ResMut<Assets<StandardMaterial>>,
     host: NonSend<HostRes>,
-    mut blinks: ParamSet<(Query<&mut Visibility, With<Blink>>, Query<(&Nav, &mut Visibility)>)>,
+    mut blinks: ParamSet<(Query<&mut Visibility, With<Blink>>, Query<(&Nav, &mut Visibility)>, Query<&mut Visibility, Or<(With<SunDisc>, With<SunGlare>)>>)>,
 ) {
     if !c.open {
         wheel.clear();
@@ -1060,7 +1098,7 @@ fn frame(
     }
     let k = (dt * 60.0).min(6.0);
     // simulated time: the station turns once per rotation period, the orbit once per 92.8 minutes (× SPEED)
-    c.sim += dt * SPEED;
+    c.sim += dt * c.speed;
     let sim = c.sim;
     let period = c.layout.as_ref().map(|l| l.rotation_minutes as f32).unwrap_or(60.0).max(0.1);
     c.turn = (sim * 2.0 * PI / (period * 60.0)) % (2.0 * PI);
@@ -1091,8 +1129,14 @@ fn frame(
         tf.rotation = spin * earth_tilt() * Quat::from_rotation_y(sim * 2.0 * PI / 400000.0 * 60.0);
     }
     let far = c.layout.as_ref().map(|l| (l.ext * 30.0) as f32).unwrap_or(10000.0);
+    c.sun = sun;
+    // the sun's disc and glare go out in Earth's shadow (scene.js: sunSprite.visible = lit > 0.02)
+    let sun_vis = if lit > 0.02 { Visibility::Inherited } else { Visibility::Hidden };
     for mut tf in q.p5().iter_mut() {
         tf.translation = ORIGIN + sun * far * 0.9;
+    }
+    for mut vis in blinks.p2().iter_mut() {
+        *vis = sun_vis;
     }
     for (car, mut tf) in q.p6().iter_mut() {
         let s2 = ((clock * 0.25 + car.ph).sin() + 1.0) / 2.0;
@@ -1187,13 +1231,17 @@ fn frame(
     host.0.crew_pick(id.as_deref());
 }
 
-/// Keep each name label beside its anchor, facing the camera, a fixed height on screen
-/// (the viewer's 12 px labels with their dot at the anchor).
+/// Keep each name label beside its anchor, facing the camera, a fixed height on screen (the
+/// viewer's 12 px labels, dot at the anchor), and show only those that do not crowd a better one
+/// (crew_labels::declutter: the hub and wings first, then the spine's sections). Off with the
+/// page's Labels button.
+#[allow(clippy::type_complexity)]
 fn labels_follow(
+    c: Res<Crew>,
     cams: Query<(&Camera, &GlobalTransform, &Projection), With<CrewCam>>,
     window: Query<&Window, With<PrimaryWindow>>,
     anchors: Query<&GlobalTransform, Without<CrewLabel>>,
-    mut labels: Query<(&CrewLabel, &mut Transform, &mut GlobalTransform), Without<CrewCam>>,
+    mut labels: Query<(&CrewLabel, &mut Transform, &mut GlobalTransform, &mut Visibility), Without<CrewCam>>,
 ) {
     let Ok((cam, cam_gt, proj)) = cams.single() else { return };
     if !cam.is_active {
@@ -1203,17 +1251,162 @@ fn labels_follow(
         Projection::Perspective(p) => p.fov,
         _ => FOV_DEG.to_radians(),
     };
-    let win_h = window.single().map(|w| w.height().max(1.0)).unwrap_or(720.0);
+    let (win_w, win_h) = window.single().map(|w| (w.width().max(1.0), w.height().max(1.0))).unwrap_or((1280.0, 720.0));
     let (rot, eye) = (cam_gt.rotation(), cam_gt.translation());
-    let (right, up) = (rot * Vec3::X, rot * Vec3::Y);
-    for (lb, mut tf, mut gt) in labels.iter_mut() {
+    let right = rot * Vec3::X;
+    let focal = win_h / 2.0 / (fov / 2.0).tan(); // px per unit of view-space slope (fov is vertical)
+    // (label order, its screen rectangle) for the ones in front of the camera
+    let mut onscreen: Vec<(usize, LabelBox)> = Vec::new();
+    for (lb, mut tf, mut gt, _) in labels.iter_mut() {
         let Ok(a) = anchors.get(lb.anchor) else { continue };
         let p = a.translation();
         let px = (p - eye).length() * 2.0 * (fov / 2.0).tan() / win_h; // world size of one screen pixel there
-        let (h, w) = (20.0 * px, 20.0 * px * lb.aspect);
-        tf.translation = p + right * (w / 2.0 + 6.0 * px) + up * (h * 0.7);
+        let (h, w) = (LABEL_PX * px, LABEL_PX * px * lb.aspect);
+        // the texture's dot is h/2 from its left edge: put it on the anchor
+        tf.translation = p + right * (w / 2.0 - h / 2.0);
         tf.rotation = rot;
         tf.scale = Vec3::new(w, h, 1.0);
         *gt = GlobalTransform::from(*tf);
+        if !c.labels_on {
+            continue;
+        }
+        // its anchor on screen (px from the top left); behind the camera or well off screen: not shown (scene.js)
+        let vp = rot.inverse() * (p - eye);
+        if vp.z >= -1e-3 {
+            continue;
+        }
+        let (sx, sy) = (win_w / 2.0 + vp.x / -vp.z * focal, win_h / 2.0 - vp.y / -vp.z * focal);
+        if sx < -0.025 * win_w || sx > 1.025 * win_w || sy < -0.025 * win_h || sy > 1.025 * win_h {
+            continue;
+        }
+        let (hw, ww) = (LABEL_PX, LABEL_PX * lb.aspect);
+        onscreen.push((lb.idx, LabelBox { x0: sx - hw / 2.0, y0: sy - hw / 2.0, x1: sx - hw / 2.0 + ww, y1: sy + hw / 2.0, rank: lb.rank }));
+    }
+    onscreen.sort_by_key(|(i, _)| *i);
+    let boxes: Vec<LabelBox> = onscreen.iter().map(|(_, b)| *b).collect();
+    let show = crew_labels::declutter(&boxes);
+    let shown: std::collections::HashSet<usize> = onscreen.iter().zip(&show).filter(|(_, s)| **s).map(|((i, _), _)| *i).collect();
+    for (lb, _, _, mut vis) in labels.iter_mut() {
+        let v = if shown.contains(&lb.idx) { Visibility::Inherited } else { Visibility::Hidden };
+        if *vis != v {
+            *vis = v;
+        }
+    }
+}
+
+/// Labels shown now (for tests): in front of the camera, not crowded out, labels on.
+pub fn labels_shown(world: &mut World) -> usize {
+    let mut q = world.query::<(&CrewLabel, &Visibility)>();
+    q.iter(world).filter(|(_, v)| **v != Visibility::Hidden).count()
+}
+
+/// Where Earth's edge is seen from `eye`: the plane of the tangent circle (its centre and normal,
+/// toward the eye), the edge's radius in it, and the radius in it out to the atmosphere's edge.
+fn limb(eye: Vec3, center: Vec3, re: f32, ra: f32) -> Option<(Vec3, Vec3, f32, f32)> {
+    let d = (eye - center).length();
+    if d <= ra * 1.0001 {
+        return None;
+    }
+    let n = (eye - center) / d;
+    let h = d - re * re / d; // eye to the plane
+    let ang = |r: f32| (r / d).asin().tan() * h;
+    Some((center + n * (re * re / d), n, ang(re), ang(ra)))
+}
+
+/// The limb glow's ring: blue, brightest at Earth's edge, fading out to the atmosphere's; dim on
+/// Earth's night side (scene.js atmo: day = dot(normal, sun) × 1.2 + 0.45).
+fn rim_mesh(at: Vec3, n: Vec3, r_in: f32, r_out: f32, center: Vec3, sun: Vec3) -> Mesh {
+    let (u, w) = n.any_orthonormal_pair();
+    let rings: [(f32, f32); 3] = [(0.0, 0.95), (0.3, 0.45), (1.0, 0.0)];
+    let mut pos: Vec<[f32; 3]> = Vec::with_capacity(RIM_SEG * 3);
+    let mut col: Vec<[f32; 4]> = Vec::with_capacity(RIM_SEG * 3);
+    for i in 0..RIM_SEG {
+        let t = i as f32 / RIM_SEG as f32 * std::f32::consts::TAU;
+        let dir = u * t.cos() + w * t.sin();
+        for (f, a) in rings {
+            let p = at + dir * (r_in + (r_out - r_in) * f);
+            let day = ((p - center).normalize_or_zero().dot(sun) * 1.2 + 0.45).clamp(0.0, 1.0);
+            pos.push(p.to_array());
+            col.push([0.35 * 1.3, 0.62 * 1.3, 1.3, a * day]);
+        }
+    }
+    let mut idx: Vec<u32> = Vec::with_capacity(RIM_SEG * 12);
+    for i in 0..RIM_SEG {
+        let (a, b) = (i as u32 * 3, ((i + 1) % RIM_SEG) as u32 * 3);
+        for r in 0..2 {
+            idx.extend_from_slice(&[a + r, b + r, a + r + 1, a + r + 1, b + r, b + r + 1]);
+        }
+    }
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, col)
+        .with_inserted_indices(Indices::U32(idx))
+}
+
+/// The sun's soft glare (scene.js sun sprite gradient: white core, warm falloff to nothing).
+fn glare_image(n: u32) -> Image {
+    let mut px = vec![0u8; (n * n * 4) as usize];
+    let stops = [(0.0f32, 1.0f32), (0.06, 0.9), (0.2, 0.3), (0.55, 0.06), (1.0, 0.0)];
+    for y in 0..n {
+        for x in 0..n {
+            let (dx, dy) = ((x as f32 + 0.5) / n as f32 * 2.0 - 1.0, (y as f32 + 0.5) / n as f32 * 2.0 - 1.0);
+            let r = (dx * dx + dy * dy).sqrt().min(1.0);
+            let k = stops.windows(2).find(|s| r <= s[1].0).unwrap_or(&stops[3..5]);
+            let a = k[0].1 + (k[1].1 - k[0].1) * (r - k[0].0) / (k[1].0 - k[0].0);
+            let o = ((y * n + x) * 4) as usize;
+            px[o..o + 4].copy_from_slice(&[255, 255, 255, (a.clamp(0.0, 1.0) * 255.0) as u8]);
+        }
+    }
+    rgba_image(n, n, px, false)
+}
+
+/// The limb glow follows the camera; the glare faces it.
+#[allow(clippy::type_complexity)]
+fn sky_follow(
+    c: Res<Crew>,
+    cams: Query<(&Camera, &GlobalTransform), With<CrewCam>>,
+    rims: Query<&AtmoRim>,
+    mut glares: Query<(&SunGlare, &mut Transform, &mut GlobalTransform), Without<CrewCam>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    if !c.open {
+        return;
+    }
+    let Ok((cam, cam_gt)) = cams.single() else { return };
+    if !cam.is_active {
+        return;
+    }
+    let (eye, rot) = (cam_gt.translation(), cam_gt.rotation());
+    let center = ORIGIN - Vec3::Y * (RE + ALT);
+    if let Some((at, n, r_in, r_out)) = limb(eye, center, RE, RE * ATMO) {
+        for rim in rims.iter() {
+            if let Some(mut m) = meshes.get_mut(&rim.0) {
+                *m = rim_mesh(at, n, r_in, r_out, center, c.sun);
+            }
+        }
+    }
+    for (g, mut tf, mut gt) in glares.iter_mut() {
+        tf.translation = ORIGIN + c.sun * g.0;
+        tf.rotation = rot;
+        *gt = GlobalTransform::from(*tf);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_limb_lies_on_earth_and_the_atmosphere_just_outside() {
+        let center = Vec3::new(0.0, -(RE + ALT), 0.0);
+        let eye = Vec3::new(300.0, 900.0, -400.0);
+        let (at, n, r_in, r_out) = limb(eye, center, RE, RE * ATMO).unwrap();
+        let (u, _) = n.any_orthonormal_pair();
+        let edge = at + u * r_in;
+        // a point of the inner edge is on Earth's surface, and the line of sight there grazes it
+        assert!(((edge - center).length() - RE).abs() / RE < 1e-4);
+        assert!((edge - eye).normalize().dot((edge - center).normalize()).abs() < 1e-2);
+        assert!(r_out > r_in && r_out < r_in * 1.2, "a thin rim: {r_in} .. {r_out}");
+        assert!(limb(center + Vec3::Y * RE, center, RE, RE * ATMO).is_none(), "inside the atmosphere: no rim");
     }
 }

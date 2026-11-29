@@ -1,6 +1,7 @@
 //! Noēsis world view in Bevy (option C) — see README.md.
 pub mod layout;
 pub mod crew_detail;
+pub mod crew_labels;
 pub mod crew_layout;
 #[cfg(feature = "render")]
 pub mod crew;
