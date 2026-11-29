@@ -510,69 +510,54 @@ const LAB = (() => { // shared lab-style materials and textures
   const mat = (c, r, m, extra) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m || 0 }, extra || {}));
   const emis = (c, i) => new T.MeshStandardMaterial({ color: 0x0a0806, emissive: c, emissiveIntensity: i });
   const cnv = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; };
-  // ---- walls and ceilings: art-deco finish on the real shell (operator 2026-11-28: realistic, warm, gold
-  // inlay on dark lacquered wood; our own geometric pattern — no film murals, names or logos) ----
-  const GOLD = '#c9a45c', GOLD_HI = '#e6c98a', GOLD_LO = '#8a6a32';
+  // `brass` is now a white satin trim; the name is kept for the builders that use it.
+  // ---- walls and ceilings: bright starship finish (operator 2026-11-28, second reference: a white sci-fi atrium —
+  // ideas only: light panelled walls, angled white ribs, recessed white light, glossy pale floor; no names or logos) ----
   const data = (w, h, draw) => { const t = cnv(w, h, draw); t.colorSpace = T.NoColorSpace; return t; }; // roughness/metalness maps
-  // one panel (≈1.5 m wide, full wall height): cornice, stepped arch, sunburst, diamond chain, dado, kick plate
-  const decoPanel = (x, w, h, ink) => {
-    const line = (x0, y0, x1, y1, lw) => { x.lineWidth = lw; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
-    x.strokeStyle = ink.line; x.fillStyle = ink.line;
-    x.fillRect(0, 0, w, h * 0.035); x.fillRect(0, h * 0.045, w, 4);                       // cornice
-    x.fillRect(0, h * 0.80, w, 5); x.fillRect(0, h * 0.815, w, 2); x.fillRect(0, h * 0.94, w, h * 0.06); // dado + kick
-    x.fillRect(0, 0, 6, h); x.fillRect(w - 6, 0, 6, h);                                    // pilaster edges
-    const cx = w / 2, top = h * 0.1, base = h * 0.5;
-    for (let i = 0; i < 3; i++) { // three nested stepped arches
-      const r = w * (0.36 - i * 0.08), y = base - i * h * 0.012;
-      x.lineWidth = i ? 3 : 5; x.beginPath(); x.moveTo(cx - r, y); x.lineTo(cx - r, top + r * 0.6 + i * 14); x.arc(cx, top + r * 0.6 + i * 14, r, Math.PI, 0); x.lineTo(cx + r, y); x.stroke();
-    }
-    for (let k = -5; k <= 5; k++) { const a = Math.PI / 2 + k * 0.13; line(cx, base, cx + Math.cos(a) * w * 0.26, base - Math.sin(a) * h * 0.2, 2); } // sunburst
-    line(cx, base, cx, h * 0.8, 3);                                                         // spine
-    for (let i = 0; i < 4; i++) { const y = h * (0.56 + i * 0.06), d = w * 0.06; x.lineWidth = 2.5; x.beginPath(); x.moveTo(cx, y - d); x.lineTo(cx + d, y); x.lineTo(cx, y + d); x.lineTo(cx - d, y); x.closePath(); x.stroke(); }
-    for (const sx of [w * 0.12, w * 0.88]) { line(sx, h * 0.1, sx, h * 0.8, 2); for (let i = 0; i < 6; i++) line(sx - 10, h * (0.16 + i * 0.11), sx + 10, h * (0.16 + i * 0.11), 2); } // fluted side bands
+  // one wall bay (≈1.5 m wide, full height): base trim, two panel rows with deep seams, a recessed light slot, a top channel
+  const bay = (x, w, h, ink) => {
+    x.fillStyle = ink.panel; x.fillRect(0, 0, w, h);
+    x.fillStyle = ink.seam; x.fillRect(0, 0, 5, h); x.fillRect(w - 5, 0, 5, h);                 // bay joints
+    x.fillRect(0, h * 0.06, w, 4); x.fillRect(0, h * 0.42, w, 6); x.fillRect(0, h * 0.7, w, 4); // panel seams
+    x.fillStyle = ink.recess; x.fillRect(0, h * 0.86, w, h * 0.14);                              // base trim (darker)
+    x.fillRect(w * 0.08, h * 0.46, w * 0.84, h * 0.2);                                           // recessed panel
+    x.fillStyle = ink.seam; for (let i = 0; i < 4; i++) x.fillRect(w * (0.14 + i * 0.22), h * 0.48, 3, h * 0.16); // vent slats
+    x.fillRect(0, 0, w, h * 0.035);                                                              // top channel
   };
-  const wallBase = cnv(512, 1024, (x, w, h) => {
-    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b1f16'); g.addColorStop(0.5, '#221911'); g.addColorStop(1, '#1a130d'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 140; i++) { const yy = hash(i, 1, 3, 5) * h, a = 0.05 + hash(i, 2, 3, 5) * 0.08; x.strokeStyle = `rgba(0,0,0,${a})`; x.lineWidth = 1 + hash(i, 3, 3, 5) * 2; x.beginPath(); x.moveTo(0, yy); x.bezierCurveTo(w * 0.3, yy + 6, w * 0.7, yy - 6, w, yy + 3); x.stroke(); } // wood grain
-    const lg = x.createLinearGradient(0, 0, w, 0); lg.addColorStop(0, GOLD_LO); lg.addColorStop(0.5, GOLD_HI); lg.addColorStop(1, GOLD); decoPanel(x, w, h, { line: lg });
-  });
-  const wallMetal = data(512, 1024, (x, w, h) => { x.fillStyle = '#1a1a1a'; x.fillRect(0, 0, w, h); decoPanel(x, w, h, { line: '#ffffff' }); });
-  const wallRough = data(512, 1024, (x, w, h) => { x.fillStyle = '#5a5a5a'; x.fillRect(0, 0, w, h); decoPanel(x, w, h, { line: '#3a3a3a' }); });
-  const wallGlowBase = cnv(512, 1024, (x, w, h) => { // warm cove light under the cornice and a soft glow behind the arch
+  const wallBase = cnv(512, 1024, (x, w, h) => bay(x, w, h, { panel: '#e3e6ea', seam: '#a9b0b8', recess: '#c3c8ce' }));
+  const wallMetal = data(512, 1024, (x, w, h) => bay(x, w, h, { panel: '#262626', seam: '#555555', recess: '#3a3a3a' }));
+  const wallRough = data(512, 1024, (x, w, h) => bay(x, w, h, { panel: '#5c5c5c', seam: '#8a8a8a', recess: '#6e6e6e' }));
+  const wallGlowBase = cnv(512, 1024, (x, w, h) => { // white light in the top channel and the base trim's slot
     x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
-    x.fillStyle = '#ffcf8a'; x.fillRect(0, h * 0.036, w, 7);
-    const rg = x.createRadialGradient(w / 2, h * 0.2, 4, w / 2, h * 0.2, w * 0.3); rg.addColorStop(0, 'rgba(255,190,110,0.55)'); rg.addColorStop(1, 'rgba(255,190,110,0)'); x.fillStyle = rg; x.fillRect(0, 0, w, h * 0.5);
+    x.fillStyle = '#f4f8ff'; x.fillRect(0, h * 0.008, w, 10); x.fillRect(w * 0.1, h * 0.875, w * 0.8, 5);
   });
   const wallCache = new Map();
-  const wall = (rep, double) => { // deco wall material, one panel per ≈1.5 m, repeated rep times across
+  const wall = (rep, double) => { // panelled wall material, one bay per ≈1.5 m, repeated rep times across
     const k = Math.max(1, Math.round(rep * 2) / 2) + (double ? 'd' : '');
     if (!wallCache.has(k)) {
       const r = parseFloat(k), maps = [wallBase, wallGlowBase, wallMetal, wallRough].map(t => { const c = t.clone(); c.repeat.set(r, 1); c.needsUpdate = true; return c; });
-      wallCache.set(k, new T.MeshStandardMaterial({ map: maps[0], emissiveMap: maps[1], emissive: 0xffffff, emissiveIntensity: 0.9, metalnessMap: maps[2], metalness: 1, roughnessMap: maps[3], roughness: 1, side: double ? T.DoubleSide : T.FrontSide }));
+      wallCache.set(k, new T.MeshStandardMaterial({ map: maps[0], emissiveMap: maps[1], emissive: 0xffffff, emissiveIntensity: 1.0, metalnessMap: maps[2], metalness: 1, roughnessMap: maps[3], roughness: 1, side: double ? T.DoubleSide : T.FrontSide }));
     }
     return wallCache.get(k);
   };
-  // coffered ceiling: per ≈4 m coffer, a gold frame round a faceted champagne pyramid, warm light lines in the frame
+  // ceiling: per ≈4 m, white panels framed by beams, a recessed light panel in each
   const cofferDraw = (x, w, h, kind) => {
-    const f = w * 0.09, c = { x: w / 2, y: h / 2 };
-    const fill = kind === 'map' ? ['#d6bd84', '#b99b5f', '#a3864f', '#e3cd98'] : kind === 'metal' ? ['#e6e6e6', '#d0d0d0', '#c4c4c4', '#ececec'] : ['#666', '#707070', '#757575', '#606060'];
-    x.fillStyle = kind === 'map' ? '#1c150f' : kind === 'metal' ? '#1a1a1a' : '#5a5a5a'; x.fillRect(0, 0, w, h);
-    const q = [[f, f], [w - f, f], [w - f, h - f], [f, h - f]];
-    for (let i = 0; i < 4; i++) { const [a0, a1] = [q[i], q[(i + 1) % 4]]; x.fillStyle = fill[i]; x.beginPath(); x.moveTo(a0[0], a0[1]); x.lineTo(a1[0], a1[1]); x.lineTo(c.x, c.y); x.closePath(); x.fill(); }
-    x.strokeStyle = kind === 'map' ? GOLD_HI : kind === 'metal' ? '#fff' : '#333'; x.lineWidth = 10; x.strokeRect(f * 0.5, f * 0.5, w - f, h - f);
-    x.lineWidth = 3; x.strokeRect(f * 0.2, f * 0.2, w - f * 0.4, h - f * 0.4);
+    const pal = { map: ['#eef0f3', '#b8bec6', '#dde1e6'], metal: ['#202020', '#454545', '#2a2a2a'], rough: ['#6a6a6a', '#808080', '#5a5a5a'] }[kind];
+    x.fillStyle = pal[0]; x.fillRect(0, 0, w, h);
+    x.fillStyle = pal[1]; x.fillRect(0, 0, w, w * 0.07); x.fillRect(0, 0, w * 0.07, h);             // beams
+    x.fillStyle = pal[2]; x.fillRect(w * 0.25, h * 0.25, w * 0.5, h * 0.5);                         // light panel housing
   };
   const ceilMap = cnv(512, 512, (x, w, h) => cofferDraw(x, w, h, 'map'));
   const ceilMetal = data(512, 512, (x, w, h) => cofferDraw(x, w, h, 'metal'));
   const ceilRough = data(512, 512, (x, w, h) => cofferDraw(x, w, h, 'rough'));
-  const ceilGlow = cnv(512, 512, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffd9a0'; x.lineWidth = 5; const f = w * 0.09; x.strokeRect(f * 0.82, f * 0.82, w - f * 1.64, h - f * 1.64); });
+  const ceilGlow = cnv(512, 512, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#e9f0ff'; x.fillRect(w * 0.28, h * 0.28, w * 0.44, h * 0.44); });
   const ceilCache = new Map();
-  const ceiling = (L, W) => { // a coffer every ≈4 m each way
+  const ceiling = (L, W) => { // a panel every ≈4 m each way
     const k = Math.round(L / 4) + 'x' + Math.round(W / 4);
     if (!ceilCache.has(k)) {
       const rx = Math.max(1, Math.round(L / 4)), rz = Math.max(1, Math.round(W / 4));
       const maps = [ceilMap, ceilGlow, ceilMetal, ceilRough].map(t => { const c = t.clone(); c.repeat.set(rx, rz); c.needsUpdate = true; return c; });
-      ceilCache.set(k, new T.MeshStandardMaterial({ map: maps[0], emissiveMap: maps[1], emissive: 0xffffff, emissiveIntensity: 1.1, metalnessMap: maps[2], metalness: 1, roughnessMap: maps[3], roughness: 1 }));
+      ceilCache.set(k, new T.MeshStandardMaterial({ map: maps[0], emissiveMap: maps[1], emissive: 0xffffff, emissiveIntensity: 0.5, metalnessMap: maps[2], metalness: 1, roughnessMap: maps[3], roughness: 1 }));
     }
     return ceilCache.get(k);
   };
@@ -586,12 +571,11 @@ const LAB = (() => { // shared lab-style materials and textures
     x.strokeStyle = 'rgba(190,250,255,0.9)'; x.lineWidth = 2; x.strokeRect(6, 6, w - 12, h - 12); x.lineWidth = 1.5; for (let i = 0; i < 6; i++) { x.beginPath(); for (let k = 0; k < w; k += 6) { const y = 40 + i * 32 + Math.sin(k / 30 + i) * 8 * hash(i, 1, 2, 83); k ? x.lineTo(k, y) : x.moveTo(k, y); } x.stroke(); }
     x.fillStyle = 'rgba(220,255,255,0.9)'; for (let i = 0; i < 14; i++) x.fillRect(20 + i * 34, h - 40 - hash(i, 3, 2, 83) * 60, 18, 4);
   });
-  const floorTex = cnv(1024, 1024, (x, w, h) => { // polished dark-walnut floor with brass inlay lines and a diamond at each crossing
-    x.fillStyle = '#211913'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i++) { const yy = hash(i, 4, 6, 8) * h; x.strokeStyle = `rgba(0,0,0,${0.05 + hash(i, 5, 6, 8) * 0.07})`; x.lineWidth = 2; x.beginPath(); x.moveTo(0, yy); x.lineTo(w, yy + 4); x.stroke(); }
-    x.strokeStyle = '#8a6a36'; x.lineWidth = 3;
-    for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * w / 4, 0); x.lineTo(i * w / 4, h); x.stroke(); x.beginPath(); x.moveTo(0, i * h / 4); x.lineTo(w, i * h / 4); x.stroke(); }
-    x.fillStyle = '#b8914e'; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const cx = i * w / 4, cy = j * h / 4, d = 14; x.beginPath(); x.moveTo(cx, cy - d); x.lineTo(cx + d, cy); x.lineTo(cx, cy + d); x.lineTo(cx - d, cy); x.closePath(); x.fill(); }
+  const floorTex = cnv(1024, 1024, (x, w, h) => { // glossy pale-grey deck plates with dark seams and a light line every other seam
+    x.fillStyle = '#a9b0b8'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#5f666e'; for (let i = 0; i <= 4; i++) { x.fillRect(i * w / 4 - 3, 0, 6, h); x.fillRect(0, i * h / 4 - 3, w, 6); }
+    x.fillStyle = '#f4f8ff'; x.fillRect(w / 2 - 2, 0, 4, h);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#a4abb3' : '#b2b8bf'; x.fillRect(i * w / 4 + 6, j * h / 4 + 6, w / 4 - 12, h / 4 - 12); }
   });
   const haloTex = cnv(128, 128, (x, w, h) => { const gr = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
   const halo = (c, op) => new T.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending });
@@ -600,12 +584,13 @@ const LAB = (() => { // shared lab-style materials and textures
     mat, emis, wall, ceiling, hudTex, holoTex, floorTex, halo, decal,
     steel: mat(0x9aa1a8, 0.3, 0.85), white: mat(0xe8ebee, 0.32, 0.15), black: mat(0x0d0f11, 0.12, 0.5), seat: mat(0xc9cdd1, 0.45, 0.1),
     shell: mat(0xb7bec6, 0.55, 0.2), ceil: mat(0x2a2f34, 0.5, 0.5), rack: mat(0x15323a, 0.4, 0.6), door: mat(0xdfe3e7, 0.3, 0.5),
-    cool: emis(0xf4f8fb, 2.6), warm: emis(0xffd49a, 2.4), cyan: emis(0x2ccfe8, 1.9), amber: emis(0xffa53a, 2.0),
-    brass: mat(0xb8914e, 0.28, 0.95),
+    cool: emis(0xf4f8fb, 2.6), warm: emis(0xf2f6ff, 2.4), cyan: emis(0x2ccfe8, 1.9), amber: emis(0xffa53a, 2.0),
+    brass: mat(0xe6e9ec, 0.3, 0.4),
+    upholstery: mat(0x5c1422, 0.55, 0.05),
     glass: new T.MeshStandardMaterial({ color: 0x9fdce6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false }),
     fluid: new T.MeshStandardMaterial({ color: 0x0b3a44, emissive: 0x2ccfe8, emissiveIntensity: 1.1, transparent: true, opacity: 0.85 }),
     holo: new T.MeshBasicMaterial({ map: holoTex, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }),
-    hWhite: halo(0xffe2b8, 0.2), hCyan: halo(0x3fd6ec, 0.35), hAmber: halo(0xffa53a, 0.5),
+    hWhite: halo(0xeaf2ff, 0.22), hCyan: halo(0x3fd6ec, 0.35), hAmber: halo(0xffa53a, 0.5),
   };
 })();
 const tint = (m, color) => { if (typeof color !== 'string') return m; const c = m.clone(); try { c.color = new T.Color(color); } catch (e) { return m; } return c; };
@@ -669,7 +654,7 @@ const BUILD = {
     if (it.label) labelPlate(k, it.label, sx * 0.8, sy / 2 - sx * 0.12, 0.01, 0);
   },
   seat(k, it, [sx, sy, sz]) { // pedestal, seat and back (the back on +z); the original seat is 0.75 × 1.25 × 0.75 m
-    const s = Math.min(sx / 0.75, sz / 0.75, sy / 1.25), y0 = -sy / 2, m = tint(LAB.seat, it.color), g = new T.Group(); g.position.y = y0; g.scale.setScalar(s); k.add(g);
+    const s = Math.min(sx / 0.75, sz / 0.75, sy / 1.25), y0 = -sy / 2, m = tint(LAB.upholstery, it.color), g = new T.Group(); g.position.y = y0; g.scale.setScalar(s); k.add(g);
     mesh(new T.CylinderGeometry(0.05, 0.22, 0.42, 16), LAB.steel, g, 0, 0.21, 0);
     const st = mesh(new T.CapsuleGeometry(0.26, 0.2, 6, 16), m, g, 0, 0.5, 0); st.rotation.z = Math.PI / 2;
     mesh(new T.CapsuleGeometry(0.24, 0.35, 6, 16), m, g, 0, 0.92, 0.25);
@@ -786,7 +771,7 @@ const BUILD = {
     mesh(new T.BoxGeometry(sx * 1.12, sy * 0.6, sz * 1.12), LAB.brass, k, 0, sy * 0.25, 0);
     mesh(new T.BoxGeometry(sx, sy, sz), it.color ? LAB.emis(new T.Color(it.color), 2.6) : LAB.warm, k);
     sprite(LAB.hWhite, k, 0, 0, 0, Math.max(0.6, Math.min(2.2, Math.max(sx, sz) * 1.2)));
-    if (ctx.lights.length < 10) { const L = new T.PointLight(it.color || 0xffe2b8, 0, 18, 2); L.userData.i = 24; ctx.lights.push(L); k.add(L); }
+    if (ctx.lights.length < 10) { const L = new T.PointLight(it.color || 0xf2f6ff, 0, 18, 2); L.userData.i = 24; ctx.lights.push(L); k.add(L); }
   },
 };
 
@@ -860,8 +845,27 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
   mesh(new T.BoxGeometry(L, 0.1, Wd), LAB.ceiling(L, Wd), g, 0, H - 0.1, 0);
   for (const e of [-1, 1]) mesh(new T.BoxGeometry(0.15, H, Wd), LAB.wall(Wd / 1.5), g, e * (L / 2 + 0.075), H / 2, 0);
   mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, -Wd / 2 - 0.075);
+  // the planner's shell structure: angled white ribs along both long walls every ≈7 m, with a white light strip on
+  // their inner face, joined by a beam across the ceiling
+  const nRib = Math.max(2, Math.round(L / 7));
+  for (let i = 0; i <= nRib; i++) {
+    const x = -L / 2 + 0.2 + (L - 0.4) * i / nRib;
+    for (const e of [-1, 1]) {
+      const rib = mesh(new T.BoxGeometry(0.35, H * 1.02, 0.5), LAB.white, g, x, H / 2, e * (Wd / 2 - 0.55)); rib.rotation.x = -e * 0.22;
+      mesh(new T.BoxGeometry(0.07, H * 0.78, 0.02), LAB.warm, rib, 0, 0, -e * 0.26);
+    }
+    mesh(new T.BoxGeometry(0.32, 0.32, Wd - 0.4), LAB.white, g, x, H - 0.28, 0);
+  }
   // a hall (no round room inside) is closed on its fourth side too
   if (doc && !items.some(it => it.kind === 'round_wall')) mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
+  // a hall's centre light: a white disc in three glowing rings under the ceiling
+  if (doc && !items.some(it => it.kind === 'round_wall')) {
+    const c = new T.Group(); c.position.set(0, H - 0.45, 0); g.add(c);
+    mesh(new T.CylinderGeometry(2.6, 2.6, 0.12, 64), LAB.white, c);
+    [2.4, 1.75, 1.1].forEach(r => { const t = mesh(new T.TorusGeometry(r, 0.06, 10, 96), LAB.warm, c, 0, -0.08, 0); t.rotation.x = Math.PI / 2; });
+    mesh(new T.CylinderGeometry(0.55, 0.55, 0.08, 48), LAB.warm, c, 0, -0.1, 0);
+    sprite(LAB.hWhite, c, 0, -0.3, 0, 6);
+  }
   if (!doc) { // build-yourself (or not yet built): an empty shell with a door from the corridor
     mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
     const k = new T.Group(); k.position.set(0, 1.3, -Wd / 2 + 0.1); g.add(k); BUILD.door(k, { label: p.id }, [2.6, 2.6, 0.2], ctx);
@@ -888,7 +892,7 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
   }
   // a hall (no round room) is long and wide: one soft hemisphere light fills it while you are inside,
   // instead of dozens of point lights (each one costs every pixel of the frame)
-  if (doc && !items.some(it => it.kind === 'round_wall')) { const hemi = new T.HemisphereLight(0xffe7c4, 0x2a2018, 0); hemi.position.set(0, H, 0); hemi.userData.i = 1.6; g.add(hemi); ctx.lights.push(hemi); }
+  if (doc && !items.some(it => it.kind === 'round_wall')) { const hemi = new T.HemisphereLight(0xf4f8ff, 0x9aa1a8, 0); hemi.position.set(0, H, 0); hemi.userData.i = 0.9; g.add(hemi); ctx.lights.push(hemi); }
   if (ctx.lights[0]) { const L0 = ctx.lights[0]; L0.castShadow = true; L0.shadow.mapSize.set(1024, 1024); L0.shadow.bias = -0.003; L0.shadow.camera.near = 0.1; L0.shadow.camera.far = 20; }
   g.traverse(o => { if (o.isMesh) { const tr = o.material.transparent; o.castShadow = !tr && o.geometry.type !== 'CircleGeometry' && o.geometry.type !== 'PlaneGeometry'; o.receiveShadow = !tr; } });
   // where to stand: just inside the door, looking at the compute column (else the room's middle)
