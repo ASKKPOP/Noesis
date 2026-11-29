@@ -65,6 +65,16 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 41 — 2026‑11‑28 · “get that task” (Grid Builder Crew moved to the Mac Studio), “merge &amp; deploy”</h2>
+  <p class="sub">Class C — no logic changed in this repo by this session (a move, a merge of already-verified work, a deploy, this log).</p>
+  <ul>
+    <li><b>Crew moved</b> <span class="tag done">done</span> — the Grid Builder Crew (<code>ASKKPOP/noesis-grid-builder</code>) now runs on the Mac Studio; the first Mac's crewd stays off (one crewd only). Bundle fetched over the noesiis host, checksums checked twice, server copy removed; new local <code>.env</code> (fresh Postgres password); <code>move-mac.sh import</code>. Restored counts equal the manifest (7 runs, 6,945 objects, 3 Grids; Genesis <code>99df860</code>). Checked twice: real embedder, search, 334 tests, typecheck, publish (870 checks, 0 failed), live file at the same commit.</li>
+    <li><b>Two guide errors found</b> (fixed in builder PR 21 by the first Mac's session): crewd does not publish at start; Homebrew Docker needs <code>cliPluginsExtraDirs</code> for <code>docker compose</code>. Node raised to 26 on the Mac Studio; grid tests under Node 26: 4,568 passed, 42 skipped.</li>
+    <li><b>PR 104 merged</b> as <code>14d552ed</code> (Bevy label declutter P-CREWLABEL-01/02, Earth's rim glow, sun glare, Labels and Time buttons). Remote branch deleted.</li>
+    <li><b>Deployed</b> <code>dashboard</code> from <code>main@14d552ed</code>; rollback image <code>noesiis-dashboard:pre-crew-labels-2026-11-28</code>; nginx reloaded. Checked twice from outside: <code>/</code>, <code>/map</code>, <code>/worldmap/*</code>, <code>/grids/</code> 200; the bundle exports <code>crew_labels</code> and <code>crew_speed</code>. Looked at live in a browser with the tab in front: Bevy draws (crew iframe hidden), Labels off hides the labels, With Earth and 600× work, the rim glow shows. A hidden tab falls back to three.js after 20 s, as documented. <span class="q">Seen, not fixed: the station's hull reads dark against Earth in Bevy.</span></li>
+    <li><b>Not done</b>: Lean and Java are not installed on the Mac Studio, so class A/B work cannot be verified there yet. Dashboard unit tests were not run under Node 26.</li>
+  </ul>
+
   <h2>Session 40 — 2026‑11‑24 · “A live Brain accepts a taught skill from hot ties only”</h2>
   <p class="sub">Request: the operator's answer to the question Session 34 left open — trust hot ties only. Brain only; nothing deployed. Same branch and PR as Session 34 (PR #72).</p>
   <ul>

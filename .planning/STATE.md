@@ -349,6 +349,11 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 - **Bevy crew view, parity pass 3 — BUILT 2026-11-28 (branch `feat/bevy-crew-parity-2`, PR open).** Labels, camera presets
   (side-panel buttons → `crew_camera`), sun shadows (one cascade), the orbit with eclipses, clouds + baked night-side city
   lights on a procedural Earth mapped like the viewer's, elevator cars (`spoke.elevator`, in parity) and 60 craft.
+- **Parity 3 follow-up (PR 104: label declutter P-CREWLABEL-01/02, rim glow, sun glare, Labels/Time buttons) — MERGED `14d552ed` and
+  DEPLOYED (`dashboard`) 2026-11-28**; seen live in a browser with Bevy drawing. Open: the hull reads dark against Earth.
+- **The crew moved to the Mac Studio 2026-11-28.** crewd runs there only (never start it on the first Mac again). Guide:
+  `noesis-grid-builder/docs/OTHER-MAC-SESSION.md`. Genesis main `99df860`, 870 checks, 0 failed. The Mac Studio has no Lean or
+  Java yet (class A/B verification cannot run there).
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 
