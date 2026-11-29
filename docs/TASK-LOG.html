@@ -65,6 +65,16 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 42 — 2026‑11‑28 · “Your choice, go” (first crew round on the Mac Studio); “time is realtime”, “show always clear”, “too strong … 태양 눈부심”</h2>
+  <p class="sub">Class C — presentation only: no renderer, room or registry decision changed. P-CREWVIEW and P-CREWLABEL are untouched.</p>
+  <ul>
+    <li><b>Crew round <code>sywu6f7cfqwm</code></b> <span class="tag done">done</span> — Claude's choice of gap: Wings E (workshops) and F (plant rooms) had no radiator arrays and almost no hatches, though the detail brief asked for both. Two helpers, add-only, through the <code>crew</code> CLI. E: +21 radiator_fin, +42 hatch, +2 sensor_dish (318 parts). F: +34, +65, +1 (310 parts). <code>crew verify</code> OK twice (2 commits, 0 problems). Genesis main <code>d81bbd7</code>, 870 checks, 0 failed, live at the same commit. <span class="q">The outer faces are almost covered by exterior blocks, so the radiators stand edge-on in the 1 m gaps instead of as broad arrays. The lead read the Grid repo under <code>data/</code> directly once (read-only) while studying the gap; the rule is the CLI only.</span></li>
+    <li><b>Time is real time</b> — the Time buttons (Real time / 60× / 600×), <code>crew_speed</code>, <code>Cmd::CrewSpeed</code> and the store's <code>spinSpeed</code> are removed; the view runs at 1×. Same in the crew viewer (builder PR 22).</li>
+    <li><b>Always clear</b> — the cause was the fill light, not only the night: the hull was near black in daylight too. <code>FILL_LIGHT</code> 1.2 (was 0.5/π), pale blue; in Earth's shadow the sun's light on the station falls to 60 % (<code>NIGHT_FILL</code>), not to nothing. Seen locally in daylight (Bevy bundle built from this branch). <span class="q">The night side itself was not seen: it comes about half an hour into a real-time orbit.</span></li>
+    <li><b>Softer sun</b> — glare 40 % of its size at 40 % strength; the disc 60 % of its size. Not seen with the sun in frame.</li>
+    <li><b>Tests</b> — viz-rs <code>cargo test</code> ×2 (19 + 12 + 3); dashboard vitest ×2 (118 files, 997 tests); check-wiki clean. Wiki: architecture and D-V3-46 updated. <code>docs/grids/index.html</code> regenerated from the builder branch.</li>
+  </ul>
+
   <h2>Session 41 — 2026‑11‑28 · “get that task” (Grid Builder Crew moved to the Mac Studio), “merge &amp; deploy”</h2>
   <p class="sub">Class C — no logic changed in this repo by this session (a move, a merge of already-verified work, a deploy, this log).</p>
   <ul>

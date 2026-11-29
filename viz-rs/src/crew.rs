@@ -28,9 +28,18 @@ use std::f32::consts::PI;
 const ORIGIN: Vec3 = Vec3::new(0.0, 60000.0, 0.0);
 const LAYER: usize = 2;
 const FOV_DEG: f32 = 42.0;
-/// The crew viewer plays the station's turn this many times faster than real time (its default
-/// of Real time, 60×, 600×; the page's Time buttons change it, Cmd::CrewSpeed).
-const SPEED: f32 = 60.0;
+/// In Earth's shadow the sun's light on the station falls to this share, not to nothing: the station
+/// must read clearly on the night side too (operator, 2026-11-28).
+const NIGHT_FILL: f32 = 0.6;
+/// The sun's light on the station, lux-like (Bevy's illuminance at this view's exposure).
+const SUN_LIGHT: f32 = 3.4;
+/// The fill light on the station's shadowed faces: about a third of the sun, pale blue (Earthshine).
+const FILL_LIGHT: f32 = 1.2;
+const FILL_COLOR: u32 = 0xb4c4e0;
+/// The sun's glare: its width as a share of its distance, and its strength (the viewer's sprite was 0.2
+/// and 1.0: too strong, operator 2026-11-28).
+const GLARE_SIZE: f32 = 0.08;
+const GLARE_STRENGTH: f32 = 0.4;
 /// A name label's height on screen, px: the viewer's 12 px text (crew labels are drawn 26 px + 12).
 const LABEL_PX: f32 = 17.5;
 /// Earth's atmosphere for the limb glow (the viewer's 1.012 × Earth's radius).
@@ -76,10 +85,8 @@ struct Crew {
     goal: Option<(f32, f32, f32, Vec3)>,
     follow: bool,
     preset: String,
-    /// Simulated seconds (the viewer's simT: real time × speed).
+    /// Seconds the view has run: time is real time (operator, 2026-11-28; the viewer's simT at 1×).
     sim: f32,
-    /// × real time (SPEED until the page says otherwise).
-    speed: f32,
     /// Name labels shown at all (the page's Labels button).
     labels_on: bool,
     /// The sun's direction (world), for the limb glow's day side.
@@ -92,7 +99,7 @@ struct Crew {
 
 impl Default for Crew {
     fn default() -> Self {
-        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, speed: SPEED, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO }
+        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO }
     }
 }
 
@@ -235,8 +242,9 @@ fn spawn_camera(mut cmd: Commands) {
         // Bevy scales light by 1 / (1.2 · 2^ev100)
         Tonemapping::AcesFitted,
         Exposure { ev100: -(1.2f32 * 1.05 / 0.6).log2() },
-        // three's AmbientLight 0x202530 · 0.25 plus its HemisphereLight (sky 0x0a0c14, Earthshine 0x2d5c96, · 0.55), averaged
-        AmbientLight { color: hex(0x3a5a86), brightness: 0.5 / PI, affects_lightmapped_meshes: true },
+        // the fill on faces the sun does not reach. The viewer's ambient + Earthshine (0x3a5a86 · 0.5 / π) left the
+        // hull near black in Bevy, by day too; the station must always read clearly (operator, 2026-11-28)
+        AmbientLight { color: hex(FILL_COLOR), brightness: FILL_LIGHT, affects_lightmapped_meshes: true },
         Transform::from_translation(ORIGIN + Vec3::new(0.0, 300.0, 900.0)).looking_at(ORIGIN, Vec3::Y),
         CrewCam,
         RenderLayers::layer(LAYER),
@@ -651,9 +659,9 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     let sun = sun0();
     // the one directional light WebGL2 draws, and the one that casts shadows (one cascade over the station)
     let shadow = bevy::light::CascadeShadowConfigBuilder { num_cascades: 1, minimum_distance: 1.0, maximum_distance: (l.ext * 12.0) as f32, first_cascade_far_bound: (l.ext * 12.0) as f32, overlap_proportion: 0.2 }.build();
-    k.cmd.spawn((DirectionalLight { color: hex(0xfff4e6), illuminance: 3.4, shadow_maps_enabled: true, shadow_depth_bias: 0.04, shadow_normal_bias: 1.2, ..default() }, shadow, Transform::from_translation(ORIGIN + sun).looking_at(ORIGIN, Vec3::Y), RenderLayers::layer(LAYER), CrewTag, CrewSun));
+    k.cmd.spawn((DirectionalLight { color: hex(0xfff4e6), illuminance: SUN_LIGHT, shadow_maps_enabled: true, shadow_depth_bias: 0.04, shadow_normal_bias: 1.2, ..default() }, shadow, Transform::from_translation(ORIGIN + sun).looking_at(ORIGIN, Vec3::Y), RenderLayers::layer(LAYER), CrewTag, CrewSun));
     // (three's HemisphereLight — blue Earthshine — is folded into the camera's ambient: WebGL2 allows one directional light)
-    let sun_disc = k.mesh(None, Sphere::new(far * 0.02).mesh().uv(16, 10), basic(0xfffaeb, 1.0, Blend::Normal, None), Transform::from_translation(ORIGIN + sun * far * 0.9));
+    let sun_disc = k.mesh(None, Sphere::new(far * 0.012).mesh().uv(16, 10), basic(0xfffaeb, 1.0, Blend::Normal, None), Transform::from_translation(ORIGIN + sun * far * 0.9));
     k.cmd.entity(sun_disc).insert((CrewTag, SunDisc, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
     k.cmd.entity(sky).insert((bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
     let earth_at = ORIGIN - Vec3::Y * (RE + ALT);
@@ -674,9 +682,9 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     k.cmd.spawn((Mesh3d(rim.clone()), MeshMaterial3d(rim_mat), Transform::default(), RenderLayers::layer(LAYER), CrewTag, AtmoRim(rim), bevy::camera::visibility::NoFrustumCulling, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
     // the sun's glare (scene.js sunSprite): additive, far behind the station, so the station is drawn over it
     let glare_tex = k.images.add(glare_image(128));
-    let glare_mat = k.mats.add(StandardMaterial { base_color: Color::srgb(1.0, 0.94, 0.82), base_color_texture: Some(glare_tex), unlit: true, alpha_mode: AlphaMode::Add, cull_mode: None, ..default() });
+    let glare_mat = k.mats.add(StandardMaterial { base_color: Color::srgb(1.0, 0.94, 0.82).with_alpha(GLARE_STRENGTH), base_color_texture: Some(glare_tex), unlit: true, alpha_mode: AlphaMode::Add, cull_mode: None, ..default() });
     let glare_quad = k.meshes.add(Rectangle::new(1.0, 1.0));
-    k.cmd.spawn((Mesh3d(glare_quad), MeshMaterial3d(glare_mat), Transform::from_translation(ORIGIN + sun * far * 0.9).with_scale(Vec3::splat(far * 0.9 * 0.2)), RenderLayers::layer(LAYER), CrewTag, SunGlare(far * 0.9), bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
+    k.cmd.spawn((Mesh3d(glare_quad), MeshMaterial3d(glare_mat), Transform::from_translation(ORIGIN + sun * far * 0.9).with_scale(Vec3::splat(far * 0.9 * GLARE_SIZE)), RenderLayers::layer(LAYER), CrewTag, SunGlare(far * 0.9), bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
 
     // spine: the core tube end to end, then each named section
     cyl_x(k, station, l.spine.0, l.spine.1, l.spine.2, hull_dark(), 24);
@@ -954,10 +962,6 @@ fn fixed_world(xm: f64, p: V3) -> Vec3 {
 pub fn camera_preset(world: &mut World) -> String {
     world.resource::<Crew>().preset.clone()
 }
-/// The spin speed, × real time (for tests).
-pub fn speed(world: &mut World) -> f32 {
-    world.resource::<Crew>().speed
-}
 /// Name labels drawn (for tests).
 pub fn labels(world: &mut World) -> usize {
     world.resource::<Crew>().labels
@@ -996,7 +1000,7 @@ fn commands(
                     cmd.entity(e).despawn();
                 }
                 let l = layout_crew(&model);
-                *c = Crew { open: true, speed: c.speed, labels_on: c.labels_on, ..Crew::default() };
+                *c = Crew { open: true, labels_on: c.labels_on, ..Crew::default() };
                 let _ = &window;
                 let (az, el, dist, at, _) = preset(&l, "overview");
                 (c.az, c.el, c.dist, c.target) = (az, el, dist, fixed_world(l.xm, at));
@@ -1023,7 +1027,6 @@ fn commands(
                 c.follow = follow;
                 c.preset = if known { name } else { "overview".into() };
             }
-            Cmd::CrewSpeed(x) => c.speed = if x.is_finite() { x.clamp(0.0, 600.0) } else { SPEED },
             Cmd::CrewLabels(on) => c.labels_on = on,
             Cmd::CrewSelect(id) => {
                 let k = id.and_then(|id| c.layout.as_ref().and_then(|l| l.parcels.iter().position(|p| p.id == id)));
@@ -1097,8 +1100,8 @@ fn frame(
         }
     }
     let k = (dt * 60.0).min(6.0);
-    // simulated time: the station turns once per rotation period, the orbit once per 92.8 minutes (× SPEED)
-    c.sim += dt * c.speed;
+    // real time: the station turns once per rotation period, the orbit once per 92.8 minutes
+    c.sim += dt;
     let sim = c.sim;
     let period = c.layout.as_ref().map(|l| l.rotation_minutes as f32).unwrap_or(60.0).max(0.1);
     c.turn = (sim * 2.0 * PI / (period * 60.0)) % (2.0 * PI);
@@ -1120,7 +1123,7 @@ fn frame(
     let lit = if cs <= 0.0 { 1.0 } else { ((dd - RE) / 60e3 + 0.5).clamp(0.0, 1.0) };
     for (mut tf, mut light) in q.p2().iter_mut() {
         *tf = Transform::from_translation(ORIGIN + sun).looking_at(ORIGIN, if sun.cross(Vec3::Y).length_squared() > 1e-6 { Vec3::Y } else { Vec3::Z });
-        light.illuminance = 3.4 * lit;
+        light.illuminance = SUN_LIGHT * (NIGHT_FILL + (1.0 - NIGHT_FILL) * lit);
     }
     for mut tf in q.p3().iter_mut() {
         tf.rotation = spin * earth_tilt();

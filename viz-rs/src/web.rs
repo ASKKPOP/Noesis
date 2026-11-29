@@ -207,11 +207,6 @@ pub fn crew_select(id: Option<String>) {
 pub fn crew_camera(name: String) {
     scene::push(Cmd::CrewCamera(name));
 }
-/// The crew view's spin speed, × real time: the viewer's 1, 60 (its default) or 600.
-#[wasm_bindgen]
-pub fn crew_speed(times: f64) {
-    scene::push(Cmd::CrewSpeed(times as f32));
-}
 /// Show the crew view's name labels (true) or none (false).
 #[wasm_bindgen]
 pub fn crew_labels(on: bool) {

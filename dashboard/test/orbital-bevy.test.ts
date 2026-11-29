@@ -31,7 +31,6 @@ function fakeModule() {
         set_crew_model: (j) => calls.push(`crew:${JSON.parse(j).grid}`),
         crew_select: (id) => calls.push(`crew.select:${id ?? ''}`),
         crew_camera: (n) => calls.push(`crew.camera:${n}`),
-        crew_speed: (x) => calls.push(`crew.speed:${x}`),
         crew_labels: (on) => calls.push(`crew.labels:${on}`),
         crew_close: () => calls.push('crew.close'),
         crew_stats: () => '{}',
@@ -298,8 +297,6 @@ describe('mountCrewBevy (the crew-built Grid, D-V3-46)', () => {
         expect(h.querySelector('#noesis-bevy-canvas')).not.toBeNull();
         handle.camera('spine');
         expect(f.calls.at(-1)).toBe('crew.camera:spine');
-        handle.speed(600);
-        expect(f.calls.at(-1)).toBe('crew.speed:600');
         handle.labels(false);
         expect(f.calls.at(-1)).toBe('crew.labels:false');
         f.last().onCrewPick?.('A-01-d1');
@@ -349,10 +346,9 @@ describe('mountCrewBevy (the crew-built Grid, D-V3-46)', () => {
         expect(f.calls.at(-1)).toBe('paused:true');
     });
 
-    it('a bundle without the speed and label calls (built before them) ignores those buttons and keeps drawing', async () => {
+    it('a bundle without the label call (built before it) ignores that button and keeps drawing', async () => {
         const f = fakeModule();
         const old = { ...f.mod } as Partial<VizModule>;
-        delete old.crew_speed;
         delete old.crew_labels;
         __testing.use({ module: async () => old as VizModule, webgl2: true });
         const h = box();
@@ -363,11 +359,10 @@ describe('mountCrewBevy (the crew-built Grid, D-V3-46)', () => {
         await flush();
         f.last().onCrewReady?.(true);
         const handle = await pending;
-        handle.speed(1);
         handle.labels(false);
         expect(fatal).toEqual([]);
         expect(h.querySelector('#noesis-bevy-canvas')).not.toBeNull();
-        expect(f.calls.some((c) => c.startsWith('crew.speed') || c.startsWith('crew.labels'))).toBe(false);
+        expect(f.calls.some((c) => c.startsWith('crew.labels'))).toBe(false);
         handle.dispose();
     });
 

@@ -224,13 +224,7 @@ fn crew_grid_opens_draws_picks_and_closes() {
         app.update();
         assert_eq!(noesis_viz::crew::camera_preset(app.world_mut()), want);
     }
-    // spin speed (the viewer's Real time, 60×, 600×) and labels on / off, from the page
-    assert_eq!(noesis_viz::crew::speed(app.world_mut()), 60.0, "the viewer's default");
-    for (x, want) in [(1.0, 1.0), (600.0, 600.0), (f32::NAN, 60.0), (1e6, 600.0), (-3.0, 0.0), (60.0, 60.0)] {
-        scene::push(Cmd::CrewSpeed(x));
-        app.update();
-        assert_eq!(noesis_viz::crew::speed(app.world_mut()), want);
-    }
+    // labels on / off, from the page
     for _ in 0..3 {
         app.update();
     }
