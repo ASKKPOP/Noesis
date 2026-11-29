@@ -71,6 +71,9 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-CREWVIEW-02 | The page asks the viewer to open a room only after a click on that parcel in a showing Bevy, and only a room the viewer listed as enterable; a click on a listed room does ask for it; a room opening ends that pick. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
 | P-CREWLABEL-01 | No two name labels shown in the crew-built Grid's Bevy view overlap on screen. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLabels.lean | viz-rs/src/crew_labels.rs |
 | P-CREWLABEL-02 | A label is hidden only if it overlaps a shown label that ranks above it (a better rank — the hub and wings above spine sections — or the same rank and earlier); the top-ranked label always shows; the same labels give the same answer (a still camera does not flicker). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLabels.lean | viz-rs/src/crew_labels.rs |
+| P-SKILLTRUST-01 | A Brain trusts a peer to teach it a skill only if it holds a relationship weight of at least 0.35 for that peer, or the Grid's latest answer lists that peer as a hot tie: never a warm, cold or unlisted peer, never the mind itself, never on a weight that is not a finite number. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
+| P-SKILLTRUST-02 | A ties read that fails, or answers with something that is not a list of ties, leaves nobody trusted as a hot tie; the earlier answer is not kept. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
+| P-SKILLTRUST-03 | A taught skill is quarantined only if its teacher was trusted when it arrived, and joins the skills only if the teacher is trusted again when the quarantine ends; otherwise it is thrown away. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 
 ## Stated limits
 
@@ -237,3 +240,14 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   - Registry ids, prices, rings and the audit chain do not change; only the table says which room a parcel is.
   - The crew model is the fixture `grid/test/fixtures/crew-genesis-parcels.json`, copied from the published
     model at commit c63378a. If the crew adds or renames parcels, the fixture and the table change together.
+- **P-SKILLTRUST-\*** are about the Brain's last read of its ties, not the tie at that instant. The Brain reads its ties
+  before it handles a taught skill, in the tick before a quarantined skill is due, and at least every 60 ticks. A tie
+  can cool after the read and before the sweep (one tick apart when the Brain keeps up), and the skill still joins.
+  A hot tie is taken from the Grid's public answer as given: the Brain does not check that the answer is true.
+- **P-SKILLTRUST-\*** change nothing while a live Brain has no skill store (the entry point never passes
+  `hypnos_db_dir`): the gate is then never reached and a taught skill is dropped. The tests build the store themselves.
+- The flood cap (3 skills per teacher) and the injection scan are older gates and are not registered properties; the
+  stateful property test models the cap so that its expectations are exact.
+- TLA+ bounds for `SkillTrust`: 2 peers, 3 taught skills, no held weights (the live-wired case). Held weights are in
+  Lean and the property tests. The Lean theorems have no bound and use whole hundredths for weights; they also show
+  why the rule is hot and not warm (`hot_bucket_reaches_threshold`, `warm_bucket_can_miss_threshold`).
