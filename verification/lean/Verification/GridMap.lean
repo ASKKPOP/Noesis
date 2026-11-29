@@ -226,6 +226,37 @@ theorem forSale_sound {C : Type} [DecidableEq C] (es : List (Entry C)) (c : C) (
           refine ⟨e, hmem, hc, by simpa using ho, hv.1, h, ?_⟩
           omega
 
+/-! ## How many are inside a room (P-GRIDMAP-06) -/
+
+/-- One feed entry as `parseRoomOccupants` reads it: the room it names, and its occupant count. -/
+structure OccEntry (C : Type) where
+  crew : Option C
+  count : Nat
+
+/-- A room's count: from the entry that names it (rooms named twice refuse the feed before this). -/
+def occupantsFor {C : Type} [DecidableEq C] (es : List (OccEntry C)) (c : C) : Option Nat :=
+  (es.find? (fun e => e.crew == some c)).map (·.count)
+
+/-- P-GRIDMAP-06: a room shows n inside only when an entry naming that room counts n. -/
+theorem occupants_sound {C : Type} [DecidableEq C] (es : List (OccEntry C)) (c : C) (n : Nat)
+    (h : occupantsFor es c = some n) : ∃ e ∈ es, e.crew = some c ∧ e.count = n := by
+  unfold occupantsFor at h
+  cases hf : es.find? (fun e => e.crew == some c) with
+  | none => simp [hf] at h
+  | some e =>
+      simp [hf] at h
+      exact ⟨e, List.mem_of_find?_eq_some hf, by simpa using List.find?_some hf, h⟩
+
+/-- P-GRIDMAP-06: a room no entry names shows no count. -/
+theorem occupants_none {C : Type} [DecidableEq C] (es : List (OccEntry C)) (c : C)
+    (h : ∀ e ∈ es, e.crew ≠ some c) : occupantsFor es c = none := by
+  unfold occupantsFor
+  have : es.find? (fun e => e.crew == some c) = none := by
+    rw [List.find?_eq_none]
+    intro e he
+    simpa using h e he
+  simp [this]
+
 end GridMap
 
 #print axioms GridMap.apply_rejects
@@ -237,3 +268,5 @@ end GridMap
 #print axioms GridMap.parseAll_bad
 #print axioms GridMap.parseAll_dup
 #print axioms GridMap.forSale_sound
+#print axioms GridMap.occupants_sound
+#print axioms GridMap.occupants_none

@@ -13,6 +13,7 @@ import {
     pauseMessage,
     INITIAL_MAP_STATE,
     parseGridData,
+    parseRoomOccupants,
     parseRoomSales,
     type GridData,
     type MapState,
@@ -24,11 +25,11 @@ import { isSuperseded, mountCrewBevy, rendererChoice, type CameraPreset, type Cr
 
 export type GridLoad = { kind: 'loading' } | { kind: 'ok'; data: GridData } | { kind: 'none'; why: string };
 /** `sales`: the registry's word on each room; null until loaded, or when the feed cannot be read. */
-export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; outside: OutsideState; camera: CameraPreset };
+export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; occupants: Map<string, number> | null; outside: OutsideState; camera: CameraPreset };
 export type MountCrew = (host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal: (why: string) => void) => Promise<CrewHandle>;
 
 export class GridStationStore {
-    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, outside: INITIAL_OUTSIDE, camera: 'overview' };
+    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'overview' };
     private readonly listeners = new Set<() => void>();
     private started = false;
     private frame: Window | null = null;
@@ -97,7 +98,7 @@ export class GridStationStore {
 
     private set(next: Partial<GridStationSnapshot>): void {
         const s = { ...this.snap, ...next };
-        if (s.load === this.snap.load && s.map === this.snap.map && s.sales === this.snap.sales && s.outside === this.snap.outside && s.camera === this.snap.camera) return;
+        if (s.load === this.snap.load && s.map === this.snap.map && s.sales === this.snap.sales && s.occupants === this.snap.occupants && s.outside === this.snap.outside && s.camera === this.snap.camera) return;
         this.snap = s;
         // Bevy draws only while it shows (a room open in the viewer hides it)
         const show = bevyShown(s.outside);
@@ -166,7 +167,8 @@ export class GridStationStore {
         try {
             const r = await this.fetchFn(`${this.gridOrigin}/api/v1/civic/parcels`, { cache: 'no-store' });
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            this.set({ sales: parseRoomSales(await r.json()) });
+            const feed: unknown = await r.json();
+            this.set({ sales: parseRoomSales(feed), occupants: parseRoomOccupants(feed) });
         } catch (e) {
             console.warn('[grid-station] parcel registry feed unavailable:', e instanceof Error ? e.message : e);
         }

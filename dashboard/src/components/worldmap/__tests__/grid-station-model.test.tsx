@@ -68,15 +68,16 @@ describe('GridStationModel', () => {
         vi.resetModules();
         const { default: Model } = await import('../GridStationModel');
         const feed = { parcels: [
-            { id: 'genesis:residential:0001', crew_parcel: 'A-01-d1', status: 'available', price_wei: 400, zone_kind: 'home' },
-            { id: 'genesis:business:0001', crew_parcel: 'B-01-d1', status: 'owned', price_wei: 900, zone_kind: 'business' },
+            { id: 'genesis:residential:0001', crew_parcel: 'A-01-d1', status: 'available', price_wei: 400, zone_kind: 'home', occupant_count: 0 },
+            { id: 'genesis:business:0001', crew_parcel: 'B-01-d1', status: 'owned', price_wei: 900, zone_kind: 'business', occupant_count: 3 },
         ] };
         vi.stubGlobal('fetch', vi.fn(async (u: string) => ({ ok: true, status: 200, json: async () => (u.includes('/api/v1/civic/parcels') ? feed : data) })));
         render(<Model />);
         await screen.findByText(/779 checks/);
         fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: COMMIT, parcels: ['A-01-d1', 'B-01-d1'] });
         expect(await screen.findByRole('button', { name: /A-01-d1 · ready-built · for sale · 400/ })).toBeTruthy();
-        expect(screen.getByRole('button', { name: /B-01-d1 · business · owned/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /B-01-d1 · business · owned · 3 inside/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /A-01-d1 · ready-built · for sale · 400$/ })).toBeTruthy(); // nobody inside: no count
         expect(fetch).toHaveBeenCalledWith('https://api.example/api/v1/civic/parcels', { cache: 'no-store' });
         vi.unstubAllEnvs();
     });
