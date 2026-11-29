@@ -384,7 +384,7 @@ SECTIONS.forEach((s, si) => {
       const g = new T.Group(); g.rotation.x = a; wing.position.set(xm, 0, 34 * RS); g.add(wing); wing.castShadow = wing.receiveShadow = true; station.add(g);
       rod(new T.Vector3(xm, 0, 0).applyAxisAngle(XAX, a), new T.Vector3(xm, 0, 12 * RS).applyAxisAngle(XAX, a), 1.2, M.truss);
     }
-  } else if (s.name === 'power_plant') {
+  } else if (s.name === 'power_plant') { // the sphere holds the Power Hall: model/src/hall.ts has the same radius and centre
     put(new T.Mesh(new T.SphereGeometry(26 * RS, 48, 32), M.hullDark), new T.Vector3(s.x0, 0, 0));
     ringX(s.x0, 32 * RS, 2.2 * RS, M.reactor);
     const r = 7 * RS, legs = [0, 1, 2, 3].map(k => k * Math.PI / 2 + Math.PI / 4), st = Math.max(6, len / 12); // open lattice truss
@@ -393,7 +393,7 @@ SECTIONS.forEach((s, si) => {
   } else if (s.name === 'operations_ring') {
     ringX(xm, 48 * RS, 4.5 * RS, M.hull);
     for (let k = 0; k < 4; k++) rod(radial(6 * RS, k * Math.PI / 2, xm), radial(44 * RS, k * Math.PI / 2, xm), 1.5, M.truss);
-  } else if (s.name === 'government_core') {
+  } else if (s.name === 'government_core') { // the sphere holds the Civic Center: model/src/hall.ts has the same radius and centre
     const xc = s.x0 + len * 0.65;
     cylX(s.x0 + len * 0.35, s.x0 + len * 0.55, 15 * RS, M.foil, 48);
     put(new T.Mesh(new T.SphereGeometry(23 * RS, 48, 32), M.hull), new T.Vector3(xc, 0, 0));
@@ -986,6 +986,70 @@ const BUILD = {
       for (let j = 0; j < 4; j++) mesh(new T.BoxGeometry(w * 0.06, 0.04, 0.012), LAB.cool, k, x - w * 0.32, sy * 0.3 - j * 0.12, -sz / 2 - 0.007); // status lights
     }
   },
+  // ---- the Power Hall (in the power plant's sphere). Amber marks power; fronts face −z. ----
+  power_core(k, it, [sx, sy, sz]) { // the reactor vessel: a shielded cylinder on a base ring, an amber sight band, two coolant collars, a top cap
+    const y0 = -sy / 2, m = it.color ? LAB.emis(new T.Color(it.color), 2.0) : LAB.amber, g = new T.Group(); g.scale.set(sx / 2, 1, sz / 2); k.add(g); // radii are shares of the footprint
+    mesh(new T.CylinderGeometry(1, 1, sy * 0.1, 48), LAB.steel, g, 0, y0 + sy * 0.05, 0);                  // the base ring
+    mesh(new T.CylinderGeometry(0.8, 0.8, sy * 0.8, 48), LAB.white, g, 0, y0 + sy * 0.5, 0);               // the shielded vessel
+    mesh(new T.CylinderGeometry(0.81, 0.81, sy * 0.05, 48), m, g, 0, y0 + sy * 0.5, 0);                    // the sight band
+    for (const e of [-1, 1]) mesh(new T.CylinderGeometry(0.88, 0.88, sy * 0.06, 48), LAB.steel, g, 0, y0 + sy * (0.5 + e * 0.22), 0); // coolant collars
+    mesh(new T.CylinderGeometry(0.5, 0.8, sy * 0.1, 48), LAB.black, g, 0, y0 + sy * 0.95, 0);              // the top cap
+  },
+  turbine_generator(k, it, [sx, sy, sz]) { // a turbine casing and a generator drum in line on a bed, an amber status strip along the bed's −z front
+    const y0 = -sy / 2, bh = sy * 0.2, ry = (sy - bh) / 2, rz = sz / 2, yc = y0 + bh + ry;
+    const drum = (cx, len, f, mt) => { const c = mesh(new T.CylinderGeometry(1, 1, sx * len, 32), mt, k, sx * cx, yc, 0); c.rotation.z = Math.PI / 2; c.scale.set(ry * f, 1, rz * f); }; // along x; f is its share of the space over the bed
+    mesh(new T.BoxGeometry(sx, bh, sz), LAB.steel, k, 0, y0 + bh / 2, 0);                                  // the bed
+    drum(-0.22, 0.5, 0.96, LAB.white); drum(0.06, 0.06, 0.35, LAB.steel); drum(0.29, 0.4, 0.8, LAB.black); // the turbine casing, the shaft coupling, the generator drum
+    for (let i = 0; i < 3; i++) drum(-0.4 + i * 0.18, 0.02, 1, LAB.steel);                                 // the casing's stage bands
+    mesh(new T.BoxGeometry(sx * 0.9, bh * 0.2, 0.012), it.color ? LAB.emis(new T.Color(it.color), 2.0) : LAB.amber, k, 0, y0 + bh / 2, -sz / 2 - 0.007);
+  },
+  switchgear(k, it, [sx, sy, sz]) { // a row of breaker cabinets: a breaker handle, a small meter and an amber status light on each −z door; its label names the feeder
+    const n = Math.max(1, Math.round(sx / 0.8)), w = sx / n, f = -sz / 2, m = it.color ? LAB.emis(new T.Color(it.color), 2.0) : LAB.amber;
+    for (let i = 0; i < n; i++) {
+      const x = -sx / 2 + w * (i + 0.5);
+      mesh(new T.BoxGeometry(w * 0.96, sy, sz), LAB.white, k, x, 0, 0);
+      mesh(new T.BoxGeometry(w * 0.12, sy * 0.12, 0.04), LAB.steel, k, x, -sy * 0.05, f - 0.02);           // the breaker handle
+      mesh(new T.BoxGeometry(w * 0.4, w * 0.25, 0.012), LAB.black, k, x, sy * 0.17, f - 0.006);            // the meter
+      mesh(new T.BoxGeometry(w * 0.1, 0.04, 0.012), m, k, x, sy * 0.3, f - 0.007);                         // the status light
+    }
+    if (it.label) labelPlate(k, it.label, Math.min(1.6, sx * 0.9), sy / 2 - 0.16, f - 0.012, Math.PI);
+  },
+  // ---- the Civic Center (in the government core's sphere). Cyan stays on instruments; fronts face −z. ----
+  control_console(k, it, [sx, sy, sz], ctx) { // a traffic-control position: a desk body, a raised row of screens along its −z edge turned in toward the operator (+z side), a keyboard strip
+    const y0 = -sy / 2, dh = sy * 0.55, sh = sy - dh, n = Math.max(2, Math.min(6, Math.round(sx))), pw = sx * 0.96 / n;
+    mesh(new T.BoxGeometry(sx, dh, sz), LAB.white, k, 0, y0 + dh / 2, 0);
+    for (let i = 0; i < n; i++) { // each screen turns toward the middle, so the row reads as a curve
+      const t = n > 1 ? (i / (n - 1)) * 2 - 1 : 0, a = -t * 0.3;
+      const b = mesh(new T.BoxGeometry(pw * 0.94, sh * 0.9, 0.04), LAB.black, k, t * (sx * 0.48 - pw / 2), y0 + dh + sh * 0.5, -sz / 2 + 0.03 + pw * 0.47 * Math.sin(Math.abs(a))); b.rotation.y = a;
+      mesh(new T.PlaneGeometry(pw * 0.86, sh * 0.8), new T.MeshBasicMaterial({ map: LAB.hudTex(ctx.seed++) }), b, 0, 0, 0.021);
+    }
+    mesh(new T.BoxGeometry(sx * 0.7, 0.02, Math.min(0.2, sz * 0.25)), LAB.black, k, 0, y0 + dh + 0.01, sz * 0.2);       // the keyboard strip
+    mesh(new T.BoxGeometry(sx, 0.015, 0.03), it.color ? LAB.emis(new T.Color(it.color), 1.6) : LAB.cyan, k, 0, y0 + dh, sz / 2 - 0.015);
+  },
+  library_stack(k, it, [sx, sy, sz]) { // an open library stack: steel uprights and shelves, rows of book spines in lab greys and whites, reached from both sides
+    const n = Math.max(3, Math.min(6, Math.round(sy / 0.5))), posts = Math.max(2, Math.round(sx / 1.2) + 1), gap = (sy - 0.03) / n;
+    const inks = [0xeef0f2, 0xd7dadd, 0x9aa1a8, 0x2a2f34].map(c => LAB.mat(c, 0.7, 0.05));
+    for (let i = 0; i < posts; i++) mesh(new T.BoxGeometry(0.04, sy, sz), tint(LAB.steel, it.color), k, -sx / 2 + 0.02 + (sx - 0.04) * i / (posts - 1), 0, 0);
+    for (let j = 0; j <= n; j++) {
+      const y = -sy / 2 + 0.015 + gap * j;
+      mesh(new T.BoxGeometry(sx, 0.03, sz), LAB.steel, k, 0, y, 0);
+      if (j === n) continue;
+      for (let x = -sx / 2 + 0.06; x + 0.36 < sx / 2; x += 0.4) { // a run of volumes: the same height and binding
+        const v = hash(Math.round(x * 10), j, 7, 53), h = (gap - 0.03) * (0.55 + 0.35 * v);
+        mesh(new T.BoxGeometry(0.36, h, sz * 0.8), inks[Math.floor(v * 4)], k, x + 0.18, y + 0.015 + h / 2, 0);
+      }
+    }
+  },
+  service_desk(k, it, [sx, sy, sz]) { // a public counter (the citizen stands on −z): a desk body, a top, a low glass screen, a sign plate naming the service
+    const y0 = -sy / 2, dh = sy * 0.72, gh = sy - dh - 0.04, pw = Math.min(1.6, sx * 0.6);
+    mesh(new T.BoxGeometry(sx, dh, sz * 0.9), LAB.white, k, 0, y0 + dh / 2, sz * 0.05);
+    mesh(new T.BoxGeometry(sx, 0.04, sz), LAB.black, k, 0, y0 + dh + 0.02, 0);                              // the top
+    mesh(new T.BoxGeometry(sx * 0.9, gh, 0.02), LAB.glass, k, 0, y0 + dh + 0.04 + gh / 2, -sz * 0.3);       // the glass screen
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(0.03, gh, 0.03), LAB.steel, k, e * sx * 0.45, y0 + dh + 0.04 + gh / 2, -sz * 0.3);
+    mesh(new T.BoxGeometry(pw, pw * 0.22, 0.02), LAB.black, k, 0, y0 + dh * 0.6, -sz * 0.4 - 0.01);          // the sign plate
+    if (it.label) labelPlate(k, it.label, pw * 0.94, y0 + dh * 0.6, -sz * 0.4 - 0.025, Math.PI);
+    mesh(new T.BoxGeometry(sx * 0.96, 0.02, 0.02), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, y0 + dh - 0.05, -sz * 0.4 - 0.011);
+  },
   light(k, it, [sx, sy, sz], ctx) { // a light fitting; the first few also light the room
     // a brass-rimmed fitting with a warm glowing pane (deco interiors, operator 2026-11-28)
     mesh(new T.BoxGeometry(sx * 1.12, sy * 0.6, sz * 1.12), LAB.brass, k, 0, sy * 0.25, 0);
@@ -1048,9 +1112,11 @@ function roundWall(k, it, [sx, sy, sz], items, color) { // round wall; doors, wi
 }
 
 const ROOMS = new Map();
-// the Government Core hall: the one room in the hub (interiors/hub.json), its frame from the model (hubHallFrame)
-const HALL = MODEL.hubHall && INTERIORS.has('hub') ? { id: 'hub', hall: true, zone: 'government', address: { wing: 'hub', section: 1, deck: 1 }, volume: MODEL.hubHall.volume, frame: MODEL.hubHall.frame } : null;
-const HALL_WING = { sidePlus: { visible: true } }; // the hall is in no wing: nothing of a wing to hide or relight
+// the halls: rooms with no parcel (interiors/<id>.json), each in its frame from the model (hallRoom): the Government Core
+// hall in the hub, the Power Hall and the Civic Center in the spine's two spheres. [where it is, what it is]
+const HALL_TEXT = { hub: ['hub', 'the Polis chamber in the hub'], 'power-plant': ['power plant', 'where the Grid’s electric power is made and sent out'], 'civic-center': ['government core', 'traffic control, the library and the public service desks'] };
+const HALLS = (MODEL.halls || []).filter(h => INTERIORS.has(h.id) && Object.hasOwn(HALL_TEXT, h.id)).map(h => ({ id: h.id, hall: true, name: h.name, where: HALL_TEXT[h.id][0], what: HALL_TEXT[h.id][1], zone: h.zone, address: { wing: h.id, section: 1, deck: 1 }, volume: h.volume, frame: h.frame }));
+const HALL_WING = { sidePlus: { visible: true } }; // a hall is in no wing: nothing of a wing to hide or relight
 const frameMatrix = f => new T.Matrix4().makeBasis(new T.Vector3(...f.x), new T.Vector3(...f.up), new T.Vector3(...f.z)).setPosition(new T.Vector3(...f.origin));
 function buildRoom(p) {
   if (ROOMS.has(p.id)) return ROOMS.get(p.id);
@@ -1080,7 +1146,7 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
     }
     mesh(new T.BoxGeometry(0.32, 0.32, Wd - 0.4), LAB.white, g, x, H - 0.28, 0);
   }
-  // a hall (no round room inside) is closed on its fourth side too; so is the Government Core hall, round room or not
+  // a hall (no round room inside) is closed on its fourth side too; so is a hub or spine hall, round room or not
   if (doc && (p.hall || !items.some(it => it.kind === 'round_wall'))) mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
   // a hall's centre light: a white disc in three glowing rings under the ceiling
   if (doc && !items.some(it => it.kind === 'round_wall')) {
@@ -1136,7 +1202,7 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
 }
 
 // parcels you can look inside: every one with an interior, plus build-yourself shells
-const PICKS = (HALL ? [HALL] : []).concat(PARCELS.filter(p => p.id !== 'hub' && (INTERIORS.has(p.id) || p.offer === 'build_yourself')));
+const PICKS = HALLS.concat(PARCELS.filter(p => !Object.hasOwn(HALL_TEXT, p.id) && (INTERIORS.has(p.id) || p.offer === 'build_yourself')));
 const CHAMBER = PICKS.find(p => p.offer === 'ready_built' && INTERIORS.has(p.id)) || PICKS.find(p => !p.hall && INTERIORS.has(p.id)) || null;
 let inside = null; // the room the camera is in, or null
 const look = { yaw: 0, pitch: 0, eye: new T.Vector3() };
@@ -1198,7 +1264,7 @@ btnGroup('gCam', camItems.map(([k, t]) => ({ t, on: () => cam === k, go: () => {
   .concat(CHAMBER ? [{ t: 'Chamber ' + CHAMBER.id, on: () => cam === 'chamber', go: () => { if (enter(CHAMBER)) { cam = 'chamber'; pick.value = String(PICKS.indexOf(CHAMBER)); } else { cam = 'overview'; pick.value = ''; setPreset('overview'); } } }] : []));
 {
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = PICKS.length ? 'Look inside a parcel…' : 'No parcel has an interior yet'; pick.appendChild(o0);
-  PICKS.forEach((p, i) => { const o = document.createElement('option'); o.value = String(i); const d = INTERIORS.get(p.id); o.textContent = (p.hall ? 'Government Core · hub' : p.id + ' · ' + (p.offer ? p.offer.replace('_', '-') : p.zone)) + ' · ' + (d ? d.items.length + ' items' : 'empty shell'); pick.appendChild(o); });
+  PICKS.forEach((p, i) => { const o = document.createElement('option'); o.value = String(i); const d = INTERIORS.get(p.id); o.textContent = (p.hall ? p.name + ' · ' + p.where : p.id + ' · ' + (p.offer ? p.offer.replace('_', '-') : p.zone)) + ' · ' + (d ? d.items.length + ' items' : 'empty shell'); pick.appendChild(o); });
   pick.onchange = () => { const p = PICKS[Number(pick.value)]; if (pick.value === '' || !p) { cam = 'overview'; setPreset('overview'); } else if (enter(p)) cam = p === CHAMBER ? 'chamber' : 'parcel'; else { cam = 'overview'; pick.value = ''; setPreset('overview'); } groups.forEach(s => s()); };
 }
 btnGroup('gView', [{ t: 'Labels', on: () => S.labels, go: () => { S.labels = !S.labels; labelBox.hidden = !S.labels || !!inside; } }]);
@@ -1258,7 +1324,7 @@ function frame(now) {
   const turn = ((omega() * simT) / (2 * Math.PI)) % 1, sky = inShadow ? '<b>in Earth’s shadow</b>' : 'in sunlight';
   if (inside) {
     const p = inside.p, d = inside.doc;
-    if (p.hall) hud.innerHTML = '<b>Government Core</b> · the Polis chamber in the hub · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + esc(d.items.length) + ' items from interiors/hub.json · ' + sky + ' · drag to look around';
+    if (p.hall) hud.innerHTML = '<b>' + esc(p.name) + '</b> · ' + esc(p.what) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json · ' + sky + ' · drag to look around';
     else hud.innerHTML = '<b>Parcel ' + esc(p.id) + '</b> · wing ' + esc(p.address.wing) + ', section ' + esc(p.address.section) + ', deck ' + esc(p.address.deck) + ' · ' + esc(p.offer ? p.offer.replace('_', '-') : p.zone) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + (d ? esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json' : 'empty shell: nothing built yet') + ' · ' + sky + ' · drag to look around';
   } else {
     hud.innerHTML = '<b>Grid ' + esc(GRID.id) + '</b> · ' + WINGS.length + ' wings · ' + PARCELS.length + ' parcels · <b>' + nInt + '</b> interiors · ' + nBuilt + ' starter-built · ' + sky + ' · turn ' + (turn * 100).toFixed(0) + '% of ' + esc(S.period) + ' min · ' + 'real time' + (W0 ? ' · wings ' + esc(gTxt(W0.R)) : '');
