@@ -71,6 +71,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-CREWVIEW-02 | The page asks the viewer to open a room only after a click on that parcel in a showing Bevy, and only a room the viewer listed as enterable; a click on a listed room does ask for it; a room opening ends that pick. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
 | P-CREWLABEL-01 | No two name labels shown in the crew-built Grid's Bevy view overlap on screen. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLabels.lean | viz-rs/src/crew_labels.rs |
 | P-CREWLABEL-02 | A label is hidden only if it overlaps a shown label that ranks above it (a better rank — the hub and wings above spine sections — or the same rank and earlier); the top-ranked label always shows; the same labels give the same answer (a still camera does not flicker). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLabels.lean | viz-rs/src/crew_labels.rs |
+| P-CREWGRIDS-01 | The crew view's camera goes only to Genesis, the Moon or Mars, each from its own name ("genesis", "moon", "mars"); any other input leaves the camera where it is; the live Bevy view aims where the page says. | N/A (V-9.2) pure function, no state between calls (the store's aim is checked by the stateful property test of `CrewView`'s actions) | verification/lean/Verification/CrewGrids.lean | viz-rs/src/crew_grids.rs |
+| P-CREWGRIDS-02 | A click that picks a Genesis parcel is that parcel; a click is a forming Grid (Moon or Mars) only with no parcel picked, only one the ray met, the nearest, and before Genesis's bounds along the ray — so a click on a forming Grid never names a parcel and never opens a room. | N/A (V-9.2) pure function, no state between calls; the page hears such a click as `pick(null)`, which `CrewView` already models | verification/lean/Verification/CrewGrids.lean | viz-rs/src/crew_grids.rs |
 | P-SKILLTRUST-01 | A Brain trusts a peer to teach it a skill only if it holds a relationship weight of at least 0.35 for that peer, or the Grid's latest answer lists that peer as a hot tie: never a warm, cold or unlisted peer, never the mind itself, never on a weight that is not a finite number. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-SKILLTRUST-02 | A ties read that fails, or answers with something that is not a list of ties, leaves nobody trusted as a hot tie; the earlier answer is not kept. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-SKILLTRUST-03 | A taught skill is quarantined only if its teacher was trusted when it arrived, and joins the skills only if the teacher is trusted again when the quarantine ends; otherwise it is thrown away. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
@@ -228,6 +230,23 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   - The page's Labels button (`grid-station-store.ts` `toggleLabels` → `crew_labels`) is presentation, class C,
     like the camera presets: no renderer or room decision depends on it, so `CrewView` does not model it; the
     store test checks it reaches Bevy. There is no speed control: time is real time (operator, 2026-11-28).
+- **P-CREWGRIDS-\*** (`viz-rs/src/crew_grids.rs`, `dashboard/src/components/worldmap/crew-grids.ts`, the Moon and Mars
+  Grids on the crew view, D-V3-46):
+  - Lean: names are strings, distances whole numbers; a distance that is not a number (the Rust's NaN) is ignored, checked
+    by the property tests only. TypeScript has no click resolution (Bevy decides the click; the page hears `pick(null)`
+    and then the Grid's name).
+  - Property tests (the registry names the Rust; the TypeScript legs are `dashboard/test/crew-grids.property.test.ts` and the
+    stateful test in `dashboard/test/crew-view.property.test.ts`): Rust 1,000 cases × 2 seeds (`CREWGRIDS_SEED`, printed; `mod props` in the crate's unit tests), names
+    near the real ones and any text, up to 4 hits with distances, misses and NaN; TypeScript 1,000 cases × 2 seeds
+    (`FC_SEED`, printed), names and any value; the stateful store test adds Grid buttons with any value and Bevy clicks on
+    Moon or Mars to the `CrewView` actions and checks the live Bevy view's aim after every step.
+  - **TLA+ N/A (V-9.2):** both functions are pure. The page↔Bevy traffic gains `crew_grid(name)` (page → Bevy) and
+    `onCrewGrid(name)` (Bevy → page). Neither changes which renderer draws or which room opens: a Bevy click on a forming
+    Grid reaches the renderer/room logic only as the `pick(null)` event `CrewView.tla` already has (a click on empty
+    space), so the model is unchanged; the camera's aim is presentation, like the presets.
+  - Where Moon and Mars are drawn (meshes, scale) is class C. The headless smoke test checks they lie outside the overview's
+    frame at every azimuth on a wide and a phone screen, beyond the camera's reach in a Genesis view, that their signs say
+    "forming · awaiting charter" and follow the Labels button, that the Moon does not hide Mars from Genesis, and clicks on the real layout.
 - **P-GRIDMAP-\*** (the Grid Station View, `dashboard/src/components/worldmap/grid-model.ts`, D-V3-46):
   - The 3D drawing is the Grid Builder Crew's viewer in an iframe; what it draws is not checked here. These
     properties cover what the map does with the viewer's messages and with the published data.

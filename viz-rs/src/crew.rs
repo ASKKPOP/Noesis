@@ -9,9 +9,10 @@
 //! parcel cell tells the page its id ([`crate::scene::Host::crew_pick`]).
 
 use crate::crew_detail;
+use crate::crew_grids::{aim_after, grid_target, ray_sphere, resolve_click, Click, GridTarget};
 use crate::crew_labels::{self, LabelBox};
 use crate::crew_layout::{self, cell_triangles, layout_crew, pick, pick_scene, station_ray, wing_point, CrewLayout, CrewModel, PickScene, V3};
-use crate::scene::{basic, hex, lin, points, Blend, Cmd, HostRes, Kit, MainCam};
+use crate::scene::{basic, hex, lin, lines, points, Blend, Cmd, HostRes, Kit, MainCam, Spin};
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::RenderLayers;
 use bevy::camera::Exposure;
@@ -25,7 +26,7 @@ use bevy::window::PrimaryWindow;
 use std::f32::consts::PI;
 
 /// Where the crew station's world sits, far from the ring station's and the district's.
-const ORIGIN: Vec3 = Vec3::new(0.0, 60000.0, 0.0);
+pub const ORIGIN: Vec3 = Vec3::new(0.0, 60000.0, 0.0);
 const LAYER: usize = 2;
 const FOV_DEG: f32 = 42.0;
 /// In Earth's shadow the sun's light on the station falls to this share, not to nothing: the station
@@ -95,11 +96,15 @@ struct Crew {
     drag: bool,
     last: Vec2,
     down: Vec2,
+    /// The Grid the camera went to last (P-CREWGRIDS-01): Genesis, or a forming Grid.
+    aim: GridTarget,
+    /// The forming Grids drawn (Moon, Mars), where a click finds them.
+    forming: Vec<Forming>,
 }
 
 impl Default for Crew {
     fn default() -> Self {
-        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO }
+        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO, aim: GridTarget::Genesis, forming: Vec::new() }
     }
 }
 
@@ -120,6 +125,16 @@ struct Blink;
 /// The crew view's sun (the one shadow-casting directional light).
 #[derive(Component)]
 struct CrewSun;
+/// A forming Grid's signs (its name, "forming · awaiting charter"): shown with the name labels.
+#[derive(Component)]
+struct FormingSign;
+/// A forming Grid as drawn: the sphere a click finds it in (world), and the camera's view of it.
+#[derive(Clone, Copy, Debug)]
+pub struct Forming {
+    pub grid: GridTarget,
+    pub centre: Vec3,
+    pub radius: f32,
+}
 /// Earth (turns with the orbit) and its cloud layer (drifts on it).
 #[derive(Component)]
 struct EarthBody;
@@ -230,7 +245,7 @@ pub(crate) fn install(app: &mut App) {
 
 /// The crew systems, to run after the station's command drain.
 pub(crate) fn systems() -> impl IntoScheduleConfigs<bevy::ecs::system::ScheduleSystem, ()> {
-    (commands, frame).chain()
+    (commands, frame, forming_signs).chain()
 }
 
 fn spawn_camera(mut cmd: Commands) {
@@ -906,6 +921,8 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         let cr = Craft { r: rm * 1.15 + rm * 0.9 * hsh(1), x: x0 + (x1 - x0) * hsh(2), w: (0.02 + 0.05 * hsh(3)) * if hsh(4) < 0.5 { -1.0 } else { 1.0 }, ph: 6.283 * hsh(5), dx: (hsh(6) - 0.5) * 8.0, i: i as f32 };
         k.cmd.spawn((Mesh3d(craft_mesh.clone()), MeshMaterial3d(craft_mat.clone()), Transform::from_translation(ORIGIN), RenderLayers::layer(LAYER), CrewTag, cr));
     }
+
+    c.forming = build_forming(k, host, l.ext as f32);
 }
 
 fn select(c: &mut Crew, mats: &mut Assets<StandardMaterial>, k: Option<usize>) {
@@ -956,6 +973,169 @@ fn to_world(root: &GlobalTransform, xm: f64, p: V3) -> Vec3 {
 /// A station point at no turn (presets' fixed targets): the station's centre sits at ORIGIN.
 fn fixed_world(xm: f64, p: V3) -> Vec3 {
     ORIGIN + v(p) - Vec3::new(xm as f32, 0.0, 0.0)
+}
+
+// ── the forming Grids (Moon, Mars) ───────────────────────────────────────────
+
+/// One old ring-station unit (scene.rs's Moon and Mars preview) in shares of the station's extent (the Moon
+/// body there, radius 30, is about one extent here). Not to real scale.
+const FORMING_UNIT: f32 = 12.0 / 370.0;
+/// How far a click's ray must stay clear of Genesis (shares of its extent) to reach a forming Grid behind it.
+const GENESIS_BOUNDS: f32 = 1.45;
+
+/// A forming Grid's place and look: direction from Genesis (azimuth and elevation as the camera's, so
+/// high above the station: never in a Genesis preset's frame), distance in extents, and the preview's
+/// body (offset below the skeleton, radius, colour, glow, atmosphere) and sign colour, in old units.
+struct FormingLook {
+    grid: GridTarget,
+    title: &'static str,
+    az: f32,
+    el: f32,
+    dist: f32,
+    body_off: Vec3,
+    body_r: f32,
+    body_c: u32,
+    body_e: u32,
+    atmo: Option<(u32, f32)>,
+    sign: u32,
+}
+
+const FORMING_LOOKS: [FormingLook; 2] = [
+    FormingLook { grid: GridTarget::Moon, title: "MOON", az: -2.18, el: 0.87, dist: 15.0, body_off: Vec3::new(-14.0, -62.0, -24.0), body_r: 30.0, body_c: 0x8f8f93, body_e: 0x33352f, atmo: None, sign: 0x9aa6c0 },
+    FormingLook { grid: GridTarget::Mars, title: "MARS", az: -1.4, el: 1.0, dist: 25.0, body_off: Vec3::new(-18.0, -66.0, -28.0), body_r: 26.0, body_c: 0x9c4a2f, body_e: 0x3a1c12, atmo: Some((0xc78a5a, 0.12)), sign: 0xc88a5a },
+];
+
+/// The camera's convention (frame): a direction by azimuth and elevation.
+fn dir_of(az: f32, el: f32) -> Vec3 {
+    Vec3::new(el.cos() * az.sin(), el.sin(), el.cos() * az.cos())
+}
+
+/// Where each forming Grid's skeleton is, the sphere a click finds it in (world), for a station of extent `ext`.
+pub fn forming_places(ext: f32) -> Vec<(Forming, Vec3)> {
+    let s = FORMING_UNIT * ext;
+    FORMING_LOOKS
+        .iter()
+        .map(|f| {
+            let grid_pos = ORIGIN + dir_of(f.az, f.el) * f.dist * ext;
+            // one sphere around both the skeleton (its outer ring: radius 23) and the body (a little over its radius)
+            let half = f.body_off.length() / 2.0;
+            (Forming { grid: f.grid, centre: grid_pos + f.body_off * s / 2.0, radius: (half + (f.body_r * 1.1).max(25.0)) * s }, grid_pos)
+        })
+        .collect()
+}
+
+/// The Moon and Mars Grids as the ring station's view drew them (scene.rs forming_body / forming_skeleton),
+/// scaled: a body, its forming land-shell, an empty skeleton above it, two signs, and the dashed survey
+/// corridor Genesis → Moon → Mars. Nothing on them is built.
+fn build_forming(k: &mut Kit, host: &dyn crate::scene::Host, ext: f32) -> Vec<Forming> {
+    let s = FORMING_UNIT * ext;
+    let places = forming_places(ext);
+    for (f, (_, grid_pos)) in FORMING_LOOKS.iter().zip(places.iter()) {
+        let grid_pos = *grid_pos;
+        let grp = k.cmd.spawn((Transform::from_translation(grid_pos).with_scale(Vec3::splat(s)), Visibility::default(), RenderLayers::layer(LAYER), CrewTag, Spin { euler: Vec3::ZERO, rate: Vec3::new(0.0004, 0.0012, 0.0) })).id();
+        let body = k.cmd.spawn((Transform::from_translation(grid_pos + f.body_off * s).with_scale(Vec3::splat(s)), Visibility::default(), RenderLayers::layer(LAYER), CrewTag, Spin { euler: Vec3::ZERO, rate: Vec3::new(0.0, 0.0016, 0.0) })).id();
+        crate::scene::forming_body(k, body, f.body_r, f.body_c, f.body_e, f.atmo, f.sign);
+        crate::scene::forming_skeleton(k, grp, f.sign);
+        let anchor = k.group(None, Transform::from_translation(grid_pos));
+        k.cmd.entity(anchor).insert(CrewTag);
+        k.sign(host, anchor, &format!("{} GRID", f.title), f.sign, Vec3::new(0.0, 44.0 * s, 0.0), Vec2::new(30.0, 7.5) * s, (CrewTag, FormingSign, Visibility::Inherited));
+        k.sign(host, anchor, "FORMING · AWAITING CHARTER", 0x6a7686, Vec3::new(0.0, 35.0 * s, 0.0), Vec2::new(22.0, 5.0) * s, (CrewTag, FormingSign, Visibility::Inherited));
+    }
+    let out: Vec<[f32; 3]> = forming_corridor(ext).iter().map(|p| p.to_array()).collect();
+    let corridor = k.mesh(None, lines(out), basic(0x3fa6bd, 0.30, Blend::Normal, None), Transform::default());
+    k.cmd.entity(corridor).insert((CrewTag, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
+    places.into_iter().map(|(f, _)| f).collect()
+}
+
+/// The survey corridor Genesis → Moon → Mars as line segments (pairs of points; dashed: dash 3, gap 4, old
+/// units), for a station of extent `ext`. It starts 5 extents out, outside the overview's frame.
+pub fn forming_corridor(ext: f32) -> Vec<Vec3> {
+    let s = FORMING_UNIT * ext;
+    let places = forming_places(ext);
+    let (moon, mars) = (places[0].1, places[1].1);
+    let start = ORIGIN + (moon - ORIGIN).normalize() * 5.0 * ext;
+    let mid = |a: Vec3, b: Vec3| (a + b) / 2.0 + Vec3::Y * 0.6 * ext;
+    let ctrl: Vec<[f64; 3]> = [start, mid(start, moon), moon, mid(moon, mars), mars].iter().map(|p| [p.x as f64, p.y as f64, p.z as f64]).collect();
+    let samples: Vec<Vec3> = (0..=160).map(|i| crate::layout::catmull_rom(&ctrl, i as f64 / 160.0)).map(|p| Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)).collect();
+    let mut out = Vec::new();
+    let mut run = 0.0f32;
+    for w in samples.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let len = a.distance(b);
+        if (run + len * 0.5) % (7.0 * s) < 3.0 * s {
+            out.push(a);
+            out.push(b);
+        }
+        run += len;
+    }
+    out
+}
+
+/// Ease the camera to a Grid: Genesis is the overview; a forming Grid is seen from Genesis's side.
+fn go_grid(c: &mut Crew, g: GridTarget) {
+    let Some(l) = c.layout.as_ref() else { return };
+    c.follow = false;
+    c.aim = g;
+    if g == GridTarget::Genesis {
+        let (az, el, dist, at, _) = preset(l, "overview");
+        c.goal = Some((az, el, dist, fixed_world(l.xm, at)));
+        c.preset = "overview".into();
+        return;
+    }
+    let Some(f) = c.forming.iter().find(|f| f.grid == g).copied() else { return };
+    let back = (ORIGIN - f.centre).normalize();
+    let az = back.x.atan2(back.z) + 0.5;
+    c.goal = Some((az, 0.15, f.radius * 3.0, f.centre));
+    c.preset = g.name().into();
+}
+
+/// What a click's world ray is (P-CREWGRIDS-02): a Genesis parcel first; a forming Grid only if the ray
+/// meets it before Genesis's bounds.
+fn click_at(c: &Crew, root_inv: Mat4, origin: Vec3, dir: Vec3) -> Click {
+    let parcel = pick_ray(c, root_inv, origin, dir);
+    let ext = c.layout.as_ref().map(|l| l.ext as f32).unwrap_or(300.0);
+    let (o, d) = (origin.to_array(), dir.normalize().to_array());
+    let genesis = ray_sphere(o, d, ORIGIN.to_array(), ext * GENESIS_BOUNDS);
+    let hits: Vec<(GridTarget, Option<f32>)> = c.forming.iter().map(|f| (f.grid, ray_sphere(o, d, f.centre.to_array(), f.radius))).collect();
+    resolve_click(parcel, genesis, &hits)
+}
+
+/// The forming Grids' signs show with the name labels (the page's Labels button).
+fn forming_signs(c: Res<Crew>, mut signs: Query<&mut Visibility, With<FormingSign>>) {
+    let want = if c.labels_on { Visibility::Inherited } else { Visibility::Hidden };
+    for mut v in signs.iter_mut() {
+        if *v != want {
+            *v = want;
+        }
+    }
+}
+
+/// The forming Grids drawn (for tests).
+pub fn forming(world: &mut World) -> Vec<Forming> {
+    world.resource::<Crew>().forming.clone()
+}
+/// The Grid the camera went to last (for tests).
+pub fn aim(world: &mut World) -> GridTarget {
+    world.resource::<Crew>().aim
+}
+/// What a click with this world ray would be (for tests).
+pub fn click_world_ray(world: &mut World, origin: Vec3, dir: Vec3) -> Click {
+    let mut q = world.query_filtered::<&GlobalTransform, With<CrewRoot>>();
+    let inv = q.iter(world).next().map(|gt| gt.to_matrix().inverse()).unwrap_or(Mat4::IDENTITY);
+    click_at(world.resource::<Crew>(), inv, origin, dir)
+}
+/// The ease the camera is on, if any (for tests).
+pub fn camera_goal(world: &mut World) -> Option<(f32, f32, f32, Vec3)> {
+    world.resource::<Crew>().goal
+}
+/// End the camera's ease, as grabbing the view does (for tests).
+pub fn drop_goal(world: &mut World) {
+    world.resource_mut::<Crew>().goal = None;
+}
+/// Forming signs shown (for tests).
+pub fn forming_signs_shown(world: &mut World) -> usize {
+    let mut q = world.query_filtered::<&Visibility, With<FormingSign>>();
+    q.iter(world).filter(|v| **v != Visibility::Hidden).count()
 }
 
 /// The camera preset in use (for tests).
@@ -1026,6 +1206,15 @@ fn commands(
                 c.goal = Some((az, el, dist, fixed_world(l.xm, at)));
                 c.follow = follow;
                 c.preset = if known { name } else { "overview".into() };
+                c.aim = GridTarget::Genesis;
+            }
+            Cmd::CrewGrid(name) => {
+                // P-CREWGRIDS-01: only genesis, moon or mars move the camera; any other name leaves it
+                if c.layout.is_none() || grid_target(&name).is_none() {
+                    continue;
+                }
+                let next = aim_after(c.aim, &name);
+                go_grid(&mut c, next);
             }
             Cmd::CrewLabels(on) => c.labels_on = on,
             Cmd::CrewSelect(id) => {
@@ -1228,10 +1417,24 @@ fn frame(
 
     let Some(at) = click else { return };
     let (Ok(ray), Some(inv)) = (camera.viewport_to_world(cam_gt, at), root_inv) else { return };
-    let hit = pick_ray(&c, inv, ray.origin, ray.direction.as_vec3());
-    let id = hit.and_then(|k| c.layout.as_ref().map(|l| l.parcels[k].id.clone()));
-    select(&mut c, &mut mats, hit);
-    host.0.crew_pick(id.as_deref());
+    match click_at(&c, inv, ray.origin, ray.direction.as_vec3()) {
+        Click::Parcel(k) => {
+            let id = c.layout.as_ref().map(|l| l.parcels[k].id.clone());
+            select(&mut c, &mut mats, Some(k));
+            host.0.crew_pick(id.as_deref());
+        }
+        // a forming Grid: the camera goes there, and no room opens (the page hears empty space, then the Grid)
+        Click::Grid(g) => {
+            select(&mut c, &mut mats, None);
+            host.0.crew_pick(None);
+            go_grid(&mut c, g);
+            host.0.crew_grid(g.name());
+        }
+        Click::Nothing => {
+            select(&mut c, &mut mats, None);
+            host.0.crew_pick(None);
+        }
+    }
 }
 
 /// Keep each name label beside its anchor, facing the camera, a fixed height on screen (the

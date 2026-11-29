@@ -117,7 +117,7 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         const path = await import('node:path');
         const genesis = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../viz-rs/fixtures/genesis.json'), 'utf8'));
         const calls: string[] = [];
-        const cbs: { onReady(): void; onCrewPick(id: unknown): void; onFatal(why: string): void; onCrewReady(ok: unknown): void }[] = [];
+        const cbs: { onReady(): void; onCrewPick(id: unknown): void; onFatal(why: string): void; onCrewReady(ok: unknown): void; onCrewGrid(name: unknown): void }[] = [];
         const mod = {
             default: async () => undefined,
             start: (_s: string, c: object) => { calls.push('start'); cbs.push(c as (typeof cbs)[number]); },
@@ -125,6 +125,7 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
             crew_select: () => calls.push('crew.select'),
             crew_camera: (n: string) => calls.push(`camera:${n}`),
             crew_labels: (on: boolean) => calls.push(`labels:${on}`),
+            crew_grid: (n: string) => calls.push(`grid:${n}`),
             crew_close: () => calls.push('crew.close'),
             set_paused: (p: boolean) => calls.push(`paused:${p}`),
         };
@@ -166,6 +167,29 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         expect(screen.getByRole('button', { name: 'Labels' }).getAttribute('aria-pressed')).toBe('false');
         fireEvent.click(screen.getByRole('button', { name: 'Labels' }));
         expect(calls.at(-1)).toBe('labels:true');
+        // the Grid buttons: Moon and Mars are forming Grids, awaiting charter; Genesis is the overview again
+        expect(screen.getByRole('button', { name: 'Genesis' }).getAttribute('aria-pressed')).toBe('true');
+        expect(screen.queryByTestId('forming-grid')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Moon' }));
+        expect(calls.at(-1)).toBe('grid:moon');
+        expect(screen.getByRole('button', { name: 'Moon' }).getAttribute('aria-pressed')).toBe('true');
+        expect(screen.getByTestId('forming-grid').textContent).toBe('Moon Grid — empty, awaiting charter. No Polis yet; nothing is built.');
+        for (const name of ['Overview', 'Along the spine', 'With Earth']) {
+            for (const b of screen.getAllByRole('button', { name })) expect(b.getAttribute('aria-pressed')).not.toBe('true'); // not at Genesis now
+        }
+        fireEvent.click(screen.getByRole('button', { name: 'Genesis' }));
+        expect(calls.at(-1)).toBe('camera:overview');
+        expect(screen.queryByTestId('forming-grid')).toBeNull();
+        // a click on Mars in Bevy: empty space (no room), then the Grid; the page does not move the camera again
+        const before = calls.length;
+        act(() => { last().onCrewPick(null); last().onCrewGrid('mars'); });
+        expect(calls.length).toBe(before);
+        expect(screen.getByTestId('forming-grid').textContent).toBe('Mars Grid — empty, awaiting charter. No Polis yet; nothing is built.');
+        expect(screen.getByRole('button', { name: 'Mars' }).getAttribute('aria-pressed')).toBe('true');
+        act(() => last().onCrewGrid('venus')); // not a Grid: nothing changes
+        expect(screen.getByRole('button', { name: 'Mars' }).getAttribute('aria-pressed')).toBe('true');
+        expect(screen.queryByTestId('all-grids')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Genesis' }));
 
         fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: genesis.commit, parcels: ['A-01-d1'] });
         // a (re)loaded viewer is told again to pause
@@ -207,6 +231,9 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         await waitFor(() => expect(frame().style.visibility).toBe('visible'));
         expect(screen.getByTestId('grid-bevy').dataset.renderer).toBe('three');
         expect(screen.getByTestId('grid-renderer').textContent).toMatch(/three\.js/);
+        // the viewer does not draw Moon or Mars: no Grid buttons, a link to all Grids instead
+        for (const name of ['Genesis', 'Moon', 'Mars']) expect(screen.queryByRole('button', { name })).toBeNull();
+        expect(screen.getByRole('link', { name: 'All Grids →' }).getAttribute('href')).toBe('/worldmap/portal');
     });
 
     it('regression: leaving while Bevy loads and coming back still draws in Bevy (a superseded or abandoned mount is not a failure)', async () => {

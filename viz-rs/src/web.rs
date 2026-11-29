@@ -19,6 +19,7 @@ struct Callbacks {
     on_fatal: Option<Function>,
     on_crew_pick: Option<Function>,
     on_crew_ready: Option<Function>,
+    on_crew_grid: Option<Function>,
 }
 
 thread_local! {
@@ -76,6 +77,9 @@ impl Host for WebHost {
     fn crew_ready(&self, ok: bool) {
         CB.with(|c| call1(&c.borrow().on_crew_ready, JsValue::from(ok)));
     }
+    fn crew_grid(&self, name: &str) {
+        CB.with(|c| call1(&c.borrow().on_crew_grid, name.into()));
+    }
 }
 
 /// Start the scene in the canvas matching `selector` (first call), or re-attach the
@@ -84,7 +88,7 @@ impl Host for WebHost {
 pub fn start(selector: String, callbacks: JsValue) {
     let get = |k: &str| Reflect::get(&callbacks, &k.into()).ok().and_then(|v| v.dyn_into::<Function>().ok());
     CB.with(|c| {
-        *c.borrow_mut() = Callbacks { on_pick: get("onPick"), on_focus_label: get("onFocusLabel"), on_focus_grid: get("onFocusGrid"), render_sign: get("renderSign"), render_label: get("renderLabel"), on_ready: get("onReady"), on_fatal: get("onFatal"), on_crew_pick: get("onCrewPick"), on_crew_ready: get("onCrewReady") };
+        *c.borrow_mut() = Callbacks { on_pick: get("onPick"), on_focus_label: get("onFocusLabel"), on_focus_grid: get("onFocusGrid"), render_sign: get("renderSign"), render_label: get("renderLabel"), on_ready: get("onReady"), on_fatal: get("onFatal"), on_crew_pick: get("onCrewPick"), on_crew_ready: get("onCrewReady"), on_crew_grid: get("onCrewGrid") };
     });
     if FATAL.with(|f| f.get()) {
         CB.with(|c| call1(&c.borrow().on_fatal, "the Bevy scene stopped earlier on this page".into()));
@@ -206,6 +210,12 @@ pub fn crew_select(id: Option<String>) {
 #[wasm_bindgen]
 pub fn crew_camera(name: String) {
     scene::push(Cmd::CrewCamera(name));
+}
+/// Ease the crew view's camera to a Grid: "genesis" (the overview), "moon" or "mars" (forming
+/// Grids, awaiting charter); any other name leaves the camera where it is.
+#[wasm_bindgen]
+pub fn crew_grid(name: String) {
+    scene::push(Cmd::CrewGrid(name));
 }
 /// Show the crew view's name labels (true) or none (false).
 #[wasm_bindgen]

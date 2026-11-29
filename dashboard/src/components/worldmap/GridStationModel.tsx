@@ -15,18 +15,19 @@ import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-st
 import { enterMessage, GRID_ID, INITIAL_MAP_STATE, occupantText, saleText, wingSummary } from './grid-model';
 import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
 import { CAMERA_PRESETS, type CameraPreset } from './orbital-bevy';
+import { CREW_GRIDS, formingText, gridLabel } from './crew-grids';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
 
-const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'overview', labels: true };
+const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'overview', labels: true, grid: 'genesis' };
 /** The Grid API (the parcel registry: owners and prices). */
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
 
 export default function GridStationModel({ grid = 'genesis' }: { grid?: string }): React.ReactElement {
     const id = GRID_ID.test(grid) ? grid : 'genesis';
     const store = gridStationStore(id, GRIDS_BASE, GRID_ORIGIN);
-    const { load, map, sales, occupants, outside, camera, labels } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    const { load, map, sales, occupants, outside, camera, labels, grid: aim } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
     // ref callbacks, not effects: the store learns which window is the viewer's and where Bevy draws
     const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
     const bevyRef = store.setBevyHost;
@@ -104,11 +105,20 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                         <h2 style={S.h2}>Camera</h2>
                         <div style={S.row}>
                             {CAMERA_PRESETS.filter((k) => k !== 'wing' || load.data.model.wings.length > 0).map((k) => (
-                                <button key={k} type="button" style={camera === k ? S.on : S.btn} aria-pressed={camera === k} onClick={() => store.cameraPreset(k)}>
+                                <button key={k} type="button" style={aim === 'genesis' && camera === k ? S.on : S.btn} aria-pressed={aim === 'genesis' && camera === k} onClick={() => store.cameraPreset(k)}>
                                     {cameraLabel(k, load.data.model.wings[0]?.id)}
                                 </button>
                             ))}
                         </div>
+                        <h2 style={S.h2}>Grids</h2>
+                        <div style={S.row}>
+                            {CREW_GRIDS.map((g) => (
+                                <button key={g} type="button" style={aim === g ? S.on : S.btn} aria-pressed={aim === g} onClick={() => store.goToGrid(g)}>
+                                    {gridLabel(g)}
+                                </button>
+                            ))}
+                        </div>
+                        {formingText(aim) && <p style={S.meta} role="status" data-testid="forming-grid">{formingText(aim)}</p>}
                         <h2 style={S.h2}>View</h2>
                         <div style={S.row}>
                             <button type="button" style={labels ? S.on : S.btn} aria-pressed={labels} onClick={store.toggleLabels}>Labels</button>
@@ -118,6 +128,11 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                 {outside.picked && bevyOn && (
                     <p style={S.meta} role="status">
                         {outside.picked}: {enterable.has(outside.picked) ? 'opening its room…' : 'no room built here yet.'}
+                    </p>
+                )}
+                {outside.renderer === 'three' && (
+                    <p style={S.meta} data-testid="all-grids">
+                        <a href="/worldmap/portal" style={S.a}>All Grids →</a>
                     </p>
                 )}
                 <p style={S.meta} data-testid="grid-renderer">
