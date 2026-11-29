@@ -368,6 +368,12 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   six parts) and crew round `u9fyocdt9afl`. Genesis main `8fb1ff2`, 892 checks, 0 failed. Open: the operations ring is too thin
   for a room (the Civic Center is in the government core's sphere); no power or heat budget yet; `/map`'s room list does not
   name the two new halls.
+- **Energy budget built 2026-11-29 (builder PR 24):** checker rules `energy.power` (parts + 4 MW gravity generator ≤ plant output:
+  cores × 35 %, capped by turbines at 4 MW each) and `energy.heat` (draw ÷ 0.35 ≤ radiator panel m² × 1.28 kW). Genesis `8fb1ff2`:
+  7.30 of 24.00 MW; 20.85 of 56.10 MW heat. Carry forward: a new Grid lands its Power Hall and radiators FIRST, in one land; every
+  crew round that adds loads must keep both sums; the figures live in `packages/model/src/energy.ts` (builder). Not modelled:
+  per-wing feeders, batteries/eclipse, hull skin heat. Still open: ring too thin for a room; `/map` list lacks the two halls.
+  Merged `ae00157`; round `qn2f43nc82g8` (amber on the Power Hall's 22 power machines). Genesis main `7d7e522`, 894 checks, 0 failed.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 

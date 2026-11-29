@@ -960,3 +960,11 @@ signature; open fields and stamps can still be set by any peer. No research page
 invariants. Production moved from `416faea` to `main@7a3f301d` (grid, dashboard); migration v82 applied; Work Card
 routes answer on the live API. Week report: `docs/reports/noesis-week-report-2026-11-19-to-25.html`. No research page
 changed.
+
+## [2026-11-29] build | Grid energy budget (power and heat) in the builder's checker
+
+Operator rule D-V3-47 (every Grid object needs electric power; heat leaves only by radiation) is now enforced by two
+checker rules in the builder (PR 24): `energy.power` and `energy.heat`. Radiator figure from the Stefan-Boltzmann law at
+350 K, emissivity 0.9, both faces, less Earth infrared (200 W/m²) and albedo (up to 450 W/m²) on one face: 1.28 kW/m² net.
+Genesis passes with headroom (7.30 of 24.00 MW; 20.85 of 56.10 MW heat). All other figures are the simulation's own.
+No research page changed.
