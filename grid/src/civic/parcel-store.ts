@@ -15,7 +15,10 @@ import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { ParcelRegistry } from './parcel-registry.js';
 import type { Parcel, StructureType, Visibility, Interior, ParcelCondition } from './types.js';
 import type { Role, RoleEdge } from './roles.js';
-import { gravityPrice, GENESIS_CORE_SEED_PLAN, PURCHASABLE_RINGS } from './founding-law.js';
+import {
+    gravityPrice, GENESIS_CORE_SEED_PLAN, PURCHASABLE_RINGS, CREW_BUILT_GRID,
+    foundingStructureName, foundingStructureOf, type SeedPlanEntry,
+} from './founding-law.js';
 import { upsertIou, type IouEntry } from './credit-ledger.js';
 import { upsertAgreement, type CoworkAgreement } from './cowork.js';
 import { creditAccountOnConn, debitAccountOnConn } from '../economy/wei-ops.js';
@@ -228,6 +231,40 @@ export class ParcelStore {
         return rows.length;
     }
 
+    /**
+     * D-V3-46 (2026-11-29) — one-time reconcile at boot, after hydrate: a Grid seeded before the
+     * registry recorded the crew's rooms gets them now. Each crew-built parcel (foundingStructureOf)
+     * whose structure is empty AND which has no owner is given its founding structure, DB-first
+     * exactly as seeding writes one, then mirrored into the registry. The UPDATE re-checks both
+     * conditions in the database, so a parcel bought or built meanwhile is never touched.
+     * It never changes an owned parcel or an existing structure, and a second run changes nothing
+     * (P-CREWBUILT-01/03). Like seeding (world creation) it emits NO audit event.
+     * Returns how many parcels it set, and the crew-built parcels it left alone because they are
+     * owned with no structure (none on prod at the time of writing).
+     */
+    async reconcileCrewBuilt(registry: ParcelRegistry): Promise<{ set: number; ownedUnbuilt: string[] }> {
+        let set = 0;
+        const ownedUnbuilt: string[] = [];
+        for (const p of registry.list()) {
+            if (p.gridId !== this.gridName || p.structure !== null) continue;
+            const founding = foundingStructureOf(p.id);
+            if (founding === null) continue;
+            if (p.ownerDid !== null) { ownedUnbuilt.push(p.id); continue; }
+            const [res] = await this.pool.query<ResultSetHeader>(
+                `UPDATE civic_parcels
+                    SET structure_name = ?, structure_type = ?, visibility = ?,
+                        built_at_tick = ?, named_address = NULL
+                  WHERE parcel_id = ? AND grid_name = ? AND owner_civic_did IS NULL
+                    AND (structure_name IS NULL OR structure_type IS NULL)`,
+                [founding.name, founding.type, founding.visibility, founding.builtAtTick, p.id, this.gridName],
+            );
+            if (res.affectedRows !== 1) continue; // the database says it was bought or built: leave it
+            registry.upsert({ ...p, structure: founding });
+            set++;
+        }
+        return { set, ownedUnbuilt };
+    }
+
     /** Persist a purchase DB-first (owner + acquisition tick). The route mirrors memory after. */
     async persistPurchase(parcel: Parcel): Promise<void> {
         await this.pool.query<ResultSetHeader>(
@@ -325,14 +362,13 @@ export class ParcelStore {
                   WHERE parcel_id = ? AND revoked_tick IS NULL`,
                 [tick, parcel.id],
             );
+            const back = returnedStructureSql(parcel.id);
             await conn.query<ResultSetHeader>(
                 `UPDATE civic_parcels
                     SET owner_civic_did = NULL,
                         acquired_at_tick = NULL,
                         last_upkeep_tick = NULL,
-                        structure_name = NULL,
-                        structure_type = NULL,
-                        built_at_tick = NULL,
+                        ${back.sql},
                         structure_interior = NULL,
                         bound_shop_id = NULL,
                         entry_policy = 'open',
@@ -340,7 +376,7 @@ export class ParcelStore {
                         \`condition\` = 'maintained',
                         missed_periods = 0
                   WHERE parcel_id = ?`,
-                [parcel.id],
+                [...back.params, parcel.id],
             );
             await conn.commit();
         } catch (e) {
@@ -376,14 +412,13 @@ export class ParcelStore {
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
+            const back = returnedStructureSql(parcel.id);
             const [res] = await conn.query<ResultSetHeader>(
                 `UPDATE civic_parcels
                     SET owner_civic_did = NULL,
                         acquired_at_tick = NULL,
                         last_upkeep_tick = NULL,
-                        structure_name = NULL,
-                        structure_type = NULL,
-                        built_at_tick = NULL,
+                        ${back.sql},
                         structure_interior = NULL,
                         bound_shop_id = NULL,
                         entry_policy = 'open',
@@ -391,7 +426,7 @@ export class ParcelStore {
                         \`condition\` = 'maintained',
                         missed_periods = 0
                   WHERE parcel_id = ? AND owner_civic_did = ?`,
-                [parcel.id, ownerCivicDid],
+                [...back.params, parcel.id, ownerCivicDid],
             );
             if (res.affectedRows !== 1) throw new Error('not_owner');
             await conn.query<ResultSetHeader>(
@@ -714,19 +749,50 @@ function rowToRoleEdge(row: ParcelRoleRow): RoleEdge {
 }
 
 /**
- * Materialize the Genesis Core seed plan into concrete Parcel rows (pure — no I/O).
- * Civic rings (not in PURCHASABLE_RINGS) get price 0 and any pre-built structure;
- * purchasable rings get gravityPrice(ring). Sectors are spread evenly per band.
+ * The structure columns of a parcel going back to the Polis (reclaim, gift). Land the owner
+ * built on is razed to empty land, as before. A crew-built room (D-V3-46) is not the owner's to
+ * lose: it returns as the crew built it (founding structure, no interior, no place name), so the
+ * next owner cannot put a second building on it (P-CREWBUILT-02). Memory does the same in
+ * ParcelRegistry.reclaimToTreasury.
  */
-export function buildGenesisCoreParcels(gridName: string): Parcel[] {
+function returnedStructureSql(parcelId: string): { sql: string; params: unknown[] } {
+    const f = foundingStructureOf(parcelId);
+    if (f === null) {
+        return { sql: 'structure_name = NULL, structure_type = NULL, built_at_tick = NULL', params: [] };
+    }
+    return {
+        sql: 'structure_name = ?, structure_type = ?, visibility = ?, built_at_tick = ?, named_address = NULL',
+        params: [f.name, f.type, f.visibility, f.builtAtTick],
+    };
+}
+
+/**
+ * Materialize the Genesis Core seed plan into concrete Parcel rows (pure — no I/O).
+ * Civic rings (not in PURCHASABLE_RINGS) get price 0; purchasable rings get gravityPrice(ring).
+ * A band's `prebuiltStructure` is seeded on every Grid; its `crewBuilt` structure only on the
+ * crew-built Grid (D-V3-46). Parcels are numbered and spread evenly around the ring per ZONE
+ * (a zone may span several bands), so splitting a zone into bands changes no id or sector.
+ * `plan` is the founding plan; the parameter exists so the P-CREWBUILT-04 tests can compare plans.
+ */
+export function buildGenesisCoreParcels(
+    gridName: string,
+    plan: readonly SeedPlanEntry[] = GENESIS_CORE_SEED_PLAN,
+): Parcel[] {
     const out: Parcel[] = [];
-    for (const entry of GENESIS_CORE_SEED_PLAN) {
+    const zoneTotal = new Map<string, number>();
+    for (const e of plan) zoneTotal.set(e.zoneId, (zoneTotal.get(e.zoneId) ?? 0) + e.count);
+    const zoneNext = new Map<string, number>();
+    for (const entry of plan) {
         const purchasable = PURCHASABLE_RINGS.includes(entry.ring);
         const priceWei = purchasable ? gravityPrice(entry.ring) : 0;
-        for (let i = 0; i < entry.count; i++) {
+        const total = zoneTotal.get(entry.zoneId)!;
+        const pre = entry.prebuiltStructure ?? (gridName === CREW_BUILT_GRID ? entry.crewBuilt : undefined);
+        for (let k = 0; k < entry.count; k++) {
+            const i = zoneNext.get(entry.zoneId) ?? 0;
+            zoneNext.set(entry.zoneId, i + 1);
             const seq = String(i + 1).padStart(4, '0');
             const id = `${gridName}:${entry.zoneId}:${seq}`;
-            const sector = entry.count > 0 ? (360 * i) / entry.count : 0;
+            const sector = total > 0 ? (360 * i) / total : 0;
             out.push({
                 id,
                 gridId: gridName,
@@ -736,11 +802,11 @@ export function buildGenesisCoreParcels(gridName: string): Parcel[] {
                 level: 0,
                 ownerDid: null,
                 priceWei,
-                structure: entry.prebuiltStructure
+                structure: pre
                     ? {
-                        name: `${entry.zoneId}-venue-${seq}`,
-                        type: entry.prebuiltStructure.type,
-                        visibility: entry.prebuiltStructure.visibility,
+                        name: foundingStructureName(entry.zoneId, pre.type, seq),
+                        type: pre.type,
+                        visibility: pre.visibility,
                         builtAtTick: 0,
                         namedAddress: null,
                     }

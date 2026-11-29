@@ -289,6 +289,13 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         const parcelStore = new ParcelStore(presencePool, config.genesisConfig.gridName);
         await parcelStore.seedGenesisCore(parcelRegistry);
         const parcelCount = await parcelStore.hydrate(parcelRegistry);
+        // D-V3-46 (2026-11-29): a Grid seeded before the registry recorded the crew's rooms gets
+        // them now — only unowned, unbuilt crew-built parcels; idempotent; no audit event (as seeding).
+        {
+            const crew = await parcelStore.reconcileCrewBuilt(parcelRegistry);
+            console.log(`[civic] crew-built rooms reconciled: ${crew.set} set`
+                + (crew.ownedUnbuilt.length > 0 ? `; left alone (owned, no structure): ${crew.ownedUnbuilt.join(', ')}` : ''));
+        }
         // D-V3-40: land rules key on each zone's kind — load this Grid's legislated zone set.
         parcelRegistry.setZones(await new ZoneRegistry(presencePool, chain!).listZones(config.genesisConfig.gridName));
         console.log(`[civic] parcels loaded: ${parcelCount}`);

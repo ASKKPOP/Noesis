@@ -19,7 +19,7 @@ import { describe, it, expect } from 'vitest';
 const loadRegistry = () => import('../../src/civic/parcel-registry.js');
 
 const OWNER = 'did:civic:noesis:alice';
-const PARCEL = 'genesis:residential:0001';
+const PARCEL = 'genesis:residential:0013';
 
 describe('Phase 59 HOUSE-2 — condition ladder advance/reset [Wave 4 un-skips]', () => {
     it('1 missed period: maintained → worn', async () => {

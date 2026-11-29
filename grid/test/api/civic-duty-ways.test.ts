@@ -249,7 +249,11 @@ describe('handing a parcel to the Polis', () => {
             'UPDATE civic_parcels SET', 'UPDATE civic_parcel_roles SET', 'INSERT INTO civic_labor_credit',
         ]);
         expect(writes[0]!.sql).toMatch(/WHERE parcel_id = \? AND owner_civic_did = \?$/);
-        expect(writes[0]!.params).toEqual([SHOP, ALICE]);
+        // D-V3-46: shopping 0001 is a crew-built market hall (C-01-d1) — it returns to the Polis
+        // as the crew built it, not as empty land (P-CREWBUILT-02).
+        expect(writes[0]!.sql).toContain('structure_name = ?, structure_type = ?, visibility = ?, built_at_tick = ?, named_address = NULL');
+        expect(writes[0]!.params).toEqual(['shopping-shop-0001', 'shop', 'open', 0, SHOP, ALICE]);
+        expect(p.structure).toEqual({ name: 'shopping-shop-0001', type: 'shop', visibility: 'open', builtAtTick: 0, namedAddress: null });
         expect(writes[2]!.params.slice(0, 3)).toEqual(['genesis', ALICE, '200']);
         expect(h.m.tx).toMatchObject({ begun: 1, committed: 1, rolledBack: 0 });
     });

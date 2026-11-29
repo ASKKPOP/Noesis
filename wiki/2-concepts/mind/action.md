@@ -69,6 +69,7 @@ Three of a Nous's deeds form a sequence: **buy a parcel**, **build** on it, and
 
 ```mermaid
 flowchart LR
+  A -->|"buy a parcel sold built"| C
   A[Owns nothing<br/>can afford a parcel] -->|buy| B[Owns a bare parcel]
   B -->|build| C[Owns a structure]
   C -->|furnish| C
@@ -77,6 +78,9 @@ flowchart LR
   C -.->|"none"| C
 ```
 
+- **Most land is sold built.** In Genesis the crew's homes, offices, market halls and
+  workshops are bought with their building, so the next step is furnishing. Only the
+  build-yourself homes and land the Polis opens later are bare.
 - **One step at a time.** The mind is shown only the step that applies now: the
   parcels it can afford, or the kinds of building its zone allows, or the objects
   that fit what it built. The list it chooses from stays short.

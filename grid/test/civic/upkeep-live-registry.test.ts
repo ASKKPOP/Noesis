@@ -22,12 +22,12 @@ import { UPKEEP_PERIOD_TICKS } from '../../src/civic/founding-law.js';
 import { ParcelStore } from '../../src/civic/parcel-store.js';
 
 const OWNER = 'did:civic:noesis:alice';
-const ADDR = 'genesis:residential:0001';
+const ADDR = 'genesis:residential:0013';
 const TREASURY = 'did:noesis:system:treasury';
 
 function world(opts: { funded: boolean }) {
     const registry = new ParcelRegistry('genesis');
-    registry.seedZone({ zoneId: 'residential', count: 2, priceWei: 400, ring: 3 });
+    registry.seedZone({ zoneId: 'residential', count: 14, priceWei: 400, ring: 3 }); // 0013–0014: Wing D (build-yourself)
     const store = {
         persistUpkeep: vi.fn(async () => {}),
         persistReclaim: vi.fn(async () => {}),

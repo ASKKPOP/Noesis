@@ -148,14 +148,17 @@ describe('HOUSE-3 Definition of Done — roles → co-work → shop/place → re
         expect(parcelRegistry.get(SHOP)?.priceWei).toBe(900);
         expect(getZoneTaxBps('shopping')).toBe(1000);
 
-        // ── 0. BUILD — OWNER buys + builds a shop at the Genesis Core shopping parcel ──
+        // ── 0. BUY — OWNER buys the Genesis Core shopping parcel: the crew's market hall C-01-d1,
+        // sold built (D-V3-46). A second building on it is refused (P-CREWBUILT-02).
         env.setCtx({ did: OWNER, tier: 'civic_member' });
         const buy = await POST(app, `/api/v1/civic/parcels/${SHOP}/purchase`);
         expect(buy.statusCode).toBe(201);
         const build = await POST(app, `/api/v1/civic/parcels/${SHOP}/build`, {
             name: 'Aurora Cafe', type: 'shop', visibility: 'open',
         });
-        expect(build.statusCode).toBe(201);
+        expect(build.statusCode).toBe(409);
+        expect(build.json()).toEqual({ error: 'already_built' });
+        expect(parcelRegistry.get(SHOP)?.structure).toMatchObject({ type: 'shop', visibility: 'open' });
         expect(parcelRegistry.roleOf(SHOP, OWNER)).toBe('owner');
 
         // ── 1. ROLE — owner grants STAFF a staff role → zoning.role_granted (hashed DIDs) ──
@@ -259,12 +262,12 @@ describe('HOUSE-3 Definition of Done — roles → co-work → shop/place → re
         expect(revenue[0].payload.zone_tax_bps).toBe(1000);
 
         // ── 4. UNIQUENESS — a SECOND attempt to register 'aurora-cafe' (different parcel) → 409 ──
-        // Buy + build SHOP2 as STAFF (the cap allows ≤1 shopping parcel each), then try the name.
+        // Buy SHOP2 as STAFF (the cap allows ≤1 shopping parcel each), then try the name.
         env.setCtx({ did: STAFF, tier: 'civic_member' });
         expect((await POST(app, `/api/v1/civic/parcels/${SHOP2}/purchase`)).statusCode).toBe(201);
         expect((await POST(app, `/api/v1/civic/parcels/${SHOP2}/build`, {
             name: 'Copycat', type: 'shop', visibility: 'open',
-        })).statusCode).toBe(201);
+        })).statusCode).toBe(409); // C-02-d1 is crew-built too: already a shop
         const dup = await POST(app, `/api/v1/civic/parcels/${SHOP2}/name`, { place_name: 'aurora-cafe' });
         expect(dup.statusCode).toBe(409);
         expect(dup.json()).toMatchObject({ error: 'place_name_taken' });

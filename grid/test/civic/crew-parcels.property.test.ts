@@ -76,7 +76,11 @@ describe('P-CREWPARCEL-02: a parcel is a room of its own zone', () => {
 
 describe('P-CREWPARCEL-03: the table covers exactly the founding plan and the crew model', () => {
     it('per zone, as many crew parcels as seed parcels; every crew parcel listed once', () => {
-        for (const e of GENESIS_CORE_SEED_PLAN) expect(GENESIS_CREW_PARCELS[e.zoneId]!.length).toBe(e.count);
+        // A zone may span several bands (residential: Wing A, then Wing D): compare per zone.
+        const perZone = new Map<string, number>();
+        for (const e of GENESIS_CORE_SEED_PLAN) perZone.set(e.zoneId, (perZone.get(e.zoneId) ?? 0) + e.count);
+        for (const [zone, n] of perZone) expect(GENESIS_CREW_PARCELS[zone]!.length).toBe(n);
+        expect([...perZone.keys()].sort()).toEqual(Object.keys(GENESIS_CREW_PARCELS).sort());
         const all = Object.values(GENESIS_CREW_PARCELS).flat();
         expect(new Set(all).size).toBe(all.length);
         expect([...all].sort()).toEqual([...crewIds].sort());

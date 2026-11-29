@@ -43,7 +43,7 @@ const NOUS_B = 'did:civic:noesis:bob';     // visitor
 const HUMAN_CIVIC_DID = 'did:civic:noesis:human:carol';
 
 /** A ring-3 residential parcel from the Genesis Core seed — gravityPrice(3) === 400. */
-const RING3_PARCEL = 'genesis:residential:0001';
+const RING3_PARCEL = 'genesis:residential:0013'; // Wing D: the build-yourself homes (D-V3-46)
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 

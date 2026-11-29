@@ -379,6 +379,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   `547641e`, 894 checks, 0 failed. Bevy ring literal in `viz-rs/src/crew.rs` + `crew_layout.rs` must match the builder's
   `OPS_RING_RADIUS` / `OPS_RING_TUBE` (pinned by a test in `viz-rs/tests/scene_smoke.rs`). Open: `/map` list lacks the two halls;
   builder test flake `host-crew … meta_search` (search not limited to its own Grid).
+- **Registry = crew rooms (operator 2026-11-29, D-V3-46) — BUILT on `feat/registry-crew-built` (PR open, not merged/deployed):** every crew-built Genesis parcel is built in the registry (A home private, B venue, C shop, E workshop, F + hub venue); only Wing D (residential 0013–0024) and Polis-opened land are build-yourself. Fresh seed via `crewBuilt` bands (residential split 12 + 12, ids unchanged); live Grid via a boot reconcile (`reconcileCrewBuilt`, unowned + unbuilt only, idempotent, no audit event; expect `[civic] crew-built rooms reconciled: 37 set` on the first prod boot, then 0); a reclaimed/given crew room returns built. P-CREWBUILT-01…04.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 

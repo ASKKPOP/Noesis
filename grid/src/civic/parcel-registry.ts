@@ -28,7 +28,7 @@ import {
 } from './types.js';
 import { TEMPLATE_ZONE_META, type ZoneKind } from '../zoning/zone-types.js';
 import { FURNITURE_CATALOG, isValidFurniture } from './furniture.js';
-import { RECLAIM_GRACE_PERIODS } from './founding-law.js';
+import { RECLAIM_GRACE_PERIODS, foundingStructureOf } from './founding-law.js';
 import { type Role, type GrantableRole, type RoleEdge, isHumanDid } from './roles.js';
 import { advanceSeverance, makeIouDrain, type SeveranceState } from './severance.js';
 import { registerPlace } from './place-registry.js';
@@ -400,7 +400,9 @@ export class ParcelRegistry {
         // like a parcel nothing was ever built on: every reader tests `structure === null`.
         // (This used to be `undefined`, which slipped past those tests — the public
         // parcel feed then read `.type` of undefined and answered 500 for every parcel.)
-        p.structure = null;
+        // D-V3-46: a crew-built room is not razed — it returns as the crew built it, with no
+        // interior (the database does the same in ParcelStore, returnedStructureSql).
+        p.structure = foundingStructureOf(address);
         p.condition = 'maintained';
         p.missedPeriods = 0;
         this.presence.delete(address); // eject occupants (presence is memory-only, R-H-09)

@@ -12,7 +12,7 @@
  * D-58-03 (Genesis Core seed, D-NH-04/09): exactly 53 parcels (48 purchasable + 5 civic).
  */
 
-import type { StructureType, Visibility, Parcel } from './types.js';
+import type { StructureType, Visibility, Parcel, Structure } from './types.js';
 import type { ZoneType } from '../zoning/zone-types.js';
 
 /**
@@ -35,15 +35,39 @@ export interface SeedPlanEntry {
     /** How many parcels to seed in this band. */
     count: number;
     /**
-     * For civic commons (rings 0–1) a structure is pre-built at seed time
-     * (e.g. the Polis venue floors). Purchasable bands leave this undefined —
-     * the structure is built by the owner after purchase.
+     * For civic commons (rings 0–1) a structure is pre-built at seed time on every Grid
+     * that seeds this plan (e.g. the Polis venue floors).
      */
-    prebuiltStructure?: {
-        type: StructureType;
-        visibility: Visibility;
-    };
+    prebuiltStructure?: FoundingStructure;
+    /**
+     * D-V3-46 (2026-11-29): the room the Grid Builder Crew built for this band — seeded on the
+     * crew-built Grid (`CREW_BUILT_GRID`) only; another Grid seeding this plan gets empty land
+     * here. Always a value of CREW_WING_STRUCTURE (checked by the P-CREWBUILT property tests).
+     * A band without it is built by its owner after purchase.
+     */
+    crewBuilt?: FoundingStructure;
 }
+
+/** A structure that exists at founding: its type and who may enter. */
+export interface FoundingStructure {
+    type: StructureType;
+    visibility: Visibility;
+}
+
+/**
+ * D-V3-46 (operator decision 2026-11-29, "Registry = crew rooms"): what the Grid Builder Crew
+ * built in each wing of Genesis. Wing D is sold empty — its owner builds (null). No new
+ * StructureType: offices are `venue` (fits business land), the Government Core hall is `venue`.
+ */
+export const CREW_WING_STRUCTURE: Readonly<Record<string, FoundingStructure | null>> = Object.freeze({
+    hub: { type: 'venue', visibility: 'open' },     // the Government Core hall (civic)
+    A: { type: 'home', visibility: 'private' },     // ready-built homes; the owner opens one
+    B: { type: 'venue', visibility: 'open' },       // offices
+    C: { type: 'shop', visibility: 'open' },        // market halls
+    D: null,                                        // build-yourself homes
+    E: { type: 'workshop', visibility: 'open' },    // workshops
+    F: { type: 'venue', visibility: 'open' },       // plant rooms (civic)
+});
 
 /**
  * GENESIS_CORE_SEED_PLAN (D-58-03 / D-NH-04/09) — exactly 53 parcels:
@@ -53,19 +77,28 @@ export interface SeedPlanEntry {
  *   ring 3  residential ×24                               (purchasable @ 400)
  *   = 48 purchasable + 5 civic = 53.
  *
+ * D-V3-46 (2026-11-29): on Genesis every parcel the Grid Builder Crew built is seeded built
+ * (`crewBuilt`): the hub hall, offices, market halls, workshops and the ready-built homes of
+ * Wing A. Only residential 0013–0024 (Wing D) is empty land an owner builds on.
+ *
  * This is the SINGLE patch point Phase 60 Polis ring-expansion bills edit.
  */
 export const GENESIS_CORE_SEED_PLAN: readonly SeedPlanEntry[] = [
-    // Ring 0 — Government Core monument (civic land, not for sale).
-    { ring: 0, zoneId: 'government_quarter', count: 1 },
-    // Ring 1 — infrastructure commons: pre-built open Polis venue floors (civic).
+    // Ring 0 — Government Core monument (civic land, not for sale): the crew's hub hall.
+    { ring: 0, zoneId: 'government_quarter', count: 1, crewBuilt: CREW_WING_STRUCTURE.hub! },
+    // Ring 1 — infrastructure commons: pre-built open Polis venue floors (civic) = Wing F.
     { ring: 1, zoneId: 'infrastructure', count: 4, prebuiltStructure: { type: 'venue', visibility: 'open' } },
-    // Ring 2 — business / shopping / manufacture (purchasable @ gravityPrice(2) = 900).
-    { ring: 2, zoneId: 'business', count: 8 },
-    { ring: 2, zoneId: 'shopping', count: 8 },
-    { ring: 2, zoneId: 'manufacture', count: 8 },
-    // Ring 3 — residential homes (purchasable @ gravityPrice(3) = 400).
-    { ring: 3, zoneId: 'residential', count: 24 },
+    // Ring 2 — business / shopping / manufacture (purchasable @ gravityPrice(2) = 900),
+    // sold with the crew's interiors: offices (B), market halls (C), workshops (E).
+    { ring: 2, zoneId: 'business', count: 8, crewBuilt: CREW_WING_STRUCTURE.B! },
+    { ring: 2, zoneId: 'shopping', count: 8, crewBuilt: CREW_WING_STRUCTURE.C! },
+    { ring: 2, zoneId: 'manufacture', count: 8, crewBuilt: CREW_WING_STRUCTURE.E! },
+    // Ring 3 — residential homes (purchasable @ gravityPrice(3) = 400). One zone, two bands:
+    // 0001–0012 ready-built (Wing A), 0013–0024 empty for the owner to build (Wing D).
+    // Parcels are numbered and spread around the ring per ZONE, so the split keeps every id,
+    // sector, ring, price and order (P-CREWBUILT-04).
+    { ring: 3, zoneId: 'residential', count: 12, crewBuilt: CREW_WING_STRUCTURE.A! },
+    { ring: 3, zoneId: 'residential', count: 12 },
 ];
 
 /* ───────────────────── Crew-built parcels (D-V3-46, 2026-11-28) ─────────────────────
@@ -100,6 +133,38 @@ export function crewParcelOf(parcelId: string): string | null {
     if (!m || m[1] !== CREW_BUILT_GRID || !Object.hasOwn(GENESIS_CREW_PARCELS, m[2]!)) return null;
     const seq = Number(m[3]);
     return GENESIS_CREW_PARCELS[m[2]!]![seq - 1] ?? null;
+}
+
+/**
+ * What the crew built on a registry parcel (D-V3-46, 2026-11-29): the founding structure of a
+ * crew-built Genesis parcel, or null — Wing D (build it yourself), another Grid, land a Polis
+ * opened later, or any other id. Derived from GENESIS_CREW_PARCELS (the room) and
+ * CREW_WING_STRUCTURE (what its wing is), never from a second list.
+ */
+export function crewBuiltStructureOf(parcelId: string): FoundingStructure | null {
+    const room = crewParcelOf(parcelId);
+    if (room === null) return null;
+    const wing = room === 'hub' ? 'hub' : room.slice(0, 1);
+    if (!Object.hasOwn(CREW_WING_STRUCTURE, wing)) return null;
+    const s = CREW_WING_STRUCTURE[wing];
+    return s ? { type: s.type, visibility: s.visibility } : null;
+}
+
+/** The structure name seeding gives a founding structure (`<zone>-<type>-<seq>`, Grid-side only). */
+export function foundingStructureName(zoneId: string, type: StructureType, seq: string): string {
+    return `${zoneId}-${type}-${seq}`;
+}
+
+/**
+ * The crew-built structure of a parcel as it stands at founding (built at tick 0, no place name,
+ * no interior), or null when the crew built nothing there. Used by the boot reconcile and by a
+ * reclaim, so a crew-built room is never razed to empty land.
+ */
+export function foundingStructureOf(parcelId: string): Structure | null {
+    const s = crewBuiltStructureOf(parcelId);
+    if (s === null) return null;
+    const [, zoneId, seq] = parcelId.split(':');
+    return { name: foundingStructureName(zoneId!, s.type, seq!), type: s.type, visibility: s.visibility, builtAtTick: 0, namedAddress: null };
 }
 
 /** The registry parcel a crew-built parcel is (e.g. D-01-d1 → genesis:residential:0013), or null. */
