@@ -217,6 +217,34 @@ fn crew_grid_opens_draws_picks_and_closes() {
     }
     assert_eq!(cstats(), (true, 6, 52, 12, 2291), "open: 6 wings, a cell per parcel, 12 spokes, every block");
     assert_eq!(lit_suns(&mut app), 1, "one directional light draws (WebGL2's limit): the crew view's sun");
+    assert_eq!(noesis_viz::crew::labels(app.world_mut()), 11, "a label per spine section (4), the hub, and each wing (6)");
+    // camera presets: known names are taken; anything else is the overview
+    for (name, want) in [("spine", "spine"), ("earth", "earth"), ("wing", "wing"), ("nowhere", "overview"), ("overview", "overview")] {
+        scene::push(Cmd::CrewCamera(name.into()));
+        app.update();
+        assert_eq!(noesis_viz::crew::camera_preset(app.world_mut()), want);
+    }
+    // spin speed (the viewer's Real time, 60×, 600×) and labels on / off, from the page
+    assert_eq!(noesis_viz::crew::speed(app.world_mut()), 60.0, "the viewer's default");
+    for (x, want) in [(1.0, 1.0), (600.0, 600.0), (f32::NAN, 60.0), (1e6, 600.0), (-3.0, 0.0), (60.0, 60.0)] {
+        scene::push(Cmd::CrewSpeed(x));
+        app.update();
+        assert_eq!(noesis_viz::crew::speed(app.world_mut()), want);
+    }
+    for _ in 0..3 {
+        app.update();
+    }
+    let shown = noesis_viz::crew::labels_shown(app.world_mut());
+    eprintln!("[scene_smoke] crew labels shown at the overview: {shown} of 11");
+    assert!(shown >= 1 && shown <= 11, "the top label shows, crowded ones may not ({shown})");
+    scene::push(Cmd::CrewLabels(false));
+    app.update();
+    app.update();
+    assert_eq!(noesis_viz::crew::labels_shown(app.world_mut()), 0, "Labels off: none");
+    scene::push(Cmd::CrewLabels(true));
+    app.update();
+    app.update();
+    assert_eq!(noesis_viz::crew::labels_shown(app.world_mut()), shown, "on again: the same ones (a still camera does not flicker)");
     assert_eq!(noesis_viz::crew::detail_meshes(app.world_mut()), 14, "the structure detail: one merged mesh per (primitive, finish) in use");
     assert_eq!(active_cameras(&mut app), 1, "one camera draws");
     assert!(noesis_viz::crew::camera_active(app.world_mut()), "and it is the crew view's");

@@ -52,7 +52,7 @@ export const crewModelArbWith = (minWings: number) => fc
                 ),
                 interiors: fc.array(fc.integer({ min: 0, max: 39 }), { maxLength: 10 }),
                 spokes: fc.array(
-                    fc.record({ wing: fc.constantFrom('A', 'B'), fx: d(-300, 300), fr: d(0, 40), fa: d(-360, 360), tx: d(-300, 300), tr: d(0, 400), ta: d(-360, 360), width: d(1, 20), collar: fc.option(d(0, 30), { nil: undefined }) }),
+                    fc.record({ wing: fc.constantFrom('A', 'B'), fx: d(-300, 300), fr: d(0, 40), fa: d(-360, 360), tx: d(-300, 300), tr: d(0, 400), ta: d(-360, 360), width: d(1, 20), collar: fc.option(d(0, 30), { nil: undefined }), elevator: fc.option(fc.boolean(), { nil: undefined }) }),
                     { maxLength: 4 },
                 ),
                 details: fc.array(
@@ -89,7 +89,7 @@ export const crewModelArbWith = (minWings: number) => fc
                     ...(sections ? { spine: { schemaVersion: 1, length: 0, sections: sections.map((s) => ({ name: s.name, x0: s.x0, x1: s.x0 + s.len })) } } : {}),
                     ...(hub ? { hub: { schemaVersion: 1, radius: hub.radius, x0: hub.x0, x1: hub.x0 + hub.len, gravityGeneratorX: hub.g } } : {}),
                     wings,
-                    spokes: spokes.map((s, i) => ({ schemaVersion: 1, id: `${s.wing}-s${i}`, wing: s.wing, u: 0, from: { x: s.fx, radius: s.fr, angleDeg: s.fa }, to: { x: s.tx, radius: s.tr, angleDeg: s.ta }, width: s.width, ...(s.collar === undefined ? {} : { collarLength: s.collar }) })),
+                    spokes: spokes.map((s, i) => ({ schemaVersion: 1, id: `${s.wing}-s${i}`, wing: s.wing, u: 0, from: { x: s.fx, radius: s.fr, angleDeg: s.fa }, to: { x: s.tx, radius: s.tr, angleDeg: s.ta }, width: s.width, ...(s.collar === undefined ? {} : { collarLength: s.collar }), ...(s.elevator === undefined ? {} : { elevator: s.elevator }) })),
                     parcels: ps,
                     interiors: [...new Set(interiors)].filter((k) => k < ps.length).map((k) => ({ parcel: ps[k].id, items: [] })),
                     exteriors,

@@ -58,6 +58,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-GRIDMAP-03 | The wing summary counts each parcel once, in its own wing; a wing's built, ready-built and build-yourself counts never exceed its parcels. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
 | P-GRIDMAP-04 | Published Grid data with any malformed field, a parcel id twice, failed > total or another version is refused whole: the map shows nothing partial. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
 | P-GRIDMAP-05 | A room on the map shows "for sale" at a price only when the parcel registry lists that room's parcel available, on land that is not civic, at that positive price; a feed naming a room twice or malformed is refused whole. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
+| P-GRIDMAP-06 | A room shows how many are inside exactly as the parcel registry counts that room's parcel, only for rooms the feed names; a feed naming a room twice or with a count that is not a whole number ≥ 0 is refused whole. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GridMap.lean | dashboard/src/components/worldmap/__tests__/grid-model.property.test.ts |
 | P-CREWPARCEL-01 | Each Genesis Core parcel is exactly one crew-built parcel and each crew-built parcel exactly one Genesis Core parcel: the table maps one-to-one both ways. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
 | P-CREWPARCEL-02 | A parcel is a room of its own zone in the crew model; homes 0001–0012 are the ready-built Wing A and 0013–0024 the build-yourself Wing D. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
 | P-CREWPARCEL-03 | The table covers exactly the founding seed plan (same count per zone) and every crew parcel once. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
@@ -68,6 +69,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-CREWDETAIL-01 | The structure detail of a file is its first 800 parts, and of those exactly the well-formed ones (a known kind, three sizes), in the file's order; reading it never fails on a malformed part. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewDetail.lean | dashboard/test/crew-detail.property.test.ts |
 | P-CREWVIEW-01 | One renderer draws the outside of the crew-built Grid at a time: Bevy exactly while one live mount whose crew view has been built and drawn is in the page, shown only with no room open, and the viewer's render loop told to pause exactly then; the crew viewer (three.js) takes over for good after a real Bevy failure, and only then — a mount that was superseded or whose box left the page is not one. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
 | P-CREWVIEW-02 | The page asks the viewer to open a room only after a click on that parcel in a showing Bevy, and only a room the viewer listed as enterable; a click on a listed room does ask for it; a room opening ends that pick. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
+| P-CREWLABEL-01 | No two name labels shown in the crew-built Grid's Bevy view overlap on screen. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLabels.lean | viz-rs/src/crew_labels.rs |
+| P-CREWLABEL-02 | A label is hidden only if it overlaps a shown label that ranks above it (a better rank — the hub and wings above spine sections — or the same rank and earlier); the top-ranked label always shows; the same labels give the same answer (a still camera does not flicker). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLabels.lean | viz-rs/src/crew_labels.rs |
 | P-SKILLTRUST-01 | A Brain trusts a peer to teach it a skill only if it holds a relationship weight of at least 0.35 for that peer, or the Grid's latest answer lists that peer as a hot tie: never a warm, cold or unlisted peer, never the mind itself, never on a weight that is not a finite number. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-SKILLTRUST-02 | A ties read that fails, or answers with something that is not a list of ties, leaves nobody trusted as a hot tie; the earlier answer is not kept. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-SKILLTRUST-03 | A taught skill is quarantined only if its teacher was trusted when it arrived, and joins the skills only if the teacher is trusted again when the quarantine ends; otherwise it is thrown away. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
@@ -209,10 +212,22 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     spokes and blocks in front pick nothing; the world ray goes through the turning root's inverse. Bevy's own
     `viewport_to_world` is not exercised (no render target headless). Not a registered property (Rust only), on the
     published Genesis only.
+  - The camera preset is presentation, not a registered property: the stateful store test checks the live Bevy view
+    always shows the preset last chosen (told on mount when chosen before), as a check without its own TLA+/Lean.
   - TLA+ bounds for `CrewView`: 2 parcels (every subset as the enterable list), 3 boxes handed over in a page,
     mounts in flight settle, fail or are superseded in any order. Lean models the step function only (who counts a
     rejection as a failure is the store: TLA+ and the stateful property test). Whether the viewer honours the
     pause message is the viewer's (another repo); the map only sends it.
+- **P-CREWLABEL-\*** (`viz-rs/src/crew_labels.rs` `declutter`, the crew view's name labels):
+  - Lean takes the labels already in priority order and any overlap test (rectangles: `overlaps`, shown symmetric);
+    the sort by (rank, list position) is checked by the property tests only, on the real Rust.
+  - Property tests: up to 32 rectangles crowded into 200 × 100 px at quarter-pixel positions, ranks 0–3,
+    1,000 cases × 2 seeds (`CREWLABEL_SEED`, printed; `mod props` in the crate's unit tests). Where each label lands on screen (the projection in
+    `crew.rs` `labels_follow`) is not checked beyond the headless smoke test (some labels hidden at the overview;
+    the same ones after Labels off and on).
+  - The page's Labels and Time buttons (`grid-station-store.ts` `toggleLabels`, `spinSpeed` → `crew_labels`,
+    `crew_speed`) are presentation, class C, like the camera presets: no renderer or room decision depends on them,
+    so `CrewView` does not model them; the store test checks they reach Bevy.
 - **P-GRIDMAP-\*** (the Grid Station View, `dashboard/src/components/worldmap/grid-model.ts`, D-V3-46):
   - The 3D drawing is the Grid Builder Crew's viewer in an iframe; what it draws is not checked here. These
     properties cover what the map does with the viewer's messages and with the published data.

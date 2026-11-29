@@ -14,6 +14,23 @@ export function drawNeonSign(text: string, hex: number): HTMLCanvasElement {
 }
 
 /** A name label or act sign over a Nous in the district: text on a dark plate. */
+/**
+ * A name label of the crew view, as the crew viewer draws them (generate.ts `.lbl`): a small dot at
+ * the left — the anchor — then the name with a dark halo, so it reads over Earth; no box. Height is
+ * `size + 12`; the dot's centre is `height / 2` from the left edge (viz-rs/src/crew.rs places it there).
+ */
+export function drawCrewLabel(text: string, size: number, color: string): HTMLCanvasElement {
+    const c = document.createElement('canvas'); const ctx = c.getContext('2d')!;
+    const h = size + 12, dot = Math.max(3, Math.round(size * 0.22)), x0 = h / 2 + dot + 6;
+    ctx.font = `600 ${size}px sans-serif`; c.width = Math.ceil(x0 + ctx.measureText(text).width + 6); c.height = h;
+    ctx.font = `600 ${size}px sans-serif`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(h / 2, h / 2, dot, 0, Math.PI * 2); ctx.fill();
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, size * 0.22); ctx.strokeStyle = 'rgba(0,0,0,.85)';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = size * 0.25; ctx.strokeText(text, x0, h / 2 + 1);
+    ctx.shadowBlur = 0; ctx.fillText(text, x0, h / 2 + 1);
+    return c;
+}
+
 export function drawLabel(text: string, size: number, color: string): HTMLCanvasElement {
     const c = document.createElement('canvas'); const ctx = c.getContext('2d')!;
     ctx.font = `600 ${size}px sans-serif`; c.width = Math.ceil(ctx.measureText(text).width) + 24; c.height = size + 20;

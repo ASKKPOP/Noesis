@@ -177,6 +177,29 @@ export function parseRoomSales(x: unknown): Map<string, RoomSale> | null {
     return out;
 }
 
+/**
+ * P-GRIDMAP-06: the registry feed as room → how many are inside it now (`occupant_count`), or null when the
+ * feed is malformed (refused whole). Only rooms the feed names, each once, with a whole count ≥ 0.
+ */
+export function parseRoomOccupants(x: unknown): Map<string, number> | null {
+    if (!isObj(x) || !Array.isArray(x.parcels) || x.parcels.length > MAX_PARCELS) return null;
+    const out = new Map<string, number>();
+    for (const p of x.parcels) {
+        if (!isObj(p)) return null;
+        const c = p.crew_parcel;
+        if (c === null || c === undefined) continue;
+        if (typeof c !== 'string' || !PARCEL_ID.test(c) || out.has(c)) return null;
+        if (!isNat(p.occupant_count)) return null;
+        out.set(c, p.occupant_count);
+    }
+    return out;
+}
+
+/** Short text for how many are inside a room ('' when nobody is). */
+export function occupantText(n: number | undefined): string {
+    return n ? `${n} inside` : '';
+}
+
 /** Short text for a room's sale status. */
 export function saleText(s: RoomSale | undefined): string {
     if (!s) return '';

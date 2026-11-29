@@ -68,15 +68,16 @@ describe('GridStationModel', () => {
         vi.resetModules();
         const { default: Model } = await import('../GridStationModel');
         const feed = { parcels: [
-            { id: 'genesis:residential:0001', crew_parcel: 'A-01-d1', status: 'available', price_wei: 400, zone_kind: 'home' },
-            { id: 'genesis:business:0001', crew_parcel: 'B-01-d1', status: 'owned', price_wei: 900, zone_kind: 'business' },
+            { id: 'genesis:residential:0001', crew_parcel: 'A-01-d1', status: 'available', price_wei: 400, zone_kind: 'home', occupant_count: 0 },
+            { id: 'genesis:business:0001', crew_parcel: 'B-01-d1', status: 'owned', price_wei: 900, zone_kind: 'business', occupant_count: 3 },
         ] };
         vi.stubGlobal('fetch', vi.fn(async (u: string) => ({ ok: true, status: 200, json: async () => (u.includes('/api/v1/civic/parcels') ? feed : data) })));
         render(<Model />);
         await screen.findByText(/779 checks/);
         fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: COMMIT, parcels: ['A-01-d1', 'B-01-d1'] });
         expect(await screen.findByRole('button', { name: /A-01-d1 · ready-built · for sale · 400/ })).toBeTruthy();
-        expect(screen.getByRole('button', { name: /B-01-d1 · business · owned/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /B-01-d1 · business · owned · 3 inside/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /A-01-d1 · ready-built · for sale · 400$/ })).toBeTruthy(); // nobody inside: no count
         expect(fetch).toHaveBeenCalledWith('https://api.example/api/v1/civic/parcels', { cache: 'no-store' });
         vi.unstubAllEnvs();
     });
@@ -122,6 +123,9 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
             start: (_s: string, c: object) => { calls.push('start'); cbs.push(c as (typeof cbs)[number]); },
             set_crew_model: (j: string) => calls.push(`crew:${JSON.parse(j).parcels.length}`),
             crew_select: () => calls.push('crew.select'),
+            crew_camera: (n: string) => calls.push(`camera:${n}`),
+            crew_speed: (x: number) => calls.push(`speed:${x}`),
+            crew_labels: (on: boolean) => calls.push(`labels:${on}`),
             crew_close: () => calls.push('crew.close'),
             set_paused: (p: boolean) => calls.push(`paused:${p}`),
         };
@@ -147,6 +151,26 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         expect(post).toHaveBeenLastCalledWith({ source: 'noesis-grid-map', type: 'pause', paused: true }, window.location.origin);
         post.mockClear();
         expect(screen.getByTestId('grid-renderer').textContent).toMatch(/by Bevy/);
+        // the viewer's camera presets, driving Bevy
+        fireEvent.click(screen.getByRole('button', { name: 'With Earth' }));
+        expect(calls.at(-1)).toBe('camera:earth');
+        expect(screen.getByRole('button', { name: 'With Earth' }).getAttribute('aria-pressed')).toBe('true');
+        expect(screen.getByRole('button', { name: 'Close to wing A' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Overview' , pressed: false }));
+        expect(calls.at(-1)).toBe('camera:overview');
+        // the viewer's time and label buttons, driving Bevy the same way
+        expect(screen.getByRole('button', { name: '60×' }).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: '600×' }));
+        expect(calls.at(-1)).toBe('speed:600');
+        expect(screen.getByRole('button', { name: '600×' }).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: 'Real time' }));
+        expect(calls.at(-1)).toBe('speed:1');
+        expect(screen.getByRole('button', { name: 'Labels' }).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: 'Labels' }));
+        expect(calls.at(-1)).toBe('labels:false');
+        expect(screen.getByRole('button', { name: 'Labels' }).getAttribute('aria-pressed')).toBe('false');
+        fireEvent.click(screen.getByRole('button', { name: 'Labels' }));
+        expect(calls.at(-1)).toBe('labels:true');
 
         fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: genesis.commit, parcels: ['A-01-d1'] });
         // a (re)loaded viewer is told again to pause
