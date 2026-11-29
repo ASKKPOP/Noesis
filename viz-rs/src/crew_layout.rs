@@ -63,6 +63,8 @@ pub struct CrewWing {
     pub decks: u32,
     pub deck_height: f64,
     pub sections: u32,
+    /// Length along the wing (m): the detail's u is a fraction of half of it.
+    pub length: f64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -124,6 +126,8 @@ pub struct CrewModel {
     pub spokes: Vec<CrewSpoke>,
     pub parcels: Vec<CrewParcel>,
     pub exteriors: Vec<Exterior>,
+    /// The structure detail, as crew-detail.ts `parseDetails` reads it.
+    pub details: Vec<crate::crew_detail::DetailFile>,
 }
 
 // ── the layout ──────────────────────────────────────────────────────────────────
@@ -215,6 +219,7 @@ pub struct CrewLayout {
     pub spokes: Vec<SpokeLayout>,
     pub parcels: Vec<ParcelCell>,
     pub blocks: Vec<BlockLayout>,
+    pub details: crate::crew_detail::DetailLayout,
 }
 
 pub fn radial(r: f64, a: f64, x: f64) -> V3 {
@@ -394,7 +399,7 @@ pub fn layout_crew(m: &CrewModel) -> CrewLayout {
         }
     }
 
-    CrewLayout {
+    let mut out = CrewLayout {
         grid: m.grid.clone(),
         rotation_minutes: m.rotation_minutes,
         rs: hub_r / 19.0,
@@ -409,7 +414,11 @@ pub fn layout_crew(m: &CrewModel) -> CrewLayout {
         spokes,
         parcels,
         blocks,
-    }
+        details: Default::default(),
+    };
+    let lengths: HashMap<String, f64> = m.wings.iter().map(|w| (w.id.clone(), w.length)).collect();
+    out.details = crate::crew_detail::layout_details(&out, &m.details, &lengths);
+    out
 }
 
 /// The wing coordinates (u, r, across) of a point; inverts [`wing_point`] within the wing's span.

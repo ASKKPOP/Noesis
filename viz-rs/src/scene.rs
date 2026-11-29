@@ -494,6 +494,7 @@ fn setup(mut cmd: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mats: ResMut<A
     // Earth below (D-NH-12) — Genesis stays near Earth; Earth never transforms.
     let planet_pos = Vec3::new(80.0, -450.0, -150.0);
     let planet_mat = k.mats.add(std_mat(0x123a5c, 0x0a1c30, 0.6, 0.0, 1.0, 1.0));
+    k.cmd.insert_resource(crate::crew::EarthMat(planet_mat.clone()));
     {
         let m = k.meshes.add(Sphere::new(340.0).mesh().uv(96, 96));
         k.cmd.spawn((Mesh3d(m), MeshMaterial3d(planet_mat.clone()), Transform::from_translation(planet_pos), Spin { euler: Vec3::new(0.0, 0.0, 0.41), rate: Vec3::new(0.0, 0.00035, 0.0) }, Planet));
@@ -502,7 +503,8 @@ fn setup(mut cmd: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mats: ResMut<A
 
     // lights (three: PointLight 0xda7a4e 1.8 cd range 320; directional 1.0; beacon 1.0 range 80)
     k.cmd.spawn((PointLight { color: hex(0xda7a4e), intensity: 1.8 * 4.0 * PI, range: 320.0, shadow_maps_enabled: false, ..default() }, Transform::default(), CoreLight));
-    k.cmd.spawn((DirectionalLight { color: hex(0xbfd9ff), illuminance: 1.0, shadow_maps_enabled: false, ..default() }, Transform::from_xyz(180.0, 140.0, 90.0).looking_at(Vec3::ZERO, Vec3::Y)));
+    // WebGL2 draws one directional light: the crew view hides this one while it is open (crew.rs)
+    k.cmd.spawn((DirectionalLight { color: hex(0xbfd9ff), illuminance: 1.0, shadow_maps_enabled: false, ..default() }, Transform::from_xyz(180.0, 140.0, 90.0).looking_at(Vec3::ZERO, Vec3::Y), crate::crew::StationSun));
 
     let station = k.cmd.spawn((Transform::default(), Visibility::default(), Spin { euler: Vec3::ZERO, rate: Vec3::new(0.0, 0.00055, 0.0) })).id();
 

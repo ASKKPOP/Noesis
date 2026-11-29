@@ -183,6 +183,12 @@ fn district_opens_draws_and_closes() {
     assert_eq!(dstats(), (true, n, 0));
 }
 
+/// Directional lights that draw (WebGL2 draws only one: regression, the crew sun was dropped for the station's).
+fn lit_suns(app: &mut App) -> usize {
+    let mut q = app.world_mut().query::<(&DirectionalLight, &Visibility)>();
+    q.iter(app.world()).filter(|(_, v)| **v != Visibility::Hidden).count()
+}
+
 fn cstats() -> (bool, usize, usize, usize, usize) {
     noesis_viz::crew::CSTATS.with(|s| *s.borrow())
 }
@@ -210,6 +216,8 @@ fn crew_grid_opens_draws_picks_and_closes() {
         app.update();
     }
     assert_eq!(cstats(), (true, 6, 52, 12, 2291), "open: 6 wings, a cell per parcel, 12 spokes, every block");
+    assert_eq!(lit_suns(&mut app), 1, "one directional light draws (WebGL2's limit): the crew view's sun");
+    assert_eq!(noesis_viz::crew::detail_meshes(app.world_mut()), 14, "the structure detail: one merged mesh per (primitive, finish) in use");
     assert_eq!(active_cameras(&mut app), 1, "one camera draws");
     assert!(noesis_viz::crew::camera_active(app.world_mut()), "and it is the crew view's");
     // Ready is reported only after the crew view was built and drew (not the ring scene's first frame).
@@ -247,4 +255,5 @@ fn crew_grid_opens_draws_picks_and_closes() {
     assert_eq!(cstats(), (false, 0, 0, 0, 0));
     assert_eq!(active_cameras(&mut app), 1);
     assert!(!noesis_viz::crew::camera_active(app.world_mut()), "the station's camera draws again");
+    assert_eq!(lit_suns(&mut app), 1, "and the station's sun is back");
 }

@@ -27,6 +27,8 @@ function round(x: unknown): unknown {
     return x;
 }
 
+const PRIMS = ['box', 'cyl', 'tube', 'cone', 'sphere', 'dish', 'disc'];
+const FINS = ['plate', 'dark', 'frame', 'white', 'foil', 'nozzle', 'glow', 'blink'];
 const flat = (x: unknown): number[] => (typeof x === 'number' ? [x] : Array.isArray(x) ? x.flatMap(flat) : []);
 const sum = (x: unknown): number => flat(x).reduce((a, b) => a + b, 0);
 
@@ -47,6 +49,15 @@ function view(l: CrewLayout, every: number): unknown {
         blockCount: l.blocks.length,
         blocks: l.blocks.map((b, i) => ({ i, wing: b.wing, pos: b.pos, basis: b.basis, size: b.size, shade: b.shade, lit: b.lit })).filter((b) => b.i % every === 0),
         blockSum: sum(l.blocks.map(blockNums)),
+        detail: {
+            built: l.details.built, skipped: l.details.skipped, count: l.details.instances.length,
+            // the order of (primitive, finish), as one checksum: Σ (key index + 1) · (i + 1)
+            kinds: l.details.instances.reduce((acc, d, i) => acc + (PRIMS.indexOf(d.prim) * FINS.length + FINS.indexOf(d.fin) + 1) * (i + 1), 0),
+            every: l.details.instances.map((d, i) => ({ i, m: d.m, color: d.color })).filter((d) => d.i % (every * 10 + 7) === 0),
+            mSum: sum(l.details.instances.map((d) => d.m)), colorSum: sum(l.details.instances.map((d) => d.color)),
+            // weighted so mirror-image pieces (±x nozzles, ±s laces) cannot cancel out in the sum
+            mWeighted: l.details.instances.reduce((acc, d, i) => acc + ((i % 7) + 1) * d.m.reduce((a2, v, k) => a2 + ((k % 5) + 1) * v, 0), 0),
+        },
     };
 }
 

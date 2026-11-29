@@ -178,7 +178,12 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         act(() => last().onCrewReady(true));
         await waitFor(() => expect(frame().style.visibility).toBe('hidden'));
         const post = vi.spyOn(frame().contentWindow!, 'postMessage');
+        const info = vi.spyOn(console, 'info').mockImplementation(() => {});
         act(() => last().onFatal('panicked'));
+        // the fallback says why, once
+        expect(info).toHaveBeenCalledTimes(1);
+        expect(info).toHaveBeenCalledWith('[grid-station] three.js fallback: the Bevy app stopped (panicked)');
+        info.mockRestore();
         expect(post).toHaveBeenLastCalledWith({ source: 'noesis-grid-map', type: 'pause', paused: false }, window.location.origin);
         await waitFor(() => expect(frame().style.visibility).toBe('visible'));
         expect(screen.getByTestId('grid-bevy').dataset.renderer).toBe('three');

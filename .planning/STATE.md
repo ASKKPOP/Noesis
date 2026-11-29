@@ -341,6 +341,11 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   failure, hides Bevy while a room is open; a parcel clicked in Bevy opens its room in the iframe. Interiors stay in
   three.js. Verification: P-CREWLAYOUT-01, 02, 04, P-CREWVIEW-01..02 (TLA+ `CrewView`, Lean `CrewLayout`/`CrewView`).
   Parcel ids in Bevy are the crew's (`A-01-d1`), the registry's `crew_parcel` field.
+- **Bevy crew view, visual parity — BUILT 2026-11-28 (branch `feat/bevy-crew-parity`, PR open, not merged/deployed).**
+  Root cause of the plain look: WebGL2 draws ONE directional light; the ring station's light took it, so the crew
+  view had none. Now the crew view hides the ring's light while open. Added the crew viewer's look (panel and window
+  textures, Earth, ribs, collars, ACES) and the structure detail (`crew-detail.ts` = `crew_detail.rs`, P-CREWDETAIL-01,
+  47,659 pieces as 14 merged meshes). Fallback to three.js now logs its reason once. genesis.json fixture = e5e0045.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 
