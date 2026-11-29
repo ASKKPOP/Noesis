@@ -12,20 +12,20 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-station-store';
-import { enterMessage, GRID_ID, INITIAL_MAP_STATE, saleText, wingSummary } from './grid-model';
+import { enterMessage, GRID_ID, INITIAL_MAP_STATE, occupantText, saleText, wingSummary } from './grid-model';
 import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
 
-const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, outside: INITIAL_OUTSIDE };
+const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE };
 /** The Grid API (the parcel registry: owners and prices). */
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
 
 export default function GridStationModel({ grid = 'genesis' }: { grid?: string }): React.ReactElement {
     const id = GRID_ID.test(grid) ? grid : 'genesis';
     const store = gridStationStore(id, GRIDS_BASE, GRID_ORIGIN);
-    const { load, map, sales, outside } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    const { load, map, sales, occupants, outside } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
     // ref callbacks, not effects: the store learns which window is the viewer's and where Bevy draws
     const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
     const bevyRef = store.setBevyHost;
@@ -90,6 +90,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                                     >
                                         {p.id} · {p.offer ? p.offer.replace('_', '-') : p.zone}
                                         {sales?.has(p.id) ? ` · ${saleText(sales.get(p.id))}` : ''}
+                                        {occupantText(occupants?.get(p.id)) ? ` · ${occupantText(occupants?.get(p.id))}` : ''}
                                     </button>
                                 ))}
                         </div>
@@ -107,9 +108,9 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                 </p>
                 <p style={S.meta}>
                     {sales
-                        ? 'Prices and owners: the Grid’s parcel registry, live (each Genesis parcel is one of these rooms).'
-                        : 'The Grid’s parcel registry (prices, owners) could not be read just now.'}{' '}
-                    The earlier <a href="/worldmap/ring" style={S.a}>ring view</a> stays for occupants.
+                        ? 'Prices, owners and who is inside: the Grid’s parcel registry, live (each Genesis parcel is one of these rooms).'
+                        : 'The Grid’s parcel registry (prices, owners, who is inside) could not be read just now.'}{' '}
+                    The earlier <a href="/worldmap/ring" style={S.a}>ring view</a> is still there.
                 </p>
             </aside>
         </div>
