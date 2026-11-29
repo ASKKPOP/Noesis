@@ -207,6 +207,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     spokes and blocks in front pick nothing; the world ray goes through the turning root's inverse. Bevy's own
     `viewport_to_world` is not exercised (no render target headless). Not a registered property (Rust only), on the
     published Genesis only.
+  - The camera preset is presentation, not a registered property: the stateful store test checks the live Bevy view
+    always shows the preset last chosen (told on mount when chosen before), as a check without its own TLA+/Lean.
   - TLA+ bounds for `CrewView`: 2 parcels (every subset as the enterable list), 3 boxes handed over in a page,
     mounts in flight settle, fail or are superseded in any order. Lean models the step function only (who counts a
     rejection as a failure is the store: TLA+ and the stateful property test). Whether the viewer honours the

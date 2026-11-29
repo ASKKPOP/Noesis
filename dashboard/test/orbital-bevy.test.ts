@@ -30,6 +30,7 @@ function fakeModule() {
         district_stats: () => '{}',
         set_crew_model: (j) => calls.push(`crew:${JSON.parse(j).grid}`),
         crew_select: (id) => calls.push(`crew.select:${id ?? ''}`),
+        crew_camera: (n) => calls.push(`crew.camera:${n}`),
         crew_close: () => calls.push('crew.close'),
         crew_stats: () => '{}',
     };
@@ -293,6 +294,8 @@ describe('mountCrewBevy (the crew-built Grid, D-V3-46)', () => {
         f.last().onCrewReady?.(true);
         const handle = await pending;
         expect(h.querySelector('#noesis-bevy-canvas')).not.toBeNull();
+        handle.camera('spine');
+        expect(f.calls.at(-1)).toBe('crew.camera:spine');
         f.last().onCrewPick?.('A-01-d1');
         f.last().onCrewPick?.(null);
         f.last().onCrewPick?.(42);

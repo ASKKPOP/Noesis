@@ -21,15 +21,15 @@ import {
 } from '@/components/worldmap/grid-model';
 import { parseCrewModel, type CrewModel } from '@/components/worldmap/crew-layout';
 import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
-import { isSuperseded, mountCrewBevy, rendererChoice, type CrewHandle } from '@/components/worldmap/orbital-bevy';
+import { isSuperseded, mountCrewBevy, rendererChoice, type CameraPreset, type CrewHandle } from '@/components/worldmap/orbital-bevy';
 
 export type GridLoad = { kind: 'loading' } | { kind: 'ok'; data: GridData } | { kind: 'none'; why: string };
 /** `sales`: the registry's word on each room; null until loaded, or when the feed cannot be read. */
-export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; occupants: Map<string, number> | null; outside: OutsideState };
+export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; occupants: Map<string, number> | null; outside: OutsideState; camera: CameraPreset };
 export type MountCrew = (host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal: (why: string) => void) => Promise<CrewHandle>;
 
 export class GridStationStore {
-    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE };
+    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'overview' };
     private readonly listeners = new Set<() => void>();
     private started = false;
     private frame: Window | null = null;
@@ -85,6 +85,12 @@ export class GridStationStore {
         this.step({ type: 'detached' });
     };
 
+    /** Ease Bevy's camera to a preset (the viewer's Overview, Along the spine, With Earth, Close to wing A). */
+    cameraPreset = (name: CameraPreset): void => {
+        this.handle?.camera(name);
+        this.set({ camera: name });
+    };
+
     /** Ask the viewer to open a parcel (or the overview), same origin only. */
     post(msg: unknown): void {
         if (this.frame && typeof window !== 'undefined') this.frame.postMessage(msg, window.location.origin);
@@ -92,7 +98,7 @@ export class GridStationStore {
 
     private set(next: Partial<GridStationSnapshot>): void {
         const s = { ...this.snap, ...next };
-        if (s.load === this.snap.load && s.map === this.snap.map && s.sales === this.snap.sales && s.occupants === this.snap.occupants && s.outside === this.snap.outside) return;
+        if (s.load === this.snap.load && s.map === this.snap.map && s.sales === this.snap.sales && s.occupants === this.snap.occupants && s.outside === this.snap.outside && s.camera === this.snap.camera) return;
         this.snap = s;
         // Bevy draws only while it shows (a room open in the viewer hides it)
         const show = bevyShown(s.outside);
@@ -135,6 +141,7 @@ export class GridStationStore {
                 if (this.host !== host || this.handle || this.snap.outside.renderer === 'three') { h.dispose(); return; } // gone, or replaced, meanwhile
                 this.handle = h;
                 this.shown = null;
+                if (this.snap.camera !== 'overview') h.camera(this.snap.camera); // the preset chosen before this mount
                 this.step({ type: 'mounted' });
             },
             (e: unknown) => {

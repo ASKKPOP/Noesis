@@ -162,6 +162,7 @@ mod crew {
             close3(&format!("{name} spoke {} p1", s.id), s.p1, &w["p1"]);
             close(&format!("{name} spoke {} width", s.id), s.width, &w["width"]);
             close(&format!("{name} spoke {} collar", s.id), s.collar, &w["collar"]);
+            assert_eq!((s.elevator, s.index as u64), (w["elevator"].as_bool().unwrap(), w["index"].as_u64().unwrap()), "{name} spoke {} elevator", s.id);
         }
 
         let ps = want["parcels"].as_array().unwrap();

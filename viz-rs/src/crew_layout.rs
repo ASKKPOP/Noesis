@@ -85,6 +85,8 @@ pub struct CrewSpoke {
     pub width: f64,
     /// Length of the docking collar at each end (0: none).
     pub collar_length: f64,
+    /// An elevator car runs in it.
+    pub elevator: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -190,6 +192,9 @@ pub struct SpokeLayout {
     pub p1: V3,
     pub width: f64,
     pub collar: f64,
+    pub elevator: bool,
+    /// Its place in the model's list (the viewer's car phase).
+    pub index: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -360,14 +365,14 @@ pub fn layout_crew(m: &CrewModel) -> CrewLayout {
     }
 
     let mut spokes = Vec::new();
-    for s in &m.spokes {
+    for (index, s) in m.spokes.iter().enumerate() {
         let p0 = radial(s.from.radius, s.from.angle_deg * DEG, s.from.x);
         let p1 = radial(s.to.radius, s.to.angle_deg * DEG, s.to.x);
         let d = sub(p1, p0);
         if dot(d, d).sqrt() < 1.0 {
             continue;
         }
-        spokes.push(SpokeLayout { id: s.id.clone(), wing: s.wing.clone(), p0, p1, width: s.width, collar: s.collar_length });
+        spokes.push(SpokeLayout { id: s.id.clone(), wing: s.wing.clone(), p0, p1, width: s.width, collar: s.collar_length, elevator: s.elevator, index });
     }
 
     let mut blocks = Vec::new();

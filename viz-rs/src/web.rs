@@ -202,6 +202,11 @@ pub fn set_crew_model(json: String) {
 pub fn crew_select(id: Option<String>) {
     scene::push(Cmd::CrewSelect(id));
 }
+/// Ease the crew view's camera to a preset: "overview", "spine", "earth" or "wing" (others: overview).
+#[wasm_bindgen]
+pub fn crew_camera(name: String) {
+    scene::push(Cmd::CrewCamera(name));
+}
 /// Leave the crew view (back to the ring station's camera).
 #[wasm_bindgen]
 pub fn crew_close() {

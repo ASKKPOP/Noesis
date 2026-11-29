@@ -123,6 +123,7 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
             start: (_s: string, c: object) => { calls.push('start'); cbs.push(c as (typeof cbs)[number]); },
             set_crew_model: (j: string) => calls.push(`crew:${JSON.parse(j).parcels.length}`),
             crew_select: () => calls.push('crew.select'),
+            crew_camera: (n: string) => calls.push(`camera:${n}`),
             crew_close: () => calls.push('crew.close'),
             set_paused: (p: boolean) => calls.push(`paused:${p}`),
         };
@@ -148,6 +149,13 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         expect(post).toHaveBeenLastCalledWith({ source: 'noesis-grid-map', type: 'pause', paused: true }, window.location.origin);
         post.mockClear();
         expect(screen.getByTestId('grid-renderer').textContent).toMatch(/by Bevy/);
+        // the viewer's camera presets, driving Bevy
+        fireEvent.click(screen.getByRole('button', { name: 'With Earth' }));
+        expect(calls.at(-1)).toBe('camera:earth');
+        expect(screen.getByRole('button', { name: 'With Earth' }).getAttribute('aria-pressed')).toBe('true');
+        expect(screen.getByRole('button', { name: 'Close to wing A' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Overview' , pressed: false }));
+        expect(calls.at(-1)).toBe('camera:overview');
 
         fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: genesis.commit, parcels: ['A-01-d1'] });
         // a (re)loaded viewer is told again to pause

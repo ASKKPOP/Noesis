@@ -74,7 +74,8 @@ describe('crew view step function', () => {
 
 type Act =
     | { a: 'Attach' } | { a: 'Detach' } | { a: 'MountOk'; k: number } | { a: 'MountFail'; k: number } | { a: 'Superseded'; k: number } | { a: 'Fatal' }
-    | { a: 'ViewerReady'; parcels: string[] } | { a: 'ViewerState'; inside: string | null } | { a: 'Pick'; id: string | null };
+    | { a: 'ViewerReady'; parcels: string[] } | { a: 'ViewerState'; inside: string | null } | { a: 'Pick'; id: string | null }
+    | { a: 'Camera'; name: 'overview' | 'spine' | 'earth' | 'wing' };
 const act: fc.Arbitrary<Act> = fc.oneof(
     fc.constant({ a: 'Attach' as const }),
     fc.constant({ a: 'Detach' as const }),
@@ -86,12 +87,13 @@ const act: fc.Arbitrary<Act> = fc.oneof(
     fc.record({ a: fc.constant('ViewerReady' as const), parcels: list }),
     fc.record({ a: fc.constant('ViewerState' as const), inside: fc.oneof(fc.constantFrom(...P), fc.constant(null)) }),
     fc.record({ a: fc.constant('Pick' as const), id }),
+    fc.record({ a: fc.constant('Camera' as const), name: fc.constantFrom('overview' as const, 'spine' as const, 'earth' as const, 'wing' as const) }),
 );
 
 const GENESIS = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../viz-rs/fixtures/genesis.json'), 'utf8'));
 const flush = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 
-type FakeHandle = CrewHandle & { disposed: boolean; dead: boolean; shows: boolean[]; onPick: (id: string | null) => void; onFatal: (why: string) => void };
+type FakeHandle = CrewHandle & { disposed: boolean; dead: boolean; shows: boolean[]; cams: string[]; onPick: (id: string | null) => void; onFatal: (why: string) => void };
 
 afterEach(() => { document.body.innerHTML = ''; });
 
@@ -113,8 +115,9 @@ describe('grid station store (stateful)', () => {
                     return new Promise<CrewHandle>((resolve, reject) => {
                         const make = (): FakeHandle => {
                             const h: FakeHandle = {
-                                disposed: false, dead: false, shows: [], onPick, onFatal,
+                                disposed: false, dead: false, shows: [], cams: [], onPick, onFatal,
                                 show: (on) => { h.shows.push(on); },
+                                camera: (n) => { h.cams.push(n); },
                                 dispose: () => { h.disposed = true; },
                             };
                             handles.push(h);
@@ -149,6 +152,7 @@ describe('grid station store (stateful)', () => {
                         case 'ViewerReady': send({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit, parcels: x.parcels }); break;
                         case 'ViewerState': send({ source: 'noesis-grid-viewer', type: 'state', grid: 'genesis', commit, inside: x.inside }); break;
                         case 'Pick': { const h = handles.find((q) => !q.disposed && !q.dead); if (h) h.onPick(x.id); break; }
+                        case 'Camera': store.cameraPreset(x.name); break;
                     }
                     await flush();
                     const s = store.getSnapshot();
@@ -157,6 +161,8 @@ describe('grid station store (stateful)', () => {
                     expect(live.length).toBeLessThanOrEqual(1);
                     expect(s.outside.renderer === 'bevy').toBe(live.length === 1);
                     if (live.length === 1) {
+                        // the live Bevy view shows the preset last chosen (told on mount if chosen before)
+                        expect(live[0].cams.at(-1) ?? 'overview').toBe(s.camera);
                         expect(host).not.toBeNull();
                         expect(live[0].shows.at(-1)).toBe(bevyShown(s.outside));
                     }
