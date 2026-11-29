@@ -29,19 +29,19 @@ li{margin:4px 0}
 <div class="wrap">
 <p class="meta">Noēsis · Grid Builder Crew · 2026-11-28</p>
 <h1>Genesis v1, and the new Grid map</h1>
-<p>The crew now builds on the operator's Mac, and every land appears on noesiis.com within seconds. Today Genesis got its civic rooms, its hull detail and a new interior look; the Grid's parcel registry now follows the crew's rooms; every object is kept in a searchable database for the next build; and the app's map draws the crew's Grid (updated in the evening).</p>
+<p>The crew now builds on the operator's Mac, and every land appears on noesiis.com within seconds. Today Genesis got its civic rooms, its hull detail and a new interior look; the Grid's parcel registry now follows the crew's rooms; every object is kept in a searchable database for the next build; and the app's map draws the crew's Grid. Evening: the Government Core hall, real vector search, who is inside each room, and Bevy brought close to the crew viewer (final version, 20:20).</p>
 
 <div class="card">
 <b>Open these:</b>
 <ul>
 <li><a href="https://noesiis.com/map">noesiis.com/map</a> — the Grid Station View, as built: the outside in Bevy (three.js if Bevy cannot start), rooms with live sale status on the right.</li>
 <li><a href="https://noesiis.com/grids/">noesiis.com/grids/</a> — the crew's viewer: the full hull detail and every room, with every checker result.</li>
-<li><a href="https://noesiis.com/worldmap/ring">noesiis.com/worldmap/ring</a> — the earlier ring view, kept for occupants.</li>
+<li><a href="https://noesiis.com/worldmap/ring">noesiis.com/worldmap/ring</a> — the earlier ring view (its occupant counts are now on <code>/map</code> too).</li>
 </ul>
 </div>
 
 <h2>What Genesis holds now</h2>
-<p>Main commit <code>e5e0045</code> · <span class="ok">859 checks, 0 failed</span> · 40 rooms (1,953 parts) · hull detail 2,299 parts · 2,291 city blocks.</p>
+<p>Main commit <code>99df860</code> · <span class="ok">870 checks, 0 failed</span> · 40 rooms (1,953 parts) + the Government Core hall (174 items) · hull detail 2,299 parts · 2,291 city blocks.</p>
 <div class="scroll"><table>
 <tr><th>Wing</th><th>Zone</th><th>Parcels</th><th>Rooms</th><th>Registry</th><th>What the rooms are</th></tr>
 <tr><td>A</td><td>residential</td><td>12</td><td>12</td><td>for sale · 400</td><td>Nous chambers, sold ready-built</td></tr>
@@ -50,6 +50,7 @@ li{margin:4px 0}
 <tr><td>D</td><td>residential</td><td>12</td><td>0</td><td>for sale · 400</td><td>Sold empty: Nous build their own</td></tr>
 <tr><td>E</td><td>manufacture</td><td>8</td><td>8</td><td>for sale · 900</td><td>Workshops (fabricator bay, assembly line, parts store …)</td></tr>
 <tr><td>F</td><td>infrastructure</td><td>4</td><td>4</td><td>civic</td><td>Plant rooms: air, water, power storage, compute</td></tr>
+<tr><td>hub</td><td>government</td><td>—</td><td>1</td><td>civic</td><td>Government Core: the Polis chamber (assembly seats, speaker's dais, vote display, records archive, galleries)</td></tr>
 </table></div>
 <p class="meta">Built by the team process: this session as lead, four helper agents per round, acting only through the <code>crew</code> CLI; only the checker lands work. Civic round <code>1o1f2njma16y</code> (21 commits) and hull-detail round <code>lbk4ku1pcra1</code> (6 commits): <code>verify</code> OK on both.</p>
 
@@ -61,13 +62,20 @@ li{margin:4px 0}
 <li><b>Object database</b> ("every object, even small things"): every part kind with its sub-parts, every material and finish, every structure kind, and every placed object of every Grid (Genesis: about 6,700 objects), searchable by meaning; the next build's agents search it before they design.</li>
 <li><b>Bevy</b> ("as soon as possible"): the map's outside view is now drawn by Bevy, falling back to three.js on any failure. Checked in a real browser on noesiis.com.</li>
 </ol>
+<h2>Done this evening</h2>
+<ol>
+<li><b>Government Core hall.</b> The hub had no room. The crew designed and landed one: the Polis chamber inside the hub, with four new part kinds (assembly seat with voting panel, speaker's dais, vote display, records archive). No new land and no price: it is civic. The hall must sit inside the hub's hull (a checked rule).</li>
+<li><b>Workshop rule fixed.</b> A workshop no longer needs a fabricator, so the fake "label maker" is no longer forced.</li>
+<li><b>Real vector search</b> (your yes): pgvector in the crew's Postgres and the local model <code>nomic-embed-text</code> through Ollama. All ~6,770 objects have real embeddings. Checked twice: "pump" finds life-support units, "trade goods" market halls, "overheating" radiator fins. The database was backed up before the image changed.</li>
+<li><b>Who is inside:</b> each room on <code>/map</code> shows how many are inside, from the parcel registry.</li>
+<li><b>Bevy closer to the crew viewer:</b> labels, four camera views (overview, along the spine, with Earth, close to wing A), shadows and a slow spin, Earth with clouds and city lights, moving elevator cars and craft. Checked live twice: Bevy draws, the three.js viewer is paused, and a camera button changes the view.</li>
+</ol>
 
 <h2>Open for you</h2>
 <ul>
-<li><span class="warn">Bevy looks plainer than three.js.</span> It draws the station but not yet the hull surfaces' shading, the Earth below or the new hull detail. A parity pass is under way; until it lands, <a href="https://noesiis.com/grids/">/grids/</a> shows the full detail.</li>
-<li><span class="warn">Downloads need your OK.</span> The object database searches with a local, word-based method. A real vector index (pgvector, a Postgres image) and a local embedding model (e.g. a ~270 MB Ollama model) would make it search by meaning properly; both are downloads, so they wait for your yes.</li>
+<li><span class="warn">Bevy is close, not equal.</span> Still missing: the atmosphere glow, sun glare, label styling (labels crowd at a distance) and speed/label buttons. <a href="https://noesiis.com/grids/">/grids/</a> remains the full view.</li>
 <li>Two helper agents were blocked by the permission system from writing a bookkeeping row in their run's scratch table. I did not do it for them; the land itself is recorded by crewd and checked by <code>verify</code>.</li>
-<li>One rule was met on paper: a parts store (E-03) has a "label maker" fabricator because workshops must have one. Some wings could not fit dishes or end beacons among the city blocks.</li>
+<li>Some wings could not fit dishes or end beacons among the city blocks.</li>
 <li>The builder still runs only on the Mac (online after v1).</li>
 </ul>
 
@@ -85,11 +93,14 @@ li{margin:4px 0}
 <tr><td>P-GRIDMAP-02: the room shown is one the viewer listed</td><td>InsideListed, NoGridNoInside</td><td>apply_inv, run_inv</td><td>2,000 × 2</td></tr>
 <tr><td>P-GRIDMAP-03: wing counts</td><td>N/A (pure function)</td><td>total_eq, built_le</td><td>2,000 × 2</td></tr>
 <tr><td>P-GRIDMAP-04: bad data refused whole</td><td>N/A (pure function)</td><td>parseAll_sound / bad / dup</td><td>2,000 × 2</td></tr>
+<tr><td>P-GRIDMAP-05/06: sale status and who is inside come only from the registry; bad feeds refused whole</td><td>N/A (pure function)</td><td>yes</td><td>yes, 2 seeds</td></tr>
+<tr><td>P-CREWPARCEL-01..04: each Genesis parcel is exactly one crew room</td><td>N/A (pure function)</td><td>CrewParcels.lean</td><td>yes, 2 seeds</td></tr>
+<tr><td>P-CREWVIEW-01/02: one renderer at a time; a room opens only from a listed pick</td><td>CrewView, clean ×2</td><td>yes</td><td>yes, 2 seeds</td></tr>
 </table></div>
 <p class="meta">Each leg was broken once on purpose and caught the fault, then restored. Lean builds clean with no <code>sorry</code>. Builder: 269 tests ×2. Dashboard: 970 tests ×2. Noēsis CI: 12/12 checks. Checked live twice: the routes return 200, the viewer bytes equal <code>main</code>, and a room picked on <code>/map</code> opens in the 3D view.</p>
 
 <h2>Shipped today</h2>
-<p class="meta">noesis-grid-builder PRs 7–16: live view, consistency, zone parts, embed mode, hall light, deco finish, object database, viewer pause, bright finish, hull detail. Noēsis PRs 86–96: <code>/grids/</code>, redirects, viewer updates, Grid Station View, parcel registry, a flaky-test fix, the Bevy port. Every deploy left a rollback image tagged <code>pre-…-2026-11-28</code> on the server.</p>
+<p class="meta">noesis-grid-builder PRs 7–18: live view, consistency, zone parts, embed mode, hall light, deco finish, object database, viewer pause, bright finish, hull detail, vector search, Government Core hall. Noēsis PRs 86–101: <code>/grids/</code>, redirects, viewer updates, Grid Station View, parcel registry, a flaky-test fix, the Bevy port, occupants, Bevy parity. Every deploy left a rollback image tagged <code>pre-…-2026-11-28</code> on the server.</p>
 </div>
 </body>
 </html>
