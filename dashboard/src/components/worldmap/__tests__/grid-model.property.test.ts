@@ -8,6 +8,7 @@ import {
     applyViewerEvent,
     INITIAL_MAP_STATE,
     parseGridData,
+    parseRoomOccupants,
     parseRoomSales,
     parseViewerMessage,
     pauseMessage,
@@ -199,5 +200,30 @@ describe('P-GRIDMAP-05: a room shows "for sale" only when the registry lists its
 describe('pauseMessage', () => {
     it('is the bridge message that stops or restarts the viewer render loop', () => {
         fc.assert(fc.property(fc.boolean(), (p) => { expect(pauseMessage(p)).toEqual({ source: 'noesis-grid-map', type: 'pause', paused: p }); }), opts);
+    });
+});
+
+describe('P-GRIDMAP-06: a room shows how many are inside exactly as the registry counts its parcel', () => {
+    const entry = fc.record({
+        crew_parcel: fc.option(parcelId, { nil: null }),
+        occupant_count: fc.oneof(fc.nat(40), fc.constant(-1), fc.constant(2.5), fc.constant('3')),
+    });
+    it('any feed parses to null or to counts that each equal the one entry naming the room', () => {
+        fc.assert(
+            fc.property(fc.oneof(fc.record({ parcels: fc.array(entry, { maxLength: 30 }) }), anyJson), feed => {
+                const m = parseRoomOccupants(feed);
+                if (m === null) return;
+                const ps = (feed as { parcels: { crew_parcel: string | null; occupant_count: unknown }[] }).parcels;
+                for (const [room, n] of m) {
+                    const es = ps.filter(e => e.crew_parcel === room);
+                    expect(es.length).toBe(1);
+                    expect(es[0]!.occupant_count).toBe(n);
+                    expect(Number.isInteger(n) && n >= 0).toBe(true);
+                }
+                // every named room is in the map
+                for (const e of ps) if (e.crew_parcel !== null) expect(m.has(e.crew_parcel)).toBe(true);
+            }),
+            opts,
+        );
     });
 });
