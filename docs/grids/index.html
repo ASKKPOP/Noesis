@@ -92,7 +92,7 @@ function render(d) {
   const m = d.model || {};
   $('title').textContent = 'Grid ' + d.grid;
   document.title = 'Grid ' + d.grid + ' — Noēsis, live';
-  $('counts').textContent = (m.wings || []).length + ' wings · ' + (m.spokes || []).length + ' spokes · ' + (m.parcels || []).length + ' parcels · ' + (m.interiors || []).length + ' interiors · ' + (m.exteriors || []).length + ' exterior files';
+  $('counts').textContent = (m.wings || []).length + ' wings · ' + (m.spokes || []).length + ' spokes · ' + (m.parcels || []).length + ' parcels · ' + (m.interiors || []).length + ' interiors · ' + (m.exteriors || []).length + ' exterior files · ' + (m.details || []).reduce((n, d) => n + (d.parts || []).length, 0) + ' structure detail parts';
   $('stamp').textContent = 'Landed commit ' + String(d.commit).slice(0, 7) + ' · published ' + new Date(d.publishedAt).toLocaleString();
   const c = d.checker && Array.isArray(d.checker.results) ? d.checker : { results: [] };
   $('summary').textContent = c.results.length + ' rule results · ' + c.results.filter((r) => !r.ok).length + ' failed';
@@ -165,7 +165,7 @@ else {
       (function(){
 // ===================== Grid result — 3D view built from the landed model (three.js r160, MIT) =====================
 // Ported from the hand-made Genesis structure scene. Every length, angle and count comes from window.GRID_MODEL
-// (grid.json, structure/*, parcels/*, interiors/*, exterior/*); this file holds only how things look.
+// (grid.json, structure/*, parcels/*, interiors/*, exterior/*, detail/*); this file holds only how things look.
 const T = THREE;
 const MODEL = window.GRID_MODEL || {};
 const DEG = Math.PI / 180, G0 = 9.81;
@@ -491,6 +491,174 @@ SPOKES.forEach((s, si) => {
   blocks.frustumCulled = lits.frustumCulled = false; blocks.castShadow = blocks.receiveShadow = true;
   station.add(blocks, lits);
 }
+// ---------- structure detail, from detail/<area>.json: ribs, plating, windows, antennas, dishes, radiators, ports… ----------
+// Every part is built in its own surface frame - e1 along (the wing / the spine axis), e2 across, e3 out of the hull,
+// origin on the hull surface - from a few shared primitives, and all parts of the same primitive and finish are
+// drawn as ONE instanced mesh (thousands of parts stay a few draw calls).
+const DM = { // finishes of the structure detail (colour per instance: the material colour is white)
+  plate: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.45 }), color: 0xc9cdd4 },
+  dark: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.5 }), color: 0x6d737c },
+  frame: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.7, roughness: 0.38 }), color: 0x9aa1ab },
+  white: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.05, roughness: 0.75, side: T.DoubleSide }), color: 0xeceae4 },
+  foil: { mat: new T.MeshStandardMaterial({ color: 0xffffff, map: M.foil.map, metalness: 1, roughness: 0.32 }), color: 0xffffff },
+  nozzle: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.8, roughness: 0.3, side: T.DoubleSide }), color: 0x3a3f46 },
+  glow: { mat: new T.MeshBasicMaterial({ color: 0xffffff }), color: 0xffd9a0 },
+  blink: { mat: new T.MeshBasicMaterial({ color: 0xffffff }), color: 0xff4040 },
+};
+const DETAIL = (() => {
+  const unitDish = new T.LatheGeometry(Array.from({ length: 9 }, (_, i) => new T.Vector2(0.5 * i / 8, 0.25 * (i / 8) * (i / 8))), 24);
+  const PRIM = {
+    box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(0.5, 0.5, 1, 12), tube: new T.CylinderGeometry(0.5, 0.5, 1, 24, 1, true),
+    cone: new T.CylinderGeometry(0.18, 0.5, 1, 12, 1, true), sphere: new T.SphereGeometry(0.5, 12, 8), dish: unitDish, disc: new T.CircleGeometry(0.5, 24),
+  };
+  const AX = { out: new T.Quaternion().setFromAxisAngle(XAX, Math.PI / 2), along: new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -Math.PI / 2), across: new T.Quaternion() };
+  const bins = new Map(); // 'prim|finish' -> [{ m, c }]
+  const L = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), Sc = new T.Vector3();
+  // F: the part's frame (a Matrix4 whose columns are along, across, out and whose origin is on the hull)
+  const emit = (F, prim, fin, at, q, s, color) => {
+    L.compose(P.set(at[0], at[1], at[2]), q || Q.identity(), Sc.set(s[0], s[1], s[2]));
+    const key = prim + '|' + fin; if (!bins.has(key)) bins.set(key, []);
+    bins.get(key).push({ m: F.clone().multiply(L), c: color == null ? DM[fin].color : color });
+  };
+  const box = (F, fin, at, s, color) => emit(F, 'box', fin, at, null, s, color);
+  const cyl = (F, prim, fin, at, axis, r, len, color) => emit(F, prim, fin, at, AX[axis], [2 * r, len, 2 * r], color);
+  const glow = (lit, base) => new T.Color(base == null ? DM.glow.color : base).multiplyScalar(0.25 + 0.75 * lit);
+  // one builder per detail kind; [a, b, c] = size along, across, out; lit 0..1
+  const B = {
+    hull_rib(F, p, [a, b, c]) { // one bar of the hoop (a hoop is made of these): the web standing out of the hull and its flange on top
+      box(F, 'frame', [0, 0, c / 2], [a, b, c]);
+      box(F, 'dark', [0, 0, c + 0.08], [Math.max(a, Math.min(3, Number(p.size && p.size[1]) || a)), b, 0.16]);
+    },
+    plating_band(F, p, [a, b, c], lit, seg) { // raised plates with seams: one plate per ≈4 m, light and dark in turn
+      const n = Math.max(1, Math.round(a / 4)), w = a / n;
+      for (let i = 0; i < n; i++) box(F, (i + (seg || 0)) % 2 ? 'plate' : 'dark', [-a / 2 + (i + 0.5) * w, 0, c / 2], [w * 0.96, b, c]);
+    },
+    window_row(F, p, [a, b, c], lit) { // a frame strip and lit panes every ≈2 m
+      box(F, 'dark', [0, 0, c * 0.3], [a, b * 1.3, c * 0.6]);
+      const n = Math.max(1, Math.round(a / 2)), w = a / n, col = glow(lit);
+      for (let i = 0; i < n; i++) box(F, 'glow', [-a / 2 + (i + 0.5) * w, 0, c * 0.65], [w * 0.7, b, c * 0.1], col);
+    },
+    antenna(F, p, [a, b, c]) { // mast with cross arms and a tip light
+      const r = Math.max(0.08, Math.min(a, b) / 6);
+      cyl(F, 'cyl', 'dark', [0, 0, c * 0.04], 'out', Math.min(a, b) / 2, c * 0.08);
+      cyl(F, 'cyl', 'frame', [0, 0, c / 2], 'out', r, c);
+      for (const h of [0.55, 0.72, 0.88]) box(F, 'frame', [0, 0, c * h], [Math.max(a, b) * (1.2 - h), r, r]);
+      cyl(F, 'sphere', 'blink', [0, 0, c], 'out', r * 1.6, r * 3.2, 0xff5040);
+    },
+    sensor_dish(F, p, [a, b, c]) { // mount, yoke and a paraboloid dish facing out, with its feed horn
+      const d = Math.max(a, b), m = c * 0.45;
+      cyl(F, 'cyl', 'dark', [0, 0, m / 2], 'out', d * 0.08, m);
+      box(F, 'frame', [0, 0, m], [d * 0.5, d * 0.08, d * 0.08]);
+      emit(F, 'dish', 'white', [0, 0, m + 0.05], AX.out, [d, c, d]); // the dish (depth c / 4) opens away from the hull
+      cyl(F, 'cyl', 'frame', [0, 0, m + c * 0.3], 'out', d * 0.015, c * 0.5);
+      cyl(F, 'cyl', 'dark', [0, 0, m + c * 0.55], 'out', d * 0.05, d * 0.08);
+    },
+    radiator_fin(F, p, [a, b, c]) { // panels across the array, each a thin plate standing out of the hull, on a manifold
+      const n = Math.max(2, Math.round(b / 1.5)), g = b / n;
+      box(F, 'frame', [0, 0, 0.3], [a, b, 0.6]);
+      for (let i = 0; i < n; i++) box(F, 'white', [0, -b / 2 + (i + 0.5) * g, 0.6 + (c - 0.6) / 2], [a, Math.min(0.12, g * 0.2), Math.max(0.1, c - 0.6)]);
+    },
+    docking_port(F, p, [a, b, c], lit) { // a collar ring with a seal face and a guide light
+      const r = Math.min(a, b) / 2;
+      cyl(F, 'tube', 'foil', [0, 0, c / 2], 'out', r, c);
+      cyl(F, 'tube', 'dark', [0, 0, c], 'out', r * 1.08, Math.max(0.3, c * 0.12));
+      emit(F, 'disc', 'dark', [0, 0, c * 0.85], null, [r * 1.8, r * 1.8, 1]); // the seal face
+      for (const s of [-1, 1]) cyl(F, 'sphere', 'glow', [s * r * 1.15, 0, c], 'out', 0.3, 0.6, glow(lit, 0x6fd8ff));
+    },
+    thruster(F, p, [a, b, c]) { // a pod with four nozzles pointing four ways along the hull
+      box(F, 'dark', [0, 0, c * 0.3], [a * 0.4, b * 0.4, c * 0.6]);
+      const n = Math.min(a, b) * 0.2;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { // the bell's wide end points away from the pod
+        emit(F, 'cone', 'nozzle', [dx * a * 0.35, dy * b * 0.35, c * 0.45], new T.Quaternion().setFromUnitVectors(_up, new T.Vector3(-dx, -dy, 0)), [n, Math.max(a, b) * 0.3, n]);
+      }
+    },
+    truss(F, p, [a, b, c]) { // two chords on the hull and one out, laced every bay
+      const r = Math.max(0.08, Math.min(b, c) / 14), n = Math.max(1, Math.round(a / Math.max(1.5, c))), bay = a / n;
+      const chords = [[-b / 2, 0.2], [b / 2, 0.2], [0, c]];
+      for (const [y, z] of chords) cyl(F, 'cyl', 'frame', [0, y, z], 'along', r, a);
+      const h = Math.max(0.1, c - 0.2), lace = Math.hypot(b / 2, h);
+      for (let i = 0; i <= n; i++) { // a rung between the hull chords and two laces up to the top chord
+        const x = -a / 2 + i * bay; box(F, 'frame', [x, 0, 0.2], [r * 2, b, r * 2]);
+        for (const s of [-1, 1]) emit(F, 'cyl', 'frame', [x, s * b / 4, 0.2 + h / 2], new T.Quaternion().setFromUnitVectors(_up, new T.Vector3(0, -s * b / 2, h).normalize()), [r * 2, lace, r * 2]);
+      }
+    },
+    beacon(F, p, [a, b, c], lit) { // a short base and a blinking lamp
+      cyl(F, 'cyl', 'dark', [0, 0, c * 0.2], 'out', Math.min(a, b) * 0.35, c * 0.4);
+      cyl(F, 'sphere', 'blink', [0, 0, c * 0.7], 'out', Math.min(a, b) * 0.35, c * 0.6, new T.Color(0xff4040).multiplyScalar(0.3 + 0.7 * lit));
+    },
+    conduit(F, p, [a, b, c]) { // a pipe along the hull held by clamps every ≈3 m
+      const r = Math.min(b, c) / 2;
+      cyl(F, 'cyl', 'frame', [0, 0, r], 'along', r * 0.8, a);
+      const n = Math.max(1, Math.round(a / 3));
+      for (let i = 0; i <= n; i++) box(F, 'dark', [-a / 2 + i * a / n, 0, r], [Math.min(0.2, a / 4), b, c]);
+    },
+    hatch(F, p, [a, b, c]) { // a rim round a recessed door panel with a handle bar
+      for (const s of [-1, 1]) { box(F, 'dark', [s * (a / 2 - 0.08), 0, c / 2], [0.16, b, c]); box(F, 'dark', [0, s * (b / 2 - 0.08), c / 2], [a, 0.16, c]); }
+      box(F, 'plate', [0, 0, c * 0.2], [a - 0.32, b - 0.32, c * 0.4]);
+      box(F, 'frame', [0, 0, c * 0.45], [a * 0.4, 0.08, 0.1]);
+    },
+  };
+  // --- frames ---
+  const basis = (e1, e3, at) => { const e2 = new T.Vector3().crossVectors(e3, e1).normalize(), e1o = new T.Vector3().crossVectors(e2, e3).normalize(); return new T.Matrix4().makeBasis(e1o, e2, e3).setPosition(at); };
+  const wingFrame = (a, u, face, across, sign) => {
+    const ang = wAng(a, u), t = wTan(a, u, a.R), rh = new T.Vector3(0, Math.cos(ang), Math.sin(ang));
+    if (face === 'side') {
+      const n = XAX.clone().multiplyScalar(sign).addScaledVector(t, -sign * t.x).normalize();
+      return basis(t, n, radial((a.rIn + a.rOut) / 2 + across, ang, wX(a, u) + sign * a.W / 2));
+    }
+    const f = face === 'inner' ? -1 : 1;
+    return basis(t, rh.multiplyScalar(f), radial(f < 0 ? a.rIn : a.rOut, ang, wX(a, u) + across));
+  };
+  const axisFrame = (r, angDeg, x) => { const ang = angDeg * DEG; return basis(XAX, new T.Vector3(0, Math.cos(ang), Math.sin(ang)), radial(r, ang, x)); };
+  const SPINE_R = Math.max(1.5, HUB.radius * 0.34), HUB_XC = (HUB.x0 + HUB.x1) / 2;
+  const SEGMENTED = new Set(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin']); // long parts follow the wing's curve
+  const WRAPPED = new Set(['plating_band', 'radiator_fin']); // wide parts follow the spine's and hub's round
+  let built = 0, skipped = 0;
+  const part = (fn) => { try { fn(); built++; } catch (e) { skipped++; console.warn('detail part skipped: ' + (e && e.message)); } };
+  for (const d of MODEL.details || []) {
+    const parts = Array.isArray(d.parts) ? d.parts.slice(0, 800) : [];
+    const wingId = /^wing:(.+)$/.exec(d.area || ''), a = wingId ? WING_BY.get(wingId[1]) : null;
+    if (wingId && !a) continue;
+    for (const p of parts) part(() => {
+      const build = Object.hasOwn(B, p.kind) ? B[p.kind] : null; if (!build) throw new Error('unknown kind ' + p.kind);
+      const size = (p.size || []).slice(0, 3).map(v => Math.max(0.05, Math.min(200, Number(v) || 0))); if (size.length < 3) throw new Error('bad size');
+      const lit = Math.max(0, Math.min(1, p.lit == null ? 1 : Number(p.lit) || 0));
+      if (a) {
+        const half = a.doc.length / 2, u = Math.max(-1, Math.min(1, Number(p.u) || 0)), across = Number(p.across) || 0, sign = p.sign < 0 ? -1 : 1;
+        if (p.kind === 'hull_rib') { // a hoop of four bars round the whole wing section at u
+          const t = size[0], so = size[2], depth = a.rOut - a.rIn;
+          build(wingFrame(a, u, 'inner', 0, 1), p, [t, a.W + 2 * so, so]);
+          build(wingFrame(a, u, 'outer', 0, 1), p, [t, a.W + 2 * so, so]);
+          for (const s of [-1, 1]) build(wingFrame(a, u, 'side', 0, s), p, [t, depth, so]);
+          return;
+        }
+        const face = p.face === 'inner' || p.face === 'side' ? p.face : 'outer';
+        const n = SEGMENTED.has(p.kind) ? Math.max(1, Math.ceil(size[0] / 6)) : 1, seg = size[0] / n;
+        for (let k = 0; k < n; k++) { const uk = (u * half - size[0] / 2 + (k + 0.5) * seg) / half; build(wingFrame(a, uk, face, across, sign), p, [seg, size[1], size[2]], lit, k); }
+      } else if (d.area === 'spine' || d.area === 'hub') {
+        const r = d.area === 'hub' ? HUB.radius : SPINE_R, x = (Number(p.x) || 0) + (d.area === 'hub' ? HUB_XC : 0);
+        if (p.kind === 'hull_rib') { // a hoop round the axis: 24 bars
+          const nb = 24, so = size[2], len = 2 * Math.PI * (r + so / 2) / nb * 1.04;
+          for (let k = 0; k < nb; k++) build(axisFrame(r, k * 360 / nb, x), p, [size[0], len, so]);
+          return;
+        }
+        // wide plating and radiator arrays wrap round the axis in pieces of at most 4 m (a flat piece would stand off the hull)
+        const n = WRAPPED.has(p.kind) ? Math.max(1, Math.ceil(size[1] / 4)) : 1, w = size[1] / n, ang = Number(p.angle) || 0;
+        for (let k = 0; k < n; k++) build(axisFrame(r, ang + ((k + 0.5) * w - size[1] / 2) / r / DEG, x), p, [size[0], w, size[2]], lit, k);
+      } else throw new Error('unknown area ' + d.area);
+    });
+  }
+  const meshes = [];
+  for (const [key, list] of bins) {
+    const [prim, fin] = key.split('|');
+    const im = new T.InstancedMesh(PRIM[prim], DM[fin].mat, list.length), col = new T.Color();
+    list.forEach((e, i) => { im.setMatrixAt(i, e.m); im.setColorAt(i, col.set(e.c)); });
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.frustumCulled = false; im.castShadow = im.receiveShadow = fin !== 'glow' && fin !== 'blink';
+    im.userData.detail = key; station.add(im); meshes.push(im);
+  }
+  return { meshes, built, skipped, blink: meshes.filter(m => m.userData.detail.endsWith('|blink')), BUILD: B };
+})();
 // small craft around the station (in Earth orbit with it, not turning with it)
 const craft = new T.InstancedMesh(new T.BoxGeometry(6, 2.2, 2.6), new T.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.6, roughness: 0.4, emissive: 0xffd9a0, emissiveIntensity: 0.25 }), 60);
 craft.frustumCulled = false; scene.add(craft);
@@ -510,69 +678,54 @@ const LAB = (() => { // shared lab-style materials and textures
   const mat = (c, r, m, extra) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m || 0 }, extra || {}));
   const emis = (c, i) => new T.MeshStandardMaterial({ color: 0x0a0806, emissive: c, emissiveIntensity: i });
   const cnv = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; };
-  // ---- walls and ceilings: art-deco finish on the real shell (operator 2026-11-28: realistic, warm, gold
-  // inlay on dark lacquered wood; our own geometric pattern — no film murals, names or logos) ----
-  const GOLD = '#c9a45c', GOLD_HI = '#e6c98a', GOLD_LO = '#8a6a32';
+  // `brass` is now a white satin trim; the name is kept for the builders that use it.
+  // ---- walls and ceilings: bright starship finish (operator 2026-11-28, second reference: a white sci-fi atrium —
+  // ideas only: light panelled walls, angled white ribs, recessed white light, glossy pale floor; no names or logos) ----
   const data = (w, h, draw) => { const t = cnv(w, h, draw); t.colorSpace = T.NoColorSpace; return t; }; // roughness/metalness maps
-  // one panel (≈1.5 m wide, full wall height): cornice, stepped arch, sunburst, diamond chain, dado, kick plate
-  const decoPanel = (x, w, h, ink) => {
-    const line = (x0, y0, x1, y1, lw) => { x.lineWidth = lw; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
-    x.strokeStyle = ink.line; x.fillStyle = ink.line;
-    x.fillRect(0, 0, w, h * 0.035); x.fillRect(0, h * 0.045, w, 4);                       // cornice
-    x.fillRect(0, h * 0.80, w, 5); x.fillRect(0, h * 0.815, w, 2); x.fillRect(0, h * 0.94, w, h * 0.06); // dado + kick
-    x.fillRect(0, 0, 6, h); x.fillRect(w - 6, 0, 6, h);                                    // pilaster edges
-    const cx = w / 2, top = h * 0.1, base = h * 0.5;
-    for (let i = 0; i < 3; i++) { // three nested stepped arches
-      const r = w * (0.36 - i * 0.08), y = base - i * h * 0.012;
-      x.lineWidth = i ? 3 : 5; x.beginPath(); x.moveTo(cx - r, y); x.lineTo(cx - r, top + r * 0.6 + i * 14); x.arc(cx, top + r * 0.6 + i * 14, r, Math.PI, 0); x.lineTo(cx + r, y); x.stroke();
-    }
-    for (let k = -5; k <= 5; k++) { const a = Math.PI / 2 + k * 0.13; line(cx, base, cx + Math.cos(a) * w * 0.26, base - Math.sin(a) * h * 0.2, 2); } // sunburst
-    line(cx, base, cx, h * 0.8, 3);                                                         // spine
-    for (let i = 0; i < 4; i++) { const y = h * (0.56 + i * 0.06), d = w * 0.06; x.lineWidth = 2.5; x.beginPath(); x.moveTo(cx, y - d); x.lineTo(cx + d, y); x.lineTo(cx, y + d); x.lineTo(cx - d, y); x.closePath(); x.stroke(); }
-    for (const sx of [w * 0.12, w * 0.88]) { line(sx, h * 0.1, sx, h * 0.8, 2); for (let i = 0; i < 6; i++) line(sx - 10, h * (0.16 + i * 0.11), sx + 10, h * (0.16 + i * 0.11), 2); } // fluted side bands
+  // one wall bay (≈1.5 m wide, full height): base trim, two panel rows with deep seams, a recessed light slot, a top channel
+  const bay = (x, w, h, ink) => {
+    x.fillStyle = ink.panel; x.fillRect(0, 0, w, h);
+    x.fillStyle = ink.seam; x.fillRect(0, 0, 5, h); x.fillRect(w - 5, 0, 5, h);                 // bay joints
+    x.fillRect(0, h * 0.06, w, 4); x.fillRect(0, h * 0.42, w, 6); x.fillRect(0, h * 0.7, w, 4); // panel seams
+    x.fillStyle = ink.recess; x.fillRect(0, h * 0.86, w, h * 0.14);                              // base trim (darker)
+    x.fillRect(w * 0.08, h * 0.46, w * 0.84, h * 0.2);                                           // recessed panel
+    x.fillStyle = ink.seam; for (let i = 0; i < 4; i++) x.fillRect(w * (0.14 + i * 0.22), h * 0.48, 3, h * 0.16); // vent slats
+    x.fillRect(0, 0, w, h * 0.035);                                                              // top channel
   };
-  const wallBase = cnv(512, 1024, (x, w, h) => {
-    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b1f16'); g.addColorStop(0.5, '#221911'); g.addColorStop(1, '#1a130d'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 140; i++) { const yy = hash(i, 1, 3, 5) * h, a = 0.05 + hash(i, 2, 3, 5) * 0.08; x.strokeStyle = `rgba(0,0,0,${a})`; x.lineWidth = 1 + hash(i, 3, 3, 5) * 2; x.beginPath(); x.moveTo(0, yy); x.bezierCurveTo(w * 0.3, yy + 6, w * 0.7, yy - 6, w, yy + 3); x.stroke(); } // wood grain
-    const lg = x.createLinearGradient(0, 0, w, 0); lg.addColorStop(0, GOLD_LO); lg.addColorStop(0.5, GOLD_HI); lg.addColorStop(1, GOLD); decoPanel(x, w, h, { line: lg });
-  });
-  const wallMetal = data(512, 1024, (x, w, h) => { x.fillStyle = '#1a1a1a'; x.fillRect(0, 0, w, h); decoPanel(x, w, h, { line: '#ffffff' }); });
-  const wallRough = data(512, 1024, (x, w, h) => { x.fillStyle = '#5a5a5a'; x.fillRect(0, 0, w, h); decoPanel(x, w, h, { line: '#3a3a3a' }); });
-  const wallGlowBase = cnv(512, 1024, (x, w, h) => { // warm cove light under the cornice and a soft glow behind the arch
+  const wallBase = cnv(512, 1024, (x, w, h) => bay(x, w, h, { panel: '#e3e6ea', seam: '#a9b0b8', recess: '#c3c8ce' }));
+  const wallMetal = data(512, 1024, (x, w, h) => bay(x, w, h, { panel: '#262626', seam: '#555555', recess: '#3a3a3a' }));
+  const wallRough = data(512, 1024, (x, w, h) => bay(x, w, h, { panel: '#5c5c5c', seam: '#8a8a8a', recess: '#6e6e6e' }));
+  const wallGlowBase = cnv(512, 1024, (x, w, h) => { // white light in the top channel and the base trim's slot
     x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
-    x.fillStyle = '#ffcf8a'; x.fillRect(0, h * 0.036, w, 7);
-    const rg = x.createRadialGradient(w / 2, h * 0.2, 4, w / 2, h * 0.2, w * 0.3); rg.addColorStop(0, 'rgba(255,190,110,0.55)'); rg.addColorStop(1, 'rgba(255,190,110,0)'); x.fillStyle = rg; x.fillRect(0, 0, w, h * 0.5);
+    x.fillStyle = '#f4f8ff'; x.fillRect(0, h * 0.008, w, 10); x.fillRect(w * 0.1, h * 0.875, w * 0.8, 5);
   });
   const wallCache = new Map();
-  const wall = (rep, double) => { // deco wall material, one panel per ≈1.5 m, repeated rep times across
+  const wall = (rep, double) => { // panelled wall material, one bay per ≈1.5 m, repeated rep times across
     const k = Math.max(1, Math.round(rep * 2) / 2) + (double ? 'd' : '');
     if (!wallCache.has(k)) {
       const r = parseFloat(k), maps = [wallBase, wallGlowBase, wallMetal, wallRough].map(t => { const c = t.clone(); c.repeat.set(r, 1); c.needsUpdate = true; return c; });
-      wallCache.set(k, new T.MeshStandardMaterial({ map: maps[0], emissiveMap: maps[1], emissive: 0xffffff, emissiveIntensity: 0.9, metalnessMap: maps[2], metalness: 1, roughnessMap: maps[3], roughness: 1, side: double ? T.DoubleSide : T.FrontSide }));
+      wallCache.set(k, new T.MeshStandardMaterial({ map: maps[0], emissiveMap: maps[1], emissive: 0xffffff, emissiveIntensity: 1.0, metalnessMap: maps[2], metalness: 1, roughnessMap: maps[3], roughness: 1, side: double ? T.DoubleSide : T.FrontSide }));
     }
     return wallCache.get(k);
   };
-  // coffered ceiling: per ≈4 m coffer, a gold frame round a faceted champagne pyramid, warm light lines in the frame
+  // ceiling: per ≈4 m, white panels framed by beams, a recessed light panel in each
   const cofferDraw = (x, w, h, kind) => {
-    const f = w * 0.09, c = { x: w / 2, y: h / 2 };
-    const fill = kind === 'map' ? ['#d6bd84', '#b99b5f', '#a3864f', '#e3cd98'] : kind === 'metal' ? ['#e6e6e6', '#d0d0d0', '#c4c4c4', '#ececec'] : ['#666', '#707070', '#757575', '#606060'];
-    x.fillStyle = kind === 'map' ? '#1c150f' : kind === 'metal' ? '#1a1a1a' : '#5a5a5a'; x.fillRect(0, 0, w, h);
-    const q = [[f, f], [w - f, f], [w - f, h - f], [f, h - f]];
-    for (let i = 0; i < 4; i++) { const [a0, a1] = [q[i], q[(i + 1) % 4]]; x.fillStyle = fill[i]; x.beginPath(); x.moveTo(a0[0], a0[1]); x.lineTo(a1[0], a1[1]); x.lineTo(c.x, c.y); x.closePath(); x.fill(); }
-    x.strokeStyle = kind === 'map' ? GOLD_HI : kind === 'metal' ? '#fff' : '#333'; x.lineWidth = 10; x.strokeRect(f * 0.5, f * 0.5, w - f, h - f);
-    x.lineWidth = 3; x.strokeRect(f * 0.2, f * 0.2, w - f * 0.4, h - f * 0.4);
+    const pal = { map: ['#eef0f3', '#b8bec6', '#dde1e6'], metal: ['#202020', '#454545', '#2a2a2a'], rough: ['#6a6a6a', '#808080', '#5a5a5a'] }[kind];
+    x.fillStyle = pal[0]; x.fillRect(0, 0, w, h);
+    x.fillStyle = pal[1]; x.fillRect(0, 0, w, w * 0.07); x.fillRect(0, 0, w * 0.07, h);             // beams
+    x.fillStyle = pal[2]; x.fillRect(w * 0.25, h * 0.25, w * 0.5, h * 0.5);                         // light panel housing
   };
   const ceilMap = cnv(512, 512, (x, w, h) => cofferDraw(x, w, h, 'map'));
   const ceilMetal = data(512, 512, (x, w, h) => cofferDraw(x, w, h, 'metal'));
   const ceilRough = data(512, 512, (x, w, h) => cofferDraw(x, w, h, 'rough'));
-  const ceilGlow = cnv(512, 512, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffd9a0'; x.lineWidth = 5; const f = w * 0.09; x.strokeRect(f * 0.82, f * 0.82, w - f * 1.64, h - f * 1.64); });
+  const ceilGlow = cnv(512, 512, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#e9f0ff'; x.fillRect(w * 0.28, h * 0.28, w * 0.44, h * 0.44); });
   const ceilCache = new Map();
-  const ceiling = (L, W) => { // a coffer every ≈4 m each way
+  const ceiling = (L, W) => { // a panel every ≈4 m each way
     const k = Math.round(L / 4) + 'x' + Math.round(W / 4);
     if (!ceilCache.has(k)) {
       const rx = Math.max(1, Math.round(L / 4)), rz = Math.max(1, Math.round(W / 4));
       const maps = [ceilMap, ceilGlow, ceilMetal, ceilRough].map(t => { const c = t.clone(); c.repeat.set(rx, rz); c.needsUpdate = true; return c; });
-      ceilCache.set(k, new T.MeshStandardMaterial({ map: maps[0], emissiveMap: maps[1], emissive: 0xffffff, emissiveIntensity: 1.1, metalnessMap: maps[2], metalness: 1, roughnessMap: maps[3], roughness: 1 }));
+      ceilCache.set(k, new T.MeshStandardMaterial({ map: maps[0], emissiveMap: maps[1], emissive: 0xffffff, emissiveIntensity: 0.5, metalnessMap: maps[2], metalness: 1, roughnessMap: maps[3], roughness: 1 }));
     }
     return ceilCache.get(k);
   };
@@ -586,12 +739,11 @@ const LAB = (() => { // shared lab-style materials and textures
     x.strokeStyle = 'rgba(190,250,255,0.9)'; x.lineWidth = 2; x.strokeRect(6, 6, w - 12, h - 12); x.lineWidth = 1.5; for (let i = 0; i < 6; i++) { x.beginPath(); for (let k = 0; k < w; k += 6) { const y = 40 + i * 32 + Math.sin(k / 30 + i) * 8 * hash(i, 1, 2, 83); k ? x.lineTo(k, y) : x.moveTo(k, y); } x.stroke(); }
     x.fillStyle = 'rgba(220,255,255,0.9)'; for (let i = 0; i < 14; i++) x.fillRect(20 + i * 34, h - 40 - hash(i, 3, 2, 83) * 60, 18, 4);
   });
-  const floorTex = cnv(1024, 1024, (x, w, h) => { // polished dark-walnut floor with brass inlay lines and a diamond at each crossing
-    x.fillStyle = '#211913'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i++) { const yy = hash(i, 4, 6, 8) * h; x.strokeStyle = `rgba(0,0,0,${0.05 + hash(i, 5, 6, 8) * 0.07})`; x.lineWidth = 2; x.beginPath(); x.moveTo(0, yy); x.lineTo(w, yy + 4); x.stroke(); }
-    x.strokeStyle = '#8a6a36'; x.lineWidth = 3;
-    for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * w / 4, 0); x.lineTo(i * w / 4, h); x.stroke(); x.beginPath(); x.moveTo(0, i * h / 4); x.lineTo(w, i * h / 4); x.stroke(); }
-    x.fillStyle = '#b8914e'; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const cx = i * w / 4, cy = j * h / 4, d = 14; x.beginPath(); x.moveTo(cx, cy - d); x.lineTo(cx + d, cy); x.lineTo(cx, cy + d); x.lineTo(cx - d, cy); x.closePath(); x.fill(); }
+  const floorTex = cnv(1024, 1024, (x, w, h) => { // glossy pale-grey deck plates with dark seams and a light line every other seam
+    x.fillStyle = '#a9b0b8'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#5f666e'; for (let i = 0; i <= 4; i++) { x.fillRect(i * w / 4 - 3, 0, 6, h); x.fillRect(0, i * h / 4 - 3, w, 6); }
+    x.fillStyle = '#f4f8ff'; x.fillRect(w / 2 - 2, 0, 4, h);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#a4abb3' : '#b2b8bf'; x.fillRect(i * w / 4 + 6, j * h / 4 + 6, w / 4 - 12, h / 4 - 12); }
   });
   const haloTex = cnv(128, 128, (x, w, h) => { const gr = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
   const halo = (c, op) => new T.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending });
@@ -600,12 +752,13 @@ const LAB = (() => { // shared lab-style materials and textures
     mat, emis, wall, ceiling, hudTex, holoTex, floorTex, halo, decal,
     steel: mat(0x9aa1a8, 0.3, 0.85), white: mat(0xe8ebee, 0.32, 0.15), black: mat(0x0d0f11, 0.12, 0.5), seat: mat(0xc9cdd1, 0.45, 0.1),
     shell: mat(0xb7bec6, 0.55, 0.2), ceil: mat(0x2a2f34, 0.5, 0.5), rack: mat(0x15323a, 0.4, 0.6), door: mat(0xdfe3e7, 0.3, 0.5),
-    cool: emis(0xf4f8fb, 2.6), warm: emis(0xffd49a, 2.4), cyan: emis(0x2ccfe8, 1.9), amber: emis(0xffa53a, 2.0),
-    brass: mat(0xb8914e, 0.28, 0.95),
+    cool: emis(0xf4f8fb, 2.6), warm: emis(0xf2f6ff, 2.4), cyan: emis(0x2ccfe8, 1.9), amber: emis(0xffa53a, 2.0),
+    brass: mat(0xe6e9ec, 0.3, 0.4),
+    upholstery: mat(0x5c1422, 0.55, 0.05),
     glass: new T.MeshStandardMaterial({ color: 0x9fdce6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false }),
     fluid: new T.MeshStandardMaterial({ color: 0x0b3a44, emissive: 0x2ccfe8, emissiveIntensity: 1.1, transparent: true, opacity: 0.85 }),
     holo: new T.MeshBasicMaterial({ map: holoTex, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }),
-    hWhite: halo(0xffe2b8, 0.2), hCyan: halo(0x3fd6ec, 0.35), hAmber: halo(0xffa53a, 0.5),
+    hWhite: halo(0xeaf2ff, 0.22), hCyan: halo(0x3fd6ec, 0.35), hAmber: halo(0xffa53a, 0.5),
   };
 })();
 const tint = (m, color) => { if (typeof color !== 'string') return m; const c = m.clone(); try { c.color = new T.Color(color); } catch (e) { return m; } return c; };
@@ -669,7 +822,7 @@ const BUILD = {
     if (it.label) labelPlate(k, it.label, sx * 0.8, sy / 2 - sx * 0.12, 0.01, 0);
   },
   seat(k, it, [sx, sy, sz]) { // pedestal, seat and back (the back on +z); the original seat is 0.75 × 1.25 × 0.75 m
-    const s = Math.min(sx / 0.75, sz / 0.75, sy / 1.25), y0 = -sy / 2, m = tint(LAB.seat, it.color), g = new T.Group(); g.position.y = y0; g.scale.setScalar(s); k.add(g);
+    const s = Math.min(sx / 0.75, sz / 0.75, sy / 1.25), y0 = -sy / 2, m = tint(LAB.upholstery, it.color), g = new T.Group(); g.position.y = y0; g.scale.setScalar(s); k.add(g);
     mesh(new T.CylinderGeometry(0.05, 0.22, 0.42, 16), LAB.steel, g, 0, 0.21, 0);
     const st = mesh(new T.CapsuleGeometry(0.26, 0.2, 6, 16), m, g, 0, 0.5, 0); st.rotation.z = Math.PI / 2;
     mesh(new T.CapsuleGeometry(0.24, 0.35, 6, 16), m, g, 0, 0.92, 0.25);
@@ -786,7 +939,7 @@ const BUILD = {
     mesh(new T.BoxGeometry(sx * 1.12, sy * 0.6, sz * 1.12), LAB.brass, k, 0, sy * 0.25, 0);
     mesh(new T.BoxGeometry(sx, sy, sz), it.color ? LAB.emis(new T.Color(it.color), 2.6) : LAB.warm, k);
     sprite(LAB.hWhite, k, 0, 0, 0, Math.max(0.6, Math.min(2.2, Math.max(sx, sz) * 1.2)));
-    if (ctx.lights.length < 10) { const L = new T.PointLight(it.color || 0xffe2b8, 0, 18, 2); L.userData.i = 24; ctx.lights.push(L); k.add(L); }
+    if (ctx.lights.length < 10) { const L = new T.PointLight(it.color || 0xf2f6ff, 0, 18, 2); L.userData.i = 24; ctx.lights.push(L); k.add(L); }
   },
 };
 
@@ -860,8 +1013,27 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
   mesh(new T.BoxGeometry(L, 0.1, Wd), LAB.ceiling(L, Wd), g, 0, H - 0.1, 0);
   for (const e of [-1, 1]) mesh(new T.BoxGeometry(0.15, H, Wd), LAB.wall(Wd / 1.5), g, e * (L / 2 + 0.075), H / 2, 0);
   mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, -Wd / 2 - 0.075);
+  // the planner's shell structure: angled white ribs along both long walls every ≈7 m, with a white light strip on
+  // their inner face, joined by a beam across the ceiling
+  const nRib = Math.max(2, Math.round(L / 7));
+  for (let i = 0; i <= nRib; i++) {
+    const x = -L / 2 + 0.2 + (L - 0.4) * i / nRib;
+    for (const e of [-1, 1]) {
+      const rib = mesh(new T.BoxGeometry(0.35, H * 1.02, 0.5), LAB.white, g, x, H / 2, e * (Wd / 2 - 0.55)); rib.rotation.x = -e * 0.22;
+      mesh(new T.BoxGeometry(0.07, H * 0.78, 0.02), LAB.warm, rib, 0, 0, -e * 0.26);
+    }
+    mesh(new T.BoxGeometry(0.32, 0.32, Wd - 0.4), LAB.white, g, x, H - 0.28, 0);
+  }
   // a hall (no round room inside) is closed on its fourth side too
   if (doc && !items.some(it => it.kind === 'round_wall')) mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
+  // a hall's centre light: a white disc in three glowing rings under the ceiling
+  if (doc && !items.some(it => it.kind === 'round_wall')) {
+    const c = new T.Group(); c.position.set(0, H - 0.45, 0); g.add(c);
+    mesh(new T.CylinderGeometry(2.6, 2.6, 0.12, 64), LAB.white, c);
+    [2.4, 1.75, 1.1].forEach(r => { const t = mesh(new T.TorusGeometry(r, 0.06, 10, 96), LAB.warm, c, 0, -0.08, 0); t.rotation.x = Math.PI / 2; });
+    mesh(new T.CylinderGeometry(0.55, 0.55, 0.08, 48), LAB.warm, c, 0, -0.1, 0);
+    sprite(LAB.hWhite, c, 0, -0.3, 0, 6);
+  }
   if (!doc) { // build-yourself (or not yet built): an empty shell with a door from the corridor
     mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
     const k = new T.Group(); k.position.set(0, 1.3, -Wd / 2 + 0.1); g.add(k); BUILD.door(k, { label: p.id }, [2.6, 2.6, 0.2], ctx);
@@ -888,7 +1060,7 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
   }
   // a hall (no round room) is long and wide: one soft hemisphere light fills it while you are inside,
   // instead of dozens of point lights (each one costs every pixel of the frame)
-  if (doc && !items.some(it => it.kind === 'round_wall')) { const hemi = new T.HemisphereLight(0xffe7c4, 0x2a2018, 0); hemi.position.set(0, H, 0); hemi.userData.i = 1.6; g.add(hemi); ctx.lights.push(hemi); }
+  if (doc && !items.some(it => it.kind === 'round_wall')) { const hemi = new T.HemisphereLight(0xf4f8ff, 0x9aa1a8, 0); hemi.position.set(0, H, 0); hemi.userData.i = 0.9; g.add(hemi); ctx.lights.push(hemi); }
   if (ctx.lights[0]) { const L0 = ctx.lights[0]; L0.castShadow = true; L0.shadow.mapSize.set(1024, 1024); L0.shadow.bias = -0.003; L0.shadow.camera.near = 0.1; L0.shadow.camera.far = 20; }
   g.traverse(o => { if (o.isMesh) { const tr = o.material.transparent; o.castShadow = !tr && o.geometry.type !== 'CircleGeometry' && o.geometry.type !== 'PlaneGeometry'; o.receiveShadow = !tr; } });
   // where to stand: just inside the door, looking at the compute column (else the room's middle)
@@ -1000,6 +1172,7 @@ function frame(now) {
   genRing.rotation.z += dt * 0.8;
   clouds.rotation.y += dt * S.speed * 2 * Math.PI / 400000;
   navs.forEach((n, i) => n.visible = ((now / 1000 + i * 0.5) % 1.6) < 0.25);
+  DETAIL.blink.forEach(m => m.visible = ((now / 1000) % 1.4) < 0.3); // beacons and mast-tip lights
   moveCraft(simT / 60);
   CARS.forEach(c => { const s = (Math.sin(now / 1000 * 0.25 + c.ph) + 1) / 2; c.car.position.lerpVectors(c.from, c.to, s); });
   station.updateMatrixWorld(true);
@@ -1038,7 +1211,7 @@ function frame(now) {
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { enter, setPaused, BUILD, PICKS, ROOMS, station, WINGS, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused }) };
+window.__gridScene = { enter, setPaused, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused }) };
 
       })();
       embedBridge(grid, data.commit);
