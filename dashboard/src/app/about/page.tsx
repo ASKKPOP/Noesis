@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 /**
  * About page — the service information that used to be the root landing page.
- * The root (/) is now the Portal's public Grid map (D-V3-41).
+ * Also the root (/) since 2026-11-29 ("marketing page first").
  */
 export default function About() {
     return <LandingView />;
