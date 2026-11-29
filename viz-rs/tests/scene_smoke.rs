@@ -13,6 +13,7 @@ use std::rc::Rc;
 struct Seen {
     signs: Vec<String>,
     ready: bool,
+    crew_ready: Vec<bool>,
 }
 
 struct TestHost(Rc<RefCell<Seen>>);
@@ -30,6 +31,9 @@ impl Host for TestHost {
     }
     fn ready(&self) {
         self.0.borrow_mut().ready = true;
+    }
+    fn crew_ready(&self, ok: bool) {
+        self.0.borrow_mut().crew_ready.push(ok);
     }
 }
 
@@ -177,4 +181,70 @@ fn district_opens_draws_and_closes() {
     app.update();
     app.update();
     assert_eq!(dstats(), (true, n, 0));
+}
+
+fn cstats() -> (bool, usize, usize, usize, usize) {
+    noesis_viz::crew::CSTATS.with(|s| *s.borrow())
+}
+
+fn crew_genesis() -> String {
+    let f: Value = serde_json::from_str(include_str!("../fixtures/crew-parity.json")).unwrap();
+    f["genesis"]["model"].to_string()
+}
+
+#[test]
+fn crew_grid_opens_draws_picks_and_closes() {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let mut app = headless(seen.clone());
+    for _ in 0..3 {
+        app.update();
+    }
+    // A refused model keeps the crew view closed and says so (the page then falls back).
+    scene::push(Cmd::CrewModel("not json".into()));
+    app.update();
+    assert!(!noesis_viz::crew::camera_active(app.world_mut()));
+    assert_eq!(seen.borrow().crew_ready, vec![false]);
+
+    scene::push(Cmd::CrewModel(crew_genesis()));
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(cstats(), (true, 6, 52, 12, 2291), "open: 6 wings, a cell per parcel, 12 spokes, every block");
+    assert_eq!(active_cameras(&mut app), 1, "one camera draws");
+    assert!(noesis_viz::crew::camera_active(app.world_mut()), "and it is the crew view's");
+    // Ready is reported only after the crew view was built and drew (not the ring scene's first frame).
+    assert_eq!(seen.borrow().crew_ready, vec![false, true]);
+    // A click on the side of a parcel picks that parcel (the side faces the camera there).
+    for id in ["A-01-d1", "B-04-d1", "F-04-d1"] {
+        assert_eq!(noesis_viz::crew::pick_through(app.world_mut(), id).as_deref(), Some(id));
+    }
+
+    // The click path on the real, turned root: world ray → root inverse → +xm → nearest hit.
+    noesis_viz::crew::set_turn(app.world_mut(), 1.1);
+    app.update();
+    app.update();
+    let f: Value = serde_json::from_str(include_str!("../fixtures/crew-parity.json")).unwrap();
+    let cell = &f["genesis"]["layout"]["parcels"][0];
+    let corner = |k: usize| -> [f64; 3] { let c = &cell["corners"][k]; [c[0].as_f64().unwrap(), c[1].as_f64().unwrap(), c[2].as_f64().unwrap()] };
+    // the middle of the cell's +x side: corners 4..7 are the +W/2 face
+    let mid = (4..8).map(corner).fold([0.0; 3], |a, c| [a[0] + c[0] / 4.0, a[1] + c[1] / 4.0, a[2] + c[2] / 4.0]);
+    let at = noesis_viz::crew::station_to_world(app.world_mut(), mid).unwrap();
+    let side_dir = noesis_viz::crew::station_to_world(app.world_mut(), [mid[0] + 1.0, mid[1], mid[2]]).unwrap() - at;
+    let from = at + side_dir.normalize() * 60.0;
+    assert_eq!(noesis_viz::crew::pick_world_ray(app.world_mut(), from, (at - from).normalize()).as_deref(), Some("A-01-d1"));
+    // the same parcel from the far side of the station: the hub is in the way
+    let far = noesis_viz::crew::station_to_world(app.world_mut(), [mid[0], -3.0 * mid[1], -3.0 * mid[2]]).unwrap();
+    assert_eq!(noesis_viz::crew::pick_world_ray(app.world_mut(), far, (at - far).normalize()), None);
+
+    // A second model replaces the first (no duplicates), and closing puts the ring station back.
+    scene::push(Cmd::CrewModel(crew_genesis()));
+    app.update();
+    app.update();
+    assert_eq!(cstats().2, 52);
+    scene::push(Cmd::CrewClose);
+    app.update();
+    app.update();
+    assert_eq!(cstats(), (false, 0, 0, 0, 0));
+    assert_eq!(active_cameras(&mut app), 1);
+    assert!(!noesis_viz::crew::camera_active(app.world_mut()), "the station's camera draws again");
 }

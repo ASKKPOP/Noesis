@@ -2,30 +2,34 @@
 
 /**
  * Grid Station View, as built (D-V3-46): the Grid drawn from the Grid Builder Crew's landed model —
- * spine, hub (gravity generator), spokes, wings, parcels and their interiors. The 3D view is the
- * crew's viewer, embedded same-origin from /grids/ (one drawing of the Grid); this component adds the
- * per-wing summary and the parcel list, and opens a parcel in the view. Ownership, prices and
- * occupants are not shown here: the Grid's parcel registry is not yet keyed by these parcels (see the
- * ring view at /worldmap/ring for the live registry).
+ * spine, hub (gravity generator), spokes, wings, parcels and their interiors. The outside is drawn by
+ * Bevy (viz-rs, D-V3-45) from the same published model (crew-layout.ts); the crew's own three.js
+ * viewer, embedded same-origin from /grids/, draws the rooms and is the fallback for the outside
+ * whenever Bevy cannot run (crew-view.ts). This component adds the per-wing summary and the parcel
+ * list with each room's sale status from the Grid's parcel registry, and opens a parcel — clicked in
+ * Bevy or in the list — in the viewer. Occupants are still shown on the ring view (/worldmap/ring).
  */
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-station-store';
 import { enterMessage, GRID_ID, INITIAL_MAP_STATE, saleText, wingSummary } from './grid-model';
+import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
 
-const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null };
+const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, outside: INITIAL_OUTSIDE };
 /** The Grid API (the parcel registry: owners and prices). */
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
 
 export default function GridStationModel({ grid = 'genesis' }: { grid?: string }): React.ReactElement {
     const id = GRID_ID.test(grid) ? grid : 'genesis';
     const store = gridStationStore(id, GRIDS_BASE, GRID_ORIGIN);
-    const { load, map, sales } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
-    // a ref callback, not an effect: the store learns which window is the viewer's
+    const { load, map, sales, outside } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    // ref callbacks, not effects: the store learns which window is the viewer's and where Bevy draws
     const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
+    const bevyRef = store.setBevyHost;
+    const bevyOn = bevyShown(outside);
     const open = (parcel: string | null) => store.post(enterMessage(parcel));
 
     const wings = useMemo(() => (load.kind === 'ok' ? wingSummary(load.data.model) : []), [load]);
@@ -38,9 +42,11 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                     ref={frameRef}
                     title={`Grid ${id}: 3D view of the station as built`}
                     src={`${GRIDS_BASE}/?grid=${id}&embed=1`}
-                    style={S.frame}
+                    style={{ ...S.frame, visibility: bevyOn ? 'hidden' : 'visible' }}
                     data-testid="grid-frame"
                 />
+                {/* laid out (not shown) while Bevy starts, so its canvas has a size to draw its first frames in */}
+                <div ref={bevyRef} style={{ ...S.bevy, display: outside.renderer === 'three' ? 'none' : 'block', visibility: bevyOn ? 'visible' : 'hidden' }} data-testid="grid-bevy" data-renderer={outside.renderer} />
             </div>
             <aside style={S.side} aria-label="Grid summary">
                 <h1 style={S.h1}>Grid {id}</h1>
@@ -91,6 +97,14 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                     </>
                 )}
                 {map.error && <p style={S.meta} role="status">View: {map.error}</p>}
+                {outside.picked && bevyOn && (
+                    <p style={S.meta} role="status">
+                        {outside.picked}: {enterable.has(outside.picked) ? 'opening its room…' : 'no room built here yet.'}
+                    </p>
+                )}
+                <p style={S.meta} data-testid="grid-renderer">
+                    Outside drawn by {outside.renderer === 'bevy' ? 'Bevy' : outside.renderer === 'three' ? 'the crew viewer (three.js)' : 'the crew viewer while Bevy starts'}; rooms by the crew viewer.
+                </p>
                 <p style={S.meta}>
                     {sales
                         ? 'Prices and owners: the Grid’s parcel registry, live (each Genesis parcel is one of these rooms).'
@@ -104,7 +118,8 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
 
 const S: Record<string, React.CSSProperties> = {
     page: { display: 'flex', flexWrap: 'wrap', minHeight: '100vh', background: '#05070d', color: '#e8ecf4', font: '14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
-    view: { flex: '1 1 640px', minWidth: 0, minHeight: '60vh' },
+    view: { flex: '1 1 640px', minWidth: 0, minHeight: '60vh', position: 'relative' },
+    bevy: { position: 'absolute', inset: 0, background: '#000' },
     frame: { border: 0, width: '100%', height: '100%', minHeight: '60vh', display: 'block', background: '#03050a' },
     side: { flex: '0 1 320px', padding: '16px', borderLeft: '1px solid #1f2738', overflowY: 'auto', maxHeight: '100vh' },
     h1: { fontSize: 20, margin: '0 0 4px' },

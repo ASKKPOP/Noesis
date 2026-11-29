@@ -10,6 +10,7 @@ import {
     parseGridData,
     parseRoomSales,
     parseViewerMessage,
+    pauseMessage,
     wingSummary,
     type MapEvent,
     type MapState,
@@ -192,5 +193,11 @@ describe('P-GRIDMAP-05: a room shows "for sale" only when the registry lists its
             }),
             opts,
         );
+    });
+});
+
+describe('pauseMessage', () => {
+    it('is the bridge message that stops or restarts the viewer render loop', () => {
+        fc.assert(fc.property(fc.boolean(), (p) => { expect(pauseMessage(p)).toEqual({ source: 'noesis-grid-map', type: 'pause', paused: p }); }), opts);
     });
 });
