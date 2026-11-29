@@ -36,18 +36,21 @@ describe('crew detail properties', () => {
                 const raw = files.map((f) => ({ area: f.area, parts: Array.isArray(f.parts) && f.n > 780 ? [...Array(f.n).fill({ kind: 'hatch', size: [1, 1, 0.3] }), ...f.parts] : f.parts }));
                 const got = parseDetails(raw)!;
                 expect(got).toHaveLength(raw.length);
+                // the same checks as plain comparisons (thousands per case: one expect each made the suite time out on CI);
+                // the first failing check is named in the assertion
+                let bad: string | null = null;
                 raw.forEach((f, i) => {
                     const head = Array.isArray(f.parts) ? f.parts.slice(0, MAX_DETAIL_PARTS) : [];
                     const want = head.filter(valid);
-                    expect(got[i].parts.length).toBe(want.length);
-                    expect(got[i].parts.length).toBeLessThanOrEqual(MAX_DETAIL_PARTS);
+                    if (got[i].parts.length !== want.length) bad ??= `file ${i}: ${got[i].parts.length} parts kept, want ${want.length}`;
+                    if (got[i].parts.length > MAX_DETAIL_PARTS) bad ??= `file ${i}: more than ${MAX_DETAIL_PARTS} parts`;
                     got[i].parts.forEach((p, k) => {
-                        expect(p.kind).toBe((want[k] as { kind: string }).kind);
-                        expect(p.lit).toBeGreaterThanOrEqual(0);
-                        expect(p.lit).toBeLessThanOrEqual(1);
-                        for (const v of [...p.size, p.u, p.across, p.x, p.angle]) expect(Number.isFinite(v)).toBe(true);
+                        if (p.kind !== (want[k] as { kind: string } | undefined)?.kind) bad ??= `file ${i} part ${k}: kind ${p.kind}`;
+                        if (!(p.lit >= 0 && p.lit <= 1)) bad ??= `file ${i} part ${k}: lit ${p.lit}`;
+                        for (const v of [...p.size, p.u, p.across, p.x, p.angle]) if (!Number.isFinite(v)) bad ??= `file ${i} part ${k}: non-finite ${v}`;
                     });
                 });
+                expect(bad).toBeNull();
             }),
             opts,
         );
