@@ -65,6 +65,15 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 44 — 2026‑11‑29 · the operator on the spine's rooms: “all grid object required electric power”, radiative cooling, civic services</h2>
+  <p class="sub">Class C in this repo (the viewer page, the wiki decision, this log). The logic is in the builder repo (PR 23), with its own tests.</p>
+  <ul>
+    <li><b>Decision D-V3-47</b> — the Grid is a simulated real world: everything needs electric power, heat leaves only by radiation, and the spine holds the civic services. Recorded in <code>wiki/1-design/decisions.md</code>.</li>
+    <li><b>Builder PR 23</b> merged as <code>f4c88329</code> — two halls in the spine's spheres with no parcel: the <b>Power Hall</b> (<code>interiors/power-plant.json</code>, 30 × 16 × 4.5 m) and the <b>Civic Center</b> (<code>interiors/civic-center.json</code>, 26 × 14 × 4.5 m); zones <code>power</code> and <code>civic</code>; six new parts (<code>power_core</code>, <code>turbine_generator</code>, <code>switchgear</code>, <code>control_console</code>, <code>library_stack</code>, <code>service_desk</code>). Same physics gate as the hub hall. 350 tests; a 10,000-case property test on the sphere fit, broken on purpose twice and caught.</li>
+    <li><b>Crew round <code>u9fyocdt9afl</code></b> <span class="tag done">done</span> — Power Hall: 50 items (3 power cores, 6 turbine generators, 10 switchgear cabinets with one labelled feeder each, 3 battery banks, the coolant loop to the radiators). Civic Center: 86 items (3 control consoles, 6 library stacks, desks labelled DID Center, Police, Community desk and Registry, a research wall and showcase, a records archive). <code>crew verify</code> OK twice. Genesis main <code>8fb1ff2</code>, 892 checks, 0 failed, live at the same commit.</li>
+    <li><b>Seen</b> — both rooms drawn by the new viewer, locally, from the live data; no console errors. <span class="q">Claude's change to the operator's placement: the civic functions were asked for in the operations ring; its tube is 9 m across, too thin for a room, so the Civic Center stands in the government core's sphere. The radiator section has no room (no hull). No power or heat budget yet.</span></li>
+  </ul>
+
   <h2>Session 43 — 2026‑11‑29 · “keep going, next crew round without my confirm”; the three view rules shipped</h2>
   <p class="sub">Class C — no logic changed in this repo (a crew round in the builder, a merge and deploy of Session 42's work, this log).</p>
   <ul>

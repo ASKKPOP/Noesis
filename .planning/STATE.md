@@ -363,6 +363,11 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   SHIPPED 2026-11-29: PR 106 `648dcb81`, builder PR 22 `457a4285`, `dashboard` + `guide` deployed. Night side not yet seen.
 - **Crew round `9ej0kgs2qjq9` 2026-11-29:** hub +26 docking_port, +16 antenna, +12 thruster, +26 hatch; Wings A, B, E +8 thruster
   each; Wing D +16 antenna. Genesis main `c6b985e`, 870 checks, 0 failed. No hub spot fits a berth over 12 × 12 m.
+- **D-V3-47 (operator, 2026-11-29): the Grid is a simulated real world** — electric power for everything, heat leaves only by
+  radiation, civic services in the spine. Built: builder PR 23 (`f4c88329`: Power Hall + Civic Center halls, zones power/civic,
+  six parts) and crew round `u9fyocdt9afl`. Genesis main `8fb1ff2`, 892 checks, 0 failed. Open: the operations ring is too thin
+  for a room (the Civic Center is in the government core's sphere); no power or heat budget yet; `/map`'s room list does not
+  name the two new halls.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 
