@@ -70,6 +70,10 @@ pub enum Cmd {
     CrewSelect(Option<String>),
     /// Ease the crew view's camera to a preset: overview, spine, earth, wing.
     CrewCamera(String),
+    /// The crew view's spin speed, × real time (the viewer's 1, 60, 600; others are clamped to 0..=600).
+    CrewSpeed(f32),
+    /// Show the crew view's name labels, or none.
+    CrewLabels(bool),
     /// Close the crew view (back to the ring station).
     CrewClose,
 }
@@ -909,7 +913,7 @@ fn drain_commands(
                 }
             }
             c @ (Cmd::DistrictOpen(_) | Cmd::DistrictClose | Cmd::DistrictLots(_) | Cmd::DistrictNous(_) | Cmd::DistrictAct(_, _) | Cmd::DistrictPulse(_)) => inbox.0.push(c),
-            c @ (Cmd::CrewModel(_) | Cmd::CrewSelect(_) | Cmd::CrewCamera(_) | Cmd::CrewClose) => crew.0.push(c),
+            c @ (Cmd::CrewModel(_) | Cmd::CrewSelect(_) | Cmd::CrewCamera(_) | Cmd::CrewSpeed(_) | Cmd::CrewLabels(_) | Cmd::CrewClose) => crew.0.push(c),
             Cmd::Paused(p) => {
                 *winit = if p { WinitSettings { focused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)), unfocused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)) } } else { WinitSettings::continuous() };
             }

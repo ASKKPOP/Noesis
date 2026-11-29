@@ -124,6 +124,8 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
             set_crew_model: (j: string) => calls.push(`crew:${JSON.parse(j).parcels.length}`),
             crew_select: () => calls.push('crew.select'),
             crew_camera: (n: string) => calls.push(`camera:${n}`),
+            crew_speed: (x: number) => calls.push(`speed:${x}`),
+            crew_labels: (on: boolean) => calls.push(`labels:${on}`),
             crew_close: () => calls.push('crew.close'),
             set_paused: (p: boolean) => calls.push(`paused:${p}`),
         };
@@ -156,6 +158,19 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         expect(screen.getByRole('button', { name: 'Close to wing A' })).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Overview' , pressed: false }));
         expect(calls.at(-1)).toBe('camera:overview');
+        // the viewer's time and label buttons, driving Bevy the same way
+        expect(screen.getByRole('button', { name: '60×' }).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: '600×' }));
+        expect(calls.at(-1)).toBe('speed:600');
+        expect(screen.getByRole('button', { name: '600×' }).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: 'Real time' }));
+        expect(calls.at(-1)).toBe('speed:1');
+        expect(screen.getByRole('button', { name: 'Labels' }).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: 'Labels' }));
+        expect(calls.at(-1)).toBe('labels:false');
+        expect(screen.getByRole('button', { name: 'Labels' }).getAttribute('aria-pressed')).toBe('false');
+        fireEvent.click(screen.getByRole('button', { name: 'Labels' }));
+        expect(calls.at(-1)).toBe('labels:true');
 
         fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: genesis.commit, parcels: ['A-01-d1'] });
         // a (re)loaded viewer is told again to pause

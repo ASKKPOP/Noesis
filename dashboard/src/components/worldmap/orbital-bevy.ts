@@ -12,7 +12,7 @@
 import type { MountOpts, OrbitalHandle, OrbitalObjectEntry } from './orbital-station-scene';
 import type { ParcelFeedEntry } from './OrbitalGenesisMap';
 import type { GridZoneView } from './zone-view';
-import { drawLabel, drawNeonSign } from './neon-sign';
+import { drawCrewLabel, drawLabel, drawNeonSign } from './neon-sign';
 import type { DistrictHandle, DistrictNous } from './district-scene';
 import type { DistrictLot } from './district-layout';
 
@@ -43,6 +43,10 @@ export interface VizModule {
     crew_select(id?: string): void;
     /** Ease the crew view's camera to a preset: overview, spine, earth, wing. */
     crew_camera(name: string): void;
+    /** The station's spin speed (× real time: SPIN_SPEEDS). Missing in bundles before it existed. */
+    crew_speed?(times: number): void;
+    /** Show the name labels (true) or none (false). Missing in bundles before it existed. */
+    crew_labels?(on: boolean): void;
     crew_close(): void;
     /** `{ open, wings, parcels, spokes, blocks }` as JSON — for checks. */
     crew_stats(): string;
@@ -261,12 +265,20 @@ export interface CrewHandle {
     show(on: boolean): void;
     /** Ease the camera to a preset (CAMERA_PRESETS). */
     camera(name: CameraPreset): void;
+    /** The station's spin speed (SPIN_SPEEDS). */
+    speed(times: SpinSpeed): void;
+    /** Name labels on or off. */
+    labels(on: boolean): void;
     dispose(): void;
 }
 
 /** The crew viewer's camera presets (scene.js PRESETS), in its button order. */
 export const CAMERA_PRESETS = ['overview', 'spine', 'earth', 'wing'] as const;
 export type CameraPreset = (typeof CAMERA_PRESETS)[number];
+/** The crew viewer's time buttons (scene.js gTime): real time, 60×, 600×; it opens at 60×. */
+export const SPIN_SPEEDS = [1, 60, 600] as const;
+export type SpinSpeed = (typeof SPIN_SPEEDS)[number];
+export const DEFAULT_SPIN_SPEED: SpinSpeed = 60;
 
 const SUPERSEDED = 'bevy: superseded';
 /** A mount that lost to a newer one (another map mounted, or this one remounted): not a failure of Bevy. */
@@ -316,7 +328,8 @@ export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick
         onFocusLabel: () => {},
         onFocusGrid: () => {},
         renderSign: signPixels,
-        renderLabel: (text: string, size: number, color: string) => pixels(drawLabel(text, size, color)),
+        // the crew viewer's labels: a dot at the anchor, the name beside it with a dark halo
+        renderLabel: (text: string, size: number, color: string) => pixels(drawCrewLabel(text, size, color)),
         onReady: () => resolveReady(),
         onFatal: fatal,
         onCrewPick: (id: unknown) => { if (isLive()) onPick(typeof id === 'string' ? id : null); },
@@ -350,6 +363,8 @@ export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick
     };
     return {
         camera: (name: CameraPreset) => guard(() => { mod.crew_camera(name); }),
+        speed: (times: SpinSpeed) => guard(() => { mod.crew_speed?.(times); }),
+        labels: (on: boolean) => guard(() => { mod.crew_labels?.(on); }),
         show: (on: boolean) => guard(() => {
             box.hidden = !on;
             // set_paused(true) also drops the callbacks; start() puts them back and resumes

@@ -14,19 +14,19 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-station-store';
 import { enterMessage, GRID_ID, INITIAL_MAP_STATE, occupantText, saleText, wingSummary } from './grid-model';
 import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
-import { CAMERA_PRESETS, type CameraPreset } from './orbital-bevy';
+import { CAMERA_PRESETS, DEFAULT_SPIN_SPEED, SPIN_SPEEDS, type CameraPreset, type SpinSpeed } from './orbital-bevy';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
 
-const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'overview' };
+const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'overview', speed: DEFAULT_SPIN_SPEED, labels: true };
 /** The Grid API (the parcel registry: owners and prices). */
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
 
 export default function GridStationModel({ grid = 'genesis' }: { grid?: string }): React.ReactElement {
     const id = GRID_ID.test(grid) ? grid : 'genesis';
     const store = gridStationStore(id, GRIDS_BASE, GRID_ORIGIN);
-    const { load, map, sales, occupants, outside, camera } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    const { load, map, sales, occupants, outside, camera, speed, labels } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
     // ref callbacks, not effects: the store learns which window is the viewer's and where Bevy draws
     const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
     const bevyRef = store.setBevyHost;
@@ -109,6 +109,18 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                                 </button>
                             ))}
                         </div>
+                        <h2 style={S.h2}>View</h2>
+                        <div style={S.row}>
+                            <button type="button" style={labels ? S.on : S.btn} aria-pressed={labels} onClick={store.toggleLabels}>Labels</button>
+                        </div>
+                        <h2 style={S.h2}>Time</h2>
+                        <div style={S.row}>
+                            {SPIN_SPEEDS.map((v) => (
+                                <button key={v} type="button" style={speed === v ? S.on : S.btn} aria-pressed={speed === v} onClick={() => store.spinSpeed(v)}>
+                                    {speedLabel(v)}
+                                </button>
+                            ))}
+                        </div>
                     </>
                 )}
                 {outside.picked && bevyOn && (
@@ -133,6 +145,11 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
 /** The viewer's camera button names (scene.js camItems). */
 function cameraLabel(k: CameraPreset, wing: string | undefined): string {
     return k === 'overview' ? 'Overview' : k === 'spine' ? 'Along the spine' : k === 'earth' ? 'With Earth' : `Close to wing ${wing ?? ''}`;
+}
+
+/** The viewer's time button names (scene.js gTime). */
+function speedLabel(v: SpinSpeed): string {
+    return v === 1 ? 'Real time' : `${v}×`;
 }
 
 const S: Record<string, React.CSSProperties> = {

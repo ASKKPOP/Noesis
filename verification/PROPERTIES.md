@@ -69,6 +69,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-CREWDETAIL-01 | The structure detail of a file is its first 800 parts, and of those exactly the well-formed ones (a known kind, three sizes), in the file's order; reading it never fails on a malformed part. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewDetail.lean | dashboard/test/crew-detail.property.test.ts |
 | P-CREWVIEW-01 | One renderer draws the outside of the crew-built Grid at a time: Bevy exactly while one live mount whose crew view has been built and drawn is in the page, shown only with no room open, and the viewer's render loop told to pause exactly then; the crew viewer (three.js) takes over for good after a real Bevy failure, and only then — a mount that was superseded or whose box left the page is not one. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
 | P-CREWVIEW-02 | The page asks the viewer to open a room only after a click on that parcel in a showing Bevy, and only a room the viewer listed as enterable; a click on a listed room does ask for it; a room opening ends that pick. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
+| P-CREWLABEL-01 | No two name labels shown in the crew-built Grid's Bevy view overlap on screen. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLabels.lean | viz-rs/src/crew_labels.rs |
+| P-CREWLABEL-02 | A label is hidden only if it overlaps a shown label that ranks above it (a better rank — the hub and wings above spine sections — or the same rank and earlier); the top-ranked label always shows; the same labels give the same answer (a still camera does not flicker). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLabels.lean | viz-rs/src/crew_labels.rs |
 
 ## Stated limits
 
@@ -213,6 +215,16 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     mounts in flight settle, fail or are superseded in any order. Lean models the step function only (who counts a
     rejection as a failure is the store: TLA+ and the stateful property test). Whether the viewer honours the
     pause message is the viewer's (another repo); the map only sends it.
+- **P-CREWLABEL-\*** (`viz-rs/src/crew_labels.rs` `declutter`, the crew view's name labels):
+  - Lean takes the labels already in priority order and any overlap test (rectangles: `overlaps`, shown symmetric);
+    the sort by (rank, list position) is checked by the property tests only, on the real Rust.
+  - Property tests: up to 32 rectangles crowded into 200 × 100 px at quarter-pixel positions, ranks 0–3,
+    1,000 cases × 2 seeds (`CREWLABEL_SEED`, printed; `mod props` in the crate's unit tests). Where each label lands on screen (the projection in
+    `crew.rs` `labels_follow`) is not checked beyond the headless smoke test (some labels hidden at the overview;
+    the same ones after Labels off and on).
+  - The page's Labels and Time buttons (`grid-station-store.ts` `toggleLabels`, `spinSpeed` → `crew_labels`,
+    `crew_speed`) are presentation, class C, like the camera presets: no renderer or room decision depends on them,
+    so `CrewView` does not model them; the store test checks they reach Bevy.
 - **P-GRIDMAP-\*** (the Grid Station View, `dashboard/src/components/worldmap/grid-model.ts`, D-V3-46):
   - The 3D drawing is the Grid Builder Crew's viewer in an iframe; what it draws is not checked here. These
     properties cover what the map does with the viewer's messages and with the published data.
