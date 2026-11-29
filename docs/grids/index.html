@@ -127,7 +127,9 @@ function embedBridge(grid, commit) {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     const m = e.data;
     if (!m || m.source !== 'noesis-grid-map') return;
+    if (m.type === 'pause' && typeof m.paused === 'boolean') { if (sc.setPaused) sc.setPaused(m.paused); return; }
     if (m.type === 'enter' && typeof m.parcel === 'string') {
+      if (sc.setPaused) sc.setPaused(false); // a room must be drawn
       const i = sc.PICKS.findIndex((p) => p.id === m.parcel);
       if (i < 0) return tell({ type: 'error', parcel: m.parcel, error: 'no such parcel to enter' });
       pick.value = String(i); pick.dispatchEvent(new Event('change'));
@@ -980,7 +982,14 @@ window.addEventListener('resize', resize); resize();
 const hud = document.getElementById('hud');
 const nInt = INTERIORS.size, nBuilt = PARCELS.filter(p => p.state === 'starter_built').length;
 let last = performance.now(), simT = 0, inShadow = false; const v = new T.Vector3(), ZAX = new T.Vector3(0, 0, 1), EC = new T.Vector3(0, EARTH_Y, 0);
+// pause (the Noesis map pauses this view while its own renderer draws the outside): no frames, no GPU work
+let paused = false, looping = true;
+function setPaused(p) {
+  paused = !!p;
+  if (!paused && !looping) { looping = true; last = performance.now(); requestAnimationFrame(frame); }
+}
 function frame(now) {
+  if (paused) { looping = false; return; }
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; simT += dt * S.speed;
   station.rotation.x = omega() * simT;
   const orb = 2 * Math.PI * simT / (ORBIT_MIN * 60); orbitGroup.rotation.z = orb; SUN.copy(SUN0).applyAxisAngle(ZAX, orb);
@@ -1029,7 +1038,7 @@ function frame(now) {
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { enter, BUILD, PICKS, ROOMS, station, WINGS, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value }) };
+window.__gridScene = { enter, setPaused, BUILD, PICKS, ROOMS, station, WINGS, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused }) };
 
       })();
       embedBridge(grid, data.commit);
