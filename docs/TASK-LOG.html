@@ -65,6 +65,14 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 43 — 2026‑11‑29 · “keep going, next crew round without my confirm”; the three view rules shipped</h2>
+  <p class="sub">Class C — no logic changed in this repo (a crew round in the builder, a merge and deploy of Session 42's work, this log).</p>
+  <ul>
+    <li><b>Session 42's view rules shipped</b> <span class="tag done">done</span> — PR 106 merged as <code>648dcb81</code> after all 12 checks passed; builder PR 22 merged as <code>457a4285</code>, crewd restarted. Deployed <code>dashboard</code> and <code>guide</code> (rollback images <code>pre-realtime-clear-2026-11-29</code>). Checked twice from outside: routes 200, no <code>crew_speed</code> in the bundle, no speed buttons in <code>/grids/</code>, <code>/grids/</code> sha256 equals <code>origin/main</code>. Seen live with Bevy drawing in daylight: the hull is clear. <span class="q">Still not seen: the night side, and the glare with the sun in frame.</span></li>
+    <li><b>Crew round <code>9ej0kgs2qjq9</code></b> <span class="tag done">done</span> — Claude's choice, three gaps against the detail brief, three helpers, add-only. <b>Hub</b>: +26 docking_port (4 freight, 8 service, 14 taxi), +26 hatch, +16 antenna, +12 thruster (522 parts). <b>Station-keeping</b>: Wings A, B and E each +8 thruster with service hatches (C, D and F already had theirs). <b>Wing D</b>: +16 antenna, +16 hatch for its future homes. <code>crew verify</code> OK twice (5 commits, 0 problems). Genesis main <code>c6b985e</code>, 870 checks, 0 failed, live at the same commit; meta DB 7,166 objects.</li>
+    <li><b>Limits found</b> — no free spot on the hub for a freight berth larger than 12 × 12 m (the limit is 20 × 20): the existing dishes, fins and hatches sit on a 12 m pitch. The checker refused nothing this round, so spoke-foot clearance on the hub is the helper's own 14 m rule, not a tested checker rule.</li>
+  </ul>
+
   <h2>Session 42 — 2026‑11‑28 · “Your choice, go” (first crew round on the Mac Studio); “time is realtime”, “show always clear”, “too strong … 태양 눈부심”</h2>
   <p class="sub">Class C — presentation only: no renderer, room or registry decision changed. P-CREWVIEW and P-CREWLABEL are untouched.</p>
   <ul>

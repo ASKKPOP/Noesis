@@ -360,6 +360,9 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 - **Operator's three view rules 2026-11-28 (Bevy and the crew viewer):** time is real time (no 60× / 600×); the
   station is always clear, also on the night side (`FILL_LIGHT`, `NIGHT_FILL` in `viz-rs/src/crew.rs`); the sun's
   glare is small and weak (`GLARE_SIZE`, `GLARE_STRENGTH`).
+  SHIPPED 2026-11-29: PR 106 `648dcb81`, builder PR 22 `457a4285`, `dashboard` + `guide` deployed. Night side not yet seen.
+- **Crew round `9ej0kgs2qjq9` 2026-11-29:** hub +26 docking_port, +16 antenna, +12 thruster, +26 hatch; Wings A, B, E +8 thruster
+  each; Wing D +16 antenna. Genesis main `c6b985e`, 870 checks, 0 failed. No hub spot fits a berth over 12 × 12 m.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 
