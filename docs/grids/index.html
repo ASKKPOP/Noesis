@@ -390,10 +390,10 @@ SECTIONS.forEach((s, si) => {
     const r = 7 * RS, legs = [0, 1, 2, 3].map(k => k * Math.PI / 2 + Math.PI / 4), st = Math.max(6, len / 12); // open lattice truss
     legs.forEach(a => rod(radial(r, a, s.x0 + 24 * RS), radial(r, a, s.x1), 0.9, M.truss));
     for (let x = s.x0 + 24 * RS; x < s.x1 - st; x += st) legs.forEach((a, k) => { const b = legs[(k + 1) % 4]; rod(radial(r, a, x), radial(r, b, x + st), 0.5, M.truss); });
-  } else if (s.name === 'operations_ring') {
-    ringX(xm, 48 * RS, 4.5 * RS, M.hull);
-    for (let k = 0; k < 4; k++) rod(radial(6 * RS, k * Math.PI / 2, xm), radial(44 * RS, k * Math.PI / 2, xm), 1.5, M.truss);
-  } else if (s.name === 'government_core') { // the sphere holds the Civic Center: model/src/hall.ts has the same radius and centre
+  } else if (s.name === 'operations_ring') { // the ring holds the Civic Center: model/src/hall.ts has the same radius and tube
+    ringX(xm, 48 * RS, 9 * RS, M.hull);
+    for (let k = 0; k < 4; k++) rod(radial(6 * RS, k * Math.PI / 2, xm), radial(40 * RS, k * Math.PI / 2, xm), 1.5, M.truss);
+  } else if (s.name === 'government_core') {
     const xc = s.x0 + len * 0.65;
     cylX(s.x0 + len * 0.35, s.x0 + len * 0.55, 15 * RS, M.foil, 48);
     put(new T.Mesh(new T.SphereGeometry(23 * RS, 48, 32), M.hull), new T.Vector3(xc, 0, 0));
@@ -1113,8 +1113,8 @@ function roundWall(k, it, [sx, sy, sz], items, color) { // round wall; doors, wi
 
 const ROOMS = new Map();
 // the halls: rooms with no parcel (interiors/<id>.json), each in its frame from the model (hallRoom): the Government Core
-// hall in the hub, the Power Hall and the Civic Center in the spine's two spheres. [where it is, what it is]
-const HALL_TEXT = { hub: ['hub', 'the Polis chamber in the hub'], 'power-plant': ['power plant', 'where the Grid’s electric power is made and sent out'], 'civic-center': ['government core', 'traffic control, the library and the public service desks'] };
+// hall in the hub, the Power Hall in the power plant's sphere and the Civic Center in the operations ring. [where it is, what it is]
+const HALL_TEXT = { hub: ['hub', 'the Polis chamber in the hub'], 'power-plant': ['power plant', 'where the Grid’s electric power is made and sent out'], 'civic-center': ['operations ring', 'traffic control, the library and the public service desks'] };
 const HALLS = (MODEL.halls || []).filter(h => INTERIORS.has(h.id) && Object.hasOwn(HALL_TEXT, h.id)).map(h => ({ id: h.id, hall: true, name: h.name, where: HALL_TEXT[h.id][0], what: HALL_TEXT[h.id][1], zone: h.zone, address: { wing: h.id, section: 1, deck: 1 }, volume: h.volume, frame: h.frame }));
 const HALL_WING = { sidePlus: { visible: true } }; // a hall is in no wing: nothing of a wing to hide or relight
 const frameMatrix = f => new T.Matrix4().makeBasis(new T.Vector3(...f.x), new T.Vector3(...f.up), new T.Vector3(...f.z)).setPosition(new T.Vector3(...f.origin));

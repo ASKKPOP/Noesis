@@ -65,6 +65,16 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 46 — 2026‑11‑29 · “Yes, thicken ring”: the Civic Center moves into the operations ring</h2>
+  <p class="sub">Class B here (the Bevy outline's ring size feeds picking): one Rust test pins it, broken once on purpose and caught. The room's fit is in the builder (PR 25) with its own property test. No TLA+ or Lean model for either: not verified by those two.</p>
+  <ul>
+    <li><b>Builder PR 25</b> merged as <code>f7934b1</code> — the operations ring's tube goes from 9 m to 18 m across (radius 9 × RS; centre circle unchanged at 48 × RS). The Civic Center's room keeps 26 × 14 × 4.5 m and now lies along the ring at x 325, floor 49.4 m from the axis; every point of it is at least 1 m inside the tube. The government core's sphere holds no hall. Property <code>P-HALL-03</code>: 2 seeds × 10,000 generated hubs; three deliberate breaks caught.</li>
+    <li><b>Crew round <code>960gtrj1v697</code></b> <span class="tag done">done</span> (lead only) — the landed Civic Center re-checked in the ring (86 items, none moved); door and directory now name the Operations Ring. <code>crew verify</code> OK twice. Genesis main <code>547641e</code>, 894 checks, 0 failed, live at the same commit.</li>
+    <li><b>Bevy view</b> — <code>viz-rs/src/crew.rs</code> and <code>crew_layout.rs</code> draw and outline the ring at tube 9 × RS; spokes end at its inner side. New test <code>operations_ring_tube_is_thick_enough_for_the_civic_center</code>.</li>
+    <li><b>Wiki</b> — D-V3-47: the Civic Center is in the operations ring.</li>
+    <li><span class="q">Found, not fixed: the builder's <code>host-crew … meta_search</code> test fails about one run in three (its search is not limited to its own Grid; another test file's Grid sometimes ranks first). The sign-in cookie test still fails on this Mac (clock difference with the Docker VM). Claude's choices: the tube radius (9 × RS, the smallest whole figure that holds the room with 1 m to spare) and the room lying along the ring.</span></li>
+  </ul>
+
   <h2>Session 45 — 2026‑11‑29 · “Yes, budget next”: the energy budget (power and heat)</h2>
   <p class="sub">Class C in this repo (the viewer page, the wiki decision, this log). The logic is in the builder repo (PR 24), with its own tests; no TLA+ or Lean model there (not verified by those two).</p>
   <ul>
