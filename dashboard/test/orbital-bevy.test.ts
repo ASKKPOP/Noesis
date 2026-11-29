@@ -3,9 +3,9 @@
  * A fake WASM module stands in for viz-rs (jsdom has no WebGL2 and no /viz/ bundle).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { __testing, mountBevyDistrict, mountCrewBevy, mountOrbitalBevy, READY_TIMEOUT_MS, rendererChoice, type VizModule } from '@/components/worldmap/orbital-bevy';
+import { __testing, isSuperseded, mountBevyDistrict, mountCrewBevy, mountOrbitalBevy, READY_TIMEOUT_MS, rendererChoice, type VizModule } from '@/components/worldmap/orbital-bevy';
 
-type Callbacks = { onReady(): void; onFatal(why: string): void; onPick(p: unknown): void; onCrewPick?(id: unknown): void };
+type Callbacks = { onReady(): void; onFatal(why: string): void; onPick(p: unknown): void; onCrewPick?(id: unknown): void; onCrewReady?(ok: unknown): void };
 
 function fakeModule() {
     const calls: string[] = [];
@@ -29,6 +29,7 @@ function fakeModule() {
         district_pulse: (id) => calls.push(`d.pulse:${id ?? ''}`),
         district_stats: () => '{}',
         set_crew_model: (j) => calls.push(`crew:${JSON.parse(j).grid}`),
+        crew_select: (id) => calls.push(`crew.select:${id ?? ''}`),
         crew_close: () => calls.push('crew.close'),
         crew_stats: () => '{}',
     };
@@ -275,17 +276,22 @@ describe('mountCrewBevy (the crew-built Grid, D-V3-46)', () => {
         expect(f.calls).toEqual([]);
     });
 
-    it('draws the model once Bevy has a frame, reports picks, hides and shows, and closes on dispose', async () => {
+    it('resolves only once the crew view itself is ready, then reports picks, hides and shows, and closes on dispose', async () => {
         const f = fakeModule();
         __testing.use({ module: async () => f.mod, webgl2: true });
         const h = box();
         const picks: (string | null)[] = [];
-        const pending = mountCrewBevy(h, model, (id) => picks.push(id));
+        let done = false;
+        const pending = mountCrewBevy(h, model, (id) => picks.push(id)).then((x) => { done = true; return x; });
         await flush();
-        expect(f.calls).toEqual(['start']); // the model waits for the first frame
+        expect(f.calls).toEqual(['start']); // the model waits for the app's first frame
         f.last().onReady();
-        const handle = await pending;
+        await flush();
         expect(f.calls).toEqual(['start', 'crew:genesis']);
+        // regression: the app's first frame (the ring scene) is not the crew view having drawn
+        expect(done).toBe(false);
+        f.last().onCrewReady?.(true);
+        const handle = await pending;
         expect(h.querySelector('#noesis-bevy-canvas')).not.toBeNull();
         f.last().onCrewPick?.('A-01-d1');
         f.last().onCrewPick?.(null);
@@ -296,7 +302,7 @@ describe('mountCrewBevy (the crew-built Grid, D-V3-46)', () => {
         expect(f.calls.at(-1)).toBe('paused:true');
         handle.show(true);
         expect((h.firstChild as HTMLElement).hidden).toBe(false);
-        expect(f.calls.at(-1)).toBe('start'); // start() resumes and puts the callbacks back
+        expect(f.calls.slice(-2)).toEqual(['start', 'crew.select:']); // resumed, callbacks back, highlight cleared
         handle.dispose();
         expect(h.children.length).toBe(0);
         expect(f.calls.slice(-2)).toEqual(['crew.close', 'paused:true']);
@@ -304,20 +310,78 @@ describe('mountCrewBevy (the crew-built Grid, D-V3-46)', () => {
         expect(picks).toHaveLength(3); // nothing after dispose
     });
 
-    it('falls back when no frame comes in time; a panic after mounting calls onFatal', async () => {
+    it('regression: a refused model falls back (the ring scene must not stay on the map)', async () => {
+        const f = fakeModule();
+        __testing.use({ module: async () => f.mod, webgl2: true });
+        const h = box();
+        const pending = mountCrewBevy(h, model, () => {});
+        const seen = expect(pending).rejects.toThrow(/refused/);
+        await flush();
+        f.last().onReady();
+        await flush();
+        f.last().onCrewReady?.(false);
+        await seen;
+        expect(h.children.length).toBe(0);
+        expect(f.calls.at(-1)).toBe('paused:true');
+    });
+
+    it('regression: a bundle without the crew view (an old cached one) falls back, paused and removed', async () => {
+        const f = fakeModule();
+        const old = { ...f.mod } as Partial<VizModule>;
+        delete old.set_crew_model;
+        __testing.use({ module: async () => old as VizModule, webgl2: true });
+        const h = box();
+        const pending = mountCrewBevy(h, model, () => {});
+        const seen = expect(pending).rejects.toThrow();
+        await flush();
+        f.last().onReady();
+        await seen;
+        expect(h.children.length).toBe(0);
+        expect(f.calls.at(-1)).toBe('paused:true');
+    });
+
+    it('regression: a call that throws after mounting stops the app, removes it and calls onFatal', async () => {
+        const f = fakeModule();
+        const mod = { ...f.mod, crew_select: () => { throw new Error('crew_select is not a function'); } };
+        __testing.use({ module: async () => mod, webgl2: true });
+        const h = box();
+        const fatal: string[] = [];
+        const pending = mountCrewBevy(h, model, () => {}, (why) => fatal.push(why));
+        await flush();
+        f.last().onReady();
+        await flush();
+        f.last().onCrewReady?.(true);
+        const handle = await pending;
+        handle.show(false);
+        handle.show(true);
+        expect(fatal).toEqual(['crew_select is not a function']);
+        expect(h.children.length).toBe(0);
+        expect(f.calls.at(-1)).toBe('paused:true');
+        handle.show(false); // nothing more reaches the app
+        expect(f.calls.at(-1)).toBe('paused:true');
+    });
+
+    it('falls back when the crew view is not ready in time; a panic after mounting calls onFatal; a newer mount supersedes', async () => {
         vi.useFakeTimers();
         const f = fakeModule();
         __testing.use({ module: async () => f.mod, webgl2: true });
         const h = box();
         const late = mountCrewBevy(h, model, () => {});
         const seen = expect(late).rejects.toThrow(/no frame/);
+        await vi.advanceTimersByTimeAsync(0);
+        f.last().onReady(); // the app drew, the crew view never did
         await vi.advanceTimersByTimeAsync(READY_TIMEOUT_MS + 1);
         await seen;
         expect(h.children.length).toBe(0);
+        const first = mountCrewBevy(h, model, () => {});
+        const firstErr = first.catch((e: unknown) => e);
         const fatal: string[] = [];
         const next = mountCrewBevy(h, model, () => {}, (why) => fatal.push(why));
+        expect(isSuperseded(await firstErr)).toBe(true);
         await vi.advanceTimersByTimeAsync(0);
         f.last().onReady();
+        await vi.advanceTimersByTimeAsync(0);
+        f.last().onCrewReady?.(true);
         await next;
         f.last().onFatal('panicked');
         expect(fatal).toEqual(['panicked']);

@@ -10,6 +10,7 @@
 import {
     applyViewerEvent,
     enterMessage,
+    pauseMessage,
     INITIAL_MAP_STATE,
     parseGridData,
     parseRoomSales,
@@ -19,7 +20,7 @@ import {
 } from '@/components/worldmap/grid-model';
 import { parseCrewModel, type CrewModel } from '@/components/worldmap/crew-layout';
 import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
-import { mountCrewBevy, rendererChoice, type CrewHandle } from '@/components/worldmap/orbital-bevy';
+import { isSuperseded, mountCrewBevy, rendererChoice, type CrewHandle } from '@/components/worldmap/orbital-bevy';
 
 export type GridLoad = { kind: 'loading' } | { kind: 'ok'; data: GridData } | { kind: 'none'; why: string };
 /** `sales`: the registry's word on each room; null until loaded, or when the feed cannot be read. */
@@ -36,6 +37,8 @@ export class GridStationStore {
     private handle: CrewHandle | null = null;
     private mounting: HTMLElement | null = null;
     private shown: boolean | null = null;
+    /** What the viewer was last told: its render loop paused (Bevy draws the outside) or not. */
+    private viewerPaused = false;
 
     constructor(
         private readonly grid: string,
@@ -93,6 +96,8 @@ export class GridStationStore {
         // Bevy draws only while it shows (a room open in the viewer hides it)
         const show = bevyShown(s.outside);
         if (this.handle && show !== this.shown) { this.shown = show; this.handle.show(show); }
+        // one renderer draws: the viewer's loop is paused exactly while Bevy shows the outside
+        if (show !== this.viewerPaused) { this.viewerPaused = show; this.post(pauseMessage(show)); }
         for (const l of this.listeners) l();
     }
 
@@ -109,7 +114,9 @@ export class GridStationStore {
             window.location.origin,
         );
         if (map === this.snap.map) return;
+        const reloaded = map.parcels !== this.snap.map.parcels; // a (re)loaded viewer starts unpaused
         this.set({ map });
+        if (reloaded && this.viewerPaused) this.post(pauseMessage(true));
         this.step({ type: 'map', inside: map.inside, enterable: map.parcels });
     };
 
@@ -129,8 +136,10 @@ export class GridStationStore {
                 this.shown = null;
                 this.step({ type: 'mounted' });
             },
-            () => {
+            (e: unknown) => {
                 if (this.mounting === host) this.mounting = null;
+                // a mount that lost to a newer one, or whose box has left the page, says nothing about Bevy
+                if (isSuperseded(e) || this.host !== host) return;
                 this.fail();
             },
         );

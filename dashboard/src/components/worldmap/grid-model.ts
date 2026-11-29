@@ -143,6 +143,14 @@ export function enterMessage(parcel: string | null): { source: 'noesis-grid-map'
     return parcel === null ? { source: 'noesis-grid-map', type: 'overview' } : { source: 'noesis-grid-map', type: 'enter', parcel };
 }
 
+/**
+ * The message that stops (true) or restarts (false) the viewer's own render loop: sent while Bevy
+ * draws the outside, so only one renderer draws (P-CREWVIEW-01). A viewer that predates it ignores it.
+ */
+export function pauseMessage(paused: boolean): { source: 'noesis-grid-map'; type: 'pause'; paused: boolean } {
+    return { source: 'noesis-grid-map', type: 'pause', paused };
+}
+
 // ---- the Grid's parcel registry, per room (D-V3-46: each Genesis parcel is one crew-built room) ----
 
 /** What the registry says about one room: for sale at a price, owned, or civic land. */

@@ -8,7 +8,7 @@
 //! own camera on render layer 2, its own lights, its world far from the others. A click on a
 //! parcel cell tells the page its id ([`crate::scene::Host::crew_pick`]).
 
-use crate::crew_layout::{self, cell_triangles, layout_crew, pick_parcel, wing_point, CrewLayout, CrewModel, V3};
+use crate::crew_layout::{self, cell_triangles, layout_crew, pick, pick_scene, station_ray, wing_point, CrewLayout, CrewModel, PickScene, SIDE_INSET, V3};
 use crate::scene::{basic, hex, lin, points, Blend, Cmd, HostRes, Kit, MainCam};
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::RenderLayers;
@@ -26,8 +26,8 @@ const LAYER: usize = 2;
 const FOV_DEG: f32 = 42.0;
 /// The crew viewer plays the station's turn this many times faster than real time.
 const SPEED: f32 = 60.0;
-/// How far inside the wing's sides its own side panels sit, so each parcel's side shows.
-const SIDE_INSET: f64 = 0.3;
+/// Frames the crew view draws before it tells the page it is ready.
+const READY_FRAMES: u32 = 2;
 
 // ── state ─────────────────────────────────────────────────────────────────────
 
@@ -44,6 +44,9 @@ struct Cell {
 struct Crew {
     open: bool,
     layout: Option<CrewLayout>,
+    picks: Option<PickScene>,
+    /// Frames left before `crew_ready(true)`; 0 once told.
+    ready_in: u32,
     root: Option<Entity>,
     cells: Vec<Cell>,
     selected: Option<usize>,
@@ -59,7 +62,7 @@ struct Crew {
 
 impl Default for Crew {
     fn default() -> Self {
-        Crew { open: false, layout: None, root: None, cells: Vec::new(), selected: None, rx: 0.42, ry: 0.85, dist: 900.0, dist_goal: 900.0, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO }
+        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, rx: 0.42, ry: 0.85, dist: 900.0, dist_goal: 900.0, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO }
     }
 }
 
@@ -88,15 +91,44 @@ pub fn selected(world: &mut World) -> Option<String> {
     c.selected.and_then(|k| c.layout.as_ref().map(|l| l.parcels[k].id.clone()))
 }
 
-/// Pick as a click at the centre of parcel `id`'s outer side would (for tests): returns what was picked.
+/// Pick as a click straight at the centre of parcel `id`'s +x side would, in station coordinates (for tests).
 pub fn pick_through(world: &mut World, id: &str) -> Option<String> {
     let c = world.resource::<Crew>();
-    let l = c.layout.as_ref()?;
+    let (l, ps) = (c.layout.as_ref()?, c.picks.as_ref()?);
     let cell = l.parcels.iter().find(|p| p.id == id)?;
     let a = &l.wings[cell.wing];
     let side = wing_point(a, (cell.u0 + cell.u1) / 2.0, (cell.r_lo + cell.r_hi) / 2.0, a.w / 2.0);
     let o = [side[0] + 50.0, side[1], side[2]];
-    pick_parcel(l, o, [-1.0, 0.0, 0.0]).map(|k| l.parcels[k].id.clone())
+    pick(ps, o, [-1.0, 0.0, 0.0]).map(|k| l.parcels[k].id.clone())
+}
+
+/// Where a point of the station (its own coordinates) is in the world now (for tests).
+pub fn station_to_world(world: &mut World, p: V3) -> Option<Vec3> {
+    let xm = world.resource::<Crew>().layout.as_ref()?.xm as f32;
+    let mut q = world.query_filtered::<&GlobalTransform, With<CrewRoot>>();
+    let gt = q.iter(world).next()?;
+    Some(gt.transform_point(v(p) - Vec3::new(xm, 0.0, 0.0)))
+}
+
+/// Pick with a world-space ray, the way a click does it (for tests).
+pub fn pick_world_ray(world: &mut World, origin: Vec3, dir: Vec3) -> Option<String> {
+    let mut q = world.query_filtered::<&GlobalTransform, With<CrewRoot>>();
+    let inv = q.iter(world).next()?.to_matrix().inverse();
+    let c = world.resource::<Crew>();
+    pick_ray(c, inv, origin, dir).map(|k| c.layout.as_ref().map(|l| l.parcels[k].id.clone()).unwrap_or_default())
+}
+
+/// Set how far the station has turned about its spine (for tests).
+pub fn set_turn(world: &mut World, angle: f32) {
+    world.resource_mut::<Crew>().turn = angle;
+}
+
+/// The click path: world ray → the station's own frame (root turn inverse, +xm) → nearest hit.
+fn pick_ray(c: &Crew, root_inv: Mat4, origin: Vec3, dir: Vec3) -> Option<usize> {
+    let (l, ps) = (c.layout.as_ref()?, c.picks.as_ref()?);
+    let m = root_inv.to_cols_array().map(|x| x as f64);
+    let (o, d) = station_ray(m, l.xm, [origin.x as f64, origin.y as f64, origin.z as f64], [dir.x as f64, dir.y as f64, dir.z as f64]);
+    pick(ps, o, d)
 }
 
 pub(crate) fn install(app: &mut App) {
@@ -315,9 +347,10 @@ fn build(k: &mut Kit, c: &mut Crew, l: &CrewLayout) {
         let (p0, p1) = (v(s.p0), v(s.p1));
         rod(k, station, p0, p1, (s.width / 2.0) as f32, hull(), 24);
         let dir = (p1 - p0).normalize();
-        for (at, back) in [(p0, 1.0), (p1, -1.0)] {
-            let collar = (s.width * 0.8) as f32;
-            rod(k, station, at, at + dir * back * 8.0, collar, mat(0xd9b46a, 1.0, 0.32), 24);
+        if s.collar > 0.0 {
+            for (at, back) in [(p0, 1.0), (p1, -1.0)] {
+                rod(k, station, at, at + dir * back * (s.collar / 2.0) as f32, (s.width * 0.8) as f32, mat(0xd9b46a, 1.0, 0.32), 24);
+            }
         }
     }
 
@@ -377,7 +410,8 @@ fn commands(
     mut images: ResMut<Assets<Image>>,
     tagged: Query<Entity, With<CrewTag>>,
     window: Query<&Window, With<PrimaryWindow>>,
-    mut cams: ParamSet<(Query<&mut Camera, With<MainCam>>, Query<&mut Camera, With<CrewCam>>)>,
+    host: NonSend<HostRes>,
+    mut cams: ParamSet<(Query<&mut Camera, With<MainCam>>, Query<(&mut Camera, &mut Projection), With<CrewCam>>)>,
 ) {
     if inbox.0.is_empty() {
         return;
@@ -387,7 +421,10 @@ fn commands(
     for q in queued {
         match q {
             Cmd::CrewModel(json) => {
-                let Ok(model) = serde_json::from_str::<CrewModel>(&json) else { continue };
+                let Ok(model) = serde_json::from_str::<CrewModel>(&json) else {
+                    host.0.crew_ready(false); // the page falls back to the crew viewer
+                    continue;
+                };
                 for e in tagged.iter() {
                     cmd.entity(e).despawn();
                 }
@@ -400,8 +437,21 @@ fn commands(
                 let mut k = Kit { cmd: &mut cmd, meshes: &mut meshes, mats: &mut mats, images: &mut images, layers: RenderLayers::layer(LAYER) };
                 build(&mut k, &mut c, &l);
                 CSTATS.with(|s| *s.borrow_mut() = (true, l.wings.len(), l.parcels.len(), l.spokes.len(), l.blocks.len()));
+                c.picks = Some(pick_scene(&l));
+                c.ready_in = READY_FRAMES;
+                // the stars sit at 30 × the station's size: the far plane follows
+                let far = ((l.ext * 40.0) as f32).max(40000.0);
+                for (_, mut proj) in cams.p1().iter_mut() {
+                    if let Projection::Perspective(p) = proj.as_mut() {
+                        p.far = far;
+                    }
+                }
                 c.layout = Some(l);
                 show = Some(true);
+            }
+            Cmd::CrewSelect(id) => {
+                let k = id.and_then(|id| c.layout.as_ref().and_then(|l| l.parcels.iter().position(|p| p.id == id)));
+                select(&mut c, &mut mats, k);
             }
             Cmd::CrewClose => {
                 for e in tagged.iter() {
@@ -418,7 +468,7 @@ fn commands(
         for mut cam in cams.p0().iter_mut() {
             cam.is_active = !crew;
         }
-        for mut cam in cams.p1().iter_mut() {
+        for (mut cam, _) in cams.p1().iter_mut() {
             cam.is_active = crew;
         }
     }
@@ -439,6 +489,12 @@ fn frame(
     if !c.open {
         wheel.clear();
         return;
+    }
+    if c.ready_in > 0 {
+        c.ready_in -= 1;
+        if c.ready_in == 0 {
+            host.0.crew_ready(true);
+        }
     }
     let k = (time.delta_secs() * 60.0).min(6.0);
     // the station turns about its spine (the crew viewer's rate × SPEED)
@@ -499,14 +555,8 @@ fn frame(
 
     let Some(at) = click else { return };
     let (Ok(ray), Some(inv)) = (camera.viewport_to_world(cam_gt, at), root_inv) else { return };
-    let (hit, id) = {
-        let Some(l) = c.layout.as_ref() else { return };
-        // into the station's own frame (the root turns; the station sits −xm along it)
-        let o = inv.transform_point3(ray.origin) + Vec3::new(l.xm as f32, 0.0, 0.0);
-        let d = inv.transform_vector3(ray.direction.as_vec3());
-        let hit = pick_parcel(l, [o.x as f64, o.y as f64, o.z as f64], [d.x as f64, d.y as f64, d.z as f64]);
-        (hit, hit.map(|k| l.parcels[k].id.clone()))
-    };
+    let hit = pick_ray(&c, inv, ray.origin, ray.direction.as_vec3());
+    let id = hit.and_then(|k| c.layout.as_ref().map(|l| l.parcels[k].id.clone()));
     select(&mut c, &mut mats, hit);
     host.0.crew_pick(id.as_deref());
 }

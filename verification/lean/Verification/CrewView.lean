@@ -36,7 +36,7 @@ def step (s : St P) : Ev P → St P × Option P
   | .mounted => (if s.renderer = .starting then { s with renderer := .bevy } else s, none)
   | .failed => ({ s with renderer := .three, picked := none }, none)
   | .detached => (if s.renderer = .bevy then { s with renderer := .starting, picked := none } else s, none)
-  | .map i e => ({ s with inside := i, enterable := e }, none)
+  | .map i e => ({ s with inside := i, enterable := e, picked := if i.isNone then s.picked else none }, none)
   | .pick id =>
       if shown s then ({ s with picked := id }, id.filter (fun p => decide (p ∈ s.enterable)))
       else (s, none)
@@ -93,6 +93,10 @@ theorem pick_opens (s : St P) (p : P) (hs : shown s = true) (hp : p ∈ s.entera
     (step s (.pick (some p))).2 = some p := by
   simp [step, hs, hp]
 
+/-- P-CREWVIEW-02: a room opening ends the pick that led to it (no stale "opening its room…"). -/
+theorem room_clears_pick (s : St P) (p : P) (e : List P) : (step s (.map (some p) e)).1.picked = none := by
+  simp [step]
+
 end CrewView
 
 #print axioms CrewView.three_stays
@@ -100,3 +104,4 @@ end CrewView
 #print axioms CrewView.shown_iff
 #print axioms CrewView.open_only_listed
 #print axioms CrewView.pick_opens
+#print axioms CrewView.room_clears_pick

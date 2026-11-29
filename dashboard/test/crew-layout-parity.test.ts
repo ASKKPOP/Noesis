@@ -1,5 +1,5 @@
 /**
- * P-CREWLAYOUT-03: records the crew-model layout from the TypeScript (crew-layout.ts) into
+ * The crew layout is one definition (not a registered property: checked by this parity only): records the crew-model layout from the TypeScript (crew-layout.ts) into
  * viz-rs/fixtures/crew-parity.json, which `cargo test` in viz-rs/ replays against the Rust port
  * (src/crew_layout.rs) within 1e-6: the published Genesis (viz-rs/fixtures/genesis.json, a copy of
  * /grids/data/genesis.json) and 150 generated models (fixed seed). The fixture is checked in; this
@@ -42,7 +42,7 @@ function view(l: CrewLayout, every: number): unknown {
             id: w.id, color: w.color, rIn: w.rIn, rOut: w.rOut, n: w.n, decks: w.decks,
             rings: w.shell.map((r, i) => [i, r]).filter(([i]) => (i as number) % every === 0), shellSum: sum(w.shell),
         })),
-        spokes: l.spokes.map((s) => ({ id: s.id, p0: s.p0, p1: s.p1, width: s.width })),
+        spokes: l.spokes.map((s) => ({ id: s.id, p0: s.p0, p1: s.p1, width: s.width, collar: s.collar })),
         parcels: l.parcels.map((c) => ({ id: c.id, wing: c.wing, color: c.color, built: c.built, u0: c.u0, u1: c.u1, rLo: c.rLo, rHi: c.rHi, center: c.center, corners: c.corners })),
         blockCount: l.blocks.length,
         blocks: l.blocks.map((b, i) => ({ i, wing: b.wing, pos: b.pos, basis: b.basis, size: b.size, shade: b.shade, lit: b.lit })).filter((b) => b.i % every === 0),
@@ -64,7 +64,7 @@ function record(): unknown {
     };
 }
 
-describe('crew layout parity fixture (P-CREWLAYOUT-03)', () => {
+describe('crew layout parity fixture (TypeScript = Rust)', () => {
     it('matches the TypeScript layout', () => {
         const now = JSON.stringify(record());
         if (process.env.UPDATE_VIZ_PARITY === '1') fs.writeFileSync(FIXTURE, now + '\n');

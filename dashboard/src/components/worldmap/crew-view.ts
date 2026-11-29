@@ -24,7 +24,8 @@ export const INITIAL_OUTSIDE: OutsideState = { renderer: 'starting', picked: nul
 export type OutsideEvent =
     /** Bevy has drawn its first frames in the page. */
     | { type: 'mounted' }
-    /** Bevy cannot run here, or stopped (no WebGL2, the bundle did not load, no frame in time, a panic). */
+    /** Bevy cannot run here, or stopped (no WebGL2, the bundle did not load, no frame in time, a panic).
+     *  Not sent for a mount that lost to a newer one or whose box has left the page. */
     | { type: 'failed' }
     /** The view's box left the page (the map was unmounted). */
     | { type: 'detached' }
@@ -42,8 +43,8 @@ export function outsideStep(s: OutsideState, e: OutsideEvent): { s: OutsideState
             return { s: { ...s, renderer: 'three', picked: null }, open: null };
         case 'detached':
             return { s: s.renderer === 'bevy' ? { ...s, renderer: 'starting', picked: null } : s, open: null };
-        case 'map':
-            return { s: { ...s, inside: e.inside, enterable: e.enterable }, open: null };
+        case 'map': // a room opening ends the pick that led to it
+            return { s: { ...s, inside: e.inside, enterable: e.enterable, picked: e.inside === null ? s.picked : null }, open: null };
         case 'pick': {
             if (!bevyShown(s)) return { s, open: null }; // a click on a hidden canvas is no click
             const open = e.id !== null && s.enterable.includes(e.id) ? e.id : null;

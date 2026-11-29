@@ -39,6 +39,8 @@ pub trait Host: 'static {
     fn ready(&self);
     /// A parcel of the crew-built Grid was clicked (its crew id, e.g. `A-01-d1`), or empty space.
     fn crew_pick(&self, _id: Option<&str>) {}
+    /// The crew view built the model and drew it (true), or refused the model (false).
+    fn crew_ready(&self, _ok: bool) {}
 }
 
 /// What the page tells the scene.
@@ -64,6 +66,8 @@ pub enum Cmd {
     /// The crew-built Grid (D-V3-46): the model as crew-layout.ts `parseCrewModel` gives it (JSON).
     /// Opens the crew view.
     CrewModel(String),
+    /// Highlight a parcel of the crew view by its crew id, or none.
+    CrewSelect(Option<String>),
     /// Close the crew view (back to the ring station).
     CrewClose,
 }
@@ -901,7 +905,7 @@ fn drain_commands(
                 }
             }
             c @ (Cmd::DistrictOpen(_) | Cmd::DistrictClose | Cmd::DistrictLots(_) | Cmd::DistrictNous(_) | Cmd::DistrictAct(_, _) | Cmd::DistrictPulse(_)) => inbox.0.push(c),
-            c @ (Cmd::CrewModel(_) | Cmd::CrewClose) => crew.0.push(c),
+            c @ (Cmd::CrewModel(_) | Cmd::CrewSelect(_) | Cmd::CrewClose) => crew.0.push(c),
             Cmd::Paused(p) => {
                 *winit = if p { WinitSettings { focused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)), unfocused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)) } } else { WinitSettings::continuous() };
             }

@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# Kept as regressions: the first crew picking tested parcel cells only (PR #94 review, item 5);
+# these are its shrunk counterexamples for a_click_on_the_hull_picks_nothing and
+# a_click_through_the_hub_picks_nothing.
+cc 9b794f083260d816feed94e85065de090cf6839d5bba612a6e0b550cdbf2bfef # shrinks to k = 0, a = 0.1, t = 0.0
+cc 9b3f33d8891ba6966da920346b1c6d2fbaf4ace8ea59cf10c29c98f5eaeb9912 # shrinks to k = 4, a = 0.1, b = 0.1, t = 0.0

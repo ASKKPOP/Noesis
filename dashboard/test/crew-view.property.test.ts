@@ -41,6 +41,7 @@ describe('crew view step function', () => {
                     if (failed) expect(s.renderer).toBe('three');
                     expect(bevyShown(s)).toBe(s.renderer === 'bevy' && s.inside === null);
                     if (e.type === 'map') expect(s.inside).toBe(e.inside);
+                    if (e.type === 'map' && e.inside !== null) expect(s.picked).toBeNull();
                 }
             }),
             opts,
@@ -72,7 +73,7 @@ describe('crew view step function', () => {
 // ── the store, stateful ─────────────────────────────────────────────────────
 
 type Act =
-    | { a: 'Attach' } | { a: 'Detach' } | { a: 'MountOk'; k: number } | { a: 'MountFail'; k: number } | { a: 'Fatal' }
+    | { a: 'Attach' } | { a: 'Detach' } | { a: 'MountOk'; k: number } | { a: 'MountFail'; k: number } | { a: 'Superseded'; k: number } | { a: 'Fatal' }
     | { a: 'ViewerReady'; parcels: string[] } | { a: 'ViewerState'; inside: string | null } | { a: 'Pick'; id: string | null };
 const act: fc.Arbitrary<Act> = fc.oneof(
     fc.constant({ a: 'Attach' as const }),
@@ -80,6 +81,7 @@ const act: fc.Arbitrary<Act> = fc.oneof(
     // which of the mounts in flight settles: any order
     fc.record({ a: fc.constant('MountOk' as const), k: fc.nat(3) }),
     fc.record({ a: fc.constant('MountFail' as const), k: fc.nat(3) }),
+    fc.record({ a: fc.constant('Superseded' as const), k: fc.nat(3) }),
     fc.constant({ a: 'Fatal' as const }),
     fc.record({ a: fc.constant('ViewerReady' as const), parcels: list }),
     fc.record({ a: fc.constant('ViewerState' as const), inside: fc.oneof(fc.constantFrom(...P), fc.constant(null)) }),
@@ -104,9 +106,9 @@ describe('grid station store (stateful)', () => {
                 const posts: unknown[] = [];
                 win.postMessage = ((m: unknown) => { posts.push(m); }) as typeof win.postMessage;
 
-                const pending: { resolve: (h: FakeHandle) => void; reject: (e: Error) => void; make: () => FakeHandle }[] = [];
+                const pending: { host: HTMLElement; resolve: (h: FakeHandle) => void; reject: (e: Error) => void; make: () => FakeHandle }[] = [];
                 const handles: FakeHandle[] = [];
-                const mount: MountCrew = (_host, json, onPick, onFatal) => {
+                const mount: MountCrew = (mountHost, json, onPick, onFatal) => {
                     expect(JSON.parse(json).wings).toHaveLength(6);
                     return new Promise<CrewHandle>((resolve, reject) => {
                         const make = (): FakeHandle => {
@@ -118,7 +120,7 @@ describe('grid station store (stateful)', () => {
                             handles.push(h);
                             return h;
                         };
-                        pending.push({ resolve, reject, make });
+                        pending.push({ host: mountHost, resolve, reject, make });
                     });
                 };
                 const fetchFn = (async () => ({ ok: true, status: 200, json: async () => GENESIS })) as unknown as typeof fetch;
@@ -138,7 +140,10 @@ describe('grid station store (stateful)', () => {
                         case 'Attach': if (!host) { host = document.createElement('div'); document.body.appendChild(host); store.setBevyHost(host); } break;
                         case 'Detach': if (host) { store.setBevyHost(null); host.remove(); host = null; } break;
                         case 'MountOk': { const p = pending.splice(x.k % Math.max(1, pending.length), 1)[0]; if (p) p.resolve(p.make()); break; }
-                        case 'MountFail': { const p = pending.splice(x.k % Math.max(1, pending.length), 1)[0]; if (p) { p.reject(new Error('no webgl2')); failed = true; } break; }
+                        // a failure is Bevy's only for the box in the page (regression: one for a box that had left,
+                        // or a superseded mount, used to switch to three.js for good)
+                        case 'MountFail': { const p = pending.splice(x.k % Math.max(1, pending.length), 1)[0]; if (p) { p.reject(new Error('bevy: no frame in time')); if (p.host === host) failed = true; } break; }
+                        case 'Superseded': { const p = pending.splice(x.k % Math.max(1, pending.length), 1)[0]; if (p) p.reject(new Error('bevy: superseded')); break; }
                         case 'Fatal': { const h = handles.find((q) => !q.disposed && !q.dead); if (h) { h.dead = true; h.onFatal('panic'); failed = true; } break; }
                         case 'ViewerReady': send({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit, parcels: x.parcels }); break;
                         case 'ViewerState': send({ source: 'noesis-grid-viewer', type: 'state', grid: 'genesis', commit, inside: x.inside }); break;
@@ -155,9 +160,13 @@ describe('grid station store (stateful)', () => {
                         expect(live[0].shows.at(-1)).toBe(bevyShown(s.outside));
                     }
                     if (failed) expect(s.outside.renderer).toBe('three');
+                    else expect(s.outside.renderer).not.toBe('three'); // no fallback without a real failure
+                    // one drawing: the viewer's loop is paused exactly while Bevy shows the outside
+                    const pauses = posts.filter((m) => (m as { type?: string }).type === 'pause') as { paused: boolean }[];
+                    expect(pauses.at(-1)?.paused ?? false).toBe(bevyShown(s.outside));
                     expect(s.outside.inside).toBe(s.map.inside);
                     // P-CREWVIEW-02: the store posts only an enter, for a room the viewer listed, after a pick on a showing Bevy
-                    for (const m of posts.slice(postsBefore)) {
+                    for (const m of posts.slice(postsBefore).filter((q) => (q as { type?: string }).type !== 'pause')) {
                         expect(x.a).toBe('Pick');
                         expect(bevyShown(before.outside)).toBe(true);
                         expect(m).toEqual({ source: 'noesis-grid-map', type: 'enter', parcel: (x as { id: string }).id });

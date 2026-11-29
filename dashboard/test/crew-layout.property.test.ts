@@ -1,7 +1,7 @@
 /**
  * Property tests for the crew-model layout of the Bevy outside view (crew-layout.ts), generated
- * inputs only. P-CREWLAYOUT-01, 02, 04 — verification/PROPERTIES.md (03, TypeScript = Rust, is the
- * parity fixture: test/crew-layout-parity.test.ts + viz-rs/tests/parity.rs (mod crew)).
+ * inputs only. P-CREWLAYOUT-01, 02, 04 — verification/PROPERTIES.md (TypeScript = Rust is the parity fixture,
+ * test/crew-layout-parity.test.ts + viz-rs/tests/parity.rs mod crew; not a registered property).
  * Seed: FC_SEED, else random; printed on every run. Cases: PBT_RUNS, else 1000.
  */
 import fs from 'node:fs';

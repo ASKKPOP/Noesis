@@ -9,7 +9,7 @@
  * viz-rs/fixtures/crew-parity.json (recorded from this file by test/crew-layout-parity.test.ts)
  * holds them together within 1e-6. Change one → re-record → change the other in the same PR.
  *
- * Properties P-CREWLAYOUT-01…03 (verification/PROPERTIES.md).
+ * Properties P-CREWLAYOUT-01, 02, 04 (verification/PROPERTIES.md); TypeScript = Rust is the parity fixture.
  */
 
 export type V3 = [number, number, number];
@@ -45,7 +45,7 @@ export type CrewWing = {
     id: string; zone: string; theta: number; xc: number; floorRadius: number; arcDeg: number;
     twist: number; width: number; decks: number; deckHeight: number; sections: number;
 };
-export type CrewSpoke = { id: string; wing: string; from: { x: number; radius: number; angleDeg: number }; to: { x: number; radius: number; angleDeg: number }; width: number };
+export type CrewSpoke = { id: string; wing: string; from: { x: number; radius: number; angleDeg: number }; to: { x: number; radius: number; angleDeg: number }; width: number; /** Docking collar length at each end (0: none). */ collarLength: number };
 export type CrewParcel = { id: string; wing: string; section: number; deck: number; zone: string; built: boolean };
 export type CrewBlock = { u: number; across: number; face: 'inner' | 'outer'; L: number; W: number; H: number; lit: number };
 export type CrewModel = {
@@ -117,8 +117,9 @@ export function parseCrewModel(x: unknown): CrewModel | null {
         for (const s of m.spokes) {
             if (!isObj(s) || typeof s.id !== 'string' || !ID.test(s.id) || typeof s.wing !== 'string' || !ID.test(s.wing) || !pos(s.width)) return null;
             const from = point(s.from), to = point(s.to);
-            if (!from || !to) return null;
-            spokes.push({ id: s.id, wing: s.wing, from, to, width: s.width });
+            const collarLength = s.collarLength === undefined ? 0 : s.collarLength;
+            if (!from || !to || !num(collarLength) || collarLength < 0) return null;
+            spokes.push({ id: s.id, wing: s.wing, from, to, width: s.width, collarLength });
         }
     }
 
@@ -201,7 +202,7 @@ export type CrewLayout = {
     sections: { name: string; x0: number; x1: number }[];
     hub: { x0: number; x1: number; r: number; genX: number; genR: number };
     wings: WingLayout[];
-    spokes: { id: string; wing: string; p0: V3; p1: V3; width: number }[];
+    spokes: { id: string; wing: string; p0: V3; p1: V3; width: number; collar: number }[];
     parcels: ParcelCell[];
     blocks: BlockLayout[];
 };
@@ -250,7 +251,7 @@ export function cellBounds(a: { R: number; deck: number; n: number }, section: n
 const minOf = (xs: number[], d: number): number => (xs.length ? Math.min(...xs) : d);
 const maxOf = (xs: number[], d: number): number => (xs.length ? Math.max(...xs) : d);
 
-/** P-CREWLAYOUT-01…03: the outside of the station, from the crew's model. Pure. */
+/** P-CREWLAYOUT-01/02: the outside of the station, from the crew's model. Pure. */
 export function layoutCrew(m: CrewModel): CrewLayout {
     const wings = m.wings.map(wingOf);
     const byId = new Map(wings.map((a) => [a.id, a]));
@@ -287,7 +288,7 @@ export function layoutCrew(m: CrewModel): CrewLayout {
     for (const s of m.spokes) {
         const p0 = radial(s.from.radius, s.from.angleDeg * DEG, s.from.x), p1 = radial(s.to.radius, s.to.angleDeg * DEG, s.to.x);
         if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) < 1) continue;
-        spokes.push({ id: s.id, wing: s.wing, p0, p1, width: s.width });
+        spokes.push({ id: s.id, wing: s.wing, p0, p1, width: s.width, collar: s.collarLength });
     }
 
     const blocks: BlockLayout[] = [];

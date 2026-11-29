@@ -90,9 +90,9 @@ fn district_matches_typescript() {
     }
 }
 
-/// The crew-built Grid (D-V3-46): P-CREWLAYOUT-03 and picking — see crew-parity.json.
+/// The crew-built Grid (D-V3-46): TypeScript = Rust layout, and picking — see crew-parity.json.
 mod crew {
-    // P-CREWLAYOUT-03 (and picking, below): replays fixtures/crew-parity.json (recorded from the TypeScript by the
+    // TypeScript = Rust (and picking, below): replays fixtures/crew-parity.json (recorded from the TypeScript by the
     // dashboard's test/crew-layout-parity.test.ts) against the Rust crew layout, within 1e-6: the
     // published Genesis and 150 generated models.
 
@@ -160,6 +160,7 @@ mod crew {
             close3(&format!("{name} spoke {} p0", s.id), s.p0, &w["p0"]);
             close3(&format!("{name} spoke {} p1", s.id), s.p1, &w["p1"]);
             close(&format!("{name} spoke {} width", s.id), s.width, &w["width"]);
+            close(&format!("{name} spoke {} collar", s.id), s.collar, &w["collar"]);
         }
 
         let ps = want["parcels"].as_array().unwrap();
@@ -216,19 +217,27 @@ mod crew {
     }
 
     // ── picking ──
-    // Picking on the crew-built Grid (src/crew_layout.rs `pick_parcel`), on the published Genesis:
-    // a click on any point of a parcel cell's side picks that parcel; a ray that passes the station
-    // picks nothing. Generated points (proptest); PROPTEST_CASES changes the case count.
+    // Picking on the crew-built Grid (src/crew_layout.rs `pick`), on the published Genesis: a
+    // click on any point of a parcel cell's side picks that parcel; the nearest thing hit wins, so
+    // a click whose ray meets the hull, the hub, the spine, a spoke or a block first picks nothing
+    // (regression: the first version tested parcel cells only and opened a room behind the hub).
+    // Generated points (proptest); PROPTEST_CASES changes the case count.
 
     use proptest::prelude::*;
     use std::sync::OnceLock;
 
-    fn genesis() -> &'static CrewLayout {
-        static L: OnceLock<CrewLayout> = OnceLock::new();
+    fn genesis() -> &'static (CrewLayout, PickScene) {
+        static L: OnceLock<(CrewLayout, PickScene)> = OnceLock::new();
         L.get_or_init(|| {
             let f: serde_json::Value = serde_json::from_str(include_str!("../fixtures/crew-parity.json")).unwrap();
-            layout_crew(&serde_json::from_value(f["genesis"]["model"].clone()).unwrap())
+            let l = layout_crew(&serde_json::from_value(f["genesis"]["model"].clone()).unwrap());
+            let p = pick_scene(&l);
+            (l, p)
         })
+    }
+    fn unit(v: V3) -> V3 {
+        let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        [v[0] / n, v[1] / n, v[2] / n]
     }
 
     proptest! {
@@ -236,20 +245,59 @@ mod crew {
 
         #[test]
         fn a_click_on_a_parcel_side_picks_it(k in 0usize..52, a in 0.05f64..0.95, b in 0.05f64..0.95, plus in any::<bool>()) {
-            let l = genesis();
+            let (l, ps) = genesis();
             let c = &l.parcels[k];
             let w = &l.wings[c.wing];
             let s = if plus { 1.0 } else { -1.0 };
             let p = wing_point(w, c.u0 + (c.u1 - c.u0) * a, c.r_lo + (c.r_hi - c.r_lo) * b, s * w.w / 2.0);
             let o = [p[0] + s * 30.0, p[1], p[2]];
-            prop_assert_eq!(pick_parcel(l, o, [-s, 0.0, 0.0]).map(|i| l.parcels[i].id.as_str()), Some(c.id.as_str()));
+            prop_assert_eq!(pick(ps, o, [-s, 0.0, 0.0]).map(|i| l.parcels[i].id.as_str()), Some(c.id.as_str()));
+        }
+
+        /// From the far side of the station, through the hub, at a parcel of wing A's middle: the hub is hit first.
+        #[test]
+        fn a_click_through_the_hub_picks_nothing(k in 4usize..8, a in 0.1f64..0.9, b in 0.1f64..0.9, t in -0.4f64..0.4) {
+            let (l, ps) = genesis();
+            let c = &l.parcels[k]; // A-05 … A-08: around u = 0, angle near 0
+            let w = &l.wings[c.wing];
+            let target = wing_point(w, c.u0 + (c.u1 - c.u0) * a, c.r_lo + (c.r_hi - c.r_lo) * b, t * w.w);
+            let o = [target[0], -3.0 * target[1], -3.0 * target[2]];
+            prop_assert_eq!(pick(ps, o, unit([target[0] - o[0], target[1] - o[1], target[2] - o[2]])), None);
+        }
+
+        /// Straight down onto a wing's floor side: the outer hull is hit before the parcel inside it.
+        #[test]
+        fn a_click_on_the_hull_picks_nothing(k in 0usize..52, a in 0.1f64..0.9, t in -0.45f64..0.45) {
+            let (l, ps) = genesis();
+            let c = &l.parcels[k];
+            let w = &l.wings[c.wing];
+            let target = wing_point(w, c.u0 + (c.u1 - c.u0) * a, (c.r_lo + c.r_hi) / 2.0, t * w.w);
+            let o = [target[0], target[1] * 2.0, target[2] * 2.0];
+            prop_assert_eq!(pick(ps, o, unit([target[0] - o[0], target[1] - o[1], target[2] - o[2]])), None);
         }
 
         #[test]
         fn a_ray_past_the_station_picks_nothing(y in -5000.0f64..5000.0, dz in -1.0f64..1.0) {
-            let l = genesis();
+            let (l, ps) = genesis();
             let r = 300.0 + y.abs(); // outside every wing's outer hull (rOut = 226)
-            prop_assert_eq!(pick_parcel(l, [l.x0 - 100.0, r, 0.0], [1.0, 0.0, dz * 0.01]), None);
+            prop_assert_eq!(pick(ps, [l.x0 - 100.0, r, 0.0], unit([1.0, 0.0, dz * 0.01])), None);
         }
+    }
+
+    #[test]
+    fn the_click_ray_enters_the_turning_station() {
+        // root turned by 0.7 rad about x; the station sits -xm in it. A world ray at a parcel's side.
+        let (l, ps) = genesis();
+        let (ang, xm) = (0.7f64, l.xm);
+        let rot = |p: V3| [p[0], p[1] * ang.cos() - p[2] * ang.sin(), p[1] * ang.sin() + p[2] * ang.cos()];
+        let c = &l.parcels[0];
+        let w = &l.wings[c.wing];
+        let local = wing_point(w, (c.u0 + c.u1) / 2.0, (c.r_lo + c.r_hi) / 2.0, w.w / 2.0);
+        let world = rot([local[0] - xm, local[1], local[2]]);
+        // inverse of (rotate about x by ang), column-major
+        let (cs, sn) = (ang.cos(), ang.sin());
+        let inv = [1.0, 0.0, 0.0, 0.0, 0.0, cs, -sn, 0.0, 0.0, sn, cs, 0.0, 0.0, 0.0, 0.0, 1.0];
+        let (o, d) = station_ray(inv, xm, [world[0] + 40.0, world[1], world[2]], [-1.0, 0.0, 0.0]);
+        assert_eq!(pick(ps, o, d).map(|i| l.parcels[i].id.as_str()), Some(c.id.as_str()));
     }
 }

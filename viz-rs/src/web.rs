@@ -18,6 +18,7 @@ struct Callbacks {
     on_ready: Option<Function>,
     on_fatal: Option<Function>,
     on_crew_pick: Option<Function>,
+    on_crew_ready: Option<Function>,
 }
 
 thread_local! {
@@ -72,15 +73,18 @@ impl Host for WebHost {
         let arg = id.map(JsValue::from).unwrap_or(JsValue::NULL);
         CB.with(|c| call1(&c.borrow().on_crew_pick, arg));
     }
+    fn crew_ready(&self, ok: bool) {
+        CB.with(|c| call1(&c.borrow().on_crew_ready, JsValue::from(ok)));
+    }
 }
 
 /// Start the scene in the canvas matching `selector` (first call), or re-attach the
-/// callbacks (later calls). `callbacks` = { onPick, onFocusLabel, onFocusGrid, renderSign, renderLabel, onReady, onFatal, onCrewPick }.
+/// callbacks (later calls). `callbacks` = { onPick, onFocusLabel, onFocusGrid, renderSign, renderLabel, onReady, onFatal, onCrewPick, onCrewReady }.
 #[wasm_bindgen]
 pub fn start(selector: String, callbacks: JsValue) {
     let get = |k: &str| Reflect::get(&callbacks, &k.into()).ok().and_then(|v| v.dyn_into::<Function>().ok());
     CB.with(|c| {
-        *c.borrow_mut() = Callbacks { on_pick: get("onPick"), on_focus_label: get("onFocusLabel"), on_focus_grid: get("onFocusGrid"), render_sign: get("renderSign"), render_label: get("renderLabel"), on_ready: get("onReady"), on_fatal: get("onFatal"), on_crew_pick: get("onCrewPick") };
+        *c.borrow_mut() = Callbacks { on_pick: get("onPick"), on_focus_label: get("onFocusLabel"), on_focus_grid: get("onFocusGrid"), render_sign: get("renderSign"), render_label: get("renderLabel"), on_ready: get("onReady"), on_fatal: get("onFatal"), on_crew_pick: get("onCrewPick"), on_crew_ready: get("onCrewReady") };
     });
     if FATAL.with(|f| f.get()) {
         CB.with(|c| call1(&c.borrow().on_fatal, "the Bevy scene stopped earlier on this page".into()));
@@ -187,10 +191,16 @@ pub fn district_stats() -> String {
 
 /// Draw the crew-built Grid (D-V3-46) from its model — the JSON `parseCrewModel` gives in
 /// dashboard/src/components/worldmap/crew-layout.ts — and switch to its camera. A click on a
-/// parcel calls `onCrewPick(id)` (null for empty space).
+/// parcel calls `onCrewPick(id)` (null for empty space). `onCrewReady(true)` follows once the
+/// model is built and drawn; `onCrewReady(false)` if the model is refused.
 #[wasm_bindgen]
 pub fn set_crew_model(json: String) {
     scene::push(Cmd::CrewModel(json));
+}
+/// Highlight a parcel of the crew view (its crew id), or none.
+#[wasm_bindgen]
+pub fn crew_select(id: Option<String>) {
+    scene::push(Cmd::CrewSelect(id));
 }
 /// Leave the crew view (back to the ring station's camera).
 #[wasm_bindgen]

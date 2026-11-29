@@ -339,7 +339,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   `viz-rs/fixtures/crew-parity.json`, copy of the published Genesis in `viz-rs/fixtures/genesis.json`). The store
   (`grid-station-store.ts` + `crew-view.ts`) mounts Bevy into the map's box, falls back to the crew iframe on any
   failure, hides Bevy while a room is open; a parcel clicked in Bevy opens its room in the iframe. Interiors stay in
-  three.js. Verification: P-CREWLAYOUT-01..04, P-CREWVIEW-01..02 (TLA+ `CrewView`, Lean `CrewLayout`/`CrewView`).
+  three.js. Verification: P-CREWLAYOUT-01, 02, 04, P-CREWVIEW-01..02 (TLA+ `CrewView`, Lean `CrewLayout`/`CrewView`).
   Parcel ids in Bevy are the crew's (`A-01-d1`), the registry's `crew_parcel` field.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
