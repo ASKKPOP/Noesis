@@ -934,6 +934,59 @@ const BUILD = {
     if (ax === 0) p.rotation.z = Math.PI / 2; else if (ax === 2) p.rotation.x = Math.PI / 2;
     for (let d = -L / 2 + 1.5; d < L / 2; d += 3) { const f = mesh(new T.CylinderGeometry(r * 1.3, r * 1.3, Math.min(0.08, L / 20), 16), LAB.steel, k, ax === 0 ? d : 0, ax === 1 ? d : 0, ax === 2 ? d : 0); if (ax === 0) f.rotation.z = Math.PI / 2; else if (ax === 2) f.rotation.x = Math.PI / 2; }
   },
+  // ---- the Government Core hall (the Polis chamber in the hub). Fronts face −z; turn with rotY. ----
+  assembly_seat(k, it, [sx, sy, sz], ctx) { // a member's seat (back on +z) behind a white desk rail with its own voting panel
+    const y0 = -sy / 2, deskD = Math.min(0.45, sz * 0.35), seatD = sz - deskD, dz = -sz / 2 + deskD / 2, dh = Math.min(0.8, sy * 0.66);
+    const s = Math.min(sx / 0.75, seatD / 0.75, sy / 1.25), m = tint(LAB.upholstery, it.color), g = new T.Group(); g.position.set(0, y0, -sz / 2 + deskD + seatD / 2); g.scale.setScalar(s); k.add(g);
+    mesh(new T.CylinderGeometry(0.05, 0.22, 0.42, 16), LAB.steel, g, 0, 0.21, 0);
+    const st = mesh(new T.CapsuleGeometry(0.26, 0.2, 6, 16), m, g, 0, 0.5, 0); st.rotation.z = Math.PI / 2;
+    mesh(new T.CapsuleGeometry(0.24, 0.35, 6, 16), m, g, 0, 0.92, 0.25);
+    mesh(new T.BoxGeometry(sx, dh, 0.04), LAB.white, k, 0, y0 + dh / 2, -sz / 2 + 0.02);                 // the rail's front panel
+    mesh(new T.BoxGeometry(sx, 0.04, deskD), LAB.white, k, 0, y0 + dh - 0.02, dz);                         // the desk top
+    const pan = mesh(new T.PlaneGeometry(sx * 0.6, deskD * 0.7), new T.MeshBasicMaterial({ map: LAB.hudTex(ctx.seed++) }), k, 0, y0 + dh + 0.004, dz); pan.rotation.x = -Math.PI / 2;
+    for (const [e, mt] of [[-1, LAB.cyan], [1, LAB.cool]]) mesh(new T.BoxGeometry(0.08, 0.015, 0.08), mt, k, e * sx * 0.4, y0 + dh + 0.008, dz); // vote keys
+  },
+  speaker_dais(k, it, [sx, sy, sz], ctx) { // a raised white platform, steps down its −z front, a lectern facing −z and a rail on +z
+    const y0 = -sy / 2, ph = Math.min(0.6, sy * 0.35), n = Math.max(2, Math.round(ph / 0.18)), stD = Math.min(0.35, sz * 0.3 / n), pd = sz - n * stD, pz = sz / 2 - pd / 2;
+    mesh(new T.BoxGeometry(sx, ph, pd), tint(LAB.white, it.color), k, 0, y0 + ph / 2, pz);
+    mesh(new T.BoxGeometry(sx, 0.02, 0.02), LAB.cool, k, 0, y0 + ph - 0.03, pz - pd / 2 - 0.011);           // light along the platform's nose
+    for (let i = 0; i < n; i++) { // step i rises (i + 1) / (n + 1) of the platform, from its own nose back to the platform
+      const h = ph * (i + 1) / (n + 1), d = (n - i) * stD, z = -sz / 2 + i * stD + d / 2;
+      mesh(new T.BoxGeometry(sx * 0.7, h, d), LAB.white, k, 0, y0 + h / 2, z);
+      mesh(new T.BoxGeometry(sx * 0.7, 0.015, 0.02), LAB.cool, k, 0, y0 + h - 0.01, -sz / 2 + i * stD - 0.011);
+    }
+    const lh = Math.max(0.3, Math.min(1.15, sy - ph - 0.05)), lw = Math.min(0.9, sx * 0.3), lz = pz - pd * 0.15;
+    mesh(new T.BoxGeometry(lw * 0.6, lh, 0.4), LAB.white, k, 0, y0 + ph + lh / 2, lz);                     // the lectern
+    const top = mesh(new T.BoxGeometry(lw, 0.05, 0.55), LAB.steel, k, 0, y0 + ph + lh - 0.03, lz); top.rotation.x = 0.3; // tilted to the speaker (+z)
+    const scr = mesh(new T.PlaneGeometry(lw * 0.8, 0.4), new T.MeshBasicMaterial({ map: LAB.hudTex(ctx.seed++) }), top, 0, 0.03, 0); scr.rotation.x = -Math.PI / 2;
+    const rh = Math.min(0.9, sy - ph - 0.05);
+    if (rh > 0.2) {
+      mesh(new T.BoxGeometry(sx * 0.96, 0.05, 0.05), LAB.steel, k, 0, y0 + ph + rh, sz / 2 - 0.05);       // the rail along the back
+      for (const e of [-1, 0, 1]) mesh(new T.BoxGeometry(0.05, rh, 0.05), LAB.steel, k, e * sx * 0.46, y0 + ph + rh / 2, sz / 2 - 0.05);
+    }
+  },
+  vote_display(k, it, [sx, sy, sz], ctx) { // a large screen (front −z): motion panels across the top, a tally strip below, a cyan edge
+    mesh(new T.BoxGeometry(sx, sy, Math.max(0.04, sz * 0.6)), LAB.black, k, 0, 0, sz * 0.2);
+    const n = Math.max(1, Math.min(6, Math.round(sx / Math.max(0.5, sy * 0.9)))), pw = sx * 0.94 / n, f = -sz / 2 + sz * 0.2 - 0.005;
+    for (let i = 0; i < n; i++) {
+      const x = -sx * 0.47 + pw * (i + 0.5), p = mesh(new T.PlaneGeometry(pw * 0.94, sy * 0.6), new T.MeshBasicMaterial({ map: LAB.hudTex(ctx.seed++) }), k, x, sy * 0.15, f); p.rotation.y = Math.PI;
+      for (const [j, mt] of [[0, LAB.cyan], [1, LAB.cool]]) { // the tally: for and against, as bars
+        const v = 0.15 + 0.85 * hash(i, j, 3, 97), w = pw * 0.85 * v;
+        mesh(new T.BoxGeometry(w, sy * 0.06, 0.01), mt, k, x - pw * 0.425 + w / 2, -sy * 0.24 - j * sy * 0.1, f - 0.006);
+      }
+    }
+    mesh(new T.BoxGeometry(sx, 0.03, 0.02), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, -sy / 2 + 0.03, f - 0.008);
+  },
+  records_archive(k, it, [sx, sy, sz]) { // tall sealed cabinets for the laws and the audit record: a seal keypad and status lights on each −z door
+    const n = Math.max(1, Math.round(sx / 1.0)), w = sx / n;
+    for (let i = 0; i < n; i++) {
+      const x = -sx / 2 + w * (i + 0.5);
+      mesh(new T.BoxGeometry(w * 0.96, sy, sz), tint(LAB.white, it.color), k, x, 0, 0);
+      mesh(new T.BoxGeometry(0.02, sy * 0.92, 0.012), LAB.steel, k, x, 0, -sz / 2 - 0.006);                // the door seam
+      mesh(new T.BoxGeometry(w * 0.3, w * 0.22, 0.02), LAB.black, k, x + w * 0.22, sy * 0.05, -sz / 2 - 0.01); // the seal keypad
+      for (let j = 0; j < 4; j++) mesh(new T.BoxGeometry(w * 0.06, 0.04, 0.012), LAB.cool, k, x - w * 0.32, sy * 0.3 - j * 0.12, -sz / 2 - 0.007); // status lights
+    }
+  },
   light(k, it, [sx, sy, sz], ctx) { // a light fitting; the first few also light the room
     // a brass-rimmed fitting with a warm glowing pane (deco interiors, operator 2026-11-28)
     mesh(new T.BoxGeometry(sx * 1.12, sy * 0.6, sz * 1.12), LAB.brass, k, 0, sy * 0.25, 0);
@@ -996,16 +1049,20 @@ function roundWall(k, it, [sx, sy, sz], items, color) { // round wall; doors, wi
 }
 
 const ROOMS = new Map();
+// the Government Core hall: the one room in the hub (interiors/hub.json), its frame from the model (hubHallFrame)
+const HALL = MODEL.hubHall && INTERIORS.has('hub') ? { id: 'hub', hall: true, zone: 'government', address: { wing: 'hub', section: 1, deck: 1 }, volume: MODEL.hubHall.volume, frame: MODEL.hubHall.frame } : null;
+const HALL_WING = { sidePlus: { visible: true } }; // the hall is in no wing: nothing of a wing to hide or relight
+const frameMatrix = f => new T.Matrix4().makeBasis(new T.Vector3(...f.x), new T.Vector3(...f.up), new T.Vector3(...f.z)).setPosition(new T.Vector3(...f.origin));
 function buildRoom(p) {
   if (ROOMS.has(p.id)) return ROOMS.get(p.id);
-  const a = WING_BY.get(p.address.wing); if (!a) return null;
+  const a = p.hall ? HALL_WING : WING_BY.get(p.address.wing); if (!a) return null;
   const L = p.volume.length, Wd = p.volume.width, H = p.volume.height, doc = INTERIORS.get(p.id), items = doc ? doc.items : [];
   const g = new T.Group(); g.matrixAutoUpdate = false; g.visible = false; station.add(g);
   try { return fillRoom(p, a, g, L, Wd, H, doc, items); }
   catch (e) { station.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); throw e; } // no half-built room stays behind
 }
 function fillRoom(p, a, g, L, Wd, H, doc, items) {
-  g.matrix.copy(parcelFrame(a, p));
+  g.matrix.copy(p.hall ? frameMatrix(p.frame) : parcelFrame(a, p));
   const ctx = { lights: [], seed: 0 }, room = { p, a, g, doc, lights: ctx.lights, env: null };
   // the planner's shell: floor, ceiling, walls between parcels; an empty shell is closed on all sides with one door
   const floor = mesh(new T.BoxGeometry(L, 0.1, Wd), new T.MeshStandardMaterial({ map: LAB.floorTex, roughness: 0.12, metalness: 0.4 }), g, 0, -0.05, 0);
@@ -1024,8 +1081,8 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
     }
     mesh(new T.BoxGeometry(0.32, 0.32, Wd - 0.4), LAB.white, g, x, H - 0.28, 0);
   }
-  // a hall (no round room inside) is closed on its fourth side too
-  if (doc && !items.some(it => it.kind === 'round_wall')) mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
+  // a hall (no round room inside) is closed on its fourth side too; so is the Government Core hall, round room or not
+  if (doc && (p.hall || !items.some(it => it.kind === 'round_wall'))) mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
   // a hall's centre light: a white disc in three glowing rings under the ceiling
   if (doc && !items.some(it => it.kind === 'round_wall')) {
     const c = new T.Group(); c.position.set(0, H - 0.45, 0); g.add(c);
@@ -1080,8 +1137,8 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
 }
 
 // parcels you can look inside: every one with an interior, plus build-yourself shells
-const PICKS = PARCELS.filter(p => INTERIORS.has(p.id) || p.offer === 'build_yourself');
-const CHAMBER = PICKS.find(p => p.offer === 'ready_built' && INTERIORS.has(p.id)) || PICKS.find(p => INTERIORS.has(p.id)) || null;
+const PICKS = (HALL ? [HALL] : []).concat(PARCELS.filter(p => p.id !== 'hub' && (INTERIORS.has(p.id) || p.offer === 'build_yourself')));
+const CHAMBER = PICKS.find(p => p.offer === 'ready_built' && INTERIORS.has(p.id)) || PICKS.find(p => !p.hall && INTERIORS.has(p.id)) || null;
 let inside = null; // the room the camera is in, or null
 const look = { yaw: 0, pitch: 0, eye: new T.Vector3() };
 function relight() { WINGS.forEach(a => { const f = inside && inside.a === a ? inside.p.address : null; const t = windowTexture(a, f); a.sideMat.map.dispose(); a.sideMat.map = t; a.sideMat.emissiveMap = t; a.sideMat.needsUpdate = true; }); }
@@ -1142,7 +1199,7 @@ btnGroup('gCam', camItems.map(([k, t]) => ({ t, on: () => cam === k, go: () => {
   .concat(CHAMBER ? [{ t: 'Chamber ' + CHAMBER.id, on: () => cam === 'chamber', go: () => { if (enter(CHAMBER)) { cam = 'chamber'; pick.value = String(PICKS.indexOf(CHAMBER)); } else { cam = 'overview'; pick.value = ''; setPreset('overview'); } } }] : []));
 {
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = PICKS.length ? 'Look inside a parcel…' : 'No parcel has an interior yet'; pick.appendChild(o0);
-  PICKS.forEach((p, i) => { const o = document.createElement('option'); o.value = String(i); const d = INTERIORS.get(p.id); o.textContent = p.id + ' · ' + (p.offer ? p.offer.replace('_', '-') : p.zone) + ' · ' + (d ? d.items.length + ' items' : 'empty shell'); pick.appendChild(o); });
+  PICKS.forEach((p, i) => { const o = document.createElement('option'); o.value = String(i); const d = INTERIORS.get(p.id); o.textContent = (p.hall ? 'Government Core · hub' : p.id + ' · ' + (p.offer ? p.offer.replace('_', '-') : p.zone)) + ' · ' + (d ? d.items.length + ' items' : 'empty shell'); pick.appendChild(o); });
   pick.onchange = () => { const p = PICKS[Number(pick.value)]; if (pick.value === '' || !p) { cam = 'overview'; setPreset('overview'); } else if (enter(p)) cam = p === CHAMBER ? 'chamber' : 'parcel'; else { cam = 'overview'; pick.value = ''; setPreset('overview'); } groups.forEach(s => s()); };
 }
 btnGroup('gView', [{ t: 'Labels', on: () => S.labels, go: () => { S.labels = !S.labels; labelBox.hidden = !S.labels || !!inside; } }]);
@@ -1203,7 +1260,8 @@ function frame(now) {
   const turn = ((omega() * simT) / (2 * Math.PI)) % 1, sky = inShadow ? '<b>in Earth’s shadow</b>' : 'in sunlight';
   if (inside) {
     const p = inside.p, d = inside.doc;
-    hud.innerHTML = '<b>Parcel ' + esc(p.id) + '</b> · wing ' + esc(p.address.wing) + ', section ' + esc(p.address.section) + ', deck ' + esc(p.address.deck) + ' · ' + esc(p.offer ? p.offer.replace('_', '-') : p.zone) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + (d ? esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json' : 'empty shell: nothing built yet') + ' · ' + sky + ' · drag to look around';
+    if (p.hall) hud.innerHTML = '<b>Government Core</b> · the Polis chamber in the hub · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + esc(d.items.length) + ' items from interiors/hub.json · ' + sky + ' · drag to look around';
+    else hud.innerHTML = '<b>Parcel ' + esc(p.id) + '</b> · wing ' + esc(p.address.wing) + ', section ' + esc(p.address.section) + ', deck ' + esc(p.address.deck) + ' · ' + esc(p.offer ? p.offer.replace('_', '-') : p.zone) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + (d ? esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json' : 'empty shell: nothing built yet') + ' · ' + sky + ' · drag to look around';
   } else {
     hud.innerHTML = '<b>Grid ' + esc(GRID.id) + '</b> · ' + WINGS.length + ' wings · ' + PARCELS.length + ' parcels · <b>' + nInt + '</b> interiors · ' + nBuilt + ' starter-built · ' + sky + ' · turn ' + (turn * 100).toFixed(0) + '% of ' + esc(S.period) + ' min · ' + (S.speed === 1 ? 'real time' : S.speed + '× speed') + (W0 ? ' · wings ' + esc(gTxt(W0.R)) : '');
   }
