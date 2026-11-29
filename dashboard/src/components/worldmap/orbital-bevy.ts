@@ -13,6 +13,7 @@ import type { MountOpts, OrbitalHandle, OrbitalObjectEntry } from './orbital-sta
 import type { ParcelFeedEntry } from './OrbitalGenesisMap';
 import type { GridZoneView } from './zone-view';
 import { drawCrewLabel, drawLabel, drawNeonSign } from './neon-sign';
+import { gridTarget, type CrewGrid } from './crew-grids';
 import type { DistrictHandle, DistrictNous } from './district-scene';
 import type { DistrictLot } from './district-layout';
 
@@ -45,6 +46,8 @@ export interface VizModule {
     crew_camera(name: string): void;
     /** Show the name labels (true) or none (false). Missing in bundles before it existed. */
     crew_labels?(on: boolean): void;
+    /** Ease the crew view's camera to a Grid: genesis (the overview), moon or mars; others: no change. Missing in bundles before it existed. */
+    crew_grid?(name: string): void;
     crew_close(): void;
     /** `{ open, wings, parcels, spokes, blocks }` as JSON — for checks. */
     crew_stats(): string;
@@ -265,6 +268,8 @@ export interface CrewHandle {
     camera(name: CameraPreset): void;
     /** Name labels on or off. */
     labels(on: boolean): void;
+    /** Ease the camera to a forming Grid (Moon, Mars; Genesis is the overview preset). */
+    grid(name: CrewGrid): void;
     dispose(): void;
 }
 
@@ -285,8 +290,9 @@ export const isSuperseded = (e: unknown): boolean => e instanceof Error && e.mes
  * the crew view, the model is refused, no frame in time); with `isSuperseded(e)` when a newer mount
  * took over. `onPick` hears the crew id of a clicked parcel (null: empty space). `onFatal` is called
  * if the app stops, or a call into it throws, after it has mounted (the canvas has then left).
+ * `onGrid` hears a forming Grid (moon, mars) that was clicked: Bevy's camera is already going there.
  */
-export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal?: (why: string) => void): Promise<CrewHandle> {
+export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal?: (why: string) => void, onGrid?: (name: CrewGrid) => void): Promise<CrewHandle> {
     if (!webgl2Available()) throw new Error('webgl2 unavailable');
     const gen = ++generation;
     supersede?.();
@@ -325,6 +331,7 @@ export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick
         onReady: () => resolveReady(),
         onFatal: fatal,
         onCrewPick: (id: unknown) => { if (isLive()) onPick(typeof id === 'string' ? id : null); },
+        onCrewGrid: (name: unknown) => { const g = gridTarget(name); if (isLive() && g !== null) onGrid?.(g); },
         onCrewReady: (ok: unknown) => { if (ok === true) resolveCrew(); else rejectCrew(new Error('bevy: the crew model was refused')); },
     };
     try {
@@ -356,6 +363,7 @@ export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick
     return {
         camera: (name: CameraPreset) => guard(() => { mod.crew_camera(name); }),
         labels: (on: boolean) => guard(() => { mod.crew_labels?.(on); }),
+        grid: (name: CrewGrid) => guard(() => { mod.crew_grid?.(name); }),
         show: (on: boolean) => guard(() => {
             box.hidden = !on;
             // set_paused(true) also drops the callbacks; start() puts them back and resumes

@@ -41,6 +41,8 @@ pub trait Host: 'static {
     fn crew_pick(&self, _id: Option<&str>) {}
     /// The crew view built the model and drew it (true), or refused the model (false).
     fn crew_ready(&self, _ok: bool) {}
+    /// A forming Grid of the crew view ("moon", "mars") was clicked: the camera is going there.
+    fn crew_grid(&self, _name: &str) {}
 }
 
 /// What the page tells the scene.
@@ -70,6 +72,8 @@ pub enum Cmd {
     CrewSelect(Option<String>),
     /// Ease the crew view's camera to a preset: overview, spine, earth, wing.
     CrewCamera(String),
+    /// Ease the crew view's camera to a Grid: "genesis" (the overview), "moon" or "mars"; others: no change.
+    CrewGrid(String),
     /// Show the crew view's name labels, or none.
     CrewLabels(bool),
     /// Close the crew view (back to the ring station).
@@ -99,9 +103,9 @@ pub(crate) struct HostRes(pub(crate) Box<dyn Host>);
 
 /// Euler rotation (three.js order XYZ) advanced every frame by `rate` (per 60 Hz frame).
 #[derive(Component)]
-struct Spin {
-    euler: Vec3,
-    rate: Vec3,
+pub(crate) struct Spin {
+    pub(crate) euler: Vec3,
+    pub(crate) rate: Vec3,
 }
 
 #[derive(Clone)]
@@ -450,7 +454,7 @@ impl Kit<'_, '_, '_> {
     }
     /// A neon sign quad (drawn by the page's canvas), kept facing the camera.
     #[allow(clippy::too_many_arguments)]
-    fn sign(&mut self, host: &dyn Host, parent: Entity, text: &str, hexc: u32, at: Vec3, scale: Vec2, extra: impl Bundle) -> (Entity, Entity) {
+    pub(crate) fn sign(&mut self, host: &dyn Host, parent: Entity, text: &str, hexc: u32, at: Vec3, scale: Vec2, extra: impl Bundle) -> (Entity, Entity) {
         let anchor = self.group(Some(parent), Transform::from_translation(at));
         let (w, h, data) = host.sign(text, hexc);
         let img = Image::new(Extent3d { width: w.max(1), height: h.max(1), depth_or_array_layers: 1 }, TextureDimension::D2, if data.is_empty() { vec![0; 4] } else { data }, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::default());
@@ -574,36 +578,8 @@ fn setup(mut cmd: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mats: ResMut<A
     for (name, grid_pos, body_off, body_r, body_c, body_e, atmo, sign) in preview {
         let grp = k.cmd.spawn((Transform::from_translation(grid_pos), Visibility::default(), Spin { euler: Vec3::ZERO, rate: Vec3::new(0.0004, 0.0012, 0.0) })).id();
         let body = k.cmd.spawn((Transform::from_translation(grid_pos + body_off), Visibility::default(), Spin { euler: Vec3::ZERO, rate: Vec3::new(0.0, 0.0016, 0.0) })).id();
-        k.mesh(Some(body), Sphere::new(body_r).mesh().uv(64, 64), std_mat(body_c, body_e, 0.5, 0.0, 1.0, 1.0), Transform::default());
-        if let Some((ac, ao)) = atmo {
-            k.mesh(Some(body), Sphere::new(body_r * 1.04).mesh().uv(40, 40), basic(ac, ao, Blend::Add, Some(Face::Front)), Transform::default());
-        }
-        // forming land-shell: a deformed sphere, drawn as wireframe + points
-        let mut land = Sphere::new(body_r * 1.08).mesh().uv(26, 18);
-        if let Some(bevy::mesh::VertexAttributeValues::Float32x3(ps)) = land.attribute_mut(Mesh::ATTRIBUTE_POSITION) {
-            for p in ps.iter_mut() {
-                let lv = Vec3::from(*p);
-                let nn = (lv.x * 0.21).sin() + (lv.y * 0.17).cos() * 1.3 + (lv.z * 0.23).sin() * 1.1;
-                *p = (lv * (1.0 + nn * 0.05)).to_array();
-            }
-        }
-        let land_pts: Vec<[f32; 3]> = land.attribute(Mesh::ATTRIBUTE_POSITION).and_then(|a| a.as_float3()).map(|p| p.to_vec()).unwrap_or_default();
-        k.mesh(Some(body), wire(&land), basic(sign, 0.42, Blend::Normal, None), Transform::default());
-        k.mesh(Some(body), points(land_pts), basic(sign, 0.7, Blend::Normal, None), Transform::default());
-        // empty 6-zone grid skeleton hovering above the forming body
-        k.mesh(Some(grp), Sphere::new(3.4).mesh().uv(22, 16), std_mat(0x2b333b, sign, 0.16, 0.4, 0.4, 0.55), Transform::default());
-        if let Ok(ico) = Sphere::new(3.6).mesh().ico(2) {
-            k.mesh(Some(grp), wire(&ico), basic(sign, 0.28, Blend::Normal, None), Transform::default());
-        }
-        for rr in [9.0, 16.0] {
-            k.mesh(Some(grp), torus(rr, 0.26, 8, 100, 2.0 * PI), basic(sign, 0.34, Blend::Normal, Some(Face::Back)), flat);
-        }
-        let tilt = k.group(Some(grp), Transform::from_rotation(Quat::from_rotation_x(INCL as f32)));
-        k.mesh(Some(tilt), torus(23.0, 0.26, 8, 100, 2.0 * PI), basic(0x5a84c4, 0.32, Blend::Normal, Some(Face::Back)), flat);
-        for i in 0..12 {
-            let a = i as f32 / 12.0 * PI * 2.0;
-            k.mesh(Some(grp), Sphere::new(0.55).mesh().uv(8, 8), basic(sign, 0.45, Blend::Normal, Some(Face::Back)), Transform::from_xyz(a.cos() * 16.0, 0.0, a.sin() * 16.0));
-        }
+        forming_body(&mut k, body, body_r, body_c, body_e, atmo, sign);
+        forming_skeleton(&mut k, grp, sign);
         let json = serde_json::json!({ "id": format!("{}:grid:empty", name.to_lowercase()), "name": format!("{name} Grid"), "body": name, "zone": "frontier_grid", "ring": -1, "sector": 0, "level": 0, "status": "empty", "price_bios": 0, "owner_civic_did_hash": null, "structure": null, "occupant_count": 0, "future": true });
         let hit = k.group(Some(grp), Transform::from_xyz(0.0, body_off.y / 2.0, 0.0));
         k.cmd.entity(hit).insert(Pickable { id: format!("{}:grid:empty", name.to_lowercase()), json: json.to_string(), shape: Shape::Sphere(55.0), future_body: Some(name.into()) });
@@ -638,6 +614,47 @@ fn setup(mut cmd: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mats: ResMut<A
     zone_sign_at(&mut k, host, &mut w, "government_quarter", 0x9aa6c0, station, Vec3::new(0.0, 24.0, 0.0));
     cmd.insert_resource(w);
     cmd.insert_resource(CamState { rx: 0.42, ry: 0.92, dist: 235.0, dist_goal: 235.0, focus: Vec3::new(0.0, 2.0, 0.0), focus_goal: Vec3::new(0.0, 2.0, 0.0), focused: None, drag: false, last: Vec2::ZERO, down: Vec2::ZERO, grids });
+}
+
+/// A forming Grid's body (Moon, Mars): the sphere, a thin atmosphere if it has one, and the forming
+/// land-shell (a deformed sphere as wireframe and points), under `body`. Shared by the ring station's
+/// view and the crew view (which scales it).
+pub(crate) fn forming_body(k: &mut Kit, body: Entity, body_r: f32, body_c: u32, body_e: u32, atmo: Option<(u32, f32)>, sign: u32) {
+    k.mesh(Some(body), Sphere::new(body_r).mesh().uv(64, 64), std_mat(body_c, body_e, 0.5, 0.0, 1.0, 1.0), Transform::default());
+    if let Some((ac, ao)) = atmo {
+        k.mesh(Some(body), Sphere::new(body_r * 1.04).mesh().uv(40, 40), basic(ac, ao, Blend::Add, Some(Face::Front)), Transform::default());
+    }
+    // forming land-shell: a deformed sphere, drawn as wireframe + points
+    let mut land = Sphere::new(body_r * 1.08).mesh().uv(26, 18);
+    if let Some(bevy::mesh::VertexAttributeValues::Float32x3(ps)) = land.attribute_mut(Mesh::ATTRIBUTE_POSITION) {
+        for p in ps.iter_mut() {
+            let lv = Vec3::from(*p);
+            let nn = (lv.x * 0.21).sin() + (lv.y * 0.17).cos() * 1.3 + (lv.z * 0.23).sin() * 1.1;
+            *p = (lv * (1.0 + nn * 0.05)).to_array();
+        }
+    }
+    let land_pts: Vec<[f32; 3]> = land.attribute(Mesh::ATTRIBUTE_POSITION).and_then(|a| a.as_float3()).map(|p| p.to_vec()).unwrap_or_default();
+    k.mesh(Some(body), wire(&land), basic(sign, 0.42, Blend::Normal, None), Transform::default());
+    k.mesh(Some(body), points(land_pts), basic(sign, 0.7, Blend::Normal, None), Transform::default());
+}
+
+/// A forming Grid's empty skeleton (core, two rings, a tilted ring, 12 beads) under `grp`: nothing built.
+pub(crate) fn forming_skeleton(k: &mut Kit, grp: Entity, sign: u32) {
+    let flat = Transform::from_rotation(Quat::from_rotation_x(PI / 2.0));
+    // empty 6-zone grid skeleton hovering above the forming body
+    k.mesh(Some(grp), Sphere::new(3.4).mesh().uv(22, 16), std_mat(0x2b333b, sign, 0.16, 0.4, 0.4, 0.55), Transform::default());
+    if let Ok(ico) = Sphere::new(3.6).mesh().ico(2) {
+        k.mesh(Some(grp), wire(&ico), basic(sign, 0.28, Blend::Normal, None), Transform::default());
+    }
+    for rr in [9.0, 16.0] {
+        k.mesh(Some(grp), torus(rr, 0.26, 8, 100, 2.0 * PI), basic(sign, 0.34, Blend::Normal, Some(Face::Back)), flat);
+    }
+    let tilt = k.group(Some(grp), Transform::from_rotation(Quat::from_rotation_x(INCL as f32)));
+    k.mesh(Some(tilt), torus(23.0, 0.26, 8, 100, 2.0 * PI), basic(0x5a84c4, 0.32, Blend::Normal, Some(Face::Back)), flat);
+    for i in 0..12 {
+        let a = i as f32 / 12.0 * PI * 2.0;
+        k.mesh(Some(grp), Sphere::new(0.55).mesh().uv(8, 8), basic(sign, 0.45, Blend::Normal, Some(Face::Back)), Transform::from_xyz(a.cos() * 16.0, 0.0, a.sin() * 16.0));
+    }
 }
 
 /// One sign per zone; re-lettered when the Polis relabels it, hidden when removed.
@@ -911,7 +928,7 @@ fn drain_commands(
                 }
             }
             c @ (Cmd::DistrictOpen(_) | Cmd::DistrictClose | Cmd::DistrictLots(_) | Cmd::DistrictNous(_) | Cmd::DistrictAct(_, _) | Cmd::DistrictPulse(_)) => inbox.0.push(c),
-            c @ (Cmd::CrewModel(_) | Cmd::CrewSelect(_) | Cmd::CrewCamera(_) | Cmd::CrewLabels(_) | Cmd::CrewClose) => crew.0.push(c),
+            c @ (Cmd::CrewModel(_) | Cmd::CrewSelect(_) | Cmd::CrewCamera(_) | Cmd::CrewGrid(_) | Cmd::CrewLabels(_) | Cmd::CrewClose) => crew.0.push(c),
             Cmd::Paused(p) => {
                 *winit = if p { WinitSettings { focused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)), unfocused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)) } } else { WinitSettings::continuous() };
             }

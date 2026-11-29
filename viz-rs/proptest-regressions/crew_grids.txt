@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 818b6fb21ed43cec54ed896a166979af478ce1f8cb8dae8c0c38ff33d25b49e1 # shrinks to cur = Moon, n = ""
+cc 141e5a2cd777a06cc612d90354e11e55fc8113da5d198d4d52f0d99ac160cc5a # shrinks to parcel = None, gt = Some(0.0), hits = [(Moon, Some(0.0))]

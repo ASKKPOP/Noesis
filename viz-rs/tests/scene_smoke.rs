@@ -14,6 +14,7 @@ struct Seen {
     signs: Vec<String>,
     ready: bool,
     crew_ready: Vec<bool>,
+    crew_grids: Vec<String>,
 }
 
 struct TestHost(Rc<RefCell<Seen>>);
@@ -34,6 +35,9 @@ impl Host for TestHost {
     }
     fn crew_ready(&self, ok: bool) {
         self.0.borrow_mut().crew_ready.push(ok);
+    }
+    fn crew_grid(&self, name: &str) {
+        self.0.borrow_mut().crew_grids.push(name.into());
     }
 }
 
@@ -278,4 +282,116 @@ fn crew_grid_opens_draws_picks_and_closes() {
     assert_eq!(active_cameras(&mut app), 1);
     assert!(!noesis_viz::crew::camera_active(app.world_mut()), "the station's camera draws again");
     assert_eq!(lit_suns(&mut app), 1, "and the station's sun is back");
+}
+
+/// The Moon and Mars Grids on the crew view (forming, awaiting charter): drawn far above the station,
+/// outside the overview's frame, reached by the page's Grid buttons; a click on one is never a parcel.
+#[test]
+fn crew_view_shows_the_forming_grids() {
+    use noesis_viz::crew::{self, ORIGIN};
+    use noesis_viz::crew_grids::{Click, GridTarget};
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let mut app = headless(seen.clone());
+    for _ in 0..3 {
+        app.update();
+    }
+    scene::push(Cmd::CrewModel(crew_genesis()));
+    for _ in 0..3 {
+        app.update();
+    }
+    let forming = crew::forming(app.world_mut());
+    assert_eq!(forming.iter().map(|f| f.grid).collect::<Vec<_>>(), vec![GridTarget::Moon, GridTarget::Mars]);
+    {
+        let signs = &seen.borrow().signs;
+        for s in ["MOON GRID", "MARS GRID"] {
+            assert!(signs.iter().any(|t| t == s), "sign {s}");
+        }
+        assert_eq!(signs.iter().filter(|t| *t == "FORMING · AWAITING CHARTER").count(), 2);
+        assert!(!signs.iter().any(|t| t.contains("BUILT")), "nothing says built");
+    }
+    assert_eq!(crew::forming_signs_shown(app.world_mut()), 4);
+    scene::push(Cmd::CrewLabels(false));
+    app.update();
+    app.update();
+    assert_eq!(crew::forming_signs_shown(app.world_mut()), 0, "Labels off: their signs too");
+    scene::push(Cmd::CrewLabels(true));
+    app.update();
+    app.update();
+    assert_eq!(crew::forming_signs_shown(app.world_mut()), 4);
+
+    // The Genesis overview is unchanged: at every azimuth the slow drift reaches, on a wide and a phone
+    // screen, no forming Grid, sign or corridor dash is inside its frame.
+    let model: noesis_viz::crew_layout::CrewModel = serde_json::from_str(&crew_genesis()).unwrap();
+    let l = noesis_viz::crew_layout::layout_crew(&model);
+    let ext = l.ext as f32;
+    let (az0, el, dist, at, _) = crew::preset(&l, "overview");
+    let target = ORIGIN + Vec3::new((at[0] - l.xm) as f32, at[1] as f32, at[2] as f32);
+    let mut pts: Vec<(Vec3, f32)> = forming.iter().map(|f| (f.centre, f.radius)).collect();
+    for f in &forming {
+        pts.push((f.centre + Vec3::Y * f.radius, 0.0)); // the signs, above each skeleton
+    }
+    pts.extend(crew::forming_corridor(ext).into_iter().map(|p| (p, 0.0)));
+    let tan_v = (42.0f32.to_radians() / 2.0).tan();
+    for aspect in [16.0f32 / 9.0, 0.46] {
+        let dk = dist * (1.3 / aspect).max(1.0);
+        for i in 0..72 {
+            let az = az0 + i as f32 / 72.0 * std::f32::consts::TAU;
+            let eye = target + Vec3::new(dk * el.cos() * az.sin(), dk * el.sin(), dk * el.cos() * az.cos());
+            let rot = Transform::from_translation(eye).looking_at(target, Vec3::Y).rotation.inverse();
+            for &(p, r) in &pts {
+                let q = rot * (p - eye); // camera space: looking down −z
+                let depth = -q.z;
+                let pad = r / q.length().max(1e-3) * 1.5;
+                let inside = depth > 0.0 && (q.y / depth).abs() < tan_v + pad && (q.x / depth).abs() < tan_v * aspect + pad;
+                assert!(!inside, "aspect {aspect}, az {az}: {p:?} (r {r}) is in the overview's frame");
+            }
+        }
+    }
+    // Never in front of Genesis in a Genesis view: the camera stays within 10 extents (the wheel's limit) of a
+    // target at most an extent and a half from the station's centre; every forming Grid lies beyond that.
+    for f in &forming {
+        assert!(f.centre.distance(ORIGIN) - f.radius > 11.5 * ext, "{:?} too near", f.grid);
+    }
+    // seen from Genesis, the Moon does not hide Mars (both can be seen and clicked)
+    let (m, r) = (&forming[0], &forming[1]);
+    let sep = (m.centre - ORIGIN).angle_between(r.centre - ORIGIN);
+    let ang = |f: &crew::Forming| (f.radius / f.centre.distance(ORIGIN)).asin();
+    assert!(sep > ang(m) + ang(r), "Moon and Mars overlap as seen from Genesis");
+
+    // The page's Grid buttons: only genesis, moon or mars move the camera; anything else leaves it.
+    for (name, want) in [("moon", "moon"), ("venus", "moon"), ("Moon", "moon"), ("mars", "mars"), ("", "mars"), ("genesis", "overview")] {
+        scene::push(Cmd::CrewGrid(name.into()));
+        app.update();
+        assert_eq!(crew::camera_preset(app.world_mut()), want, "after {name:?}");
+    }
+    scene::push(Cmd::CrewGrid("mars".into()));
+    app.update();
+    assert_eq!(crew::aim(app.world_mut()), GridTarget::Mars);
+    // a name that is not a Grid does not touch the camera at all (not even to re-aim it after a drag)
+    crew::drop_goal(app.world_mut());
+    for name in ["venus", "MARS", "overview"] {
+        scene::push(Cmd::CrewGrid(name.into()));
+        app.update();
+        assert!(crew::camera_goal(app.world_mut()).is_none(), "{name:?} moved the camera");
+    }
+    scene::push(Cmd::CrewGrid("moon".into()));
+    app.update();
+    assert!(crew::camera_goal(app.world_mut()).is_some());
+    // a Genesis preset brings the camera back to Genesis
+    scene::push(Cmd::CrewCamera("spine".into()));
+    app.update();
+    assert_eq!(crew::aim(app.world_mut()), GridTarget::Genesis);
+
+    // Clicks: straight at a forming Grid from Genesis's side is that Grid; a parcel's side click stays the parcel.
+    for f in &forming {
+        let from = ORIGIN + (f.centre - ORIGIN).normalize() * 2.0 * ext;
+        assert_eq!(crew::click_world_ray(app.world_mut(), from, (f.centre - from).normalize()), Click::Grid(f.grid));
+        // the same Grid, but through Genesis: meant for Genesis
+        let behind = ORIGIN - (f.centre - ORIGIN).normalize() * 4.0 * ext;
+        assert_ne!(crew::click_world_ray(app.world_mut(), behind, (f.centre - behind).normalize()), Click::Grid(f.grid));
+    }
+    for id in ["A-01-d1", "B-04-d1"] {
+        assert_eq!(crew::pick_through(app.world_mut(), id).as_deref(), Some(id));
+    }
+    assert!(seen.borrow().crew_grids.is_empty(), "no click was made, so the page heard of none");
 }

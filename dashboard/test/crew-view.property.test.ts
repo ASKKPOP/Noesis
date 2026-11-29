@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
 import { GridStationStore, type MountCrew } from '@/lib/stores/grid-station-store';
 import type { CrewHandle } from '@/components/worldmap/orbital-bevy';
+import { CREW_GRIDS, type CrewGrid } from '@/components/worldmap/crew-grids';
 
 const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
 const RUNS = process.env.PBT_RUNS ? Number(process.env.PBT_RUNS) : 1000;
@@ -75,7 +76,7 @@ describe('crew view step function', () => {
 type Act =
     | { a: 'Attach' } | { a: 'Detach' } | { a: 'MountOk'; k: number } | { a: 'MountFail'; k: number } | { a: 'Superseded'; k: number } | { a: 'Fatal' }
     | { a: 'ViewerReady'; parcels: string[] } | { a: 'ViewerState'; inside: string | null } | { a: 'Pick'; id: string | null }
-    | { a: 'Camera'; name: 'overview' | 'spine' | 'earth' | 'wing' };
+    | { a: 'Camera'; name: 'overview' | 'spine' | 'earth' | 'wing' } | { a: 'Grid'; name: unknown } | { a: 'BevyGrid'; name: 'moon' | 'mars' };
 const act: fc.Arbitrary<Act> = fc.oneof(
     fc.constant({ a: 'Attach' as const }),
     fc.constant({ a: 'Detach' as const }),
@@ -88,12 +89,16 @@ const act: fc.Arbitrary<Act> = fc.oneof(
     fc.record({ a: fc.constant('ViewerState' as const), inside: fc.oneof(fc.constantFrom(...P), fc.constant(null)) }),
     fc.record({ a: fc.constant('Pick' as const), id }),
     fc.record({ a: fc.constant('Camera' as const), name: fc.constantFrom('overview' as const, 'spine' as const, 'earth' as const, 'wing' as const) }),
+    // the Grid buttons (P-CREWGRIDS-01), with names that are not Grids too
+    fc.record({ a: fc.constant('Grid' as const), name: fc.oneof(fc.constantFrom('genesis', 'moon', 'mars', 'venus', 'Moon', ''), fc.anything()) }),
+    // a click on a forming Grid in Bevy: Bevy's camera goes there, and the page hears empty space, then the Grid
+    fc.record({ a: fc.constant('BevyGrid' as const), name: fc.constantFrom('moon' as const, 'mars' as const) }),
 );
 
 const GENESIS = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../viz-rs/fixtures/genesis.json'), 'utf8'));
 const flush = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 
-type FakeHandle = CrewHandle & { disposed: boolean; dead: boolean; shows: boolean[]; cams: string[]; onPick: (id: string | null) => void; onFatal: (why: string) => void };
+type FakeHandle = CrewHandle & { disposed: boolean; dead: boolean; shows: boolean[]; cams: string[]; aim: string; onPick: (id: string | null) => void; onFatal: (why: string) => void; onGrid: (g: CrewGrid) => void };
 
 afterEach(() => { document.body.innerHTML = ''; });
 
@@ -110,14 +115,16 @@ describe('grid station store (stateful)', () => {
 
                 const pending: { host: HTMLElement; resolve: (h: FakeHandle) => void; reject: (e: Error) => void; make: () => FakeHandle }[] = [];
                 const handles: FakeHandle[] = [];
-                const mount: MountCrew = (mountHost, json, onPick, onFatal) => {
+                const mount: MountCrew = (mountHost, json, onPick, onFatal, onGrid) => {
                     expect(JSON.parse(json).wings).toHaveLength(6);
                     return new Promise<CrewHandle>((resolve, reject) => {
                         const make = (): FakeHandle => {
                             const h: FakeHandle = {
-                                disposed: false, dead: false, shows: [], cams: [], onPick, onFatal,
+                                disposed: false, dead: false, shows: [], cams: [], aim: 'genesis/overview', onPick, onFatal, onGrid,
                                 show: (on) => { h.shows.push(on); },
-                                camera: (n) => { h.cams.push(n); },
+                                camera: (n) => { h.cams.push(n); h.aim = `genesis/${n}`; },
+                                labels: () => {},
+                                grid: (g) => { h.aim = g; },
                                 dispose: () => { h.disposed = true; },
                             };
                             handles.push(h);
@@ -153,6 +160,9 @@ describe('grid station store (stateful)', () => {
                         case 'ViewerState': send({ source: 'noesis-grid-viewer', type: 'state', grid: 'genesis', commit, inside: x.inside }); break;
                         case 'Pick': { const h = handles.find((q) => !q.disposed && !q.dead); if (h) h.onPick(x.id); break; }
                         case 'Camera': store.cameraPreset(x.name); break;
+                        case 'Grid': store.goToGrid(x.name); break;
+                        // Bevy takes a click only while it shows (a paused, hidden canvas hears none)
+                        case 'BevyGrid': { const h = handles.find((q) => !q.disposed && !q.dead); if (h && bevyShown(before.outside)) { h.onPick(null); h.aim = x.name; h.onGrid(x.name); } break; }
                     }
                     await flush();
                     const s = store.getSnapshot();
@@ -162,7 +172,10 @@ describe('grid station store (stateful)', () => {
                     expect(s.outside.renderer === 'bevy').toBe(live.length === 1);
                     if (live.length === 1) {
                         // the live Bevy view shows the preset last chosen (told on mount if chosen before)
-                        expect(live[0].cams.at(-1) ?? 'overview').toBe(s.camera);
+                        // (at Moon or Mars no Genesis preset is in view: the aim below says where the camera is)
+                        if (s.grid === 'genesis') expect(live[0].cams.at(-1) ?? 'overview').toBe(s.camera);
+                        // P-CREWGRIDS-01: the live Bevy view aims where the page says — Genesis at its preset, or a forming Grid
+                        expect(live[0].aim).toBe(s.grid === 'genesis' ? `genesis/${s.camera}` : s.grid);
                         expect(host).not.toBeNull();
                         expect(live[0].shows.at(-1)).toBe(bevyShown(s.outside));
                     }
@@ -174,6 +187,9 @@ describe('grid station store (stateful)', () => {
                     const pauses = posts.filter((m) => (m as { type?: string }).type === 'pause') as { paused: boolean }[];
                     expect(pauses.at(-1)?.paused ?? false).toBe(bevyShown(s.outside));
                     expect(s.outside.inside).toBe(s.map.inside);
+                    expect(CREW_GRIDS).toContain(s.grid);
+                    // a Grid button with a name that is not a Grid changes nothing
+                    if (x.a === 'Grid' && x.name !== 'genesis' && x.name !== 'moon' && x.name !== 'mars') expect(s).toBe(before);
                     // P-CREWVIEW-02: the store posts only an enter, for a room the viewer listed, after a pick on a showing Bevy
                     for (const m of posts.slice(postsBefore).filter((q) => (q as { type?: string }).type !== 'pause')) {
                         expect(x.a).toBe('Pick');
