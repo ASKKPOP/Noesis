@@ -37,6 +37,13 @@ export interface VizModule {
     district_pulse(lotId?: string): void;
     /** `{ open, lots, nous }` as JSON — for checks. */
     district_stats(): string;
+    /** The crew-built Grid (D-V3-46): the JSON of crew-layout.ts `parseCrewModel`. Opens the crew view. */
+    set_crew_model(json: string): void;
+    /** Highlight a parcel by its crew id, or none. */
+    crew_select(id?: string): void;
+    crew_close(): void;
+    /** `{ open, wings, parcels, spokes, blocks }` as JSON — for checks. */
+    crew_stats(): string;
 }
 
 export type OrbitalRenderer = 'bevy' | 'three';
@@ -75,7 +82,7 @@ function loadModule(): Promise<VizModule> {
         const mod = await importGlue();
         await mod.default();
         // For inspection (like window.__forestScene): what the Bevy scene holds.
-        (window as unknown as { __noesisViz?: { stats(): unknown; district(): unknown } }).__noesisViz = { stats: () => JSON.parse(mod.stats()), district: () => JSON.parse(mod.district_stats()) };
+        (window as unknown as { __noesisViz?: { stats(): unknown; district(): unknown; crew(): unknown } }).__noesisViz = { stats: () => JSON.parse(mod.stats()), district: () => JSON.parse(mod.district_stats()), crew: () => JSON.parse(mod.crew_stats()) };
         return mod;
     })();
     modPromise.catch(() => { modPromise = null; });
@@ -122,6 +129,16 @@ function earthPixels(): Promise<{ width: number; height: number; data: Uint8Arra
         img.onerror = () => reject(new Error('earth texture'));
         img.src = EARTH_URL;
     });
+}
+
+/** Bevy's first frames, or a rejection after READY_TIMEOUT_MS (the caller then falls back). */
+async function firstFrame(ready: Promise<void>): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([ready, new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('bevy: no frame in time')), READY_TIMEOUT_MS); })]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 /** Each mount's number. The canvas and the app are shared, so only the newest mount may
@@ -171,14 +188,11 @@ export async function mountOrbitalBevy(canvas: HTMLCanvasElement, opts: MountOpt
         onReady: () => resolveReady(),
         onFatal: fatal,
     });
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-        await Promise.race([ready, new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('bevy: no frame in time')), READY_TIMEOUT_MS); })]);
+        await firstFrame(ready);
     } catch (e) {
         if (isLive()) { mod.set_paused(true); box.remove(); }
         throw e;
-    } finally {
-        clearTimeout(timer);
     }
     if (!isLive()) throw new Error('bevy: superseded');
     canvas.style.display = 'none';
@@ -235,6 +249,102 @@ export function mountBevyDistrict(container: HTMLElement, canvas: HTMLCanvasElem
             // Back to the station, unless the station itself has gone meanwhile.
             if (live === m) m.home.parentElement?.insertBefore(m.box, m.home);
             else m.box.remove();
+        },
+    };
+}
+
+/** The crew-built Grid in Bevy, while mounted. */
+export interface CrewHandle {
+    /** Show the Bevy canvas and draw (true), or hide it and stop drawing (false; a room is open). */
+    show(on: boolean): void;
+    dispose(): void;
+}
+
+const SUPERSEDED = 'bevy: superseded';
+/** A mount that lost to a newer one (another map mounted, or this one remounted): not a failure of Bevy. */
+export const isSuperseded = (e: unknown): boolean => e instanceof Error && e.message === SUPERSEDED;
+
+/**
+ * The outside of the crew-built Grid in Bevy (D-V3-45/46): the shared app's canvas moves into
+ * `host` (filling it) and draws the station from `modelJson` (crew-layout.ts `parseCrewModel`, as
+ * JSON). Resolves only once the crew view itself has been built and drawn (`onCrewReady(true)` from
+ * viz-rs, not just the app's first frame), within READY_TIMEOUT_MS. Rejects — leaving `host` as it
+ * was and the app paused — when Bevy cannot run here (no WebGL2, the bundle does not load or lacks
+ * the crew view, the model is refused, no frame in time); with `isSuperseded(e)` when a newer mount
+ * took over. `onPick` hears the crew id of a clicked parcel (null: empty space). `onFatal` is called
+ * if the app stops, or a call into it throws, after it has mounted (the canvas has then left).
+ */
+export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal?: (why: string) => void): Promise<CrewHandle> {
+    if (!webgl2Available()) throw new Error('webgl2 unavailable');
+    const gen = ++generation;
+    supersede?.();
+    const mod = await loadModule();
+    const isLive = (): boolean => gen === generation;
+    if (!isLive()) throw new Error(SUPERSEDED);
+    const box = bevyShell();
+    box.style.position = 'absolute';
+    host.appendChild(box);
+    let resolveReady!: () => void;
+    let rejectReady!: (e: Error) => void;
+    let resolveCrew!: () => void;
+    let rejectCrew!: (e: Error) => void;
+    let mounted = false;
+    const ready = new Promise<void>((res, rej) => { resolveReady = res; rejectReady = rej; });
+    const crewReady = new Promise<void>((res, rej) => { resolveCrew = res; rejectCrew = rej; });
+    // it may be rejected (superseded, a panic) before it is awaited; the await below still sees it
+    crewReady.catch(() => undefined);
+    ready.catch(() => undefined);
+    supersede = () => { const e = new Error(SUPERSEDED); rejectReady(e); rejectCrew(e); };
+    const leave = (): void => { box.remove(); box.style.position = 'fixed'; box.hidden = false; };
+    const stop = (): void => { try { mod.set_paused(true); } catch { /* the app is gone already */ } leave(); };
+    const fatal = (why: string): void => {
+        if (!isLive()) return;
+        generation++; // nothing of this mount may act any more
+        leave();
+        if (mounted) onFatal?.(why); else { const e = new Error(`bevy: ${why}`); rejectReady(e); rejectCrew(e); }
+    };
+    const callbacks = {
+        onPick: () => {},
+        onFocusLabel: () => {},
+        onFocusGrid: () => {},
+        renderSign: signPixels,
+        renderLabel: (text: string, size: number, color: string) => pixels(drawLabel(text, size, color)),
+        onReady: () => resolveReady(),
+        onFatal: fatal,
+        onCrewPick: (id: unknown) => { if (isLive()) onPick(typeof id === 'string' ? id : null); },
+        onCrewReady: (ok: unknown) => { if (ok === true) resolveCrew(); else rejectCrew(new Error('bevy: the crew model was refused')); },
+    };
+    try {
+        // the app's first frame (immediate if Bevy ran earlier on the page), then the crew view built and drawn
+        await firstFrame((async () => {
+            mod.start(`#${CANVAS_ID}`, callbacks);
+            await ready;
+            if (!isLive()) throw new Error(SUPERSEDED);
+            mod.set_crew_model(modelJson);
+            await crewReady;
+        })());
+    } catch (e) {
+        if (isLive()) { generation++; stop(); }
+        throw e;
+    }
+    if (!isLive()) throw new Error(SUPERSEDED);
+    mounted = true;
+    /** A call into the app after mounting threw (an old bundle, a dead app): stop it and fall back. */
+    const guard = (f: () => void): void => {
+        if (!isLive()) return;
+        try { f(); } catch (e) { const why = e instanceof Error ? e.message : String(e); generation++; stop(); onFatal?.(why); }
+    };
+    return {
+        show: (on: boolean) => guard(() => {
+            box.hidden = !on;
+            // set_paused(true) also drops the callbacks; start() puts them back and resumes
+            if (on) { mod.start(`#${CANVAS_ID}`, callbacks); mod.crew_select(); } else mod.set_paused(true);
+        }),
+        dispose: () => {
+            if (!isLive()) return;
+            generation++;
+            try { mod.crew_close(); } catch { /* an old or dead app: it is paused and removed below */ }
+            stop();
         },
     };
 }

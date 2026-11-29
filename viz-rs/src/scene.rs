@@ -37,6 +37,10 @@ pub trait Host: 'static {
     fn label(&self, text: &str, size: u32, css_color: &str) -> (u32, u32, Vec<u8>);
     /// The first frames have rendered (the page may now hide its fallback).
     fn ready(&self);
+    /// A parcel of the crew-built Grid was clicked (its crew id, e.g. `A-01-d1`), or empty space.
+    fn crew_pick(&self, _id: Option<&str>) {}
+    /// The crew view built the model and drew it (true), or refused the model (false).
+    fn crew_ready(&self, _ok: bool) {}
 }
 
 /// What the page tells the scene.
@@ -59,6 +63,13 @@ pub enum Cmd {
     /// (did, sign): show a sign above that Nous for a moment.
     DistrictAct(String, String),
     DistrictPulse(Option<String>),
+    /// The crew-built Grid (D-V3-46): the model as crew-layout.ts `parseCrewModel` gives it (JSON).
+    /// Opens the crew view.
+    CrewModel(String),
+    /// Highlight a parcel of the crew view by its crew id, or none.
+    CrewSelect(Option<String>),
+    /// Close the crew view (back to the ring station).
+    CrewClose,
 }
 
 thread_local! {
@@ -212,8 +223,9 @@ pub fn install(app: &mut App, host: Box<dyn Host>) {
         .insert_resource(WinitSettings::continuous())
         .insert_non_send(HostRes(host))
         .add_plugins(crate::district::install)
+        .add_plugins(crate::crew::install)
         .add_systems(Startup, (setup, capture_wake))
-        .add_systems(Update, ((drain_commands, animate, camera_input, pulses).chain(), report_ready, crate::district::systems().after(drain_commands)))
+        .add_systems(Update, ((drain_commands, animate, camera_input, pulses).chain(), report_ready, crate::district::systems().after(drain_commands), crate::crew::systems().after(drain_commands)))
         .add_systems(PostUpdate, billboards.after(bevy::transform::TransformSystems::Propagate));
 }
 
@@ -829,6 +841,7 @@ fn drain_commands(
     picks: Query<(&Pickable, &GlobalTransform)>,
     window: Query<&Window, With<PrimaryWindow>>,
     mut inbox: ResMut<crate::district::DistrictInbox>,
+    mut crew: ResMut<crate::crew::CrewInbox>,
 ) {
     let queued: Vec<Cmd> = QUEUE.with(|q| std::mem::take(&mut *q.borrow_mut()));
     if queued.is_empty() {
@@ -892,6 +905,7 @@ fn drain_commands(
                 }
             }
             c @ (Cmd::DistrictOpen(_) | Cmd::DistrictClose | Cmd::DistrictLots(_) | Cmd::DistrictNous(_) | Cmd::DistrictAct(_, _) | Cmd::DistrictPulse(_)) => inbox.0.push(c),
+            c @ (Cmd::CrewModel(_) | Cmd::CrewSelect(_) | Cmd::CrewClose) => crew.0.push(c),
             Cmd::Paused(p) => {
                 *winit = if p { WinitSettings { focused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)), unfocused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)) } } else { WinitSettings::continuous() };
             }

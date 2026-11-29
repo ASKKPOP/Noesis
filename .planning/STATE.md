@@ -331,8 +331,16 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   view moved to `/worldmap/ring` because it is the only view of the live parcel registry.
 - Operator (same day): the registry follows the crew's parcels → `GENESIS_CREW_PARCELS` in founding-law.ts (fixed table,
   ids/prices/audit unchanged; prod had 0 owned parcels). Feed field `crew_parcel`; map shows sale status. Bevy port of the crew
-  model: ASAP (in progress, separate PR). Remove the ring view once the Bevy port lands.
+  model: outside done (see below; PR `feat/bevy-crew-model`). Remove the ring view once the Bevy port lands.
 - Verification: P-GRIDMAP-01..04 (TLA+ `GridMap`, Lean `GridMap`, fast-check in the dashboard).
+- **Bevy port of the crew model — BUILT 2026-11-28 (branch `feat/bevy-crew-model`, PR open, not merged/deployed).**
+  The outside (spine, hub, spokes, wings with a cell per parcel, exterior blocks) is drawn by `viz-rs/src/crew.rs`
+  (render layer 2, own camera) from `crew_layout.rs` = `dashboard/.../crew-layout.ts` (parity fixture
+  `viz-rs/fixtures/crew-parity.json`, copy of the published Genesis in `viz-rs/fixtures/genesis.json`). The store
+  (`grid-station-store.ts` + `crew-view.ts`) mounts Bevy into the map's box, falls back to the crew iframe on any
+  failure, hides Bevy while a room is open; a parcel clicked in Bevy opens its room in the iframe. Interiors stay in
+  three.js. Verification: P-CREWLAYOUT-01, 02, 04, P-CREWVIEW-01..02 (TLA+ `CrewView`, Lean `CrewLayout`/`CrewView`).
+  Parcel ids in Bevy are the crew's (`A-01-d1`), the registry's `crew_parcel` field.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 

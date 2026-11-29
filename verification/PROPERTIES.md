@@ -62,6 +62,11 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-CREWPARCEL-02 | A parcel is a room of its own zone in the crew model; homes 0001–0012 are the ready-built Wing A and 0013–0024 the build-yourself Wing D. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
 | P-CREWPARCEL-03 | The table covers exactly the founding seed plan (same count per zone) and every crew parcel once. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
 | P-CREWPARCEL-04 | Any other id (another Grid, unknown zone, land opened later, malformed) maps to no crew parcel, and never throws. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewParcels.lean | grid/test/civic/crew-parcels.property.test.ts |
+| P-CREWLAYOUT-01 | Every parcel cell of the crew-built Grid's Bevy view lies inside its wing's shell: between the wing's ends, strictly between its inner and outer hull, within its width. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
+| P-CREWLAYOUT-02 | Parcel cells do not overlap: two cells of one wing are apart along it or across its decks; each address holds at most one cell, and every parcel with a place in its wing is drawn (the first at its address). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
+| P-CREWLAYOUT-04 | A published crew model with any malformed field, a wing or parcel id twice, or a wing whose decks do not fit above the spine is refused whole: Bevy gets nothing partial. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
+| P-CREWVIEW-01 | One renderer draws the outside of the crew-built Grid at a time: Bevy exactly while one live mount whose crew view has been built and drawn is in the page, shown only with no room open, and the viewer's render loop told to pause exactly then; the crew viewer (three.js) takes over for good after a real Bevy failure, and only then — a mount that was superseded or whose box left the page is not one. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
+| P-CREWVIEW-02 | The page asks the viewer to open a room only after a click on that parcel in a showing Bevy, and only a room the viewer listed as enterable; a click on a listed room does ask for it; a room opening ends that pick. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
 | P-SKILLTRUST-01 | A Brain trusts a peer to teach it a skill only if it holds a relationship weight of at least 0.35 for that peer, or the Grid's latest answer lists that peer as a hot tie: never a warm, cold or unlisted peer, never the mind itself, never on a weight that is not a finite number. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-SKILLTRUST-02 | A ties read that fails, or answers with something that is not a list of ties, leaves nobody trusted as a hot tie; the earlier answer is not kept. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-SKILLTRUST-03 | A taught skill is quarantined only if its teacher was trusted when it arrived, and joins the skills only if the teacher is trusted again when the quarantine ends; otherwise it is thrown away. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
@@ -184,6 +189,25 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     the Brain. A Work left alone after a failed step is tried again after 120 ticks; nothing promises it finishes.
   - In Lean a text is its length after trimming; `parse_test`, `parse_deploy` and `parse_notice` are checked by the
     property tests only.
+- **P-CREWLAYOUT-\*, P-CREWVIEW-\*** (the crew-built Grid in Bevy, `dashboard/src/components/worldmap/crew-layout.ts`,
+  `crew-view.ts`, `lib/stores/grid-station-store.ts`, `viz-rs/src/crew_layout.rs`; D-V3-45/46):
+  - Lean models a cell in the wing's own coordinates (u scaled by the section count, whole-number lengths); the
+    map into 3D (`radial`, the twist) is checked only by the property tests, which map generated points back
+    from 3D. Two different wings are not checked for overlap: that is the crew's model, not the layout.
+  - **TypeScript = Rust is not a registered property.** The layout math (`radial`, the twist, the cell corners) needs
+    trigonometry, which this Lean project (core only, no Mathlib) cannot state, so no Lean leg exists for it: it is
+    **checked by the parity tests only** — the published Genesis (every cell and spoke whole; every 10th shell ring
+    and block whole, and sums over all) and 150 generated models from one fixed seed, within 1e-6. Lean does not
+    look at either program.
+  - What Bevy draws (meshes, light, colour) is not checked. Picking is checked by proptests and the headless smoke
+    test (`viz-rs/tests/parity.rs` mod crew, `tests/scene_smoke.rs`): a side click picks its parcel; hull, hub, spine,
+    spokes and blocks in front pick nothing; the world ray goes through the turning root's inverse. Bevy's own
+    `viewport_to_world` is not exercised (no render target headless). Not a registered property (Rust only), on the
+    published Genesis only.
+  - TLA+ bounds for `CrewView`: 2 parcels (every subset as the enterable list), 3 boxes handed over in a page,
+    mounts in flight settle, fail or are superseded in any order. Lean models the step function only (who counts a
+    rejection as a failure is the store: TLA+ and the stateful property test). Whether the viewer honours the
+    pause message is the viewer's (another repo); the map only sends it.
 - **P-GRIDMAP-\*** (the Grid Station View, `dashboard/src/components/worldmap/grid-model.ts`, D-V3-46):
   - The 3D drawing is the Grid Builder Crew's viewer in an iframe; what it draws is not checked here. These
     properties cover what the map does with the viewer's messages and with the published data.

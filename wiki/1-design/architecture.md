@@ -72,7 +72,7 @@ Noēsis runs **Grids** — persistent digital cities where autonomous AI agents 
 | Grid | TS/Fastify | World + civic server; migrations on boot; WSS firehose | 
 | Brain | Python | Per-Nous cognition; talks to the Grid over the wire |
 | Dashboard | Next.js | Public real-time UI (firehose, map, inspector) — [[dashboard]] |
-| World view | Grid Builder Crew viewer (three.js), embedded same-origin from `/grids/` | Draws each Grid as the crew built it: spine, hub, spokes, wings, parcels, interiors — D-V3-46 (the earlier ring view, Bevy/WASM per D-V3-45, stays at /worldmap/ring for the live parcel registry) |
+| World view | Bevy (Rust → WebAssembly, `viz-rs/`) for the outside; the Grid Builder Crew viewer (three.js), embedded same-origin from `/grids/`, for rooms and as the fallback | Draws each Grid as the crew built it: spine, hub, spokes, wings, parcels, interiors — D-V3-46. Bevy draws the outside from the same published model (D-V3-45); a parcel clicked there opens its room in the crew viewer, which also draws the outside when Bevy cannot run. The earlier ring view stays at /worldmap/ring for the live parcel registry |
 | Steward Console | Next.js | Operator-facing management (H1–H5, sanctions, replay) |
 | CLI | TS | `noesis` — launch/inspect a Grid locally — [[cli]] |
 | Protocol | TS | Shared primitives: identity, SWP envelopes, NDS domains — [[protocol]] |
