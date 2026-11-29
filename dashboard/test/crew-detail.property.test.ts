@@ -1,0 +1,97 @@
+/**
+ * Property tests for the structure detail of the crew-built Grid (crew-detail.ts), generated inputs
+ * only. P-CREWDETAIL-01 — verification/PROPERTIES.md. The frame checks below (orthonormal,
+ * right-handed, on the hull) are not a registered property: they need trigonometry Lean cannot state
+ * here; TS = Rust is the parity fixture. Seed: FC_SEED, else random; printed. Cases: PBT_RUNS, else 1000.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { layoutCrew, parseCrewModel } from '@/components/worldmap/crew-layout';
+import { DETAIL_KINDS, frameAxes, MAX_DETAIL_PARTS, parseDetails } from '@/components/worldmap/crew-detail';
+import { crewModelArbWith } from './crew-model-arb';
+
+const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
+const RUNS = process.env.PBT_RUNS ? Number(process.env.PBT_RUNS) : 1000;
+console.log(`[crew-detail properties] seed=${SEED} runs=${RUNS}`);
+const opts = { seed: SEED, numRuns: RUNS };
+const EPS = 1e-9;
+
+const rawPart = fc.oneof(
+    { weight: 6, arbitrary: fc.record({ kind: fc.constantFrom(...DETAIL_KINDS), size: fc.array(fc.oneof(fc.double({ noNaN: false }), fc.string(), fc.constant(null)), { minLength: 3, maxLength: 4 }), lit: fc.option(fc.oneof(fc.double(), fc.string()), { nil: undefined }) }) },
+    { weight: 1, arbitrary: fc.record({ kind: fc.oneof(fc.string(), fc.constant('Antenna')), size: fc.array(fc.double(), { maxLength: 4 }) }) },
+    { weight: 1, arbitrary: fc.record({ kind: fc.constantFrom(...DETAIL_KINDS), size: fc.array(fc.double(), { maxLength: 2 }) }) },
+    { weight: 1, arbitrary: fc.anything() },
+);
+const valid = (p: unknown): boolean =>
+    typeof p === 'object' && p !== null && !Array.isArray(p) && (DETAIL_KINDS as readonly string[]).includes((p as { kind: unknown }).kind as string) && Array.isArray((p as { size: unknown }).size) && ((p as { size: unknown[] }).size).length >= 3;
+
+describe('crew detail properties', () => {
+    // P-CREWDETAIL-01: the first 800 parts of a file, and of those exactly the well-formed ones, in order.
+    it('P-CREWDETAIL-01: a file keeps at most its first 800 parts, exactly the well-formed ones, in order, and never throws', () => {
+        fc.assert(
+            fc.property(fc.array(fc.record({ area: fc.constantFrom('hub', 'spine', 'wing:A', 'nowhere'), parts: fc.oneof(fc.array(rawPart, { maxLength: 30 }), fc.constant('not parts')), n: fc.nat(900) }), { maxLength: 4 }), (files) => {
+                // some files are long: pad with well-formed parts past the cap
+                const raw = files.map((f) => ({ area: f.area, parts: Array.isArray(f.parts) && f.n > 780 ? [...Array(f.n).fill({ kind: 'hatch', size: [1, 1, 0.3] }), ...f.parts] : f.parts }));
+                const got = parseDetails(raw)!;
+                expect(got).toHaveLength(raw.length);
+                // the same checks as plain comparisons (thousands per case: one expect each made the suite time out on CI);
+                // the first failing check is named in the assertion
+                let bad: string | null = null;
+                raw.forEach((f, i) => {
+                    const head = Array.isArray(f.parts) ? f.parts.slice(0, MAX_DETAIL_PARTS) : [];
+                    const want = head.filter(valid);
+                    if (got[i].parts.length !== want.length) bad ??= `file ${i}: ${got[i].parts.length} parts kept, want ${want.length}`;
+                    if (got[i].parts.length > MAX_DETAIL_PARTS) bad ??= `file ${i}: more than ${MAX_DETAIL_PARTS} parts`;
+                    got[i].parts.forEach((p, k) => {
+                        if (p.kind !== (want[k] as { kind: string } | undefined)?.kind) bad ??= `file ${i} part ${k}: kind ${p.kind}`;
+                        if (!(p.lit >= 0 && p.lit <= 1)) bad ??= `file ${i} part ${k}: lit ${p.lit}`;
+                        for (const v of [...p.size, p.u, p.across, p.x, p.angle]) if (!Number.isFinite(v)) bad ??= `file ${i} part ${k}: non-finite ${v}`;
+                    });
+                });
+                expect(bad).toBeNull();
+            }),
+            opts,
+        );
+        fc.assert(fc.property(fc.anything(), (x) => { const r = parseDetails(x); expect(r === null || Array.isArray(r)).toBe(true); }), opts);
+        expect(parseDetails('files')).toBeNull();
+    });
+
+    it('every part is placed in an orthonormal right-handed frame on its hull, and counted once', () => {
+        fc.assert(
+            fc.property(crewModelArbWith(1), (model) => {
+                const m = parseCrewModel({ model })!;
+                const l = layoutCrew(m);
+                const wings = new Map(l.wings.map((w) => [w.id, w]));
+                for (const { area, slot, F, r } of l.details.frames) {
+                    const { e1, e2, e3, at } = frameAxes(F);
+                    const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+                    for (const e of [e1, e2, e3]) expect(Math.abs(dot(e, e) - 1)).toBeLessThan(1e-9);
+                    expect(Math.abs(dot(e1, e2)) + Math.abs(dot(e2, e3)) + Math.abs(dot(e1, e3))).toBeLessThan(1e-9);
+                    const det = e1[0] * (e2[1] * e3[2] - e2[2] * e3[1]) - e1[1] * (e2[0] * e3[2] - e2[2] * e3[0]) + e1[2] * (e2[0] * e3[1] - e2[1] * e3[0]);
+                    expect(det).toBeGreaterThan(1 - 1e-9);
+                    if (slot !== 'side') expect(Math.abs(Math.hypot(at[1], at[2]) - r)).toBeLessThan(1e-6 * (1 + r)); // on its face / the axis tube
+                    if (slot === 'inner' || slot === 'outer') {
+                        // e3 points out of the face: away from the spine axis on the outer face, toward it on the inner
+                        const out = dot(e3, [0, at[1], at[2]]);
+                        expect(slot === 'outer' ? out > 0 : out < 0).toBe(true);
+                    }
+                    if (area.startsWith('wing:')) expect(wings.has(area.slice(5))).toBe(true);
+                }
+                // counted once: built + skipped = the parts of files the viewer reads (a file for a wing it lacks is not read)
+                const read = m.details.filter((d) => !/^wing:./.test(d.area) || wings.has(d.area.slice(5))).reduce((n, d) => n + d.parts.length, 0);
+                expect(l.details.built + l.details.skipped).toBe(read);
+                expect(l.details.skipped).toBe(m.details.filter((d) => d.area !== 'spine' && d.area !== 'hub' && !/^wing:./.test(d.area)).reduce((n, d) => n + d.parts.length, 0));
+            }),
+            opts,
+        );
+    });
+
+    it('places all 2,299 parts of the published Genesis (regression on the real data)', () => {
+        const l = layoutCrew(parseCrewModel(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../viz-rs/fixtures/genesis.json'), 'utf8')))!);
+        expect(l.details.built).toBe(2299);
+        expect(l.details.skipped).toBe(0);
+        expect(l.details.instances.length).toBeGreaterThan(40000);
+    });
+});

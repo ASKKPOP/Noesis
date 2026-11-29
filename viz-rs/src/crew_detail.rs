@@ -1,0 +1,393 @@
+//! The structure detail of the crew-built Grid — a port of
+//! `dashboard/src/components/worldmap/crew-detail.ts` (itself the crew viewer's scene.js
+//! "structure detail"): every part built in its own surface frame from shared primitives.
+//! The layout is one definition: `tests/parity.rs` (mod crew) replays the TypeScript's answers.
+//! Pure (no Bevy). Property P-CREWDETAIL-01 (verification/PROPERTIES.md) is about the TS parse.
+
+use crate::crew_layout::{radial, CrewLayout, WingLayout, DEG, V3};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::f64::consts::PI;
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+pub struct DetailPart {
+    pub kind: String,
+    pub size: [f64; 3],
+    pub lit: f64,
+    pub u: f64,
+    pub across: f64,
+    pub face: Option<String>,
+    pub sign: f64,
+    pub x: f64,
+    pub angle: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+pub struct DetailFile {
+    pub area: String,
+    pub parts: Vec<DetailPart>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Prim {
+    Box,
+    Cyl,
+    Tube,
+    Cone,
+    Sphere,
+    Dish,
+    Disc,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Finish {
+    Plate,
+    Dark,
+    Frame,
+    White,
+    Foil,
+    Nozzle,
+    Glow,
+    Blink,
+}
+pub const PRIMS: [Prim; 7] = [Prim::Box, Prim::Cyl, Prim::Tube, Prim::Cone, Prim::Sphere, Prim::Dish, Prim::Disc];
+pub const FINS: [Finish; 8] = [Finish::Plate, Finish::Dark, Finish::Frame, Finish::White, Finish::Foil, Finish::Nozzle, Finish::Glow, Finish::Blink];
+
+pub fn finish_color(f: Finish) -> u32 {
+    match f {
+        Finish::Plate => 0xc9cdd4,
+        Finish::Dark => 0x6d737c,
+        Finish::Frame => 0x9aa1ab,
+        Finish::White => 0xeceae4,
+        Finish::Foil => 0xffffff,
+        Finish::Nozzle => 0x3a3f46,
+        Finish::Glow => 0xffd9a0,
+        Finish::Blink => 0xff4040,
+    }
+}
+
+pub type M4 = [f64; 16];
+type Q = [f64; 4];
+const QI: Q = [0.0, 0.0, 0.0, 1.0];
+
+#[derive(Debug, Clone)]
+pub struct DetailInstance {
+    pub prim: Prim,
+    pub fin: Finish,
+    /// Column-major: unit primitive → station.
+    pub m: M4,
+    /// Linear RGB.
+    pub color: V3,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct DetailLayout {
+    pub instances: Vec<DetailInstance>,
+    pub built: usize,
+    pub skipped: usize,
+}
+
+fn cross(a: V3, b: V3) -> V3 {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+fn norm(v: V3) -> V3 {
+    let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if l > 0.0 {
+        [v[0] / l, v[1] / l, v[2] / l]
+    } else {
+        [0.0; 3]
+    }
+}
+pub fn quat_axis_angle(ax: V3, ang: f64) -> Q {
+    let s = (ang / 2.0).sin();
+    [ax[0] * s, ax[1] * s, ax[2] * s, (ang / 2.0).cos()]
+}
+/// three's setFromUnitVectors(from = +Y, to).
+pub fn quat_from_up(to: V3) -> Q {
+    let r = to[1] + 1.0;
+    let q = if r < f64::EPSILON { [0.0, 0.0, 1.0, 0.0] } else { [to[2], 0.0, -to[0], r] };
+    let l = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    [q[0] / l, q[1] / l, q[2] / l, q[3] / l]
+}
+/// three's Matrix4.compose.
+pub fn compose(p: V3, q: Q, s: V3) -> M4 {
+    let [x, y, z, w] = q;
+    let (x2, y2, z2) = (x + x, y + y, z + z);
+    let (xx, xy, xz, yy, yz, zz, wx, wy, wz) = (x * x2, x * y2, x * z2, y * y2, y * z2, z * z2, w * x2, w * y2, w * z2);
+    [
+        (1.0 - (yy + zz)) * s[0], (xy + wz) * s[0], (xz - wy) * s[0], 0.0,
+        (xy - wz) * s[1], (1.0 - (xx + zz)) * s[1], (yz + wx) * s[1], 0.0,
+        (xz + wy) * s[2], (yz - wx) * s[2], (1.0 - (xx + yy)) * s[2], 0.0,
+        p[0], p[1], p[2], 1.0,
+    ]
+}
+pub fn mul(a: &M4, b: &M4) -> M4 {
+    let mut o = [0.0; 16];
+    for c in 0..4 {
+        for r in 0..4 {
+            let mut v = 0.0;
+            for k in 0..4 {
+                v += a[k * 4 + r] * b[c * 4 + k];
+            }
+            o[c * 4 + r] = v;
+        }
+    }
+    o
+}
+pub fn basis(e1: V3, e3: V3, at: V3) -> M4 {
+    let e2 = norm(cross(e3, e1));
+    let e1o = norm(cross(e2, e3));
+    [e1o[0], e1o[1], e1o[2], 0.0, e2[0], e2[1], e2[2], 0.0, e3[0], e3[1], e3[2], 0.0, at[0], at[1], at[2], 1.0]
+}
+pub fn srgb_to_linear(c: f64) -> f64 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+pub fn hex_linear(hex: u32, k: f64) -> V3 {
+    let ch = |s: u32| srgb_to_linear(((hex >> s) & 255) as f64 / 255.0) * k;
+    [ch(16), ch(8), ch(0)]
+}
+
+const XAX: V3 = [1.0, 0.0, 0.0];
+fn ax_out() -> Q {
+    quat_axis_angle([1.0, 0.0, 0.0], PI / 2.0)
+}
+fn ax_along() -> Q {
+    quat_axis_angle([0.0, 0.0, 1.0], -PI / 2.0)
+}
+#[derive(Clone, Copy)]
+enum Axis {
+    Out,
+    Along,
+}
+
+struct Out<'a>(&'a mut Vec<DetailInstance>);
+impl Out<'_> {
+    fn emit(&mut self, f: &M4, prim: Prim, fin: Finish, at: V3, q: Option<Q>, s: V3, color: Option<V3>) {
+        self.0.push(DetailInstance { prim, fin, m: mul(f, &compose(at, q.unwrap_or(QI), s)), color: color.unwrap_or_else(|| hex_linear(finish_color(fin), 1.0)) });
+    }
+    fn bx(&mut self, f: &M4, fin: Finish, at: V3, s: V3, color: Option<V3>) {
+        self.emit(f, Prim::Box, fin, at, None, s, color);
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn cyl(&mut self, f: &M4, prim: Prim, fin: Finish, at: V3, axis: Axis, r: f64, len: f64, color: Option<V3>) {
+        let q = match axis {
+            Axis::Out => ax_out(),
+            Axis::Along => ax_along(),
+        };
+        self.emit(f, prim, fin, at, Some(q), [2.0 * r, len, 2.0 * r], color);
+    }
+}
+
+fn glow(lit: f64, base: u32) -> V3 {
+    hex_linear(base, 0.25 + 0.75 * lit)
+}
+
+/// One builder per kind (scene.js `B`); [a, b, c] = size along, across, out.
+fn build_kind(o: &mut Out, f: &M4, p: &DetailPart, s: V3, lit: f64, seg: usize) {
+    let [a, b, c] = s;
+    match p.kind.as_str() {
+        "hull_rib" => {
+            o.bx(f, Finish::Frame, [0.0, 0.0, c / 2.0], [a, b, c], None);
+            let raw = if p.size[1] != 0.0 { p.size[1] } else { a };
+            o.bx(f, Finish::Dark, [0.0, 0.0, c + 0.08], [a.max(raw.min(3.0)), b, 0.16], None);
+        }
+        "plating_band" => {
+            let n = (a / 4.0).round().max(1.0) as usize;
+            let w = a / n as f64;
+            for i in 0..n {
+                let fin = if (i + seg) % 2 == 1 { Finish::Plate } else { Finish::Dark };
+                o.bx(f, fin, [-a / 2.0 + (i as f64 + 0.5) * w, 0.0, c / 2.0], [w * 0.96, b, c], None);
+            }
+        }
+        "window_row" => {
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.3], [a, b * 1.3, c * 0.6], None);
+            let n = (a / 2.0).round().max(1.0) as usize;
+            let w = a / n as f64;
+            let col = glow(lit, finish_color(Finish::Glow));
+            for i in 0..n {
+                o.bx(f, Finish::Glow, [-a / 2.0 + (i as f64 + 0.5) * w, 0.0, c * 0.65], [w * 0.7, b, c * 0.1], Some(col));
+            }
+        }
+        "antenna" => {
+            let r = (a.min(b) / 6.0).max(0.08);
+            o.cyl(f, Prim::Cyl, Finish::Dark, [0.0, 0.0, c * 0.04], Axis::Out, a.min(b) / 2.0, c * 0.08, None);
+            o.cyl(f, Prim::Cyl, Finish::Frame, [0.0, 0.0, c / 2.0], Axis::Out, r, c, None);
+            for h in [0.55, 0.72, 0.88] {
+                o.bx(f, Finish::Frame, [0.0, 0.0, c * h], [a.max(b) * (1.2 - h), r, r], None);
+            }
+            o.cyl(f, Prim::Sphere, Finish::Blink, [0.0, 0.0, c], Axis::Out, r * 1.6, r * 3.2, Some(hex_linear(0xff5040, 1.0)));
+        }
+        "sensor_dish" => {
+            let (d, m) = (a.max(b), c * 0.45);
+            o.cyl(f, Prim::Cyl, Finish::Dark, [0.0, 0.0, m / 2.0], Axis::Out, d * 0.08, m, None);
+            o.bx(f, Finish::Frame, [0.0, 0.0, m], [d * 0.5, d * 0.08, d * 0.08], None);
+            o.emit(f, Prim::Dish, Finish::White, [0.0, 0.0, m + 0.05], Some(ax_out()), [d, c, d], None);
+            o.cyl(f, Prim::Cyl, Finish::Frame, [0.0, 0.0, m + c * 0.3], Axis::Out, d * 0.015, c * 0.5, None);
+            o.cyl(f, Prim::Cyl, Finish::Dark, [0.0, 0.0, m + c * 0.55], Axis::Out, d * 0.05, d * 0.08, None);
+        }
+        "radiator_fin" => {
+            let n = (b / 1.5).round().max(2.0) as usize;
+            let g = b / n as f64;
+            o.bx(f, Finish::Frame, [0.0, 0.0, 0.3], [a, b, 0.6], None);
+            for i in 0..n {
+                o.bx(f, Finish::White, [0.0, -b / 2.0 + (i as f64 + 0.5) * g, 0.6 + (c - 0.6) / 2.0], [a, 0.12f64.min(g * 0.2), (c - 0.6).max(0.1)], None);
+            }
+        }
+        "docking_port" => {
+            let r = a.min(b) / 2.0;
+            o.cyl(f, Prim::Tube, Finish::Foil, [0.0, 0.0, c / 2.0], Axis::Out, r, c, None);
+            o.cyl(f, Prim::Tube, Finish::Dark, [0.0, 0.0, c], Axis::Out, r * 1.08, (c * 0.12).max(0.3), None);
+            o.emit(f, Prim::Disc, Finish::Dark, [0.0, 0.0, c * 0.85], None, [r * 1.8, r * 1.8, 1.0], None);
+            for s in [-1.0, 1.0] {
+                o.cyl(f, Prim::Sphere, Finish::Glow, [s * r * 1.15, 0.0, c], Axis::Out, 0.3, 0.6, Some(glow(lit, 0x6fd8ff)));
+            }
+        }
+        "thruster" => {
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.3], [a * 0.4, b * 0.4, c * 0.6], None);
+            let n = a.min(b) * 0.2;
+            for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                o.emit(f, Prim::Cone, Finish::Nozzle, [dx * a * 0.35, dy * b * 0.35, c * 0.45], Some(quat_from_up(norm([-dx, -dy, 0.0]))), [n, a.max(b) * 0.3, n], None);
+            }
+        }
+        "truss" => {
+            let r = (b.min(c) / 14.0).max(0.08);
+            let n = (a / c.max(1.5)).round().max(1.0) as usize;
+            let bay = a / n as f64;
+            for (y, z) in [(-b / 2.0, 0.2), (b / 2.0, 0.2), (0.0, c)] {
+                o.cyl(f, Prim::Cyl, Finish::Frame, [0.0, y, z], Axis::Along, r, a, None);
+            }
+            let h = (c - 0.2).max(0.1);
+            let lace = (b / 2.0).hypot(h);
+            for i in 0..=n {
+                let x = -a / 2.0 + i as f64 * bay;
+                o.bx(f, Finish::Frame, [x, 0.0, 0.2], [r * 2.0, b, r * 2.0], None);
+                for s in [-1.0, 1.0] {
+                    o.emit(f, Prim::Cyl, Finish::Frame, [x, s * b / 4.0, 0.2 + h / 2.0], Some(quat_from_up(norm([0.0, -s * b / 2.0, h]))), [r * 2.0, lace, r * 2.0], None);
+                }
+            }
+        }
+        "beacon" => {
+            o.cyl(f, Prim::Cyl, Finish::Dark, [0.0, 0.0, c * 0.2], Axis::Out, a.min(b) * 0.35, c * 0.4, None);
+            o.cyl(f, Prim::Sphere, Finish::Blink, [0.0, 0.0, c * 0.7], Axis::Out, a.min(b) * 0.35, c * 0.6, Some(hex_linear(0xff4040, 0.3 + 0.7 * lit)));
+        }
+        "conduit" => {
+            let r = b.min(c) / 2.0;
+            o.cyl(f, Prim::Cyl, Finish::Frame, [0.0, 0.0, r], Axis::Along, r * 0.8, a, None);
+            let n = (a / 3.0).round().max(1.0) as usize;
+            for i in 0..=n {
+                o.bx(f, Finish::Dark, [-a / 2.0 + i as f64 * a / n as f64, 0.0, r], [0.2f64.min(a / 4.0), b, c], None);
+            }
+        }
+        "hatch" => {
+            for s in [-1.0, 1.0] {
+                o.bx(f, Finish::Dark, [s * (a / 2.0 - 0.08), 0.0, c / 2.0], [0.16, b, c], None);
+                o.bx(f, Finish::Dark, [0.0, s * (b / 2.0 - 0.08), c / 2.0], [a, 0.16, c], None);
+            }
+            o.bx(f, Finish::Plate, [0.0, 0.0, c * 0.2], [a - 0.32, b - 0.32, c * 0.4], None);
+            o.bx(f, Finish::Frame, [0.0, 0.0, c * 0.45], [a * 0.4, 0.08, 0.1], None);
+        }
+        _ => {}
+    }
+}
+
+fn w_ang(a: &WingLayout, u: f64) -> f64 {
+    a.th + u * a.span / 2.0
+}
+fn w_x(a: &WingLayout, u: f64) -> f64 {
+    a.x + u * a.tw
+}
+fn w_tan(a: &WingLayout, u: f64, r: f64) -> V3 {
+    let g = w_ang(a, u);
+    norm([a.tw, -r * g.sin() * a.span / 2.0, r * g.cos() * a.span / 2.0])
+}
+
+pub fn wing_frame(a: &WingLayout, u: f64, face: &str, across: f64, sign: f64) -> M4 {
+    let ang = w_ang(a, u);
+    let t = w_tan(a, u, a.r);
+    if face == "side" {
+        let n = norm([sign - sign * t[0] * t[0], -sign * t[0] * t[1], -sign * t[0] * t[2]]);
+        return basis(t, n, radial((a.r_in + a.r_out) / 2.0 + across, ang, w_x(a, u) + sign * a.w / 2.0));
+    }
+    let f = if face == "inner" { -1.0 } else { 1.0 };
+    basis(t, [0.0, f * ang.cos(), f * ang.sin()], radial(if f < 0.0 { a.r_in } else { a.r_out }, ang, w_x(a, u) + across))
+}
+pub fn axis_frame(r: f64, ang_deg: f64, x: f64) -> M4 {
+    let ang = ang_deg * DEG;
+    basis(XAX, [0.0, ang.cos(), ang.sin()], radial(r, ang, x))
+}
+
+const KINDS: [&str; 12] = ["hull_rib", "plating_band", "window_row", "antenna", "sensor_dish", "radiator_fin", "docking_port", "thruster", "truss", "beacon", "conduit", "hatch"];
+
+/// Every part of every file, placed and built (crew-detail.ts `layoutDetails`). Pure.
+pub fn layout_details(l: &CrewLayout, details: &[DetailFile], lengths: &HashMap<String, f64>) -> DetailLayout {
+    let mut inst = Vec::new();
+    let (mut built, mut skipped) = (0, 0);
+    let wings: HashMap<&str, &WingLayout> = l.wings.iter().map(|w| (w.id.as_str(), w)).collect();
+    let (spine_r, hub_r, hub_xc) = (l.spine.2, l.hub.r, (l.hub.x0 + l.hub.x1) / 2.0);
+    let segmented = |k: &str| matches!(k, "plating_band" | "window_row" | "conduit" | "truss" | "radiator_fin");
+    let wrapped = |k: &str| matches!(k, "plating_band" | "radiator_fin");
+    for d in details {
+        let wing_id = d.area.strip_prefix("wing:").filter(|s| !s.is_empty());
+        let a = wing_id.and_then(|id| wings.get(id).copied());
+        if wing_id.is_some() && a.is_none() {
+            continue;
+        }
+        for p in &d.parts {
+            if !KINDS.contains(&p.kind.as_str()) {
+                continue; // the TS parse never passes one
+            }
+            let size = [0, 1, 2].map(|i| (if p.size[i].is_finite() { p.size[i] } else { 0.0 }).clamp(0.05, 200.0));
+            let mut o = Out(&mut inst);
+            if let Some(a) = a {
+                let half = lengths.get(&a.id).copied().unwrap_or(a.r * a.span) / 2.0;
+                let u = p.u.clamp(-1.0, 1.0);
+                if p.kind == "hull_rib" {
+                    let (t, so, depth) = (size[0], size[2], a.r_out - a.r_in);
+                    build_kind(&mut o, &wing_frame(a, u, "inner", 0.0, 1.0), p, [t, a.w + 2.0 * so, so], p.lit, 0);
+                    build_kind(&mut o, &wing_frame(a, u, "outer", 0.0, 1.0), p, [t, a.w + 2.0 * so, so], p.lit, 0);
+                    for s in [-1.0, 1.0] {
+                        build_kind(&mut o, &wing_frame(a, u, "side", 0.0, s), p, [t, depth, so], p.lit, 0);
+                    }
+                    built += 1;
+                    continue;
+                }
+                let face = match p.face.as_deref() {
+                    Some("inner") => "inner",
+                    Some("side") => "side",
+                    _ => "outer",
+                };
+                let n = if segmented(&p.kind) { (size[0] / 6.0).ceil().max(1.0) as usize } else { 1 };
+                let seg = size[0] / n as f64;
+                for k in 0..n {
+                    let uk = (u * half - size[0] / 2.0 + (k as f64 + 0.5) * seg) / half;
+                    build_kind(&mut o, &wing_frame(a, uk, face, p.across, p.sign), p, [seg, size[1], size[2]], p.lit, k);
+                }
+                built += 1;
+            } else if d.area == "spine" || d.area == "hub" {
+                let r = if d.area == "hub" { hub_r } else { spine_r };
+                let x = p.x + if d.area == "hub" { hub_xc } else { 0.0 };
+                if p.kind == "hull_rib" {
+                    let (nb, so) = (24, size[2]);
+                    let len = 2.0 * PI * (r + so / 2.0) / nb as f64 * 1.04;
+                    for k in 0..nb {
+                        build_kind(&mut o, &axis_frame(r, k as f64 * 360.0 / nb as f64, x), p, [size[0], len, so], p.lit, 0);
+                    }
+                    built += 1;
+                    continue;
+                }
+                let n = if wrapped(&p.kind) { (size[1] / 4.0).ceil().max(1.0) as usize } else { 1 };
+                let w = size[1] / n as f64;
+                for k in 0..n {
+                    build_kind(&mut o, &axis_frame(r, p.angle + ((k as f64 + 0.5) * w - size[1] / 2.0) / r / DEG, x), p, [size[0], w, size[2]], p.lit, k);
+                }
+                built += 1;
+            } else {
+                skipped += 1;
+            }
+        }
+    }
+    DetailLayout { instances: inst, built, skipped }
+}

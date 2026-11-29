@@ -12,6 +12,8 @@
  * Properties P-CREWLAYOUT-01, 02, 04 (verification/PROPERTIES.md); TypeScript = Rust is the parity fixture.
  */
 
+import { layoutDetails, parseDetails, type DetailFile, type DetailLayout } from './crew-detail';
+
 export type V3 = [number, number, number];
 
 export const DEG = Math.PI / 180;
@@ -44,6 +46,8 @@ export const zoneColor = (zone: string): number => (Object.prototype.hasOwnPrope
 export type CrewWing = {
     id: string; zone: string; theta: number; xc: number; floorRadius: number; arcDeg: number;
     twist: number; width: number; decks: number; deckHeight: number; sections: number;
+    /** Length along the wing (m): the detail's u is a fraction of half of it. Default: the floor's arc. */
+    length: number;
 };
 export type CrewSpoke = { id: string; wing: string; from: { x: number; radius: number; angleDeg: number }; to: { x: number; radius: number; angleDeg: number }; width: number; /** Docking collar length at each end (0: none). */ collarLength: number };
 export type CrewParcel = { id: string; wing: string; section: number; deck: number; zone: string; built: boolean };
@@ -57,6 +61,8 @@ export type CrewModel = {
     spokes: CrewSpoke[];
     parcels: CrewParcel[];
     exteriors: { wing: string; blocks: CrewBlock[] }[];
+    /** The structure detail, as the viewer reads it (crew-detail.ts). */
+    details: DetailFile[];
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -107,8 +113,10 @@ export function parseCrewModel(x: unknown): CrewModel | null {
         if (!pos(w.width) || !int(w.decks, 1, 10) || !pos(w.deckHeight) || !int(w.sections, 1, 200)) return null;
         // the decks and their 2 m of hull fit between the spine axis and the floor
         if (w.deckHeight * w.decks + 2 >= w.floorRadius) return null;
+        const length = w.length === undefined ? w.floorRadius * w.arcDeg * DEG : w.length;
+        if (!pos(length)) return null;
         wingIds.add(w.id);
-        wings.push({ id: w.id, zone: w.zone, theta: w.theta, xc: w.xc, floorRadius: w.floorRadius, arcDeg: w.arcDeg, twist, width: w.width, decks: w.decks, deckHeight: w.deckHeight, sections: w.sections });
+        wings.push({ id: w.id, zone: w.zone, theta: w.theta, xc: w.xc, floorRadius: w.floorRadius, arcDeg: w.arcDeg, twist, width: w.width, decks: w.decks, deckHeight: w.deckHeight, sections: w.sections, length });
     }
 
     const spokes: CrewSpoke[] = [];
@@ -162,7 +170,9 @@ export function parseCrewModel(x: unknown): CrewModel | null {
             exteriors.push({ wing: e.wing, blocks: bs });
         }
     }
-    return { grid: g.id, rotationMinutes, sections, hub, wings, spokes, parcels, exteriors };
+    const details = parseDetails(m.details);
+    if (!details) return null;
+    return { grid: g.id, rotationMinutes, sections, hub, wings, spokes, parcels, exteriors, details };
 }
 
 // ── the layout ──────────────────────────────────────────────────────────────
@@ -205,6 +215,7 @@ export type CrewLayout = {
     spokes: { id: string; wing: string; p0: V3; p1: V3; width: number; collar: number }[];
     parcels: ParcelCell[];
     blocks: BlockLayout[];
+    details: DetailLayout;
 };
 
 export const radial = (r: number, a: number, x: number): V3 => [x, r * Math.cos(a), r * Math.sin(a)];
@@ -311,13 +322,15 @@ export function layoutCrew(m: CrewModel): CrewLayout {
         }
     }
 
-    return {
+    const out: CrewLayout = {
         grid: m.grid, rotationMinutes: m.rotationMinutes, rs, x0, x1, xm: (x0 + x1) / 2, ext: Math.max(rmax, (x1 - x0) / 2, 40),
         spine: { x0, x1, r: Math.max(1.5, hubR * 0.34) },
         sections: m.sections.map((s) => ({ ...s })),
         hub: { x0: h.x0, x1: h.x1, r: hubR, genX: h.gravityGeneratorX, genR: hubR * 1.42 },
-        wings, spokes, parcels, blocks,
+        wings, spokes, parcels, blocks, details: { instances: [], built: 0, skipped: 0, frames: [] },
     };
+    out.details = layoutDetails(out, m.details, new Map(m.wings.map((w) => [w.id, w.length])));
+    return out;
 }
 
 /**

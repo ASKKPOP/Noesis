@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import fc from 'fast-check';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
 import { GridStationStore, type MountCrew } from '@/lib/stores/grid-station-store';
 import type { CrewHandle } from '@/components/worldmap/orbital-bevy';
@@ -124,6 +124,7 @@ describe('grid station store (stateful)', () => {
                     });
                 };
                 const fetchFn = (async () => ({ ok: true, status: 200, json: async () => GENESIS })) as unknown as typeof fetch;
+                const info = vi.spyOn(console, 'info').mockImplementation(() => {});
                 const store = new GridStationStore('genesis', '/grids', '', fetchFn, mount);
                 const unsub = store.subscribe(() => {});
                 store.setFrame(win);
@@ -159,6 +160,8 @@ describe('grid station store (stateful)', () => {
                         expect(host).not.toBeNull();
                         expect(live[0].shows.at(-1)).toBe(bevyShown(s.outside));
                     }
+                    // the fallback says why exactly once (regression: it used to be silent)
+                    expect(info.mock.calls.filter((c) => String(c[0]).startsWith('[grid-station] three.js fallback:')).length).toBe(s.outside.renderer === 'three' ? 1 : 0);
                     if (failed) expect(s.outside.renderer).toBe('three');
                     else expect(s.outside.renderer).not.toBe('three'); // no fallback without a real failure
                     // one drawing: the viewer's loop is paused exactly while Bevy shows the outside
@@ -175,6 +178,7 @@ describe('grid station store (stateful)', () => {
                 }
                 unsub();
                 store.setBevyHost(null);
+                info.mockRestore();
             }),
             { ...opts, numRuns: Math.max(1000, RUNS) },
         );

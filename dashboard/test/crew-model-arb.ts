@@ -55,11 +55,31 @@ export const crewModelArbWith = (minWings: number) => fc
                     fc.record({ wing: fc.constantFrom('A', 'B'), fx: d(-300, 300), fr: d(0, 40), fa: d(-360, 360), tx: d(-300, 300), tr: d(0, 400), ta: d(-360, 360), width: d(1, 20), collar: fc.option(d(0, 30), { nil: undefined }) }),
                     { maxLength: 4 },
                 ),
+                details: fc.array(
+                    fc.record({
+                        area: fc.constantFrom(...wings.map((w) => `wing:${w.id}`), 'spine', 'hub', 'wing:nowhere', 'deck'),
+                        parts: fc.array(
+                            fc.record({
+                                kind: fc.constantFrom('hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'unknown_kind'),
+                                size: fc.oneof({ weight: 6, arbitrary: fc.tuple(d(-1, 60), d(-1, 50), d(-1, 35)) }, { weight: 1, arbitrary: fc.tuple(d(0, 5), d(0, 5)) }, { weight: 1, arbitrary: fc.tuple(d(150, 400), d(0, 300), d(0.05, 1)) }),
+                                lit: fc.option(d(-0.5, 1.5), { nil: undefined }),
+                                u: fc.option(d(-1.3, 1.3), { nil: undefined }),
+                                across: fc.option(d(-30, 30), { nil: undefined }),
+                                face: fc.option(fc.constantFrom('inner', 'outer', 'side', 'roof'), { nil: undefined }),
+                                sign: fc.option(fc.constantFrom(-1, 1), { nil: undefined }),
+                                x: fc.option(d(-300, 300), { nil: undefined }),
+                                angle: fc.option(d(-400, 400), { nil: undefined }),
+                            }, { requiredKeys: ['kind', 'size'] }),
+                            { maxLength: 8 },
+                        ),
+                    }),
+                    { maxLength: 4 },
+                ),
                 blocks: fc.array(
                     fc.record({ wing: fc.constantFrom(...wings.map((w) => w.id), 'nowhere'), u: d(-1.5, 1.5), across: d(-40, 40), face: fc.constantFrom('inner', 'outer'), L: d(0.5, 20), W: d(0.5, 12), H: d(0.5, 9), lit: d(-0.5, 1.5) }),
                     { maxLength: 25 },
                 ),
-            }).map(({ parcels, interiors, spokes, blocks }) => {
+            }).map(({ parcels, interiors, spokes, blocks, details }) => {
                 const ps = parcels.map((p, i) => ({ schemaVersion: 1, id: `${p.wing}-${p.section}-d${p.deck}-${i}`, address: { wing: p.wing, section: p.section, deck: p.deck }, zone: p.zone, state: p.state }));
                 const exteriors = [...new Set(blocks.map((b) => b.wing))].map((wing) => ({
                     schemaVersion: 1, wing, blocks: blocks.filter((b) => b.wing === wing).map(({ wing: _w, ...b }) => b),
@@ -73,6 +93,7 @@ export const crewModelArbWith = (minWings: number) => fc
                     parcels: ps,
                     interiors: [...new Set(interiors)].filter((k) => k < ps.length).map((k) => ({ parcel: ps[k].id, items: [] })),
                     exteriors,
+                    details: details.map((f) => ({ schemaVersion: 1, ...f })),
                 };
             }),
         ),

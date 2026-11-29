@@ -329,6 +329,12 @@ export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick
     }
     if (!isLive()) throw new Error(SUPERSEDED);
     mounted = true;
+    // Earth below the station, in the crew view as on the ring station (the browser decodes the JPEG)
+    if (!earthSent) {
+        earthSent = true;
+        earthPixels().then(({ width, height, data }) => { if (isLive()) mod.set_earth(width, height, data); else earthSent = false; })
+            .catch(() => { earthSent = false; /* Earth stays the plain blue sphere */ });
+    }
     /** A call into the app after mounting threw (an old bundle, a dead app): stop it and fall back. */
     const guard = (f: () => void): void => {
         if (!isLive()) return;
