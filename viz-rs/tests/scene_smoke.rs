@@ -395,3 +395,25 @@ fn crew_view_shows_the_forming_grids() {
     }
     assert!(seen.borrow().crew_grids.is_empty(), "no click was made, so the page heard of none");
 }
+
+/// The operations ring's tube holds the Civic Center (builder model/src/hall.ts: centre circle 48 × RS,
+/// tube radius 9 × RS; Genesis RS = 1). The outline's ring must be that thick, at the middle of its section.
+#[test]
+fn operations_ring_tube_is_thick_enough_for_the_civic_center() {
+    use noesis_viz::crew_layout::{layout_crew, pick_scene, CrewModel, Occluder};
+    let model: CrewModel = serde_json::from_str(&crew_genesis()).unwrap();
+    let scene = pick_scene(&layout_crew(&model));
+    let ring: Vec<f64> = scene
+        .occluders
+        .iter()
+        .filter_map(|o| match o {
+            Occluder::Capsule(a, b, r) if (a[0] - 325.0).abs() < 1e-9 && (b[0] - 325.0).abs() < 1e-9 && ((a[1] * a[1] + a[2] * a[2]).sqrt() - 48.0).abs() < 1e-6 => Some(*r),
+            _ => None,
+        })
+        .collect();
+    assert!(ring.len() >= 8, "the ring's outline has {} pieces", ring.len());
+    assert!(ring.iter().all(|r| (*r - 9.0).abs() < 1e-9), "ring tube radii {ring:?}");
+    // the Civic Center's room: floor 49.4 m from the axis, 4.5 m high, 14 m wide, 26 m long; all inside the tube
+    let far = (49.4f64 * 49.4 + 13.0 * 13.0).sqrt() - 48.0;
+    assert!((7.0f64 * 7.0 + far * far).sqrt() <= 9.0 - 1.0 && (7.0f64 * 7.0 + (48.0 - 44.9) * (48.0 - 44.9)).sqrt() <= 9.0 - 1.0);
+}

@@ -374,6 +374,11 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   crew round that adds loads must keep both sums; the figures live in `packages/model/src/energy.ts` (builder). Not modelled:
   per-wing feeders, batteries/eclipse, hull skin heat. Still open: ring too thin for a room; `/map` list lacks the two halls.
   Merged `ae00157`; round `qn2f43nc82g8` (amber on the Power Hall's 22 power machines). Genesis main `7d7e522`, 894 checks, 0 failed.
+- **Civic Center in the operations ring 2026-11-29 (builder PR 25 `f7934b1`):** ring tube 9 × RS (18 m across), room 26 × 14 × 4.5 m
+  along the ring at x 325, floor 49.4 m from the axis; government core sphere holds no hall. Round `960gtrj1v697`; Genesis main
+  `547641e`, 894 checks, 0 failed. Bevy ring literal in `viz-rs/src/crew.rs` + `crew_layout.rs` must match the builder's
+  `OPS_RING_RADIUS` / `OPS_RING_TUBE` (pinned by a test in `viz-rs/tests/scene_smoke.rs`). Open: `/map` list lacks the two halls;
+  builder test flake `host-crew … meta_search` (search not limited to its own Grid).
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 
