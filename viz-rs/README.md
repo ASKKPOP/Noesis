@@ -11,7 +11,8 @@ which also draws every room) and the three.js ring scenes (`orbital-station-scen
 | `src/scene.rs` | The Bevy scene: station, rings, modules, Moon & Mars, objects, pulses, camera, picking. Talks to the page through a command queue and a `Host`. |
 | `src/district.rs` | The district level: same app, its own camera on render layer 1; lots arrive already laid out by `district-layout.ts`. |
 | `src/crew_layout.rs` | Pure layout of the crew-built Grid: spine, hub, spokes, wing shells, one cell per parcel, exterior blocks, picking. A port of `crew-layout.ts`. |
-| `src/crew.rs` | The crew-built Grid's outside: same app, its own camera on render layer 2, world at y = 60000; a click on a parcel reports its crew id (`onCrewPick`). |
+| `src/crew_detail.rs` | The crew model's structure detail (ribs, plating, windows, antennas, dishes, radiators, ports, thrusters, trusses, beacons, conduits, hatches): each part's frame on the hull and its pieces. A port of `crew-detail.ts`. |
+| `src/crew.rs` | The crew-built Grid's outside: same app, its own camera on render layer 2, world at y = 60000; the crew viewer's look (panelled hull, window bands, procedural Earth, the detail as one merged mesh per primitive and finish); a click on a parcel reports its crew id (`onCrewPick`). WebGL2 draws one directional light in all: the crew view hides the ring station's while open. |
 | `src/web.rs` | wasm-bindgen exports used by `dashboard/src/components/worldmap/orbital-bevy.ts` (`set_crew_model`, `crew_close`, `crew_stats` for the crew view). |
 | `fixtures/layout-parity.json` | Recorded from the TypeScript; `tests/parity.rs` replays it. |
 | `fixtures/crew-parity.json` | The crew layout recorded from `crew-layout.ts` on Genesis and 150 generated models; `tests/parity.rs (mod crew)` replays it within 1e-6. |

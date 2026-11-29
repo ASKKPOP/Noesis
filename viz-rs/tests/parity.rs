@@ -150,7 +150,8 @@ mod crew {
             }
             let sum: f64 = a.shell.iter().flatten().flatten().sum();
             let n = (a.shell.len() * 12) as f64;
-            assert!((sum - num(&w["shellSum"])).abs() <= TOL * n, "{name} {id} shell sum: {sum} vs {}", w["shellSum"]);
+            let _ = n;
+        assert!((sum - num(&w["shellSum"])).abs() <= TOL, "{name} {id} shell sum: {sum} vs {}", w["shellSum"]);
         }
 
         let ss = want["spokes"].as_array().unwrap();
@@ -193,9 +194,36 @@ mod crew {
             close3(&format!("{name} block {i} shade"), b.shade, &w["shade"]);
             close(&format!("{name} block {i} lit"), b.lit, &w["lit"]);
         }
-        let sum: f64 = l.blocks.iter().map(|b| b.pos.iter().chain(b.basis.iter().flatten()).chain(b.size.iter()).chain(b.shade.iter()).sum::<f64>() + b.lit).sum();
+        // the structure detail: counts, the order of (primitive, finish), every n-th instance whole, and sums
+    let dw = &want["detail"];
+    let dl = &l.details;
+    assert_eq!((dl.built as u64, dl.skipped as u64, dl.instances.len() as u64), (dw["built"].as_u64().unwrap(), dw["skipped"].as_u64().unwrap(), dw["count"].as_u64().unwrap()), "{name}: detail counts");
+    let key = |d: &noesis_viz::crew_detail::DetailInstance| {
+        let p = noesis_viz::crew_detail::PRIMS.iter().position(|x| *x == d.prim).unwrap();
+        let f = noesis_viz::crew_detail::FINS.iter().position(|x| *x == d.fin).unwrap();
+        (p * noesis_viz::crew_detail::FINS.len() + f + 1) as f64
+    };
+    let kinds: f64 = dl.instances.iter().enumerate().map(|(i, d)| key(d) * (i + 1) as f64).sum();
+    assert_eq!(kinds, num(&dw["kinds"]), "{name}: detail (primitive, finish) order");
+    for w in dw["every"].as_array().unwrap() {
+        let i = w["i"].as_u64().unwrap() as usize;
+        for k in 0..16 {
+            close(&format!("{name} detail {i} m[{k}]"), dl.instances[i].m[k], &w["m"][k]);
+        }
+        close3(&format!("{name} detail {i} colour"), dl.instances[i].color, &w["color"]);
+    }
+    let msum: f64 = dl.instances.iter().flat_map(|d| d.m.iter()).sum();
+    let csum: f64 = dl.instances.iter().flat_map(|d| d.color.iter()).sum();
+    // sums over every piece: the two programs do the same operations in the same order, so they agree to far
+    // better than 1e-6 even over 47,659 pieces; a drift of 1e-6 in any one number shows (the fixture rounds to 1e-7)
+    assert!((msum - num(&dw["mSum"])).abs() <= 1e-6, "{name}: detail matrix sum {msum} vs {}", dw["mSum"]);
+    assert!((csum - num(&dw["colorSum"])).abs() <= 1e-6, "{name}: detail colour sum");
+    let mw: f64 = dl.instances.iter().enumerate().map(|(i, d)| ((i % 7) + 1) as f64 * d.m.iter().enumerate().map(|(k, v)| ((k % 5) + 1) as f64 * v).sum::<f64>()).sum();
+    assert!((mw - num(&dw["mWeighted"])).abs() <= 1e-5, "{name}: detail weighted matrix sum {mw} vs {}", dw["mWeighted"]);
+    let sum: f64 = l.blocks.iter().map(|b| b.pos.iter().chain(b.basis.iter().flatten()).chain(b.size.iter()).chain(b.shade.iter()).sum::<f64>() + b.lit).sum();
         let n = (l.blocks.len() * 22).max(1) as f64;
-        assert!((sum - num(&want["blockSum"])).abs() <= TOL * n, "{name}: block sum {sum} vs {}", want["blockSum"]);
+        let _ = n;
+    assert!((sum - num(&want["blockSum"])).abs() <= TOL, "{name}: block sum {sum} vs {}", want["blockSum"]);
     }
 
     #[test]

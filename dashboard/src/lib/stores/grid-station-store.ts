@@ -123,11 +123,11 @@ export class GridStationStore {
     private tryMount(): void {
         const host = this.host;
         if (!host || !this.crew || this.handle || this.mounting === host || this.snap.outside.renderer === 'three') return;
-        if (typeof window !== 'undefined' && rendererChoice(window.location.search) === 'three') { this.fail(); return; }
+        if (typeof window !== 'undefined' && rendererChoice(window.location.search) === 'three') { this.fail('?renderer=three'); return; }
         this.mounting = host;
-        this.mountFn(host, JSON.stringify(this.crew), (id) => this.step({ type: 'pick', id }), () => {
+        this.mountFn(host, JSON.stringify(this.crew), (id) => this.step({ type: 'pick', id }), (why) => {
             this.handle = null; // it has stopped and left the page
-            this.fail();
+            this.fail(`the Bevy app stopped (${why})`);
         }).then(
             (h) => {
                 if (this.mounting === host) this.mounting = null;
@@ -140,13 +140,14 @@ export class GridStationStore {
                 if (this.mounting === host) this.mounting = null;
                 // a mount that lost to a newer one, or whose box has left the page, says nothing about Bevy
                 if (isSuperseded(e) || this.host !== host) return;
-                this.fail();
+                this.fail(e instanceof Error ? e.message : String(e));
             },
         );
     }
 
-    /** Bevy cannot run on this page: the viewer draws the outside from now on. */
-    private fail(): void {
+    /** Bevy cannot run on this page: the viewer draws the outside from now on. Says why, once. */
+    private fail(reason: string): void {
+        if (this.snap.outside.renderer !== 'three') console.info(`[grid-station] three.js fallback: ${reason}`);
         this.handle?.dispose();
         this.handle = null;
         this.step({ type: 'failed' });
@@ -176,7 +177,7 @@ export class GridStationStore {
             this.set({ load: { kind: 'none', why: `Grid ${this.grid} has not been published yet.` } });
         }
         // the outside in Bevy needs the crew's geometry; without it the viewer draws it
-        if (this.crew) this.tryMount(); else this.fail();
+        if (this.crew) this.tryMount(); else this.fail('the published Grid has no geometry this view reads');
     }
 }
 
