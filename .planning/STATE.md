@@ -354,6 +354,12 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 - **The crew moved to the Mac Studio 2026-11-28.** crewd runs there only (never start it on the first Mac again). Guide:
   `noesis-grid-builder/docs/OTHER-MAC-SESSION.md`. Genesis main `99df860`, 870 checks, 0 failed. The Mac Studio has no Lean or
   Java yet (class A/B verification cannot run there).
+- **Crew round `sywu6f7cfqwm` (first from the Mac Studio) 2026-11-28:** Wings E and F got their radiators and hatches
+  (E +21 radiator_fin, +42 hatch, +2 sensor_dish; F +34, +65, +1). Genesis main `d81bbd7`, 870 checks, 0 failed.
+  The outer faces are nearly covered by exterior blocks, so radiators stand edge-on in the 1 m gaps.
+- **Operator's three view rules 2026-11-28 (Bevy and the crew viewer):** time is real time (no 60× / 600×); the
+  station is always clear, also on the night side (`FILL_LIGHT`, `NIGHT_FILL` in `viz-rs/src/crew.rs`); the sun's
+  glare is small and weak (`GLARE_SIZE`, `GLARE_STRENGTH`).
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 

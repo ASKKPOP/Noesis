@@ -225,9 +225,9 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     1,000 cases × 2 seeds (`CREWLABEL_SEED`, printed; `mod props` in the crate's unit tests). Where each label lands on screen (the projection in
     `crew.rs` `labels_follow`) is not checked beyond the headless smoke test (some labels hidden at the overview;
     the same ones after Labels off and on).
-  - The page's Labels and Time buttons (`grid-station-store.ts` `toggleLabels`, `spinSpeed` → `crew_labels`,
-    `crew_speed`) are presentation, class C, like the camera presets: no renderer or room decision depends on them,
-    so `CrewView` does not model them; the store test checks they reach Bevy.
+  - The page's Labels button (`grid-station-store.ts` `toggleLabels` → `crew_labels`) is presentation, class C,
+    like the camera presets: no renderer or room decision depends on it, so `CrewView` does not model it; the
+    store test checks it reaches Bevy. There is no speed control: time is real time (operator, 2026-11-28).
 - **P-GRIDMAP-\*** (the Grid Station View, `dashboard/src/components/worldmap/grid-model.ts`, D-V3-46):
   - The 3D drawing is the Grid Builder Crew's viewer in an iframe; what it draws is not checked here. These
     properties cover what the map does with the viewer's messages and with the published data.
