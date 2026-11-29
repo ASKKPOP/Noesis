@@ -736,12 +736,12 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
                 }
             }
             "operations_ring" => {
-                ring_x(k, station, xm, 48.0 * rs, 4.5 * rs, hull());
+                ring_x(k, station, xm, 48.0 * rs, 9.0 * rs, hull()); // the tube holds the Civic Center (builder: model/src/hall.ts)
                 for q in 0..4 {
                     let a = q as f32 * PI / 2.0;
                     let dir = Vec3::new(0.0, a.cos(), a.sin());
                     let base = Vec3::new(xm as f32, 0.0, 0.0);
-                    rod(k, station, base + dir * (6.0 * rs) as f32, base + dir * (44.0 * rs) as f32, 1.5, truss(), 8);
+                    rod(k, station, base + dir * (6.0 * rs) as f32, base + dir * (40.0 * rs) as f32, 1.5, truss(), 8);
                 }
             }
             "government_core" => {

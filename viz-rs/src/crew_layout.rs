@@ -545,7 +545,7 @@ pub fn pick_scene(l: &CrewLayout) -> PickScene {
                 o.push(Occluder::Sphere(axis(x0), 26.0 * rs));
                 ring(&mut o, x0, 32.0 * rs, 2.2 * rs);
             }
-            "operations_ring" => ring(&mut o, xm, 48.0 * rs, 4.5 * rs),
+            "operations_ring" => ring(&mut o, xm, 48.0 * rs, 9.0 * rs),
             "government_core" => {
                 o.push(Occluder::Capsule(axis(x0 + len * 0.35), axis(x0 + len * 0.55), 15.0 * rs));
                 o.push(Occluder::Sphere(axis(x0 + len * 0.65), 23.0 * rs));
