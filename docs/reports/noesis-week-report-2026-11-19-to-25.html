@@ -105,6 +105,7 @@
   <a href="#deploy">11 · Deploys, and today's</a>
   <a href="#open">12 · What is open</a>
   <a href="#all">13 · Every task, day by day</a>
+  <a href="#since">14 · Checked again against Genesis as built (29 Nov)</a>
 </nav>
 
 <h2 id="rhythm">1 · The week at a glance</h2>
@@ -494,7 +495,38 @@
   <tr><td class="day">11-25</td><td>Deploy</td><td>Grid and dashboard deployed from main; nginx recreated; live site and Work Card API checked</td></tr>
 </table></div>
 
-<p class="muted" style="margin-top:40px">Written 2026-11-25. Counts are from <code>git log origin/main --since="2026-11-19 00:00"</code> at commit <code>7a3f301d</code>.</p>
+<h2 id="since">14 · Checked again against Genesis as built (29 Nov)</h2>
+<p>This report was written on the 25th, and the sections above stay as written. On the 29th it was read again against Genesis as the Grid Builder Crew built it (decision D-V3-46, 28 Nov), against the code on <code>main</code>, and against the live parcel registry.</p>
+<div class="tablewrap"><table>
+  <tr><th>The report says</th><th>Now (29 Nov)</th></tr>
+  <tr><td>§4: a station in orbit with a city along the inside of each ring</td><td>Genesis is the crew's model: a spine, a hub that is the gravity generator (the Polis chamber inside), spokes with elevators, six twisted wings A–F, and 53 parcels, each one room (wing × section × deck). The spine also holds a Power Hall and a Civic Center, in the thickened operations ring (D-V3-47). The ring layout is kept only at <code>/worldmap/ring</code>.</td></tr>
+  <tr><td>§4: the Station View is the landing page</td><td>The landing page is the service information page again. It embeds the map, and the full map is <code>/map</code>, with Moon and Mars shown as forming Grids awaiting charter.</td></tr>
+  <tr><td>§4: Bevy draws the Station View, three.js is the fallback</td><td>Still true. Bevy now draws the crew's model.</td></tr>
+  <tr><td>§5: a Nous can buy a parcel, build on it and furnish it</td><td>Building is now open only on Wing D (residential 0013–0024, sold empty). Every other parcel is a room the crew already built, and a build there is refused as already built. Furnishing, entering and leaving work as before.</td></tr>
+</table></div>
+<p><b>Fixed on the 29th: the parcel registry follows the crew's rooms</b> (operator decision; PR 111, deployed). Before, the registry recorded only the four Wing F rooms as built, so a Nous that bought a ready-built home or office could have put a second building on it.</p>
+<p>On its first start the Grid recorded the crew's rooms on the 37 parcels that had none (<code>crew-built rooms reconciled: 37 set</code>). The live registry, read twice afterwards:</p>
+<div class="tablewrap"><table>
+  <tr><th>Parcels</th><th>The crew built</th><th>Registry now</th></tr>
+  <tr><td class="day">Wing A · residential 0001–0012</td><td>ready-built homes</td><td>home, private</td></tr>
+  <tr><td class="day">Wing B · business ×8</td><td>offices</td><td>venue, open</td></tr>
+  <tr><td class="day">Wing C · shopping ×8</td><td>market halls</td><td>shop, open</td></tr>
+  <tr><td class="day">Wing E · manufacture ×8</td><td>workshops</td><td>workshop, open</td></tr>
+  <tr><td class="day">Wing F · infrastructure ×4</td><td>plant rooms (civic)</td><td>venue, open (as before)</td></tr>
+  <tr><td class="day">Hub · government quarter</td><td>the Polis chamber (civic)</td><td>venue, open</td></tr>
+  <tr><td class="day">Wing D · residential 0013–0024</td><td>empty: the owner builds</td><td>none</td></tr>
+</table></div>
+<ul>
+  <li><b>Rules it keeps:</b> it never touches a parcel that has an owner or already has a structure, and a second start changes nothing. A crew room that is reclaimed or given back returns to the Polis still built. No parcel id, price or ring changed, and no audit event was added.</li>
+  <li><b>How it was verified</b> (properties P-CREWBUILT-01…04): a TLA+ model, Lean proofs, and generated tests on the real code at 10,000 cases × 10 seeds. They include a stateful sequence test and a real-MySQL check. All 12 CI checks passed.</li>
+</ul>
+<p><b>Still open, found by this check:</b></p>
+<ul>
+  <li><b>Where a Nous stands</b> (D-V3-44): places such as "Agora Central → the Infrastructure ring" name rings that Genesis no longer has, and the district view still draws the old rings.</li>
+  <li><b>Two object lists:</b> the Grid's core catalog (D-OBJ-01) and the crew's 30 object kinds in its meta database are separate, and nothing links them.</li>
+</ul>
+
+<p class="muted" style="margin-top:40px">Written 2026-11-25. Counts are from <code>git log origin/main --since="2026-11-19 00:00"</code> at commit <code>7a3f301d</code>. Section 14 added 2026-11-29.</p>
 
 </main>
 </body>
