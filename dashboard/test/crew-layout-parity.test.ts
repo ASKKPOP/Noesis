@@ -44,7 +44,7 @@ function view(l: CrewLayout, every: number): unknown {
             id: w.id, color: w.color, rIn: w.rIn, rOut: w.rOut, n: w.n, decks: w.decks,
             rings: w.shell.map((r, i) => [i, r]).filter(([i]) => (i as number) % every === 0), shellSum: sum(w.shell),
         })),
-        spokes: l.spokes.map((s) => ({ id: s.id, p0: s.p0, p1: s.p1, width: s.width, collar: s.collar })),
+        spokes: l.spokes.map((s) => ({ id: s.id, p0: s.p0, p1: s.p1, width: s.width, collar: s.collar, elevator: s.elevator, index: s.index })),
         parcels: l.parcels.map((c) => ({ id: c.id, wing: c.wing, color: c.color, built: c.built, u0: c.u0, u1: c.u1, rLo: c.rLo, rHi: c.rHi, center: c.center, corners: c.corners })),
         blockCount: l.blocks.length,
         blocks: l.blocks.map((b, i) => ({ i, wing: b.wing, pos: b.pos, basis: b.basis, size: b.size, shade: b.shade, lit: b.lit })).filter((b) => b.i % every === 0),

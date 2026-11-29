@@ -14,18 +14,19 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-station-store';
 import { enterMessage, GRID_ID, INITIAL_MAP_STATE, saleText, wingSummary } from './grid-model';
 import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
+import { CAMERA_PRESETS, type CameraPreset } from './orbital-bevy';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
 
-const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, outside: INITIAL_OUTSIDE };
+const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, outside: INITIAL_OUTSIDE, camera: 'overview' };
 /** The Grid API (the parcel registry: owners and prices). */
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
 
 export default function GridStationModel({ grid = 'genesis' }: { grid?: string }): React.ReactElement {
     const id = GRID_ID.test(grid) ? grid : 'genesis';
     const store = gridStationStore(id, GRIDS_BASE, GRID_ORIGIN);
-    const { load, map, sales, outside } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    const { load, map, sales, outside, camera } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
     // ref callbacks, not effects: the store learns which window is the viewer's and where Bevy draws
     const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
     const bevyRef = store.setBevyHost;
@@ -97,6 +98,18 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                     </>
                 )}
                 {map.error && <p style={S.meta} role="status">View: {map.error}</p>}
+                {bevyOn && load.kind === 'ok' && (
+                    <>
+                        <h2 style={S.h2}>Camera</h2>
+                        <div style={S.row}>
+                            {CAMERA_PRESETS.filter((k) => k !== 'wing' || load.data.model.wings.length > 0).map((k) => (
+                                <button key={k} type="button" style={camera === k ? S.on : S.btn} aria-pressed={camera === k} onClick={() => store.cameraPreset(k)}>
+                                    {cameraLabel(k, load.data.model.wings[0]?.id)}
+                                </button>
+                            ))}
+                        </div>
+                    </>
+                )}
                 {outside.picked && bevyOn && (
                     <p style={S.meta} role="status">
                         {outside.picked}: {enterable.has(outside.picked) ? 'opening its room…' : 'no room built here yet.'}
@@ -114,6 +127,11 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
             </aside>
         </div>
     );
+}
+
+/** The viewer's camera button names (scene.js camItems). */
+function cameraLabel(k: CameraPreset, wing: string | undefined): string {
+    return k === 'overview' ? 'Overview' : k === 'spine' ? 'Along the spine' : k === 'earth' ? 'With Earth' : `Close to wing ${wing ?? ''}`;
 }
 
 const S: Record<string, React.CSSProperties> = {

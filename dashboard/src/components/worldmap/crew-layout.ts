@@ -49,7 +49,7 @@ export type CrewWing = {
     /** Length along the wing (m): the detail's u is a fraction of half of it. Default: the floor's arc. */
     length: number;
 };
-export type CrewSpoke = { id: string; wing: string; from: { x: number; radius: number; angleDeg: number }; to: { x: number; radius: number; angleDeg: number }; width: number; /** Docking collar length at each end (0: none). */ collarLength: number };
+export type CrewSpoke = { id: string; wing: string; from: { x: number; radius: number; angleDeg: number }; to: { x: number; radius: number; angleDeg: number }; width: number; /** Docking collar length at each end (0: none). */ collarLength: number; /** An elevator car runs in it. */ elevator: boolean };
 export type CrewParcel = { id: string; wing: string; section: number; deck: number; zone: string; built: boolean };
 export type CrewBlock = { u: number; across: number; face: 'inner' | 'outer'; L: number; W: number; H: number; lit: number };
 export type CrewModel = {
@@ -127,7 +127,7 @@ export function parseCrewModel(x: unknown): CrewModel | null {
             const from = point(s.from), to = point(s.to);
             const collarLength = s.collarLength === undefined ? 0 : s.collarLength;
             if (!from || !to || !num(collarLength) || collarLength < 0) return null;
-            spokes.push({ id: s.id, wing: s.wing, from, to, width: s.width, collarLength });
+            spokes.push({ id: s.id, wing: s.wing, from, to, width: s.width, collarLength, elevator: s.elevator === true });
         }
     }
 
@@ -212,7 +212,7 @@ export type CrewLayout = {
     sections: { name: string; x0: number; x1: number }[];
     hub: { x0: number; x1: number; r: number; genX: number; genR: number };
     wings: WingLayout[];
-    spokes: { id: string; wing: string; p0: V3; p1: V3; width: number; collar: number }[];
+    spokes: { id: string; wing: string; p0: V3; p1: V3; width: number; collar: number; elevator: boolean; /** Its place in the model's list (the viewer's car phase). */ index: number }[];
     parcels: ParcelCell[];
     blocks: BlockLayout[];
     details: DetailLayout;
@@ -296,10 +296,10 @@ export function layoutCrew(m: CrewModel): CrewLayout {
     }
 
     const spokes: CrewLayout['spokes'] = [];
-    for (const s of m.spokes) {
+    for (const [index, s] of m.spokes.entries()) {
         const p0 = radial(s.from.radius, s.from.angleDeg * DEG, s.from.x), p1 = radial(s.to.radius, s.to.angleDeg * DEG, s.to.x);
         if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) < 1) continue;
-        spokes.push({ id: s.id, wing: s.wing, p0, p1, width: s.width, collar: s.collarLength });
+        spokes.push({ id: s.id, wing: s.wing, p0, p1, width: s.width, collar: s.collarLength, elevator: s.elevator, index });
     }
 
     const blocks: BlockLayout[] = [];

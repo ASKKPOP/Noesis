@@ -217,6 +217,13 @@ fn crew_grid_opens_draws_picks_and_closes() {
     }
     assert_eq!(cstats(), (true, 6, 52, 12, 2291), "open: 6 wings, a cell per parcel, 12 spokes, every block");
     assert_eq!(lit_suns(&mut app), 1, "one directional light draws (WebGL2's limit): the crew view's sun");
+    assert_eq!(noesis_viz::crew::labels(app.world_mut()), 11, "a label per spine section (4), the hub, and each wing (6)");
+    // camera presets: known names are taken; anything else is the overview
+    for (name, want) in [("spine", "spine"), ("earth", "earth"), ("wing", "wing"), ("nowhere", "overview"), ("overview", "overview")] {
+        scene::push(Cmd::CrewCamera(name.into()));
+        app.update();
+        assert_eq!(noesis_viz::crew::camera_preset(app.world_mut()), want);
+    }
     assert_eq!(noesis_viz::crew::detail_meshes(app.world_mut()), 14, "the structure detail: one merged mesh per (primitive, finish) in use");
     assert_eq!(active_cameras(&mut app), 1, "one camera draws");
     assert!(noesis_viz::crew::camera_active(app.world_mut()), "and it is the crew view's");

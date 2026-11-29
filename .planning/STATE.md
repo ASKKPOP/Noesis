@@ -346,6 +346,9 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   view had none. Now the crew view hides the ring's light while open. Added the crew viewer's look (panel and window
   textures, Earth, ribs, collars, ACES) and the structure detail (`crew-detail.ts` = `crew_detail.rs`, P-CREWDETAIL-01,
   47,659 pieces as 14 merged meshes). Fallback to three.js now logs its reason once. genesis.json fixture = e5e0045.
+- **Bevy crew view, parity pass 3 — BUILT 2026-11-28 (branch `feat/bevy-crew-parity-2`, PR open).** Labels, camera presets
+  (side-panel buttons → `crew_camera`), sun shadows (one cascade), the orbit with eclipses, clouds + baked night-side city
+  lights on a procedural Earth mapped like the viewer's, elevator cars (`spoke.elevator`, in parity) and 60 craft.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
 

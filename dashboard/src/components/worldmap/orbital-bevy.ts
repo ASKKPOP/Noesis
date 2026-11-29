@@ -41,6 +41,8 @@ export interface VizModule {
     set_crew_model(json: string): void;
     /** Highlight a parcel by its crew id, or none. */
     crew_select(id?: string): void;
+    /** Ease the crew view's camera to a preset: overview, spine, earth, wing. */
+    crew_camera(name: string): void;
     crew_close(): void;
     /** `{ open, wings, parcels, spokes, blocks }` as JSON — for checks. */
     crew_stats(): string;
@@ -257,8 +259,14 @@ export function mountBevyDistrict(container: HTMLElement, canvas: HTMLCanvasElem
 export interface CrewHandle {
     /** Show the Bevy canvas and draw (true), or hide it and stop drawing (false; a room is open). */
     show(on: boolean): void;
+    /** Ease the camera to a preset (CAMERA_PRESETS). */
+    camera(name: CameraPreset): void;
     dispose(): void;
 }
+
+/** The crew viewer's camera presets (scene.js PRESETS), in its button order. */
+export const CAMERA_PRESETS = ['overview', 'spine', 'earth', 'wing'] as const;
+export type CameraPreset = (typeof CAMERA_PRESETS)[number];
 
 const SUPERSEDED = 'bevy: superseded';
 /** A mount that lost to a newer one (another map mounted, or this one remounted): not a failure of Bevy. */
@@ -341,6 +349,7 @@ export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick
         try { f(); } catch (e) { const why = e instanceof Error ? e.message : String(e); generation++; stop(); onFatal?.(why); }
     };
     return {
+        camera: (name: CameraPreset) => guard(() => { mod.crew_camera(name); }),
         show: (on: boolean) => guard(() => {
             box.hidden = !on;
             // set_paused(true) also drops the callbacks; start() puts them back and resumes
