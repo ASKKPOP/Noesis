@@ -109,7 +109,7 @@ function render(d) {
   C.append(row(['Rule', 'Path', 'Result'], 'th'));
   for (const r of c.results || []) {
     const res = el('span', r.ok ? 'ok' : 'failed', r.ok ? 'ok' : 'bad');
-    const cell = document.createElement('span'); cell.append(res); if (!r.ok && r.detail) cell.append(' · ' + r.detail);
+    const cell = document.createElement('span'); cell.append(res); if (r.detail) cell.append(' · ' + r.detail);
     const tr = row([r.rule, el('code', r.path), cell]); tr.className = 'rr ' + (r.ok ? 'ok' : 'fail'); C.append(tr);
   }
 }

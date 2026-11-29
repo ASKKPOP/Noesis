@@ -65,6 +65,17 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 45 — 2026‑11‑29 · “Yes, budget next”: the energy budget (power and heat)</h2>
+  <p class="sub">Class C in this repo (the viewer page, the wiki decision, this log). The logic is in the builder repo (PR 24), with its own tests; no TLA+ or Lean model there (not verified by those two).</p>
+  <ul>
+    <li><b>Builder PR 24</b> — two checker rules over the whole Grid. <code>energy.power</code>: every part's draw plus the gravity generator (4 MW) is no more than what the plant makes (cores × 35 %, capped by the turbines at 4 MW each). <code>energy.heat</code>: the heat made for that draw (draw ÷ 0.35) is no more than what the radiator panels shed (1.28 kW per m²: both faces at 350 K, less Earth's infrared and albedo). A bare shell passes; once one part draws power the whole budget applies.</li>
+    <li><b>Genesis</b> at <code>8fb1ff2</code>: draws 7.30 MW of 24.00 MW; 20.85 MW of heat against 56.10 MW (43,689 m² of panel). Passes both, so no crew round was needed to repair it.</li>
+    <li><b>Tests</b> — 7 unit cases and 6 properties (<code>P-ENERGY-01..06</code>) on generated Grids, 10 seeds × 10,000 cases; four deliberate breaks each caught. Full builder suite twice: 416 of 417 (the sign-in cookie test fails on main too: clock difference between the Mac and the Docker VM).</li>
+    <li><b>Builder PR 24</b> merged as <code>ae00157</code>; crewd restarted. <b>Crew round <code>qn2f43nc82g8</code></b> <span class="tag done">done</span> (lead only) — amber on the Power Hall's 22 power machines (3 cores, 6 turbines, 10 switchgear, 3 battery banks); no part moved. First land under the budget: <code>crew verify</code> OK twice; Genesis main <code>7d7e522</code>, 894 checks, 0 failed; the live file carries both energy results.</li>
+    <li><b>Wiki</b> — D-V3-47 now describes the budget as built, with what it does not model.</li>
+    <li><span class="q">Claude's choices, not the operator's: every figure (draw per part, 4 MW gravity generator, 30 MW cores, 35 % efficiency, 4 MW turbines, 350 K radiators) and the rule that a bare shell passes. One sum for the whole Grid: no per-wing feeders, no batteries or eclipse, hull skin taken as insulated. Side effect: a Grid with powered parts and no plant (the <code>live-check</code> test Grid) now fails the checker until its plant lands.</span></li>
+  </ul>
+
   <h2>Session 44 — 2026‑11‑29 · the operator on the spine's rooms: “all grid object required electric power”, radiative cooling, civic services</h2>
   <p class="sub">Class C in this repo (the viewer page, the wiki decision, this log). The logic is in the builder repo (PR 23), with its own tests.</p>
   <ul>
