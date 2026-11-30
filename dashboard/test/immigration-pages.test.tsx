@@ -9,7 +9,7 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 
 vi.mock('@/lib/border-cookies', () => ({ borderCookieHeaders: async () => ({ Cookie: 'noesis_pass=p1' }) }));
@@ -103,6 +103,25 @@ describe('server pages', () => {
         render(await (await import('@/app/portal/library/page')).default());
         expect(screen.getByText('This part is inside Genesis. Show your DID at the Immigration Center to come in.')).toBeTruthy();
         expect(within(screen.getByTestId(NOTICE)).getByRole('link').getAttribute('href')).toBe('/map');
+    });
+
+    it('URL ids are encoded into the Grid path (no traversal with the visitor\'s cookies)', async () => {
+        const cases: [string, () => Promise<React.ReactElement>][] = [
+            ['bills/', async () => (await import('@/app/portal/polis/[bill_id]/page')).default({ params: Promise.resolve({ bill_id: '..%2F..%2Fadmin' }) })],
+            ['nous/', async () => (await import('@/app/portal/nous/[civic_did_hash]/page')).default({ params: Promise.resolve({ civic_did_hash: '../../admin/config' }) })],
+            ['zone/', async () => (await import('@/app/portal/civic-map/zone/[zone_id]/page')).default({ params: Promise.resolve({ zone_id: '..%2Fadmin' }) })],
+        ];
+        for (const [seg, page] of cases) {
+            calls.length = 0;
+            fakeGrid('answer', {});
+            render(await page());
+            const url = calls[0]?.url ?? '';
+            expect(url).toContain(seg + '..%2');
+            expect(new URL(url).pathname).not.toContain('/admin');
+            expect(url).not.toMatch(/\.\.\//);
+            cleanup();
+        }
+        expect(calls[0]?.url).toContain('zone/..%252Fadmin');
     });
 
     it('a Grid that is down is still the page\'s own empty state, not the notice', async () => {
@@ -250,6 +269,21 @@ describe('client pages', () => {
         await waitFor(() => expect(screen.getAllByTestId(NOTICE).length).toBeGreaterThan(0));
     });
 
+    it('portal/chat: a send refused at the border → the notice', async () => {
+        const { default: ChatPage } = await import('@/app/portal/chat/page');
+        fakeGrid('answer', {
+            '/api/v1/grid/nous': [],
+            '/api/v1/portal/conversation/': { messages: [] },
+            '/api/v1/portal/chat/nous/sophia': { reply: 'Welcome to Genesis.', done: true },
+        });
+        render(<ChatPage />);
+        await waitFor(() => expect(screen.getByText('Welcome to Genesis.')).toBeTruthy());
+        fakeGrid('refuse', {});
+        fireEvent.change(screen.getByPlaceholderText('Write a message…'), { target: { value: 'hello' } });
+        fireEvent.click(screen.getByLabelText('Send message'));
+        await waitFor(() => expect(notice()).toBeTruthy());
+    });
+
     it('portal/chat: answered → the greeting, no notice', async () => {
         const { default: ChatPage } = await import('@/app/portal/chat/page');
         fakeGrid('answer', {
@@ -275,6 +309,14 @@ describe('client pages', () => {
         fakeGrid('answer', { '/api/v1/grid/nous': { nous: [{ lifecyclePhase: 'elder' }] } });
         render(<StatusPage />);
         await waitFor(() => expect(screen.getByText('elder')).toBeTruthy());
+        expect(notice()).toBeNull();
+    });
+
+    it('reviewer queue: immigration_required at 403 is not the notice (status and code both, P-IMMPAGES-01)', async () => {
+        const { default: Page } = await import('@/app/system/portal-manager/nous-registrations/page');
+        vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'immigration_required' }, 403)));
+        render(<Page />);
+        await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
         expect(notice()).toBeNull();
     });
 

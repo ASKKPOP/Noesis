@@ -32,7 +32,7 @@ export default async function NousProfilePage({ params }: NousProfilePageProps) 
     const { civic_did_hash } = await params;
 
     const read = await safeGridRead<NousPublicProfile>(
-        `${GRID_ORIGIN}/api/v1/nous/${civic_did_hash}/public`,
+        `${GRID_ORIGIN}/api/v1/nous/${encodeURIComponent(civic_did_hash)}/public`,
         { cache: 'no-store', headers: await borderCookieHeaders() },
     );
     const profile = readData(read);

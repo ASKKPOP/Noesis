@@ -40,7 +40,7 @@ export default async function ZoneDeepDivePage({ params }: ZonePageProps) {
     const { zone_id } = await params;
 
     const read = await safeGridRead<ZoneDetail>(
-        `${GRID_ORIGIN}/api/v1/civic-map/zone/${zone_id}`,
+        `${GRID_ORIGIN}/api/v1/civic-map/zone/${encodeURIComponent(zone_id)}`,
         { cache: 'no-store', headers: await borderCookieHeaders() },
     );
     const zone = readData(read);

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import NousSidebar from './NousSidebar';
 import ConversationPane from './ConversationPane';
-import { getThread, postMessage } from '@/lib/api/conversation';
+import { readThread, postMessage } from '@/lib/api/conversation';
 import { threadToMessages, toNousDid } from './thread';
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { responseIsRefusal } from '@/lib/immigration-refusal';
@@ -73,7 +73,9 @@ export default function ChatPage() {
         setMessages([]);
         setAwaitingBrain(false);
         serverCount.current = 0;
-        void getThread(toNousDid(nousId)).then((thread) => {
+        void readThread(toNousDid(nousId)).then((read) => {
+            if (read.refused) { setRefused(true); return; }
+            const thread = read.messages;
             serverCount.current = thread.length;
             // D-04 + Pitfall 4: Fire greeting ONLY when conversation is genuinely empty
             if (thread.length === 0) void fireGreeting(nousId);
@@ -86,7 +88,9 @@ export default function ChatPage() {
         if (!selectedNousId) return;
         const id = setInterval(() => {
             if (isLoading) return;
-            void getThread(toNousDid(selectedNousId)).then((thread) => {
+            void readThread(toNousDid(selectedNousId)).then((read) => {
+                if (read.refused) { setRefused(true); return; }
+                const thread = read.messages;
                 if (thread.length > serverCount.current) {
                     serverCount.current = thread.length;
                     setMessages(threadToMessages(thread));
@@ -117,6 +121,7 @@ export default function ChatPage() {
 
         // 1. Persist the human turn first — it must not depend on a live reply.
         const saved = await postMessage(toNousDid(selectedNousId), text);
+        if (saved.refused) { setRefused(true); setIsLoading(false); return; }
         if (!saved.ok) {
             setError('Your message was not saved. Sign in again and retry.');
             setIsLoading(false);
@@ -137,6 +142,7 @@ export default function ChatPage() {
                 credentials: 'include',
                 body: JSON.stringify({ messages: llmMessages }),
             });
+            if (await responseIsRefusal(res)) { setRefused(true); return; }
             if (res.status === 202) {
                 // The Nous's own Brain is connected and will answer in the thread.
                 setAwaitingBrain(true);

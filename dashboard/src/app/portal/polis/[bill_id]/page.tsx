@@ -46,7 +46,7 @@ export default async function BillDetailPage({ params }: BillDetailPageProps) {
     const { bill_id } = await params;
 
     const read = await safeGridRead<PolisBillDetail>(
-        `${GRID_ORIGIN}/api/v1/polis/bills/${bill_id}`,
+        `${GRID_ORIGIN}/api/v1/polis/bills/${encodeURIComponent(bill_id)}`,
         { cache: 'no-store', headers: await borderCookieHeaders() },
     );
     const bill = readData(read);

@@ -14,7 +14,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
-import { IMMIGRATION_REQUIRED } from '@/lib/immigration-refusal';
+import { isImmigrationRefusal } from '@/lib/immigration-refusal';
+
+/** P-IMMPAGES-01: the notice only for the border's own answer — 401 and immigration_required. */
+const atBorder = (l: { code: string; status?: number }): boolean => isImmigrationRefusal(l.status ?? 0, { error: l.code });
 import {
     fetchReviewQueue, prescreenRegistration, refusalText,
     type RegistrationStatus, type ReviewRow,
@@ -38,7 +41,7 @@ const REJECT_REASONS = [
     ['other', 'Other'],
 ] as const;
 
-type Load = { state: 'loading' } | { state: 'refused'; code: string } | { state: 'ready'; rows: ReviewRow[] };
+type Load = { state: 'loading' } | { state: 'refused'; code: string; status?: number } | { state: 'ready'; rows: ReviewRow[] };
 
 const eyebrow: React.CSSProperties = {
     fontFamily: mono, fontSize: 9, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--muted)',
@@ -55,7 +58,7 @@ export default function NousRegistrationReviewPage() {
 
     const refresh = useCallback(async (signal?: AbortSignal) => {
         const res = await fetchReviewQueue(undefined, signal);
-        setLoad(res.ok ? { state: 'ready', rows: res.data.registrations } : { state: 'refused', code: res.code });
+        setLoad(res.ok ? { state: 'ready', rows: res.data.registrations } : { state: 'refused', code: res.code, status: res.status });
     }, []);
 
     useEffect(() => {
@@ -101,8 +104,8 @@ export default function NousRegistrationReviewPage() {
             )}
 
             {load.state === 'loading' && <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>Reading the queue…</p>}
-            {load.state === 'refused' && load.code === IMMIGRATION_REQUIRED && <InsideGridNotice />}
-            {load.state === 'refused' && load.code !== IMMIGRATION_REQUIRED && <p role="alert" style={{ fontFamily: sans, fontSize: 14, color: 'var(--terracotta)' }}>{refusalText(load.code)}</p>}
+            {load.state === 'refused' && atBorder(load) && <InsideGridNotice />}
+            {load.state === 'refused' && !atBorder(load) && <p role="alert" style={{ fontFamily: sans, fontSize: 14, color: 'var(--terracotta)' }}>{refusalText(load.code)}</p>}
             {load.state === 'ready' && load.rows.length === 0 && (
                 <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>No Nous registration has been filed on this Grid.</p>
             )}

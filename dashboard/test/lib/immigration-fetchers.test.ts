@@ -10,6 +10,7 @@ import { fetchGraph, fetchRelationshipsH1 } from '@/lib/api/relationships';
 import { fetchLoreEntries, fetchNorms, fetchSkillLineage } from '@/lib/api/culture';
 import { isImmigrationRequiredError } from '@/lib/immigration-refusal';
 import { safeGridRead } from '@/lib/server-grid-fetch';
+import { postMessage, readThread } from '@/lib/api/conversation';
 
 const json = (body: unknown, status: number) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -83,5 +84,20 @@ describe('safeGridRead', () => {
         expect(await safeGridRead('http://g/x')).toEqual({ state: 'failed' });
         vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('down'); }));
         expect(await safeGridRead('http://g/x')).toEqual({ state: 'failed' });
+    });
+});
+
+describe('conversation (portal/chat)', () => {
+    it('readThread (the polling read): refusal → refused; other 401 → an empty thread', async () => {
+        stub(REFUSAL);
+        expect(await readThread('did:noesis:sophia')).toEqual({ refused: true });
+        stub(OTHER_401);
+        expect(await readThread('did:noesis:sophia')).toEqual({ refused: false, messages: [] });
+    });
+    it('postMessage (the send): refusal → refused; other 401 → not saved, not refused', async () => {
+        stub(REFUSAL);
+        expect(await postMessage('did:noesis:sophia', 'hi')).toEqual({ ok: false, refused: true });
+        stub(OTHER_401);
+        expect(await postMessage('did:noesis:sophia', 'hi')).toEqual({ ok: false });
     });
 });
