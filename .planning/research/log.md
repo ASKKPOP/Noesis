@@ -980,3 +980,9 @@ Operator canon D-V3-48: outside open, inside by visitor pass after a Portal DID 
 Visit then Join. The checkpoint hall is landed (builder PR 26, round gcajefbyq7zu). This reverses the read-open half of
 SUPPLEMENT-visit-vs-action (D-V3-11..15) for the inside of a Grid; that page is not rewritten here because the entry rule's
 design is being written in another session.
+
+## [2026-11-30] build | Power feeders and reserve power; two-Mac message stack
+
+Energy budget extended in the builder: per-area feeders (PR 31) and battery reserve (PR 32); figures are the simulation's own.
+The night side does not cut supply (power cores, not sunlight), so "batteries and eclipse" became "reserve when the plant stops".
+Sessions on the two Macs now coordinate through scripts/session-msg.sh. No research page changed.
