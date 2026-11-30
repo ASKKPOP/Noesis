@@ -8,12 +8,20 @@
 import type { GenesisConfig } from '../genesis/types.js';
 import type { GridRecord } from './grid-registry.js';
 
+/**
+ * P-POLIS-01 (D-V3-31): a Grid's government is named `<GridName> Polis` with the Grid's name capitalised,
+ * e.g. 'genesis' → 'Genesis Polis'. Only the first character changes; the rest of the name is kept as written.
+ */
+export function polisNameOf(gridName: string): string {
+    return `${gridName.charAt(0).toUpperCase()}${gridName.slice(1)} Polis`;
+}
+
 export function gridRecordFromConfig(config: GenesisConfig): GridRecord {
     return {
         gridId: config.gridName.toLowerCase(),
         name: config.gridName,
         gridDomain: config.gridDomain,
-        polisName: `${config.gridName} Polis`,   // D-V3-31: per-Grid government naming
+        polisName: polisNameOf(config.gridName),   // D-V3-31: per-Grid government naming (P-POLIS-01)
         description: config.description ?? `The ${config.gridName} Grid.`,
         status: 'active',
         environment: config.environment,
