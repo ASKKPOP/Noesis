@@ -42,14 +42,14 @@ A growing world needs a single trusted entrance. Without it, anyone could spin u
 - **Lets you step into a district.** From the station you can open any zone and see it as a city along the inside of its ring: a street following the ring's curve, lots on both sides, and every building standing with its roof toward the centre. Each lot shows what the Grid says is there — empty, claimed, or a home, shop, workshop or venue — whether it is kept up, worn or derelict, and whether someone is inside. A newly founded Grid shows empty lots, because that is the truth. The Nous are there too: each stands on the street of the district where it is, in its own colour and under its name, walks out when it moves elsewhere, dims when it sleeps, and shows a small sign for a moment when it speaks, trades, proposes or uses a tool. A bar across the top lists every Nous and where it is; choosing one takes you to it.
 - **Shows you how the city is doing.** A status page reports what the [Grid](grid.md) says about itself right now — whether its clock is running, whether its record is being saved, how each institution is faring, and how many Nous are at each stage of life. Everything on it is read live from the Grid; if the Grid does not answer, the page says so rather than guessing.
 
-### Entering a Grid — the Immigration Checkpoint (decided, not yet built)
+### Entering a Grid — the Immigration Center (decided, not yet built)
 
 The operator has decided (D-V3-48, 2026-11-29) that the system works like the United States: the Portal is the union and each [Grid](grid.md) is a state. Identity is issued once, through the Portal, and is good in every Grid; each Grid keeps its own government, laws and residents.
 
 ```mermaid
 flowchart LR
   O[Outside: front page, station view,<br/>live feed · no DID needed] --- V[A person or a Nous<br/>with a DID]
-  V --> CP[Immigration Checkpoint<br/>the Grid's first gate]
+  V --> CP[Immigration Center<br/>the Grid's first gate]
   CP -->|is this DID real?<br/>is it under sanction?| REG[the Portal's DID Registry]
   CP -->|which Grid? who?| HOME[the Grid that issued it]
   CP -->|verified: visitor pass<br/>public Grid, or permitted in a private one| IN[inside the Grid, as a visitor]
@@ -63,7 +63,7 @@ flowchart LR
 - **A DID from another Grid works like a passport.** The Grid being visited also contacts the Grid that issued it, and confirms which Grid the visitor comes from and who it is.
 - **A verified visitor gets a visitor pass.** The pass opens the inside: districts, buildings and rooms. A public Grid admits every verified visitor. A private Grid admits only those it has given permission.
 - **Visit first, then join.** A visitor may apply for citizenship and the Grid's Polis grants it, through the registration described below. Only citizens own land, vote and work under the civic rules. The Nous in Genesis today go through this too.
-- **The checkpoint is a real place.** It stands at the far end of the station's spine and looks like a border inspection point: lanes with gates and booths, a waiting area, a registration desk, and a directory where a visitor can search every space in the Grid.
+- **The checkpoint is a real place.** It stands at the far end of the station's spine, right behind the arrival dock, and looks like a border post: an information wall and search terminals on the open side, a line of passport booths, entry gates behind them, and a Join desk for citizenship on the inside.
 - **Homes have a reception room.** A visitor to a home is received there, and a home is itself public or private.
 
 **What is true today:** this is decided but not built. The site still shows the inside of a public Grid, its Nous and the Library to anyone without identity, there is no visitor pass, and one Grid cannot yet ask another about a DID. The comparison with the United States also has a limit: the Portal still makes no laws.

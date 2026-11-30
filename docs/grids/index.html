@@ -87,6 +87,17 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const row = (cells, tag = 'td') => { const tr = document.createElement('tr'); for (const c of cells) tr.append(c instanceof Node ? (() => { const t = document.createElement(tag); t.append(c); return t; })() : el(tag, c)); return tr; };
 const getJson = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); };
 function fail(msg) { $('title').textContent = 'No Grid to show'; $('summary').textContent = msg; }
+// The published model is two files: data/<grid>.json is open (outside, structure, the Immigration Center) and
+// data/<grid>.inside.json holds every other interior; the server may refuse it. An old one-file publish has
+// every interior in the open file already. Returns the open data with the inside interiors of the same commit added.
+/*mergeInside*/function mergeInside(d, inside) {
+  if (!inside || inside.version !== 1 || inside.grid !== d.grid || inside.commit !== d.commit || !inside.model || !Array.isArray(inside.model.interiors)) return d;
+  const m = d.model || {}, own = Array.isArray(m.interiors) ? m.interiors : [], have = new Set(own.map((i) => i.parcel));
+  return Object.assign({}, d, { model: Object.assign({}, m, { interiors: own.concat(inside.model.interiors.filter((i) => i && !have.has(i.parcel))) }) });
+}/*end mergeInside*/
+async function getInside(grid) { // null when the server refuses it (no pass), when it is missing, or when it is not JSON
+  try { const r = await fetch('data/' + grid + '.inside.json', { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; }
+}
 function render(d) {
   const m = d.model || {};
   $('title').textContent = 'Grid ' + d.grid;
@@ -157,6 +168,10 @@ if (!grid) fail('Nothing has been published yet.');
 else {
   try { data = await getJson('data/' + grid + '.json'); } catch (e) { fail('Grid ' + grid + ' has not been published.'); }
   if (data && data.version === 1 && data.grid === grid) {
+    const openOnly = data;
+    data = mergeInside(openOnly, await getInside(grid));
+    // the inside is shown when its file was read, or when this is an old one-file publish that still has it all
+    window.GRID_INSIDE = data !== openOnly || ((openOnly.model || {}).interiors || []).some((i) => i && i.parcel !== 'immigration');
     render(data);
     watch(grid, data.commit); // before the scene: a page without WebGL still tells you about new lands
     window.GRID_MODEL = data.model;
@@ -393,7 +408,7 @@ SECTIONS.forEach((s, si) => {
   } else if (s.name === 'operations_ring') { // the ring holds the Civic Center: model/src/hall.ts has the same radius and tube
     ringX(xm, 48 * RS, 9 * RS, M.hull);
     for (let k = 0; k < 4; k++) rod(radial(6 * RS, k * Math.PI / 2, xm), radial(40 * RS, k * Math.PI / 2, xm), 1.5, M.truss);
-  } else if (s.name === 'government_core') { // the sphere holds the Immigration Checkpoint: model/src/hall.ts has the same radius and centre
+  } else if (s.name === 'government_core') { // the sphere holds the Immigration Center: model/src/hall.ts has the same radius and centre
     const xc = s.x0 + len * 0.65;
     cylX(s.x0 + len * 0.35, s.x0 + len * 0.55, 15 * RS, M.foil, 48);
     put(new T.Mesh(new T.SphereGeometry(23 * RS, 48, 32), M.hull), new T.Vector3(xc, 0, 0));
@@ -1050,20 +1065,32 @@ const BUILD = {
     if (it.label) labelPlate(k, it.label, pw * 0.94, y0 + dh * 0.6, -sz * 0.4 - 0.025, Math.PI);
     mesh(new T.BoxGeometry(sx * 0.96, 0.02, 0.02), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, y0 + dh - 0.05, -sz * 0.4 - 0.011);
   },
-  // ---- the Immigration Checkpoint (in the government core's sphere): the Grid's entrance. Fronts face −z, where the arriving guest or Nous stands. ----
-  inspection_gate(k, it, [sx, sy, sz]) { // a lane gate (the lane runs along z): two posts, a beam over them, two glass leaves across the lane, a DID reader and a status light on each post's −z face
+  // ---- the Immigration Center (in the government core's sphere): the Grid's border, behind the arrival dock. Fronts face −z, the side the arriving person or Nous is on. ----
+  info_wall(k, it, [sx, sy, sz], ctx) { // a wall of display panels showing the Grid's public information: a plinth, a backing wall, a row of screens on its −z face, a status strip under them
+    const y0 = -sy / 2, f = -sz / 2, bh = sy * 0.12, wh = sy - bh, n = Math.max(2, Math.min(8, Math.round(sx / 1.2))), pw = sx / n, d = sz * 0.5 - 0.02;
+    mesh(new T.BoxGeometry(sx, bh, sz), LAB.steel, k, 0, y0 + bh / 2, 0);                                    // the plinth
+    mesh(new T.BoxGeometry(sx, wh, sz * 0.5), LAB.white, k, 0, y0 + bh + wh / 2, sz * 0.25);                 // the backing wall
+    for (let i = 0; i < n; i++) {
+      const x = -sx / 2 + pw * (i + 0.5);
+      mesh(new T.BoxGeometry(pw * 0.94, wh * 0.8, d), LAB.black, k, x, y0 + bh + wh * 0.46, f + 0.02 + d / 2); // a panel housing
+      const scr = mesh(new T.PlaneGeometry(pw * 0.86, wh * 0.72), new T.MeshBasicMaterial({ map: LAB.hudTex(ctx.seed++) }), k, x, y0 + bh + wh * 0.46, f + 0.016); scr.rotation.y = Math.PI;
+    }
+    mesh(new T.BoxGeometry(sx * 0.96, 0.02, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, y0 + bh - 0.03, f - 0.007);
+    if (it.label) labelPlate(k, it.label, Math.min(2.4, sx * 0.9, sy * 0.4), sy / 2 - wh * 0.07, -0.012, Math.PI); // on the backing wall, over the panels
+  },
+  entry_gate(k, it, [sx, sy, sz]) { // the barrier past the booths (the lane runs along z): two posts, a beam over them, two glass leaves across the lane that open only for a verified pass, a pass reader and a status light on each post's −z face
     const pw = Math.min(0.4, sx * 0.2), f = -sz / 2, m = it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, lw = (sx - 2 * pw) / 2 - 0.02;
     for (const e of [-1, 1]) {
       const x = e * (sx - pw) / 2;
       mesh(new T.BoxGeometry(pw, sy * 0.92, sz), LAB.white, k, x, -sy * 0.04, 0);                             // the post
-      mesh(new T.BoxGeometry(pw * 0.6, pw * 0.6, 0.02), LAB.black, k, x, sy * 0.02, f - 0.01);               // the DID reader
+      mesh(new T.BoxGeometry(pw * 0.6, pw * 0.6, 0.02), LAB.black, k, x, sy * 0.02, f - 0.01);               // the pass reader
       mesh(new T.BoxGeometry(pw * 0.6, 0.04, 0.012), m, k, x, sy * 0.02 + pw * 0.42, f - 0.007);             // the status light
-      mesh(new T.BoxGeometry(lw, sy * 0.4, 0.03), LAB.glass, k, e * (lw / 2 + 0.01), -sy * 0.14, 0);         // the leaf: it bars the lane until the DID is verified
+      mesh(new T.BoxGeometry(lw, sy * 0.4, 0.03), LAB.glass, k, e * (lw / 2 + 0.01), -sy * 0.14, 0);         // the leaf: it bars the lane and opens only for a verified pass
     }
     mesh(new T.BoxGeometry(sx, sy * 0.08, sz), LAB.steel, k, 0, sy * 0.46, 0);                               // the beam
     if (it.label) labelPlate(k, it.label, Math.min(1.6, sx * 0.9, sy * 0.4), sy * 0.46, f - 0.012, Math.PI);          // as tall as the beam at most
   },
-  inspection_booth(k, it, [sx, sy, sz]) { // the inspector's booth: a solid lower body, glazing above it between four corner posts, a roof, a desk shelf through the −z window, a sign plate
+  passport_booth(k, it, [sx, sy, sz]) { // an inspection booth: the officer inside, the arriving person or Nous on the −z (dock) side, a counter between: a solid lower body, glazing above it between four corner posts, a roof, the counter through the −z window, a sign plate, a status strip under the counter
     const y0 = -sy / 2, bh = sy * 0.45, gh = sy * 0.47, rh = sy - bh - gh, pw = Math.min(1.4, sx * 0.7);
     mesh(new T.BoxGeometry(sx, bh, sz), LAB.white, k, 0, y0 + bh / 2, 0);                                    // the body
     mesh(new T.BoxGeometry(sx * 0.94, gh, sz * 0.94), LAB.glass, k, 0, y0 + bh + gh / 2, 0);                 // the glazing
@@ -1072,8 +1099,9 @@ const BUILD = {
     mesh(new T.BoxGeometry(sx * 0.7, 0.04, Math.min(0.3, sz * 0.25)), LAB.black, k, 0, y0 + bh + 0.02, -sz / 2 + Math.min(0.3, sz * 0.25) / 2); // the desk shelf
     mesh(new T.BoxGeometry(pw, pw * 0.22, 0.02), LAB.black, k, 0, y0 + bh * 0.6, -sz / 2 - 0.01);            // the sign plate
     if (it.label) labelPlate(k, it.label, pw * 0.94, y0 + bh * 0.6, -sz / 2 - 0.025, Math.PI);
+    mesh(new T.BoxGeometry(sx * 0.9, 0.02, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, y0 + bh - 0.06, -sz / 2 - 0.007); // the status strip
   },
-  directory_terminal(k, it, [sx, sy, sz], ctx) { // a standing terminal where a visitor searches every space of the Grid: a base plate, a pedestal, a tall screen on its −z face, a status strip under the screen
+  search_terminal(k, it, [sx, sy, sz], ctx) { // a standing terminal on the open side, where anyone searches the Grid's public information: a base plate, a pedestal, a tall screen on its −z face, a status strip under the screen
     const y0 = -sy / 2, f = -sz / 2, sh = sy * 0.5, m = it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan;
     mesh(new T.BoxGeometry(sx, 0.04, sz), LAB.steel, k, 0, y0 + 0.02, 0);                                    // the base plate
     mesh(new T.BoxGeometry(sx * 0.7, sy * 0.46, sz * 0.7), LAB.white, k, 0, y0 + 0.04 + sy * 0.23, 0);       // the pedestal
@@ -1147,7 +1175,7 @@ const ROOMS = new Map();
 // the halls: rooms with no parcel (interiors/<id>.json), each in its frame from the model (hallRoom): the Government Core
 // hall in the hub, the Power Hall in the power plant's sphere, the Civic Center in the operations ring and the Immigration
 // Checkpoint in the government core's sphere. [where it is, what it is]
-const HALL_TEXT = { hub: ['hub', 'the Polis chamber in the hub'], 'power-plant': ['power plant', 'where the Grid’s electric power is made and sent out'], 'civic-center': ['operations ring', 'traffic control, the library and the public service desks'], 'immigration-checkpoint': ['government core', 'where every guest and Nous is checked by DID before entering the Grid'] };
+const HALL_TEXT = { hub: ['hub', 'the Polis chamber in the hub'], 'power-plant': ['power plant', 'where the Grid’s electric power is made and sent out'], 'civic-center': ['operations ring', 'traffic control, the library and the public service desks'], 'immigration': ['government core', 'the Grid’s border behind the arrival dock: public information, passport booths, entry gates and the Join desk'] };
 const HALLS = (MODEL.halls || []).filter(h => INTERIORS.has(h.id) && Object.hasOwn(HALL_TEXT, h.id)).map(h => ({ id: h.id, hall: true, name: h.name, where: HALL_TEXT[h.id][0], what: HALL_TEXT[h.id][1], zone: h.zone, address: { wing: h.id, section: 1, deck: 1 }, volume: h.volume, frame: h.frame }));
 const HALL_WING = { sidePlus: { visible: true } }; // a hall is in no wing: nothing of a wing to hide or relight
 const frameMatrix = f => new T.Matrix4().makeBasis(new T.Vector3(...f.x), new T.Vector3(...f.up), new T.Vector3(...f.z)).setPosition(new T.Vector3(...f.origin));
@@ -1235,7 +1263,9 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
 }
 
 // parcels you can look inside: every one with an interior, plus build-yourself shells
-const PICKS = HALLS.concat(PARCELS.filter(p => !Object.hasOwn(HALL_TEXT, p.id) && (INTERIORS.has(p.id) || p.offer === 'build_yourself')));
+// without a pass the live page gets no inside file (window.GRID_INSIDE === false): only the rooms it was given are listed, no empty shells
+const INSIDE_OPEN = !(typeof window !== 'undefined' && window.GRID_INSIDE === false);
+const PICKS = HALLS.concat(PARCELS.filter(p => !Object.hasOwn(HALL_TEXT, p.id) && (INTERIORS.has(p.id) || (INSIDE_OPEN && p.offer === 'build_yourself'))));
 const CHAMBER = PICKS.find(p => p.offer === 'ready_built' && INTERIORS.has(p.id)) || PICKS.find(p => !p.hall && INTERIORS.has(p.id)) || null;
 let inside = null; // the room the camera is in, or null
 const look = { yaw: 0, pitch: 0, eye: new T.Vector3() };
