@@ -690,7 +690,7 @@ const DETAIL = (() => {
 })();
 // craft round the station (in Earth orbit with it, not turning with it): only the craft of the model's fleet
 // (craft/fleet.json), each a Grid object with an owner and a purpose. Nothing else flies here.
-const CRAFT_LOOK = { shuttle: [[9, 2.6, 3.2], 0xd7dadd], cargo_tug: [[7, 3, 3], 0x9aa1a8], maintenance_pod: [[3.5, 2.2, 2.2], 0xeef0f2], patrol_craft: [[5.5, 2, 2.6], 0x8fb4d9] };
+const CRAFT_LOOK = { cargo_tug: [[7, 3, 3], 0x9aa1a8], maintenance_pod: [[3.5, 2.2, 2.2], 0xeef0f2], patrol_craft: [[5.5, 2, 2.6], 0x8fb4d9] };
 const CRAFT = (Array.isArray(MODEL.craft) ? MODEL.craft : []).slice(0, 40).flatMap((c, i) => {
   const look = c && typeof c.kind === 'string' && Object.hasOwn(CRAFT_LOOK, c.kind) ? CRAFT_LOOK[c.kind] : null, o = c && c.orbit;
   if (!look || !o || !(Number(o.radius) > 0) || !Number.isFinite(Number(o.x)) || !Number(o.periodS)) return []; // not a craft the model defines: not drawn
