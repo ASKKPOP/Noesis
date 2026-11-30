@@ -380,6 +380,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   `OPS_RING_RADIUS` / `OPS_RING_TUBE` (pinned by a test in `viz-rs/tests/scene_smoke.rs`). Open: `/map` list lacks the two halls;
   builder test flake `host-crew … meta_search` (search not limited to its own Grid).
 - **Genesis Immigration border BUILT + deployed 2026-11-29 (D-V3-48; PRs 114 design/plan, 115 A Portal standing + exile register, 116 C foreign confirmation, 118 B border/pass/admit/route classes, 119 E map + nginx gate; prod `fb878f7`):** API gate in REPORT mode; inside file gated; next: visitor rights (shops, public homes), then enforce. Coordinate every crew-touching step with the Mac Studio session via `scripts/session-msg.sh`.
+- **Border gate ENFORCED on prod 2026-11-30 (operator: "Yes, enforce"):** `GRID_IMMIGRATION_MODE: enforce` in docker-compose.aws.yml. Visitor entry to open structures (PR 125), "Genesis Polis" (PR 127) and page notices (PR 128) shipped first. Open: visitor trades (no visitor wallet), possibly misclassed Portal routes (community, chat, conversation, Nous skills/norms/lore, spawn, reviewer).
 - **Immigration Center + entry by verified DID 2026-11-29 (D-V3-48; builder PR 26 `c741e5f`, PR 28 `72e46b0`):** a Grid is like a US State
   (Portal = the union). Outside open with no DID; inside needs a visitor pass given at the border after the Portal check (other-Grid DID =
   passport, issuing Grid asked); Visit → Join. Hall `immigration`, zone `immigration`, government core sphere, 26 × 14 × 4.5 m at x 530;
