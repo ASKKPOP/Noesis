@@ -1,6 +1,6 @@
 /**
  * Property tests for the Grid Station View's pure part (grid-model.ts), generated inputs only.
- * P-GRIDMAP-01…04 — verification/PROPERTIES.md. Seed: FC_SEED, else random; printed on every run.
+ * P-GRIDMAP-01…07 — verification/PROPERTIES.md. Seed: FC_SEED, else random; printed on every run.
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -132,6 +132,38 @@ describe('P-GRIDMAP-03: the wing summary counts each parcel once, in its own win
             }),
             opts,
         );
+    });
+});
+
+describe('P-GRIDMAP-07: a home sold empty is never counted as built', () => {
+    it('built = parcels with a crew interior that are not sold empty, so built + build-yourself ≤ parcels', () => {
+        fc.assert(
+            fc.property(published, raw => {
+                const d = parseGridData(raw);
+                expect(d).not.toBeNull();
+                const withInterior = new Set(d!.model.interiors.map(i => i.parcel));
+                for (const w of wingSummary(d!.model)) {
+                    const ps = d!.model.parcels.filter(p => p.address.wing === w.id);
+                    expect(w.built).toBe(ps.filter(p => withInterior.has(p.id) && p.offer !== 'build_yourself').length);
+                    expect(w.built + w.buildYourself).toBeLessThanOrEqual(w.parcels);
+                }
+            }),
+            opts,
+        );
+    });
+    it('Wing D: twelve homes sold empty, each with a reception room, count 0 built', () => {
+        const parcels = Array.from({ length: 12 }, (_, i) => ({
+            id: `D-${String(i % 6 + 1).padStart(2, '0')}-d${i < 6 ? 1 : 2}`,
+            address: { wing: 'D', section: i % 6 + 1, deck: i < 6 ? 1 : 2 },
+            zone: 'residential',
+            offer: 'build_yourself' as const,
+        }));
+        const rows = wingSummary({
+            wings: [{ id: 'D', zone: 'residential' }],
+            parcels,
+            interiors: parcels.map(p => ({ parcel: p.id, items: [] })),
+        } as unknown as Parameters<typeof wingSummary>[0]);
+        expect(rows).toEqual([{ id: 'D', zone: 'residential', parcels: 12, built: 0, readyBuilt: 0, buildYourself: 12 }]);
     });
 });
 

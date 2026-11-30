@@ -100,7 +100,11 @@ export function joinInside(open: GridData, inside: readonly GridInterior[]): Gri
 
 export type WingSummary ={ id: string; zone: string; parcels: number; built: number; readyBuilt: number; buildYourself: number };
 
-/** P-GRIDMAP-03: one row per wing; each parcel counted once, in its own wing; built ⊆ parcels. */
+/**
+ * P-GRIDMAP-03: one row per wing; each parcel counted once, in its own wing; built ⊆ parcels.
+ * P-GRIDMAP-07: a home sold empty (build_yourself) is never counted as built, even when the crew
+ * gave it a reception room: the rest of it is still for its owner to build.
+ */
 export function wingSummary(d: GridData['model']): WingSummary[] {
     const built = new Set(d.interiors.map(i => i.parcel));
     return d.wings.map(w => {
@@ -109,7 +113,7 @@ export function wingSummary(d: GridData['model']): WingSummary[] {
             id: w.id,
             zone: w.zone,
             parcels: ps.length,
-            built: ps.filter(p => built.has(p.id)).length,
+            built: ps.filter(p => p.offer !== 'build_yourself' && built.has(p.id)).length,
             readyBuilt: ps.filter(p => p.offer === 'ready_built').length,
             buildYourself: ps.filter(p => p.offer === 'build_yourself').length,
         };

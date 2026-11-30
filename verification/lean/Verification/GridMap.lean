@@ -151,6 +151,25 @@ theorem built_le (w : W) (ps : List W) (built : W → Bool) :
     ((ps.filter (fun p => p = w)).filter built).length ≤ inWing w ps :=
   List.length_filter_le _ _
 
+/-- P-GRIDMAP-07: a parcel counted as built is never one sold empty. -/
+theorem built_not_empty {α : Type} (ps : List α) (inW hasRoom empty : α → Bool) :
+    ∀ p ∈ ps.filter (fun p => inW p && hasRoom p && !empty p), empty p = false := by
+  intro p hp
+  have h := (List.mem_filter.mp hp).2
+  cases he : empty p
+  · rfl
+  · simp [he] at h
+
+/-- P-GRIDMAP-07: in a wing, built plus sold-empty never exceeds its parcels. -/
+theorem built_add_empty_le {α : Type} (ps : List α) (inW hasRoom empty : α → Bool) :
+    (ps.filter (fun p => inW p && hasRoom p && !empty p)).length
+      + (ps.filter (fun p => inW p && empty p)).length ≤ (ps.filter inW).length := by
+  induction ps with
+  | nil => simp
+  | cons q ps ih =>
+      simp only [List.filter_cons]
+      cases hi : inW q <;> cases hr : hasRoom q <;> cases he : empty q <;> simp <;> omega
+
 /-! ## Refused whole (P-GRIDMAP-04) -/
 
 variable {α : Type} [DecidableEq α]
@@ -264,6 +283,8 @@ end GridMap
 #print axioms GridMap.run_inv
 #print axioms GridMap.total_eq
 #print axioms GridMap.built_le
+#print axioms GridMap.built_not_empty
+#print axioms GridMap.built_add_empty_le
 #print axioms GridMap.parseAll_sound
 #print axioms GridMap.parseAll_bad
 #print axioms GridMap.parseAll_dup
