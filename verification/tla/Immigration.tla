@@ -50,22 +50,30 @@ VARIABLES
     mode,       \* "report" | "enforce"
     lastIssue,  \* ghost: the facts at the last pass issue (valid = FALSE before the first)
     lastAdmit,  \* ghost: the last border decision and whether Home had barred the passport
+    stale,      \* [DIDs -> SUBSET Grids] the Portal still lists a citizenship its Grid froze (lag)
     lastEntry,  \* ghost: the last inside request and the gate's answer (valid = FALSE before the first)
     charged,    \* the DIDs the last Charge charged
     steps
 
 vars == <<known, civic, approved, frozen, exiled, pass, issuerUp, private, mode,
-          lastIssue, lastAdmit, lastEntry, charged, steps>>
+          lastIssue, lastAdmit, stale, lastEntry, charged, steps>>
 
 \* ── What the code computes ──────────────────────────────────────────────
 \* In force = active and not frozen (Area A, computeStanding).
 InForce(d) == civic[d] \ frozen[d]
 \* Home froze or exiled d.
 BarredHome(d) == Home \in frozen[d] \/ Home \in exiled[d]
-\* Other Grids holding an in-force citizenship (decideAdmission step 6).
-ForeignGrids(d) == InForce(d) \ {Home}
-\* P-IMM-02: the Other Grid's answer through the Portal: it confirms only an in-force citizenship it holds.
-ForeignConfirmed(d) == \A g \in ForeignGrids(d) : issuerUp
+\* Other Grids the Portal's record lists as citizenships (decideAdmission step 6). The record may
+\* lag: `stale` are citizenships a Grid froze that the Portal still shows.
+ForeignGrids(d) == (InForce(d) \cup stale[d]) \ {Home}
+\* P-IMM-02: the Other Grid's answer through the Portal: "confirmed" only for an in-force
+\* citizenship it holds; "not_in_force" for one it froze; nothing when it is down.
+IssuerAnswer(d, g) ==
+    IF ~issuerUp THEN "unreachable"
+    ELSE IF g \in InForce(d) THEN "confirmed" ELSE "not_in_force"
+\* Lead ruling 2026-11-29: a citizenship not in force at home is ignored; only an unknowable answer
+\* refuses.
+ForeignConfirmed(d) == \A g \in ForeignGrids(d) : IssuerAnswer(d, g) # "unreachable"
 
 \* decideAdmission, branch for branch (proof is modelled as always shown; a bad proof is a
 \* refusal that changes nothing).
@@ -76,6 +84,16 @@ Decision(d) ==
     ELSE IF Home \in InForce(d) THEN "citizen"
     ELSE IF private THEN "not_permitted"
     ELSE IF ForeignGrids(d) # {} /\ ~ForeignConfirmed(d) THEN "foreign_unconfirmed"
+    ELSE "visit"
+
+\* The same decision were the Portal's record up to date (no stale citizenships).
+DecisionSynced(d) ==
+    IF ~known[d] THEN "unknown_did"
+    ELSE IF Home \in frozen[d] THEN "frozen"
+    ELSE IF Home \in exiled[d] THEN "exiled"
+    ELSE IF Home \in InForce(d) THEN "citizen"
+    ELSE IF private THEN "not_permitted"
+    ELSE IF (InForce(d) \ {Home}) # {} /\ ~issuerUp THEN "foreign_unconfirmed"
     ELSE "visit"
 
 \* tryDid + citizenStateOf + gateDecision: the tier the gate sees and its answer.
@@ -107,6 +125,7 @@ Init ==
     /\ mode = "report"
     /\ lastIssue = [valid |-> FALSE]
     /\ lastAdmit = [valid |-> FALSE]
+    /\ stale = [d \in DIDs |-> {}]
     /\ lastEntry = [valid |-> FALSE]
     /\ charged = {}
     /\ steps = 0
@@ -116,7 +135,7 @@ Step == steps < MaxSteps /\ steps' = steps + 1
 Arrive(d) ==
     /\ Step /\ ~known[d]
     /\ known' = [known EXCEPT ![d] = TRUE]
-    /\ UNCHANGED <<civic, approved, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, lastEntry, charged>>
+    /\ UNCHANGED <<civic, approved, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, stale, lastEntry, charged>>
 
 \* admit: a pass is the only write; a Civic-DID is never touched (P-IMM-05).
 Admit(d) ==
@@ -128,12 +147,12 @@ Admit(d) ==
                                citizen |-> Home \in InForce(d), private |-> private,
                                foreignOk |-> (ForeignGrids(d) = {} \/ ForeignConfirmed(d))]
          ELSE UNCHANGED <<pass, lastIssue>>
-    /\ UNCHANGED <<known, civic, approved, frozen, exiled, issuerUp, private, mode, lastEntry, charged>>
+    /\ UNCHANGED <<known, civic, approved, frozen, exiled, issuerUp, private, mode, lastEntry, charged, stale>>
 
 Expire(d) ==
     /\ Step /\ pass[d]
     /\ pass' = [pass EXCEPT ![d] = FALSE]
-    /\ UNCHANGED <<known, civic, approved, frozen, exiled, issuerUp, private, mode, lastIssue, lastAdmit, lastEntry, charged>>
+    /\ UNCHANGED <<known, civic, approved, frozen, exiled, issuerUp, private, mode, lastIssue, lastAdmit, stale, lastEntry, charged>>
 
 Revoke(d) == Expire(d)
 
@@ -142,34 +161,44 @@ Join(d, g) ==
     /\ Step /\ known[d] /\ g \notin civic[d] /\ g \notin exiled[d]
     /\ approved' = [approved EXCEPT ![d] = @ \cup {g}]
     /\ civic' = [civic EXCEPT ![d] = @ \cup {g}]
-    /\ UNCHANGED <<known, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, lastEntry, charged>>
+    /\ UNCHANGED <<known, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, stale, lastEntry, charged>>
 
+\* A freeze at the Other Grid may not have reached the Portal's record yet (lag).
 Sanction(d, g, k) ==
     /\ Step /\ g \in civic[d]
     /\ IF k = "freeze"
          THEN /\ frozen' = [frozen EXCEPT ![d] = @ \cup {g}] /\ UNCHANGED exiled
-         ELSE /\ exiled' = [exiled EXCEPT ![d] = @ \cup {g}] /\ UNCHANGED frozen
+              /\ \E lag \in BOOLEAN :
+                    stale' = IF lag /\ g # Home /\ g \notin frozen[d]
+                               THEN [stale EXCEPT ![d] = @ \cup {g}] ELSE stale
+         ELSE /\ exiled' = [exiled EXCEPT ![d] = @ \cup {g}] /\ UNCHANGED <<frozen, stale>>
     /\ UNCHANGED <<known, civic, approved, pass, issuerUp, private, mode, lastIssue, lastAdmit, lastEntry, charged>>
+
+\* The Portal's record catches up with the Grids.
+PortalSync(d) ==
+    /\ Step /\ stale[d] # {}
+    /\ stale' = [stale EXCEPT ![d] = {}]
+    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, lastEntry, charged>>
 
 Restart ==
     /\ Step
     /\ lastEntry' = [valid |-> FALSE]
-    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, charged>>
+    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, stale, charged>>
 
 SwitchMode ==
     /\ Step
     /\ mode' = IF mode = "report" THEN "enforce" ELSE "report"
-    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, private, lastIssue, lastAdmit, lastEntry, charged>>
+    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, private, lastIssue, lastAdmit, stale, lastEntry, charged>>
 
 SetIssuer(up) ==
     /\ Step /\ issuerUp # up
     /\ issuerUp' = up
-    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, private, mode, lastIssue, lastAdmit, lastEntry, charged>>
+    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, private, mode, lastIssue, lastAdmit, stale, lastEntry, charged>>
 
 SetVisibility(p) ==
     /\ Step /\ private # p
     /\ private' = p
-    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, mode, lastIssue, lastAdmit, lastEntry, charged>>
+    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, mode, lastIssue, lastAdmit, stale, lastEntry, charged>>
 
 \* report mode lets the request through (and logs); enforce answers by the gate.
 \* Outside routes never consult the border: they are served whatever its state.
@@ -179,15 +208,15 @@ Enter(d, cls) ==
                      served |-> (cls = "outside" \/ mode = "report" \/ GateAllows(d)),
                      hasPass |-> pass[d], barred |-> BarredHome(d),
                      inForce |-> Home \in InForce(d)]
-    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, charged>>
+    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, stale, charged>>
 
 Charge ==
     /\ Step
     /\ charged' = DutyMembers
-    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, lastEntry>>
+    /\ UNCHANGED <<known, civic, approved, frozen, exiled, pass, issuerUp, private, mode, lastIssue, lastAdmit, stale, lastEntry>>
 
 Next ==
-    \/ \E d \in DIDs : Arrive(d) \/ Admit(d) \/ Expire(d) \/ Revoke(d)
+    \/ \E d \in DIDs : Arrive(d) \/ Admit(d) \/ Expire(d) \/ Revoke(d) \/ PortalSync(d)
     \/ \E d \in DIDs, cls \in {"inside", "outside"} : Enter(d, cls)
     \/ \E d \in DIDs, g \in Grids : Join(d, g)
     \/ \E d \in DIDs, g \in Grids, k \in {"freeze", "exile"} : Sanction(d, g, k)
@@ -218,9 +247,15 @@ TypeOK ==
     /\ issuerUp \in BOOLEAN /\ private \in BOOLEAN
     /\ mode \in {"report", "enforce"}
     /\ charged \subseteq DIDs
+    /\ stale \in [DIDs -> SUBSET Grids]
     /\ (lastAdmit.valid => lastAdmit.result \in {"unknown_did", "frozen", "exiled", "citizen",
                                                   "not_permitted", "foreign_unconfirmed", "visit"})
     /\ steps \in 0..MaxSteps
+
+\* P-IMM-09: one passport, one answer — whenever the issuing Grid answers, the border's decision
+\* is the one it would make with the Portal's record up to date: a citizenship not in force at
+\* its home Grid never changes it.
+OneAnswer == issuerUp => \A d \in DIDs : Decision(d) = DecisionSynced(d)
 
 \* P-IMM-03: a DID Home froze or exiled is never admitted — no pass was issued to it while
 \* barred, and it is not served an inside route in enforce mode.

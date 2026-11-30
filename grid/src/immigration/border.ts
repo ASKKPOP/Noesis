@@ -7,8 +7,11 @@
  *   3 Genesis law  this Grid froze or exiled it                      → frozen / exiled
  *   4 citizen      it holds an in-force Civic-DID here               → citizen (no pass)
  *   5 private      a private Grid admits only its citizens           → not_permitted
- *   6 foreign      a citizen of other Grids: every such citizenship must be confirmed by its Grid
- *                  through the Portal (C1)                           else foreign_unconfirmed
+ *   6 foreign      a citizen of other Grids: each such Grid is asked through the Portal (C1).
+ *                  in force there → confirmed; NOT in force there (frozen, revoked: `not_citizen`)
+ *                  → that citizenship is ignored and recorded (lead ruling 2026-11-29: only this
+ *                  Grid's own freeze or exile refuses; no Polis bars anyone from every Grid);
+ *                  unreachable or a mismatched answer → foreign_unconfirmed
  *   7 visit        a visitor pass is issued
  * Another Grid's exile never stops anyone (step 7 records it in immigration.pass_issued).
  *
@@ -45,7 +48,25 @@ export interface AdmitInput {
 
 // ── The pure decision ────────────────────────────────────────────────────────
 
-/** The foreign step's answer: no other citizenship, all confirmed, or not. */
+/** One issuing Grid's answer, as the border reads it. */
+export type ForeignAnswer = 'confirmed' | 'not_in_force' | 'unconfirmed';
+
+/** C1's result for one claimed citizenship: in force (same Grid and kind), not in force there, or
+ *  not knowable (unreachable, a mismatched or malformed answer — fail-closed). */
+export function classifyForeign(r: ForeignResult | null, issuer: string, kind: PassportKind): ForeignAnswer {
+    if (!r || typeof r !== 'object') return 'unconfirmed';
+    if (r.ok === true) return lc(String(r.grid)) === issuer && r.kind === kind ? 'confirmed' : 'unconfirmed';
+    return r.reason === 'not_citizen' ? 'not_in_force' : 'unconfirmed';
+}
+
+/** The foreign step over every answer. One unknowable answer refuses; a citizenship not in force at
+ *  its home Grid never does. */
+export function foreignStep(answers: readonly ForeignAnswer[]): ForeignStep {
+    if (answers.length === 0) return 'none';
+    return answers.some((a) => a === 'unconfirmed') ? 'unconfirmed' : 'confirmed';
+}
+
+/** The foreign step's answer: no other citizenship, all confirmed or not in force, or not. */
 export type ForeignStep = 'none' | 'confirmed' | 'unconfirmed';
 
 /** The lookups' answers, in the order they are made. `standing: null` = the lookup failed. */
@@ -161,28 +182,29 @@ async function decideAndAct(existenceDid: string, proofOk: boolean, deps: Border
 
     const s = standing as PassportStanding; // non-null: decideAdmission refused on null
     const kind = s.kind as PassportKind;
-    let foreign: ForeignStep = 'none';
     const others = foreignGrids(s, grid);
-    if (others.length > 0) {
-        foreign = 'confirmed';
-        for (const issuer of others) {
-            let r: ForeignResult;
-            try {
-                r = await deps.foreign.confirm(existenceDid, issuer, kind);
-            } catch {
-                r = { ok: false, reason: 'issuer_unreachable' };
-            }
-            const ok = r.ok === true && lc(r.grid) === issuer && r.kind === kind;
-            if (ok) {
-                appendImmigrationForeignConfirmed(deps.audit, { did_hash: didHash, grid, issuer_grid: issuer, kind, tick: tick() });
-            } else {
-                const reason = r.ok === false && ['issuer_unreachable', 'not_citizen', 'mismatch'].includes(r.reason) ? r.reason : 'mismatch';
-                appendImmigrationForeignRefused(deps.audit, { did_hash: didHash, grid, issuer_grid: issuer, reason, tick: tick() });
-                foreign = 'unconfirmed';
-                break;
-            }
+    const answers: ForeignAnswer[] = [];
+    const notInForce: string[] = [];
+    for (const issuer of others) {
+        let r: ForeignResult | null;
+        try {
+            r = await deps.foreign.confirm(existenceDid, issuer, kind);
+        } catch {
+            r = { ok: false, reason: 'issuer_unreachable' };
+        }
+        const a = classifyForeign(r, issuer, kind);
+        answers.push(a);
+        if (a === 'confirmed') {
+            appendImmigrationForeignConfirmed(deps.audit, { did_hash: didHash, grid, issuer_grid: issuer, kind, tick: tick() });
+        } else if (a === 'not_in_force') {
+            notInForce.push(issuer); // ignored; recorded on pass_issued
+        } else {
+            const reason = r && r.ok === false && (r.reason === 'issuer_unreachable' || r.reason === 'mismatch') ? r.reason : 'mismatch';
+            appendImmigrationForeignRefused(deps.audit, { did_hash: didHash, grid, issuer_grid: issuer, reason, tick: tick() });
+            break;
         }
     }
+    const foreign = foreignStep(answers);
 
     const decision = decideAdmission({ gridName: grid, proofOk, standing: s, isPrivate, foreign });
     if (decision.status === 'refused') return refuse(decision.reason);
@@ -197,7 +219,7 @@ async function decideAndAct(existenceDid: string, proofOk: boolean, deps: Border
     const exiles = [...new Set(s.exiledFrom.map((e) => lc(e.grid)))].filter((g) => g !== grid).sort();
     appendImmigrationPassIssued(deps.audit, {
         did_hash: didHash, expires_at: issued.expiresAt, foreign_exile_grid: exiles.join(','),
-        grid, kind, pass_id: issued.pid, tick: tick(),
+        grid, home_citizenship_not_in_force: notInForce.sort().join(','), kind, pass_id: issued.pid, tick: tick(),
     });
     return { status: 'visitor', token: issued.token, expiresAt: issued.expiresAt };
 }

@@ -134,6 +134,66 @@ theorem fail_closed (f : Facts) (h : f.proofOk = false ∨ f.standing = none) :
     | false => exact ⟨.bad_proof, by unfold decideAdmission; simp [hp]⟩
     | true => exact ⟨.lookup_failed, by unfold decideAdmission; simp [hp, h]⟩
 
+/-- One issuing Grid's answer as the border reads it (`classifyForeign`). -/
+inductive ForeignAnswer where
+  | confirmed | not_in_force | unconfirmed
+  deriving DecidableEq, Repr
+
+/-- `foreignStep`: no answers is `none`; any unknowable answer refuses; a citizenship not in force
+at its home Grid never does (lead ruling 2026-11-29). -/
+def foreignStep (answers : List ForeignAnswer) : Foreign :=
+  if answers = [] then .none
+  else if answers.any (· == .unconfirmed) then .unconfirmed else .confirmed
+
+/-- P-IMM-09: one passport, one answer — adding a citizenship its home Grid reports not in force
+never changes the foreign step's answer when there was at least one other answer. -/
+theorem not_in_force_ignored (answers : List ForeignAnswer) (h : answers ≠ []) :
+    foreignStep (.not_in_force :: answers) = foreignStep answers := by
+  unfold foreignStep
+  simp [h]
+
+/-- P-IMM-09: answers that are all "not in force" are never a refusal. -/
+theorem only_unknowable_refuses (answers : List ForeignAnswer) :
+    foreignStep answers = .unconfirmed ↔ ∃ a ∈ answers, a = .unconfirmed := by
+  unfold foreignStep
+  by_cases h : answers = []
+  · subst h; simp
+  · simp [h, List.any_eq_true]
+
+/-- Answers that are all "not in force" (and at least one) are `confirmed`, never a refusal. -/
+theorem all_not_in_force_confirmed (n : Nat) :
+    foreignStep (List.replicate (n + 1) .not_in_force) = .confirmed := by
+  unfold foreignStep
+  simp [List.any_eq_true, List.mem_replicate]
+
+/-- The standing with every foreign citizenship dropped (what the Portal shows once its record
+has caught up with Grids that froze them). -/
+def dropForeign (s : Standing) (here : String) : Standing :=
+  { s with citizenOf := s.citizenOf.filter (fun g => g == here) }
+
+theorem dropForeign_mem (s : Standing) (here : String) :
+    here ∈ (dropForeign s here).citizenOf ↔ here ∈ s.citizenOf := by
+  simp [dropForeign, List.mem_filter]
+
+theorem dropForeign_no_foreign (s : Standing) (here : String) :
+    foreignGrids (dropForeign s here) here = [] := by
+  unfold foreignGrids dropForeign
+  simp only [List.filter_filter]
+  apply List.filter_eq_nil_iff.mpr
+  intro g _
+  by_cases h : g = here <;> simp [h]
+
+/-- P-IMM-09 at the border: one passport, one answer. A holder whose every foreign citizenship
+its home Grid reports not in force gets the same decision as the same holder with those
+citizenships gone from the Portal's record. -/
+theorem stale_citizenship_same_decision (f : Facts) (s : Standing) (hs : f.standing = some s) (n : Nat)
+    (hf : f.foreign = foreignStep (List.replicate (n + 1) .not_in_force)) :
+    decideAdmission f = decideAdmission { f with standing := some (dropForeign s f.gridName), foreign := .none } := by
+  rw [all_not_in_force_confirmed] at hf
+  unfold decideAdmission
+  simp only [hs, dropForeign_mem, dropForeign_no_foreign, hf]
+  simp [dropForeign]
+
 /-- What the decision does to the world: a visit adds a pass; nothing else is written. -/
 structure World where
   civic : List (String × String)   -- (grid, existence-DID) with a Civic-DID
@@ -254,5 +314,9 @@ theorem pass_only_never_charged (rows : List CivicRow) (g d : String)
 #print axioms barred_citizen_refused
 #print axioms duty_member_is_citizen
 #print axioms pass_only_never_charged
+#print axioms not_in_force_ignored
+#print axioms only_unknowable_refuses
+#print axioms all_not_in_force_confirmed
+#print axioms stale_citizenship_same_decision
 
 end Immigration

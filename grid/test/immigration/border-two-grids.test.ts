@@ -40,14 +40,37 @@ describe('admit against two in-process Grids (genesis + testgrid)', () => {
         expect(events(hh)).toEqual(['immigration.foreign_confirmed', 'immigration.pass_issued']);
     });
 
-    it('a testgrid-frozen person (testgrid says not in force) is refused, no pass', async () => {
+    it('frozen at testgrid → a visitor in BOTH paths: testgrid says so, or the Portal already shows it', async () => {
         const { store, h: hh } = world();
         store.join('testgrid', PERSON);
         store.setFrozen('testgrid', PERSON, 1);
+        const viaIssuer = await admitPerson(hh); // Portal still lists testgrid; testgrid answers not in force
+        expect([viaIssuer.statusCode, viaIssuer.json().status]).toEqual([200, 'visitor']);
+        expect(events(hh)).toEqual(['immigration.pass_issued']);
+        expect(hh.audit.all()[0].payload).toMatchObject({ home_citizenship_not_in_force: 'testgrid' });
+        await hh.app.close();
+        const w2 = world();
+        w2.h.standing.set(PERSON, { citizenOf: [], frozenIn: ['testgrid'] }); // the Portal already knows
+        const viaPortal = await admitPerson(w2.h);
+        expect([viaPortal.statusCode, viaPortal.json().status]).toEqual([200, 'visitor']);
+        expect(w2.h.audit.all()[0].payload).toMatchObject({ home_citizenship_not_in_force: '' });
+    });
+
+    it('revoked at testgrid → a visitor too', async () => {
+        const { store, h: hh } = world();
+        store.join('testgrid', PERSON);
+        store.revoke('testgrid', PERSON);
+        expect((await admitPerson(hh)).json().status).toBe('visitor');
+    });
+
+    it('a mismatched answer (testgrid holds a different kind) → refused foreign_unconfirmed, no pass', async () => {
+        const { store, h: hh } = world();
+        store.join('testgrid', PERSON);
+        // the Portal claims a nous kind for this human passport: the confirmer refuses it as mismatch
+        hh.standing.set(PERSON, { citizenOf: ['testgrid'], kind: 'nous' });
         const r = await admitPerson(hh);
         expect([r.statusCode, r.json()]).toEqual([403, { status: 'refused', reason: 'foreign_unconfirmed' }]);
-        expect(events(hh)).toEqual(['immigration.foreign_refused', 'immigration.pass_refused']);
-        expect(hh.audit.all()[0].payload).toMatchObject({ issuer_grid: 'testgrid', reason: 'not_citizen' });
+        expect(hh.audit.all()[0].payload).toMatchObject({ reason: 'mismatch' });
         expect(hh.passStore.rows.size).toBe(0);
     });
 

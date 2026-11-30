@@ -4,6 +4,8 @@
  * P-IMM-03  a passport this Grid froze or exiled is never let in (admit).
  * P-IMM-04  a pass is issued only after a passing standing and, for a foreign citizen, a
  *           confirmation of every foreign citizenship (same Grid, same kind).
+ * P-IMM-09  one passport, one answer: a citizenship not in force at its home Grid never changes
+ *           the border's answer, whether the Portal's record still shows it or not.
  * P-IMM-06  the civic obligation charges citizens only (listDutyMembers, civicDutyDenies).
  * P-IMM-07  in enforce mode an inside route answers only visitor / citizen (in force) /
  *           government / exempt; every outside route answers everyone (gateDecision, runInsideGate).
@@ -71,7 +73,7 @@ const world = fc.record({
 });
 type World = typeof world extends fc.Arbitrary<infer T> ? T : never;
 
-interface Run { result: AdmitResult; issued: number; confirms: { grid: string; kind: string; ok: boolean }[]; audit: AuditChain }
+interface Run { result: AdmitResult; issued: number; confirms: { grid: string; kind: string; ok: boolean; notInForce?: boolean }[]; audit: AuditChain }
 
 async function run(w: World): Promise<Run> {
     const audit = new AuditChain();
@@ -87,7 +89,7 @@ async function run(w: World): Promise<Run> {
                 const a = w.foreign[call++ % w.foreign.length];
                 if (a === 'throw') { confirms.push({ grid: g, kind: k, ok: false }); throw new Error('net'); }
                 const r: ForeignResult = a === 'echo' ? { ok: true, grid: g, kind: k } : a;
-                confirms.push({ grid: g, kind: k, ok: r.ok === true && r.grid.toLowerCase() === g && r.kind === k });
+                confirms.push({ grid: g, kind: k, ok: r.ok === true && r.grid.toLowerCase() === g && r.kind === k, notInForce: r.ok === false && r.reason === 'not_citizen' });
                 return r;
             },
         },
@@ -125,7 +127,8 @@ function oracle(w: World): AdmitResult['status'] | string {
     for (const g of others) {
         const a = w.foreign[i++ % w.foreign.length];
         const ok = a === 'echo' || (a !== 'throw' && a.ok === true && a.grid.toLowerCase() === g && a.kind === s.kind);
-        if (!ok) return 'refused:foreign_unconfirmed';
+        const notInForce = a !== 'echo' && a !== 'throw' && a.ok === false && a.reason === 'not_citizen'; // ignored (lead ruling)
+        if (!ok && !notInForce) return 'refused:foreign_unconfirmed';
     }
     if (w.issueFails) return 'refused:lookup_failed';
     return 'visitor';
@@ -173,11 +176,56 @@ describe('admit — properties', () => {
             expect(s.frozenIn.some(isHome) || s.exiledFrom.some((e) => isHome(e.grid)) || s.citizenOf.some(isHome)).toBe(false);
             const foreign = foreignGrids(s, 'genesis');
             expect(r.confirms.map((c) => c.grid)).toEqual(foreign);
-            expect(r.confirms.every((c) => c.ok && c.kind === s.kind)).toBe(true);
+            // each foreign citizenship was confirmed (same Grid and kind) or reported not in force at home
+            expect(r.confirms.every((c) => (c.ok || c.notInForce) && c.kind === s.kind)).toBe(true);
+            const issuedAudit = r.audit.all().find((e) => e.eventType === 'immigration.pass_issued')!.payload as { home_citizenship_not_in_force: string };
+            expect(issuedAudit.home_citizenship_not_in_force).toBe(r.confirms.filter((c) => c.notInForce).map((c) => c.grid).sort().join(','));
             // and the pure decision agrees
             expect(decideAdmission({ gridName: 'genesis', proofOk: true, standing: s, isPrivate: false, foreign: foreign.length ? 'confirmed' : 'none' }))
                 .toEqual({ status: 'visit' });
         }), opts);
+    });
+});
+
+/* ─────────────────────────────── P-IMM-09 ─────────────────────────────── */
+describe('P-IMM-09 — one passport, one answer', () => {
+    const answerArb = fc.constantFrom('in_force', 'not_citizen', 'unreachable', 'mismatch');
+    it('a citizenship not in force at home answers the same whether the Portal still lists it or not', async () => {
+        await fc.assert(fc.asyncProperty(
+            fc.dictionary(fc.constantFrom('testgrid', 'commerce', 'moon', 'mars'), answerArb, { maxKeys: 3 }),
+            fc.constantFrom('testgrid', 'commerce', 'moon', 'mars', 'venus'),
+            fc.constantFrom('human' as const, 'nous' as const),
+            fc.boolean(),
+            async (answers, stale, kind, portalKnowsFrozen) => {
+                const runWith = async (citizenOf: string[], frozenIn: string[]) => {
+                    const audit = new AuditChain();
+                    let issued = 0;
+                    const deps: BorderDeps = {
+                        gridName: 'Genesis', isPrivate: () => false,
+                        async standing() { return { exists: true, kind, citizenOf, frozenIn, exiledFrom: [] }; },
+                        foreign: {
+                            async confirm(_d, g, k) {
+                                const a = g === stale ? 'not_citizen' : answers[g];
+                                if (a === 'in_force') return { ok: true, grid: g, kind: k };
+                                if (a === 'not_citizen') return { ok: false, reason: 'not_citizen' };
+                                if (a === 'mismatch') return { ok: false, reason: 'mismatch' };
+                                return { ok: false, reason: 'issuer_unreachable' };
+                            },
+                        },
+                        consumeNonce: () => true, verifyBrainSig: async () => true,
+                        async issuePass() { issued++; return { token: 't', pid: '00000000-0000-4000-8000-00000000000b', expiresAt: 9 }; },
+                        audit, tick: () => 1,
+                    };
+                    const r = await admit({ existenceDid: DID, proof: { kind: 'portal_session', did: DID } }, deps);
+                    return { status: label(r), issued };
+                };
+                const base = Object.keys(answers).filter((g) => g !== stale);
+                // The Portal still lists the stale citizenship (its home Grid says not in force)…
+                const listed = await runWith([...base, stale], []);
+                // …or the Portal already knows it is frozen there.
+                const known = await runWith(base, portalKnowsFrozen ? [stale] : []);
+                expect(listed).toEqual(known);
+            }), opts);
     });
 });
 
