@@ -67,6 +67,11 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-CREWBUILT-02 | An owner's build succeeds only on a parcel with no structure; in the Genesis Core that is only Wing D (residential 0013–0024), until a Polis opens new land (or a crew parcel the reconcile had to leave alone). | verification/tla/CrewBuilt.tla | verification/lean/Verification/CrewBuilt.lean | grid/test/civic/crew-built.property.test.ts |
 | P-CREWBUILT-03 | The reconcile never changes an owner, an owned parcel or an existing structure, and reconcile ∘ reconcile = reconcile. | verification/tla/CrewBuilt.tla | verification/lean/Verification/CrewBuilt.lean | grid/test/civic/crew-built.property.test.ts |
 | P-CREWBUILT-04 | Splitting the seed plan into bands changes no parcel id, ring, zone, price, sector or order. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewBuilt.lean | grid/test/civic/crew-built.property.test.ts |
+| P-HOME-01 | Only the owner's own call changes whether a built structure is public or private, or its entry list; a call by anyone else changes nothing. | verification/tla/HomeEntry.tla | verification/lean/Verification/HomeEntry.lean | grid/test/civic/home-entry.property.test.ts |
+| P-HOME-02 | After the owner's call the structure is public exactly when the owner asked for `open`, private when it asked for `allowlist`, and its entry list is the one given. | verification/tla/HomeEntry.tla | verification/lean/Verification/HomeEntry.lean | grid/test/civic/home-entry.property.test.ts |
+| P-HOME-03 | A visitor is admitted to a built structure exactly when it is the owner, or the structure is not derelict and is public or lists the visitor. The owner is never locked out. | verification/tla/HomeEntry.tla | verification/lean/Verification/HomeEntry.lean | grid/test/civic/home-entry.property.test.ts |
+| P-HOME-04 | Nobody is inside a structure who may not enter it by its setting: when the owner makes it private, everyone inside who is neither the owner nor on the list is sent out, and exactly those. | verification/tla/HomeEntry.tla | verification/lean/Verification/HomeEntry.lean | grid/test/civic/home-entry.property.test.ts |
+| P-HOME-05 | An invitation puts one DID on the entry list and never changes whether the structure is public or private. | verification/tla/HomeEntry.tla | verification/lean/Verification/HomeEntry.lean | grid/test/civic/home-entry.property.test.ts |
 | P-CREWLAYOUT-01 | Every parcel cell of the crew-built Grid's Bevy view lies inside its wing's shell: between the wing's ends, strictly between its inner and outer hull, within its width. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
 | P-CREWLAYOUT-02 | Parcel cells do not overlap: two cells of one wing are apart along it or across its decks; each address holds at most one cell, and every parcel with a place in its wing is drawn (the first at its address). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
 | P-CREWLAYOUT-04 | A published crew model with any malformed field, a wing or parcel id twice, or a wing whose decks do not fit above the spine is refused whole: Bevy gets nothing partial (structure detail is read as the crew viewer reads it: a malformed detail part is dropped, P-CREWDETAIL-01; `details` that is not a list of files refuses the model). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
@@ -283,6 +288,15 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   - The reconcile emits no audit event (as the seed, Phase 58): R-31-01 zero-diff, broadcast allowlist +0.
   - **TLA+ N/A for P-CREWBUILT-04 (V-9.2):** `buildGenesisCoreParcels` is pure; Lean proves a band split anywhere
     numbers every zone the same, the property tests compare the real builder with the old one.
+- **P-HOME-\*** (`grid/src/civic/parcel-registry.ts` mayEnter, setEntryPolicy, admitToAllowlist, join; D-V3-48: a home is public or
+  private, the owner's choice). Class A, not on the correctness-critical list: 2 seeds.
+  - The setting is the structure's `visibility`. `setEntryPolicy` moves it with the policy; `entryPolicy.policy` on a row written before
+    2026-11-29 may disagree with `visibility` (a private home with policy `open`), and the gates read `visibility` and the list only.
+  - "Sent out" (P-HOME-04) is about the setting. The upkeep ladder is separate: a home that turns derelict does not send out who is inside;
+    it only refuses new non-owner entries (unchanged behaviour, in the model as Decay).
+  - Who may invite (owner or staff) is the route's check and is not in the models. The models hold one structure; the test runs the real
+    registry. TLC bounds: 4 DIDs, every entry list, public and private; 102,676 states generated, 728 distinct, depth 8.
+  - Not covered: that the database row equals memory after the change (a unit test checks the store's statement, not a restart).
 - **P-SKILLTRUST-\*** are about the Brain's last read of its ties, not the tie at that instant. The Brain reads its ties
   before it handles a taught skill, in the tick before a quarantined skill is due, and at least every 60 ticks. A tie
   can cool after the read and before the sweep (one tick apart when the Brain keeps up), and the skill still joins.

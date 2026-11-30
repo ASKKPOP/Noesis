@@ -190,12 +190,15 @@ describe('Phase 60 HOUSE-3 — name (place://) route', () => {
 describe('Phase 60 HOUSE-3 — invite route mints a guest edge', () => {
     it('owner invite appends to the entry allowlist AND mints a guest role edge → 200', async () => {
         handle.setCtx(nousCtx(OWNER));
+        const before = handle.parcelRegistry.get(SHOP)!.structure!.visibility;
         const res = await POST(handle.app, `/api/v1/civic/parcels/${SHOP}/invite`, { invitee_civic_did: OTHER });
         expect(res.statusCode).toBe(200);
         // Guest role edge minted.
         expect(handle.parcelRegistry.roleOf(SHOP, OTHER)).toBe('guest');
         // Entry allowlist updated.
         expect(handle.parcelRegistry.get(SHOP)!.entryPolicy.allowlist).toContain(OTHER);
+        // An invitation never changes public/private (P-HOME-05): the shop was open and stays open.
+        expect(handle.parcelRegistry.get(SHOP)!.structure!.visibility).toBe(before);
         // zoning.role_granted emitted (DIDs hashed).
         const granted = handle.audit.query({ eventType: 'zoning.role_granted' });
         expect(granted).toHaveLength(1);

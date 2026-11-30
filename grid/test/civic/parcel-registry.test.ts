@@ -185,6 +185,54 @@ describe('ParcelRegistry — join / leave / entry policy', () => {
         expect(r.leave('genesis:business:0001', BOB)).toEqual({ ok: false, reason: 'not_present' });
     });
 
+    // D-V3-48: a home is public or private, the owner's choice — P-HOME-01…05.
+    it('the owner opens a PRIVATE structure: policy open makes it public (P-HOME-02)', () => {
+        r.build('genesis:business:0001', ALICE, { name: 'Den', type: 'workshop', visibility: 'private' }, 1);
+        expect(r.join('genesis:business:0001', BOB)).toEqual({ ok: false, reason: 'not_permitted' });
+        const res = r.setEntryPolicy('genesis:business:0001', ALICE, { policy: 'open', allowlist: [] });
+        expect(res.ok && res.parcel.structure?.visibility).toBe('open');
+        expect(r.join('genesis:business:0001', BOB).ok).toBe(true);
+    });
+
+    it('the owner closes an OPEN structure: policy allowlist makes it private and sends strangers out (P-HOME-02, P-HOME-04)', () => {
+        const CAROL = 'did:noesis:nous:carol';
+        r.build('genesis:business:0001', ALICE, { name: 'Cafe', type: 'venue', visibility: 'open' }, 1);
+        r.join('genesis:business:0001', ALICE);
+        r.join('genesis:business:0001', BOB);
+        r.join('genesis:business:0001', CAROL);
+        const res = r.setEntryPolicy('genesis:business:0001', ALICE, { policy: 'allowlist', allowlist: [BOB] });
+        expect(res.ok && res.parcel.structure?.visibility).toBe('private');
+        expect(res.ok && res.ejected).toEqual([CAROL]);
+        expect(r.occupants('genesis:business:0001').sort()).toEqual([ALICE, BOB].sort());
+        expect(r.join('genesis:business:0001', CAROL)).toEqual({ ok: false, reason: 'not_permitted' });
+        expect(r.join('genesis:business:0001', BOB).ok).toBe(true);
+    });
+
+    it('only the owner changes the setting (P-HOME-01)', () => {
+        r.build('genesis:business:0001', ALICE, { name: 'Den', type: 'workshop', visibility: 'private' }, 1);
+        const res = r.setEntryPolicy('genesis:business:0001', BOB, { policy: 'open', allowlist: [] });
+        expect(res).toEqual({ ok: false, reason: 'not_owner' });
+        expect(r.get('genesis:business:0001')?.structure?.visibility).toBe('private');
+        expect(r.join('genesis:business:0001', BOB)).toEqual({ ok: false, reason: 'not_permitted' });
+    });
+
+    it('an invitation admits one DID and never changes public/private (P-HOME-05)', () => {
+        r.build('genesis:business:0001', ALICE, { name: 'Cafe', type: 'venue', visibility: 'open' }, 1);
+        const open = r.admitToAllowlist('genesis:business:0001', BOB);
+        expect(open.ok && open.parcel.structure?.visibility).toBe('open');
+        expect(open.ok && open.parcel.entryPolicy.policy).toBe('open');
+        expect(r.join('genesis:business:0001', 'did:noesis:nous:carol').ok).toBe(true);
+
+        const r2 = seeded();
+        r2.purchase('genesis:business:0001', ALICE, 1000);
+        r2.build('genesis:business:0001', ALICE, { name: 'Den', type: 'workshop', visibility: 'private' }, 1);
+        const priv = r2.admitToAllowlist('genesis:business:0001', BOB);
+        expect(priv.ok && priv.parcel.structure?.visibility).toBe('private');
+        expect(r2.join('genesis:business:0001', BOB).ok).toBe(true);
+        expect(r2.join('genesis:business:0001', 'did:noesis:nous:carol')).toEqual({ ok: false, reason: 'not_permitted' });
+        expect(r.admitToAllowlist('genesis:residential:0001', BOB)).toEqual({ ok: false, reason: 'no_structure' });
+    });
+
     it('setEntryPolicy requires a built structure', () => {
         const res = r.setEntryPolicy('genesis:business:0001', ALICE, { policy: 'allowlist', allowlist: [] });
         expect(res).toEqual({ ok: false, reason: 'no_structure' });
