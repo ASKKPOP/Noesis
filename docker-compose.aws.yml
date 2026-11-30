@@ -74,6 +74,9 @@ services:
   grid:
     environment:
       GRID_CORS_ORIGINS: "https://${DOMAIN:-localhost},https://portal.${DOMAIN:-localhost},https://system.${DOMAIN:-localhost}"
+      # D-V3-48: the border's pass cookie is set for the apex too, so nginx's gate on
+      # ${DOMAIN}/grids/data/<grid>.inside.json receives it (empty = host-only).
+      GRID_PASS_COOKIE_DOMAIN: ${DOMAIN:-}
       # Account notices by email (AWS SES). Empty = the Grid sends no email.
       ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
       ALERT_EMAIL_REGION: ${ALERT_EMAIL_REGION:-}

@@ -23,6 +23,17 @@ import type { DIDContext } from '../preHandlers/types.js';
 
 const COOKIE_SECURE = process.env['GRID_COOKIE_SECURE'] !== 'false';
 
+/**
+ * D-V3-48 E1: the domain the pass cookie is set for, so the web server in front of the Grid's own
+ * pages (`${DOMAIN}/grids/data/<grid>.inside.json`, nginx auth_request → pass/check) receives it too:
+ * the Grid answers on api.${DOMAIN}, the map and the crew viewer on ${DOMAIN}. Unset (or not a plain
+ * host name) = a host-only cookie, as before.
+ */
+export function passCookieDomain(raw: string | undefined): string | undefined {
+    const d = raw?.trim().toLowerCase();
+    return d && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(d) ? d : undefined;
+}
+
 const REFUSAL_STATUS: Record<RefusalReason, number> = {
     bad_proof: 401,
     frozen: 409,
@@ -100,11 +111,13 @@ function sendResult(reply: FastifyReply, result: AdmitResult, person: boolean): 
     if (result.status === 'citizen') return reply.code(200).send({ status: 'citizen' });
     if (result.status === 'visitor') {
         if (person) {
+            const domain = passCookieDomain(process.env['GRID_PASS_COOKIE_DOMAIN']);
             reply.setCookie(PASS_COOKIE, result.token, {
                 httpOnly: true,
                 sameSite: 'strict',
                 secure: COOKIE_SECURE,
                 path: '/',
+                ...(domain ? { domain } : {}),
                 expires: new Date(result.expiresAt),
             });
             return reply.code(200).send({ status: 'visitor', expires_at: result.expiresAt });

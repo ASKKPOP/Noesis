@@ -72,6 +72,25 @@ server {
     # Live Grid view (viewer page + data pushed by the builder) — served by the guide container.
     location /grids/  { proxy_pass http://noesis_guide; }
     location = /grids { return 302 /grids/; }
+    # D-V3-48: a Grid's inside model (its rooms) only past the border — a live visitor pass (the
+    # httpOnly cookie noesis_pass, set by api.${DOMAIN} for ${DOMAIN} via GRID_PASS_COOKIE_DOMAIN) or
+    # a citizen. 401 otherwise; the check failing or the Grid down is 500 (fail-closed). A regex
+    # location, so it wins over the /grids/ prefix above; the rest of /grids/ stays open.
+    location ~ ^/grids/data/[^/]+\.inside\.json$ {
+        auth_request /_immigration/pass-check;
+        proxy_pass http://noesis_guide;
+    }
+    location = /_immigration/pass-check {
+        internal;
+        proxy_pass http://noesis_grid/api/v1/immigration/pass/check;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host              api.${DOMAIN};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Cookie            $http_cookie;
+    }
     # Wiki (single source of truth — MkDocs static site) under /wiki/.
     location /wiki/   { proxy_pass http://noesis_wiki; }
     location = /wiki  { return 302 /wiki/; }
