@@ -75,7 +75,7 @@ See [[philosophy]].
 | D-V3-08 | Allowlist budget (+52 events for v3.0) | LOCKED |
 | D-V3-09 | Bios sybil cost for founding civic structures | LOCKED |
 | D-V3-10 | Documentation Sync Rule | LOCKED |
-| D-V3-11..15 | Visit-vs-action axis (read open, write needs Civic-DID) | LOCKED |
+| D-V3-11..15 | Visit-vs-action axis (read open, write needs Civic-DID) | LOCKED · reading the *inside* of a Grid superseded by D-V3-48 (2026-11-29): only the outside stays open |
 | D-V3-16 | Local Brain with Local AI (Type A) | LOCKED |
 | D-V3-17 | Local Docker = dev/test; production = remote | LOCKED |
 | D-V3-18 | Constitutional operator framework (Henry bound) | LOCKED |
