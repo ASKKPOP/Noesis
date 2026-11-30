@@ -47,6 +47,9 @@ RUN mkdir -p /sockets
 
 # Non-root user
 RUN addgroup -S noesis && adduser -S nous -G noesis
+# D-V3-48: the Grid's own secrets (the border's pass-signing key). A named volume is mounted here
+# on prod (docker-compose.aws.yml); a fresh named volume takes this directory's owner and mode.
+RUN mkdir -p /var/lib/noesis-grid && chown nous:noesis /var/lib/noesis-grid && chmod 700 /var/lib/noesis-grid
 USER nous
 
 EXPOSE 8080

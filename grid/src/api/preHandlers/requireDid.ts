@@ -62,7 +62,8 @@ export async function requirePortalSession(
     services?: TryDidServices,
 ): Promise<DIDContext | null> {
     const ctx = await tryDid(req, services);
-    if (!ctx) {
+    // D-V3-48: a visitor pass is not a Portal session (nor an operator identity, D-V3-36).
+    if (!ctx || ctx.tier === 'visitor') {
         reply.code(401).send({
             error: 'portal_session_required',
             accepted_methods: ['portal_session'],

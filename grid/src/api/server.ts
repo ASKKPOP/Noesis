@@ -72,7 +72,7 @@ import type { HumanRegistry } from '../human/index.js';
 import fastifyCookie from '@fastify/cookie';
 import { lookupPolicy } from './policy.js';
 import { isGridMember, isPrivateGateExempt } from './preHandlers/privateGridGate.js';
-import { tryDid } from './preHandlers/tryDid.js';
+import { tryDid, gateContext } from './preHandlers/tryDid.js';
 import { requireDid, requirePortalSession } from './preHandlers/requireDid.js';
 import type { RequireDidServices } from './preHandlers/requireDid.js';
 import { parseOperatorAllowlist, resolveOperator } from './preHandlers/operatorAuth.js';
@@ -567,7 +567,7 @@ export function buildServerWithHub(
             return;
         }
         if (policy === 'portal_session_required') {
-            const ctx = await requirePortalSession(req, reply, { didStore: services.didStore, passes });
+            const ctx = await requirePortalSession(req, reply, { didStore: services.didStore });
             if (!ctx) return; // 401 already sent
             req.didContext = ctx;
             return;
@@ -632,7 +632,7 @@ export function buildServerWithHub(
             routePath,
             policy: lookupPolicy(req.method === 'HEAD' ? 'GET' : req.method, routePath),
             cls: lookupClass(req.method, routePath),
-            ctx: req.didContext,
+            ctx: await gateContext(req, req.didContext, passes),
         }, {
             mode: immigration.mode,
             citizenState: (ctx) => citizenStateOf(ctx, gateCitizenDeps),

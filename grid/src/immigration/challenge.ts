@@ -10,7 +10,9 @@
 import { randomBytes, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 
 export const CHALLENGE_TTL_MS = 120_000;
-/** Outstanding nonces kept at most; the oldest is dropped beyond this (memory bound). */
+/** Live nonces kept at most per DID and in all. A full store refuses new ones (429); it never
+ *  evicts a live nonce, so a flood cannot push out a real applicant's challenge. */
+export const MAX_PER_DID = 5;
 export const MAX_OUTSTANDING = 10_000;
 
 /** The exact bytes a Nous signs. */
@@ -23,15 +25,16 @@ export class ChallengeStore {
 
     constructor(private readonly now: () => number) {}
 
-    issue(did: string): { nonce: string; expiresAt: number } {
-        this.sweep();
+    /** A fresh nonce, or null when this DID (or the whole store) already holds the most live ones. */
+    issue(did: string): { nonce: string; expiresAt: number } | null {
+        this.sweep(); // expired first
+        if (this.nonces.size >= MAX_OUTSTANDING) return null;
+        let mine = 0;
+        for (const e of this.nonces.values()) if (e.did === did) mine++;
+        if (mine >= MAX_PER_DID) return null;
         const nonce = randomBytes(32).toString('base64url');
         const expiresAt = this.now() + CHALLENGE_TTL_MS;
         this.nonces.set(nonce, { did, expiresAt });
-        while (this.nonces.size > MAX_OUTSTANDING) {
-            const oldest = this.nonces.keys().next().value as string;
-            this.nonces.delete(oldest);
-        }
         return { nonce, expiresAt };
     }
 
@@ -60,5 +63,22 @@ export function verifyEd25519(publicKeyJwk: Record<string, unknown> | null | und
         return cryptoVerify(null, message, key, Buffer.from(sigB64url, 'base64url'));
     } catch {
         return false;
+    }
+}
+
+/**
+ * Remembers what was used until it expires, so a signed message (a Brain-token registration
+ * body) is accepted once. Bounded: a full guard refuses new keys rather than forgetting live ones.
+ */
+export class ReplayGuard {
+    private readonly used = new Map<string, number>();
+    constructor(private readonly now: () => number, private readonly max = 10_000) {}
+    /** True the first time `key` is seen while it is live (until `untilMs`); false after, or when full. */
+    firstUse(key: string, untilMs: number): boolean {
+        const t = this.now();
+        for (const [k, until] of this.used) if (until <= t) this.used.delete(k);
+        if (this.used.has(key) || this.used.size >= this.max) return false;
+        this.used.set(key, untilMs);
+        return true;
     }
 }

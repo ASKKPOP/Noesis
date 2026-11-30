@@ -131,15 +131,16 @@ describe('border routes', () => {
     let h: Harness | undefined;
     afterEach(async () => { await h?.app.close(); h = undefined; });
 
-    it('a Nous passes by signed challenge; its JWT-less pass token comes back; a person gets an httpOnly cookie', async () => {
+    it('a Nous passes by signed challenge and gets no token; a person gets an httpOnly cookie', async () => {
         h = makeHarness();
         const k = brainKey();
         h.brains.add(NOUS, k);
         h.standing.set(NOUS, {});
         const { res } = await nousAdmit(h, NOUS, k);
         expect(res.statusCode).toBe(200);
-        expect(res.json()).toMatchObject({ status: 'visitor' });
-        expect(typeof res.json().token).toBe('string');
+        // R-B2: a Nous gets no token; its pass is found by its DID
+        expect(res.json()).toEqual({ status: 'visitor', expires_at: expect.any(Number) });
+        expect(await h.immigration.passes.hasLivePass(NOUS)).toBe(true);
 
         h.standing.set(HUMAN, {});
         const p = await h.app.inject({ method: 'POST', url: '/api/v1/immigration/admit', payload: { proof: { kind: 'portal_session' } }, cookies: { [COOKIE_NAME]: await sessionCookie(HUMAN) } });

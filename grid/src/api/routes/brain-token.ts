@@ -72,6 +72,9 @@ function verifyEd25519Sig(
     }
 }
 
+/** How far a Brain's issued_at may be from the Grid clock, in seconds (a replay window). */
+const REGISTRATION_SKEW_S = 300;
+
 const REFUSAL_STATUS: Record<RefusalReason, number> = {
     bad_proof: 401, frozen: 409, lookup_failed: 503,
     unknown_did: 403, exiled: 403, foreign_unconfirmed: 403, not_permitted: 403,
@@ -101,6 +104,18 @@ async function admitNonCitizenBrain(
     }
     if (!verifyEd25519Sig(jwk, Buffer.from(JSON.stringify(canonical), 'utf8'), signature)) {
         return { status: 401, body: { error: 'invalid_signature' } };
+    }
+    // A registration body is a proof once: issued within the last REGISTRATION_SKEW_S (and not
+    // ahead of now by more), unexpired, and never seen before — a replay cannot mint passes.
+    const nowS = Math.floor(immigration.now() / 1000);
+    const issuedAt = canonical['issued_at'] as number;
+    const expiresAt = canonical['expires_at'] as number;
+    if (!Number.isFinite(issuedAt) || !Number.isFinite(expiresAt)
+        || Math.abs(nowS - issuedAt) > REGISTRATION_SKEW_S || expiresAt <= nowS) {
+        return { status: 401, body: { error: 'stale_registration' } };
+    }
+    if (!immigration.registrations.firstUse(signature, (issuedAt + REGISTRATION_SKEW_S) * 1000)) {
+        return { status: 401, body: { error: 'registration_replayed' } };
     }
     const isPrivate = (): boolean =>
         services.gridRegistry?.get(services.gridName.toLowerCase())?.visibility === 'private';
