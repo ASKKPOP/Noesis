@@ -65,6 +65,16 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 52 — 2026‑11‑30 · “build Wing D receptions”</h2>
+  <p class="sub">Class C in this repo (wiki, viewer page, this log). The rule is in the builder (PR 34), class B: property tests only; TLA+ N/A (no behaviour over time), Lean NOT VERIFIED (no Lean project in that repo).</p>
+  <ul>
+    <li><b>Decision, operator's:</b> the homes sold empty (Wing D, build-yourself) get a reception too. This had been parked overnight.</li>
+    <li><b>Builder PR 34</b> (<code>4bfe2a9</code>): the checker used to refuse any interior on a <code>build_yourself</code> parcel. It now takes one made of reception parts only (corridor panel, door, seat, light, display sheet, reception desk, partition), with a desk, a door and a seat within 6 m; new rule <code>interior.shell</code> (<code>P-RECEPTION-02</code>) holds all the parts inside a box of at most 15% of the floor. 1,000 generated receptions × 2 seeds (20261130, 48611) through the whole checker, each with one fault refused by its own rule; 1,000 random part sets × 2 seeds against the box rule; rule broken once on purpose, 5 tests failed, reverted. Suite 499 tests, run twice.</li>
+    <li><b>Round <code>sn6j0i7zesfk</code>, <code>1023b84</code>:</b> twelve files <code>interiors/D-01-d1.json</code> … <code>D-12-d1.json</code>: an entrance door, a walled lobby with a desk, 2–4 seats, a sign and a light, and an inner door marked Private. 1,076 checks, 0 failed; draw 7.32 MW of 24.00 MW; verified twice. Same two published files; the inside file now holds 55 rooms. Landed after the first Mac said “land ok” on the message stack; it had enforced the Grid's border (its PR 129) just before.</li>
+    <li><b>Wiki:</b> <code>2-concepts/city/holdings.md</code> “Receiving visitors” says what a sold-empty home has. <b>Viewer page</b> regenerated (no hall centre light in a sold-empty home).</li>
+    <li><span class="q">Claude's choices, not the operator's: the 15% share; lobby sizes (4.5–8 m deep, 5.5–9 m wide) and which wall each door is on. Looked at by eye: D-01 only, on a local copy of the viewer, before landing. Known and the first Mac's to fix: the station table counts a home with an interior as built, so Wing D reads “12 · 12 sold empty”.</span></li>
+  </ul>
+
   <h2>Session 51 — 2026‑11‑29/30 · overnight: the two Macs talk; publish order; directory, power feeders, reserve power</h2>
   <p class="sub">Class C in this repo (wiki, this log, a developer tool). The rules are in the builder (PRs 31, 32), class B: property tests only; TLA+ N/A (no behaviour over time), Lean NOT VERIFIED (no Lean project in that repo). Operator away until 10:00; told this session to keep going with the first Mac session without confirmation.</p>
   <ul>

@@ -1219,7 +1219,7 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
   // a hall (no round room inside) is closed on its fourth side too; so is a hub or spine hall, round room or not
   if (doc && (p.hall || !items.some(it => it.kind === 'round_wall'))) mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
   // a hall's centre light: a white disc in three glowing rings under the ceiling
-  if (doc && !items.some(it => it.kind === 'round_wall')) {
+  if (doc && !items.some(it => it.kind === 'round_wall') && p.offer !== 'build_yourself') { // not in a build-yourself home: only its reception is built
     const c = new T.Group(); c.position.set(0, H - 0.45, 0); g.add(c);
     mesh(new T.CylinderGeometry(2.6, 2.6, 0.12, 64), LAB.white, c);
     [2.4, 1.75, 1.1].forEach(r => { const t = mesh(new T.TorusGeometry(r, 0.06, 10, 96), LAB.warm, c, 0, -0.08, 0); t.rotation.x = Math.PI / 2; });
