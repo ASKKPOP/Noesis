@@ -749,6 +749,22 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     //   closed 6-key {actor_did_hash, card_hash, from_stage, tick, to_stage, work_id}
     //   from_stage is 'enter' when the Work is created.
     'work.stage_changed',                  // (162)
+    // D-V3-48 Genesis Immigration Center — Allowlist 162 → 167. NEW prefix immigration.*. The
+    // border's acts: a visitor pass issued / refused / revoked, a foreign citizenship confirmed or
+    // not by its Grid through the Portal. DIDs hashed (did_hash = actorDid); no sanction reason,
+    // key, balance or token in any payload (a Genesis freeze or exile is told only as 'sanctioned').
+    // Sole producers grid/src/audit/append-immigration-{pass-issued,pass-refused,pass-revoked,
+    // foreign-confirmed,foreign-refused}.ts; closed tuples:
+    //   pass_issued       {did_hash, expires_at, foreign_exile_grid, grid, kind, pass_id, tick}
+    //   pass_refused      {did_hash, grid, reason, tick}
+    //   pass_revoked      {did_hash, grid, pass_id, tick}
+    //   foreign_confirmed {did_hash, grid, issuer_grid, kind, tick}
+    //   foreign_refused   {did_hash, grid, issuer_grid, reason, tick}
+    'immigration.pass_issued',             // (163)
+    'immigration.pass_refused',            // (164)
+    'immigration.pass_revoked',            // (165)
+    'immigration.foreign_confirmed',       // (166)
+    'immigration.foreign_refused',         // (167)
 ] as const;
 
 /**
