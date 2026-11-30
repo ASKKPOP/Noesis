@@ -17,10 +17,10 @@
  * (verification/lean/Verification/ForeignConfirm.lean, grid/test/immigration/foreign.property.test.ts).
  */
 
-import { PASSPORT_DID_RE } from '../util/id-patterns.js';
+import { passportKindOf } from '../portal-identity/standing.js';
+import type { PassportKind } from '../portal-identity/types.js';
 
-/** Passport kind. Reconciles with Area A's `PassportKind` (grid/src/portal-identity/types.ts) at merge. */
-export type PassportKind = 'nous' | 'human';
+export type { PassportKind } from '../portal-identity/types.js';
 
 export type ForeignResult =
     | { ok: true; grid: string; kind: PassportKind }
@@ -30,14 +30,41 @@ export interface ForeignConfirmer {
     confirm(existenceDid: string, claimedGrid: string, claimedKind: PassportKind): Promise<ForeignResult>;
 }
 
-const MAX_DID_LEN = 255;
+/** Largest issuer answer read, in bytes; a longer body is `issuer_unreachable`. */
+export const MAX_CITIZEN_ANSWER_BYTES = 4096;
 
-/** The kind a passport DID names, or null when it is not a passport. */
-export function passportKindOf(did: string): PassportKind | null {
-    if (typeof did !== 'string' || did.length > MAX_DID_LEN) return null;
-    const m = PASSPORT_DID_RE.exec(did);
-    if (!m) return null;
-    return m[1]!.toLowerCase() === 'human' ? 'human' : 'nous';
+/**
+ * Area A's `passportKindOf` (grid/src/portal-identity/standing.ts) THROWS `invalid_did` on a
+ * malformed DID. This wrapper returns null instead, for the callers that answer 400 / `mismatch`.
+ * One DID rule: both use `EXISTENCE_DID_RE`.
+ */
+export function tryPassportKindOf(did: unknown): PassportKind | null {
+    try {
+        return passportKindOf(did);
+    } catch {
+        return null;
+    }
+}
+
+/** Read a response body up to `cap` bytes; null when it is longer or cannot be read. */
+async function readCapped(res: Response, cap: number): Promise<string | null> {
+    const declared = Number(res.headers.get('content-length') ?? NaN);
+    if (Number.isFinite(declared) && declared > cap) return null;
+    if (!res.body) return '';
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > cap) {
+            await reader.cancel().catch(() => undefined);
+            return null;
+        }
+        chunks.push(value);
+    }
+    return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 /** What the issuing Grid said, once its body has been checked. */
@@ -87,7 +114,9 @@ export function createForeignConfirmer(deps: {
             const url = `${baseUrl.replace(/\/+$/, '')}/api/v1/immigration/citizen/${encodeURIComponent(existenceDid)}`;
             const res = await deps.fetch(url, { method: 'GET', signal: controller.signal });
             if (res.status !== 200) return null;
-            return parseCitizenAnswer(await res.json());
+            const text = await readCapped(res, MAX_CITIZEN_ANSWER_BYTES);
+            if (text === null) return null;
+            return parseCitizenAnswer(JSON.parse(text));
         })().catch(() => null);
         try {
             return await Promise.race([request, timeout]);
@@ -99,7 +128,7 @@ export function createForeignConfirmer(deps: {
     return {
         async confirm(existenceDid, claimedGrid, claimedKind) {
             // The presented passport must itself name the claimed kind; no request is made otherwise.
-            if (passportKindOf(existenceDid) !== claimedKind) return { ok: false, reason: 'mismatch' };
+            if (tryPassportKindOf(existenceDid) !== claimedKind) return { ok: false, reason: 'mismatch' };
             let grids: { name: string; baseUrl: string }[];
             try {
                 grids = await deps.portalGrids();

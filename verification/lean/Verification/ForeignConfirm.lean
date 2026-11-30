@@ -5,8 +5,9 @@ Model of foreign passport confirmation (D-V3-48, design §5.3), `grid/src/immigr
   `createForeignConfirmer`   → `confirm`  (the passport DID must name the claimed kind first)
 
 `answer = none` stands for every way the issuer gives no usable answer: not on the Portal's Grid
-list, the list itself failing, a timeout, a network error, a non-200 status, a malformed body
-(`parseCitizenAnswer` returns null). Grid names are compared by `same` (the code: lower-case
+list, the list itself failing, a timeout, a network error, a non-200 status, a body over 4 KiB, a malformed body
+(`parseCitizenAnswer` returns null). `inForce` is the issuing Grid's own verdict (Area A's `isInForce`:
+active and not frozen); this model takes it as given. Grid names are compared by `same` (the code: lower-case
 equality); the theorems hold for any `same`. Nothing is bounded. The caller's sequence (the
 border's Admit over time) is modelled in B5 (`verification/tla/Immigration.tla`).
 -/

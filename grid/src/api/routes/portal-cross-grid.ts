@@ -14,7 +14,12 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { CROSS_GRID_DORMANT_REASON } from '../../portal-workflows/cross-grid-types.js';
-import { NO_OTHER_GRID_CONFIRMER, passportKindOf, type PassportKind } from '../../immigration/foreign.js';
+import { NO_OTHER_GRID_CONFIRMER, tryPassportKindOf, type PassportKind } from '../../immigration/foreign.js';
+import { isInForce } from '../../portal-identity/standing.js';
+import { createIpLimiter } from '../rate-limit/visitor-bucket.js';
+
+/** Foreign-confirmation relay calls per source IP per minute. */
+export const RELAY_MAX_PER_MINUTE = 30;
 
 export function registerPortalCrossGridRoutes(app: FastifyInstance, services: GridServices): void {
     const grid = services.gridName ?? 'genesis';
@@ -44,19 +49,19 @@ export function registerPortalCrossGridRoutes(app: FastifyInstance, services: Gr
     );
 
     // D-V3-48 — is this existence-DID a citizen here? Outside-class (no DID needed). Reveals only
-    // membership yes/no and kind; never names, Civic-DIDs or sanction reasons. A revoked Civic-DID
-    // is not in force. Lookup failure = 503 (the asking border then refuses: issuer_unreachable).
+    // membership yes/no and kind; never names, Civic-DIDs or sanction reasons. In force = Area A's
+    // rule on the raw row: status exactly 'active' AND frozen exactly 0 (a frozen citizen is not). Lookup failure = 503 (the asking border then refuses: issuer_unreachable).
     app.get<{ Params: { existenceDid: string } }>(
         '/api/v1/immigration/citizen/:existenceDid',
         async (req, reply) => {
             const did = req.params.existenceDid;
-            const kind = passportKindOf(did);
+            const kind = tryPassportKindOf(did);
             if (kind === null) return reply.code(400).send({ error: 'invalid_did' });
             if (!services.civicDidStore) return reply.code(503).send({ error: 'civic_registry_unavailable' });
             let inForce: boolean;
             try {
-                const civic = await services.civicDidStore.getByExistenceDid(grid, did);
-                inForce = !!civic && civic.status === 'active';
+                const row = await services.civicDidStore.getCitizenshipRow(grid, did);
+                inForce = !!row && isInForce(row);
             } catch {
                 return reply.code(503).send({ error: 'civic_registry_unavailable' });
             }
@@ -65,10 +70,17 @@ export function registerPortalCrossGridRoutes(app: FastifyInstance, services: Gr
     );
 
     // D-V3-48 — the Portal relays a border's foreign-passport question to the issuing Grid.
-    // With no other Grid reachable (v3.0), every answer is issuer_unreachable.
+    // With no other Grid reachable (v3.0), every answer is issuer_unreachable. Public, and each call
+    // fans out to another Grid, so it has its own per-IP bucket on top of the global one.
+    const relayLimit = createIpLimiter(RELAY_MAX_PER_MINUTE);
     app.post<{ Body: { existence_did?: unknown; grid_name?: unknown; kind?: unknown } }>(
         '/portal/api/v1/cross-grid/identity/confirm',
         async (req, reply) => {
+            const limited = relayLimit(req.ip ?? '0.0.0.0', Date.now());
+            if (limited !== null) {
+                reply.header('Retry-After', String(limited));
+                return reply.code(429).send({ error: 'rate_limit_exceeded', retry_after: limited });
+            }
             const b = (req.body ?? {}) as Record<string, unknown>;
             const did = b['existence_did'];
             const gridName = b['grid_name'];

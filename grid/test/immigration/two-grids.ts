@@ -9,21 +9,28 @@ import { registerPortalCrossGridRoutes } from '../../src/api/routes/portal-cross
 import type { GridServices } from '../../src/api/server.js';
 import type { ForeignConfirmer } from '../../src/immigration/foreign.js';
 
-export interface CivicRow { status: 'active' | 'revoked' }
+export interface CivicRow { status: 'active' | 'revoked'; frozen: unknown }
 
 /** An in-memory civic_did_registry keyed by (grid_name, existence_did), as the real store is. */
 export class MemCivicStore {
     readonly rows = new Map<string, CivicRow>();
     failing = false;
     private key(grid: string, did: string): string { return `${grid}\u0000${did}`; }
-    join(grid: string, did: string): void { this.rows.set(this.key(grid, did), { status: 'active' }); }
+    join(grid: string, did: string): void { this.rows.set(this.key(grid, did), { status: 'active', frozen: 0 }); }
+    /** Set the raw `frozen` column (1 = frozen; the real column may surprise: null, '1', 2…). */
+    setFrozen(grid: string, did: string, frozen: unknown): void {
+        const r = this.rows.get(this.key(grid, did));
+        if (r) r.frozen = frozen;
+    }
     revoke(grid: string, did: string): void {
         const r = this.rows.get(this.key(grid, did));
         if (r) r.status = 'revoked';
     }
-    async getByExistenceDid(grid: string, did: string): Promise<CivicRow | null> {
+    /** CivicDidStore.getCitizenshipRow: the raw columns, unconverted. */
+    async getCitizenshipRow(grid: string, did: string): Promise<{ grid_name: unknown; status: unknown; frozen: unknown } | null> {
         if (this.failing) throw new Error('db down');
-        return this.rows.get(this.key(grid, did)) ?? null;
+        const r = this.rows.get(this.key(grid, did));
+        return r ? { grid_name: grid, status: r.status, frozen: r.frozen } : null;
     }
 }
 

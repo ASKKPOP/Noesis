@@ -80,6 +80,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-SKILLTRUST-01 | A Brain trusts a peer to teach it a skill only if it holds a relationship weight of at least 0.35 for that peer, or the Grid's latest answer lists that peer as a hot tie: never a warm, cold or unlisted peer, never the mind itself, never on a weight that is not a finite number. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-SKILLTRUST-02 | A ties read that fails, or answers with something that is not a list of ties, leaves nobody trusted as a hot tie; the earlier answer is not kept. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-SKILLTRUST-03 | A taught skill is quarantined only if its teacher was trusted when it arrived, and joins the skills only if the teacher is trusted again when the quarantine ends; otherwise it is thrown away. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
+| P-IMM-01 | The Portal identity service never reports a Grid in a passport's `citizenOf` without an in-force Civic-DID row for that existence-DID in that Grid: status exactly `active` and frozen exactly 0 (any other frozen value counts as frozen). | N/A (V-9.2) `standing` is a pure read with no state between calls; the border lifecycle that calls it (Issue, Freeze, Sanction, Join over time) is modelled in verification/tla/Immigration.tla (Task B5) | verification/lean/Verification/ImmigrationStanding.lean | grid/test/portal-identity/standing.property.test.ts |
 | P-IMM-02 | A foreign passport is confirmed (`ok:true`) only when the Grid holding its citizenship answered, through the Portal, for the claimed Grid, `in_force: true`, with the same kind (person or Nous) as claimed and as the passport DID names; no answer, an unlisted issuer, a timeout, an error or a malformed answer refuses. | N/A (V-9.2) `confirm` keeps no state between calls; the border's sequence over time (Arrive/Admit/Join/Sanction) is modelled in B5 `verification/tla/Immigration.tla` | verification/lean/Verification/ForeignConfirm.lean | grid/test/immigration/foreign.property.test.ts |
 
 ## Stated limits
@@ -291,7 +292,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     two in-process Grids (`genesis`, `testgrid`; same route code, an in-memory civic table, `fetch` routed by `inject`),
     because no second real Grid runs. On the single real Grid no other Grid is listed: every confirmation is
     `issuer_unreachable`.
-  - "In force" = an `active` Civic-DID row. A frozen Civic-DID in the issuing Grid is still in force there; freezes and
-    exiles reach the border through the Portal standing check (Area A), not through this call.
+  - "In force" is Area A's rule (`isInForce`, P-IMM-01) applied by the issuing Grid to its raw row: status exactly
+    `active` AND `frozen` exactly 0 (any other value is frozen). A citizen frozen at home is not confirmed.
+  - An issuer answer longer than 4 KiB is `issuer_unreachable` (the cap is enforced while the body is streamed).
   - The TLA+ cell is N/A (V-9.2) for the confirmer alone; B5's `Immigration.tla` models it as one step of Admit and
     replaces this cell when it lands.

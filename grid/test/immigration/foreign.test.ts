@@ -5,7 +5,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { createForeignConfirmer, passportKindOf, type ForeignConfirmer } from '../../src/immigration/foreign.js';
+import { MAX_CITIZEN_ANSWER_BYTES, createForeignConfirmer, tryPassportKindOf, type ForeignConfirmer } from '../../src/immigration/foreign.js';
+import { RELAY_MAX_PER_MINUTE } from '../../src/api/routes/portal-cross-grid.js';
 import { lookupPolicy } from '../../src/api/policy.js';
 import { isPrivateGateExempt } from '../../src/api/preHandlers/privateGridGate.js';
 import { MemCivicStore, inProcessFetch, makeGrid } from './two-grids.js';
@@ -52,9 +53,21 @@ describe('issuing Grid answers yes/no + kind only', () => {
         const revoked = await testgrid.inject({ method: 'GET', url: `/api/v1/immigration/citizen/${HUMAN}` });
         expect(revoked.json()).toEqual({ grid: 'testgrid', in_force: false, kind: null });
     });
-    it('a malformed DID is 400; a registry failure is 503 (fail closed)', async () => {
+    it('a frozen citizen is not in force; any frozen value but exactly 0 counts as frozen (fail closed)', async () => {
+        const { store, testgrid } = world();
+        store.join('testgrid', NOUS);
+        for (const frozen of [1, '1', 2, null, undefined, true, 'yes']) {
+            store.setFrozen('testgrid', NOUS, frozen);
+            const res = await testgrid.inject({ method: 'GET', url: `/api/v1/immigration/citizen/${NOUS}` });
+            expect(res.json(), String(frozen)).toEqual({ grid: 'testgrid', in_force: false, kind: null });
+        }
+        store.setFrozen('testgrid', NOUS, 0);
+        expect((await testgrid.inject({ method: 'GET', url: `/api/v1/immigration/citizen/${NOUS}` })).json().in_force).toBe(true);
+    });
+    it('a malformed DID is 400 (A\'s EXISTENCE_DID_RE: did:noesis:nous::x too); a registry failure is 503 (fail closed)', async () => {
         const { store, testgrid } = world();
         expect((await testgrid.inject({ method: 'GET', url: '/api/v1/immigration/citizen/did:noesis:sophia' })).statusCode).toBe(400);
+        expect((await testgrid.inject({ method: 'GET', url: '/api/v1/immigration/citizen/did:noesis:nous::x' })).statusCode).toBe(400);
         store.failing = true;
         expect((await testgrid.inject({ method: 'GET', url: `/api/v1/immigration/citizen/${NOUS}` })).statusCode).toBe(503);
     });
@@ -78,6 +91,37 @@ describe('Portal relay: POST /portal/api/v1/cross-grid/identity/confirm', () => 
         store.join('genesis', NOUS);
         expect((await relay(genesis, { existence_did: NOUS, grid_name: 'testgrid', kind: 'nous' })).json())
             .toEqual({ ok: false, reason: 'not_citizen' });
+    });
+    it('join → freeze → confirm refuses (not_citizen); unfreeze confirms again', async () => {
+        const { store, genesis } = world();
+        store.join('testgrid', NOUS);
+        store.setFrozen('testgrid', NOUS, 1);
+        expect((await relay(genesis, { existence_did: NOUS, grid_name: 'testgrid', kind: 'nous' })).json())
+            .toEqual({ ok: false, reason: 'not_citizen' });
+        store.setFrozen('testgrid', NOUS, 0);
+        expect((await relay(genesis, { existence_did: NOUS, grid_name: 'testgrid', kind: 'nous' })).json().ok).toBe(true);
+    });
+    it('an answer over 4 KiB is issuer_unreachable', async () => {
+        const big = { grid: 'testgrid', in_force: true, kind: 'nous', pad: 'x'.repeat(MAX_CITIZEN_ANSWER_BYTES) };
+        for (const withLength of [true, false]) {
+            const f = (async () => {
+                const text = JSON.stringify(big);
+                const body = withLength ? text : new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(text)); c.close(); } });
+                return new Response(body, { status: 200 });
+            }) as unknown as typeof fetch;
+            const c = createForeignConfirmer({ portalGrids: async () => [{ name: 'testgrid', baseUrl: TESTGRID_URL }], fetch: f, timeoutMs: 3000 });
+            expect(await c.confirm(NOUS, 'testgrid', 'nous')).toEqual({ ok: false, reason: 'issuer_unreachable' });
+        }
+    });
+    it(`the relay is rate-limited per IP (${RELAY_MAX_PER_MINUTE}/min) → 429 with Retry-After`, async () => {
+        const { genesis } = world();
+        const body = { existence_did: NOUS, grid_name: 'testgrid', kind: 'nous' };
+        for (let i = 0; i < RELAY_MAX_PER_MINUTE; i++) expect((await relay(genesis, body)).statusCode).toBe(200);
+        const over = await relay(genesis, body);
+        expect(over.statusCode).toBe(429);
+        expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
+        const other = await genesis.inject({ method: 'POST', url: '/portal/api/v1/cross-grid/identity/confirm', payload: body, remoteAddress: '10.0.0.9' });
+        expect(other.statusCode).toBe(200);
     });
     it('kind differs from the passport → mismatch', async () => {
         const { store, genesis } = world();
@@ -158,12 +202,12 @@ describe('a single real Grid (v3.0 prod wiring: no foreignConfirmer)', () => {
     });
 });
 
-describe('passportKindOf', () => {
+describe('tryPassportKindOf', () => {
     it('reads the kind from a passport DID; anything else is null', () => {
-        expect(passportKindOf(NOUS)).toBe('nous');
-        expect(passportKindOf(HUMAN)).toBe('human');
-        expect(passportKindOf('did:noesis:sophia')).toBeNull();
-        expect(passportKindOf('did:civic:noesis:nous:x')).toBeNull();
-        expect(passportKindOf(`did:noesis:nous:${'a'.repeat(300)}`)).toBeNull();
+        expect(tryPassportKindOf(NOUS)).toBe('nous');
+        expect(tryPassportKindOf(HUMAN)).toBe('human');
+        expect(tryPassportKindOf('did:noesis:sophia')).toBeNull();
+        expect(tryPassportKindOf('did:civic:noesis:nous:x')).toBeNull();
+        expect(tryPassportKindOf(`did:noesis:nous:${'a'.repeat(300)}`)).toBeNull();
     });
 });
