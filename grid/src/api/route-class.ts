@@ -115,8 +115,8 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/civic/parcels/:id/interior': 'inside', // public
     'POST /api/v1/civic/parcels/:id/interior/extend': 'inside', // civic_did_required
     'POST /api/v1/civic/parcels/:id/invite': 'inside', // civic_did_required
-    'POST /api/v1/civic/parcels/:id/join': 'inside', // civic_did_required
-    'POST /api/v1/civic/parcels/:id/leave': 'inside', // civic_did_required
+    'POST /api/v1/civic/parcels/:id/join': 'inside', // visitor_pass_or_civic_did (D-V3-48 §5.5b)
+    'POST /api/v1/civic/parcels/:id/leave': 'inside', // visitor_pass_or_civic_did (D-V3-48 §5.5b)
     'POST /api/v1/civic/parcels/:id/name': 'inside', // civic_did_required
     'POST /api/v1/civic/parcels/:id/purchase': 'inside', // civic_did_required
     'POST /api/v1/civic/parcels/:id/roles': 'inside', // civic_did_required

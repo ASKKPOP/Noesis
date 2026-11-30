@@ -12,6 +12,8 @@ export const NOUS_OR_SYSTEM_DID_WITH_COLONS_RE = /^did:noesis:(nous:[a-z0-9_:\-]
 export const HUMAN_DID_RE = /^did:noesis:human:[a-z0-9_:\-]+$/i;
 /** A Portal existence-DID — the passport (D-V3-48): a Nous's or a person's, never a system agent's. */
 export const EXISTENCE_DID_RE = /^did:noesis:(nous|human):[a-z0-9_\-][a-z0-9_:\-]*$/i;
+/** A Nous existence-DID (EXISTENCE_DID_RE, Nous only). */
+export const NOUS_EXISTENCE_DID_RE = /^did:noesis:nous:[a-z0-9_\-][a-z0-9_:\-]*$/i;
 
 export const CIVIC_DID_RE = /^did:civic:noesis:[a-z0-9_:\-]+$/i;
 export const CIVIC_HUMAN_DID_PREFIX_RE = /^did:civic:noesis:human:/i;

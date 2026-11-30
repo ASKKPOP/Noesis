@@ -30,7 +30,7 @@ function buildTestServer(): FastifyInstance {
 }
 
 describe('ROUTE_DID_POLICY — enum shape', () => {
-    it('ROUTE_DID_POLICY_VALUES contains exactly the 7 policy strings (D-36-17 + operator_only)', () => {
+    it('ROUTE_DID_POLICY_VALUES contains exactly the 8 policy strings (D-36-17 + operator_only + visitor_pass_or_civic_did)', () => {
         const expected = [
             'public',
             'portal_session_required',
@@ -39,9 +39,10 @@ describe('ROUTE_DID_POLICY — enum shape', () => {
             'government_only',
             'police_only',
             'operator_only', // SECURITY 2026-07-09 — server-trusted operator gate
+            'visitor_pass_or_civic_did', // D-V3-48 §5.5b — a visitor's own acts inside
         ];
         expect([...ROUTE_DID_POLICY_VALUES].sort()).toEqual(expected.sort());
-        expect(ROUTE_DID_POLICY_VALUES.length).toBe(7);
+        expect(ROUTE_DID_POLICY_VALUES.length).toBe(8);
     });
 });
 

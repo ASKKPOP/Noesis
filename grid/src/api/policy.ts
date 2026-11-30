@@ -20,6 +20,9 @@ export const ROUTE_DID_POLICY_VALUES = [
     'government_only',
     'police_only',
     'operator_only',
+    // D-V3-48 §5.5b (operator 2026-11-29): a Civic-DID bearer (as civic_did_required) OR a
+    // border visitor-pass holder (tier 'visitor'). Only for the acts a visitor may do inside.
+    'visitor_pass_or_civic_did',
 ] as const;
 
 export type RouteDIDPolicy = (typeof ROUTE_DID_POLICY_VALUES)[number];
@@ -530,8 +533,10 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // civic_did_required (D-NH-07 Nous-only; the handler rejects did:civic:noesis:human:*
     // builders with a defensive 403 and authorizes owner OR co-build staff only).
     'POST /api/v1/civic/parcels/:id/build-from-blueprint': 'civic_did_required',
-    'POST /api/v1/civic/parcels/:id/join':         'civic_did_required',
-    'POST /api/v1/civic/parcels/:id/leave':        'civic_did_required',
+    // D-V3-48 §5.5b: a visitor may enter an open structure (or one listing its DID) and leave
+    // it again; the handler admits a visitor tier for these two acts only (P-IMM-11).
+    'POST /api/v1/civic/parcels/:id/join':         'visitor_pass_or_civic_did',
+    'POST /api/v1/civic/parcels/:id/leave':        'visitor_pass_or_civic_did',
     'POST /api/v1/civic/parcels/:id/entry-policy': 'civic_did_required',
 
     // Phase 59 (NH2-04 / R-59-04) — civic-parcels HOUSE-2 interior routes.
