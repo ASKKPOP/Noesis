@@ -45,7 +45,7 @@ import { DID_RE, HEX64_RE } from './append-human-joined.js';
  * (e.g., 'passkey' / WebAuthn in v2.7+) requires a new CONTEXT.md decision and
  * is caught by the sole-producer gate at structural check time. Alphabetical order.
  */
-export const IDENTITY_METHOD_ENUM = ['email', 'siwe'] as const;
+export const IDENTITY_METHOD_ENUM = ['email', 'siwe', 'google'] as const;
 export type IdentityMethod = typeof IDENTITY_METHOD_ENUM[number];
 
 /** Closed 5-key payload for human.identified. */
@@ -53,7 +53,7 @@ export interface HumanIdentifiedPayload {
     readonly grid_name: string;            // non-empty string
     readonly human_did: string;            // DID_RE
     readonly identity_hash: string;        // HEX64_RE — SHA-256 of lowercased ETH addr OR normalized email
-    readonly identity_method: IdentityMethod; // closed enum: 'siwe' | 'email'
+    readonly identity_method: IdentityMethod; // closed enum: 'siwe' | 'email' | 'google'
     readonly tick: number;                 // non-negative integer
 }
 

@@ -174,7 +174,12 @@ function PortalAuthPage() {
         setSocialPending(provider);
         setError(null);
         try {
-            await signIn(provider, { callbackUrl: '/portal' });
+            // Google: the Grid must open the Portal session itself, so return through the page
+            // that hands Google's ID token to the Grid. (Apple is not wired to the Grid yet.)
+            const callbackUrl = provider === 'google'
+                ? `/portal/auth/google?next=${encodeURIComponent(nextDest())}`
+                : '/portal';
+            await signIn(provider, { callbackUrl });
         } catch {
             setError('social_sign_in_failed');
             setSocialPending(null);

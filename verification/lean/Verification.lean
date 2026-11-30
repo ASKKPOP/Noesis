@@ -22,3 +22,4 @@ import Verification.ImmigrationPages
 import Verification.HomeEntry
 import Verification.VisitorRights
 import Verification.PolisName
+import Verification.GoogleSignin

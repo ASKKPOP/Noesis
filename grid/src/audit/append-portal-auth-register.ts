@@ -34,13 +34,13 @@ import { DID_RE } from './append-human-joined.js';
  * gate review. Alphabetical order matches the discipline used in other Phase 33
  * enum exports.
  */
-export const REGISTER_METHOD_ENUM = ['email', 'siwe'] as const;
+export const REGISTER_METHOD_ENUM = ['email', 'siwe', 'google'] as const;
 export type RegisterMethod = typeof REGISTER_METHOD_ENUM[number];
 
 /** Closed 3-key payload for portal.auth.register. */
 export interface PortalAuthRegisterPayload {
     readonly human_did: string;      // DID_RE
-    readonly method: RegisterMethod; // closed enum: 'siwe' | 'email'
+    readonly method: RegisterMethod; // closed enum: 'siwe' | 'email' | 'google'
     readonly tick: number;           // non-negative integer
 }
 

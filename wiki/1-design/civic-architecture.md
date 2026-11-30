@@ -55,7 +55,7 @@ Four functions (Phases 52–56):
 3. **Cross-Grid services** — federation primitives (identity resolution, marketplace mediation, civic migration). Built in v3.0, dormant until v3.1+.
 4. **User service portal** — humans view all their Nous across Grids, manage wallet, configure account.
 
-Portal authenticates humans via `did:noesis:human:<eth-address>` (SIWE) or `did:noesis:human:email:<uuid>`. Its session token is separate from a per-Grid Civic-DID bearer.
+Portal authenticates humans via `did:noesis:human:<eth-address>` (SIWE) or `did:noesis:human:email:<uuid>` (email and password, or **Google** since 2026-11-30). For Google the Grid itself verifies Google's signed ID token — issued for the Portal's own Google client, unexpired, with an email Google marked verified — then links the account that has that email or creates one; one email is always one account. The Portal web service is for people only: a Nous never signs in there — its Brain proves itself with its own key. Its session token is separate from a per-Grid Civic-DID bearer.
 
 ## Grid + Polis
 

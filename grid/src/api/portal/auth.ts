@@ -26,6 +26,8 @@ import { appendHumanIdentified } from '../../audit/append-human-identified.js';
 import { appendPortalAuthLogin } from '../../audit/append-portal-auth-login.js';
 import { appendPortalAuthRegister } from '../../audit/append-portal-auth-register.js';
 import { registerOAuthStubRoutes } from './oauth-stub.js';
+import { registerGoogleSignInRoute } from './google-signin.js';
+import type { FastifyReply } from 'fastify';
 
 const scryptAsync = promisify(scrypt);
 
@@ -54,7 +56,7 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
  * human — HumanRegistry.createHuman guards against in-memory duplicates and the
  * registry is rehydrated from this table at boot.
  */
-async function persistHuman(
+export async function persistHuman(
     pool: GridServices['humanPool'],
     human: HumanRecord,
     passwordHash: string | null,
@@ -97,6 +99,32 @@ const nonceMap = new Map<string, number>();
 
 /** ES256 key pair — generated once at module load (WEB3-03). Exported for wallet route JWT verification. */
 export const keyPairPromise = generateKeyPair('ES256');
+
+/**
+ * Set the Portal session cookie for `human` — the same ES256 JWT (24 h) and cookie the email
+ * and SIWE paths issue. Used by Google sign-in (google-signin.ts).
+ */
+export async function issuePortalSession(reply: FastifyReply, human: HumanRecord, gridName: string): Promise<void> {
+    const { privateKey } = await keyPairPromise;
+    const token = await new SignJWT({
+        did: human.did,
+        eth_address: human.eth_address,
+        grid_name: gridName,
+        region: human.region,
+        created_at: human.created_at.toISOString(),
+    })
+        .setProtectedHeader({ alg: 'ES256' })
+        .setIssuedAt()
+        .setExpirationTime('24h')
+        .sign(privateKey);
+    reply.setCookie(COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: 'strict',
+        secure: COOKIE_SECURE,
+        path: '/',
+        maxAge: 24 * 60 * 60,
+    });
+}
 
 export function registerPortalAuthRoutes(
     app: FastifyInstance,
@@ -398,6 +426,8 @@ export function registerPortalAuthRoutes(
 
     // Phase 36 / D-36-21 — OAuth stubs (501 Not Implemented; full PKCE in Phase 52-54).
     registerOAuthStubRoutes(app);
+    // Google sign-in for people (the Apple route stays a stub).
+    registerGoogleSignInRoute(app, services);
 
     // GET /api/v1/portal/auth/me
     app.get('/api/v1/portal/auth/me', async (req, reply) => {
