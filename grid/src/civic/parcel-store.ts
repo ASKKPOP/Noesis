@@ -292,11 +292,16 @@ export class ParcelStore {
 
     /** Persist an entry-policy change DB-first (policy + allowlist JSON). */
     async persistEntryPolicy(parcel: Parcel): Promise<void> {
+        // The owner's public/private choice moves the structure's visibility with the policy
+        // (P-HOME-02), so both are written together; a parcel with no structure keeps NULL.
         await this.pool.query<ResultSetHeader>(
             `UPDATE civic_parcels
-                SET entry_policy = ?, entry_allowlist = ?
+                SET entry_policy = ?, entry_allowlist = ?, visibility = ?
               WHERE parcel_id = ?`,
-            [parcel.entryPolicy.policy, JSON.stringify(parcel.entryPolicy.allowlist), parcel.id],
+            [
+                parcel.entryPolicy.policy, JSON.stringify(parcel.entryPolicy.allowlist),
+                parcel.structure?.visibility ?? null, parcel.id,
+            ],
         );
     }
 

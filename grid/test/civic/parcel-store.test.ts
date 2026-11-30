@@ -126,6 +126,8 @@ describe('ParcelStore — seed idempotency + write-through (R-58-01 / R-58-02)',
         expect(String(sql)).toMatch(/UPDATE civic_parcels/);
         expect(String(sql)).toMatch(/entry_policy/);
         expect(params).toContain('allowlist');
+        // the public/private setting travels with the policy (P-HOME-02)
+        expect(String(sql)).toMatch(/visibility = \?/);
         expect(params).toContain(JSON.stringify(['did:civic:noesis:nous:friend']));
     });
 

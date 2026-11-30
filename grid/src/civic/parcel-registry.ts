@@ -23,7 +23,7 @@ import {
     type BuildReason,
     type JoinReason,
     type LeaveReason,
-    type EntryPolicyReason,
+    type EntryPolicyResult,
     STRUCTURE_KIND_FIT,
 } from './types.js';
 import { TEMPLATE_ZONE_META, type ZoneKind } from '../zoning/zone-types.js';
@@ -42,6 +42,18 @@ export interface SeedZoneInput {
     ring: number;
     /** D-NH-10 vector-address level (defaults to 0). */
     level?: number;
+}
+
+/**
+ * Who may enter a built structure, by its public/private setting alone (P-HOME-03): the owner
+ * always; anyone when it is public (`visibility` open); otherwise only a DID on its entry list.
+ * The upkeep ladder (a derelict structure is closed) is the caller's separate check.
+ */
+export function mayEnter(parcel: Pick<Parcel, 'ownerDid' | 'structure' | 'entryPolicy'>, did: string): boolean {
+    if (parcel.structure === null) return false;
+    return parcel.ownerDid === did
+        || parcel.structure.visibility === 'open'
+        || parcel.entryPolicy.allowlist.includes(did);
 }
 
 export class ParcelRegistry {
@@ -260,17 +272,49 @@ export class ParcelRegistry {
         return { ok: true, parcel: this.clone(p) };
     }
 
-    /** Update an owned parcel's entry policy (open vs. allowlist). */
-    setEntryPolicy(address: string, ownerDid: string, policy: EntryPolicy): ParcelResult<EntryPolicyReason> {
+    /**
+     * The owner makes its structure public or private (D-V3-48: a home is public or private,
+     * the owner's choice). `open` = public: anyone may enter. `allowlist` = private: only the
+     * owner and the DIDs on the list. This is the ONE place the setting changes after building:
+     * the structure's `visibility` follows the policy (P-HOME-02), so the join gate, the
+     * interior read and the parcel feed all see the same answer. Going private sends out
+     * whoever is inside and may no longer enter (P-HOME-04); `ejected` names them so the
+     * caller can record that they left. Only the owner may call it (P-HOME-01).
+     */
+    setEntryPolicy(address: string, ownerDid: string, policy: EntryPolicy): EntryPolicyResult {
         const p = this.parcels.get(address);
         if (!p) return { ok: false, reason: 'parcel_not_found' };
         if (p.ownerDid !== ownerDid) return { ok: false, reason: 'not_owner' };
         if (p.structure === null) return { ok: false, reason: 'no_structure' };
         p.entryPolicy = { policy: policy.policy, allowlist: [...policy.allowlist] };
+        p.structure.visibility = policy.policy === 'open' ? 'open' : 'private';
+        const ejected: string[] = [];
+        const inside = this.presence.get(address);
+        if (inside) {
+            for (const did of [...inside]) {
+                if (!mayEnter(p, did)) {
+                    inside.delete(did);
+                    ejected.push(did);
+                }
+            }
+        }
+        return { ok: true, parcel: this.clone(p), ejected };
+    }
+
+    /**
+     * Put one DID on a structure's entry list (an invitation). It never changes whether the
+     * structure is public or private (P-HOME-05): inviting someone to an open shop leaves it
+     * open, and inviting someone to a private home leaves it private.
+     */
+    admitToAllowlist(address: string, did: string): ParcelResult<'parcel_not_found' | 'no_structure'> {
+        const p = this.parcels.get(address);
+        if (!p) return { ok: false, reason: 'parcel_not_found' };
+        if (p.structure === null) return { ok: false, reason: 'no_structure' };
+        if (!p.entryPolicy.allowlist.includes(did)) p.entryPolicy.allowlist.push(did);
         return { ok: true, parcel: this.clone(p) };
     }
 
-    /** Join (enter) a structure. Open structures admit anyone; private ones check the allowlist. */
+    /** Join (enter) a structure. A public one admits anyone; a private one its owner and its entry list (P-HOME-03). */
     join(address: string, visitorDid: string): ParcelResult<JoinReason> {
         const p = this.parcels.get(address);
         if (!p) return { ok: false, reason: 'parcel_not_found' };
@@ -280,11 +324,7 @@ export class ParcelRegistry {
         if (p.condition === 'derelict' && p.ownerDid !== visitorDid) {
             return { ok: false, reason: 'closed_to_visitors' };
         }
-        const permitted =
-            p.ownerDid === visitorDid ||
-            p.structure.visibility === 'open' ||
-            (p.entryPolicy.policy === 'allowlist' && p.entryPolicy.allowlist.includes(visitorDid));
-        if (!permitted) return { ok: false, reason: 'not_permitted' };
+        if (!mayEnter(p, visitorDid)) return { ok: false, reason: 'not_permitted' };
         const set = this.presence.get(address) ?? new Set<string>();
         set.add(visitorDid);
         this.presence.set(address, set);

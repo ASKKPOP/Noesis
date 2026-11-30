@@ -65,6 +65,15 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 50 — 2026‑11‑29 · “Yes, build it”: a home's public or private setting can be changed by its owner</h2>
+  <p class="sub">Class A (who may enter, over time). Properties <code>P-HOME-01…05</code>. TLA+ <code>HomeEntry.tla</code>: TLC clean twice, 4 DIDs, every entry list, 102,676 states generated, 728 distinct, depth 8. Lean <code>HomeEntry.lean</code>: 10 theorems, <code>lake build</code> clean twice, standard axioms only. Property test on the real <code>ParcelRegistry</code>: 2,000 generated sequences × 2 seeds (20261129, 77123). Six deliberate breaks caught (four in the code, one per model). TLA+ and Lean check models; only the tests ran the code.</p>
+  <ul>
+    <li><b>Correction.</b> Claude wrote in Sessions 47–49 that the home's public/private setting was “not built”. It was: <code>structure.visibility</code> (open/private), an entry list, a join gate and an interior read gate have existed since Phase 58. What was missing is below.</li>
+    <li><b>Two faults fixed</b> in <code>grid/src/civic/parcel-registry.ts</code>: (1) the setting was fixed at build time: the owner's entry-policy act changed a label the gates did not read, so a home built private could never be opened and an open place could never be closed; now the act sets the setting itself (<code>open</code> = public, <code>allowlist</code> = private). (2) the invite route marked an open shop as list-only as a side effect; now an invitation only adds one DID to the list (<code>admitToAllowlist</code>).</li>
+    <li><b>New behaviour:</b> going private sends out whoever is inside and may no longer enter, and the route records <code>zoning.structure_left</code> for each (an event already on the allowlist; no new event). The store writes the setting with the policy. The entry-policy reply now carries <code>visibility</code>. One shared rule, <code>mayEnter</code>, serves the join gate; the interior read uses the same condition.</li>
+    <li><span class="q">Not changed: the Brain (it already has the <code>set_entry_policy</code> act; no prompt or parser touched). Not built: a visitor stopping at the reception room (the Grid has one “inside” per place); a visitor-pass holder entering a public home (join still needs a Civic-DID; that is the border project's tier work). Not covered by a test: database equals memory after a restart for this change. One widening on old rows: a DID on the list of a private place whose stored policy was <code>open</code> is now admitted.</span></li>
+  </ul>
+
   <h2>Session 49 — 2026‑11‑29 · “build home reception rooms”</h2>
   <p class="sub">Class C in this repo (viewer page, wiki, this log). The rule is in the builder (PR 29), class B: property test only; TLA+ N/A (no behaviour over time), Lean NOT VERIFIED (not installed on the Mac Studio).</p>
   <ul>

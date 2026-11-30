@@ -230,8 +230,33 @@ describe('civic-parcels routes — funds + failure codes (R-58-08)', () => {
             payload: { policy: 'open', allowlist: [] },
         });
         expect(toOpen.statusCode).toBe(200);
-        expect(toOpen.json()).toMatchObject({ updated: true, policy: 'open' });
+        expect(toOpen.json()).toMatchObject({ updated: true, policy: 'open', visibility: 'open' });
+        expect(toAllowlist.json()).toMatchObject({ visibility: 'private' });
         expect(store.persistEntryPolicy).toHaveBeenCalledTimes(2);
+        await app.close();
+    });
+
+    it('going private sends out a visitor who may no longer stay, and records that they left (P-HOME-04)', async () => {
+        const { app, appReady, audit, parcelRegistry } = buildApp({ ctx: nousCtx() });
+        await appReady;
+        await app.inject({ method: 'POST', url: `/api/v1/civic/parcels/${ADDR}/purchase` });
+        await app.inject({
+            method: 'POST', url: `/api/v1/civic/parcels/${ADDR}/build`,
+            payload: { name: 'Alice Home', type: 'home', visibility: 'open' },
+        });
+        const STRANGER = 'did:civic:noesis:nous:stranger';
+        expect(parcelRegistry.join(ADDR, STRANGER).ok).toBe(true);
+        const appendSpy = vi.spyOn(audit, 'append');
+
+        const res = await app.inject({
+            method: 'POST', url: `/api/v1/civic/parcels/${ADDR}/entry-policy`,
+            payload: { policy: 'allowlist', allowlist: [] },
+        });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ visibility: 'private' });
+        expect(parcelRegistry.occupants(ADDR)).not.toContain(STRANGER);
+        expect(appendSpy.mock.calls.filter((c) => c[0] === 'zoning.structure_left')).toHaveLength(1);
+        expect(parcelRegistry.join(ADDR, STRANGER)).toEqual({ ok: false, reason: 'not_permitted' });
         await app.close();
     });
 });

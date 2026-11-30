@@ -391,6 +391,10 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 - **Home reception rooms 2026-11-29 (builder PR 29 `a7f3617`):** part `reception_desk`, rule `interior.reception` (desk outside the chamber, a chamber door,
   a seat in reach). Round `fbymr3pjzmo3`: all 12 ready-built homes; Genesis main `99d0f1f`, 918 checks, 0 failed. Open: the home public/private
   setting (Noēsis side, not built); build-yourself homes have no crew interior.
+- **Home public/private setting 2026-11-29 (P-HOME-01…05):** it already existed (`structure.visibility` + entry list, Phase 58) but was fixed at
+  build time; now the owner's entry-policy act sets it (`open` = public, `allowlist` = private), going private sends out who may no longer
+  enter (`zoning.structure_left`), and an invitation never changes it (`admitToAllowlist`). TLA+ `HomeEntry`, Lean `HomeEntry`, fast-check
+  stateful test. Open: a visitor-pass holder cannot join a public home (join needs a Civic-DID); no reception stop in the Grid.
 - **Registry = crew rooms (operator 2026-11-29, D-V3-46) — BUILT on `feat/registry-crew-built` (PR open, not merged/deployed):** every crew-built Genesis parcel is built in the registry (A home private, B venue, C shop, E workshop, F + hub venue); only Wing D (residential 0013–0024) and Polis-opened land are build-yourself. Fresh seed via `crewBuilt` bands (residential split 12 + 12, ids unchanged); live Grid via a boot reconcile (`reconcileCrewBuilt`, unowned + unbuilt only, idempotent, no audit event; expect `[civic] crew-built rooms reconciled: 37 set` on the first prod boot, then 0); a reclaimed/given crew room returns built. P-CREWBUILT-01…04.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
