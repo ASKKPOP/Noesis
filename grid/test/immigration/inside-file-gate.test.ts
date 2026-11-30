@@ -70,6 +70,19 @@ describe('pass/check as nginx calls it (the inside file gate)', () => {
     });
 });
 
+describe('pass/check per Grid (?grid=, from nginx): one pass opens only its own Grid', () => {
+    it('this Grid (any case, or absent) → 204; another Grid, empty, repeated or junk → 401', async () => {
+        h = makeHarness();
+        const { pass } = await admitPerson(h);
+        const ask = (q: string) => h!.app.inject({ method: 'GET', url: `${CHECK}${q}`, headers: { cookie: `noesis_pass=${pass}` } });
+        for (const q of ['', '?grid=genesis', '?grid=Genesis']) expect((await ask(q)).statusCode, q).toBe(204);
+        for (const q of ['?grid=moon', '?grid=', '?grid=genesis&grid=genesis', '?grid=genesis-x', '?grid=%20genesis']) expect((await ask(q)).statusCode, q).toBe(401);
+        // and without a pass, this Grid named is still a no
+        expect((await probe(h, undefined)).statusCode).toBe(401);
+        expect((await h.app.inject({ method: 'GET', url: `${CHECK}?grid=genesis` })).statusCode).toBe(401);
+    });
+});
+
 describe('the pass cookie reaches the apex (GRID_PASS_COOKIE_DOMAIN)', () => {
     it('unset → host-only cookie, as before', async () => {
         h = makeHarness();
@@ -106,20 +119,55 @@ describe('the nginx config (docker/nginx.noesiis.conf.template)', () => {
         return apex.slice(i, apex.indexOf('\n    }', i));
     };
 
-    it('the apex gates every <grid>.inside.json behind auth_request, and nothing else under /grids/', () => {
-        const gate = block('location ~ ^/grids/data/[^/]+\\.inside\\.json$ {');
-        expect(gate).toMatch(/auth_request \/_immigration\/pass-check;/);
-        expect(gate).toMatch(/proxy_pass http:\/\/noesis_guide;/);
+    /** The /grids/data/ block: its nested locations in order (regex, body), and what is left when none matches. */
+    const dataBlock = (): { nested: { re: RegExp; body: string }[]; rest: string } => {
+        const start = apex.indexOf('location ^~ /grids/data/ {');
+        expect(start, 'location ^~ /grids/data/').toBeGreaterThan(-1);
+        const body = apex.slice(start, apex.indexOf('\n    }', start));
+        const nested: { re: RegExp; body: string }[] = [];
+        const rx = /\n {8}location ~ (\S+) \{([\s\S]*?)\n {8}\}/g;
+        for (let m = rx.exec(body); m; m = rx.exec(body)) nested.push({ re: new RegExp(m[1]), body: m[2] });
+        return { nested, rest: body.replace(rx, '') };
+    };
+    /** nginx's choice for a (normalised) URI under /grids/data/: the first nested regex that matches, else the block itself. */
+    const serve = (uri: string): { kind: 'gated' | 'open' | 'refused'; grid?: string } => {
+        const { nested, rest } = dataBlock();
+        for (const n of nested) {
+            const m = n.re.exec(uri);
+            if (!m) continue;
+            if (/auth_request \/_immigration\/pass-check;/.test(n.body)) {
+                expect(n.body).toMatch(/set \$inside_grid \$1;/);
+                expect(n.body).toMatch(/proxy_pass http:\/\/noesis_guide;/);
+                return { kind: 'gated', grid: m[1] };
+            }
+            expect(n.body).toMatch(/proxy_pass http:\/\/noesis_guide;/);
+            return { kind: 'open' };
+        }
+        expect(rest).toMatch(/\n {8}return 404;/);
+        expect(rest).not.toMatch(/proxy_pass/);
+        return { kind: 'refused' };
+    };
+
+    it('/grids/data/ is an allowlist: <grid>.json open, <grid>.inside.json gated per Grid, everything else 404', () => {
+        expect(serve('/grids/data/genesis.inside.json')).toEqual({ kind: 'gated', grid: 'genesis' });
+        expect(serve('/grids/data/moon.inside.json')).toEqual({ kind: 'gated', grid: 'moon' });
+        for (const u of ['/grids/data/genesis.json', '/grids/data/grids.json', '/grids/data/mars-2.json']) expect(serve(u), u).toEqual({ kind: 'open' });
+        for (const u of [
+            '/grids/data/', '/grids/data/genesis.inside.json.tmp', '/grids/data/.genesis.inside.123.tmp', '/grids/data/.genesis.123.tmp',
+            '/grids/data/genesis.inside.json.gz', '/grids/data/genesis.json.gz', '/grids/data/genesis.inside.json.bak', '/grids/data/genesis.json~',
+            '/grids/data/old/genesis.inside.json', '/grids/data/sub/genesis.json', '/grids/data/GENESIS.inside.json', '/grids/data/Genesis.json',
+            '/grids/data/genesis.inside.json/', '/grids/data/genesis.inside.JSON', '/grids/data/genesis.inside.json.br', '/grids/data/.grids.lock',
+        ]) expect(serve(u), u).toEqual({ kind: 'refused' });
+        // the block is `^~` and longer than /grids/, so neither the open /grids/ prefix nor any other regex location gets these
         expect(apex).toMatch(/location \/grids\/\s+\{ proxy_pass http:\/\/noesis_guide; \}/);
-        const re = /^\/grids\/data\/[^/]+\.inside\.json$/;
-        for (const u of ['/grids/data/genesis.inside.json', '/grids/data/moon.inside.json']) expect(re.test(u), u).toBe(true);
-        for (const u of ['/grids/data/genesis.json', '/grids/data/grids.json', '/grids/', '/grids/index.html']) expect(re.test(u), u).toBe(false);
+        const serverLevel = apex.split('\n').filter((l) => /^ {4}location ~/.test(l));
+        expect(serverLevel).toEqual([]);
     });
 
-    it('the check is internal, asks pass/check with the client cookie and no body', () => {
+    it('the check is internal, names the Grid asked for, sends the client cookie and no body', () => {
         const chk = block('location = /_immigration/pass-check {');
         expect(chk).toMatch(/\binternal;/);
-        expect(chk).toMatch(/proxy_pass http:\/\/noesis_grid\/api\/v1\/immigration\/pass\/check;/);
+        expect(chk).toMatch(/proxy_pass http:\/\/noesis_grid\/api\/v1\/immigration\/pass\/check\?grid=\$inside_grid;/);
         expect(chk).toMatch(/proxy_pass_request_body off;/);
         expect(chk).toMatch(/proxy_set_header Content-Length "";/);
         expect(chk).toMatch(/proxy_set_header Cookie\s+\$http_cookie;/);
