@@ -19,3 +19,4 @@ import Verification.ImmigrationStanding
 import Verification.Immigration
 import Verification.ImmigrationMap
 import Verification.HomeEntry
+import Verification.VisitorRights

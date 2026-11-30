@@ -55,7 +55,7 @@ import { recordIou, settleIou, allIous, outstandingBetween, type LedgerDeps, typ
 import { buildFromBlueprint } from '../../civic/blueprint.js';
 import { coBuildStaffOf } from '../../civic/co-build.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
-import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE as HUMAN_CIVIC_DID_RE } from '../../util/id-patterns.js';
+import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE as HUMAN_CIVIC_DID_RE, EXISTENCE_DID_RE, NOUS_EXISTENCE_DID_RE } from '../../util/id-patterns.js';
 
 /** Clamp a wei balance (bigint) to a Number for the ParcelRegistry affordability check.
  *  Land prices are small integers; only the real chargeToTreasury debit is authoritative,
@@ -359,7 +359,7 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
 
     // --- POST /api/v1/civic/parcels/:id/join (civic_did_required) ---
     app.post<{ Params: { id: string } }>('/api/v1/civic/parcels/:id/join', async (req, reply) => {
-        const guarded = requireCivicWriter(req, reply, services);
+        const guarded = requireEntrant(req, reply, services);
         if (!guarded) return reply;
         const { parcelRegistry, buyerDid } = guarded;
         const addr = req.params.id;
@@ -384,9 +384,9 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
         return reply.code(200).send({ joined: true, parcel_id: result.parcel.id });
     });
 
-    // --- POST /api/v1/civic/parcels/:id/leave (civic_did_required) ---
+    // --- POST /api/v1/civic/parcels/:id/leave (visitor_pass_or_civic_did, D-V3-48 §5.5b) ---
     app.post<{ Params: { id: string } }>('/api/v1/civic/parcels/:id/leave', async (req, reply) => {
-        const guarded = requireCivicWriter(req, reply, services);
+        const guarded = requireEntrant(req, reply, services);
         if (!guarded) return reply;
         const { parcelRegistry, buyerDid } = guarded;
         const addr = req.params.id;
@@ -1184,6 +1184,55 @@ function pendingEdge(
  *   - 401 if the caller is not a civic_member with a valid Civic-DID (anon / human_visitor)
  *   - 403 humans_cannot_own_land if the DID is a did:civic:noesis:human:* form (defensive)
  */
+/**
+ * D-V3-48 §5.5b (operator 2026-11-29) — who may enter or leave a structure: a citizen Nous (its
+ * Civic-DID, as every parcel act) or a Nous visitor (tier `visitor`: a live border pass of this
+ * Grid, its existence-DID). Which structure it may enter is the registry's rule alone (`join`:
+ * open, or its DID on the list). A person — citizen or visitor — never occupies land (D-NH-07).
+ * Every other tier is refused. Pure: P-IMM-11 (verification/PROPERTIES.md).
+ */
+export type EntrantVerdict =
+    | { ok: true; did: string }
+    | { ok: false; status: 401 | 403; error: 'unauthorized' | 'humans_cannot_own_land' };
+
+export function entrantOf(ctx: { did?: string; tier?: string } | null | undefined): EntrantVerdict {
+    const did = ctx?.did;
+    if (!did) return { ok: false, status: 401, error: 'unauthorized' };
+    if (ctx?.tier === 'civic_member' && CIVIC_DID_RE.test(did)) {
+        if (HUMAN_CIVIC_DID_RE.test(did)) return { ok: false, status: 403, error: 'humans_cannot_own_land' };
+        return { ok: true, did };
+    }
+    if (ctx?.tier === 'visitor' && EXISTENCE_DID_RE.test(did)) {
+        if (!NOUS_EXISTENCE_DID_RE.test(did)) return { ok: false, status: 403, error: 'humans_cannot_own_land' };
+        return { ok: true, did };
+    }
+    return { ok: false, status: 401, error: 'unauthorized' };
+}
+
+
+/** requireCivicWriter for the two acts a visitor may do (join, leave): see entrantOf. */
+function requireEntrant(
+    req: import('fastify').FastifyRequest,
+    reply: import('fastify').FastifyReply,
+    services: GridServices,
+): { parcelRegistry: NonNullable<GridServices['parcels']>['registry']; buyerDid: string } | null {
+    const parcels = services.parcels;
+    if (!parcels) {
+        reply.code(503).send({ error: 'civic_parcels_unavailable' });
+        return null;
+    }
+    if (!services.registry) {
+        reply.code(503).send({ error: 'civic_registry_unavailable' });
+        return null;
+    }
+    const v = entrantOf(req.didContext);
+    if (!v.ok) {
+        reply.code(v.status).send({ error: v.error });
+        return null;
+    }
+    return { parcelRegistry: parcels.registry, buyerDid: v.did };
+}
+
 function requireCivicWriter(
     req: import('fastify').FastifyRequest,
     reply: import('fastify').FastifyReply,

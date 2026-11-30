@@ -604,8 +604,27 @@ export function buildServerWithHub(
             req.didContext = { did: GOV_SESSION_ISSUER_DID, tier: 'government' };
             return;
         }
-        // civic_did_required, business_did_required, police_only
-        // (Plan 05/06 layer the sub-tier checks; this plan enforces civic_did_required minimum)
+        // D-V3-48 §5.5b: a visitor's own acts inside (enter / leave a structure). A border visitor
+        // (a live pass of this Grid, not frozen or exiled here since — tryDid) passes to the
+        // handler, which decides the act; it is never asked for the civic duty (D-MONEY-10 is a
+        // citizen's duty only, P-IMM-06). Anyone else is judged exactly as civic_did_required.
+        if (policy === 'visitor_pass_or_civic_did') {
+            const visitor = await gateContext(req, await tryDid(req, {
+                didStore: services.didStore,
+                brainTokenStore: services.brainTokenStore,
+                civicDidStore: services.civicDidStore,
+                gridName: services.gridName,
+                passes,
+            }), passes);
+            if (visitor?.tier === 'visitor') {
+                // No operatorDid: a pass is never a Portal session nor an operator identity.
+                req.didContext = { did: visitor.did, tier: 'visitor' };
+                return;
+            }
+        }
+        // civic_did_required, business_did_required, police_only, and a non-visitor on
+        // visitor_pass_or_civic_did (Plan 05/06 layer the sub-tier checks; this plan enforces
+        // civic_did_required minimum)
         // Phase 41 T-41-04: pass presenceService so frozen Civic-DIDs get 409.
         const requireDidServices: RequireDidServices = {
             didStore: services.didStore,
