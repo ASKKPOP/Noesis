@@ -109,6 +109,17 @@ export class CivicDidStore {
         return rows[0] ? rowToRecord(rows[0]) : null;
     }
 
+    /** D-V3-48: the raw citizenship columns for one DID in one Grid, unconverted, so Area A's
+     *  fail-closed `isInForce` sees the real `frozen` value (rowToRecord treats non-1 as unfrozen). */
+    async getCitizenshipRow(gridName: string, existenceDid: string): Promise<{ grid_name: unknown; status: unknown; frozen: unknown } | null> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT grid_name, status, frozen FROM civic_did_registry WHERE grid_name = ? AND existence_did = ?`,
+            [gridName, existenceDid],
+        );
+        const r = rows[0];
+        return r ? { grid_name: r['grid_name'], status: r['status'], frozen: r['frozen'] } : null;
+    }
+
     /** Humans holding an active Civic-DID in this Grid — its human members (D-V3-41). */
     async countActiveHumans(gridName: string): Promise<number> {
         const [rows] = await this.pool.query<RowDataPacket[]>(

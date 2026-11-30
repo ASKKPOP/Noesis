@@ -14,4 +14,5 @@ import Verification.CrewLabels
 import Verification.CrewGrids
 import Verification.SkillTrust
 import Verification.CrewBuilt
+import Verification.ForeignConfirm
 import Verification.ImmigrationStanding

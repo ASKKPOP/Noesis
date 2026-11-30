@@ -113,6 +113,10 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /portal/api/v1/identity/:existenceDid':       'public',
     'POST /portal/api/v1/cross-grid/marketplace/quote':'public',
     'GET /portal/api/v1/audit/cross-grid':             'civic_did_required',
+    // D-V3-48 Immigration Center — foreign passport confirmation (outside-class: the border's own
+    // endpoints). The citizen read reveals only in_force yes/no and kind.
+    'GET /api/v1/immigration/citizen/:existenceDid':   'public',
+    'POST /portal/api/v1/cross-grid/identity/confirm': 'public',
     'GET /api/v1/market/listings': 'public',
     'GET /api/v1/portal/discover': 'public', // spec §2 — public discovery of organizations + Houses feed
     'GET /api/v1/portal/grids': 'public', // spec §2 — public discovery of active Grids (multi-Grid framework)
