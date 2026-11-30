@@ -973,3 +973,10 @@ No research page changed.
 
 Operator placement (civic services in the operations ring) now holds: ring tube 18 m across, room fitted by a torus gate
 (builder PR 25, P-HALL-03). Bevy outline matched. No research page changed.
+
+## [2026-11-29] decision | Grid = a State; entry by verified DID; Immigration Center built
+
+Operator canon D-V3-48: outside open, inside by visitor pass after a Portal DID check; other-Grid DID treated like a passport;
+Visit then Join. The checkpoint hall is landed (builder PR 26, round gcajefbyq7zu). This reverses the read-open half of
+SUPPLEMENT-visit-vs-action (D-V3-11..15) for the inside of a Grid; that page is not rewritten here because the entry rule's
+design is being written in another session.
