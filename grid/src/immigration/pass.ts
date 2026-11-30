@@ -76,6 +76,8 @@ export interface PassService {
     issuePass(did: string, grid: string, basis?: PassBasis): Promise<{ token: string; pid: string; expiresAt: number }>;
     verifyPass(token: string): Promise<{ did: string; pid: string; basis: PassBasis } | null>;
     revokePass(pid: string): Promise<void>;
+    /** Revoke every live VISITOR pass the DID holds here (on naturalisation). Returns how many. Throws on store error. */
+    revokeVisitorPasses(did: string): Promise<number>;
     /** R-B1: the DID holds a live VISITOR pass of this Grid (a Brain's pass, found by its DID). Throws on store error. */
     hasLivePass(did: string): Promise<boolean>;
 }
@@ -133,6 +135,15 @@ export function createPassService(deps: {
             const row = await deps.store.get(pid);
             if (!row || row.gridName !== grid) return;
             if (await deps.store.revoke(pid, deps.now())) deps.onRevoked?.(row);
+        },
+
+        async revokeVisitorPasses(did) {
+            let n = 0;
+            for (const row of await deps.store.liveFor(did, grid, deps.now())) {
+                if (row.basis !== 'visitor') continue;
+                if (await deps.store.revoke(row.passId, deps.now())) { deps.onRevoked?.(row); n++; }
+            }
+            return n;
         },
 
         async hasLivePass(did) {

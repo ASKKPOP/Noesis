@@ -177,6 +177,16 @@ export async function registerRegistryRoutes(
             // absent (DB-less/test). Binds only — does not issue.
             services.coordinator?.registerCivicDid?.(civicDid, existenceDid);
 
+            // D-V3-48 §5.5b: a citizen is no longer a visitor — end the visitor passes it held
+            // (each audited immigration.pass_revoked). The Civic-DID is already issued; a store
+            // fault here is said aloud and the inside routes still judge it as a citizen
+            // (server.ts visitor branch checks citizenship).
+            try {
+                await services.immigration?.passes.revokeVisitorPasses(existenceDid);
+            } catch (err) {
+                req.log.warn({ err: (err as Error).message }, 'visitor_pass_revoke_on_issue_failed');
+            }
+
             return reply.code(201).send({ civic_did: civicDid, credential });
         },
     );

@@ -1,5 +1,5 @@
 /**
- * P-IMM-11 — a visitor enters only an open structure or one listing its DID, and does no other
+ * P-IMM-11, P-IMM-12 — a visitor enters only an open structure or one listing its DID, and does no other
  * parcel write (D-V3-48 §5.5b, operator 2026-11-29). Registry: verification/PROPERTIES.md ·
  * TLA+: verification/tla/VisitorRights.tla · Lean: verification/lean/Verification/VisitorRights.lean.
  *
@@ -214,5 +214,111 @@ describe('P-IMM-11 — through the server, a visitor succeeds only at join / lea
             }), opts);
         clock.mockRestore();
         expect(admitted).toBeGreaterThan(0); // the property was not met vacuously
+    }, 600_000);
+});
+
+/* ───────────── P-IMM-12: a citizen is never tier visitor on these routes ───────────── */
+describe('P-IMM-12 — a citizen here is never a visitor on the visitor routes; naturalising ends the visitor pass', () => {
+    let h: Harness;
+    let parcels: ParcelRegistry;
+    const records = new Map<string, { gridName: string; civicDid: string; existenceDid: string; status: string }>();
+    let oathKey: { jwk: Record<string, unknown>; sig: string };
+    const OATH = 'I pledge to uphold the Genesis Grid civic charter.';
+    const OPEN_AT = 'genesis:business:0001';
+    let k = 0;
+
+    beforeAll(async () => {
+        parcels = new ParcelRegistry('genesis');
+        parcels.upsert({
+            id: OPEN_AT, gridId: 'genesis', zoneId: 'business', ring: 3, sector: 0, level: 0, ownerDid: OWNERS[0], priceWei: 400,
+            structure: { name: 'Cafe', type: 'shop' as Structure['type'], visibility: 'open', builtAtTick: 1, namedAddress: null },
+            entryPolicy: { policy: 'open', allowlist: [] }, acquiredAtTick: 1, condition: 'maintained', missedPeriods: 0,
+        });
+        const store = {
+            async insert(r: { existenceDid: string; civicDid: string; gridName: string; status: string }) { records.set(r.existenceDid, r); },
+            async get(_g: string, c: string) { return [...records.values()].find((r) => r.civicDid === c) ?? null; },
+            async getByExistenceDid(_g: string, e: string) { return records.get(e) ?? null; },
+        };
+        h = makeHarness({ mode: 'enforce', services: {
+            civicDidStore: store as never, registry: new NousRegistry(),
+            parcels: { registry: parcels, store: {} as unknown as ParcelStore }, currentTick: () => 100,
+        } });
+        const { privateKey, publicKey } = await generateKeyPair('ES256', { extractable: true });
+        const { CompactSign } = await import('jose');
+        oathKey = { jwk: await exportJWK(publicKey) as Record<string, unknown>, sig: await new CompactSign(new TextEncoder().encode(OATH)).setProtectedHeader({ alg: 'ES256' }).sign(privateKey) };
+    });
+    afterAll(async () => { await h.app.close(); });
+
+    type Step = { t: 'pass' } | { t: 'naturalise' } | { t: 'standing' } | { t: 'record' } | { t: 'join' } | { t: 'wait' };
+    const stepArb: fc.Arbitrary<Step> = fc.oneof(
+        { weight: 2, arbitrary: fc.constant({ t: 'pass' } as Step) },
+        { weight: 1, arbitrary: fc.constant({ t: 'naturalise' } as Step) },
+        { weight: 1, arbitrary: fc.constant({ t: 'standing' } as Step) },
+        { weight: 1, arbitrary: fc.constant({ t: 'record' } as Step) },
+        { weight: 4, arbitrary: fc.constant({ t: 'join' } as Step) },
+        { weight: 1, arbitrary: fc.constant({ t: 'wait' } as Step) },
+    );
+
+    it('stateful: pass, Naturalise (the issuance route), citizenship by standing or record, join — any order, Nous or person', async () => {
+        const realNow = Date.now.bind(Date);
+        let offset = 0;
+        let n = 0;
+        let visitorEntries = 0;
+        let naturalised = 0;
+        const clock = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+        await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(stepArb, { minLength: 1, maxLength: 8 }), async (isNous, steps) => {
+            const did = `did:noesis:${isNous ? 'nous' : 'human'}:p${k++}`;
+            h.standing.set(did, {});
+            let citizen = false;
+            let standingPending = false;
+            let cookie: string | undefined;
+            let auth: Record<string, string> | undefined;
+            if (isNous) {
+                const kp = await generateKeyPair('EdDSA', { crv: 'Ed25519', extractable: true });
+                const pub = await exportJWK(kp.publicKey);
+                h.brains.keys.set(did, { publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: pub.x }, revoked: false });
+                auth = { authorization: `Bearer ${await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setIssuer(did).setSubject('did:civic:noesis:nous:none').setIssuedAt().setExpirationTime('1h').sign(kp.privateKey)}` };
+            }
+            const ip = () => `10.${((++n) >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
+            for (const s of steps) {
+                if (n % 400 === 0) offset += 61_000;
+                if (s.t === 'pass') {
+                    if (citizen || standingPending) continue; // the border never gives a citizen a visitor pass (P-IMM-04)
+                    const p = await h.immigration.passes.issuePass(did, 'genesis');
+                    if (!isNous) cookie = p.token;
+                } else if (s.t === 'naturalise') {
+                    if (!isNous) continue; // a person's citizenship comes by the Portal Join (standing / record steps)
+                    const r = await h.app.inject({ method: 'POST', url: '/api/v1/registry/civic-did/request', remoteAddress: ip(), payload: {
+                        existence_did: did, civic_oath: OATH, existence_public_key_jwk: oathKey.jwk, existence_key_signature: oathKey.sig } });
+                    expect([201, 409]).toContain(r.statusCode);
+                    citizen = true;
+                    if (r.statusCode === 201) {
+                        naturalised++;
+                        // the issuance step ended every visitor pass the DID held
+                        expect(await h.immigration.passes.hasLivePass(did)).toBe(false);
+                    }
+                } else if (s.t === 'standing') {
+                    // the gate keeps a standing answer GATE_STANDING_TTL_MS (5 s, P-IMM-03 note): a
+                    // citizenship known only to the Portal counts once that window has passed
+                    h.standing.set(did, { citizenOf: ['Genesis'] }); standingPending = true;
+                } else if (s.t === 'record') {
+                    records.set(did, { gridName: 'Genesis', civicDid: `did:civic:noesis:${did.split(':').pop()}`, existenceDid: did, status: 'active' }); citizen = true;
+                } else if (s.t === 'wait') {
+                    h.advance(6_000); // past the gate's standing window
+                    if (standingPending) citizen = true;
+                } else {
+                    const r = await h.app.inject({ method: 'POST', url: `/api/v1/civic/parcels/${OPEN_AT}/join`, remoteAddress: ip(),
+                        ...(isNous ? { headers: auth } : { cookies: cookie ? { noesis_pass: cookie } : {} }), payload: {} });
+                    // reached as a visitor = 200 for a Nous, 403 humans_cannot_own_land for a person
+                    const asVisitor = r.statusCode === 200 || (r.statusCode === 403 && r.json().error === 'humans_cannot_own_land');
+                    if (asVisitor) visitorEntries++;
+                    if (citizen) expect(asVisitor).toBe(false); // a citizen is never tier visitor here
+                    if (r.statusCode === 200) parcels.leave(OPEN_AT, did);
+                }
+            }
+        }), opts);
+        clock.mockRestore();
+        expect(visitorEntries).toBeGreaterThan(0);
+        expect(naturalised).toBeGreaterThan(0);
     }, 600_000);
 });

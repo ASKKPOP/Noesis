@@ -488,6 +488,18 @@ export function buildServerWithHub(
     });
     services.immigration = immigration;
     const passes = immigration.verifier;
+    /** D-V3-48 §5.5b: the DID holds citizenship here (Portal standing or an active Civic-DID
+     *  record). Any lookup error counts as citizen (fail-closed: judged on the citizen path). */
+    const citizenHere = async (did: string): Promise<boolean> => {
+        try {
+            if (await passes.isCitizen(did)) return true;
+            const rec = await services.civicDidStore?.getByExistenceDid(services.gridName, did);
+            return !!rec && rec.status === 'active';
+        } catch (err) {
+            console.warn(`[immigration] citizenship lookup failed for a visitor: ${(err as Error).message}`);
+            return true;
+        }
+    };
     const gateCitizenDeps = {
         presenceService: services.presenceService,
         standing: immigration.gateStanding,
@@ -616,7 +628,8 @@ export function buildServerWithHub(
                 gridName: services.gridName,
                 passes,
             }), passes);
-            if (visitor?.tier === 'visitor') {
+            // A citizen here is never a visitor: it is judged as a citizen (civic duty, frozen).
+            if (visitor?.tier === 'visitor' && !(await citizenHere(visitor.did))) {
                 // No operatorDid: a pass is never a Portal session nor an operator identity.
                 req.didContext = { did: visitor.did, tier: 'visitor' };
                 return;

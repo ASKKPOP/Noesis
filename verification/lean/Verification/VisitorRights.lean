@@ -103,4 +103,45 @@ theorem visitor_never_denied (s : Bool) : dutyMayDeny .visitor s = false := by
 #print axioms no_person_enters
 #print axioms visitor_never_denied
 
+/-! P-IMM-12 — a citizen here is never a visitor (server.ts visitor branch, registry.ts post-issue). -/
+
+/-- The policy hook on a visitor route: a visitor reaches the handler as a visitor only when it is
+    not a citizen here (`citizenHere`: standing or an active Civic-DID record; an error counts as
+    citizen). Otherwise it is judged on the citizen path (civic duty, frozen). -/
+inductive Path where
+  | asVisitor | citizenPath
+  deriving DecidableEq, Repr
+
+def hookPath (t : Tier) (citizenHere : Option Bool) : Path :=
+  match t, citizenHere with
+  | .visitor, some false => .asVisitor
+  | _, _ => .citizenPath
+
+/-- P-IMM-12: a citizen (or a failed lookup) is never served as a visitor. -/
+theorem citizen_never_visitor (t : Tier) (c : Option Bool) (h : c ≠ some false) :
+    hookPath t c = .citizenPath := by
+  cases t <;> cases c <;> simp_all [hookPath] <;> rename_i b <;> cases b <;> simp_all
+
+structure Pass where
+  did : Nat
+  visitor : Bool
+  live : Bool
+
+/-- `revokeVisitorPasses`: every live visitor pass of the DID is ended. -/
+def revokeVisitor (d : Nat) (ps : List Pass) : List Pass :=
+  ps.map fun p => if p.did = d ∧ p.visitor then { p with live := false } else p
+
+/-- P-IMM-12: after naturalising, the DID holds no live visitor pass; other passes are untouched. -/
+theorem naturalised_holds_no_visitor_pass (d : Nat) (ps : List Pass) :
+    ∀ p ∈ revokeVisitor d ps, p.did = d → p.visitor = true → p.live = false := by
+  intro p hp hd hv
+  simp only [revokeVisitor, List.mem_map] at hp
+  obtain ⟨q, _, rfl⟩ := hp
+  by_cases hq : q.did = d ∧ q.visitor = true
+  · simp [hq]
+  · simp [hq] at hd hv ⊢; exact absurd ⟨hd, hv⟩ hq
+
+#print axioms citizen_never_visitor
+#print axioms naturalised_holds_no_visitor_pass
+
 end VisitorRights
