@@ -65,6 +65,15 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 48 — 2026‑11‑29 · “so you must be build that part”: the Immigration Center landed, the published model split</h2>
+  <p class="sub">Class C in this repo (this log, the state line). The rules are in the builder (PR 28) with their own property tests; TLA+ and Lean: NOT VERIFIED there (not installed on the Mac Studio, no Lean project in that repo).</p>
+  <ul>
+    <li><b>Crew round <code>kobts0rhbac4</code></b> <span class="tag done">done</span> (lead only), one land, <code>7963ef9</code>: removed <code>interiors/immigration-checkpoint.json</code>; added <code>interiors/immigration.json</code> (79 items, walked from the arrival dock at +x: dock door, two information walls, four search terminals, 28 waiting seats; five passport booths with queue rails; four entry gates in a border wall closed from wall to wall; inside, the “Join — citizenship” desk, a records archive, the door into Genesis); added the <b>Arrival dock</b>, a docking port on the spine at x 583.5 (the tip itself holds the fore thrusters and lights). <code>crew verify</code> OK twice. 906 checks, 0 failed; draws 7.31 MW of 24.00 MW.</li>
+    <li><b>Published, checked twice on noesiis.com:</b> <code>grids/data/genesis.json</code> at <code>7963ef9</code> holds one interior, <code>immigration</code>, and no parcel or other hall interior; <code>grids/data/genesis.inside.json</code> at the same commit holds the other 43. <b>The inside file answers 200 to anyone</b> until the other session's gate ships.</li>
+    <li><b>Deployed</b> <code>guide</code> and <code>wiki</code> from <code>549eb6f</code> before the land (rollback images <code>pre-immigration-2026-11-29</code>), so the live rooms never vanished. Seen on the live page: the Immigration Center opens and draws; the picker lists 4 halls and 44 interiors; no console errors.</li>
+    <li><span class="q">Known: <code>/map</code>'s wing summary reads “built” from the open file, which no longer carries the parcel rooms, so it cannot tell which parcels are built until the dashboard reads the inside file (the other session's area E). Not looked at: <code>/map</code> after this publish. Claude's choices: five booths and four lanes, the dock's exact place.</span></li>
+  </ul>
+
   <h2>Session 47 — 2026‑11‑29 · “Where is immigration check point space?”: the Immigration Center, and entry by verified DID (D‑V3‑48)</h2>
   <p class="sub">Class C in this repo (the viewer page, the wiki decision, this log). The hall's fit and the checker's rules are in the builder (PR 26) with their own tests; no TLA+ or Lean model there (not verified by those two). The entry rule's code (Portal DID, visitor pass, Join) is a separate project in another session and is not in this change.</p>
   <ul>
