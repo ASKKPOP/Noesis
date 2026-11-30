@@ -18,6 +18,8 @@
  *     `signal.aborted` before committing state.
  */
 
+import { responseIsRefusal } from '@/lib/immigration-refusal';
+
 export type NousStateResponse = {
     did: string;
     name: string;
@@ -44,7 +46,7 @@ export type NousStateResponse = {
 };
 
 export type FetchError = {
-    kind: 'invalid_did' | 'unknown_nous' | 'brain_unavailable' | 'network' | 'nous_deleted';
+    kind: 'invalid_did' | 'unknown_nous' | 'brain_unavailable' | 'network' | 'nous_deleted' | 'immigration_required';
 };
 
 export type FetchResult =
@@ -68,6 +70,7 @@ export async function fetchNousState(
         resp = await fetch(`${origin}/api/v1/nous/${encodeURIComponent(did)}/state`, {
             signal,
             headers: { accept: 'application/json' },
+            credentials: 'include', // D-V3-48: an inside route
         });
     } catch (err) {
         // Abort is a distinct signal — callers inspect signal.aborted to
@@ -76,6 +79,7 @@ export async function fetchNousState(
         return { ok: false, error: { kind: 'network' } };
     }
 
+    if (await responseIsRefusal(resp)) return { ok: false, error: { kind: 'immigration_required' } };
     if (!resp.ok) {
         const kind = STATUS_TO_KIND[resp.status] ?? 'network';
         return { ok: false, error: { kind } };

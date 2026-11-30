@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { responseIsRefusal } from '@/lib/immigration-refusal';
 import { useWriteContract, useChainId } from 'wagmi';
 import { mainnet } from 'wagmi/chains';
 import { parseUnits } from 'viem';
@@ -52,6 +54,8 @@ export default function StepPay({
     const [treasury, setTreasury] = useState<`0x${string}` | null>(null);
     const [uiState, setUiState] = useState<UiState>('idle');
     const [errorMsg, setErrorMsg] = useState('');
+    /** D-V3-48: the spawn config is an inside route — refused at the border. */
+    const [refused, setRefused] = useState(false);
 
     const chainId = useChainId();
     const {
@@ -65,7 +69,11 @@ export default function StepPay({
     useEffect(() => {
         let cancelled = false;
         fetch(`${GRID_BASE}/api/v1/portal/nous/spawn/config`, { credentials: 'include' })
-            .then(r => {
+            .then(async (r) => {
+                if (await responseIsRefusal(r)) {
+                    if (!cancelled) setRefused(true);
+                    throw new Error('immigration_required');
+                }
                 if (r.status === 503) {
                     setUiState('spawn_not_enabled');
                     throw new Error('disabled');
@@ -163,6 +171,8 @@ export default function StepPay({
         setTimeout(tick, POLL_MS);
         return () => { cancelled = true; };
     }, [txHash, name, seed, region, onSuccess, onAlreadyOwns]);
+
+    if (refused) return <InsideGridNotice />;
 
     if (uiState === 'spawn_not_enabled') {
         return (

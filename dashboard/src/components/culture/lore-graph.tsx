@@ -2,6 +2,8 @@
 import React from 'react';
 import { useLoreGraph } from '@/lib/hooks/use-culture';
 import { EmptyState } from '@/components/primitives/empty-state';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError } from '@/lib/immigration-refusal';
 
 const X_NOUS = 150;
 const X_LORE = 850;
@@ -28,6 +30,7 @@ export function LoreGraph(): React.ReactElement | null {
     if (isLoading) {
         return <div role="status" className="text-xs text-neutral-400">Loading lore graph…</div>;
     }
+    if (isImmigrationRequiredError(error)) return <InsideGridNotice compact />;
     if (error) {
         return <div role="alert" className="text-xs text-rose-400">Lore graph could not be loaded.</div>;
     }

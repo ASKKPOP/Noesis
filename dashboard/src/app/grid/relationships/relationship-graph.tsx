@@ -19,6 +19,8 @@
  */
 
 import { useGraph } from '@/lib/hooks/use-relationships';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError } from '@/lib/immigration-refusal';
 
 // ---------------------------------------------------------------------------
 // Warmth color map — D-9-06 locked hex values (grep gate: #9ca3af #f59e0b #e11d48)
@@ -46,6 +48,8 @@ export function RelationshipGraph(): React.ReactElement | null {
     if (isLoading) {
         return <div role="status">Loading graph…</div>;
     }
+
+    if (isImmigrationRequiredError(error)) return <InsideGridNotice />;
 
     if (error) {
         return <div role="alert">Graph could not be loaded.</div>;

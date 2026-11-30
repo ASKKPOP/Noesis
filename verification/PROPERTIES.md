@@ -98,6 +98,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-IMM-11 | A visitor (a live border pass of this Grid, no Civic-DID here) is let into a structure only when the structure is open or lists the visitor's DID, and is let in wherever it is open (and not derelict); it may leave a structure it is in; no other parcel act (buy, build, furnish, name, set the entry policy, invite, roles, give to the Polis, bind a shop, the board) is ever done for it, and it never owns land. A person, visitor or citizen, never enters (D-NH-07). | verification/tla/VisitorRights.tla | verification/lean/Verification/VisitorRights.lean | grid/test/immigration/visitor-entry.property.test.ts |
 | P-IMM-12 | A citizen of this Grid is never served as a visitor on the visitor routes (join, leave), so the civic duty and the frozen check are never skipped: the policy hook takes the visitor path only for a pass holder that is not a citizen here (Portal standing, or an active Civic-DID record by its existence-DID; a lookup error counts as citizen), and issuing a Nous's Civic-DID ends every visitor pass it holds (`immigration.pass_revoked`). | verification/tla/VisitorRights.tla | verification/lean/Verification/VisitorRights.lean | grid/test/immigration/visitor-entry.property.test.ts |
 | P-IMMMAP-01 | On the map a Grid's inside opens only on the Grid's own word — an admit answered `citizen`, or `visitor` with a pass not already over, while the person is being checked; or pass/check answering 204 at the Center — and any "no" while inside (the pass's time is up, pass/check refused or could not be asked, the inside file or an inside route refused) returns the person to the Center panel. Until then the map offers only the open rooms (the Immigration Center), asks for no inside file, counts no inside room, and sends the viewer no other room to open; every opening and closing reloads the crew viewer. | N/A (V-9.2) the reducer is a pure function; its caller's state over time is the stateful property test | verification/lean/Verification/ImmigrationMap.lean | dashboard/test/border-state.property.test.ts |
+| P-IMMPAGES-01 | A dashboard page shows the "Inside the Grid" notice for a Grid read exactly when that read answered HTTP 401 with a JSON object whose own `error` is `immigration_required`; every other answer — any other status, any other body, text that is not JSON, the Grid being down — is left to the page exactly as before (the server read gives the page what `safeGridFetch` gave), so nothing changes while the border only reports. | N/A (V-9.2) a pure function of one answer, no state between calls | verification/lean/Verification/ImmigrationPages.lean | dashboard/test/immigration-refusal.property.test.ts |
 
 ## Stated limits
 
@@ -356,3 +357,15 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     pass/check, P-IMM-07/08 on the Grid). A person who edits the page can still ask for the file; nginx refuses.
   - A pass revoked or frozen since is noticed at the next pass/check (every 60 s while inside) or at the next
     refused inside read, not at once.
+
+- **P-IMMPAGES-01** (every other dashboard page, D-V3-48, `dashboard/src/lib/immigration-refusal.ts`,
+  `lib/server-grid-fetch.ts` `safeGridRead`, the shared fetchers in `lib/api/`):
+  - Lean models `decideGridRead` after JSON.parse; reading a Response (any status, any text, any content type,
+    the body left unread for the page) and the equality with the old `safeGridFetch` are checked by the
+    property tests only. Each changed page has a unit test (refused → notice, answered → data):
+    `dashboard/test/immigration-pages.test.tsx`.
+  - It is the pages' promise, not the border's: the Grid's inside gate decides; a page only reads its answer.
+    Only `immigration_required` becomes the notice; `immigration_refused` (403), `civic_did_frozen` (409) and
+    `immigration_unavailable` (503) stay each page's own error.
+  - The firehose WebSocket (`/ws/events`, inside) is not covered: a refused upgrade has no body to read, so
+    the live feed just stays disconnected. The /grid page shows the notice from its server read first.

@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { responseIsRefusal } from '@/lib/immigration-refusal';
 
 interface Props {
     initial: string;
@@ -14,6 +16,8 @@ export default function StepName({ initial, onNext }: Props) {
     const [checking, setChecking] = useState(false);
     const [checkResult, setCheckResult] = useState<boolean | null>(null); // true=available, false=taken
     const [touched, setTouched] = useState(false);
+    /** D-V3-48: the name check is an inside route — refused at the border. */
+    const [refused, setRefused] = useState(false);
 
     const isValidFormat = NAME_RE.test(name);
     const isNameEmpty = name.trim().length === 0;
@@ -34,6 +38,9 @@ export default function StepName({ initial, onNext }: Props) {
                     `${GRID_BASE}/api/v1/portal/nous/spawn/check-name?name=${encodeURIComponent(name)}`,
                     { credentials: 'include' },
                 );
+                const isRefused = await responseIsRefusal(res);
+                setRefused(isRefused);
+                if (isRefused) { setCheckResult(null); return; }
                 const data = await res.json() as { available: boolean };
                 setCheckResult(data.available);
             } catch {
@@ -57,6 +64,7 @@ export default function StepName({ initial, onNext }: Props) {
             }}>
                 Name Your Nous
             </h2>
+            {refused && <div style={{ marginBottom: 16 }}><InsideGridNotice compact /></div>}
 
             <label style={{
                 display: 'block',

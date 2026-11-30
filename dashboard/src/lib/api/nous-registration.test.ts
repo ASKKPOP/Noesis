@@ -46,7 +46,7 @@ describe('fileNousRegistration', () => {
 
     it('surfaces the Grid error code on a refusal', async () => {
         stub(jsonResp({ error: 'founding_nous_operator_only' }, 403));
-        expect(await fileNousRegistration('did:noesis:hermes', 'K'.repeat(43))).toEqual({ ok: false, code: 'founding_nous_operator_only' });
+        expect(await fileNousRegistration('did:noesis:hermes', 'K'.repeat(43))).toEqual({ ok: false, code: 'founding_nous_operator_only', status: 403 });
     });
 
     it('maps a fetch rejection to network and re-throws AbortError', async () => {
@@ -79,7 +79,7 @@ describe('reviewer calls', () => {
 
     it('falls back to http_<status> when a refusal carries no error code', async () => {
         stub(jsonResp({}, 500));
-        expect(await fetchReviewQueue()).toEqual({ ok: false, code: 'http_500' });
+        expect(await fetchReviewQueue()).toEqual({ ok: false, code: 'http_500', status: 500 });
     });
 });
 

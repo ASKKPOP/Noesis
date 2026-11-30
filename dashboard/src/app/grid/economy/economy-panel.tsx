@@ -36,7 +36,9 @@ import {
     type RosterResponse,
     type TradesResponse,
     type ShopsResponse,
+    type EconomyResult,
 } from '@/lib/api/economy';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { EmptyState } from '@/components/primitives';
 import { useStores } from '../use-stores';
 import { BalancesTable } from './balances-table';
@@ -46,9 +48,16 @@ import { ShopsList } from './shops-list';
 type Slot<T> =
     | { state: 'loading' }
     | { state: 'ready'; data: T }
+    | { state: 'refused' } // D-V3-48: refused at the border (immigration_required)
     | { state: 'error' };
 
 const LOADING: Slot<never> = { state: 'loading' };
+
+function toSlot<T>(r: EconomyResult<T> | null): Slot<T> {
+    if (r && r.ok) return { state: 'ready', data: r.data };
+    if (r && !r.ok && r.error.kind === 'immigration_required') return { state: 'refused' };
+    return { state: 'error' };
+}
 
 function resolveOrigin(): string {
     const fromEnv = process.env.NEXT_PUBLIC_GRID_ORIGIN;
@@ -83,21 +92,9 @@ export function EconomyPanel(): React.ReactElement {
                 fetchShops(origin, ac.signal).catch(() => null),
             ]);
             if (ac.signal.aborted) return;
-            setRoster(
-                r && r.ok
-                    ? { state: 'ready', data: r.data }
-                    : { state: 'error' },
-            );
-            setTrades(
-                t && t.ok
-                    ? { state: 'ready', data: t.data }
-                    : { state: 'error' },
-            );
-            setShops(
-                s && s.ok
-                    ? { state: 'ready', data: s.data }
-                    : { state: 'error' },
-            );
+            setRoster(toSlot(r));
+            setTrades(toSlot(t));
+            setShops(toSlot(s));
         })();
         return () => ac.abort();
     }, [origin]);
@@ -126,16 +123,8 @@ export function EconomyPanel(): React.ReactElement {
                 fetchTrades(origin, ac.signal).catch(() => null),
             ]);
             if (ac.signal.aborted) return;
-            setRoster(
-                r && r.ok
-                    ? { state: 'ready', data: r.data }
-                    : { state: 'error' },
-            );
-            setTrades(
-                t && t.ok
-                    ? { state: 'ready', data: t.data }
-                    : { state: 'error' },
-            );
+            setRoster(toSlot(r));
+            setTrades(toSlot(t));
         })();
         return () => ac.abort();
     }, [snapshot, origin]);
@@ -163,6 +152,8 @@ export function EconomyPanel(): React.ReactElement {
                     >
                         Loading roster…
                     </div>
+                ) : roster.state === 'refused' ? (
+                    <InsideGridNotice compact />
                 ) : roster.state === 'error' ? (
                     <EmptyState
                         title="Could not load roster."
@@ -183,7 +174,9 @@ export function EconomyPanel(): React.ReactElement {
                         >
                             Loading shops…
                         </div>
-                    ) : shops.state === 'error' ? (
+                    ) : shops.state === 'refused' ? (
+                    <InsideGridNotice compact />
+                ) : shops.state === 'error' ? (
                         <EmptyState
                             title="Could not load shops."
                             description="The launcher registry is unreachable."
@@ -205,7 +198,9 @@ export function EconomyPanel(): React.ReactElement {
                         >
                             Loading trades…
                         </div>
-                    ) : trades.state === 'error' ? (
+                    ) : trades.state === 'refused' ? (
+                    <InsideGridNotice compact />
+                ) : trades.state === 'error' ? (
                         <EmptyState
                             title="Could not load trades."
                             description="The Grid /economy/trades endpoint did not respond."

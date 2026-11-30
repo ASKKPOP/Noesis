@@ -13,6 +13,8 @@
  *   fields are Grid-sole-produced (citing_did DID, content_hash hex, tick number).
  */
 
+import { ImmigrationRequiredError, isImmigrationRefusal } from '@/lib/immigration-refusal';
+
 // ---------------------------------------------------------------------------
 // Response shapes
 // ---------------------------------------------------------------------------
@@ -84,7 +86,7 @@ export async function fetchSkillLineage(signal?: AbortSignal): Promise<SkillLine
     try {
         resp = await fetch(
             `${GRID_ORIGIN()}/api/v1/grid/culture/skills/lineage`,
-            { signal, headers: { accept: 'application/json' } },
+            { signal, headers: { accept: 'application/json' }, credentials: 'include' },
         );
     } catch (err) {
         if ((err as { name?: string }).name === 'AbortError') throw err;
@@ -93,6 +95,7 @@ export async function fetchSkillLineage(signal?: AbortSignal): Promise<SkillLine
     if (!resp.ok) {
         let body: { error?: string } = {};
         try { body = (await resp.json()) as { error?: string }; } catch { /* ignore */ }
+        if (isImmigrationRefusal(resp.status, body)) throw new ImmigrationRequiredError(resp.url);
         throw Object.assign(new Error(body.error ?? `HTTP ${resp.status}`), {
             fetchError: { kind: 'http', status: resp.status },
         });
@@ -109,7 +112,7 @@ export async function fetchNorms(signal?: AbortSignal): Promise<NormsResponse> {
     try {
         resp = await fetch(
             `${GRID_ORIGIN()}/api/v1/grid/norms`,
-            { signal, headers: { accept: 'application/json' } },
+            { signal, headers: { accept: 'application/json' }, credentials: 'include' },
         );
     } catch (err) {
         if ((err as { name?: string }).name === 'AbortError') throw err;
@@ -118,6 +121,7 @@ export async function fetchNorms(signal?: AbortSignal): Promise<NormsResponse> {
     if (!resp.ok) {
         let body: { error?: string } = {};
         try { body = (await resp.json()) as { error?: string }; } catch { /* ignore */ }
+        if (isImmigrationRefusal(resp.status, body)) throw new ImmigrationRequiredError(resp.url);
         throw Object.assign(new Error(body.error ?? `HTTP ${resp.status}`), {
             fetchError: { kind: 'http', status: resp.status },
         });
@@ -134,7 +138,7 @@ export async function fetchLoreEntries(signal?: AbortSignal): Promise<LoreEntrie
     try {
         resp = await fetch(
             `${GRID_ORIGIN()}/api/v1/grid/lore`,
-            { signal, headers: { accept: 'application/json' } },
+            { signal, headers: { accept: 'application/json' }, credentials: 'include' },
         );
     } catch (err) {
         if ((err as { name?: string }).name === 'AbortError') throw err;
@@ -143,6 +147,7 @@ export async function fetchLoreEntries(signal?: AbortSignal): Promise<LoreEntrie
     if (!resp.ok) {
         let body: { error?: string } = {};
         try { body = (await resp.json()) as { error?: string }; } catch { /* ignore */ }
+        if (isImmigrationRefusal(resp.status, body)) throw new ImmigrationRequiredError(resp.url);
         throw Object.assign(new Error(body.error ?? `HTTP ${resp.status}`), {
             fetchError: { kind: 'http', status: resp.status },
         });
@@ -161,7 +166,7 @@ export async function fetchLoreCitations(signal?: AbortSignal): Promise<LoreCita
     try {
         resp = await fetch(
             `${GRID_ORIGIN()}/api/v1/audit/trail?type=lore.cited`,
-            { signal, headers: { accept: 'application/json' } },
+            { signal, headers: { accept: 'application/json' }, credentials: 'include' },
         );
     } catch (err) {
         if ((err as { name?: string }).name === 'AbortError') throw err;
@@ -170,6 +175,7 @@ export async function fetchLoreCitations(signal?: AbortSignal): Promise<LoreCita
     if (!resp.ok) {
         let body: { error?: string } = {};
         try { body = (await resp.json()) as { error?: string }; } catch { /* ignore */ }
+        if (isImmigrationRefusal(resp.status, body)) throw new ImmigrationRequiredError(resp.url);
         throw Object.assign(new Error(body.error ?? `HTTP ${resp.status}`), {
             fetchError: { kind: 'http', status: resp.status },
         });

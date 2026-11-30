@@ -2,6 +2,8 @@
 import React from 'react';
 import { useNorms } from '@/lib/hooks/use-culture';
 import { EmptyState } from '@/components/primitives/empty-state';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError } from '@/lib/immigration-refusal';
 
 const VIEWPORT_WIDTH = 1000;
 const ROW_HEIGHT = 40;
@@ -18,6 +20,7 @@ export function NormTimeline(): React.ReactElement | null {
     if (isLoading) {
         return <div role="status" className="text-xs text-neutral-400">Loading norm timeline…</div>;
     }
+    if (isImmigrationRequiredError(error)) return <InsideGridNotice compact />;
     if (error) {
         return <div role="alert" className="text-xs text-rose-400">Norm timeline could not be loaded.</div>;
     }

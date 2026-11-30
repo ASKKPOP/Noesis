@@ -7,7 +7,9 @@
  * The backend (Plan 05) already omits .ballots from the /api/v1/polis/bills/:id
  * response. This is a UI-layer guard.
  */
-import { safeGridFetch } from '@/lib/server-grid-fetch';
+import { safeGridRead, readData } from '@/lib/server-grid-fetch';
+import { borderCookieHeaders } from '@/lib/border-cookies';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
@@ -43,10 +45,19 @@ interface BillDetailPageProps {
 export default async function BillDetailPage({ params }: BillDetailPageProps) {
     const { bill_id } = await params;
 
-    const bill = await safeGridFetch<PolisBillDetail>(
-        `${GRID_ORIGIN}/api/v1/polis/bills/${bill_id}`,
-        { cache: 'no-store' },
+    const read = await safeGridRead<PolisBillDetail>(
+        `${GRID_ORIGIN}/api/v1/polis/bills/${encodeURIComponent(bill_id)}`,
+        { cache: 'no-store', headers: await borderCookieHeaders() },
     );
+    const bill = readData(read);
+
+    if (read.state === 'refused') {
+        return (
+            <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
+                <InsideGridNotice />
+            </main>
+        );
+    }
 
     if (!bill) {
         return (

@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError, throwIfRefused } from '@/lib/immigration-refusal';
 
 // D-08a (locked override): lore_commons has no prose body column.
 // "lore body never crosses wire" (STATE.md invariant).
@@ -64,13 +66,15 @@ export default function LoreTab({ nousId }: LoreTabProps) {
     const [cursor, setCursor] = useState<number | null>(null);
     const [hasMore, setHasMore] = useState(false);
     const [loading, setLoading] = useState(true);
+    /** D-V3-48: refused at the border (immigration_required). */
+    const [refused, setRefused] = useState(false);
 
     const gridBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
     useEffect(() => {
         setLoading(true);
         fetch(`${gridBase}/api/v1/portal/nous/${nousId}/lore`, { credentials: 'include' })
-            .then(r => r.ok ? r.json() : { entries: [], cursor: null })
+            .then(async (r) => { await throwIfRefused(r); return r.ok ? r.json() : { entries: [], cursor: null }; })
             .then((data: { entries: LoreEntry[]; cursor?: number | null }) => {
                 setEntries(data.entries ?? []);
                 if (data.cursor != null) {
@@ -81,7 +85,7 @@ export default function LoreTab({ nousId }: LoreTabProps) {
                     setHasMore(false);
                 }
             })
-            .catch(() => setEntries([]))
+            .catch((e) => { setRefused(isImmigrationRequiredError(e)); setEntries([]); })
             .finally(() => setLoading(false));
     }, [nousId, gridBase]);
 
@@ -101,6 +105,8 @@ export default function LoreTab({ nousId }: LoreTabProps) {
             })
             .catch(() => null);
     }
+
+    if (!loading && refused) return <InsideGridNotice compact />;
 
     if (loading) {
         return (

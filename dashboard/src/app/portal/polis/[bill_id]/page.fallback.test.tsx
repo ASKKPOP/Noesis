@@ -6,9 +6,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 
+// D-V3-48: the page now reads through safeGridRead, which tells the border's refusal apart; a Grid that
+// is down is still the 'failed' read (the old safeGridFetch → null).
 vi.mock('@/lib/server-grid-fetch', () => ({
-    safeGridFetch: vi.fn().mockResolvedValue(null),
+    safeGridRead: vi.fn().mockResolvedValue({ state: 'failed' }),
+    readData: () => null,
 }));
+vi.mock('@/lib/border-cookies', () => ({ borderCookieHeaders: async () => ({}) }));
 
 describe('BillDetailPage — grid-down fallback', () => {
     beforeEach(() => {

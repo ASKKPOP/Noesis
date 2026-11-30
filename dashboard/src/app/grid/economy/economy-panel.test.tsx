@@ -109,6 +109,18 @@ describe('EconomyPanel', () => {
         cleanup();
     });
 
+    it('D-V3-48: a roster refused at the border shows the Inside the Grid notice there; trades and shops still show', async () => {
+        rosterMock.mockResolvedValue({ ok: false, error: { kind: 'immigration_required' } });
+        tradesMock.mockResolvedValue({ ok: true, data: TRADES });
+        shopsMock.mockResolvedValue({ ok: true, data: SHOPS });
+        await act(async () => {
+            renderWithStores();
+        });
+        expect(screen.getAllByTestId('inside-grid-notice')).toHaveLength(1);
+        expect(screen.queryByTestId('balances-error')).toBeNull();
+        expect(screen.queryByTestId('shops-error')).toBeNull();
+    });
+
     it('calls all three fetch wrappers exactly once on mount', async () => {
         resolveAll();
         await act(async () => {

@@ -37,6 +37,7 @@ import { fetchNousState, type NousStateResponse, type FetchError } from '@/lib/a
 import { deleteNous } from '@/lib/api/operator';
 import { agencyStore } from '@/lib/stores/agency-store';
 import { EmptyState } from '@/components/primitives';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { ElevationDialog } from '@/components/agency/elevation-dialog';
 import { IrreversibilityDialog } from '@/components/agency/irreversibility-dialog';
 import { PsycheSection } from './inspector-sections/psyche';
@@ -54,6 +55,11 @@ import { RelationshipsSection } from './inspector-sections/relationships';
  * `error` field from the server is NEVER rendered (T-04-22).
  */
 const ERR_COPY: Record<FetchError['kind'], { title: string; description: string }> = {
+    immigration_required: {
+        // D-V3-48: shown as the "Inside the Grid" notice instead (below); kept for the Record's completeness.
+        title: 'Inside the Grid',
+        description: 'This part is inside Genesis. Show your DID at the Immigration Center to come in.',
+    },
     invalid_did: {
         title: 'Invalid Nous ID',
         description: 'The DID is malformed. Close and reopen from the map.',
@@ -374,7 +380,9 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
                 </div>
             )}
 
-            {state.status === 'error' && (
+            {state.status === 'error' && state.error.kind === 'immigration_required' && <InsideGridNotice compact />}
+
+            {state.status === 'error' && state.error.kind !== 'immigration_required' && (
                 <EmptyState
                     title={ERR_COPY[state.error.kind].title}
                     description={ERR_COPY[state.error.kind].description}

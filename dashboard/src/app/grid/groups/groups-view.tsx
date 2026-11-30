@@ -2,9 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { fetchGroups, fetchGroupDetail, type GroupDetail, type GroupSummary } from '@/lib/api/groups';
+import { fetchGroups, fetchGroupDetail, type GroupDetail, type GroupSummary, type GroupsResult } from '@/lib/api/groups';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 
-type Load<T> = { state: 'loading' } | { state: 'error' } | { state: 'ready'; data: T };
+type Load<T> = { state: 'loading' } | { state: 'error' } | { state: 'refused' } | { state: 'ready'; data: T };
+
+/** D-V3-48: a refusal at the border is its own state (the "Inside the Grid" notice), not an error. */
+function toLoad<T>(r: GroupsResult<T>): Load<T> {
+    if (r.ok) return { state: 'ready', data: r.data };
+    return r.error.kind === 'immigration_required' ? { state: 'refused' } : { state: 'error' };
+}
 
 const label: React.CSSProperties = {
     fontFamily: 'var(--mono-portal)', fontSize: 11, letterSpacing: '0.1em',
@@ -21,7 +28,7 @@ export function GroupsView(): React.ReactElement {
     useEffect(() => {
         const ac = new AbortController();
         fetchGroups(ac.signal)
-            .then((r) => setGroups(r.ok ? { state: 'ready', data: r.data } : { state: 'error' }))
+            .then((r) => setGroups(toLoad(r)))
             .catch(() => undefined);
         return () => ac.abort();
     }, []);
@@ -31,12 +38,13 @@ export function GroupsView(): React.ReactElement {
         const ac = new AbortController();
         setDetail({ state: 'loading' });
         fetchGroupDetail(selectedId, ac.signal)
-            .then((r) => setDetail(r.ok ? { state: 'ready', data: r.data } : { state: 'error' }))
+            .then((r) => setDetail(toLoad(r)))
             .catch(() => undefined);
         return () => ac.abort();
     }, [selectedId]);
 
     if (groups.state === 'loading') return <p style={{ color: 'var(--muted)' }}>Loading Groups…</p>;
+    if (groups.state === 'refused') return <InsideGridNotice />;
     if (groups.state === 'error') return <p role="alert" style={{ color: 'var(--terracotta)' }}>The Grid did not answer. Reload to try again.</p>;
     if (groups.data.length === 0) return <p style={{ color: 'var(--muted)' }}>No Groups have been founded on this Grid yet.</p>;
 
@@ -69,6 +77,7 @@ export function GroupsView(): React.ReactElement {
             <section aria-live="polite" style={{ flex: '2 1 420px', minWidth: 0 }}>
                 {!detail && <p style={{ color: 'var(--muted)' }}>Choose a Group to see its members and projects.</p>}
                 {detail?.state === 'loading' && <p style={{ color: 'var(--muted)' }}>Loading…</p>}
+                {detail?.state === 'refused' && <InsideGridNotice compact />}
                 {detail?.state === 'error' && <p role="alert" style={{ color: 'var(--terracotta)' }}>That Group could not be loaded.</p>}
                 {detail?.state === 'ready' && <GroupDetailPanel d={detail.data} />}
             </section>

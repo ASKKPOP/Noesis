@@ -15,6 +15,10 @@ export const COPY = {
     MARKETPLACE_EMPTY: 'No marketplace listings yet.',
     SIGN_UP_CTA: 'Sign up',
     APPLY_CIVIC_CTA: 'Apply for Civic-DID',
+    // D-V3-48: the "Inside the Grid" notice (components/immigration/InsideGridNotice.tsx)
+    INSIDE_GRID_TITLE: 'Inside the Grid',
+    INSIDE_GRID_BODY: 'This part is inside Genesis. Show your DID at the Immigration Center to come in.',
+    INSIDE_GRID_CTA: 'Go to the Immigration Center',
 } as const;
 
 export const ZONE_LABELS = ['Business', 'Manufacture', 'Shopping', 'Residential', 'Infrastructure', 'Government Quarter'] as const;

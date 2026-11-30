@@ -5,6 +5,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError, throwIfRefused } from '@/lib/immigration-refusal';
 import { LeaderboardRow } from '../../../../components/portal/LeaderboardRow';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
@@ -23,12 +25,14 @@ export default function LeaderboardPage() {
     const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    /** D-V3-48: refused at the border (immigration_required). */
+    const [refused, setRefused] = useState(false);
 
     useEffect(() => {
         fetch(`${GRID_ORIGIN}/api/v1/portal/community/leaderboard`, { credentials: 'include' })
-            .then(r => r.json())
+            .then(async (r) => { await throwIfRefused(r); return r.json(); })
             .then(d => { setEntries(d.entries ?? []); setLoading(false); })
-            .catch(() => { setError('Failed to load leaderboard'); setLoading(false); });
+            .catch((e) => { if (isImmigrationRequiredError(e)) setRefused(true); else setError('Failed to load leaderboard'); setLoading(false); });
     }, []);
 
     return (
@@ -56,7 +60,8 @@ export default function LeaderboardPage() {
             {error && (
                 <p style={{ fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)' }}>{error}</p>
             )}
-            {!loading && !error && (
+            {!loading && refused && <InsideGridNotice />}
+            {!loading && !error && !refused && (
                 <div style={{ border: '1px solid var(--rule)', borderRadius: 6, overflow: 'hidden', background: 'var(--parchment)' }}>
                     {entries.length === 0 && (
                         <p style={{ padding: 32, textAlign: 'center', color: 'var(--muted)', fontFamily: 'var(--sans-portal)', fontSize: 13 }}>

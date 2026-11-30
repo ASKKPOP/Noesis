@@ -29,7 +29,7 @@ export interface ReviewRow {
 }
 
 /** `code` is the Grid's error string, or 'network' when the Grid did not answer. */
-export type RegistrationResult<T> = { ok: true; data: T } | { ok: false; code: string };
+export type RegistrationResult<T> = { ok: true; data: T } | { ok: false; code: string; status?: number };
 
 async function call<T>(path: string, init: RequestInit, signal?: AbortSignal): Promise<RegistrationResult<T>> {
     let resp: Response;
@@ -45,7 +45,7 @@ async function call<T>(path: string, init: RequestInit, signal?: AbortSignal): P
         return { ok: false, code: 'network' };
     }
     const body = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!resp.ok) return { ok: false, code: typeof body.error === 'string' ? body.error : `http_${resp.status}` };
+    if (!resp.ok) return { ok: false, code: typeof body.error === 'string' ? body.error : `http_${resp.status}`, status: resp.status };
     return { ok: true, data: body as T };
 }
 

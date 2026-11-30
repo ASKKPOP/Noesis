@@ -14,7 +14,8 @@
  */
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { fetchRoster } from '@/lib/api/economy';
+import { fetchRoster, type EconomyResult, type RosterResponse } from '@/lib/api/economy';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import {
     countByLifecyclePhase,
     fetchGridHealth,
@@ -32,6 +33,8 @@ interface Snapshot {
     status: GridStatus | null;
     map: SystemMap | null;
     phases: { phase: string; count: number }[] | null;
+    /** D-V3-48: the roster is an inside route; true when the border refused it (the rest is outside). */
+    rosterRefused?: boolean;
 }
 
 type Tone = 'good' | 'warn' | 'bad' | 'idle';
@@ -244,18 +247,23 @@ export default function StatusPage() {
             const settle = <T,>(p: Promise<{ ok: true; data: T } | { ok: false }>): Promise<T | null> =>
                 p.then((r) => (r.ok ? r.data : null), () => null);
 
-            const [health, status, map, roster] = await Promise.all([
+            const rosterRead: Promise<EconomyResult<RosterResponse> | null> =
+                fetchRoster(process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '', signal).catch(() => null);
+            const [health, status, map, rosterResult] = await Promise.all([
                 settle(fetchGridHealth(signal)),
                 settle(fetchGridStatus(signal)),
                 settle(fetchSystemMap(signal)),
-                settle(fetchRoster(process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '', signal)),
+                rosterRead,
             ]);
+            const roster = rosterResult && rosterResult.ok ? rosterResult.data : null;
+            const rosterRefused = !!rosterResult && !rosterResult.ok && rosterResult.error.kind === 'immigration_required';
             if (cancelled) return;
             setSnap({
                 health,
                 status,
                 map,
                 phases: roster ? countByLifecyclePhase(roster.nous) : null,
+                rosterRefused,
             });
         };
 
@@ -382,6 +390,7 @@ export default function StatusPage() {
             {/* Nous by lifecycle phase */}
             <Section title="Nous by Lifecycle Phase">
                 {loading ? <Note>Asking the Grid…</Note>
+                    : snap.rosterRefused ? <InsideGridNotice compact />
                     : !snap.phases ? <Note>{UNANSWERED}</Note>
                     : snap.phases.length === 0 ? <Note>No Nous are registered on this Grid.</Note>
                     : snap.phases.map((p, i, all) => (

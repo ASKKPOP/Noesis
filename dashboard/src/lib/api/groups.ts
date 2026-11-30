@@ -7,6 +7,8 @@
  * Same error model as economy.ts: any non-2xx or fetch rejection is
  * { ok: false, error: { kind } }; a 404 on detail is reported as 'not_found'.
  */
+
+import { responseIsRefusal } from '@/lib/immigration-refusal';
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
 export interface GroupSummary {
@@ -36,11 +38,12 @@ export interface GroupDetail {
 
 export type GroupsResult<T> =
     | { ok: true; data: T }
-    | { ok: false; error: { kind: 'network' | 'not_found' } };
+    | { ok: false; error: { kind: 'network' | 'not_found' | 'immigration_required' } };
 
 export async function fetchGroups(signal?: AbortSignal): Promise<GroupsResult<GroupSummary[]>> {
     try {
-        const res = await fetch(`${GRID_ORIGIN}/api/v1/groups`, { cache: 'no-store', signal });
+        const res = await fetch(`${GRID_ORIGIN}/api/v1/groups`, { cache: 'no-store', signal, credentials: 'include' });
+        if (await responseIsRefusal(res)) return { ok: false, error: { kind: 'immigration_required' } };
         if (!res.ok) return { ok: false, error: { kind: 'network' } };
         const body = (await res.json()) as { groups?: GroupSummary[] };
         return { ok: true, data: Array.isArray(body.groups) ? body.groups : [] };
@@ -52,8 +55,9 @@ export async function fetchGroups(signal?: AbortSignal): Promise<GroupsResult<Gr
 
 export async function fetchGroupDetail(groupId: string, signal?: AbortSignal): Promise<GroupsResult<GroupDetail>> {
     try {
-        const res = await fetch(`${GRID_ORIGIN}/api/v1/groups/${encodeURIComponent(groupId)}`, { cache: 'no-store', signal });
+        const res = await fetch(`${GRID_ORIGIN}/api/v1/groups/${encodeURIComponent(groupId)}`, { cache: 'no-store', signal, credentials: 'include' });
         if (res.status === 404) return { ok: false, error: { kind: 'not_found' } };
+        if (await responseIsRefusal(res)) return { ok: false, error: { kind: 'immigration_required' } };
         if (!res.ok) return { ok: false, error: { kind: 'network' } };
         return { ok: true, data: (await res.json()) as GroupDetail };
     } catch (err) {

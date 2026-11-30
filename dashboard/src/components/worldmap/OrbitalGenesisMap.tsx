@@ -27,6 +27,8 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { responseIsRefusal } from '@/lib/immigration-refusal';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
@@ -266,6 +268,8 @@ export function OrbitalGenesisMap(): React.ReactElement {
     // `interior` holds the fetched tree; `closed` marks a derelict/closed click.
     const [interior, setInterior] = useState<InteriorView | null>(null);
     const [closed, setClosed] = useState<string | null>(null);
+    /** D-V3-48: the live registry feed is an inside route; the founding seed still shows when refused. */
+    const [refused, setRefused] = useState(false);
 
     // Click-to-enter: fetch GET :id/interior for a browsable (open, non-derelict)
     // structure; a derelict/closed structure shows the "closed" state and does
@@ -281,7 +285,7 @@ export function OrbitalGenesisMap(): React.ReactElement {
         try {
             const res = await fetch(
                 `${GRID_ORIGIN}/api/v1/civic/parcels/${p.id}/interior`,
-                { cache: 'no-store' },
+                { cache: 'no-store', credentials: 'include' },
             );
             if (!res.ok) {
                 // Entry-policy refused (403) or no structure (404) → closed.
@@ -304,7 +308,9 @@ export function OrbitalGenesisMap(): React.ReactElement {
             try {
                 const res = await fetch(`${GRID_ORIGIN}/api/v1/civic/parcels`, {
                     cache: 'no-store',
+                    credentials: 'include',
                 });
+                if (await responseIsRefusal(res)) { if (!cancelled) setRefused(true); }
                 if (!res.ok) throw new Error(`feed ${res.status}`);
                 const payload = (await res.json()) as { parcels?: ParcelFeedEntry[] };
                 if (cancelled) return;
@@ -384,6 +390,11 @@ export function OrbitalGenesisMap(): React.ReactElement {
                 fontFamily: '"JetBrains Mono", ui-monospace, monospace',
             }}
         >
+            {refused && (
+                <div style={{ position: 'absolute', bottom: 18, left: 22, zIndex: 11, maxWidth: 420 }}>
+                    <InsideGridNotice compact />
+                </div>
+            )}
             {/* ── HUD: title + NY clock (D-NH-11 display boundary) ── */}
             <div style={{ position: 'absolute', top: 18, left: 22, zIndex: 10, pointerEvents: 'none' }}>
                 <div
