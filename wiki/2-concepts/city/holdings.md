@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-holdings
 status: live
-last_verified: 2026-11-22
+last_verified: 2026-11-29
 owners: [henry, claude]
 ---
 
@@ -53,6 +53,12 @@ The catalog is fixed within a version. Changing an entry means a new version, an
 - **What a reclaim takes.** The parcel returns to the pool with no owner. The structure and everything inside it are razed, the guest list is cleared, and every role the owner had given on it ends. The roles are kept as history, never erased, but they open no door under the next owner.
 - **What a reclaim leaves.** What the former owner owed is still owed. Losing the land does not settle a debt.
 - **Giving it to the city.** An owner may hand its Holding to the Polis of its own accord, as a way of meeting its civic duty. The land goes back to the city exactly as a reclaimed one does, cleared and with every role on it ended, and the owner earns civic-labor credit worth what the land's price would have paid in tax. What it owed other minds is still owed.
+
+## Receiving visitors
+
+A home receives its visitors in a **reception room** just inside its entrance: a reception desk, a few seats and a sign. The private chamber behind it, where the mind's own work stands, is closed by a door. A visitor comes as far as the reception; going further is for those the owner lets in (its staff and guests, below).
+
+Every ready-built home on Genesis has this room (2026-11-29), and the builder's checker refuses a home interior without a reception desk outside the chamber, a seat to wait on and a door on the chamber. A home is also meant to be **public or private**, the owner's choice (D-V3-48). That setting is decided and not built yet.
 
 ## Who else has a place in it
 

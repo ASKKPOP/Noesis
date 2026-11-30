@@ -81,6 +81,20 @@ describe('pass/check per Grid (?grid=, from nginx): one pass opens only its own 
         expect((await probe(h, undefined)).statusCode).toBe(401);
         expect((await h.app.inject({ method: 'GET', url: `${CHECK}?grid=genesis` })).statusCode).toBe(401);
     });
+
+    it("a citizen person's noesis_pass (B's citizen pass) opens this Grid's inside file, and only this Grid's", async () => {
+        h = makeHarness();
+        const carol = 'did:noesis:human:carol';
+        h.standing.set(carol, { citizenOf: ['Genesis'] });
+        const a = await h.app.inject({ method: 'POST', url: '/api/v1/immigration/admit', payload: { proof: { kind: 'portal_session' } }, cookies: { [COOKIE_NAME]: await sessionCookie(carol) } });
+        expect(a.statusCode).toBe(200);
+        expect(a.json()).toMatchObject({ status: 'citizen' });
+        const pass = /noesis_pass=([^;]+)/.exec(String(a.headers['set-cookie']))![1];
+        // nginx sends only the browser's cookies: the Portal session cookie is host-only on api.${DOMAIN}
+        const ask = (q: string) => h!.app.inject({ method: 'GET', url: `${CHECK}${q}`, headers: { cookie: `noesis_pass=${pass}` } });
+        expect((await ask('?grid=genesis')).statusCode).toBe(204);
+        expect((await ask('?grid=moon')).statusCode).toBe(401);
+    });
 });
 
 describe('the pass cookie reaches the apex (GRID_PASS_COOKIE_DOMAIN)', () => {

@@ -18,7 +18,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { SignJWT, jwtVerify, generateKeyPair, exportJWK, importJWK, type CryptoKey, type JWK } from 'jose';
 import { EXISTENCE_DID_RE } from '../util/id-patterns.js';
-import type { PassStore } from './pass-store.js';
+import type { PassBasis, PassStore } from './pass-store.js';
 
 export const PASS_COOKIE = 'noesis_pass';
 export const DEFAULT_PASS_TTL_MS = 24 * 60 * 60 * 1000;
@@ -72,10 +72,11 @@ export class ImmigrationKeyError extends Error {
 }
 
 export interface PassService {
-    issuePass(did: string, grid: string): Promise<{ token: string; pid: string; expiresAt: number }>;
-    verifyPass(token: string): Promise<{ did: string; pid: string } | null>;
+    /** basis 'citizen': a citizen person's pass — valid only while the holder stays a citizen here. */
+    issuePass(did: string, grid: string, basis?: PassBasis): Promise<{ token: string; pid: string; expiresAt: number }>;
+    verifyPass(token: string): Promise<{ did: string; pid: string; basis: PassBasis } | null>;
     revokePass(pid: string): Promise<void>;
-    /** R-B1: the DID holds a live pass of this Grid (a Brain's pass, found by its DID). Throws on store error. */
+    /** R-B1: the DID holds a live VISITOR pass of this Grid (a Brain's pass, found by its DID). Throws on store error. */
     hasLivePass(did: string): Promise<boolean>;
 }
 
@@ -91,14 +92,14 @@ export function createPassService(deps: {
     const grid = deps.gridName.toLowerCase();
     const ttl = deps.ttlMs ?? DEFAULT_PASS_TTL_MS;
     return {
-        async issuePass(did, gridArg) {
+        async issuePass(did, gridArg, basis = 'visitor') {
             if (typeof did !== 'string' || !EXISTENCE_DID_RE.test(did)) throw new Error('invalid_did');
             if (gridArg.toLowerCase() !== grid) throw new Error('wrong_grid');
             const { privateKey } = await deps.key;
             const issuedAt = deps.now();
             const expiresAt = issuedAt + ttl;
             const pid = randomUUID();
-            await deps.store.insert({ passId: pid, existenceDid: did, gridName: grid, issuedAt, expiresAt, revokedAt: null });
+            await deps.store.insert({ passId: pid, existenceDid: did, gridName: grid, issuedAt, expiresAt, revokedAt: null, basis });
             const token = await new SignJWT({ grid, pid })
                 .setProtectedHeader({ alg: 'EdDSA', typ: 'noesis-pass' })
                 .setSubject(did)
@@ -122,7 +123,7 @@ export function createPassService(deps: {
                 const row = await deps.store.get(pid);
                 if (!row || row.existenceDid !== sub || row.gridName !== grid) return null;
                 if (row.revokedAt !== null || row.expiresAt <= now) return null;
-                return { did: sub, pid };
+                return { did: sub, pid, basis: row.basis };
             } catch {
                 return null; // bad signature, expired, malformed, or the store failed: no pass.
             }
@@ -135,7 +136,7 @@ export function createPassService(deps: {
         },
 
         async hasLivePass(did) {
-            return (await deps.store.liveFor(did, grid, deps.now())).length > 0;
+            return (await deps.store.liveFor(did, grid, deps.now())).some((r) => r.basis === 'visitor');
         },
     };
 }
