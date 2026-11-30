@@ -69,6 +69,8 @@ body.embed canvas{height:calc(100vh - 24px)}
 </div>
 <h2>Wings</h2>
 <div class="scroll"><table id="wings"></table></div>
+<h2>Craft</h2>
+<div class="scroll"><table id="craft"></table></div>
 <h2>Checker</h2>
 <div class="scroll"><table id="checker"></table></div>
 </div>
@@ -116,6 +118,14 @@ function render(d) {
       ps.filter((p) => ins.has(p.id)).length, blocks,
       w.floorRadius + ' m from the spine · ' + w.length + ' m long · ' + w.width + ' m wide · ' + w.decks + ' decks × ' + w.deckHeight + ' m']));
   }
+  const F = $('craft'), fleet = Array.isArray(m.craft) ? m.craft : [];
+  F.append(row(['Craft', 'Kind', 'Owner', 'Builder', 'Purpose', 'Home berth'], 'th'));
+  for (const c of fleet) {
+    if (!c || typeof c !== 'object') continue;
+    const b = c.berth || {};
+    F.append(row([c.name + ' (' + c.id + ')', String(c.kind).replace(/_/g, ' ') + ' · ' + (c.function || ''), c.owner, c.builder, c.purpose, (b.label || '') + ' (' + (b.file || '') + ')']));
+  }
+  if (!fleet.length) F.append(row(['No craft: nothing flies round this Grid.']));
   const C = $('checker');
   C.append(row(['Rule', 'Path', 'Result'], 'th'));
   for (const r of c.results || []) {
@@ -317,10 +327,15 @@ const canvas = document.getElementById('cv');
 let renderer;
 try { renderer = new T.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true }); }
 catch (e) { document.getElementById('hud').textContent = 'This view needs WebGL, which this browser has turned off.'; throw e; }
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+// the viewer chooses the quality (operator, 2026-11-30: "user can select high quality or light map"):
+// high = full resolution (up to 2x), soft shadows, a frame on every screen refresh; light = 1x, no shadows, at most
+// 30 frames a second. The choice is remembered in this browser.
+const Q_KEY = 'gridView.quality';
+let quality = (() => { try { return window.localStorage && window.localStorage.getItem(Q_KEY) === 'light' ? 'light' : 'high'; } catch (e) { return 'high'; } })();
+renderer.setPixelRatio(quality === 'light' ? 1 : Math.min(2, window.devicePixelRatio || 1));
 renderer.outputColorSpace = T.SRGBColorSpace;
 renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.enabled = quality === 'high'; renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene(); scene.background = new T.Color(0x000000);
 const camera = new T.PerspectiveCamera(42, 1, 0.5, 2e9);
 
@@ -673,12 +688,22 @@ const DETAIL = (() => {
   }
   return { meshes, built, skipped, blink: meshes.filter(m => m.userData.detail.endsWith('|blink')), BUILD: B };
 })();
-// small craft around the station (in Earth orbit with it, not turning with it)
-const craft = new T.InstancedMesh(new T.BoxGeometry(6, 2.2, 2.6), new T.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.6, roughness: 0.4, emissive: 0xffd9a0, emissiveIntensity: 0.25 }), 60);
-craft.frustumCulled = false; scene.add(craft);
-const CRAFT = Array.from({ length: 60 }, (_, i) => ({ r: RMAX * 1.15 + RMAX * 0.9 * hash(i, 1, 2, 50), x: X0 + (X1 - X0) * hash(i, 2, 2, 50), w: (0.02 + 0.05 * hash(i, 3, 2, 50)) * (hash(i, 4, 2, 50) < 0.5 ? -1 : 1), ph: 6.283 * hash(i, 5, 2, 50), dx: (hash(i, 6, 2, 50) - 0.5) * 8 }));
-const _cm = new T.Matrix4(), _cq = new T.Quaternion(), _cs = new T.Vector3(1, 1, 1), _cp = new T.Vector3();
-function moveCraft(t) { CRAFT.forEach((c, i) => { const a = c.ph + c.w * t, x = c.x + c.dx * Math.sin(t * 0.05 + i); _cp.set(x, c.r * Math.cos(a), c.r * Math.sin(a)); _cq.setFromAxisAngle(XAX, a + (c.w > 0 ? Math.PI / 2 : -Math.PI / 2)); _cm.compose(_cp, _cq, _cs); craft.setMatrixAt(i, _cm); }); craft.instanceMatrix.needsUpdate = true; }
+// craft round the station (in Earth orbit with it, not turning with it): only the craft of the model's fleet
+// (craft/fleet.json), each a Grid object with an owner and a purpose. Nothing else flies here.
+const CRAFT_LOOK = { shuttle: [[9, 2.6, 3.2], 0xd7dadd], cargo_tug: [[7, 3, 3], 0x9aa1a8], maintenance_pod: [[3.5, 2.2, 2.2], 0xeef0f2], patrol_craft: [[5.5, 2, 2.6], 0x8fb4d9] };
+const CRAFT = (Array.isArray(MODEL.craft) ? MODEL.craft : []).slice(0, 40).flatMap((c, i) => {
+  const look = c && typeof c.kind === 'string' && Object.hasOwn(CRAFT_LOOK, c.kind) ? CRAFT_LOOK[c.kind] : null, o = c && c.orbit;
+  if (!look || !o || !(Number(o.radius) > 0) || !Number.isFinite(Number(o.x)) || !Number(o.periodS)) return []; // not a craft the model defines: not drawn
+  const mesh = new T.Mesh(new T.BoxGeometry(look[0][0], look[0][1], look[0][2]), new T.MeshStandardMaterial({ color: look[1], metalness: 0.6, roughness: 0.4, emissive: 0xffd9a0, emissiveIntensity: 0.25 }));
+  mesh.frustumCulled = false; scene.add(mesh);
+  return [{ doc: c, mesh, r: Number(o.radius), x: Number(o.x), w: 2 * Math.PI / Number(o.periodS), ph: (i * 2.399963) % 6.283185 }]; // spread round the orbit by the golden angle
+});
+const _cq = new T.Quaternion();
+function moveCraft(t) { CRAFT.forEach(c => { const a = c.ph + c.w * t; c.mesh.position.set(c.x, c.r * Math.cos(a), c.r * Math.sin(a)); _cq.setFromAxisAngle(XAX, a + (c.w > 0 ? Math.PI / 2 : -Math.PI / 2)); c.mesh.quaternion.copy(_cq); }); }
+// what a craft is and whose it is, in words (every field is the model's; escaped where it is shown)
+const craftText = c => { const d = c.doc, b = d.berth || {}; return { name: String(d.name || d.id), what: String(d.kind).replace(/_/g, ' ') + (d.function ? ': ' + d.function : ''), owner: String(d.owner || ''), builder: String(d.builder || ''), purpose: String(d.purpose || ''), berth: String(b.label || '') }; };
+let craftPick = null; // the craft the user clicked, or null
+function pickCraft(c) { if (craftPick) craftPick.mesh.material.emissiveIntensity = 0.25; craftPick = c || null; if (craftPick) craftPick.mesh.material.emissiveIntensity = 1.6; }
 
 // ---------- inside a parcel: the room built from interiors/<parcel>.json, item by item, in the lab style ----------
 // Parcel-local frame (metres): x along the wing, y up (away from the floor, toward the spine), z across (along the spine).
@@ -1310,7 +1335,8 @@ function enter(p) { // true when the camera is now in p's room; on failure nothi
 }
 const ptrs = new Map(); let pinch0 = 0;
 const clampD = d => Math.max(EXT * 0.15, Math.min(EXT * 10, d));
-canvas.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); if (goal) CAM.target.copy(goal.target); goal = null; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); } });
+let tap = null; // where a single pointer went down, to tell a click from a drag
+canvas.addEventListener('pointerdown', e => { tap = ptrs.size === 0 ? { x: e.clientX, y: e.clientY } : null; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); if (goal) CAM.target.copy(goal.target); goal = null; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); } });
 canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   if (ptrs.size === 1) { if (inside) { look.yaw -= (e.clientX - p.x) * 0.004; look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch + (e.clientY - p.y) * 0.004)); } else { CAM.az -= (e.clientX - p.x) * 0.006; CAM.el = Math.max(-1.3, Math.min(1.4, CAM.el + (e.clientY - p.y) * 0.005)); } }
@@ -1318,7 +1344,15 @@ canvas.addEventListener('pointermove', e => {
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) CAM.dist = clampD(CAM.dist * pinch0 / d); pinch0 = d; }
 });
 const endPtr = e => { ptrs.delete(e.pointerId); pinch0 = 0; };
-canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+// a click or tap (the pointer hardly moved) on a craft, or within CRAFT_PICK_PX of it on screen, picks it; elsewhere clears the pick
+const CRAFT_PICK_PX = 16, _pv = new T.Vector3();
+function craftAt(clientX, clientY) {
+  const r = canvas.getBoundingClientRect(); let best = null, bd = CRAFT_PICK_PX;
+  for (const c of CRAFT) { _pv.copy(c.mesh.position).project(camera); if (_pv.z >= 1) continue; const d = Math.hypot((_pv.x + 1) / 2 * r.width + (r.left || 0) - clientX, (1 - _pv.y) / 2 * r.height + (r.top || 0) - clientY); if (d <= bd) { bd = d; best = c; } }
+  return best;
+}
+canvas.addEventListener('pointerup', e => { const t = tap; tap = null; endPtr(e); if (t && !inside && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 5) pickCraft(craftAt(e.clientX, e.clientY)); });
+canvas.addEventListener('pointercancel', e => { tap = null; endPtr(e); });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (inside) return; goal = null; CAM.dist = clampD(CAM.dist * (e.deltaY > 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
 
 // ---------- controls ----------
@@ -1339,7 +1373,8 @@ btnGroup('gCam', camItems.map(([k, t]) => ({ t, on: () => cam === k, go: () => {
   PICKS.forEach((p, i) => { const o = document.createElement('option'); o.value = String(i); const d = INTERIORS.get(p.id); o.textContent = (p.hall ? p.name + ' · ' + p.where : p.id + ' · ' + (p.offer ? p.offer.replace('_', '-') : p.zone)) + ' · ' + (d ? d.items.length + ' items' : 'empty shell'); pick.appendChild(o); });
   pick.onchange = () => { const p = PICKS[Number(pick.value)]; if (pick.value === '' || !p) { cam = 'overview'; setPreset('overview'); } else if (enter(p)) cam = p === CHAMBER ? 'chamber' : 'parcel'; else { cam = 'overview'; pick.value = ''; setPreset('overview'); } groups.forEach(s => s()); };
 }
-btnGroup('gView', [{ t: 'Labels', on: () => S.labels, go: () => { S.labels = !S.labels; labelBox.hidden = !S.labels || !!inside; } }]);
+btnGroup('gView', [{ t: 'Labels', on: () => S.labels, go: () => { S.labels = !S.labels; labelBox.hidden = !S.labels || !!inside; } },
+  { t: 'High quality', on: () => quality === 'high', go: () => setQuality('high') }, { t: 'Light', on: () => quality === 'light', go: () => setQuality('light') }]);
 
 // ---------- loop ----------
 function resize() { const r = canvas.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
@@ -1348,13 +1383,29 @@ const hud = document.getElementById('hud');
 const nInt = INTERIORS.size, nBuilt = PARCELS.filter(p => p.state === 'starter_built').length;
 let last = performance.now(), simT = 0, inShadow = false; const v = new T.Vector3(), ZAX = new T.Vector3(0, 0, 1), EC = new T.Vector3(0, EARTH_Y, 0);
 // pause (the Noesis map pauses this view while its own renderer draws the outside): no frames, no GPU work
-let paused = false, looping = true;
-function setPaused(p) {
-  paused = !!p;
-  if (!paused && !looping) { looping = true; last = performance.now(); requestAnimationFrame(frame); }
+// also no frames while the page is hidden or the view is scrolled out of sight, and at most FRAME_CAP frames a second
+let paused = false, looping = true, unseen = false, lastDraw = -Infinity, hudHtml = '';
+const FRAME_CAP = 30, FRAME_MS = 1000 / FRAME_CAP - 2; // 2 ms of slack so a 60 Hz screen draws every second refresh, not every third
+function setQuality(q) {
+  quality = q === 'light' ? 'light' : 'high';
+  try { if (window.localStorage) window.localStorage.setItem(Q_KEY, quality); } catch (e) { /* private mode: not remembered */ }
+  renderer.setPixelRatio(quality === 'light' ? 1 : Math.min(2, window.devicePixelRatio || 1)); resize();
+  renderer.shadowMap.enabled = quality === 'high';
+  scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); }); // shaders change with shadows
 }
+const idle = () => paused || unseen;
+function wake() { if (!idle() && !looping) { looping = true; last = performance.now(); requestAnimationFrame(frame); } }
+function setPaused(p) { paused = !!p; wake(); }
+function setUnseen(u) { unseen = !!u; wake(); }
+let offscreen = false;
+if (typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => setUnseen(document.hidden || offscreen));
+if (typeof IntersectionObserver === 'function') new IntersectionObserver(es => { offscreen = !es[es.length - 1].isIntersecting; setUnseen(document.hidden || offscreen); }).observe(canvas);
+function setHud(html) { if (html !== hudHtml) { hudHtml = html; hud.innerHTML = html; } } // the DOM is touched only when the text changes
 function frame(now) {
-  if (paused) { looping = false; return; }
+  if (idle()) { looping = false; return; }
+  const capMs = quality === 'light' ? FRAME_MS : 0;
+  if (now - lastDraw < capMs) { requestAnimationFrame(frame); return; }
+  lastDraw = now;
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; simT += dt; // time is real time (operator, 2026-11-28)
   station.rotation.x = omega() * simT;
   const orb = 2 * Math.PI * simT / (ORBIT_MIN * 60); orbitGroup.rotation.z = orb; SUN.copy(SUN0).applyAxisAngle(ZAX, orb);
@@ -1366,7 +1417,7 @@ function frame(now) {
   clouds.rotation.y += dt * 2 * Math.PI / 400000;
   navs.forEach((n, i) => n.visible = ((now / 1000 + i * 0.5) % 1.6) < 0.25);
   DETAIL.blink.forEach(m => m.visible = ((now / 1000) % 1.4) < 0.3); // beacons and mast-tip lights
-  moveCraft(simT / 60);
+  moveCraft(simT);
   CARS.forEach(c => { const s = (Math.sin(now / 1000 * 0.25 + c.ph) + 1) / 2; c.car.position.lerpVectors(c.from, c.to, s); });
   station.updateMatrixWorld(true);
   const fov = inside ? 68 : 42, near = inside ? 0.05 : 0.5; if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
@@ -1396,16 +1447,22 @@ function frame(now) {
   const turn = ((omega() * simT) / (2 * Math.PI)) % 1, sky = inShadow ? '<b>in Earth’s shadow</b>' : 'in sunlight';
   if (inside) {
     const p = inside.p, d = inside.doc;
-    if (p.hall) hud.innerHTML = '<b>' + esc(p.name) + '</b> · ' + esc(p.what) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json · ' + sky + ' · drag to look around';
-    else hud.innerHTML = '<b>Parcel ' + esc(p.id) + '</b> · wing ' + esc(p.address.wing) + ', section ' + esc(p.address.section) + ', deck ' + esc(p.address.deck) + ' · ' + esc(p.offer ? p.offer.replace('_', '-') : p.zone) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + (d ? esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json' : 'empty shell: nothing built yet') + ' · ' + sky + ' · drag to look around';
+    if (p.hall) setHud('<b>' + esc(p.name) + '</b> · ' + esc(p.what) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json · ' + sky + ' · drag to look around');
+    else setHud('<b>Parcel ' + esc(p.id) + '</b> · wing ' + esc(p.address.wing) + ', section ' + esc(p.address.section) + ', deck ' + esc(p.address.deck) + ' · ' + esc(p.offer ? p.offer.replace('_', '-') : p.zone) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + (d ? esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json' : 'empty shell: nothing built yet') + ' · ' + sky + ' · drag to look around');
+  } else if (craftPick) {
+    const c = craftText(craftPick);
+    setHud('<b>' + esc(c.name) + '</b> · ' + esc(c.what) + ' · owner: <b>' + esc(c.owner) + '</b> · built by ' + esc(c.builder) + ' · ' + esc(c.purpose) + ' · home berth: ' + esc(c.berth) + ' · click elsewhere to close');
   } else {
-    hud.innerHTML = '<b>Grid ' + esc(GRID.id) + '</b> · ' + WINGS.length + ' wings · ' + PARCELS.length + ' parcels · <b>' + nInt + '</b> interiors · ' + nBuilt + ' starter-built · ' + sky + ' · turn ' + (turn * 100).toFixed(0) + '% of ' + esc(S.period) + ' min · ' + 'real time' + (W0 ? ' · wings ' + esc(gTxt(W0.R)) : '');
+    setHud('<b>Grid ' + esc(GRID.id) + '</b> · ' + WINGS.length + ' wings · ' + PARCELS.length + ' parcels · <b>' + nInt + '</b> interiors · ' + nBuilt + ' starter-built · ' + CRAFT.length + ' craft' + (CRAFT.length ? ' (click one)' : '') + ' · ' + sky + ' · turn ' + (turn * 100).toFixed(0) + '% of ' + esc(S.period) + ' min · ' + 'real time' + (W0 ? ' · wings ' + esc(gTxt(W0.R)) : ''));
   }
-  requestAnimationFrame(frame);
+  // sleep until the next drawing slot instead of waking on every screen refresh: a browser may slow its own frame
+  // clock for a page that wakes and draws nothing (measured 2026-11-30: 12 wakes a second instead of 33)
+  const spent = performance.now() - now, wait = capMs - spent;
+  if (spent >= 0 && wait > 4) setTimeout(() => requestAnimationFrame(frame), wait); else requestAnimationFrame(frame);
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { enter, setPaused, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused }) };
+window.__gridScene = { enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
 
       })();
       embedBridge(grid, data.commit);
