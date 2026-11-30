@@ -40,7 +40,8 @@ export async function loadOrCreateImmigrationKey(path: string): Promise<Immigrat
         if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     }
     if (text !== null) {
-        const jwk = JSON.parse(text) as JWK;
+        let jwk: JWK;
+        try { jwk = JSON.parse(text) as JWK; } catch (err) { throw new ImmigrationKeyError(path, err); }
         if (jwk.kty !== 'OKP' || jwk.crv !== 'Ed25519' || typeof jwk.d !== 'string' || typeof jwk.x !== 'string') {
             throw new Error('immigration key file is not an Ed25519 private JWK');
         }
@@ -51,8 +52,23 @@ export async function loadOrCreateImmigrationKey(path: string): Promise<Immigrat
     const key = await generateImmigrationKey();
     const jwk = await exportJWK(key.privateKey);
     await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, JSON.stringify(jwk), { mode: 0o600, flag: 'wx' });
+    try {
+        await writeFile(path, JSON.stringify(jwk), { mode: 0o600, flag: 'wx' });
+    } catch (err) {
+        // Another process made the key between our read and our create: use that one.
+        if ((err as NodeJS.ErrnoException).code === 'EEXIST') return loadOrCreateImmigrationKey(path);
+        throw err;
+    }
     return key;
+}
+
+/** An error about the key file that never carries its contents (a JSON parse error quotes them). */
+export class ImmigrationKeyError extends Error {
+    constructor(readonly path: string, cause: unknown) {
+        const code = (cause as NodeJS.ErrnoException)?.code;
+        super(`immigration key at ${path} unusable (${code ?? (cause instanceof SyntaxError ? 'not JSON' : (cause as Error)?.name ?? 'error')})`);
+        this.name = 'ImmigrationKeyError';
+    }
 }
 
 export interface PassService {

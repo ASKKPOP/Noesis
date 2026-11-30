@@ -28,7 +28,7 @@ import { createPortalIdentityService } from '../../src/portal-identity/standing.
 import { CivicDidStore } from '../../src/civic-registry/civic-did-store.js';
 import { PoliceStore } from '../../src/police/police-store.js';
 import { AuditChain } from '../../src/audit/chain.js';
-import { tryDid } from '../../src/api/preHandlers/tryDid.js';
+import { tryDid, gateContext } from '../../src/api/preHandlers/tryDid.js';
 import { runInsideGate, citizenStateOf } from '../../src/api/preHandlers/insideGate.js';
 import { makeIdentityDb, type IdentityDb } from '../portal-identity/identity-db.js';
 import { sessionCookie, COOKIE_NAME } from './helpers.js';
@@ -192,7 +192,8 @@ describe('P-IMM-05 / P-IMM-08 — stateful border over time', () => {
                         const latest = m.passes[i][m.passes[i].length - 1];
                         const cookies: Record<string, string> = { [COOKIE_NAME]: SESSIONS[i] };
                         if (latest) cookies[PASS_COOKIE] = latest.token;
-                        const ctx = await tryDid({ headers: {}, cookies } as unknown as FastifyRequest, { passes: imm.verifier });
+                        const req = { headers: {}, cookies } as unknown as FastifyRequest;
+                        const ctx = await gateContext(req, await tryDid(req, { passes: imm.verifier }), imm.verifier);
                         const out = await runInsideGate({ method: 'GET', routePath: '/api/v1/grid/regions', policy: 'public', cls: 'inside', ctx }, {
                             mode: m.mode, log: () => undefined,
                             citizenState: (c) => citizenStateOf(c, { standing: imm.gateStanding, gridName: HOME }),

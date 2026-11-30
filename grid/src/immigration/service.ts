@@ -17,9 +17,9 @@ import type { BrainTokenStore } from '../db/stores/brain-token-store.js';
 import type { PortalIdentityService } from '../portal-identity/types.js';
 import { createPortalIdentityService } from '../portal-identity/standing.js';
 import type { BorderDeps, ForeignConfirmer } from './border-deps.js';
-import { ChallengeStore, challengeMessage, verifyEd25519 } from './challenge.js';
+import { ChallengeStore, ReplayGuard, challengeMessage, verifyEd25519 } from './challenge.js';
 import { InMemoryPassStore, MySqlPassStore, type PassStore } from './pass-store.js';
-import { createPassService, generateImmigrationKey, loadOrCreateImmigrationKey, type ImmigrationKey, type PassService } from './pass.js';
+import { createPassService, generateImmigrationKey, loadOrCreateImmigrationKey, ImmigrationKeyError, type ImmigrationKey, type PassService } from './pass.js';
 
 export type ImmigrationMode = 'report' | 'enforce';
 
@@ -46,11 +46,17 @@ export interface Immigration {
     readonly passes: PassService;
     readonly verifier: PassVerifier;
     readonly challenges: ChallengeStore;
+    /** Signed Brain-token registration bodies already used for a pass (R-B1, accepted once). */
+    readonly registrations: ReplayGuard;
+    /** The border's clock (ms). */
+    now(): number;
     readonly standing: PortalIdentityService;
     /** The standing for per-request checks (the inside gate, a pass's still-admissible check):
      *  answers are kept GATE_STANDING_TTL_MS, so a sanction reaches the gate within that time.
      *  The border's own decision (`admit`) always asks fresh. Errors are never kept. */
     readonly gateStanding: PortalIdentityService;
+    /** Resolves when the pass key is loaded; rejects (path and error code only) when it cannot be. */
+    ready(): Promise<void>;
     /** Deps for `admit`, given how to tell whether the Grid is private. */
     borderDeps(isPrivate: () => boolean): BorderDeps;
 }
@@ -70,6 +76,10 @@ export interface ImmigrationOptions {
     readonly ttlMs?: number;
     /** A Portal standing lookup that takes longer than this is a failed lookup (refused). */
     readonly lookupTimeoutMs?: number;
+    /** Key file path (default GRID_IMMIGRATION_KEY_PATH). */
+    readonly keyPath?: string;
+    /** Refuse to build without a key path (main.ts, a Grid with a database). */
+    readonly requireKeyPath?: boolean;
 }
 
 export const LOOKUP_TIMEOUT_MS = 3_000;
@@ -112,10 +122,24 @@ export function createImmigration(o: ImmigrationOptions): Immigration {
     const now = o.now ?? (() => Date.now());
     const grid = o.gridName.toLowerCase();
     const store = o.passStore ?? (o.pool ? new MySqlPassStore(o.pool) : new InMemoryPassStore());
-    const keyPath = process.env.GRID_IMMIGRATION_KEY_PATH;
-    const key = o.key ?? (o.pool && keyPath ? loadOrCreateImmigrationKey(keyPath) : generateImmigrationKey());
-    // Keep a failed key load from becoming an unhandled rejection; every use still awaits (and fails).
-    void Promise.resolve(key).catch(() => undefined);
+    const keyPath = o.keyPath ?? process.env.GRID_IMMIGRATION_KEY_PATH;
+    if (o.requireKeyPath && !o.key && !keyPath) {
+        throw new Error('GRID_IMMIGRATION_KEY_PATH is required when the Grid has a database '
+            + '(the border signs visitor passes with this key; without it every restart would end them)');
+    }
+    let key: ImmigrationKey | Promise<ImmigrationKey>;
+    if (o.key) key = o.key;
+    else if (keyPath) {
+        key = loadOrCreateImmigrationKey(keyPath).catch((err: unknown) => {
+            throw err instanceof ImmigrationKeyError ? err : new ImmigrationKeyError(keyPath, err);
+        });
+    } else {
+        if (o.pool) console.warn('[immigration] GRID_IMMIGRATION_KEY_PATH unset: a fresh pass key for this process only');
+        key = generateImmigrationKey();
+    }
+    // A failed load is said aloud once (path and error code only, never the file); every use
+    // still awaits it and fails, and ready() rejects so a booting Grid stops.
+    Promise.resolve(key).catch((err: unknown) => console.error(`[immigration] ${(err as Error).message}`));
     const passes = createPassService({
         gridName: grid, store, key, now, ttlMs: o.ttlMs,
         onRevoked: (row) => {
@@ -127,6 +151,7 @@ export function createImmigration(o: ImmigrationOptions): Immigration {
         },
     });
     const challenges = new ChallengeStore(now);
+    const registrations = new ReplayGuard(now);
     const standing = timedStanding(o.standing ?? (o.pool ? createPortalIdentityService({ db: o.pool, gridName: o.gridName }) : {
         async standing(): Promise<never> { throw new Error('portal_identity_unavailable'); },
     }), o.lookupTimeoutMs ?? LOOKUP_TIMEOUT_MS);
@@ -144,7 +169,8 @@ export function createImmigration(o: ImmigrationOptions): Immigration {
     };
 
     return {
-        mode, gridName: grid, passes, verifier, challenges, standing, gateStanding,
+        mode, gridName: grid, passes, verifier, challenges, registrations, now, standing, gateStanding,
+        async ready() { await key; },
         borderDeps(isPrivate) {
             return {
                 gridName: grid,

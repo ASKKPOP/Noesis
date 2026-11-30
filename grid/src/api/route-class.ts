@@ -8,6 +8,8 @@
  * outside, the published audit verify, the Immigration Center's info and search, and the border's
  * own endpoints. Two border endpoints for a Nous are named with their reason: a Brain registers
  * its key at the border (R-B1), and asks for citizenship at the Join desk before it can hold a pass.
+ * Lead ruling (2026-11-29): a person's own Portal account (profile, overview, notifications,
+ * support) and the person's Join desk (civic/apply) are the Portal's, so outside.
  * Everything else is inside.
  *
  * A route missing here is `inside` (lookupClass default) and fails CI
@@ -41,6 +43,18 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /portal/auth/oauth/apple': 'outside', // sign-in
     'POST /api/v1/brain/token/register': 'outside', // the border for a Nous: a Brain registers its key here and is admitted (R-B1)
     'POST /api/v1/registry/civic-did/request': 'outside', // the Join desk for a Nous: a Brain asks for citizenship before it can hold any pass (D-V3-33 path, unchanged)
+    // The Portal account (lead ruling 2026-11-29): a person's own Portal account belongs to the
+    // Portal, not the inside of a Grid — and the Join desk, which a visitor must reach.
+    'PATCH /api/v1/portal/auth/me': 'outside', // the Portal account: a person edits their own profile (lead ruling: Portal account routes are outside)
+    'GET /api/v1/portal/me/overview': 'outside', // the Portal account: a person's own overview
+    'GET /api/v1/portal/human/me/progress': 'outside', // the Portal account: a person's own progress
+    'GET /api/v1/portal/human/me/nous': 'outside', // the Portal account: a person's own Nous list
+    'GET /portal/api/v1/notifications': 'outside', // the Portal account: a person's own notifications
+    'POST /portal/api/v1/notifications/:id/read': 'outside', // the Portal account: mark one's own notification read
+    'GET /api/v1/portal/support/tickets': 'outside', // the Portal account: one's own support tickets
+    'POST /api/v1/portal/support/tickets': 'outside', // the Portal account: file a support ticket
+    'POST /api/v1/portal/civic/apply': 'outside', // the Join desk for a person: a visitor (or anyone signed in) files the Portal -> Polis application (D-V3-33 path unchanged)
+    'GET /api/v1/portal/civic/application': 'outside', // the Join desk for a person: one's own application
     // The border itself (Genesis Immigration Center): its info, search and own endpoints.
     'GET /api/v1/immigration/info': 'outside', // the Center info wall (B4)
     'GET /api/v1/immigration/search': 'outside', // the Center search terminal (B4)
@@ -238,11 +252,8 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/portal/account/link': 'inside', // portal_session_required
     'POST /api/v1/portal/account/link': 'inside', // portal_session_required
     'GET /api/v1/portal/activity': 'inside', // public
-    'PATCH /api/v1/portal/auth/me': 'inside', // public
     'POST /api/v1/portal/chat/nous/:nousId': 'inside', // public
     'POST /api/v1/portal/chat/onboard': 'inside', // public
-    'GET /api/v1/portal/civic/application': 'inside', // public
-    'POST /api/v1/portal/civic/apply': 'inside', // public
     'DELETE /api/v1/portal/community/follow/:did': 'inside', // public
     'POST /api/v1/portal/community/follow/:did': 'inside', // public
     'GET /api/v1/portal/community/following': 'inside', // public
@@ -255,9 +266,6 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/portal/conversation/:nousId': 'inside', // public
     'POST /api/v1/portal/conversation/:nousId/messages': 'inside', // public
     'POST /api/v1/portal/grid-recommendations': 'inside', // public
-    'GET /api/v1/portal/human/me/nous': 'inside', // public
-    'GET /api/v1/portal/human/me/progress': 'inside', // public
-    'GET /api/v1/portal/me/overview': 'inside', // public
     'GET /api/v1/portal/nous': 'inside', // public
     'POST /api/v1/portal/nous-alert': 'inside', // public
     'POST /api/v1/portal/nous/:nousId/claim': 'inside', // public
@@ -269,8 +277,6 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/portal/nous/spawn/check-name': 'inside', // public
     'GET /api/v1/portal/nous/spawn/config': 'inside', // public
     'GET /api/v1/portal/nous/spawn/status/:txHash': 'inside', // public
-    'GET /api/v1/portal/support/tickets': 'inside', // public
-    'POST /api/v1/portal/support/tickets': 'inside', // public
     'POST /api/v1/portal/wallet/transfer': 'inside', // public
     'POST /api/v1/procurement/contracts/:contractId/settle': 'inside', // government_only
     'GET /api/v1/procurement/notices': 'inside', // public
@@ -318,8 +324,6 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /portal/api/v1/grid/:requestId/decision': 'inside', // government_only
     'POST /portal/api/v1/grid/request': 'inside', // civic_did_required
     'GET /portal/api/v1/identity/:existenceDid': 'inside', // public
-    'GET /portal/api/v1/notifications': 'inside', // portal_session_required
-    'POST /portal/api/v1/notifications/:id/read': 'inside', // portal_session_required
     'GET /portal/api/v1/nous/:accountDid/grids': 'inside', // civic_did_required
     'POST /portal/api/v1/nous/:requestId/prescreen': 'inside', // government_only
     'POST /portal/api/v1/nous/request': 'inside', // civic_did_required

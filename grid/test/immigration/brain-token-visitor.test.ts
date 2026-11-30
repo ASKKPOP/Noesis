@@ -10,7 +10,8 @@ let h: Harness | undefined;
 afterEach(async () => { await h?.app.close(); h = undefined; });
 
 function body(k: BrainKey, civic = 'did:civic:noesis:elsewhere-1') {
-    const b = { brain_did: NOUS, civic_did: civic, public_key_jwk: k.jwk, issued_at: 1, expires_at: 2 };
+    const nowS = Math.floor((h?.immigration.now() ?? Date.now()) / 1000);
+    const b = { brain_did: NOUS, civic_did: civic, public_key_jwk: k.jwk, issued_at: nowS, expires_at: nowS + 3600 };
     return { ...b, signature: k.sign(Buffer.from(JSON.stringify(b), 'utf8')) };
 }
 const civicStore = { get: async () => null, getByExistenceDid: async () => null };

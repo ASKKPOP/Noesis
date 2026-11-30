@@ -6,10 +6,11 @@
  *   POST /api/v1/immigration/admit
  *        Nous:   {existence_did, proof:{kind:'brain_sig', nonce, sig}}
  *        Person: {proof:{kind:'portal_session'}} — the DID is the signed-in session's, never the body's.
- *        → 200 {status:'citizen'} | 200 {status:'visitor', expires_at[, token]} |
+ *        → 200 {status:'citizen'} | 200 {status:'visitor', expires_at} |
  *          401/403/409/503 {status:'refused', reason}
  *        A person's pass goes in the httpOnly cookie `noesis_pass` (never in the body); a Nous gets
- *        the token in the body (and is also found by DID, R-B1).
+ *        no token at all: its pass is found by its DID when its Brain JWT arrives (R-B1/R-B2).
+ *        The portal_session proof is a verified noesis_portal_token only — never a pass.
  *   GET  /api/v1/immigration/pass/check  → 204 (a live pass or a citizen) | 401 (nginx auth_request)
  */
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -20,6 +21,7 @@ import { challengeMessage } from '../../immigration/challenge.js';
 import { PASS_COOKIE } from '../../immigration/pass.js';
 import { gateDecision, needsCitizenState, type CitizenState } from '../preHandlers/insideGate.js';
 import type { DIDContext } from '../preHandlers/types.js';
+import { gateContext } from '../preHandlers/tryDid.js';
 
 const COOKIE_SECURE = process.env['GRID_COOKIE_SECURE'] !== 'false';
 
@@ -59,7 +61,9 @@ export function registerImmigrationRoutes(
         if (typeof did !== 'string' || did.length > 255 || !EXISTENCE_DID_RE.test(did)) {
             return reply.code(400).send({ error: 'invalid_existence_did' });
         }
-        const { nonce, expiresAt } = immigration.challenges.issue(did);
+        const issued = immigration.challenges.issue(did);
+        if (!issued) return reply.code(429).send({ error: 'too_many_challenges' });
+        const { nonce, expiresAt } = issued;
         return reply.code(200).send({
             nonce,
             expires_at: expiresAt,
@@ -76,8 +80,10 @@ export function registerImmigrationRoutes(
             let person = false;
             if (proof?.kind === 'portal_session') {
                 // The session (resolved by tryDid in the policy hook) is the proof; its DID is the passport.
+                // Only a verified Portal session (noesis_portal_token) is this proof: never a pass,
+                // so a pass can never renew itself.
                 const ctx = req.didContext;
-                const did = ctx?.tier === 'human_visitor' || ctx?.tier === 'visitor' ? ctx.did : null;
+                const did = ctx?.tier === 'human_visitor' ? ctx.did : null;
                 if (!did || !HUMAN_DID_RE.test(did)) return reply.code(401).send({ error: 'portal_session_required' });
                 person = true;
                 result = await admit({ existenceDid: did, proof: { kind: 'portal_session', did } }, deps);
@@ -97,7 +103,7 @@ export function registerImmigrationRoutes(
         });
 
     app.get('/api/v1/immigration/pass/check', async (req, reply) => {
-        const ctx = req.didContext;
+        const ctx = await gateContext(req, req.didContext, immigration?.verifier);
         let citizen: CitizenState = 'none';
         if (ctx && needsCitizenState(ctx)) {
             try { citizen = await citizenState(ctx); } catch { citizen = 'error'; }
@@ -122,7 +128,8 @@ function sendResult(reply: FastifyReply, result: AdmitResult, person: boolean): 
             });
             return reply.code(200).send({ status: 'visitor', expires_at: result.expiresAt });
         }
-        return reply.code(200).send({ status: 'visitor', expires_at: result.expiresAt, token: result.token });
+        // A Nous gets no token (R-B2): its pass is found by its DID when its Brain JWT arrives.
+        return reply.code(200).send({ status: 'visitor', expires_at: result.expiresAt });
     }
     return reply.code(REFUSAL_STATUS[result.reason]).send({ status: 'refused', reason: result.reason });
 }

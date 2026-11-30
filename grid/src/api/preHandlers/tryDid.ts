@@ -69,9 +69,9 @@ async function liveVisitor(passes: TryDidServices['passes'], did: string, viaTok
  *     → Brain-signed JWT — verify against brainTokenStore (Phase 38 WIRE-02)
  *  2. Authorization: Bearer <jwt> with alg=ES256
  *     → civic_member tier (Civic-DID bearer, existing path)
- *  3. Cookie noesis_portal_token   → human_visitor tier (Portal session), or
- *     'visitor' when a live pass for the same DID rides with it (D-V3-48)
- *  4. Cookie noesis_pass alone     → 'visitor' tier (D-V3-48 border pass)
+ *  3. Cookie noesis_portal_token   → human_visitor tier (Portal session) — a pass riding
+ *     with it changes nothing here; the inside gate reads it (gateContext, D-V3-48)
+ *  4. Cookie noesis_pass alone     → 'visitor' tier, no operatorDid (D-V3-48 border pass)
  *  5. Neither                      → null (anonymous)
  *
  * Invalid or expired tokens fall through (catch-and-continue), not throw.
@@ -134,7 +134,7 @@ export async function tryDid(
                                     // gave this existence-DID a live pass (found by DID; the Brain
                                     // carries none). Identity is `iss`, never the asserted `sub`.
                                     if (await liveVisitor(services?.passes, iss)) {
-                                        return { did: iss, tier: 'visitor', operatorDid: iss };
+                                        return { did: iss, tier: 'visitor' };
                                     }
                                     return null;
                                 }
@@ -201,10 +201,8 @@ export async function tryDid(
             // Invalid cookie — fall through to the pass / anonymous
         }
         if (sessionDid) {
-            // D-V3-48: the same person's live pass makes the session a visitor.
-            if (passToken && (await liveVisitor(services?.passes, sessionDid, passToken))) {
-                return { did: sessionDid, tier: 'visitor', operatorDid: sessionDid };
-            }
+            // A verified Portal session stays a Portal session whatever pass rides with it: the
+            // inside gate reads the pass separately (gateContext). A pass is never a session.
             return { did: sessionDid, tier: 'human_visitor', operatorDid: sessionDid };
         }
     }
@@ -213,8 +211,9 @@ export async function tryDid(
     if (passToken && services?.passes) {
         try {
             const v = await services.passes.verifyPass(passToken);
+            // No operatorDid: a pass is never a Portal session nor an operator identity (D-V3-36).
             if (v && (await liveVisitor(services.passes, v.did, passToken))) {
-                return { did: v.did, tier: 'visitor', operatorDid: v.did };
+                return { did: v.did, tier: 'visitor' };
             }
         } catch {
             // No pass — anonymous
@@ -223,4 +222,17 @@ export async function tryDid(
 
     // Step 3: Anonymous
     return null;
+}
+
+/**
+ * D-V3-48: the context the inside gate judges. A signed-in person who also carries a live pass
+ * of this Grid for the SAME DID is a visitor at the gate; every other context is unchanged. This
+ * never reaches a handler: req.didContext keeps the session (a pass is never a session).
+ */
+export async function gateContext(req: FastifyRequest, ctx: DIDContext | null | undefined, passes: TryDidServices['passes']): Promise<DIDContext | null> {
+    if (!ctx) return null;
+    if (ctx.tier !== 'human_visitor') return ctx;
+    const token = (req.cookies as Record<string, string | undefined> | undefined)?.[PASS_COOKIE];
+    if (token && (await liveVisitor(passes, ctx.did, token))) return { did: ctx.did, tier: 'visitor' };
+    return ctx;
 }

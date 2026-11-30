@@ -47,6 +47,7 @@ import { gridRecordFromConfig } from './registry/grid-record-from-config.js';
 import { gravityPrice, recordPolisOverride } from './civic/founding-law.js';
 import { TREASURY_DID } from './api/routes/registry.js';
 import type { GenesisConfig } from './genesis/types.js';
+import { createImmigration } from './immigration/service.js';
 import type { FastifyInstance } from 'fastify';
 import type { SpawnNousDeps } from './api/operator/spawn-system-nous.js';
 
@@ -469,7 +470,19 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         });
     }
 
+    // D-V3-48: the border. With a database the pass key must live in a file (refuse to start
+    // otherwise) and must load before the Grid serves anyone.
+    const immigration = createImmigration({
+        gridName: launcher.gridName,
+        audit: launcher.audit,
+        tick: () => launcher.clock.currentTick,
+        ...(dbConn ? { pool: dbConn.getPool(), requireKeyPath: true } : {}),
+        ...(brainTokenStore ? { brainTokenStore } : {}),
+    });
+    await immigration.ready();
+
     const server = buildServer({
+        immigration,
         clock: launcher.clock,
         space: launcher.space,
         logos: launcher.logos,
