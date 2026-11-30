@@ -2,7 +2,8 @@
 
 import { cookies } from 'next/headers';
 
-export type VisitorTier = 'anonymous' | 'human_visitor' | 'civic_member';
+export type { VisitorTier } from './visitor-tier-type';
+import type { VisitorTier } from './visitor-tier-type';
 
 /**
  * Server-side visitor tier resolution from session cookie.

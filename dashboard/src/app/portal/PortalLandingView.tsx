@@ -11,7 +11,7 @@ import type { VisitorTier } from '../../lib/visitor-tier';
  * D-36-22: TOS copy verbatim — "By entering Genesis Grid, you agree to the Grid Charter and the Laws of Themis."
  * D-36-25: Footer shows GRID HEALTH + UPTIME only (no ACTIVE NODES / PACKETS/S).
  */
-export default function PortalLandingView({ tier = 'anonymous', displayName }: { tier?: VisitorTier; displayName?: string }) {
+export default function PortalLandingView({ tier = 'anonymous', displayName, pending = false }: { tier?: VisitorTier; displayName?: string; pending?: boolean }) {
     // Resolve banner copy + CTA from tier
     let bannerText: string;
     let ctaLabel: string | null = null;
@@ -29,6 +29,8 @@ export default function PortalLandingView({ tier = 'anonymous', displayName }: {
         // civic_member
         bannerText = COPY.CIVIC_MEMBER_BANNER.replace('{display_name}', displayName ?? 'citizen');
     }
+    // Until the Grid has said who is signed in, offer nothing (never a "Sign up" to a signed-in person).
+    if (pending) { bannerText = ''; ctaLabel = null; ctaHref = null; }
 
     return (
         <main className="bg-[#0a0a0c] min-h-screen px-8 py-9 max-w-[960px] mx-auto">

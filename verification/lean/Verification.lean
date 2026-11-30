@@ -23,3 +23,4 @@ import Verification.HomeEntry
 import Verification.VisitorRights
 import Verification.PolisName
 import Verification.GoogleSignin
+import Verification.PortalLanding
