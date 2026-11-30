@@ -5,9 +5,10 @@
  * police_charges and portal_sanction_register. It runs ONLY the exact statements the code under
  * test issues (compared as whitespace-normalised text, written out here on purpose), so a changed
  * statement fails here instead of passing silently. Any other statement throws.
- * `failNext(re)` makes the next matching statement throw once.
+ * `failNext(re)` makes the next matching statement throw once. `getConnection()` gives a
+ * connection whose transaction really rolls back: every table is restored on rollback().
  */
-import type { Pool } from 'mysql2/promise';
+import type { Pool, PoolConnection } from 'mysql2/promise';
 
 export interface CivicRow { grid_name: string; civic_did: string; existence_did: string; status: unknown; frozen: unknown }
 export interface RegisterRow { existence_did: string; grid_name: string; kind: string; recorded_at: number }
@@ -41,6 +42,10 @@ export interface IdentityDb {
     civic: CivicRow[];
     register: RegisterRow[];
     sanctions: { grid_name: string; accused_civic_did: string; sanction_type: string }[];
+    /** police_charges: charge_id → status. A charge not listed is created 'convicted' on first use. */
+    charges: Map<string, string>;
+    /** Transactions committed / rolled back. */
+    tx: { begun: number; committed: number; rolledBack: number };
     /** Every statement run, normalised. */
     statements: string[];
     failNext(re: RegExp): void;
@@ -53,6 +58,7 @@ export function makeIdentityDb(): IdentityDb {
     const db: IdentityDb = {
         pool: undefined as never,
         humanUsers: [], brainTokens: [], nousRegistry: [], civic: [], register: [], sanctions: [],
+        charges: new Map(), tx: { begun: 0, committed: 0, rolledBack: 0 },
         statements: [],
         failNext: (re) => { failing.push(re); },
     };
@@ -111,11 +117,34 @@ export function makeIdentityDb(): IdentityDb {
                 db.sanctions.push({ grid_name: p[1] as string, accused_civic_did: p[3] as string, sanction_type: p[4] as string });
                 return done(1);
             case IDENTITY_SQL.chargeExecuted:
+                db.charges.set(`${String(p[1])} ${String(p[2])}`, 'executed');
                 return done(1);
             default:
                 throw new Error(`identity-db: unexpected statement: ${q}`);
         }
     }
-    db.pool = { query } as unknown as Pool;
+    type Snap = Pick<IdentityDb, 'civic' | 'register' | 'sanctions'> & { charges: Map<string, string> };
+    const snapshot = (): Snap => ({
+        civic: db.civic.map((r) => ({ ...r })), register: db.register.map((r) => ({ ...r })),
+        sanctions: db.sanctions.map((r) => ({ ...r })), charges: new Map(db.charges),
+    });
+    async function getConnection(): Promise<PoolConnection> {
+        let snap: Snap | null = null;
+        const conn = {
+            query,
+            beginTransaction: async () => { snap = snapshot(); db.tx.begun += 1; },
+            commit: async () => { snap = null; db.tx.committed += 1; },
+            rollback: async () => {
+                if (snap) {
+                    db.civic = snap.civic; db.register = snap.register; db.sanctions = snap.sanctions; db.charges = snap.charges;
+                    snap = null;
+                }
+                db.tx.rolledBack += 1;
+            },
+            release: () => undefined,
+        };
+        return conn as unknown as PoolConnection;
+    }
+    db.pool = { query, getConnection } as unknown as Pool;
     return db;
 }

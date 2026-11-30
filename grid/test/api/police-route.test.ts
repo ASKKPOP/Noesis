@@ -21,7 +21,10 @@ const LAW = '11111111-1111-4111-8111-111111111111';
 const aliceCtx = (): DIDContext => ({ did: ALICE, tier: 'civic_member' });
 
 function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; markFrozen?: ReturnType<typeof vi.fn>; markUnfrozen?: ReturnType<typeof vi.fn> }): FastifyInstance {
-    const pool = { query: vi.fn().mockResolvedValue([(opts.rows ?? []) as RowDataPacket[], {}]) } as unknown as Pool;
+    const query = vi.fn().mockResolvedValue([(opts.rows ?? []) as RowDataPacket[], {}]);
+    // recordSanction runs in a transaction on one connection; the connection shares `query`.
+    const getConnection = async () => ({ query, beginTransaction: vi.fn(), commit: vi.fn(), rollback: vi.fn(), release: vi.fn() });
+    const pool = { query, getConnection } as unknown as Pool;
     const civicDidStore = { markFrozen: opts.markFrozen ?? vi.fn(async () => true), markUnfrozen: opts.markUnfrozen ?? vi.fn(async () => true) };
     const services = { gridName: 'genesis', currentTick: () => 5, pool, audit: new AuditChain(), civicDidStore } as unknown as GridServices;
     const a = Fastify({ logger: false });

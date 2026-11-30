@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { createPortalIdentityService, PortalIdentityError } from '../../src/portal-identity/standing.js';
-import { MIGRATIONS } from '../../src/db/schema.js';
+import { MIGRATIONS, PORTAL_EXILE_BACKFILL_SQL } from '../../src/db/schema.js';
 import { makeIdentityDb } from './identity-db.js';
 
 const NOUS = 'did:noesis:nous:alpha';
@@ -126,6 +126,22 @@ describe('Migration v83 — portal_sanction_register', () => {
         expect(m?.up).toMatch(/recorded_at\s+BIGINT\s+NOT NULL/);
         expect(m?.up).toMatch(/PRIMARY KEY \(existence_did, grid_name\)/);
         expect(m?.down).toMatch(/DROP TABLE IF EXISTS portal_sanction_register/);
+    });
+
+    it('indexes civic_did_registry.existence_did (the standing read), dropped again on down', () => {
+        expect(m?.up).toMatch(/ALTER TABLE civic_did_registry ADD INDEX idx_civic_existence_did \(existence_did\)/);
+        expect(m?.down).toMatch(/ALTER TABLE civic_did_registry DROP INDEX idx_civic_existence_did/);
+    });
+
+    it('backfills every exile already executed, idempotently, after the table exists', () => {
+        const up = m?.up ?? '';
+        expect(up).toContain(PORTAL_EXILE_BACKFILL_SQL);
+        expect(up.indexOf('CREATE TABLE IF NOT EXISTS portal_sanction_register')).toBeLessThan(up.indexOf('INSERT INTO portal_sanction_register'));
+        const q = PORTAL_EXILE_BACKFILL_SQL.replace(/\s+/g, ' ');
+        expect(q).toMatch(/FROM police_sanctions s JOIN civic_did_registry c ON c.grid_name = s.grid_name AND c.civic_did = s.accused_civic_did WHERE s.sanction_type = 'exile'/);
+        expect(q).toMatch(/ON DUPLICATE KEY UPDATE recorded_at = LEAST\(portal_sanction_register.recorded_at, src.recorded_at\)$/);
+        // the runner splits blocks on ';' — the backfill must be one statement
+        expect(PORTAL_EXILE_BACKFILL_SQL).not.toContain(';');
     });
 
     it('versions remain sequential through v83', () => {

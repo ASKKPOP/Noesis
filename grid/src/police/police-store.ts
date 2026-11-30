@@ -157,27 +157,41 @@ export class PoliceStore {
         durationTicks?: number | null; communityId?: string | null; amountWei?: bigint | null; tick: number;
     }): Promise<string> {
         const sanctionId = randomUUID();
-        await this.pool.query(
-            `INSERT INTO police_sanctions
-               (sanction_id, grid_name, charge_id, accused_civic_did, sanction_type, duration_ticks, community_id, amount_wei, executed_at_tick)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [sanctionId, p.gridName, p.chargeId, p.accusedDid, p.sanctionType,
-             p.durationTicks ?? null, p.communityId ?? null, p.amountWei != null ? p.amountWei.toString() : null, p.tick],
-        );
-        await this.pool.query(
-            `UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ?`,
-            [p.tick, p.gridName, p.chargeId],
-        );
+        // D-V3-48: the sanction row, its Portal-register row (an exile) and the charge's
+        // 'executed' mark commit together or not at all; the audit event is appended only after
+        // the commit, so no event is ever on the chain for a sanction whose write rolled back.
+        // The register row is written before the charge is marked: a failure leaves the charge
+        // 'convicted', so the sanction can be executed again.
+        const conn = await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            await conn.query(
+                `INSERT INTO police_sanctions
+                   (sanction_id, grid_name, charge_id, accused_civic_did, sanction_type, duration_ticks, community_id, amount_wei, executed_at_tick)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [sanctionId, p.gridName, p.chargeId, p.accusedDid, p.sanctionType,
+                 p.durationTicks ?? null, p.communityId ?? null, p.amountWei != null ? p.amountWei.toString() : null, p.tick],
+            );
+            await recordSanctionOnRegister(conn, {
+                gridName: p.gridName, accusedDid: p.accusedDid, sanctionType: p.sanctionType, tick: p.tick,
+            });
+            await conn.query(
+                `UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ?`,
+                [p.tick, p.gridName, p.chargeId],
+            );
+            await conn.commit();
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* the original error is what matters */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
         appendPoliceSanctionExecuted(this.audit, {
             accused_did_hash: sha256Hex(p.accusedDid),
             charge_id: p.chargeId,
             sanction_id: sanctionId,
             sanction_type: p.sanctionType,
             tick: p.tick,
-        });
-        // D-V3-48 A2: an exile is also put on the Portal sanction register (no new audit event).
-        await recordSanctionOnRegister(this.pool, {
-            gridName: p.gridName, accusedDid: p.accusedDid, sanctionType: p.sanctionType, tick: p.tick,
         });
         return sanctionId;
     }

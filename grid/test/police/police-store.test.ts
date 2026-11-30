@@ -8,7 +8,10 @@ import { PoliceStore } from '../../src/police/police-store.js';
 import { AuditChain } from '../../src/audit/chain.js';
 
 function pool(rows: unknown[] = []): Pool {
-    return { query: vi.fn().mockResolvedValue([rows as RowDataPacket[], {}]) } as unknown as Pool;
+    const query = vi.fn().mockResolvedValue([rows as RowDataPacket[], {}]);
+    // recordSanction runs in a transaction on one connection; the connection shares `query`.
+    const getConnection = async () => ({ query, beginTransaction: vi.fn(), commit: vi.fn(), rollback: vi.fn(), release: vi.fn() });
+    return { query, getConnection } as unknown as Pool;
 }
 const LAW = '11111111-1111-4111-8111-111111111111';
 const COMPLAINANT = 'did:civic:noesis:alice';

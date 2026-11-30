@@ -5,7 +5,7 @@
  * per (existence-DID, Grid). No new audit event: the sanction is already audited as
  * police.sanction_executed. Real PoliceStore, in-memory database.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { PoliceStore } from '../../src/police/police-store.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { createPortalIdentityService } from '../../src/portal-identity/standing.js';
@@ -75,10 +75,52 @@ describe('exile → portal_sanction_register (A2)', () => {
         expect(JSON.stringify(audit.query({}))).not.toContain('portal_sanction_register');
     });
 
-    it('a register write failure propagates (the exile is never silently lost)', async () => {
-        const { db, police } = world();
+    it('a register write failure rolls the whole sanction back: charge stays convicted, no audit event', async () => {
+        const { db, audit, police } = world();
+        db.charges.set(`genesis ${CHG}`, 'convicted');
+        const before = audit.length;
         db.failNext(/INSERT INTO portal_sanction_register/);
         await expect(police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'exile', tick: 4 }))
             .rejects.toThrow('db down');
+        expect(db.charges.get(`genesis ${CHG}`)).toBe('convicted');
+        expect(db.sanctions).toEqual([]);
+        expect(db.register).toEqual([]);
+        expect(audit.length).toBe(before);
+        expect(db.tx).toEqual({ begun: 1, committed: 0, rolledBack: 1 });
+        // the register row is written BEFORE the charge is marked executed
+        const order = db.statements.filter((q) => /portal_sanction_register \(|UPDATE police_charges/.test(q));
+        expect(order).toHaveLength(1);
+        expect(order[0]).toMatch(/^INSERT INTO portal_sanction_register/);
+
+        // Retried after the failure, it lands whole.
+        await police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'exile', tick: 5 });
+        expect(db.charges.get(`genesis ${CHG}`)).toBe('executed');
+        expect(db.register).toEqual([{ existence_did: NOUS, grid_name: 'genesis', kind: 'exile', recorded_at: 5 }]);
+        expect(audit.query({ eventType: 'police.sanction_executed' })).toHaveLength(1);
+        const s = await createPortalIdentityService({ db: db.pool, gridName: 'genesis' }).standing(NOUS);
+        expect(s.exiledFrom).toEqual([{ grid: 'genesis', kind: 'exile' }]);
+    });
+
+    it('a failure of the charge update also rolls the register row back', async () => {
+        const { db, audit, police } = world();
+        db.failNext(/UPDATE police_charges/);
+        await expect(police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'exile', tick: 4 }))
+            .rejects.toThrow('db down');
+        expect(db.register).toEqual([]);
+        expect(db.sanctions).toEqual([]);
+        expect(audit.length).toBe(0);
+    });
+
+    it('an unresolvable accused logs one warning line and writes nothing', async () => {
+        const { db, police } = world();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            await police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: 'did:civic:noesis:ghost', sanctionType: 'exile', tick: 7 });
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(String(warn.mock.calls[0][0])).toMatch(/^\[portal-identity\] exile_not_registered grid=genesis accused=did:civic:noesis:ghost/);
+            expect(db.register).toEqual([]);
+        } finally {
+            warn.mockRestore();
+        }
     });
 });
