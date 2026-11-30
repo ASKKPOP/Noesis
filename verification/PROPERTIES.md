@@ -81,6 +81,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-SKILLTRUST-02 | A ties read that fails, or answers with something that is not a list of ties, leaves nobody trusted as a hot tie; the earlier answer is not kept. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-SKILLTRUST-03 | A taught skill is quarantined only if its teacher was trusted when it arrived, and joins the skills only if the teacher is trusted again when the quarantine ends; otherwise it is thrown away. | verification/tla/SkillTrust.tla | verification/lean/Verification/SkillTrust.lean | brain/test/test_skill_trust_properties.py |
 | P-IMM-01 | The Portal identity service never reports a Grid in a passport's `citizenOf` without an in-force Civic-DID row for that existence-DID in that Grid: status exactly `active` and frozen exactly 0 (any other frozen value counts as frozen). | verification/tla/Immigration.tla | verification/lean/Verification/ImmigrationStanding.lean | grid/test/portal-identity/standing.property.test.ts |
+| P-IMM-02 | A foreign passport is confirmed (`ok:true`) only when the Grid holding its citizenship answered, through the Portal, for the claimed Grid, `in_force: true`, with the same kind (person or Nous) as claimed and as the passport DID names; no answer, an unlisted issuer, a timeout, an error or a malformed answer refuses. | verification/tla/Immigration.tla | verification/lean/Verification/ForeignConfirm.lean | grid/test/immigration/foreign.property.test.ts |
 | P-IMM-03 | A passport this Grid froze or exiled is never let in: the border answers neither `citizen` nor `visitor` and issues no pass, and in enforce mode it is served no inside route — not on an older pass, not on its Civic-DID (an exile leaves the Civic-DID active; it still bars). | verification/tla/Immigration.tla | verification/lean/Verification/Immigration.lean | grid/test/immigration/border.property.test.ts |
 | P-IMM-04 | A visitor pass is issued only after a shown proof and a passing standing — the Portal knows the passport, this Grid has not frozen or exiled it, it is not already a citizen here, the Grid is public — and, when it is a citizen of other Grids, only after every such citizenship was confirmed by its Grid through the Portal with the same Grid and the same kind. | verification/tla/Immigration.tla | verification/lean/Verification/Immigration.lean | grid/test/immigration/border.property.test.ts |
 | P-IMM-05 | The border never creates, changes or removes a Civic-DID: every Civic-DID is one its Grid's Polis approved (Join, the D-V3-33 path); the border's only writes are a visitor pass and audit entries. | verification/tla/Immigration.tla | verification/lean/Verification/Immigration.lean | grid/test/immigration/border.stateful.test.ts |
@@ -292,12 +293,22 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 - TLA+ bounds for `SkillTrust`: 2 peers, 3 taught skills, no held weights (the live-wired case). Held weights are in
   Lean and the property tests. The Lean theorems have no bound and use whole hundredths for weights; they also show
   why the rule is hot and not warm (`hot_bucket_reaches_threshold`, `warm_bucket_can_miss_threshold`).
+- **P-IMM-02** (`grid/src/immigration/foreign.ts`, `grid/src/api/routes/portal-cross-grid.ts`; D-V3-48, 2026-11-29):
+  - Correctness-critical (a border's Civic-DID standing check): property tests 10,000 cases × 10 seeds. Proven against
+    two in-process Grids (`genesis`, `testgrid`; same route code, an in-memory civic table, `fetch` routed by `inject`),
+    because no second real Grid runs. On the single real Grid no other Grid is listed: every confirmation is
+    `issuer_unreachable`.
+  - "In force" is Area A's rule (`isInForce`, P-IMM-01) applied by the issuing Grid to its raw row: status exactly
+    `active` AND `frozen` exactly 0 (any other value is frozen). A citizen frozen at home is not confirmed.
+  - An issuer answer longer than 4 KiB is `issuer_unreachable` (the cap is enforced while the body is streamed).
+  - TLA+: `Immigration.tla` models the confirmation as one step of Admit (`ForeignConfirmed`: only an in-force
+    citizenship the other Grid holds, and only while it answers).
 - **P-IMM-03…08** (the border, D-V3-48 Area B). A sanction reaches the inside gate within 5 s
   (`GATE_STANDING_TTL_MS`: the gate and a pass's still-admissible check keep a standing answer that long); the
   border's own decision always asks fresh. The stateful test moves its clock past that window after each Join and
   Sanction, so it checks the rule after the window, not inside it. A Portal lookup with no answer in 3 s is a failed
-  lookup (refused). The foreign confirmer is a fake until Area C merges (on prod every foreign citizenship is
-  refused `issuer_unreachable`); P-IMM-04 is checked against any answer it may give, hostile ones included.
+  lookup (refused). The border uses Area C's confirmer (`services.foreignConfirmer ?? NO_OTHER_GRID_CONFIRMER`, so on prod every
+  foreign citizenship is refused `issuer_unreachable`); P-IMM-04 is checked against any answer it may give, hostile ones included.
   TLA+ bounds: 3 passports, 2 Grids, 9 steps (477,797 distinct states); larger run 11 steps (3,512,523). The model
   treats a pass as live or not (expiry and revocation are the same step) and takes the proof as shown (a bad proof
   is a refusal that changes nothing, tested in the property tests). Market buy/sell for a visitor is **not** built:

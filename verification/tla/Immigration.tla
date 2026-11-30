@@ -64,7 +64,7 @@ InForce(d) == civic[d] \ frozen[d]
 BarredHome(d) == Home \in frozen[d] \/ Home \in exiled[d]
 \* Other Grids holding an in-force citizenship (decideAdmission step 6).
 ForeignGrids(d) == InForce(d) \ {Home}
-\* The Other Grid's answer through the Portal: it confirms only an in-force citizenship it holds.
+\* P-IMM-02: the Other Grid's answer through the Portal: it confirms only an in-force citizenship it holds.
 ForeignConfirmed(d) == \A g \in ForeignGrids(d) : issuerUp
 
 \* decideAdmission, branch for branch (proof is modelled as always shown; a bad proof is a

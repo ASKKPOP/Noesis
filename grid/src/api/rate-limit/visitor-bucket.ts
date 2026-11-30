@@ -119,3 +119,26 @@ export function registerDidRateLimit(app: FastifyInstance): void {
         }
     });
 }
+
+/**
+ * A per-IP fixed-window bucket for one route (same window and 429 shape as the visitor bucket),
+ * for public routes that need a tighter limit than the global 120/min — e.g. the D-V3-48 relay,
+ * where each call makes a request to another Grid. Returns null when allowed, else the seconds
+ * to wait (the caller sends 429 + Retry-After).
+ */
+export function createIpLimiter(maxPerWindow: number, windowMs: number = WINDOW_MS): (ip: string, now: number) => number | null {
+    const routeBuckets = new Map<string, Bucket>();
+    return (ip, now) => {
+        if (routeBuckets.size > 5_000) {
+            for (const [k, v] of routeBuckets) if (now - v.windowStart > windowMs * 2) routeBuckets.delete(k);
+        }
+        const b = routeBuckets.get(ip);
+        if (!b || now - b.windowStart >= windowMs) {
+            routeBuckets.set(ip, { count: 1, windowStart: now });
+            return null;
+        }
+        b.count += 1;
+        if (b.count <= maxPerWindow) return null;
+        return Math.max(1, Math.ceil((windowMs - (now - b.windowStart)) / 1000));
+    };
+}

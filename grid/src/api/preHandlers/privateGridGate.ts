@@ -23,6 +23,8 @@ const EXEMPT_PREFIX = [
     '/api/v1/portal/human/me/',
     '/api/v1/portal/civic/',
     '/api/v1/portal/support/',
+    // D-V3-48: a private Grid still answers another Grid's border (yes/no + kind only).
+    '/api/v1/immigration/citizen/',
 ];
 
 export function isPrivateGateExempt(path: string): boolean {

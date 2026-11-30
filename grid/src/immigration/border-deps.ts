@@ -1,20 +1,12 @@
 /**
- * D-V3-48 Area B — what the border (Genesis Immigration Center) depends on.
- *
- * The foreign-passport confirmer is Area C's (grid/src/immigration/foreign.ts, not on this branch
- * yet). Its contract is declared here exactly as the build plan fixes it
- * (docs/superpowers/plans/2026-11-29-genesis-immigration.md, Task C1) so the border can be built and
- * tested against a fake; when C merges, this declaration is replaced by an import of C's type.
+ * D-V3-48 Area B — what the border (Genesis Immigration Center) depends on. The foreign-passport
+ * confirmer is Area C's (grid/src/immigration/foreign.ts).
  */
-import type { PassportKind, PassportStanding } from '../portal-identity/types.js';
+import type { PassportStanding } from '../portal-identity/types.js';
+import type { ForeignConfirmer } from './foreign.js';
 
-export type ForeignResult =
-    | { ok: true; grid: string; kind: PassportKind }
-    | { ok: false; reason: 'issuer_unreachable' | 'not_citizen' | 'mismatch' };
-
-export interface ForeignConfirmer {
-    confirm(existenceDid: string, claimedGrid: string, claimedKind: PassportKind): Promise<ForeignResult>;
-}
+export type { ForeignConfirmer, ForeignResult } from './foreign.js';
+export type { PassportKind } from '../portal-identity/types.js';
 
 /** What `admit` needs. Every lookup may throw; `admit` refuses on any throw (fail-closed). */
 export interface BorderDeps {

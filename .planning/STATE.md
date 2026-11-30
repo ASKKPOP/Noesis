@@ -385,6 +385,8 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   checker rule `interior.border`; published model split into `genesis.json` (open) + `genesis.inside.json`. Brief:
   `docs/superpowers/specs/GENESIS-IMMIGRATION-CREW.md`. Open: the entry rule's code is the other session's (not built); the inside file is
   open to all until its gate ships; no home reception rooms or home public/private setting.
+  Landed 2026-11-29: round `kobts0rhbac4`, Genesis main `7963ef9`, 906 checks, 0 failed; Arrival dock on the spine at x 583.5; both files live.
+  Known: `/map` cannot tell built parcels from the open file until the dashboard reads the inside file (area E).
 - **Registry = crew rooms (operator 2026-11-29, D-V3-46) — BUILT on `feat/registry-crew-built` (PR open, not merged/deployed):** every crew-built Genesis parcel is built in the registry (A home private, B venue, C shop, E workshop, F + hub venue); only Wing D (residential 0013–0024) and Polis-opened land are build-yourself. Fresh seed via `crewBuilt` bands (residential split 12 + 12, ids unchanged); live Grid via a boot reconcile (`reconcileCrewBuilt`, unowned + unbuilt only, idempotent, no audit event; expect `[civic] crew-built rooms reconciled: 37 set` on the first prod boot, then 0); a reclaimed/given crew room returns built. P-CREWBUILT-01…04.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
