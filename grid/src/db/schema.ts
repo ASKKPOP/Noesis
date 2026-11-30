@@ -11,6 +11,28 @@ export interface Migration {
     down: string;
 }
 
+/**
+ * D-V3-48 — put every exile already executed on the Portal sanction register (migration v83).
+ * Idempotent: re-running it keeps one row per (existence_did, grid_name) and the earliest tick.
+ * No ';' inside: the migration runner splits blocks on ';'.
+ */
+export const PORTAL_EXILE_BACKFILL_SQL = `
+            INSERT INTO portal_sanction_register (existence_did, grid_name, kind, recorded_at)
+            SELECT src.existence_did, src.grid_name, 'exile', src.recorded_at FROM (
+                SELECT x.existence_did, x.grid_name, MIN(x.executed_at_tick) AS recorded_at FROM (
+                    SELECT c.existence_did, s.grid_name, s.executed_at_tick
+                      FROM police_sanctions s
+                      JOIN civic_did_registry c ON c.grid_name = s.grid_name AND c.civic_did = s.accused_civic_did
+                     WHERE s.sanction_type = 'exile'
+                    UNION ALL
+                    SELECT s.accused_civic_did AS existence_did, s.grid_name, s.executed_at_tick
+                      FROM police_sanctions s
+                     WHERE s.sanction_type = 'exile' AND s.accused_civic_did REGEXP '^did:noesis:(nous|human):'
+                ) AS x
+                GROUP BY x.existence_did, x.grid_name
+            ) AS src
+            ON DUPLICATE KEY UPDATE recorded_at = LEAST(portal_sanction_register.recorded_at, src.recorded_at)`;
+
 export const MIGRATIONS: Migration[] = [
     {
         version: 1,
@@ -1934,5 +1956,33 @@ export const MIGRATIONS: Migration[] = [
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         `,
         down: `DROP TABLE IF EXISTS works`,
+    },
+    {
+        // D-V3-48 (Genesis Immigration Center, Area A): the Portal sanction register. One row per
+        // (existence-DID, Grid) that exiled it, written by the police exile path; the border reads
+        // it as {grid, kind} only — never the reason. Exile only: a fine, warning or freeze never
+        // writes here. recorded_at is the Grid tick the sanction was executed at.
+        // Also: an index on civic_did_registry.existence_did (the standing read looks a passport
+        // up across every Grid), and a backfill of every exile executed before this migration
+        // (police_sanctions joined to civic_did_registry; an accused named by its existence-DID
+        // is taken as it is). The backfill is idempotent: a re-run keeps one row per key and the
+        // earliest tick.
+        version: 83,
+        name: 'create_portal_sanction_register',
+        up: `
+            ALTER TABLE civic_did_registry ADD INDEX idx_civic_existence_did (existence_did);
+            CREATE TABLE IF NOT EXISTS portal_sanction_register (
+                existence_did VARCHAR(255)    NOT NULL,
+                grid_name     VARCHAR(63)     NOT NULL,
+                kind          ENUM('exile')   NOT NULL,
+                recorded_at   BIGINT          NOT NULL,
+                PRIMARY KEY (existence_did, grid_name)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ${PORTAL_EXILE_BACKFILL_SQL}
+        `,
+        down: `
+            DROP TABLE IF EXISTS portal_sanction_register;
+            ALTER TABLE civic_did_registry DROP INDEX idx_civic_existence_did
+        `,
     },
 ];

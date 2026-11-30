@@ -15,6 +15,7 @@ import { appendPoliceInvestigationOpened } from '../audit/append-police-investig
 import { appendPoliceChargesFiled } from '../audit/append-police-charges-filed.js';
 import { appendPoliceSanctionExecuted } from '../audit/append-police-sanction-executed.js';
 import type { SanctionType } from './types.js';
+import { recordSanctionOnRegister } from '../portal-identity/register.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -149,24 +150,42 @@ export class PoliceStore {
 
     /** POL-04 — record an executed sanction (the material effect — freeze/fine — is applied
      *  by the route BEFORE this call). Inserts police_sanctions, marks the charge 'executed',
-     *  emits police.sanction_executed. Returns sanction_id. The caller MUST have verified the
-     *  charge is 'convicted'. */
+     *  emits police.sanction_executed, and puts an exile on the Portal sanction register
+     *  (D-V3-48). Returns sanction_id. The caller MUST have verified the charge is 'convicted'. */
     async recordSanction(p: {
         gridName: string; chargeId: string; accusedDid: string; sanctionType: SanctionType;
         durationTicks?: number | null; communityId?: string | null; amountWei?: bigint | null; tick: number;
     }): Promise<string> {
         const sanctionId = randomUUID();
-        await this.pool.query(
-            `INSERT INTO police_sanctions
-               (sanction_id, grid_name, charge_id, accused_civic_did, sanction_type, duration_ticks, community_id, amount_wei, executed_at_tick)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [sanctionId, p.gridName, p.chargeId, p.accusedDid, p.sanctionType,
-             p.durationTicks ?? null, p.communityId ?? null, p.amountWei != null ? p.amountWei.toString() : null, p.tick],
-        );
-        await this.pool.query(
-            `UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ?`,
-            [p.tick, p.gridName, p.chargeId],
-        );
+        // D-V3-48: the sanction row, its Portal-register row (an exile) and the charge's
+        // 'executed' mark commit together or not at all; the audit event is appended only after
+        // the commit, so no event is ever on the chain for a sanction whose write rolled back.
+        // The register row is written before the charge is marked: a failure leaves the charge
+        // 'convicted', so the sanction can be executed again.
+        const conn = await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            await conn.query(
+                `INSERT INTO police_sanctions
+                   (sanction_id, grid_name, charge_id, accused_civic_did, sanction_type, duration_ticks, community_id, amount_wei, executed_at_tick)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [sanctionId, p.gridName, p.chargeId, p.accusedDid, p.sanctionType,
+                 p.durationTicks ?? null, p.communityId ?? null, p.amountWei != null ? p.amountWei.toString() : null, p.tick],
+            );
+            await recordSanctionOnRegister(conn, {
+                gridName: p.gridName, accusedDid: p.accusedDid, sanctionType: p.sanctionType, tick: p.tick,
+            });
+            await conn.query(
+                `UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ?`,
+                [p.tick, p.gridName, p.chargeId],
+            );
+            await conn.commit();
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* the original error is what matters */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
         appendPoliceSanctionExecuted(this.audit, {
             accused_did_hash: sha256Hex(p.accusedDid),
             charge_id: p.chargeId,
