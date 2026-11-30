@@ -437,7 +437,16 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                 return reply.code(409).send({ error: result.reason });
             }
             await store.persistEntryPolicy(result.parcel);
-            return reply.code(200).send({ updated: true, policy });
+            // Going private sent out whoever may no longer stay (P-HOME-04): the record says they left.
+            const tick = currentTick(services);
+            for (const did of result.ejected) {
+                appendZoningStructureLeft(services.audit, {
+                    parcel_id: result.parcel.id,
+                    tick,
+                    visitor_civic_did_hash: sha256Hex(did),
+                });
+            }
+            return reply.code(200).send({ updated: true, policy, visibility: result.parcel.structure!.visibility });
         },
     );
 
@@ -535,12 +544,10 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             return reply.code(403).send({ error: 'closed_to_visitors' });
         }
 
-        // Visitor permitted only if the structure is open OR (for Nous) on the allowlist.
+        // Visitor permitted only if the structure is public OR (for Nous) on its entry list (P-HOME-03).
         const permitted =
             parcel.structure.visibility === 'open' ||
-            (isCivicMember &&
-                parcel.entryPolicy.policy === 'allowlist' &&
-                parcel.entryPolicy.allowlist.includes(did!));
+            (isCivicMember && parcel.entryPolicy.allowlist.includes(did!));
         if (!permitted) {
             return reply.code(403).send({ error: 'closed_to_visitors' });
         }
@@ -723,14 +730,10 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                 return reply.code(403).send({ error: 'not_owner_or_staff' });
             }
             const tick = currentTick(services);
-            // 1. Append the invitee to the Phase 58 entry allowlist (ephemeral admission).
+            // 1. Put the invitee on the entry list. An invitation admits one DID; it never
+            //    changes whether the place is public or private (P-HOME-05).
             const parcel = parcelRegistry.get(addr);
-            const existing = parcel?.entryPolicy.allowlist ?? [];
-            const nextAllowlist = existing.includes(invitee) ? existing : [...existing, invitee];
-            const policyResult = parcelRegistry.setEntryPolicy(addr, parcel?.ownerDid ?? buyerDid, {
-                policy: 'allowlist',
-                allowlist: nextAllowlist,
-            });
+            const policyResult = parcelRegistry.admitToAllowlist(addr, invitee);
             if (policyResult.ok) await guarded.store.persistEntryPolicy(policyResult.parcel);
             // 2. Mint the durable guest role edge (the social bond beside the allowlist entry).
             // Someone who already holds a role here keeps it: an invitation admits, it does

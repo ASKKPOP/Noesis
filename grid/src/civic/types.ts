@@ -27,7 +27,8 @@ export const STRUCTURE_KIND_FIT: Readonly<Record<StructureType, readonly ZoneKin
 });
 
 export interface EntryPolicy {
-    /** 'open' = anyone may join; 'allowlist' = only DIDs in `allowlist` may join. */
+    /** 'open' = public: anyone may join; 'allowlist' = private: only the owner and DIDs in `allowlist`.
+     *  Set by the owner (ParcelRegistry.setEntryPolicy), which moves the structure's `visibility` with it. */
     policy: 'open' | 'allowlist';
     /** DIDs permitted to join when policy === 'allowlist'. */
     allowlist: string[];
@@ -117,6 +118,11 @@ export type EntryPolicyReason =
     | 'parcel_not_found'
     | 'not_owner'
     | 'no_structure';
+
+/** The owner's public/private change: the parcel after it, and who had to leave (P-HOME-04). */
+export type EntryPolicyResult =
+    | { ok: true; parcel: Parcel; ejected: string[] }
+    | { ok: false; reason: EntryPolicyReason };
 
 export interface BuildInput {
     name: string;
