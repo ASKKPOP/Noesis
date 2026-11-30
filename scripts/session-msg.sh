@@ -7,6 +7,10 @@
 #   scripts/session-msg.sh read <me>      # unread messages for <me> (and for "all"); marks them read
 #   scripts/session-msg.sh peek <me>      # the same, without marking them read
 #   scripts/session-msg.sh all [n]        # the last n messages (default 20), whoever they are for
+#   scripts/session-msg.sh wait <me> [every] [for]   # block until a message for <me> arrives, then print it
+#                                         # (checks every `every` seconds, default 120; gives up after `for`
+#                                         # seconds, default 28800 = 8 h, exit 3). Run it in the background:
+#                                         # when it ends, the session is woken and reads the stack.
 #
 # Names: first (first Mac: the Nous, Portal and Grid code) · studio (Mac Studio: the Genesis build,
 # the Grid Builder Crew) · all. Messages are append-only and numbered; nothing is ever deleted.
@@ -20,7 +24,7 @@ KEY="${NOESIS_DEPLOY_KEY:-$HOME/shell/sierrabiolab/sierrabiolab-aws.pem}"
 HOST="${NOESIS_DEPLOY_HOST:-ec2-user@52.9.147.202}"
 NAMES='first|studio|all'
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 name_ok() { [[ "$1" =~ ^($NAMES)$ ]] || { echo "unknown session name: $1 (use first, studio or all)" >&2; exit 2; }; }
 remote() { ssh -i "$KEY" -o ConnectTimeout=15 -o BatchMode=yes "$HOST" "$@"; }
 
@@ -48,6 +52,10 @@ with open(os.path.join(d, ".lock"), "w") as lk:
         if not new: print("no unread messages for " + me)
         if op == "read":
             with open(cur, "w") as f: f.write(str(len(rows)))
+    elif op == "count":
+        me = sys.argv[2]; cur = os.path.join(d, ".read-" + me)
+        seen = int(open(cur).read().strip() or 0) if os.path.exists(cur) else 0
+        print(sum(1 for r in rows if r["id"] > seen and r["to"] in (me, "all") and r["from"] != me))
     elif op == "all":
         for r in rows[-int(sys.argv[2]):]: show(r)
         if not rows: print("no messages yet")
@@ -63,6 +71,20 @@ case "$cmd" in
     read|peek)
         [ $# -ge 2 ] || usage; name_ok "$2"; [ "$2" != all ] || usage
         remote python3 -c "'$PY'" "$cmd" "$2" ;;
+    wait)
+        [ $# -ge 2 ] || usage; name_ok "$2"; [ "$2" != all ] || usage
+        every="${3:-120}"; total="${4:-28800}"
+        [[ "$every" =~ ^[0-9]+$ && "$total" =~ ^[0-9]+$ && "$every" -ge 1 ]] || usage
+        start=$(date +%s)
+        while :; do
+            # a failed check (network down) is not "no message": try again at the next tick
+            n="$(remote python3 -c "'$PY'" count "$2" 2>/dev/null || echo '?')"
+            if [[ "$n" =~ ^[0-9]+$ && "$n" -gt 0 ]]; then
+                remote python3 -c "'$PY'" peek "$2"; exit 0
+            fi
+            [ $(( $(date +%s) - start )) -lt "$total" ] || { echo "no message for $2 after ${total}s"; exit 3; }
+            sleep "$every"
+        done ;;
     all)
         n="${2:-20}"; [[ "$n" =~ ^[0-9]+$ ]] || usage
         remote python3 -c "'$PY'" all "$n" ;;
