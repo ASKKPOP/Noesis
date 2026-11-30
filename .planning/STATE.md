@@ -395,6 +395,11 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   build time; now the owner's entry-policy act sets it (`open` = public, `allowlist` = private), going private sends out who may no longer
   enter (`zoning.structure_left`), and an invitation never changes it (`admitToAllowlist`). TLA+ `HomeEntry`, Lean `HomeEntry`, fast-check
   stateful test. Open: a visitor-pass holder cannot join a public home (join needs a Civic-DID); no reception stop in the Grid.
+- **Overnight 2026-11-29/30 (studio session):** two-Mac message stack `scripts/session-msg.sh` (`first` = Nous/Portal/Grid code, `studio` =
+  Genesis build; guide `.planning/implementation/session-messages.md`). Publish-order rule (builder PR 30): no change to the published file
+  set or shape until the lead says the reading side is live. Crew: Immigration Center directory (`abee753`), power feeders
+  (`energy.feeders`, item field `feeds`, `a5d7046`), reserve power (`energy.reserve`, `d4aaff8`), public text on the information walls (`28db407`, 920 checks, 0 failed). The first Mac owns
+  `grid` deploys until the border is enforced. Parked for the operator: receptions for build-yourself homes; the two retired test Grid files.
 - **Registry = crew rooms (operator 2026-11-29, D-V3-46) — BUILT on `feat/registry-crew-built` (PR open, not merged/deployed):** every crew-built Genesis parcel is built in the registry (A home private, B venue, C shop, E workshop, F + hub venue); only Wing D (residential 0013–0024) and Polis-opened land are build-yourself. Fresh seed via `crewBuilt` bands (residential split 12 + 12, ids unchanged); live Grid via a boot reconcile (`reconcileCrewBuilt`, unowned + unbuilt only, idempotent, no audit event; expect `[civic] crew-built rooms reconciled: 37 set` on the first prod boot, then 0); a reclaimed/given crew room returns built. P-CREWBUILT-01…04.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
