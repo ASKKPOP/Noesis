@@ -62,11 +62,18 @@ describe('DID required enforcement — unauthenticated POST returns 401 did_requ
         },
     );
 
-    it('POST /portal/auth/oauth/google returns 501 (stub, public route — no 401)', async () => {
-        const res = await app.inject({
-            method: 'POST',
-            url: '/portal/auth/oauth/google',
-        });
-        expect(res.statusCode).toBe(501);
+    it('POST /portal/auth/oauth/google is public (no did_required); unconfigured Grid → 503', async () => {
+        const saved = process.env['GRID_GOOGLE_CLIENT_ID'];
+        delete process.env['GRID_GOOGLE_CLIENT_ID'];
+        try {
+            const res = await app.inject({
+                method: 'POST',
+                url: '/portal/auth/oauth/google',
+            });
+            expect(res.statusCode).toBe(503);
+            expect(JSON.parse(res.body).error).toBe('google_signin_unconfigured');
+        } finally {
+            if (saved !== undefined) process.env['GRID_GOOGLE_CLIENT_ID'] = saved;
+        }
     });
 });

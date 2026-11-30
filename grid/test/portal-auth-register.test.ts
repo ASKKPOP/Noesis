@@ -30,8 +30,8 @@ describe('appendPortalAuthRegister — sole-producer discipline (OBS-09)', () =>
         expect(chain.length).toBe(1);
     });
 
-    it('REGISTER_METHOD_ENUM is exactly ["email", "siwe"]', () => {
-        expect(REGISTER_METHOD_ENUM).toEqual(['email', 'siwe']);
+    it('REGISTER_METHOD_ENUM is exactly ["email", "siwe", "google"]', () => {
+        expect(REGISTER_METHOD_ENUM).toEqual(['email', 'siwe', 'google']);
     });
 
     it('throws TypeError for invalid DID (regex guard)', () => {

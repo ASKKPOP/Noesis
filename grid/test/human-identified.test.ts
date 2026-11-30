@@ -37,8 +37,8 @@ describe('appendHumanIdentified — sole-producer discipline (OBS-08b)', () => {
         expect(chain.length).toBe(1);
     });
 
-    it('IDENTITY_METHOD_ENUM is exactly ["email", "siwe"]', () => {
-        expect(IDENTITY_METHOD_ENUM).toEqual(['email', 'siwe']);
+    it('IDENTITY_METHOD_ENUM is exactly ["email", "siwe", "google"]', () => {
+        expect(IDENTITY_METHOD_ENUM).toEqual(['email', 'siwe', 'google']);
     });
 
     it('throws TypeError for invalid DID', () => {

@@ -33,9 +33,30 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         error:  '/portal/auth',
     },
     callbacks: {
+        // Google's ID token is kept so the Portal page can hand it to the Grid, which verifies it
+        // itself and opens the person's Portal session (POST /portal/auth/oauth/google).
+        async jwt({ token, account }) {
+            if (account?.provider === 'google' && typeof account.id_token === 'string') {
+                token.googleIdToken = account.id_token;
+            }
+            return token;
+        },
         async session({ session, token }) {
             if (token.sub) session.user.id = token.sub;
+            if (typeof token.googleIdToken === 'string') session.googleIdToken = token.googleIdToken;
             return session;
         },
     },
 });
+
+declare module 'next-auth' {
+    interface Session {
+        /** Google's ID token from the last Google sign-in (handed to the Grid, never stored by it). */
+        googleIdToken?: string;
+    }
+}
+declare module '@auth/core/jwt' {
+    interface JWT {
+        googleIdToken?: string;
+    }
+}

@@ -30,8 +30,8 @@ describe('appendPortalAuthLogin — sole-producer discipline (OBS-08)', () => {
         expect(chain.length).toBe(1);
     });
 
-    it('LOGIN_METHOD_ENUM is exactly ["email", "siwe"]', () => {
-        expect(LOGIN_METHOD_ENUM).toEqual(['email', 'siwe']);
+    it('LOGIN_METHOD_ENUM is exactly ["email", "siwe", "google"]', () => {
+        expect(LOGIN_METHOD_ENUM).toEqual(['email', 'siwe', 'google']);
     });
 
     it('throws TypeError for invalid DID (regex guard)', () => {
