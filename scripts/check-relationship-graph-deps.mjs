@@ -67,7 +67,8 @@ const ALLOWLIST_FILE = resolve(repoRoot, 'grid/src/audit/broadcast-allowlist.ts'
 // 2026-07-06: re-pinned 1063 → 1065 to match merged QA commits (+2 lines); allowlist members unchanged.
 // 2026-11-17: +8 lines for zoning.zone_set_changed (allowlist 159 → 160, D-V3-40 free zones). Re-pinned.
 // 2026-11-25: +8 lines for work.stage_changed (allowlist 161 → 162, Work Card). Re-pinned.
-const ALLOWLIST_BASELINE_LINES = 1095;
+// 2026-11-29: +16 lines for the five immigration.* events (allowlist 162 → 167, D-V3-48). Re-pinned.
+const ALLOWLIST_BASELINE_LINES = 1111;
 
 let hadError = false;
 

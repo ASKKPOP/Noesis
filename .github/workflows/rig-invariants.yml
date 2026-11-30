@@ -39,6 +39,9 @@ jobs:
       - name: OBS-36-01 ROUTE_DID_POLICY coverage gate (Phase 36 VIS-04)
         run: node scripts/check-did-policy-coverage.mjs
 
+      - name: D-V3-48 every route is classed outside (open) or inside (pass or citizenship)
+        run: node scripts/check-route-classes.mjs
+
       - name: OBS-36-02 /admin/* policy isolation gate (Phase 36 D-36-10)
         run: node scripts/check-admin-policy-isolation.mjs
 

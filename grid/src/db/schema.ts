@@ -1985,4 +1985,25 @@ export const MIGRATIONS: Migration[] = [
             ALTER TABLE civic_did_registry DROP INDEX idx_civic_existence_did
         `,
     },
+    {
+        // D-V3-48 (Genesis Immigration Center, Area B): visitor passes. One row per pass the border
+        // issued (Ruling R-B2): bound to (existence-DID, Grid), live while revoked_at IS NULL and
+        // expires_at (ms since the epoch) is in the future. The signed token itself is never stored.
+        // A Nous's Brain carries no token: its pass is found here by its DID (R-B1).
+        version: 84,
+        name: 'create_immigration_passes',
+        up: `
+            CREATE TABLE IF NOT EXISTS immigration_passes (
+                pass_id       CHAR(36)      NOT NULL,
+                existence_did VARCHAR(255)  NOT NULL,
+                grid_name     VARCHAR(63)   NOT NULL,
+                issued_at     BIGINT        NOT NULL,
+                expires_at    BIGINT        NOT NULL,
+                revoked_at    BIGINT        NULL,
+                PRIMARY KEY (pass_id),
+                KEY idx_immigration_passes_did (existence_did, grid_name, expires_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS immigration_passes`,
+    },
 ];
