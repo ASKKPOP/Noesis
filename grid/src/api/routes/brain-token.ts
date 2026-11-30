@@ -24,6 +24,7 @@ import { NousRegistrationStore } from '../../portal-workflows/nous-registration-
 import { setOwner, countActiveByOperator } from '../../operator/data/operator-brain-store.js';
 import { getQuotaLimit } from '../../operator/data/operator-quota-store.js';
 import { NOUS_OR_SYSTEM_DID_RE as BRAIN_DID_RE, CIVIC_DID_RE } from '../../util/id-patterns.js';
+import { admitVerified, type RefusalReason } from '../../immigration/border.js';
 
 function currentTick(services: GridServices): number {
     return services.clock?.state?.tick ?? 0;
@@ -69,6 +70,49 @@ function verifyEd25519Sig(
     } catch {
         return false;
     }
+}
+
+const REFUSAL_STATUS: Record<RefusalReason, number> = {
+    bad_proof: 401, frozen: 409, lookup_failed: 503,
+    unknown_did: 403, exiled: 403, foreign_unconfirmed: 403, not_permitted: 403,
+};
+
+/**
+ * R-B1 — the border for a non-citizen Nous's Brain. Returns null when there is no bound key to
+ * prove with (the caller answers as before: civic_did_not_active). The signed registration body is
+ * the proof: it must verify under the key already registered for brain_did. Nothing is inserted;
+ * the Brain's JWT then resolves to tier 'visitor' through the pass found by its DID (tryDid).
+ */
+async function admitNonCitizenBrain(
+    services: GridServices,
+    store: BrainTokenStore,
+    brainDid: string,
+    jwk: Record<string, unknown>,
+    canonical: Record<string, unknown>,
+    signature: string,
+): Promise<{ status: number; body: Record<string, unknown> } | null> {
+    const immigration = services.immigration;
+    if (!immigration) return null;
+    const existing = await store.getByDid(brainDid);
+    if (!existing || existing.revoked) return null;
+    const boundX = (existing.publicKeyJwk as { x?: unknown }).x;
+    if (typeof boundX !== 'string' || boundX !== jwk['x']) {
+        return { status: 403, body: { error: 'brain_key_not_enrolled' } };
+    }
+    if (!verifyEd25519Sig(jwk, Buffer.from(JSON.stringify(canonical), 'utf8'), signature)) {
+        return { status: 401, body: { error: 'invalid_signature' } };
+    }
+    const isPrivate = (): boolean =>
+        services.gridRegistry?.get(services.gridName.toLowerCase())?.visibility === 'private';
+    const result = await admitVerified(brainDid, immigration.borderDeps(isPrivate));
+    if (result.status === 'citizen') return null; // a citizen registers with its own Civic-DID
+    if (result.status === 'refused') {
+        return { status: REFUSAL_STATUS[result.reason], body: { error: 'immigration_refused', reason: result.reason } };
+    }
+    return {
+        status: 200,
+        body: { ok: true, brain_did: brainDid, expires_at: canonical['expires_at'], tier: 'visitor', pass_expires_at: result.expiresAt },
+    };
 }
 
 export async function registerBrainTokenRoutes(
@@ -119,7 +163,14 @@ export async function registerBrainTokenRoutes(
             if (civicStore) {
                 const civicRecord = await civicStore.get(services.gridName, civic_did);
                 if (!civicRecord || civicRecord.status !== 'active') {
-                    return reply.code(403).send({ error: 'civic_did_not_active' });
+                    // D-V3-48 Ruling R-B1: a Nous that is not a citizen here passes the border
+                    // when its Brain registers. Only a key already bound to brain_did can prove it
+                    // (this route never binds a new key for a non-citizen); then `admit` decides.
+                    const visitor = await admitNonCitizenBrain(services, store, brain_did, jwk, {
+                        brain_did, civic_did, public_key_jwk, issued_at, expires_at,
+                    }, signature);
+                    if (visitor === null) return reply.code(403).send({ error: 'civic_did_not_active' });
+                    return reply.code(visitor.status).send(visitor.body);
                 }
                 // D-V3-39: when the Civic-DID was issued to an enrolled Brain key, only that
                 // key may register the Brain token (first-registration is otherwise open

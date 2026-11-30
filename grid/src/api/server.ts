@@ -109,7 +109,13 @@ import { registerP2pRoutes } from './routes/p2p.js';
 import { registerForkNousRoute } from './operator/fork-nous.js';
 import { registerCivicParcelRoutes } from './routes/civic-parcels.js';
 import { NOESIS_DID_RE as DID_REGEX } from '../util/id-patterns.js';
+import { createImmigration } from '../immigration/service.js';
+import { lookupClass } from './route-class.js';
+import { runInsideGate, BORDER_PATH, citizenStateOf } from './preHandlers/insideGate.js';
+import { registerImmigrationRoutes } from './routes/immigration.js';
+import { registerImmigrationInfoRoutes } from './routes/immigration-info.js';
 export { DID_REGEX };
+
 
 /**
  * Phase 6 AGENCY-02: normalized memory entry shape crossing the RPC boundary.
@@ -436,6 +442,12 @@ export interface GridServices {
      * (fail-closed). Tests inject a fixture map here to avoid touching env.
      */
     operatorAllowlist?: Map<string, import('./preHandlers/operatorAuth.js').OperatorGrant>;
+    /**
+     * D-V3-48 — the border (Genesis Immigration Center): passes, challenges, the Portal standing
+     * lookup and the gate mode. When absent, buildServerWithHub builds one from `pool` (passes in
+     * immigration_passes, key at GRID_IMMIGRATION_KEY_PATH) or in memory. Tests inject one.
+     */
+    immigration?: import('../immigration/service.js').Immigration;
 }
 
 export interface WsHubOverrides {
@@ -460,6 +472,24 @@ export function buildServerWithHub(
     const operatorAllowlist =
         services.operatorAllowlist ?? parseOperatorAllowlist(process.env.GRID_OPERATOR_DIDS);
     services.operatorAllowlist = operatorAllowlist;
+
+    // D-V3-48: the border. Built once; tryDid reads its passes on every request.
+    const immigration = services.immigration ?? createImmigration({
+        gridName: services.gridName,
+        audit: services.audit,
+        tick: () => services.currentTick?.() ?? services.clock.state.tick,
+        ...(services.pool ? { pool: services.pool } : {}),
+        ...(services.brainTokenStore ? { brainTokenStore: services.brainTokenStore } : {}),
+    });
+    services.immigration = immigration;
+    const passes = immigration.verifier;
+    const gateCitizenDeps = {
+        presenceService: services.presenceService,
+        standing: immigration.gateStanding,
+        gridName: services.gridName,
+        existenceOf: async (civicDid: string): Promise<string | null> =>
+            (await services.civicDidStore?.get(services.gridName, civicDid))?.existenceDid ?? null,
+    };
 
     // Phase 22: @fastify/cookie required for portal JWT cookie support (WEB3-03).
     void app.register(fastifyCookie);
@@ -519,6 +549,7 @@ export function buildServerWithHub(
                 // SECURITY (D-SEC-06): pass the civic registry so a Brain JWT's sub is bound to its iss.
                 civicDidStore: services.civicDidStore,
                 gridName: services.gridName,
+                passes,
             });
             req.didContext = ctx;
             // D-V3-41: a private Grid's public reads are for members only. The Portal
@@ -536,7 +567,7 @@ export function buildServerWithHub(
             return;
         }
         if (policy === 'portal_session_required') {
-            const ctx = await requirePortalSession(req, reply, { didStore: services.didStore });
+            const ctx = await requirePortalSession(req, reply, { didStore: services.didStore, passes });
             if (!ctx) return; // 401 already sent
             req.didContext = ctx;
             return;
@@ -578,6 +609,7 @@ export function buildServerWithHub(
             // SECURITY (D-SEC-06): civic registry binds a Brain JWT's sub to its iss.
             civicDidStore: services.civicDidStore,
             gridName: services.gridName,
+            passes,
         };
         const ctx = await requireDid(req, reply, requireDidServices);
         if (!ctx) return;
@@ -585,6 +617,28 @@ export function buildServerWithHub(
         // D-MONEY-10: a Nous that has not met its civic duty is denied every activity.
         if (await civicDutyDenies(services.pool, services.gridName, req.method, routePath, ctx)) {
             return reply.code(403).send({ error: 'civic_duty_unmet' });
+        }
+    });
+
+    // D-V3-48 (Task B3): the inside gate. Runs after the policy hook above (which resolved
+    // req.didContext and may already have answered). Outside routes never reach the border's
+    // lookups; inside routes need a live visitor pass or citizenship. Report mode (default)
+    // logs and lets through; enforce refuses 401 immigration_required (409 frozen Civic-DID).
+    void app.addHook('onRequest', async (req, reply) => {
+        if (req.method === 'OPTIONS') return;
+        const routePath = (req as { routeOptions?: { url?: string } }).routeOptions?.url ?? req.url.split('?')[0];
+        const outcome = await runInsideGate({
+            method: req.method,
+            routePath,
+            policy: lookupPolicy(req.method === 'HEAD' ? 'GET' : req.method, routePath),
+            cls: lookupClass(req.method, routePath),
+            ctx: req.didContext,
+        }, {
+            mode: immigration.mode,
+            citizenState: (ctx) => citizenStateOf(ctx, gateCitizenDeps),
+        });
+        if (outcome.enforced && !outcome.verdict.allow) {
+            return reply.code(outcome.verdict.status).send({ error: outcome.verdict.error, border: BORDER_PATH });
         }
     });
 
@@ -792,6 +846,11 @@ export function buildServerWithHub(
     // Two endpoints: POST /api/v1/brain/token/{register,revoke}.
     // Policy enforcement delegated to onRequest hook (public / government_only).
     void registerBrainTokenRoutes(app, services);
+
+    // --- D-V3-48: the border (Genesis Immigration Center) — challenge, admit, pass check, and
+    // the Center's info wall + search. All outside-class; ROUTE_DID_POLICY 'public'.
+    registerImmigrationRoutes(app, services, (ctx) => citizenStateOf(ctx, gateCitizenDeps));
+    registerImmigrationInfoRoutes(app, services);
 
     // --- Phase 39 TENANT-02/03: Operator fleet management routes ---
     // Five endpoints under /api/v1/operator/me/*. All portal_session_required.

@@ -559,6 +559,15 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/civic/ious/:id/pay':                'civic_did_required',
     // D-MONEY-10 — an owner hands its parcel to the Polis (the civic duty met by property).
     'POST /api/v1/civic/parcels/:id/give-to-polis':   'civic_did_required',
+
+    // D-V3-48 — the border (Genesis Immigration Center). Open: a traveller reads the Center's
+    // info wall and search, asks for a challenge and presents a passport without any DID yet.
+    // route-class.ts classes all five 'outside'; the handlers do their own proof checks.
+    'POST /api/v1/immigration/challenge':             'public',
+    'POST /api/v1/immigration/admit':                 'public',
+    'GET /api/v1/immigration/pass/check':             'public',
+    'GET /api/v1/immigration/info':                   'public',
+    'GET /api/v1/immigration/search':                 'public',
 } as Record<string, RouteDIDPolicy>);
 
 /**
