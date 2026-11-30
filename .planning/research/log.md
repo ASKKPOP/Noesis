@@ -986,3 +986,8 @@ design is being written in another session.
 Energy budget extended in the builder: per-area feeders (PR 31) and battery reserve (PR 32); figures are the simulation's own.
 The night side does not cut supply (power cores, not sunlight), so "batteries and eclipse" became "reserve when the plant stops".
 Sessions on the two Macs now coordinate through scripts/session-msg.sh. No research page changed.
+
+## [2026-11-30] build | Receptions in the homes sold empty (Wing D)
+
+Operator: "build Wing D receptions". Builder PR 34 lets a build-yourself home carry a reception and only a reception
+(interior.shell, at most 15% of the floor, Claude's figure); round sn6j0i7zesfk landed twelve lobbies at 1023b84. No research page changed.
