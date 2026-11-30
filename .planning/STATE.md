@@ -400,7 +400,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   Genesis build; guide `.planning/implementation/session-messages.md`). Publish-order rule (builder PR 30): no change to the published file
   set or shape until the lead says the reading side is live. Crew: Immigration Center directory (`abee753`), power feeders
   (`energy.feeders`, item field `feeds`, `a5d7046`), reserve power (`energy.reserve`, `d4aaff8`), public text on the information walls (`28db407`, 920 checks, 0 failed). The first Mac owns
-  `grid` deploys until the border is enforced. Parked for the operator: the two retired test Grid files.
+  `grid` deploys until the border is enforced. Decided by the operator 2026-11-30: the two retired test Grid files were deleted from the host; the Session Messages section in `CLAUDE.md` stays.
 - **Wing D receptions 2026-11-30 (operator: "build Wing D receptions"; builder PR 34 `4bfe2a9`, round `sn6j0i7zesfk`, Genesis `1023b84`):** a
   build-yourself home may carry a reception and only a reception (rule `interior.shell`, at most 15% of the floor); all 12 Wing D homes have one.
   1,076 checks, 0 failed. The first Mac enforced the border the same morning (its PR 129). Open, first Mac's: the station table counts those homes as built.
