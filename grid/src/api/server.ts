@@ -352,6 +352,9 @@ export interface GridServices {
      * Production wiring passes new CivicDidStore(pool) from genesis/launcher.
      */
     civicDidStore?: import('../civic-registry/civic-did-store.js').CivicDidStore;
+    /** D-V3-48 — confirms a foreign passport with the Grid holding its citizenship, through the
+     *  Portal. Unset = no other Grid reachable: every confirmation is issuer_unreachable. */
+    foreignConfirmer?: import('../immigration/foreign.js').ForeignConfirmer;
     /**
      * Phase 58 HOUSE-1 (R-58-05 / D-58-07): civic-land registry + write-through store.
      * When present, civic-parcels routes read services.parcels.registry (read cache)
@@ -480,6 +483,8 @@ export function buildServerWithHub(
         tick: () => services.currentTick?.() ?? services.clock.state.tick,
         ...(services.pool ? { pool: services.pool } : {}),
         ...(services.brainTokenStore ? { brainTokenStore: services.brainTokenStore } : {}),
+        // The same confirmer the Portal relay uses (portal-cross-grid.ts).
+        ...(services.foreignConfirmer ? { foreign: services.foreignConfirmer } : {}),
     });
     services.immigration = immigration;
     const passes = immigration.verifier;

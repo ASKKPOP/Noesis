@@ -13,7 +13,7 @@ import { appendImmigrationForeignRefused } from '../../src/audit/append-immigrat
 const H = 'a'.repeat(64);
 const PID = '00000000-0000-4000-8000-000000000001';
 const cases = [
-    ['immigration.pass_issued', appendImmigrationPassIssued, { did_hash: H, expires_at: 1, foreign_exile_grid: 'testgrid', grid: 'genesis', kind: 'human', pass_id: PID, tick: 0 }],
+    ['immigration.pass_issued', appendImmigrationPassIssued, { did_hash: H, expires_at: 1, foreign_exile_grid: 'testgrid', grid: 'genesis', home_citizenship_not_in_force: 'commerce', kind: 'human', pass_id: PID, tick: 0 }],
     ['immigration.pass_refused', appendImmigrationPassRefused, { did_hash: H, grid: 'genesis', reason: 'sanctioned', tick: 0 }],
     ['immigration.pass_revoked', appendImmigrationPassRevoked, { did_hash: H, grid: 'genesis', pass_id: PID, tick: 0 }],
     ['immigration.foreign_confirmed', appendImmigrationForeignConfirmed, { did_hash: H, grid: 'genesis', issuer_grid: 'testgrid', kind: 'nous', tick: 0 }],

@@ -6,8 +6,8 @@
  * GRID_IMMIGRATION_KEY_PATH (generated on first boot); without one (tests, a bare dev Grid) the
  * passes are in memory and the key is made fresh at boot.
  *
- * Until Area C merges, the foreign confirmer is `unreachableForeign`: every foreign citizenship is
- * refused `issuer_unreachable` — exactly what the design says prod does while no second Grid runs.
+ * The foreign confirmer is Area C's: `services.foreignConfirmer` when wired, else
+ * NO_OTHER_GRID_CONFIRMER (prod today: every foreign citizenship refused `issuer_unreachable`).
  */
 import { createHash } from 'node:crypto';
 import type { Pool } from 'mysql2/promise';
@@ -16,7 +16,8 @@ import type { AuditChain } from '../audit/chain.js';
 import type { BrainTokenStore } from '../db/stores/brain-token-store.js';
 import type { PortalIdentityService } from '../portal-identity/types.js';
 import { createPortalIdentityService } from '../portal-identity/standing.js';
-import type { BorderDeps, ForeignConfirmer } from './border-deps.js';
+import type { BorderDeps } from './border-deps.js';
+import { NO_OTHER_GRID_CONFIRMER, type ForeignConfirmer } from './foreign.js';
 import { ChallengeStore, ReplayGuard, challengeMessage, verifyEd25519 } from './challenge.js';
 import { InMemoryPassStore, MySqlPassStore, type PassStore } from './pass-store.js';
 import { createPassService, generateImmigrationKey, loadOrCreateImmigrationKey, ImmigrationKeyError, type ImmigrationKey, type PassService } from './pass.js';
@@ -27,10 +28,6 @@ export type ImmigrationMode = 'report' | 'enforce';
 export function immigrationModeFrom(value: string | undefined): ImmigrationMode {
     return value === 'enforce' ? 'enforce' : 'report';
 }
-
-export const unreachableForeign: ForeignConfirmer = {
-    async confirm() { return { ok: false, reason: 'issuer_unreachable' }; },
-};
 
 /** What tryDid and the inside gate need to recognise a visitor. */
 export interface PassVerifier {
@@ -155,7 +152,9 @@ export function createImmigration(o: ImmigrationOptions): Immigration {
     const standing = timedStanding(o.standing ?? (o.pool ? createPortalIdentityService({ db: o.pool, gridName: o.gridName }) : {
         async standing(): Promise<never> { throw new Error('portal_identity_unavailable'); },
     }), o.lookupTimeoutMs ?? LOOKUP_TIMEOUT_MS);
-    const foreign = o.foreign ?? unreachableForeign;
+    // Area C's confirmer; on a single real Grid no other Grid is listed: every foreign citizenship
+    // is issuer_unreachable, so the border answers foreign_unconfirmed.
+    const foreign = o.foreign ?? NO_OTHER_GRID_CONFIRMER;
     const mode = o.mode ?? immigrationModeFrom(process.env.GRID_IMMIGRATION_MODE);
 
     const gateStanding = cachedStanding(standing, now);

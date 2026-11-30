@@ -755,7 +755,7 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     // key, balance or token in any payload (a Genesis freeze or exile is told only as 'sanctioned').
     // Sole producers grid/src/audit/append-immigration-{pass-issued,pass-refused,pass-revoked,
     // foreign-confirmed,foreign-refused}.ts; closed tuples:
-    //   pass_issued       {did_hash, expires_at, foreign_exile_grid, grid, kind, pass_id, tick}
+    //   pass_issued       {did_hash, expires_at, foreign_exile_grid, grid, home_citizenship_not_in_force, kind, pass_id, tick}
     //   pass_refused      {did_hash, grid, reason, tick}
     //   pass_revoked      {did_hash, grid, pass_id, tick}
     //   foreign_confirmed {did_hash, grid, issuer_grid, kind, tick}

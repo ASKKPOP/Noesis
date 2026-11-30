@@ -77,7 +77,7 @@ describe('admit — decision order (unit)', () => {
         expect(await admit(session, deps({ isPrivate: () => true, st: { citizenOf: ['genesis'] } }))).toEqual({ status: 'citizen' });
     });
 
-    it('a foreign citizen needs every foreign citizenship confirmed (C1), with the same Grid and kind', async () => {
+    it('a foreign citizen: each citizenship confirmed (same Grid and kind) or not in force at home; unreachable / mismatch refuse', async () => {
         const asked: string[] = [];
         const ok: ForeignConfirmer = { async confirm(_d, g, k) { asked.push(g); return { ok: true, grid: g, kind: k }; } };
         const d = deps({ st: { citizenOf: ['testgrid', 'commerce'] }, foreign: ok });
@@ -85,9 +85,13 @@ describe('admit — decision order (unit)', () => {
         expect(asked).toEqual(['commerce', 'testgrid']);
         expect(types(d.audit)).toEqual(['immigration.foreign_confirmed', 'immigration.foreign_confirmed', 'immigration.pass_issued']);
 
+        // Lead ruling: a citizenship not in force at its home Grid is ignored, and recorded.
+        const nic = deps({ st: { citizenOf: ['testgrid'] }, foreign: { confirm: async () => ({ ok: false, reason: 'not_citizen' }) } });
+        expect((await admit(session, nic)).status).toBe('visitor');
+        expect(types(nic.audit)).toEqual(['immigration.pass_issued']);
+        expect(nic.audit.all()[0].payload).toMatchObject({ home_citizenship_not_in_force: 'testgrid' });
         for (const r of [
             { ok: false as const, reason: 'issuer_unreachable' as const },
-            { ok: false as const, reason: 'not_citizen' as const },
             { ok: false as const, reason: 'mismatch' as const },
             { ok: true as const, grid: 'other', kind: 'human' as const },
             { ok: true as const, grid: 'testgrid', kind: 'nous' as const },
