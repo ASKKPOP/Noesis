@@ -89,6 +89,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-IMM-07 | In enforce mode an inside route answers only a visitor-pass holder, a Government session, a caller whose citizenship here is in force (not frozen, not exiled), or the exempt (operator-scoped routes, the Grid's system agents); every outside route answers every caller and never consults the border. | verification/tla/Immigration.tla | verification/lean/Verification/Immigration.lean | grid/test/immigration/border.property.test.ts |
 | P-IMM-08 | Over any sequence of arrivals, admissions, expiries, revocations, Joins, sanctions, restarts and mode switches, no one is served an inside route in enforce mode without a live, unrevoked pass of this Grid that it was not frozen or exiled since, or an in-force citizenship here it was not exiled from. | verification/tla/Immigration.tla | verification/lean/Verification/Immigration.lean | grid/test/immigration/border.stateful.test.ts |
 | P-IMM-09 | One passport, one answer: a citizenship that is not in force at its home Grid (frozen, revoked) never changes the border's answer — whenever the issuing Grid answers, the decision is the one it would make with that citizenship gone from the Portal's record; only this Grid's own freeze or exile refuses. | verification/tla/Immigration.tla | verification/lean/Verification/Immigration.lean | grid/test/immigration/border.property.test.ts |
+| P-IMMMAP-01 | On the map a Grid's inside opens only on the Grid's own word — an admit answered `citizen`, or `visitor` with a pass not already over, while the person is being checked; or pass/check answering 204 at the Center — and any "no" while inside (the pass's time is up, pass/check refused or could not be asked, the inside file or an inside route refused) returns the person to the Center panel. Until then the map offers only the open rooms (the Immigration Center), asks for no inside file, counts no inside room, and sends the viewer no other room to open; every opening and closing reloads the crew viewer. | N/A (V-9.2) the reducer is a pure function; its caller's state over time is the stateful property test | verification/lean/Verification/ImmigrationMap.lean | dashboard/test/border-state.property.test.ts |
 
 ## Stated limits
 
@@ -316,3 +317,11 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   treats a pass as live or not (expiry and revocation are the same step) and takes the proof as shown (a bad proof
   is a refusal that changes nothing, tested in the property tests). Market buy/sell for a visitor is **not** built:
   the market routes stay civic-only (see the PR).
+- **P-IMMMAP-01** (the map's border panel, D-V3-48 E2, `dashboard/src/components/worldmap/border-state.ts`,
+  `lib/stores/border-store.ts`, `lib/stores/grid-station-store.ts`):
+  - Lean models `borderStep` after the answer is read; reading an HTTP status and body (`admitState`, any body,
+    hostile ones included) is checked by the property tests only.
+  - It is the map's promise, not the border's: the inside file is gated by nginx (E1, `auth_request` →
+    pass/check, P-IMM-07/08 on the Grid). A person who edits the page can still ask for the file; nginx refuses.
+  - A pass revoked or frozen since is noticed at the next pass/check (every 60 s while inside) or at the next
+    refused inside read, not at once.

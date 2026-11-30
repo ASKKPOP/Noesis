@@ -11,6 +11,7 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
 import { GridStationStore, type MountCrew } from '@/lib/stores/grid-station-store';
+import type { BorderSource } from '@/lib/stores/border-store';
 import type { CrewHandle } from '@/components/worldmap/orbital-bevy';
 import { CREW_GRIDS, type CrewGrid } from '@/components/worldmap/crew-grids';
 
@@ -102,6 +103,12 @@ type FakeHandle = CrewHandle & { disposed: boolean; dead: boolean; shows: boolea
 
 afterEach(() => { document.body.innerHTML = ''; });
 
+const PASSED: BorderSource = {
+    subscribe: () => () => {},
+    getSnapshot: () => ({ state: { at: 'citizen' }, info: { kind: 'idle' }, search: { kind: 'idle' } }),
+    insideRefused: () => {},
+};
+
 describe('grid station store (stateful)', () => {
     it('P-CREWVIEW-01/02: any sequence of mounts, failures, viewer messages and picks keeps the view rules', async () => {
         await fc.assert(
@@ -135,7 +142,8 @@ describe('grid station store (stateful)', () => {
                 };
                 const fetchFn = (async () => ({ ok: true, status: 200, json: async () => GENESIS })) as unknown as typeof fetch;
                 const info = vi.spyOn(console, 'info').mockImplementation(() => {});
-                const store = new GridStationStore('genesis', '/grids', '', fetchFn, mount);
+                // past the border (D-V3-48): this test is about the renderers; the border is border-state.property.test.ts
+                const store = new GridStationStore('genesis', '/grids', '', fetchFn, mount, PASSED);
                 const unsub = store.subscribe(() => {});
                 store.setFrame(win);
                 await flush();

@@ -21,8 +21,21 @@ const data = {
     checker: { total: 779, failed: 0 },
 };
 
+/**
+ * The border (D-V3-48) answers as for a person who already holds a pass (pass/check 204), and the crew
+ * published one file (no inside file: 404), so these tests see the map as before the split, past the border.
+ * The border itself is border.test.tsx.
+ */
+function route(u: string, body: unknown, ok = true, other?: (u: string) => unknown) {
+    if (u.includes('/api/v1/immigration/pass/check')) return { ok: true, status: 204, json: async () => null };
+    if (u.includes('.inside.json')) return { ok: false, status: 404, json: async () => ({}) };
+    if (u.includes('/api/v1/immigration/')) return { ok: false, status: 503, json: async () => ({}) };
+    const o = other?.(u);
+    if (o !== undefined) return { ok: true, status: 200, json: async () => o };
+    return { ok, status: ok ? 200 : 404, json: async () => body };
+}
 function mockFetch(body: unknown, ok = true) {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok, status: ok ? 200 : 404, json: async () => body })));
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => route(u, body, ok)));
 }
 const frame = () => screen.getByTestId('grid-frame') as HTMLIFrameElement;
 function fromViewer(msg: unknown, origin = window.location.origin, source: MessageEventSource | null = frame().contentWindow) {
@@ -44,7 +57,7 @@ describe('GridStationModel', () => {
         expect(frame().getAttribute('src')).toBe('/grids/?grid=genesis&embed=1');
         await screen.findByText(/779 checks, 0 failed/);
         expect(screen.getByText('business')).toBeTruthy();
-        expect(screen.getByText('0 · 1 sold empty')).toBeTruthy(); // wing D: nothing built, one parcel sold empty
+        expect(await screen.findByText('0 · 1 sold empty')).toBeTruthy(); // wing D: nothing built, one parcel sold empty
         expect(fetch).toHaveBeenCalledWith('/grids/data/genesis.json', { cache: 'no-store' });
     });
 
@@ -71,14 +84,14 @@ describe('GridStationModel', () => {
             { id: 'genesis:residential:0001', crew_parcel: 'A-01-d1', status: 'available', price_wei: 400, zone_kind: 'home', occupant_count: 0 },
             { id: 'genesis:business:0001', crew_parcel: 'B-01-d1', status: 'owned', price_wei: 900, zone_kind: 'business', occupant_count: 3 },
         ] };
-        vi.stubGlobal('fetch', vi.fn(async (u: string) => ({ ok: true, status: 200, json: async () => (u.includes('/api/v1/civic/parcels') ? feed : data) })));
+        vi.stubGlobal('fetch', vi.fn(async (u: string) => route(u, data, true, (x) => (x.includes('/api/v1/civic/parcels') ? feed : undefined))));
         render(<Model />);
         await screen.findByText(/779 checks/);
         fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: COMMIT, parcels: ['A-01-d1', 'B-01-d1'] });
         expect(await screen.findByRole('button', { name: /A-01-d1 · ready-built · for sale · 400/ })).toBeTruthy();
         expect(screen.getByRole('button', { name: /B-01-d1 · business · owned · 3 inside/ })).toBeTruthy();
         expect(screen.getByRole('button', { name: /A-01-d1 · ready-built · for sale · 400$/ })).toBeTruthy(); // nobody inside: no count
-        expect(fetch).toHaveBeenCalledWith('https://api.example/api/v1/civic/parcels', { cache: 'no-store' });
+        expect(fetch).toHaveBeenCalledWith('https://api.example/api/v1/civic/parcels', { cache: 'no-store', credentials: 'include' }); // an inside route: with the pass
         vi.unstubAllEnvs();
     });
 
@@ -151,6 +164,9 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         expect(post).toHaveBeenLastCalledWith({ source: 'noesis-grid-map', type: 'pause', paused: true }, window.location.origin);
         post.mockClear();
         expect(screen.getByTestId('grid-renderer').textContent).toMatch(/by Bevy/);
+        // D-V3-48: the first stop is the arrival dock (the Immigration Center)
+        expect(calls).toContain('camera:dock');
+        expect(screen.getByRole('button', { name: 'Arrival dock' }).getAttribute('aria-pressed')).toBe('true');
         // the viewer's camera presets, driving Bevy
         fireEvent.click(screen.getByRole('button', { name: 'With Earth' }));
         expect(calls.at(-1)).toBe('camera:earth');

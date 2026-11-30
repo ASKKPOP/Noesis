@@ -72,17 +72,30 @@ server {
     # Live Grid view (viewer page + data pushed by the builder) — served by the guide container.
     location /grids/  { proxy_pass http://noesis_guide; }
     location = /grids { return 302 /grids/; }
-    # D-V3-48: a Grid's inside model (its rooms) only past the border — a live visitor pass (the
-    # httpOnly cookie noesis_pass, set by api.${DOMAIN} for ${DOMAIN} via GRID_PASS_COOKIE_DOMAIN) or
-    # a citizen. 401 otherwise; the check failing or the Grid down is 500 (fail-closed). A regex
-    # location, so it wins over the /grids/ prefix above; the rest of /grids/ stays open.
-    location ~ ^/grids/data/[^/]+\.inside\.json$ {
-        auth_request /_immigration/pass-check;
-        proxy_pass http://noesis_guide;
+    # D-V3-48: the crew's published Grid files, as an allowlist (nothing else under /grids/data/ is served):
+    #   <grid>.json          open (the outside and the Immigration Center), as is grids.json
+    #   <grid>.inside.json   the inside (rooms): only past the border — a live visitor pass of THAT Grid (the
+    #                        httpOnly cookie noesis_pass, set by api.${DOMAIN} for ${DOMAIN} via
+    #                        GRID_PASS_COOKIE_DOMAIN) or a citizen of it. 401 otherwise; 500 when the check
+    #                        cannot be made (fail-closed).
+    #   anything else        404 (temp files, backups, compressed copies, subdirectories).
+    # `^~` keeps every other regex location out of /grids/data/.
+    location ^~ /grids/data/ {
+        location ~ ^/grids/data/([a-z0-9-]+)\.inside\.json$ {
+            set $inside_grid $1;
+            auth_request /_immigration/pass-check;
+            proxy_pass http://noesis_guide;
+        }
+        location ~ ^/grids/data/[a-z0-9-]+\.json$ {
+            proxy_pass http://noesis_guide;
+        }
+        return 404;
     }
     location = /_immigration/pass-check {
         internal;
-        proxy_pass http://noesis_grid/api/v1/immigration/pass/check;
+        # the Grid asked for (set from the location above; subrequests share the request's variables):
+        # pass/check refuses a pass of another Grid, and an empty name
+        proxy_pass http://noesis_grid/api/v1/immigration/pass/check?grid=$inside_grid;
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
         proxy_set_header Host              api.${DOMAIN};
