@@ -379,6 +379,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   `547641e`, 894 checks, 0 failed. Bevy ring literal in `viz-rs/src/crew.rs` + `crew_layout.rs` must match the builder's
   `OPS_RING_RADIUS` / `OPS_RING_TUBE` (pinned by a test in `viz-rs/tests/scene_smoke.rs`). Open: `/map` list lacks the two halls;
   builder test flake `host-crew … meta_search` (search not limited to its own Grid).
+- **Genesis Immigration border BUILT + deployed 2026-11-29 (D-V3-48; PRs 114 design/plan, 115 A Portal standing + exile register, 116 C foreign confirmation, 118 B border/pass/admit/route classes, 119 E map + nginx gate; prod `fb878f7`):** API gate in REPORT mode; inside file gated; next: visitor rights (shops, public homes), then enforce. Coordinate every crew-touching step with the Mac Studio session via `scripts/session-msg.sh`.
 - **Immigration Center + entry by verified DID 2026-11-29 (D-V3-48; builder PR 26 `c741e5f`, PR 28 `72e46b0`):** a Grid is like a US State
   (Portal = the union). Outside open with no DID; inside needs a visitor pass given at the border after the Portal check (other-Grid DID =
   passport, issuing Grid asked); Visit → Join. Hall `immigration`, zone `immigration`, government core sphere, 26 × 14 × 4.5 m at x 530;
