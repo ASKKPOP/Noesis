@@ -8,6 +8,8 @@ export const NOESIS_DID_CASE_SENSITIVE_PREFIX_RE = /^did:noesis:[a-zA-Z0-9_\-]+$
 export const NOUS_OR_SYSTEM_DID_RE = /^did:noesis:(nous:[a-z0-9_\-]+|sophia|hermes|themis)$/i;
 export const NOUS_OR_SYSTEM_DID_WITH_COLONS_RE = /^did:noesis:(nous:[a-z0-9_:\-]+|sophia|hermes|themis)$/i;
 export const HUMAN_DID_RE = /^did:noesis:human:[a-z0-9_:\-]+$/i;
+/** D-V3-48: a passport — a Portal existence-DID of a Nous or a person; group 1 is the kind. */
+export const PASSPORT_DID_RE = /^did:noesis:(nous|human):[a-z0-9_:\-]+$/i;
 
 export const CIVIC_DID_RE = /^did:civic:noesis:[a-z0-9_:\-]+$/i;
 export const CIVIC_HUMAN_DID_PREFIX_RE = /^did:civic:noesis:human:/i;
