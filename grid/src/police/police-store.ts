@@ -15,6 +15,7 @@ import { appendPoliceInvestigationOpened } from '../audit/append-police-investig
 import { appendPoliceChargesFiled } from '../audit/append-police-charges-filed.js';
 import { appendPoliceSanctionExecuted } from '../audit/append-police-sanction-executed.js';
 import type { SanctionType } from './types.js';
+import { recordSanctionOnRegister } from '../portal-identity/register.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -149,8 +150,8 @@ export class PoliceStore {
 
     /** POL-04 — record an executed sanction (the material effect — freeze/fine — is applied
      *  by the route BEFORE this call). Inserts police_sanctions, marks the charge 'executed',
-     *  emits police.sanction_executed. Returns sanction_id. The caller MUST have verified the
-     *  charge is 'convicted'. */
+     *  emits police.sanction_executed, and puts an exile on the Portal sanction register
+     *  (D-V3-48). Returns sanction_id. The caller MUST have verified the charge is 'convicted'. */
     async recordSanction(p: {
         gridName: string; chargeId: string; accusedDid: string; sanctionType: SanctionType;
         durationTicks?: number | null; communityId?: string | null; amountWei?: bigint | null; tick: number;
@@ -173,6 +174,10 @@ export class PoliceStore {
             sanction_id: sanctionId,
             sanction_type: p.sanctionType,
             tick: p.tick,
+        });
+        // D-V3-48 A2: an exile is also put on the Portal sanction register (no new audit event).
+        await recordSanctionOnRegister(this.pool, {
+            gridName: p.gridName, accusedDid: p.accusedDid, sanctionType: p.sanctionType, tick: p.tick,
         });
         return sanctionId;
     }

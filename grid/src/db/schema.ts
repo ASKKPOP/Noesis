@@ -1935,4 +1935,22 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS works`,
     },
+    {
+        // D-V3-48 (Genesis Immigration Center, Area A): the Portal sanction register. One row per
+        // (existence-DID, Grid) that exiled it, written by the police exile path; the border reads
+        // it as {grid, kind} only — never the reason. Exile only: a fine, warning or freeze never
+        // writes here. recorded_at is the Grid tick the sanction was executed at.
+        version: 83,
+        name: 'create_portal_sanction_register',
+        up: `
+            CREATE TABLE IF NOT EXISTS portal_sanction_register (
+                existence_did VARCHAR(255)    NOT NULL,
+                grid_name     VARCHAR(63)     NOT NULL,
+                kind          ENUM('exile')   NOT NULL,
+                recorded_at   BIGINT          NOT NULL,
+                PRIMARY KEY (existence_did, grid_name)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS portal_sanction_register`,
+    },
 ];
