@@ -5,6 +5,7 @@ import { jwtVerify, decodeProtectedHeader, decodeJwt, importJWK } from 'jose';
 import { keyPairPromise, COOKIE_NAME } from '../portal/auth.js';
 import { DID_RE } from '../../audit/append-human-joined.js';
 import type { DIDContext } from './types.js';
+import { PASS_COOKIE } from '../../immigration/pass.js';
 import type { BrainTokenStore } from '../../db/stores/brain-token-store.js';
 import { ANY_KIND_NOESIS_DID_RE as ANY_DID_RE, NOUS_OR_SYSTEM_DID_RE as NOUS_DID_RE } from '../../util/id-patterns.js';
 
@@ -35,6 +36,32 @@ export interface TryDidServices {
     civicDidStore?: import('../../civic-registry/civic-did-store.js').CivicDidStore;
     /** Grid name for the grid-scoped civicDidStore lookup. */
     gridName?: string;
+    /**
+     * D-V3-48: the border's visitor passes. When present, a live pass of this Grid gives tier
+     * 'visitor' — from the `noesis_pass` cookie (a person), or found by DID for a Brain JWT whose
+     * Nous is not a citizen here (Ruling R-B1). A DID this Grid froze or exiled since is not a
+     * visitor. Any lookup error = no pass (fail-closed).
+     */
+    passes?: import('../../immigration/service.js').PassVerifier;
+}
+
+/** A live, still-admissible pass for `did`, or false. Never throws. */
+async function liveVisitor(passes: TryDidServices['passes'], did: string, viaToken?: string): Promise<boolean> {
+    if (!passes) return false;
+    try {
+        if (viaToken !== undefined) {
+            const v = await passes.verifyPass(viaToken);
+            if (!v || v.did !== did) return false;
+            // A citizen pass is good only while its holder is a citizen in force here (a frozen or
+            // revoked Civic-DID ends it within the gate's standing window).
+            if (v.basis === 'citizen' && !(await passes.isCitizen(did))) return false;
+        } else if (!(await passes.hasLivePass(did))) {
+            return false;
+        }
+        return !(await passes.isBarred(did));
+    } catch {
+        return false;
+    }
 }
 
 /**
@@ -45,8 +72,10 @@ export interface TryDidServices {
  *     → Brain-signed JWT — verify against brainTokenStore (Phase 38 WIRE-02)
  *  2. Authorization: Bearer <jwt> with alg=ES256
  *     → civic_member tier (Civic-DID bearer, existing path)
- *  3. Cookie noesis_portal_token   → human_visitor tier (Portal session)
- *  4. Neither                      → null (anonymous)
+ *  3. Cookie noesis_portal_token   → human_visitor tier (Portal session) — a pass riding
+ *     with it changes nothing here; the inside gate reads it (gateContext, D-V3-48)
+ *  4. Cookie noesis_pass alone     → 'visitor' tier, no operatorDid (D-V3-48 border pass)
+ *  5. Neither                      → null (anonymous)
  *
  * Invalid or expired tokens fall through (catch-and-continue), not throw.
  *
@@ -103,7 +132,16 @@ export async function tryDid(
                             const gridName = services?.gridName;
                             if (civicStore && gridName) {
                                 const civic = await civicStore.getByExistenceDid(gridName, iss);
-                                if (!civic || civic.status !== 'active' || civic.civicDid !== sub) {
+                                if (!civic || civic.status !== 'active') {
+                                    // D-V3-48 R-B1: not a citizen here — a visitor if the border
+                                    // gave this existence-DID a live pass (found by DID; the Brain
+                                    // carries none). Identity is `iss`, never the asserted `sub`.
+                                    if (await liveVisitor(services?.passes, iss)) {
+                                        return { did: iss, tier: 'visitor' };
+                                    }
+                                    return null;
+                                }
+                                if (civic.civicDid !== sub) {
                                     return null;
                                 }
                             }
@@ -155,18 +193,49 @@ export async function tryDid(
     // already imported for this exact purpose and never used.
     const cookies = req.cookies as Record<string, string | undefined> | undefined;
     const cookieToken = cookies?.[COOKIE_NAME];
+    const passToken = cookies?.[PASS_COOKIE];
     if (cookieToken) {
+        let sessionDid: string | null = null;
         try {
             const { payload } = await jwtVerify(cookieToken, publicKey);
             const did = payload['did'];
-            if (typeof did === 'string' && did.length > 0 && DID_RE.test(did)) {
-                return { did, tier: 'human_visitor', operatorDid: did };
+            if (typeof did === 'string' && did.length > 0 && DID_RE.test(did)) sessionDid = did;
+        } catch {
+            // Invalid cookie — fall through to the pass / anonymous
+        }
+        if (sessionDid) {
+            // A verified Portal session stays a Portal session whatever pass rides with it: the
+            // inside gate reads the pass separately (gateContext). A pass is never a session.
+            return { did: sessionDid, tier: 'human_visitor', operatorDid: sessionDid };
+        }
+    }
+
+    // Step 2b (D-V3-48): a border pass on its own — the bearer is the DID it was issued to.
+    if (passToken && services?.passes) {
+        try {
+            const v = await services.passes.verifyPass(passToken);
+            // No operatorDid: a pass is never a Portal session nor an operator identity (D-V3-36).
+            if (v && (await liveVisitor(services.passes, v.did, passToken))) {
+                return { did: v.did, tier: 'visitor' };
             }
         } catch {
-            // Invalid cookie — fall through to anonymous
+            // No pass — anonymous
         }
     }
 
     // Step 3: Anonymous
     return null;
+}
+
+/**
+ * D-V3-48: the context the inside gate judges. A signed-in person who also carries a live pass
+ * of this Grid for the SAME DID is a visitor at the gate; every other context is unchanged. This
+ * never reaches a handler: req.didContext keeps the session (a pass is never a session).
+ */
+export async function gateContext(req: FastifyRequest, ctx: DIDContext | null | undefined, passes: TryDidServices['passes']): Promise<DIDContext | null> {
+    if (!ctx) return null;
+    if (ctx.tier !== 'human_visitor') return ctx;
+    const token = (req.cookies as Record<string, string | undefined> | undefined)?.[PASS_COOKIE];
+    if (token && (await liveVisitor(passes, ctx.did, token))) return { did: ctx.did, tier: 'visitor' };
+    return ctx;
 }

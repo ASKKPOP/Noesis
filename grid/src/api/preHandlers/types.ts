@@ -10,6 +10,8 @@
  * - anonymous: no token, no cookie
  * - human_visitor: valid portal session cookie (Type B human logged in)
  * - civic_member: valid Civic-DID bearer JWT
+ * - visitor: D-V3-48 — a verified passport (Portal existence-DID) holding a live visitor pass for
+ *   this Grid, issued by its border (Genesis Immigration Center). May read the inside; not a citizen.
  * - government: verified government session (Phase 37 REG-04 / Pitfall 6)
  *   Distinct from 'civic_member' so downstream civic_did_required gates do not
  *   accidentally accept Government sessions. Phase 46 swaps in the real validator
@@ -18,6 +20,7 @@
 export type VisitorTier =
     | 'anonymous'
     | 'human_visitor'
+    | 'visitor'      // D-V3-48 — visitor pass holder (border-admitted, not a citizen)
     | 'civic_member'
     | 'government'; // Phase 37 (REG-04 / D-V3-18 / Pitfall 6) — Phase 46 swap point
 

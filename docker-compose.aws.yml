@@ -74,9 +74,17 @@ services:
   grid:
     environment:
       GRID_CORS_ORIGINS: "https://${DOMAIN:-localhost},https://portal.${DOMAIN:-localhost},https://system.${DOMAIN:-localhost}"
+      # D-V3-48: the border's pass cookie is set for the apex too, so nginx's gate on
+      # ${DOMAIN}/grids/data/<grid>.inside.json receives it (empty = host-only).
+      GRID_PASS_COOKIE_DOMAIN: ${DOMAIN:-}
       # Account notices by email (AWS SES). Empty = the Grid sends no email.
       ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
       ALERT_EMAIL_REGION: ${ALERT_EMAIL_REGION:-}
+      # D-V3-48: the border's pass-signing key (Ed25519 JWK, made 0600 on first boot, never logged).
+      # On its own volume so passes survive a redeploy; the Grid refuses to start without it.
+      GRID_IMMIGRATION_KEY_PATH: /var/lib/noesis-grid/immigration-key.json
+    volumes:
+      - grid_secrets:/var/lib/noesis-grid
 
   # ── Dashboard → ${DOMAIN}/ (apex — the landing page is the first page) ──────
   dashboard:
@@ -120,3 +128,8 @@ services:
       --denied-peer-ip=127.0.0.0-127.255.255.255
     ports:
       - "${TURN_RELAY_MIN:-49152}-${TURN_RELAY_MAX:-49195}:${TURN_RELAY_MIN:-49152}-${TURN_RELAY_MAX:-49195}/udp"
+
+volumes:
+  # D-V3-48: the Grid's own secrets (the border's pass-signing key). Not the shared `sockets`
+  # volume — the Brains mount that one.
+  grid_secrets:

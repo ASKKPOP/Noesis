@@ -174,3 +174,21 @@ jobs:
           ls -la viz-out
           test -s viz-out/noesis_viz.js
           test -s viz-out/noesis_viz_bg.wasm
+
+  nginx-config:
+    name: nginx config (nginx -t on the rendered templates)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # The image prod runs (docker-compose.aws.yml). The upstream host names are made to resolve,
+      # since nginx -t resolves every `server` in an upstream block. D-V3-48 E1: the inside-file gate.
+      - name: nginx -t (edge proxy + guide)
+        run: |
+          mkdir -p /tmp/ngx
+          DOMAIN=noesiis.com envsubst '${DOMAIN}' < docker/nginx.noesiis.conf.template > /tmp/ngx/default.conf
+          grep -q 'auth_request /_immigration/pass-check;' /tmp/ngx/default.conf
+          hosts="--add-host guide:127.0.0.1 --add-host wiki:127.0.0.1 --add-host dashboard:127.0.0.1 --add-host steward:127.0.0.1 --add-host grid:127.0.0.1"
+          docker run --rm $hosts -v /tmp/ngx/default.conf:/etc/nginx/conf.d/default.conf:ro nginx:1.27-alpine nginx -t
+          docker run --rm -v "$PWD/docker/nginx.guide.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.27-alpine nginx -t
