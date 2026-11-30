@@ -83,6 +83,9 @@ services:
       # D-V3-48: the border's pass-signing key (Ed25519 JWK, made 0600 on first boot, never logged).
       # On its own volume so passes survive a redeploy; the Grid refuses to start without it.
       GRID_IMMIGRATION_KEY_PATH: /var/lib/noesis-grid/immigration-key.json
+      # D-V3-48: the API gate refuses an inside request without a visitor pass or Civic-DID
+      # (operator, 2026-11-30). Unset or any other value = report mode (log only).
+      GRID_IMMIGRATION_MODE: enforce
     volumes:
       - grid_secrets:/var/lib/noesis-grid
 
