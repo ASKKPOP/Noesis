@@ -991,3 +991,9 @@ Sessions on the two Macs now coordinate through scripts/session-msg.sh. No resea
 
 Operator: "build Wing D receptions". Builder PR 34 lets a build-yourself home carry a reception and only a reception
 (interior.shell, at most 15% of the floor, Claude's figure); round sn6j0i7zesfk landed twelve lobbies at 1023b84. No research page changed.
+
+## [2026-11-30] build | Front desks, way-finding, visitor gallery
+
+Operator chose items 2, 3, 4, 6 of the build list. Builder PRs 35 (interior.frontdesk) and 36 (interior.gallery); rounds landed
+20 front desks (2175b94), way-finding sheets in the Immigration Center (3599dde), a gallery rail in the Polis chamber (33872ca).
+Item 6 (second deck) waits on the first Mac's answer about the parcel set. No research page changed.

@@ -403,7 +403,10 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   `grid` deploys until the border is enforced. Decided by the operator 2026-11-30: the two retired test Grid files were deleted from the host; the Session Messages section in `CLAUDE.md` stays.
 - **Wing D receptions 2026-11-30 (operator: "build Wing D receptions"; builder PR 34 `4bfe2a9`, round `sn6j0i7zesfk`, Genesis `1023b84`):** a
   build-yourself home may carry a reception and only a reception (rule `interior.shell`, at most 15% of the floor); all 12 Wing D homes have one.
-  1,076 checks, 0 failed. The first Mac enforced the border the same morning (its PR 129). Open, first Mac's: the station table counts those homes as built.
+  1,076 checks, 0 failed. The first Mac enforced the border the same morning (its PR 129). The station table's count was fixed by the first Mac (PR 131).
+- **Build list 2026-11-30 (operator: "2,3,4,6"):** front desks in offices, workshops and plant rooms (builder PR 35 `interior.frontdesk`, Genesis `2175b94`);
+  way-finding sheets in the Immigration Center (`3599dde`); visitor gallery rail in the Polis chamber (builder PR 36 `interior.gallery`, `33872ca`, 1,097 checks, 0 failed).
+  Open: item 6, a second deck (wings already carry `decks: 3, decksOpen: 1`); it changes the parcel set, so it waits for the first Mac's answer on the stack.
 - **Registry = crew rooms (operator 2026-11-29, D-V3-46) — BUILT on `feat/registry-crew-built` (PR open, not merged/deployed):** every crew-built Genesis parcel is built in the registry (A home private, B venue, C shop, E workshop, F + hub venue); only Wing D (residential 0013–0024) and Polis-opened land are build-yourself. Fresh seed via `crewBuilt` bands (residential split 12 + 12, ids unchanged); live Grid via a boot reconcile (`reconcileCrewBuilt`, unowned + unbuilt only, idempotent, no audit event; expect `[civic] crew-built rooms reconciled: 37 set` on the first prod boot, then 0); a reclaimed/given crew room returns built. P-CREWBUILT-01…04.
 
 ## Work Card — the nine-stage loop BUILT 2026-11-25 (D-WORK-01..10; not committed, not deployed)
