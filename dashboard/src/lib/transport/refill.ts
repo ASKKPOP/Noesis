@@ -89,7 +89,8 @@ async function runRefill(
 
         let response: Response;
         try {
-            response = await fetch(url, signal ? { signal } : {});
+            // D-V3-48: the audit trail is an inside route — the border's pass cookie must travel.
+            response = await fetch(url, signal ? { signal, credentials: 'include' } : { credentials: 'include' });
         } catch (err) {
             throw new RefillError(`Refill fetch failed at offset=${cursor}`, err);
         }

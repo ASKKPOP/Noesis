@@ -1,3 +1,5 @@
+import { responseIsRefusal } from './immigration-refusal';
+
 /**
  * safeGridFetch — never-throwing, 3s-timeout SSR fetch helper.
  *
@@ -41,4 +43,34 @@ export async function safeGridFetch<T>(
         // network / DNS / timeout (AbortError) / JSON parse → graceful null
         return null;
     }
+}
+
+/** What a server-side read of a Grid route came back as (D-V3-48). */
+export type GridRead<T> =
+    | { readonly state: 'ok'; readonly data: T }
+    | { readonly state: 'refused' } // the border's 401 immigration_required (P-IMMPAGES-01)
+    | { readonly state: 'failed' }; // anything else safeGridFetch would have turned into null
+
+/**
+ * safeGridFetch, but tells the border's refusal apart from every other failure, so a page can show the
+ * "Inside the Grid" notice instead of an empty state. Same guards: never throws, 3 s timeout.
+ */
+export async function safeGridRead<T>(url: string, init?: RequestInit): Promise<GridRead<T>> {
+    const timeout = AbortSignal.timeout(3000);
+    const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+    try {
+        const res = await fetch(url, { ...init, signal });
+        if (res.status === 401 && (await responseIsRefusal(res))) return { state: 'refused' };
+        if (!res.ok) return { state: 'failed' };
+        const ct = res.headers.get('content-type');
+        if (!ct || !ct.toLowerCase().includes('application/json')) return { state: 'failed' };
+        return { state: 'ok', data: (await res.json()) as T };
+    } catch {
+        return { state: 'failed' };
+    }
+}
+
+/** The data of a read, or null (the old safeGridFetch result) — for pages that keep their own empty state. */
+export function readData<T>(r: GridRead<T>): T | null {
+    return r.state === 'ok' ? r.data : null;
 }

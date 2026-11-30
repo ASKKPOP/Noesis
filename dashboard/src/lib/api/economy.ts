@@ -24,6 +24,8 @@
  * multiplication at the render boundary.
  */
 
+import { responseIsRefusal } from '@/lib/immigration-refusal';
+
 export type NousRosterEntry = {
     did: string;
     name: string;
@@ -49,7 +51,7 @@ export type ShopListing = { sku: string; label: string; priceOusia: number };
 export type Shop = { ownerDid: string; name: string; listings: ShopListing[] };
 export type ShopsResponse = { shops: Shop[] };
 
-export type EconomyError = { kind: 'network' };
+export type EconomyError = { kind: 'network' } | { kind: 'immigration_required' };
 export type EconomyResult<T> =
     | { ok: true; data: T }
     | { ok: false; error: EconomyError };
@@ -63,6 +65,7 @@ async function getJson<T>(
         resp = await fetch(url, {
             signal,
             headers: { accept: 'application/json' },
+            credentials: 'include', // D-V3-48: an inside route — the border's pass cookie must travel
         });
     } catch (err) {
         // Abort is a distinct signal — re-throw so the caller's useEffect can
@@ -70,6 +73,7 @@ async function getJson<T>(
         if ((err as { name?: string }).name === 'AbortError') throw err;
         return { ok: false, error: { kind: 'network' } };
     }
+    if (await responseIsRefusal(resp)) return { ok: false, error: { kind: 'immigration_required' } };
     if (!resp.ok) return { ok: false, error: { kind: 'network' } };
     return { ok: true, data: (await resp.json()) as T };
 }

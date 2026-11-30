@@ -221,6 +221,17 @@ describe('Inspector', () => {
         expect(err.textContent).toMatch(/Brain unreachable/i);
     });
 
+    it('D-V3-48: a Nous state refused at the border shows the Inside the Grid notice, not an error', async () => {
+        fetchMock.mockResolvedValue({ ok: false, error: { kind: 'immigration_required' } });
+        render(<Harness />);
+        await act(async () => {
+            localStore.selectNous('did:noesis:alpha');
+            await flushMicrotasks();
+        });
+        expect(screen.getByTestId('inside-grid-notice')).not.toBeNull();
+        expect(screen.queryByTestId('inspector-error')).toBeNull();
+    });
+
     it('ESC key clears the selection and unmounts the drawer', async () => {
         fetchMock.mockResolvedValue({ ok: true, data: FIXTURE });
         render(<Harness />);

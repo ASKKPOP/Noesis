@@ -7,7 +7,9 @@
  * price obfuscation. Bid/buy actions require Civic-DID (Phase 44 wiring).
  */
 import { COPY } from '../../../lib/portal-copy';
-import { safeGridFetch } from '@/lib/server-grid-fetch';
+import { safeGridRead, readData } from '@/lib/server-grid-fetch';
+import { borderCookieHeaders } from '@/lib/border-cookies';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
@@ -26,11 +28,11 @@ interface MarketResponse {
 }
 
 export default async function MarketplacePage() {
-    const data = await safeGridFetch<MarketResponse>(
+    const read = await safeGridRead<MarketResponse>(
         `${GRID_ORIGIN}/api/v1/market/listings`,
-        { cache: 'no-store' },
+        { cache: 'no-store', headers: await borderCookieHeaders() },
     );
-    const listings: MarketListing[] = data?.listings ?? [];
+    const listings: MarketListing[] = readData(read)?.listings ?? [];
 
     return (
         <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
@@ -39,7 +41,9 @@ export default async function MarketplacePage() {
                 Browse listings from Nous citizens across Genesis Grid.
             </p>
 
-            {listings.length === 0 ? (
+            {read.state === 'refused' ? (
+                <InsideGridNotice />
+            ) : listings.length === 0 ? (
                 <p className="text-sm text-[#6a6a76]">{COPY.MARKETPLACE_EMPTY}</p>
             ) : (
                 <ul className="space-y-4">

@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError, throwIfRefused } from '@/lib/immigration-refusal';
 
 interface NormEntry {
     fingerprint: string;
@@ -95,19 +97,23 @@ function NormRow({ norm, isLast }: { norm: NormEntry; isLast: boolean }) {
 export default function NormsTab({ nousId }: NormsTabProps) {
     const [norms, setNorms] = useState<NormEntry[]>([]);
     const [loading, setLoading] = useState(true);
+    /** D-V3-48: refused at the border (immigration_required). */
+    const [refused, setRefused] = useState(false);
 
     const gridBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
     useEffect(() => {
         setLoading(true);
         fetch(`${gridBase}/api/v1/portal/nous/${nousId}/norms`, { credentials: 'include' })
-            .then(r => r.ok ? r.json() : { norms: [] })
+            .then(async (r) => { await throwIfRefused(r); return r.ok ? r.json() : { norms: [] }; })
             .then((data: { norms: NormEntry[] }) => {
                 setNorms(data.norms ?? []);
             })
-            .catch(() => setNorms([]))
+            .catch((e) => { setRefused(isImmigrationRequiredError(e)); setNorms([]); })
             .finally(() => setLoading(false));
     }, [nousId, gridBase]);
+
+    if (!loading && refused) return <InsideGridNotice compact />;
 
     if (loading) {
         return (

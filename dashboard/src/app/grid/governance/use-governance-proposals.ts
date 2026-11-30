@@ -18,6 +18,7 @@
  * Phase 12 Wave 4 — VOTE-07 / D-12-09 / T-09-16 (SWR storm mitigation).
  */
 
+import { throwIfRefused } from '@/lib/immigration-refusal';
 import useSWR from 'swr';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -48,7 +49,8 @@ interface ProposalsResponse {
 
 async function fetchProposals(): Promise<ProposalSummary[]> {
     const gridBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
-    const resp = await fetch(`${gridBase}/api/v1/governance/proposals`);
+    // D-V3-48: an inside route — the border's pass cookie must travel, and its refusal is told apart.
+    const resp = await throwIfRefused(await fetch(`${gridBase}/api/v1/governance/proposals`, { credentials: 'include' }));
     if (!resp.ok) {
         throw new Error(`governance/proposals fetch failed: ${resp.status}`);
     }

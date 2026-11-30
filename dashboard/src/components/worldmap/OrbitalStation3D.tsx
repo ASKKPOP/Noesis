@@ -117,7 +117,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
     // Live parcels — the same source of truth the Nous act on. Seed = offline fallback.
     const loadParcels = useCallback(async (): Promise<void> => {
         try {
-            const res = await fetch(`${GRID_ORIGIN}/api/v1/civic/parcels`, { cache: 'no-store' });
+            const res = await fetch(`${GRID_ORIGIN}/api/v1/civic/parcels`, { cache: 'no-store', credentials: 'include' });
             if (!res.ok) throw new Error(`feed ${res.status}`);
             const payload = (await res.json()) as { parcels?: ParcelFeedEntry[] };
             if (Array.isArray(payload.parcels) && payload.parcels.length > 0) { setParcels(payload.parcels); setSource('live'); }
@@ -127,7 +127,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
     // The Grid's current zones — its Polis may have added, relabeled or removed some.
     const loadZones = useCallback(async (): Promise<void> => {
         try {
-            const res = await fetch(`${GRID_ORIGIN}/api/v1/zoning/zones`, { cache: 'no-store' });
+            const res = await fetch(`${GRID_ORIGIN}/api/v1/zoning/zones`, { cache: 'no-store', credentials: 'include' });
             if (!res.ok) return;
             const live = parseZones(await res.json());
             if (live) setZones(live);
@@ -137,7 +137,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
     // Built orbital objects — the economy-built world the Nous now perceives too.
     const loadObjects = useCallback(async (): Promise<void> => {
         try {
-            const res = await fetch(`${GRID_ORIGIN}/api/v1/orbital/objects`, { cache: 'no-store' });
+            const res = await fetch(`${GRID_ORIGIN}/api/v1/orbital/objects`, { cache: 'no-store', credentials: 'include' });
             if (!res.ok) return;
             const payload = (await res.json()) as { objects?: OrbitalObjectEntry[] };
             if (Array.isArray(payload.objects)) setObjects(payload.objects);
@@ -147,7 +147,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
     // The Grid's public list of Nous: names and where each one is.
     const loadNous = useCallback(async (): Promise<void> => {
         try {
-            const res = await fetch(`${GRID_ORIGIN}/api/v1/grid/nous`, { cache: 'no-store' });
+            const res = await fetch(`${GRID_ORIGIN}/api/v1/grid/nous`, { cache: 'no-store', credentials: 'include' });
             const list = res.ok ? parseRoster(await res.json()) : null;
             // Sleep is known only from events, so keep what has been seen for a Nous still listed.
             if (list) setNous((was) => list.map((n) => ({ ...n, asleep: was.find((w) => w.did === n.did)?.asleep ?? false })));

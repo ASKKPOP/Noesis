@@ -19,6 +19,8 @@
 import React from 'react';
 import { useSkillLineage } from '@/lib/hooks/use-culture';
 import { EmptyState } from '@/components/primitives/empty-state';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError } from '@/lib/immigration-refusal';
 
 // ---------------------------------------------------------------------------
 // SVG layout constants (D-9-08 — raw SVG units, NOT Tailwind spacing)
@@ -44,6 +46,8 @@ export function SkillLineageGraph(): React.ReactElement | null {
             </div>
         );
     }
+
+    if (isImmigrationRequiredError(error)) return <InsideGridNotice compact />;
 
     if (error) {
         return (

@@ -8,7 +8,9 @@
  *
  * Color: Type A (#7c9eff) or Type B (#c084fc) badge per UI-SPEC §Color.
  */
-import { safeGridFetch } from '@/lib/server-grid-fetch';
+import { safeGridRead, readData } from '@/lib/server-grid-fetch';
+import { borderCookieHeaders } from '@/lib/border-cookies';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
@@ -29,10 +31,19 @@ interface NousProfilePageProps {
 export default async function NousProfilePage({ params }: NousProfilePageProps) {
     const { civic_did_hash } = await params;
 
-    const profile = await safeGridFetch<NousPublicProfile>(
+    const read = await safeGridRead<NousPublicProfile>(
         `${GRID_ORIGIN}/api/v1/nous/${civic_did_hash}/public`,
-        { cache: 'no-store' },
+        { cache: 'no-store', headers: await borderCookieHeaders() },
     );
+    const profile = readData(read);
+
+    if (read.state === 'refused') {
+        return (
+            <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
+                <InsideGridNotice />
+            </main>
+        );
+    }
 
     if (!profile) {
         return (

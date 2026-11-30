@@ -11,8 +11,16 @@ import { LeaderboardRow } from '../../../components/portal/LeaderboardRow';
 import { PostCard } from '../../../components/portal/PostCard';
 import { PostComposer } from '../../../components/portal/PostComposer';
 import { FollowButton } from '../../../components/portal/FollowButton';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError, throwIfRefused } from '@/lib/immigration-refusal';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
+
+/** The body of a Grid answer; the border's refusal is thrown as ImmigrationRequiredError (D-V3-48). */
+async function readJson(r: Response) {
+    await throwIfRefused(r);
+    return r.json();
+}
 
 type Tab = 'board' | 'users' | 'leaderboard';
 
@@ -52,13 +60,20 @@ export default function CommunityPage() {
     const [error, setError] = useState<string | null>(null);
     const [followingSet, setFollowingSet] = useState<Set<string>>(new Set());
     const [myDid, setMyDid] = useState<string | null>(null);
+    /** D-V3-48: an inside read was refused at the border (immigration_required). */
+    const [refused, setRefused] = useState(false);
+    const noteRefusal = (e: unknown): boolean => {
+        if (!isImmigrationRequiredError(e)) return false;
+        setRefused(true);
+        return true;
+    };
 
     function loadPosts() {
         setPostsLoading(true);
         fetch(`${GRID_ORIGIN}/api/v1/portal/community/posts`, { credentials: 'include' })
-            .then(r => r.json())
+            .then(readJson)
             .then((d: { posts?: Post[] }) => { setPosts(d.posts ?? []); setPostsLoading(false); })
-            .catch(() => setPostsLoading(false));
+            .catch((e) => { noteRefusal(e); setPostsLoading(false); });
     }
 
     useEffect(() => {
@@ -68,19 +83,19 @@ export default function CommunityPage() {
         if (activeTab === 'users' && users.length === 0) {
             setLoading(true);
             fetch(`${GRID_ORIGIN}/api/v1/portal/community/users`, { credentials: 'include' })
-                .then(r => r.json())
+                .then(readJson)
                 .then(d => { setUsers(d.users ?? []); setLoading(false); })
-                .catch(() => { setError('Failed to load users'); setLoading(false); });
+                .catch((e) => { if (!noteRefusal(e)) setError('Failed to load users'); setLoading(false); });
         }
         if (activeTab === 'users' && !myDid) {
             fetch(`${GRID_ORIGIN}/api/v1/portal/auth/me`, { credentials: 'include' })
-                .then(r => r.json())
+                .then(readJson)
                 .then((d: { did?: string }) => { if (d.did) setMyDid(d.did); })
                 .catch(() => {});
         }
         if (activeTab === 'users' && followingSet.size === 0) {
             fetch(`${GRID_ORIGIN}/api/v1/portal/community/following`, { credentials: 'include' })
-                .then(r => r.json())
+                .then(readJson)
                 .then((d: { following?: string[] }) => {
                     setFollowingSet(new Set(d.following ?? []));
                 })
@@ -89,9 +104,9 @@ export default function CommunityPage() {
         if (activeTab === 'leaderboard' && leaderboard.length === 0) {
             setLoading(true);
             fetch(`${GRID_ORIGIN}/api/v1/portal/community/leaderboard`, { credentials: 'include' })
-                .then(r => r.json())
+                .then(readJson)
                 .then(d => { setLeaderboard(d.entries ?? []); setLoading(false); })
-                .catch(() => { setError('Failed to load leaderboard'); setLoading(false); });
+                .catch((e) => { if (!noteRefusal(e)) setError('Failed to load leaderboard'); setLoading(false); });
         }
     }, [activeTab]);
 
@@ -155,15 +170,17 @@ export default function CommunityPage() {
                 ))}
             </div>
 
+            {refused && <InsideGridNotice />}
+
             {/* Error state */}
-            {error && (
+            {!refused && error && (
                 <p style={{ fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)', textAlign: 'center', padding: 40 }}>
                     {error}
                 </p>
             )}
 
             {/* Board tab — PostComposer + PostCard list */}
-            {!error && activeTab === 'board' && (
+            {!error && !refused && activeTab === 'board' && (
                 <div>
                     <PostComposer onPosted={loadPosts} />
                     {postsLoading && (
@@ -181,7 +198,7 @@ export default function CommunityPage() {
             )}
 
             {/* Users tab */}
-            {!error && activeTab === 'users' && (
+            {!error && !refused && activeTab === 'users' && (
                 <div>
                     <div style={{ fontFamily: 'var(--sans-portal)', fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
                         {loading ? 'Loading…' : `${users.length} members`}
@@ -225,7 +242,7 @@ export default function CommunityPage() {
             )}
 
             {/* Leaderboard tab */}
-            {!error && activeTab === 'leaderboard' && (
+            {!error && !refused && activeTab === 'leaderboard' && (
                 <div>
                     <div style={{ fontFamily: 'var(--sans-portal)', fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
                         {loading ? 'Loading…' : 'Ranked by Cyber Coin (ousia)'}

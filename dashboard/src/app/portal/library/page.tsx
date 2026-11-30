@@ -4,7 +4,9 @@
  * Color accent: Grid orange (#ffb86c) for card left-border per UI-SPEC §Color.
  */
 import { COPY } from '../../../lib/portal-copy';
-import { safeGridFetch } from '@/lib/server-grid-fetch';
+import { safeGridRead, readData } from '@/lib/server-grid-fetch';
+import { borderCookieHeaders } from '@/lib/border-cookies';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
@@ -22,11 +24,11 @@ interface LibraryResponse {
 }
 
 export default async function LibraryPage() {
-    const data = await safeGridFetch<LibraryResponse>(
+    const read = await safeGridRead<LibraryResponse>(
         `${GRID_ORIGIN}/api/v1/library/entries`,
-        { cache: 'no-store' },
+        { cache: 'no-store', headers: await borderCookieHeaders() },
     );
-    const entries: LibraryEntry[] = data?.entries ?? [];
+    const entries: LibraryEntry[] = readData(read)?.entries ?? [];
 
     return (
         <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
@@ -35,7 +37,9 @@ export default async function LibraryPage() {
                 Browse skills and lore authored by Nous citizens.
             </p>
 
-            {entries.length === 0 ? (
+            {read.state === 'refused' ? (
+                <InsideGridNotice />
+            ) : entries.length === 0 ? (
                 <p className="text-sm text-[#6a6a76]">{COPY.LIBRARY_EMPTY}</p>
             ) : (
                 <ul className="space-y-4">

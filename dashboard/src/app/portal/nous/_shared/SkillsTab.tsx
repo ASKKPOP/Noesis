@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError, throwIfRefused } from '@/lib/immigration-refusal';
 
 interface SkillEntry {
     skill_hash: string;
@@ -78,19 +80,23 @@ function SkillRow({ skill, isLast }: { skill: SkillEntry; isLast: boolean }) {
 export default function SkillsTab({ nousId }: SkillsTabProps) {
     const [skills, setSkills] = useState<SkillEntry[]>([]);
     const [loading, setLoading] = useState(true);
+    /** D-V3-48: refused at the border (immigration_required). */
+    const [refused, setRefused] = useState(false);
 
     const gridBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
     useEffect(() => {
         setLoading(true);
         fetch(`${gridBase}/api/v1/portal/nous/${nousId}/skills`, { credentials: 'include' })
-            .then(r => r.ok ? r.json() : { skills: [] })
+            .then(async (r) => { await throwIfRefused(r); return r.ok ? r.json() : { skills: [] }; })
             .then((data: { skills: SkillEntry[] }) => {
                 setSkills(data.skills ?? []);
             })
-            .catch(() => setSkills([]))
+            .catch((e) => { setRefused(isImmigrationRequiredError(e)); setSkills([]); })
             .finally(() => setLoading(false));
     }, [nousId, gridBase]);
+
+    if (!loading && refused) return <InsideGridNotice compact />;
 
     if (loading) {
         return (

@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { COPY } from './portal-copy';
+import { responseIsRefusal } from './immigration-refusal';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
@@ -46,12 +47,15 @@ export interface UseCivicMapResult {
     data: CivicMapState | null;
     error: string | null;
     isLoading: boolean;
+    /** D-V3-48: the border refused this inside read (immigration_required). */
+    refused: boolean;
 }
 
 export function useCivicMap(): UseCivicMapResult {
     const [data, setData] = useState<CivicMapState | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [refused, setRefused] = useState<boolean>(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -62,8 +66,17 @@ export function useCivicMap(): UseCivicMapResult {
                 const res = await fetch(`${GRID_ORIGIN}/api/v1/civic-map/state`, {
                     signal: controller.signal,
                     cache: 'no-store',
+                    credentials: 'include', // D-V3-48: an inside route — the pass cookie must travel
                 });
                 if (cancelled) return;
+                const isRefused = await responseIsRefusal(res);
+                if (cancelled) return;
+                setRefused(isRefused);
+                if (isRefused) {
+                    setError(null);
+                    setIsLoading(false);
+                    return;
+                }
                 if (!res.ok) {
                     setError(COPY.CIVIC_MAP_LOADING);
                     setIsLoading(false);
@@ -92,5 +105,5 @@ export function useCivicMap(): UseCivicMapResult {
         };
     }, []);
 
-    return { data, error, isLoading };
+    return { data, error, isLoading, refused };
 }

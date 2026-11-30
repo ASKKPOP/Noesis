@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { COPY } from '../../../lib/portal-copy';
 import { useCivicMap } from '../../../lib/use-civic-map';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import type { Zone, NousMapEntry } from '../../../lib/use-civic-map';
 
 interface CivicMapProps {
@@ -26,13 +27,16 @@ interface CivicMapProps {
  * When `zones` and `nous` are passed as props (e.g. from tests), they override hook data.
  */
 export default function CivicMap({ zones: propZones, nous: propNous }: CivicMapProps) {
-    const { data, error, isLoading } = useCivicMap();
+    const { data, error, isLoading, refused } = useCivicMap();
     const [hoveredNousId, setHoveredNousId] = useState<string | null>(null);
     const router = useRouter();
 
     // Use prop data if provided (test or SSR context), otherwise use polling hook data.
     const zones = propZones ?? data?.zones ?? [];
     const nous = propNous ?? data?.nous ?? [];
+
+    // D-V3-48: refused at the border — the way in, not an error
+    if (!propZones && refused) return <InsideGridNotice />;
 
     // Error state (only shown when no prop data is available)
     if (!propZones && error) {

@@ -5,7 +5,9 @@
  *
  * Color: zone-color accent (#38bdf8) per UI-SPEC §Color layer-semantic table.
  */
-import { safeGridFetch } from '@/lib/server-grid-fetch';
+import { safeGridRead, readData } from '@/lib/server-grid-fetch';
+import { borderCookieHeaders } from '@/lib/border-cookies';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
@@ -37,10 +39,11 @@ interface ZonePageProps {
 export default async function ZoneDeepDivePage({ params }: ZonePageProps) {
     const { zone_id } = await params;
 
-    const zone = await safeGridFetch<ZoneDetail>(
+    const read = await safeGridRead<ZoneDetail>(
         `${GRID_ORIGIN}/api/v1/civic-map/zone/${zone_id}`,
-        { cache: 'no-store' },
+        { cache: 'no-store', headers: await borderCookieHeaders() },
     );
+    const zone = readData(read);
 
     return (
         <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
@@ -52,7 +55,9 @@ export default async function ZoneDeepDivePage({ params }: ZonePageProps) {
                 {zone?.label ?? zone_id}
             </h1>
 
-            {zone ? (
+            {read.state === 'refused' ? (
+                <div className="mt-8"><InsideGridNotice /></div>
+            ) : zone ? (
                 <>
                     <p className="text-sm text-[#9a9aa6] mt-2 mb-8">{zone.description}</p>
 

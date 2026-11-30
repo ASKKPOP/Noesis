@@ -1,5 +1,7 @@
 'use client';
 
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { responseIsRefusal } from '@/lib/immigration-refusal';
 import { useState, useEffect } from 'react';
 import NousCard, { type NousRosterEntry } from './NousCard';
 
@@ -25,10 +27,16 @@ export default function NousSidebar({ selectedNousId, onSelect }: NousSidebarPro
         themis: 'offline',
     });
 
+    const [refused, setRefused] = useState(false);
+
     useEffect(() => {
         let cancelled = false;
         fetch(`${gridBase}/api/v1/grid/nous`, { credentials: 'include' })
-            .then(r => r.ok ? r.json() : [])
+            .then(async (r) => {
+                // D-V3-48: refused at the border — say so; the cards stay offline.
+                if (await responseIsRefusal(r)) { if (!cancelled) setRefused(true); return []; }
+                return r.ok ? r.json() : [];
+            })
             .then((data: Array<{ id: string; status: string }>) => {
                 if (cancelled) return;
                 const statusMap: Record<string, 'online' | 'busy' | 'offline'> = {};
@@ -69,6 +77,7 @@ export default function NousSidebar({ selectedNousId, onSelect }: NousSidebarPro
             }}>
                 Nous
             </div>
+            {refused && <div style={{ padding: '0 12px 8px' }}><InsideGridNotice compact /></div>}
             {nousEntries.map(nous => (
                 <NousCard
                     key={nous.id}

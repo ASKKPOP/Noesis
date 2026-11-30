@@ -18,7 +18,10 @@
 
 import React, { Suspense } from 'react';
 import { GridClient } from './grid-client';
-import { safeGridFetch } from '@/lib/server-grid-fetch';
+import { safeGridRead } from '@/lib/server-grid-fetch';
+import { borderCookieHeaders } from '@/lib/border-cookies';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { ImmigrationRequiredError, isImmigrationRequiredError } from '@/lib/immigration-refusal';
 import type { Region, RegionConnection } from '@/lib/protocol/region-types';
 
 interface RegionsResponse {
@@ -27,10 +30,12 @@ interface RegionsResponse {
 }
 
 async function fetchRegions(origin: string): Promise<RegionsResponse> {
-    const body = await safeGridFetch<RegionsResponse>(
+    const read = await safeGridRead<RegionsResponse>(
         `${origin}/api/v1/grid/regions`,
-        { cache: 'no-store' },
+        { cache: 'no-store', headers: await borderCookieHeaders() },
     );
+    if (read.state === 'refused') throw new ImmigrationRequiredError('/api/v1/grid/regions');
+    const body = read.state === 'ok' ? read.data : null;
     if (!body || !Array.isArray(body.regions) || !Array.isArray(body.connections)) {
         throw new Error('Grid regions response malformed');
     }
@@ -44,6 +49,14 @@ export default async function GridPage(): Promise<React.ReactElement> {
     try {
         initial = await fetchRegions(origin);
     } catch (err) {
+        // D-V3-48: the whole Grid view is inside — refused at the border, show the way in instead.
+        if (isImmigrationRequiredError(err)) {
+            return (
+                <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
+                    <InsideGridNotice />
+                </main>
+            );
+        }
         initialError = err instanceof Error ? err.message : 'Unknown fetch error';
     }
     return (

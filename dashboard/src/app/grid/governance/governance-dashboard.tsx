@@ -23,6 +23,8 @@ import { useState } from 'react';
 import { useGovernanceProposals } from './use-governance-proposals';
 import type { ProposalSummary } from './use-governance-proposals';
 import { VotingHistoryModal } from './voting-history-modal';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError } from '@/lib/immigration-refusal';
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -72,6 +74,8 @@ export function GovernanceDashboard({ tier }: GovernanceDashboardProps) {
             </div>
         );
     }
+
+    if (isImmigrationRequiredError(error)) return <InsideGridNotice />;
 
     if (error) {
         return (

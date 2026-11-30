@@ -13,6 +13,8 @@
  * are mapped to the RelationshipsFetchError discriminated union.
  */
 
+import { ImmigrationRequiredError, isImmigrationRefusal } from '@/lib/immigration-refusal';
+
 // ---------------------------------------------------------------------------
 // Response shapes (per 09-04-SUMMARY.md endpoint contract)
 // ---------------------------------------------------------------------------
@@ -73,13 +75,15 @@ export type RelationshipsFetchError =
     | { kind: 'edge_not_found'; status: 404 }
     | { kind: 'self_loop'; status: 400 }
     | { kind: 'tier_insufficient'; status: 403 }
-    | { kind: 'network'; status: 0 };
+    | { kind: 'network'; status: 0 }
+    | { kind: 'immigration_required'; status: 401 }; // D-V3-48: refused at the border
 
 // Map HTTP status codes to error kinds for JSON error body parsing.
 function statusToKind(
     status: number,
     body: { error?: string },
 ): RelationshipsFetchError {
+    if (isImmigrationRefusal(status, body)) return { kind: 'immigration_required', status: 401 };
     if (status === 400) {
         return body.error === 'self_loop'
             ? { kind: 'self_loop', status: 400 }
@@ -113,7 +117,7 @@ export async function fetchRelationshipsH1(
     try {
         resp = await fetch(
             `${GRID_ORIGIN()}/api/v1/nous/${encodeURIComponent(did)}/relationships`,
-            { signal, headers: { accept: 'application/json' } },
+            { signal, headers: { accept: 'application/json' }, credentials: 'include' },
         );
     } catch (err) {
         if ((err as { name?: string }).name === 'AbortError') throw err;
@@ -124,6 +128,7 @@ export async function fetchRelationshipsH1(
         let body: { error?: string } = {};
         try { body = (await resp.json()) as { error?: string }; } catch { /* ignore */ }
         const fe = statusToKind(resp.status, body);
+        if (fe.kind === 'immigration_required') throw Object.assign(new ImmigrationRequiredError(resp.url), { fetchError: fe });
         throw Object.assign(new Error(fe.kind), { fetchError: fe });
     }
 
@@ -146,6 +151,7 @@ export async function fetchRelationshipsH2(
             {
                 method: 'POST',
                 signal,
+                credentials: 'include',
                 headers: { 'content-type': 'application/json', accept: 'application/json' },
                 body: JSON.stringify({ tier }),
             },
@@ -159,6 +165,7 @@ export async function fetchRelationshipsH2(
         let body: { error?: string } = {};
         try { body = (await resp.json()) as { error?: string }; } catch { /* ignore */ }
         const fe = statusToKind(resp.status, body);
+        if (fe.kind === 'immigration_required') throw Object.assign(new ImmigrationRequiredError(resp.url), { fetchError: fe });
         throw Object.assign(new Error(fe.kind), { fetchError: fe });
     }
 
@@ -179,7 +186,7 @@ export async function fetchEdgeEvents(
     try {
         resp = await fetch(
             `${GRID_ORIGIN()}/api/v1/operator/relationships/${encodeURIComponent(edgeKey)}/events?${params.toString()}`,
-            { signal, headers: { accept: 'application/json' } },
+            { signal, headers: { accept: 'application/json' }, credentials: 'include' },
         );
     } catch (err) {
         if ((err as { name?: string }).name === 'AbortError') throw err;
@@ -190,6 +197,7 @@ export async function fetchEdgeEvents(
         let body: { error?: string } = {};
         try { body = (await resp.json()) as { error?: string }; } catch { /* ignore */ }
         const fe = statusToKind(resp.status, body);
+        if (fe.kind === 'immigration_required') throw Object.assign(new ImmigrationRequiredError(resp.url), { fetchError: fe });
         throw Object.assign(new Error(fe.kind), { fetchError: fe });
     }
 
@@ -205,7 +213,7 @@ export async function fetchGraph(signal?: AbortSignal): Promise<GraphResponse> {
     try {
         resp = await fetch(
             `${GRID_ORIGIN()}/api/v1/grid/relationships/graph`,
-            { signal, headers: { accept: 'application/json' } },
+            { signal, headers: { accept: 'application/json' }, credentials: 'include' },
         );
     } catch (err) {
         if ((err as { name?: string }).name === 'AbortError') throw err;
@@ -216,6 +224,7 @@ export async function fetchGraph(signal?: AbortSignal): Promise<GraphResponse> {
         let body: { error?: string } = {};
         try { body = (await resp.json()) as { error?: string }; } catch { /* ignore */ }
         const fe = statusToKind(resp.status, body);
+        if (fe.kind === 'immigration_required') throw Object.assign(new ImmigrationRequiredError(resp.url), { fetchError: fe });
         throw Object.assign(new Error(fe.kind), { fetchError: fe });
     }
 

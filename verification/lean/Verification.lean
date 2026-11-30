@@ -18,5 +18,6 @@ import Verification.ForeignConfirm
 import Verification.ImmigrationStanding
 import Verification.Immigration
 import Verification.ImmigrationMap
+import Verification.ImmigrationPages
 import Verification.HomeEntry
 import Verification.VisitorRights

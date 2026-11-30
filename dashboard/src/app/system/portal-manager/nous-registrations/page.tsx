@@ -13,6 +13,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { IMMIGRATION_REQUIRED } from '@/lib/immigration-refusal';
 import {
     fetchReviewQueue, prescreenRegistration, refusalText,
     type RegistrationStatus, type ReviewRow,
@@ -99,7 +101,8 @@ export default function NousRegistrationReviewPage() {
             )}
 
             {load.state === 'loading' && <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>Reading the queue…</p>}
-            {load.state === 'refused' && <p role="alert" style={{ fontFamily: sans, fontSize: 14, color: 'var(--terracotta)' }}>{refusalText(load.code)}</p>}
+            {load.state === 'refused' && load.code === IMMIGRATION_REQUIRED && <InsideGridNotice />}
+            {load.state === 'refused' && load.code !== IMMIGRATION_REQUIRED && <p role="alert" style={{ fontFamily: sans, fontSize: 14, color: 'var(--terracotta)' }}>{refusalText(load.code)}</p>}
             {load.state === 'ready' && load.rows.length === 0 && (
                 <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>No Nous registration has been filed on this Grid.</p>
             )}

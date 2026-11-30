@@ -30,6 +30,8 @@ import { useState, useSyncExternalStore } from 'react';
 import { agencyStore } from '@/lib/stores/agency-store';
 import type { HumanAgencyTier } from '@/lib/protocol/agency-types';
 import { EmptyState } from '@/components/primitives';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { isImmigrationRequiredError } from '@/lib/immigration-refusal';
 import { ElevationDialog } from '@/components/agency/elevation-dialog';
 import { useRelationshipsH1, useRelationshipsH2 } from '@/lib/hooks/use-relationships';
 import { EdgeEventsModal } from '@/app/grid/components/inspector-sections/edge-events-modal';
@@ -108,6 +110,7 @@ export function RelationshipsSection({ did }: RelationshipsSectionProps): React.
 
     const isLoading = isH2orAbove ? h2Loading : h1Loading;
     const hasError = isH2orAbove ? !!h2Error : !!h1Error;
+    const refused = isImmigrationRequiredError(isH2orAbove ? h2Error : h1Error);
 
     // -----------------------------------------------------------------------
     // Elevation handlers
@@ -183,6 +186,14 @@ export function RelationshipsSection({ did }: RelationshipsSectionProps): React.
     // -----------------------------------------------------------------------
     // Error state
     // -----------------------------------------------------------------------
+
+    if (refused) {
+        return (
+            <section data-testid="section-relationships" className="mb-4">
+                <InsideGridNotice compact />
+            </section>
+        );
+    }
 
     if (hasError) {
         return (

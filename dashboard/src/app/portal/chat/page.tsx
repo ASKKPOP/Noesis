@@ -6,6 +6,8 @@ import NousSidebar from './NousSidebar';
 import ConversationPane from './ConversationPane';
 import { getThread, postMessage } from '@/lib/api/conversation';
 import { threadToMessages, toNousDid } from './thread';
+import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
+import { responseIsRefusal } from '@/lib/immigration-refusal';
 
 export interface Message {
     role: 'nous' | 'user' | 'system';
@@ -26,6 +28,8 @@ export default function ChatPage() {
     const [messages, setMessages] = useState<Message[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    /** D-V3-48: the border refused this inside route (immigration_required). */
+    const [refused, setRefused] = useState(false);
 
     // How many persisted messages we have already shown — the poll replaces the
     // view only when the server has something newer (e.g. the Nous answered later).
@@ -43,6 +47,7 @@ export default function ChatPage() {
                 credentials: 'include',
                 body: JSON.stringify({ messages: [] }),
             });
+            if (await responseIsRefusal(res)) { setRefused(true); return; }
             if (res.status === 202) return; // the Nous's own Brain is connected — no scripted greeting
             if (!res.ok) throw new Error('llm_unavailable');
             const data = await res.json() as { reply: string; done: boolean };
@@ -64,6 +69,7 @@ export default function ChatPage() {
     const handleSelectNous = useCallback((nousId: string) => {
         setSelectedNousId(nousId);
         setError(null);
+        setRefused(false);
         setMessages([]);
         setAwaitingBrain(false);
         serverCount.current = 0;
@@ -175,14 +181,18 @@ export default function ChatPage() {
             overflow: 'hidden',
         }}>
             <NousSidebar selectedNousId={selectedNousId} onSelect={handleSelectNous} />
-            <ConversationPane
-                selectedNousId={selectedNousId}
-                messages={messages}
-                isLoading={isLoading}
-                error={error}
-                onSend={handleSendMessage}
-                onTipConfirmed={handleTipConfirmed}
-            />
+            {refused ? (
+                <div style={{ flex: 1, padding: 24 }}><InsideGridNotice /></div>
+            ) : (
+                <ConversationPane
+                    selectedNousId={selectedNousId}
+                    messages={messages}
+                    isLoading={isLoading}
+                    error={error}
+                    onSend={handleSendMessage}
+                    onTipConfirmed={handleTipConfirmed}
+                />
+            )}
         </div>
     );
 }

@@ -16,6 +16,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { RelationshipsH1Response, RelationshipsH2Response } from '@/lib/api/relationships';
+import { ImmigrationRequiredError } from '@/lib/immigration-refusal';
 
 // ---------------------------------------------------------------------------
 // Hoisted mutable state — accessible inside vi.mock factory closures
@@ -28,6 +29,7 @@ const hoisted = vi.hoisted(() => {
     // SWR data
     let _h1Data: RelationshipsH1Response | undefined = undefined;
     let _h2Data: RelationshipsH2Response | undefined = undefined;
+    let _h1Error: Error | undefined = undefined;
 
     // ElevationDialog capture
     let _elevation: { targetTier: string; open: boolean; onConfirm: () => void; onCancel: () => void } | null = null;
@@ -55,6 +57,8 @@ const hoisted = vi.hoisted(() => {
         set h1Data(v: RelationshipsH1Response | undefined) { _h1Data = v; },
         get h2Data() { return _h2Data; },
         set h2Data(v: RelationshipsH2Response | undefined) { _h2Data = v; },
+        get h1Error() { return _h1Error; },
+        set h1Error(v: Error | undefined) { _h1Error = v; },
         get elevation() { return _elevation; },
         set elevation(v: typeof _elevation) { _elevation = v; },
         get modalOpen() { return _modalOpen; },
@@ -72,7 +76,7 @@ const hoisted = vi.hoisted(() => {
 vi.mock('@/lib/stores/tick-store', () => ({ useTick: () => 0 }));
 
 vi.mock('@/lib/hooks/use-relationships', () => ({
-    useRelationshipsH1: () => ({ data: hoisted.h1Data, isLoading: false, error: undefined }),
+    useRelationshipsH1: () => ({ data: hoisted.h1Data, isLoading: false, error: hoisted.h1Error }),
     useRelationshipsH2: () => ({ data: hoisted.h2Data, isLoading: false, error: undefined }),
 }));
 
@@ -188,6 +192,16 @@ describe('RelationshipsSection', () => {
     // -----------------------------------------------------------------------
     // Test 2: H1 empty state
     // -----------------------------------------------------------------------
+    it('D-V3-48: H1 refused at the border → the Inside the Grid notice, not "Grid unreachable."', () => {
+        hoisted.h1Data = undefined;
+        hoisted.h1Error = new ImmigrationRequiredError('/api/v1/nous/x/relationships');
+        hoisted.tier = 'H1';
+        render(<RelationshipsSection did="did:noesis:test" />);
+        expect(screen.getByTestId('inside-grid-notice')).toBeTruthy();
+        expect(screen.queryByTestId('relationships-error')).toBeNull();
+        hoisted.h1Error = undefined;
+    });
+
     it('H1: renders "No relationships yet." when edges is empty', () => {
         hoisted.h1Data = makeH1Response([]);
         hoisted.tier = 'H1';
