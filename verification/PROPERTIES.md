@@ -298,7 +298,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   Sanction, so it checks the rule after the window, not inside it. A Portal lookup with no answer in 3 s is a failed
   lookup (refused). The foreign confirmer is a fake until Area C merges (on prod every foreign citizenship is
   refused `issuer_unreachable`); P-IMM-04 is checked against any answer it may give, hostile ones included.
-  TLA+ bounds: 3 passports, 2 Grids, 9 steps (228,474 distinct states); larger run 11 steps (1,473,714). The model
+  TLA+ bounds: 3 passports, 2 Grids, 9 steps (477,797 distinct states); larger run 11 steps (3,512,523). The model
   treats a pass as live or not (expiry and revocation are the same step) and takes the proof as shown (a bad proof
   is a refusal that changes nothing, tested in the property tests). Market buy/sell for a visitor is **not** built:
   the market routes stay civic-only (see the PR).
