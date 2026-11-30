@@ -65,6 +65,14 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 49 — 2026‑11‑29 · “build home reception rooms”</h2>
+  <p class="sub">Class C in this repo (viewer page, wiki, this log). The rule is in the builder (PR 29), class B: property test only; TLA+ N/A (no behaviour over time), Lean NOT VERIFIED (not installed on the Mac Studio).</p>
+  <ul>
+    <li><b>Builder PR 29</b> merged as <code>a7f3617</code> — home part <code>reception_desk</code> (200 W); homes may use <code>partition</code>; checker rule <code>interior.reception</code>: a reception desk outside the private chamber (the round wall), a door on the chamber as well as the entrance door, and a seat within 6 m of the desk outside the chamber. Property <code>P-RECEPTION-01</code>: 2 seeds × 10,000 generated homes; five single faults each refused; nine deliberate breaks (one not caught at first: seats inside the chamber counted; a test was added and it was then caught).</li>
+    <li><b>Crew round <code>fbymr3pjzmo3</code></b> <span class="tag done">done</span> (lead only), one land, <code>99d0f1f</code>: all 12 ready-built homes (A‑01 … A‑12) get a reception room beside the entrance corridor (two partition walls, a desk labelled “Reception”, two seats, a sign, a light) and a chamber door labelled “Private”. The room is 6 m by up to 6 m; in the three homes whose corridor is only 3 m long it is about 2 m deep. The lab chambers are unchanged. <code>crew verify</code> OK twice. 918 checks, 0 failed; draws 7.32 MW of 24.00 MW.</li>
+    <li><span class="q">Not built: the home's public/private setting (the owner's live choice, Noēsis side); the 12 build-yourself homes have no crew interior, so no reception. Claude's choices: the room's place and size, the rule's three clauses, the 6 m reach.</span></li>
+  </ul>
+
   <h2>Session 48 — 2026‑11‑29 · “so you must be build that part”: the Immigration Center landed, the published model split</h2>
   <p class="sub">Class C in this repo (this log, the state line). The rules are in the builder (PR 28) with their own property tests; TLA+ and Lean: NOT VERIFIED there (not installed on the Mac Studio, no Lean project in that repo).</p>
   <ul>
