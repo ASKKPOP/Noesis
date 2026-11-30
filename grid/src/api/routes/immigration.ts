@@ -102,7 +102,13 @@ export function registerImmigrationRoutes(
             return sendResult(reply, result, person);
         });
 
-    app.get('/api/v1/immigration/pass/check', async (req, reply) => {
+    app.get<{ Querystring: { grid?: unknown } }>('/api/v1/immigration/pass/check', async (req, reply) => {
+        // D-V3-48 E1: nginx names the Grid whose inside file is asked for; a pass opens only its own Grid
+        // (absent = this Grid; anything else, empty or repeated included, is refused).
+        const asked = req.query?.grid;
+        if (asked !== undefined && (typeof asked !== 'string' || asked.toLowerCase() !== services.gridName.toLowerCase())) {
+            return reply.code(401).send();
+        }
         const ctx = await gateContext(req, req.didContext, immigration?.verifier);
         let citizen: CitizenState = 'none';
         if (ctx && needsCitizenState(ctx)) {

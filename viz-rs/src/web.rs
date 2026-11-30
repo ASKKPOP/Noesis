@@ -206,7 +206,8 @@ pub fn set_crew_model(json: String) {
 pub fn crew_select(id: Option<String>) {
     scene::push(Cmd::CrewSelect(id));
 }
-/// Ease the crew view's camera to a preset: "overview", "spine", "earth" or "wing" (others: overview).
+/// Ease the crew view's camera to a preset: "overview", "spine", "earth", "wing" or "dock" (the arrival
+/// dock, D-V3-48); others: overview.
 #[wasm_bindgen]
 pub fn crew_camera(name: String) {
     scene::push(Cmd::CrewCamera(name));

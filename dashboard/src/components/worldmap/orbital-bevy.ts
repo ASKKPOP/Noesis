@@ -273,8 +273,8 @@ export interface CrewHandle {
     dispose(): void;
 }
 
-/** The crew viewer's camera presets (scene.js PRESETS), in its button order. */
-export const CAMERA_PRESETS = ['overview', 'spine', 'earth', 'wing'] as const;
+/** The crew viewer's camera presets (scene.js PRESETS), in its button order, then the arrival dock (D-V3-48: Bevy only). */
+export const CAMERA_PRESETS = ['overview', 'spine', 'earth', 'wing', 'dock'] as const;
 export type CameraPreset = (typeof CAMERA_PRESETS)[number];
 
 const SUPERSEDED = 'bevy: superseded';
