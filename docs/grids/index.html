@@ -399,7 +399,12 @@ function add(mesh, parent) { mesh.castShadow = true; mesh.receiveShadow = true; 
 function put(m, p, r) { if (p) m.position.copy(p); if (r) m.rotation.copy(r); return add(m); }
 function cylX(x0, x1, r, mat, seg) { const m = new T.Mesh(new T.CylinderGeometry(r, r, Math.max(0.1, x1 - x0), seg || 40, 1), mat); m.rotation.z = Math.PI / 2; m.position.x = (x0 + x1) / 2; return add(m); }
 function rod(a, b, r, mat, parent, seg) { const d = new T.Vector3().subVectors(b, a); const m = new T.Mesh(new T.CylinderGeometry(r, r, d.length(), seg || 10, 1), mat); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(_up, d.clone().normalize()); return add(m, parent); }
-function collar(at, dir, r, len, mat, parent) { const m = new T.Mesh(new T.CylinderGeometry(r, r, len, 32, 1), mat); m.position.copy(at); m.quaternion.setFromUnitVectors(_up, dir); return add(m, parent); }
+const COLLAR_LIPS = []; // [position, axis, radius]: a rounded lip at each end of a collar, drawn instanced after the spokes
+function collar(at, dir, r, len, mat, parent) {
+  const m = new T.Mesh(new T.CylinderGeometry(r, r, len, 32, 1), mat); m.position.copy(at); m.quaternion.setFromUnitVectors(_up, dir);
+  for (const sg of [-1, 1]) COLLAR_LIPS.push([at.clone().addScaledVector(dir, sg * len / 2), dir.clone(), r]);
+  return add(m, parent);
+}
 const ringX = (x, r, tube, mat) => put(new T.Mesh(new T.TorusGeometry(r, tube, 16, 96), mat), new T.Vector3(x, 0, 0), new T.Euler(0, Math.PI / 2, 0));
 
 // spine: a core tube end to end, then each named section from structure/spine.json
@@ -443,7 +448,24 @@ const navs = [];
 for (const [x, mat] of [[X0 - 4, M.navR], [X1 + 4, M.navG]]) { const m = new T.Mesh(new T.SphereGeometry(1.8, 12, 8), mat); m.position.set(x, 0, 0); station.add(m); navs.push(m); }
 
 // habitat wings: curved shells around the spine; the floor is the outer face
-const NSEG = 140;
+const NSEG = 140, DECK_TILE = 24, EDGE_R = 1.4;
+const LOOK_LAYERS = []; // detail drawn only in High quality (filled as the station is built)
+const LOOK_SWAPS = []; // meshes drawn with a finer geometry in High quality and a coarser one in Light
+function applyLook() { const hi = quality === 'high'; LOOK_LAYERS.forEach(o => { o.visible = hi; }); LOOK_SWAPS.forEach(w => { w.mesh.geometry = hi ? w.hi : w.lo; }); }
+// deck plating for a wing's two faces: plates with seams, a walkway stripe and tie-down points, one tile = DECK_TILE m
+function deckTexture(base, seed) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), P = 512 / 8; // 8 plates of 3 m per tile
+  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const v = hash(i, j, seed, 9); g.fillStyle = 'rgba(' + (v > .5 ? '255,255,255' : '0,0,0') + ',' + (0.025 + 0.05 * Math.abs(v - .5)) + ')'; g.fillRect(i * P, j * P, P, P); }
+  g.strokeStyle = 'rgba(0,0,0,.42)'; g.lineWidth = 2;
+  for (let i = 0; i <= 512; i += P) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
+  g.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) for (const [dx, dy] of [[6, 6], [P - 6, 6], [6, P - 6], [P - 6, P - 6]]) g.fillRect(i * P + dx - 1.5, j * P + dy - 1.5, 3, 3); // rivets
+  g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, 250, 512, 12); // walkway stripe
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+M.deckIn = new T.MeshStandardMaterial({ color: 0xc9cdd4, map: deckTexture('#c4c8cf', 11), metalness: 0.55, roughness: 0.42 });
+M.deckOut = new T.MeshStandardMaterial({ color: 0x8a919c, map: deckTexture('#80868f', 12), metalness: 0.6, roughness: 0.5 });
+M.trim = new T.MeshStandardMaterial({ color: 0xd8dbe0, metalness: 0.7, roughness: 0.3 });
 function strip(pa, pb, uvA, uvB, mat) {
   const n = pa.length, pos = new Float32Array(n * 6), uv = new Float32Array(n * 4), idx = [];
   for (let i = 0; i < n; i++) { pos.set([pa[i].x, pa[i].y, pa[i].z, pb[i].x, pb[i].y, pb[i].z], i * 6); uv.set([uvA(i), 0, uvB(i), 1], i * 4); if (i < n - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
@@ -457,15 +479,21 @@ function buildWing(a) {
     corner[0].push(radial(a.rIn, ang, xc - a.W / 2)); corner[1].push(radial(a.rIn, ang, xc + a.W / 2));
     corner[2].push(radial(a.rOut, ang, xc + a.W / 2)); corner[3].push(radial(a.rOut, ang, xc - a.W / 2));
   }
-  const along = i => i / NSEG * 8, along1 = i => i / NSEG;
-  grp.add(strip(corner[0], corner[1], along, along, M.hull));       // inner face (faces the spine)
-  grp.add(strip(corner[3], corner[2], along, along, M.hullDark));   // outer face (the floor side)
+  // the faces are plated in metres: one texture tile is DECK_TILE m along the wing and across it (no stretching)
+  const arcLen = (r) => r * a.span, along1 = i => i / NSEG;
+  const alongIn = i => i / NSEG * arcLen(a.rIn) / DECK_TILE, alongOut = i => i / NSEG * arcLen(a.rOut) / DECK_TILE;
+  const inner = strip(corner[0], corner[1], alongIn, alongIn, M.deckIn), outer = strip(corner[3], corner[2], alongOut, alongOut, M.deckOut);
+  [inner, outer].forEach(m => { const uv = m.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * a.W / DECK_TILE); uv.needsUpdate = true; grp.add(m); });
   const wt = windowTexture(a, null);
   a.sideMat = new T.MeshStandardMaterial({ map: wt, emissiveMap: wt, emissive: 0xffffff, emissiveIntensity: 1.25, metalness: 0.4, roughness: 0.5 });
   grp.add(strip(corner[0], corner[3], along1, along1, a.sideMat)); // side −x
   a.sidePlus = strip(corner[1], corner[2], along1, along1, a.sideMat); grp.add(a.sidePlus); // side +x
   for (const i of [0, NSEG]) { const g = new T.BufferGeometry().setFromPoints([corner[0][i], corner[1][i], corner[2][i], corner[0][i], corner[2][i], corner[3][i]]); g.computeVertexNormals(); grp.add(new T.Mesh(g, M.foil)); }
   for (let p = 0; p <= a.n; p++) { const i = Math.round(p / a.n * NSEG); const ring = [corner[0][i], corner[1][i], corner[2][i], corner[3][i], corner[0][i]]; for (let k = 0; k < 4; k++) rod(ring[k], ring[k + 1], 0.7, M.truss, grp); } // ribs at parcel walls
+  // rounded edges: a trim tube along each long corner of the shell, so the wing reads as one finished hull, not a box
+  const trims = new T.Group();
+  for (const cs of corner) trims.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cs), NSEG, EDGE_R, 12, false), M.trim));
+  grp.add(trims); LOOK_LAYERS.push(trims);
   grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   station.add(grp); a.group = grp; a.cars = [];
   LBL_SPOTS.push([a.name, radial(a.R + 30 * RS, a.th, a.x)]);
@@ -489,36 +517,159 @@ SPOKES.forEach((s, si) => {
   }
 });
 
+// the collar lips: one instanced torus, sized per collar (its tube is 8% of its radius)
+{
+  const lips = new T.InstancedMesh(new T.TorusGeometry(1, 0.08, 10, 48), M.trim, Math.max(1, COLLAR_LIPS.length));
+  const mx = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), ZAX0 = new T.Vector3(0, 0, 1);
+  COLLAR_LIPS.forEach(([p, d, r], i) => lips.setMatrixAt(i, mx.compose(p, q.setFromUnitVectors(ZAX0, d), sc.set(r + 0.1, r + 0.1, r + 0.1))));
+  lips.count = COLLAR_LIPS.length; lips.instanceMatrix.needsUpdate = true; lips.frustumCulled = false; lips.castShadow = true; lips.name = 'collar-lips';
+  station.add(lips); LOOK_LAYERS.push(lips);
+}
 // ---------- the wings' city crust, from exterior/<wing>.json ----------
+// Operator, 2026-11-30: "soften these corners … ensure that the exterior finishes are properly applied … more detail".
+// Every block is a clad building: a skirt that meets the hull, a body with rounded edges, and (on a tall block) an
+// inset upper tier, all inside the block's L × H × W from the model. Façades are drawn in the shader in metres
+// (panel seams, a window band per floor with mullions, a roof parapet), so nothing stretches with the block's size;
+// a window glows only by the block's own `lit` value (which windows, by a stable hash). Roof plant is a stable hash
+// of the block too and claims no function: it is drawn only in High quality.
+//
+// Rounded box (three.js core has none): six faces of a (2k+2)² grid. Each vertex carries a sign per axis (which half
+// of the box it is in) and a unit offset (its direction on the rounding); the vertex shader places it at
+// sign × (size/2 − r) + offset × r, with the size per instance in metres. So one instanced geometry has true round
+// edges of radius r at every size, and the flat faces stay flat.
+function rbGeometry(k) {
+  const pos = [], nrm = [], sgn = [], off = [], uv = [], idx = [], n = 2 * k + 2;
+  const axis = j => j <= k ? [-1, -(1 - j / k)] : [1, (j - k - 1) / k]; // [sign, provisional offset] along one axis
+  const faces = [[0, 1, 2], [1, 2, 0], [2, 0, 1]]; // [normal axis, u axis, v axis], each face once per sign
+  for (const [na, ua, va] of faces) for (const s of [-1, 1]) {
+    const base = pos.length / 3;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const [su, au] = axis(i), [sv, av] = axis(j), sg = [0, 0, 0], a = [0, 0, 0];
+      sg[na] = s; a[na] = s; sg[ua] = su; a[ua] = au; sg[va] = sv; a[va] = av;
+      const l = Math.hypot(a[0], a[1], a[2]), o = [a[0] / l, a[1] / l, a[2] / l];
+      sgn.push(...sg); off.push(...o); nrm.push(...o); uv.push(i / (n - 1), j / (n - 1));
+      pos.push(...rbPlace(sg, o, [1, 1, 1], 0.1));
+    }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < n - 1; j++) {
+      const a = base + i * n + j, b = a + n, c = a + 1, d = b + 1;
+      // (u, v, normal) is a cyclic, right-handed frame, so this winding faces +normal; flip it on the − side
+      if (s > 0) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('rbSign', new T.Float32BufferAttribute(sgn, 3)); g.setAttribute('rbOff', new T.Float32BufferAttribute(off, 3));
+  g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
+// where a rounded-box vertex lands for a box of this size and rounding radius (the shader does the same per instance)
+function rbPlace(sg, o, size, rad) {
+  const r = Math.min(rad, 0.45 * Math.min(size[0], size[1], size[2]));
+  return [0, 1, 2].map(i => sg[i] * Math.max(size[i] / 2 - r, 0) + o[i] * r);
+}
+const CRUST_VS_HEAD = 'attribute vec3 rbSign;\nattribute vec3 rbOff;\nattribute vec3 iSize;\nattribute vec2 iLook;\nuniform float uRad;\nvarying vec3 vLoc;\nvarying vec3 vONrm;\nvarying vec3 vSz;\nvarying vec2 vLook;\n';
+const CRUST_VS_BEGIN = 'float rr = min(uRad, 0.45 * min(iSize.x, min(iSize.y, iSize.z)));\nvec3 transformed = rbSign * max(iSize * 0.5 - vec3(rr), vec3(0.0)) + rbOff * rr;\nvLoc = transformed; vONrm = rbOff; vSz = iSize; vLook = iLook;\n';
+const CRUST_FS_HEAD = 'varying vec3 vLoc;\nvarying vec3 vONrm;\nvarying vec3 vSz;\nvarying vec2 vLook;\nuniform float uFacade;\n' +
+  'float cHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' +
+  'float cLine(float x, float period, float w) { float f = abs(fract(x / period + 0.5) - 0.5) * period; return 1.0 - smoothstep(0.0, w, f); }\n';
+// the façade in metres: returns (darken, window, lit glow) and sets roughness/metal hints
+const CRUST_FS_COLOR = [
+  'vec3 an = abs(vONrm); float hgt = vLoc.y + 0.5 * vSz.y; float across = an.x > an.z ? vLoc.z : vLoc.x;',
+  'float side = 1.0 - step(0.72, an.y); float roof = step(0.72, vONrm.y);',
+  'float seam = max(cLine(across, 3.2, 0.06), cLine(hgt, 3.5, 0.05)) * side;',
+  'float fl = fract(hgt / 3.5); float band = step(0.42, fl) * step(fl, 0.74) * step(1.1, hgt) * step(hgt, vSz.y - 0.9);',
+  'float mul = fract(across / 1.6); float pane = band * step(0.18, mul) * step(mul, 0.82) * side * uFacade;',
+  'float edgeIn = min(0.5 * vSz.x - abs(vLoc.x), 0.5 * vSz.z - abs(vLoc.z));',
+  'float parapet = roof * (1.0 - smoothstep(0.35, 0.55, edgeIn)); float roofSeam = roof * (1.0 - parapet) * max(cLine(vLoc.x, 2.4, 0.04), cLine(vLoc.z, 2.4, 0.04));',
+  'float cell = cHash(vec3(floor(across / 1.6), floor(hgt / 3.5), vLook.y)); float on = pane * step(cell, vLook.x);',
+  'diffuseColor.rgb *= 1.0 - 0.35 * seam - 0.25 * roofSeam;',
+  'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + 0.06, parapet);',
+  'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.13, 0.18), pane);',
+  'vec3 crustGlow = on * vec3(1.0, 0.70, 0.40) * (0.45 + 0.4 * cHash(vec3(cell, vLook.y, 3.0)));',
+].join('\n') + '\n';
+function crustMaterial(name, color, facade) {
+  const m = new T.MeshStandardMaterial({ color, metalness: 0.45, roughness: 0.55 });
+  const uni = { uRad: { value: 0.9 }, uFacade: { value: facade ? 1 : 0 } };
+  m.userData.uniforms = uni;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = CRUST_VS_HEAD + sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(rbOff);\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
+      .replace('#include <begin_vertex>', CRUST_VS_BEGIN);
+    sh.fragmentShader = CRUST_FS_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + CRUST_FS_COLOR)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, pane);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.9, pane);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += crustGlow;');
+  };
+  m.customProgramCacheKey = () => 'crust-' + name;
+  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+  depth.onBeforeCompile = sh => { Object.assign(sh.uniforms, uni); sh.vertexShader = CRUST_VS_HEAD + sh.vertexShader.replace('#include <begin_vertex>', CRUST_VS_BEGIN); };
+  depth.customProgramCacheKey = () => 'crust-depth';
+  return { m, depth };
+}
+// one instanced layer of rounded boxes: rows of [position, quaternion, size L×H×W, tone colour, lit, seed]
+function crustLayer(name, rows, k, rad, color, facade) {
+  const g = rbGeometry(k), n = Math.max(1, rows.length);
+  const size = new Float32Array(n * 3), look = new Float32Array(n * 2);
+  const { m, depth } = crustMaterial(name, color, facade); m.userData.uniforms.uRad.value = rad;
+  const mesh = new T.InstancedMesh(g, m, n); mesh.customDepthMaterial = depth;
+  const mx = new T.Matrix4(), one = new T.Vector3(1, 1, 1), col = new T.Color();
+  rows.forEach((r, i) => {
+    mesh.setMatrixAt(i, mx.compose(r[0], r[1], one)); size.set(r[2], i * 3); look.set([r[4], r[5]], i * 2);
+    mesh.setColorAt(i, col.setRGB(r[3][0], r[3][1], r[3][2]));
+  });
+  const iSize = new T.InstancedBufferAttribute(size, 3), iLook = new T.InstancedBufferAttribute(look, 2);
+  g.setAttribute('iSize', iSize); g.setAttribute('iLook', iLook);
+  if (k > 1) { // Light quality draws the same instances with a coarser rounding (fewer triangles), sharing the per-instance data
+    const lo = rbGeometry(1); lo.setAttribute('iSize', iSize); lo.setAttribute('iLook', iLook);
+    LOOK_SWAPS.push({ mesh, hi: g, lo });
+  }
+  mesh.count = rows.length; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'crust:' + name;
+  return mesh;
+}
+const CRUST = {};
 {
   const all = (MODEL.exteriors || []).flatMap(e => { const a = WING_BY.get(e.wing); return a ? e.blocks.map(b => [a, b]) : []; });
-  const mDum = new T.Matrix4(), basis = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), col = new T.Color();
-  const blocks = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.5 }), Math.max(1, all.length));
-  const lits = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: 0xffffff }), Math.max(1, all.length * 4));
-  let bi = 0, li = 0;
+  const basis = new T.Matrix4(), body = [], tier = [], skirt = [], plant = [];
+  const SKIRT_H = 0.55, TALL = 8;
   all.forEach(([a, b], i) => {
     const face = b.face === 'inner' ? -1 : 1, u = Math.max(-1, Math.min(1, b.u)), ang = wAng(a, u);
     const rh = new T.Vector3(0, Math.cos(ang), Math.sin(ang)), t = wTan(a, u, a.R);
     const n = rh.clone().multiplyScalar(face), c = new T.Vector3().crossVectors(t, n).normalize();
-    const base = face < 0 ? a.rIn : a.rOut, pos = radial(base + face * b.H / 2, ang, wX(a, u) + b.across);
-    basis.makeBasis(t, n, c); q.setFromRotationMatrix(basis); mDum.compose(pos, q, sc.set(b.L, b.H, b.W)); blocks.setMatrixAt(bi, mDum);
+    const base = face < 0 ? a.rIn : a.rOut, foot = radial(base, ang, wX(a, u) + b.across);
+    const q = new T.Quaternion().setFromRotationMatrix(basis.makeBasis(t, n, c));
     const hh = k => hash(i, a.id.charCodeAt(0), 5, k), g = 0.2 + 0.32 * hh(36), bronze = hh(37) < 0.3;
-    blocks.setColorAt(bi, col.setRGB(bronze ? g * 1.3 : g, bronze ? g * 1.05 : g, bronze ? g * 0.62 : g * 1.06)); bi++;
-    const lit = Math.max(0, Math.min(1, Number(b.lit) || 0));
-    if (lit <= 0) return;
-    mDum.compose(pos.clone().addScaledVector(n, b.H / 2 + 0.05), q, sc.set(Math.min(b.L * 0.6, 2.5), 0.08, Math.min(b.W * 0.6, 2.5))); lits.setMatrixAt(li, mDum); lits.setColorAt(li, col.setRGB(lit, 0.82 * lit, 0.5 * lit)); li++; // roof light
-    const nl = Math.round(lit * 3); // up to 3 lit windows on the long sides
-    for (let j = 0; j < nl; j++) {
-      const hj = k => hash(i * 7 + j, a.id.charCodeAt(0), 5, k), sd = hj(40) < 0.5 ? -1 : 1;
-      const p2 = pos.clone().addScaledVector(t, (hj(41) - 0.5) * b.L * 0.8).addScaledVector(n, (hj(42) - 0.5) * b.H * 0.7).addScaledVector(c, sd * (b.W / 2 + 0.06));
-      mDum.compose(p2, q, sc.set(Math.min(b.L * 0.7, 1.5 + 3 * hj(43)), Math.min(1.2, b.H * 0.5), 0.08)); lits.setMatrixAt(li, mDum);
-      const k2 = (0.55 + 0.45 * hj(44)) * lit; lits.setColorAt(li, col.setRGB(k2, 0.78 * k2, 0.42 * k2)); li++;
+    const tone = [bronze ? g * 1.3 : g, bronze ? g * 1.05 : g, bronze ? g * 0.62 : g * 1.06];
+    const lit = Math.max(0, Math.min(1, Number(b.lit) || 0)), seed = Math.floor(hh(38) * 997);
+    const at = h => foot.clone().addScaledVector(n, h);
+    // the skirt: a low plinth a little wider than the block, standing on the hull, so no block floats
+    skirt.push([at(SKIRT_H / 2), q, [b.L + 0.8, SKIRT_H, b.W + 0.8], [tone[0] * 0.75, tone[1] * 0.75, tone[2] * 0.75], 0, seed]);
+    // the body, and on a tall block an inset upper tier: together exactly the block's height
+    const tiered = b.H > TALL && hh(39) < 0.75, hBody = (tiered ? b.H * 0.72 : b.H) - SKIRT_H;
+    body.push([at(SKIRT_H + hBody / 2), q, [b.L, hBody, b.W], tone, lit, seed]);
+    let roofH = SKIRT_H + hBody, rL = b.L, rW = b.W;
+    if (tiered) {
+      const hT = b.H - roofH; rL = b.L * 0.74; rW = b.W * 0.74;
+      tier.push([at(roofH + hT / 2), q, [rL, hT, rW], [tone[0] * 1.08, tone[1] * 1.08, tone[2] * 1.08], lit, seed + 1]);
+      roofH = b.H;
+    }
+    // roof plant: 0–3 small units on the top roof, inside the parapet (a stable hash of the block, no function claimed)
+    const units = Math.floor(hh(40) * 4);
+    for (let j = 0; j < units; j++) {
+      const hj = k => hash(i * 5 + j, a.id.charCodeAt(0), 6, k);
+      const ul = 1 + 1.6 * hj(1), uw = 1 + 1.4 * hj(2), uh = 0.6 + 1.0 * hj(3);
+      const mx = Math.max(0, rL / 2 - 0.7 - ul / 2), mz = Math.max(0, rW / 2 - 0.7 - uw / 2);
+      const p = at(roofH + uh / 2).addScaledVector(t, (hj(4) * 2 - 1) * mx).addScaledVector(c, (hj(5) * 2 - 1) * mz);
+      const k2 = 0.55 + 0.25 * hj(6);
+      plant.push([p, q, [ul, uh, uw], [k2, k2, k2 * 1.03], 0, seed + 2 + j]);
     }
   });
-  blocks.count = bi; lits.count = li; blocks.instanceMatrix.needsUpdate = lits.instanceMatrix.needsUpdate = true;
-  if (blocks.instanceColor) blocks.instanceColor.needsUpdate = true; if (lits.instanceColor) lits.instanceColor.needsUpdate = true;
-  blocks.frustumCulled = lits.frustumCulled = false; blocks.castShadow = blocks.receiveShadow = true;
-  station.add(blocks, lits);
+  CRUST.blocks = crustLayer('body', body, 2, 0.9, 0xffffff, true); // first: tests find the crust by its count
+  CRUST.tiers = crustLayer('tier', tier, 2, 0.8, 0xffffff, true);
+  CRUST.skirts = crustLayer('skirt', skirt, 1, 0.25, 0xffffff, false);
+  CRUST.plant = crustLayer('plant', plant, 1, 0.2, 0xffffff, false);
+  station.add(CRUST.blocks, CRUST.tiers, CRUST.skirts, CRUST.plant);
+  LOOK_LAYERS.push(CRUST.plant);
+  applyLook();
 }
 // ---------- structure detail, from detail/<area>.json: ribs, plating, windows, antennas, dishes, radiators, ports… ----------
 // Every part is built in its own surface frame - e1 along (the wing / the spine axis), e2 across, e3 out of the hull,
@@ -1391,6 +1542,7 @@ function setQuality(q) {
   try { if (window.localStorage) window.localStorage.setItem(Q_KEY, quality); } catch (e) { /* private mode: not remembered */ }
   renderer.setPixelRatio(quality === 'light' ? 1 : Math.min(2, window.devicePixelRatio || 1)); resize();
   renderer.shadowMap.enabled = quality === 'high';
+  applyLook();
   scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); }); // shaders change with shadows
 }
 const idle = () => paused || unseen;
@@ -1462,7 +1614,7 @@ function frame(now) {
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
+window.__gridScene = { CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
 
       })();
       embedBridge(grid, data.commit);
