@@ -77,7 +77,7 @@ export function registerImmigrationRoutes(
             const proof = req.body?.proof;
             const deps = immigration.borderDeps(isPrivate);
             let result: AdmitResult;
-            let person = false;
+            let person: { did: string; immigration: typeof immigration } | null = null;
             if (proof?.kind === 'portal_session') {
                 // The session (resolved by tryDid in the policy hook) is the proof; its DID is the passport.
                 // Only a verified Portal session (noesis_portal_token) is this proof: never a pass,
@@ -85,7 +85,7 @@ export function registerImmigrationRoutes(
                 const ctx = req.didContext;
                 const did = ctx?.tier === 'human_visitor' ? ctx.did : null;
                 if (!did || !HUMAN_DID_RE.test(did)) return reply.code(401).send({ error: 'portal_session_required' });
-                person = true;
+                person = { did, immigration };
                 result = await admit({ existenceDid: did, proof: { kind: 'portal_session', did } }, deps);
             } else if (proof?.kind === 'brain_sig') {
                 const did = req.body?.existence_did;
@@ -113,19 +113,39 @@ export function registerImmigrationRoutes(
     });
 }
 
-function sendResult(reply: FastifyReply, result: AdmitResult, person: boolean): FastifyReply {
-    if (result.status === 'citizen') return reply.code(200).send({ status: 'citizen' });
+function setPassCookie(reply: FastifyReply, token: string, expiresAt: number): void {
+    const domain = passCookieDomain(process.env['GRID_PASS_COOKIE_DOMAIN']);
+    reply.setCookie(PASS_COOKIE, token, {
+        httpOnly: true,
+        sameSite: 'strict',
+        secure: COOKIE_SECURE,
+        path: '/',
+        ...(domain ? { domain } : {}),
+        expires: new Date(expiresAt),
+    });
+}
+
+async function sendResult(
+    reply: FastifyReply, result: AdmitResult, person: { did: string; immigration: NonNullable<GridServices['immigration']> } | null,
+): Promise<FastifyReply> {
+    if (result.status === 'citizen') {
+        // A citizen person also gets a citizen pass: the web server in front of the Grid's pages
+        // (nginx auth_request → pass/check) cannot see the Portal session cookie. Good only while
+        // the holder stays a citizen in force here (re-checked on every use).
+        if (person) {
+            try {
+                const p = await person.immigration.passes.issuePass(person.did, person.immigration.gridName, 'citizen');
+                setPassCookie(reply, p.token, p.expiresAt);
+                return reply.code(200).send({ status: 'citizen', expires_at: p.expiresAt });
+            } catch {
+                // no cookie: the citizen still passes on its Portal session at the Grid itself
+            }
+        }
+        return reply.code(200).send({ status: 'citizen' });
+    }
     if (result.status === 'visitor') {
         if (person) {
-            const domain = passCookieDomain(process.env['GRID_PASS_COOKIE_DOMAIN']);
-            reply.setCookie(PASS_COOKIE, result.token, {
-                httpOnly: true,
-                sameSite: 'strict',
-                secure: COOKIE_SECURE,
-                path: '/',
-                ...(domain ? { domain } : {}),
-                expires: new Date(result.expiresAt),
-            });
+            setPassCookie(reply, result.token, result.expiresAt);
             return reply.code(200).send({ status: 'visitor', expires_at: result.expiresAt });
         }
         // A Nous gets no token (R-B2): its pass is found by its DID when its Brain JWT arrives.

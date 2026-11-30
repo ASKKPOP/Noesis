@@ -31,10 +31,12 @@ export function immigrationModeFrom(value: string | undefined): ImmigrationMode 
 
 /** What tryDid and the inside gate need to recognise a visitor. */
 export interface PassVerifier {
-    verifyPass(token: string): Promise<{ did: string; pid: string } | null>;
+    verifyPass(token: string): Promise<{ did: string; pid: string; basis: import('./pass-store.js').PassBasis } | null>;
     hasLivePass(did: string): Promise<boolean>;
     /** This Grid froze or exiled the DID since its pass was issued. Throws on lookup error. */
     isBarred(did: string): Promise<boolean>;
+    /** The DID is a citizen in force here now (for a citizen pass). Throws on lookup error. */
+    isCitizen(did: string): Promise<boolean>;
 }
 
 export interface Immigration {
@@ -164,6 +166,9 @@ export function createImmigration(o: ImmigrationOptions): Immigration {
         async isBarred(did) {
             const s = await gateStanding.standing(did);
             return s.frozenIn.some((g) => g.toLowerCase() === grid) || s.exiledFrom.some((e) => e.grid.toLowerCase() === grid);
+        },
+        async isCitizen(did) {
+            return (await gateStanding.standing(did)).citizenOf.some((g) => g.toLowerCase() === grid);
         },
     };
 

@@ -14,7 +14,11 @@ export interface PassRow {
     readonly issuedAt: number;
     readonly expiresAt: number;
     readonly revokedAt: number | null;
+    /** 'visitor' (the border admitted a non-citizen) or 'citizen' (a citizen person's pass). */
+    readonly basis: PassBasis;
 }
+
+export type PassBasis = 'visitor' | 'citizen';
 
 export interface PassStore {
     insert(row: PassRow): Promise<void>;
@@ -31,16 +35,16 @@ export function isLive(row: PassRow, now: number): boolean {
 }
 
 export const PASS_SQL = {
-    insert: 'INSERT INTO immigration_passes (pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?, NULL)',
-    get: 'SELECT pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at FROM immigration_passes WHERE pass_id = ? LIMIT 1',
-    liveFor: 'SELECT pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at FROM immigration_passes '
+    insert: 'INSERT INTO immigration_passes (pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis) VALUES (?, ?, ?, ?, ?, NULL, ?)',
+    get: 'SELECT pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis FROM immigration_passes WHERE pass_id = ? LIMIT 1',
+    liveFor: 'SELECT pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis FROM immigration_passes '
         + 'WHERE existence_did = ? AND grid_name = ? AND revoked_at IS NULL AND expires_at > ?',
     revoke: 'UPDATE immigration_passes SET revoked_at = ? WHERE pass_id = ? AND revoked_at IS NULL',
 } as const;
 
 interface Row extends RowDataPacket {
     pass_id: string; existence_did: string; grid_name: string;
-    issued_at: number | string; expires_at: number | string; revoked_at: number | string | null;
+    issued_at: number | string; expires_at: number | string; revoked_at: number | string | null; basis: string;
 }
 
 function fromRow(r: Row): PassRow {
@@ -51,6 +55,8 @@ function fromRow(r: Row): PassRow {
         issuedAt: Number(r.issued_at),
         expiresAt: Number(r.expires_at),
         revokedAt: r.revoked_at === null ? null : Number(r.revoked_at),
+        // fail-closed: anything but exactly 'visitor' is the stricter citizen basis
+        basis: r.basis === 'visitor' ? 'visitor' : 'citizen',
     };
 }
 
@@ -58,7 +64,7 @@ export class MySqlPassStore implements PassStore {
     constructor(private readonly pool: Pool) {}
 
     async insert(row: PassRow): Promise<void> {
-        await this.pool.query(PASS_SQL.insert, [row.passId, row.existenceDid, row.gridName, row.issuedAt, row.expiresAt]);
+        await this.pool.query(PASS_SQL.insert, [row.passId, row.existenceDid, row.gridName, row.issuedAt, row.expiresAt, row.basis]);
     }
 
     async get(passId: string): Promise<PassRow | null> {

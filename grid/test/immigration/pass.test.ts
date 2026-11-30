@@ -29,7 +29,7 @@ describe('visitor pass (B1)', () => {
         const claims = decodeJwt(token);
         expect(claims).toMatchObject({ sub: DID, grid: 'genesis', pid });
         expect(claims.exp).toBe(Math.floor(expiresAt / 1000));
-        expect(await svc.verifyPass(token)).toEqual({ did: DID, pid });
+        expect(await svc.verifyPass(token)).toEqual({ did: DID, pid, basis: 'visitor' });
         expect(await svc.hasLivePass(DID)).toBe(true);
     });
 

@@ -1989,7 +1989,9 @@ export const MIGRATIONS: Migration[] = [
         // D-V3-48 (Genesis Immigration Center, Area B): visitor passes. One row per pass the border
         // issued (Ruling R-B2): bound to (existence-DID, Grid), live while revoked_at IS NULL and
         // expires_at (ms since the epoch) is in the future. The signed token itself is never stored.
-        // A Nous's Brain carries no token: its pass is found here by its DID (R-B1).
+        // A Nous's Brain carries no token: its pass is found here by its DID (R-B1). basis 'citizen'
+        // is a citizen person's pass (for the crew's inside file behind nginx): good only while the
+        // holder is still a citizen in force here, checked on every use.
         version: 84,
         name: 'create_immigration_passes',
         up: `
@@ -2000,6 +2002,7 @@ export const MIGRATIONS: Migration[] = [
                 issued_at     BIGINT        NOT NULL,
                 expires_at    BIGINT        NOT NULL,
                 revoked_at    BIGINT        NULL,
+                basis         ENUM('visitor','citizen') NOT NULL DEFAULT 'visitor',
                 PRIMARY KEY (pass_id),
                 KEY idx_immigration_passes_did (existence_did, grid_name, expires_at)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4

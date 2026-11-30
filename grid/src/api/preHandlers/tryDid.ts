@@ -52,6 +52,9 @@ async function liveVisitor(passes: TryDidServices['passes'], did: string, viaTok
         if (viaToken !== undefined) {
             const v = await passes.verifyPass(viaToken);
             if (!v || v.did !== did) return false;
+            // A citizen pass is good only while its holder is a citizen in force here (a frozen or
+            // revoked Civic-DID ends it within the gate's standing window).
+            if (v.basis === 'citizen' && !(await passes.isCitizen(did))) return false;
         } else if (!(await passes.hasLivePass(did))) {
             return false;
         }
