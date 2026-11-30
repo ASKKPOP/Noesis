@@ -12,10 +12,13 @@ import {
     enterMessage,
     pauseMessage,
     INITIAL_MAP_STATE,
+    joinInside,
     parseGridData,
+    parseInsideData,
     parseRoomOccupants,
     parseRoomSales,
     type GridData,
+    type GridInterior,
     type MapState,
     type RoomSale,
 } from '@/components/worldmap/grid-model';
@@ -23,14 +26,29 @@ import { parseCrewModel, type CrewModel } from '@/components/worldmap/crew-layou
 import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
 import { isSuperseded, mountCrewBevy, rendererChoice, type CameraPreset, type CrewHandle } from '@/components/worldmap/orbital-bevy';
 import { gridTarget, type CrewGrid } from '@/components/worldmap/crew-grids';
+import { insideOpen, INITIAL_BORDER, roomsOpen, type BorderState } from '@/components/worldmap/border-state';
+import { BorderStore, borderStore, resetBorderStores, type BorderSource } from './border-store';
 
 export type GridLoad = { kind: 'loading' } | { kind: 'ok'; data: GridData } | { kind: 'none'; why: string };
+/**
+ * D-V3-48: the crew's inside file (`<grid>.inside.json`). `closed`: the border has not let the person in, so
+ * it is not asked for; `absent`: there is none (a one-file publish from before the split: the open file
+ * already holds every interior, as before); `refused`: the web server said no (back to the Center);
+ * `unreadable`: it could not be read or is not the open file's build.
+ */
+export type InsideLoad = 'closed' | 'loading' | 'ok' | 'absent' | 'refused' | 'unreadable';
 /** `sales`: the registry's word on each room; null until loaded, or when the feed cannot be read. */
-export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; occupants: Map<string, number> | null; outside: OutsideState; camera: CameraPreset; labels: boolean; grid: CrewGrid };
+/**
+ * `border`: the person's place at the Immigration Center (border-state.ts); `rooms`: the rooms the map may
+ * open now (roomsOpen, P-IMMMAP-01); `viewKey`: changes whenever the inside opens or closes, so the page
+ * reloads the crew viewer, which then reads (or no longer has) the inside file.
+ */
+export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; occupants: Map<string, number> | null; outside: OutsideState; camera: CameraPreset; labels: boolean; grid: CrewGrid; border: BorderState; rooms: readonly string[]; inside: InsideLoad; viewKey: number };
 export type MountCrew = (host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal: (why: string) => void, onGrid: (name: CrewGrid) => void) => Promise<CrewHandle>;
 
 export class GridStationStore {
-    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'overview', labels: true, grid: 'genesis' };
+    // the first stop is the arrival dock and its Immigration Center (D-V3-48)
+    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'dock', labels: true, grid: 'genesis', border: INITIAL_BORDER, rooms: [], inside: 'closed', viewKey: 0 };
     private readonly listeners = new Set<() => void>();
     private started = false;
     private frame: Window | null = null;
@@ -41,6 +59,12 @@ export class GridStationStore {
     private shown: boolean | null = null;
     /** What the viewer was last told: its render loop paused (Bevy draws the outside) or not. */
     private viewerPaused = false;
+    /** The open file's data (the inside file's interiors are joined onto it only while the inside is open). */
+    private openData: GridData | null = null;
+    private insideRooms: GridInterior[] | null = null;
+    private insideSeq = 0;
+    private readonly border: BorderSource;
+    private unsubBorder: (() => void) | null = null;
 
     constructor(
         private readonly grid: string,
@@ -49,20 +73,27 @@ export class GridStationStore {
         private readonly gridOrigin: string = '',
         private readonly fetchFn: typeof fetch = (...a) => fetch(...a),
         private readonly mountFn: MountCrew = mountCrewBevy,
-    ) {}
+        /** The Grid's border; by default the real one on `gridOrigin`. */
+        border?: BorderSource,
+    ) {
+        this.border = border ?? new BorderStore(gridOrigin, fetchFn);
+    }
 
     subscribe = (listener: () => void): (() => void) => {
         this.listeners.add(listener);
         if (!this.started && typeof window !== 'undefined') {
             this.started = true;
             window.addEventListener('message', this.onMessage);
+            this.unsubBorder = this.border.subscribe(this.onBorder);
+            this.onBorder();
             void this.load();
-            void this.loadSales();
         }
         return (): void => {
             this.listeners.delete(listener);
             if (this.listeners.size === 0 && this.started && typeof window !== 'undefined') {
                 window.removeEventListener('message', this.onMessage);
+                this.unsubBorder?.();
+                this.unsubBorder = null;
                 this.started = false;
             }
         };
@@ -111,14 +142,20 @@ export class GridStationStore {
         this.set({ labels: on });
     };
 
-    /** Ask the viewer to open a parcel (or the overview), same origin only. */
+    /** Ask the viewer to open a room (or the overview): only a room the map may open now (P-IMMMAP-01). */
+    enter = (parcel: string | null): void => {
+        if (parcel !== null && !this.snap.rooms.includes(parcel)) return;
+        this.post(enterMessage(parcel));
+    };
+
+    /** Ask the viewer something, same origin only. */
     post(msg: unknown): void {
         if (this.frame && typeof window !== 'undefined') this.frame.postMessage(msg, window.location.origin);
     }
 
     private set(next: Partial<GridStationSnapshot>): void {
         const s = { ...this.snap, ...next };
-        if (s.load === this.snap.load && s.map === this.snap.map && s.sales === this.snap.sales && s.occupants === this.snap.occupants && s.outside === this.snap.outside && s.camera === this.snap.camera && s.labels === this.snap.labels && s.grid === this.snap.grid) return;
+        if ((Object.keys(s) as (keyof GridStationSnapshot)[]).every((k) => s[k] === this.snap[k])) return;
         this.snap = s;
         // Bevy draws only while it shows (a room open in the viewer hides it)
         const show = bevyShown(s.outside);
@@ -142,10 +179,67 @@ export class GridStationStore {
         );
         if (map === this.snap.map) return;
         const reloaded = map.parcels !== this.snap.map.parcels; // a (re)loaded viewer starts unpaused
-        this.set({ map });
+        const rooms = roomsOpen(this.snap.border, map.parcels);
+        this.set({ map, rooms: sameList(rooms, this.snap.rooms) ? this.snap.rooms : rooms });
         if (reloaded && this.viewerPaused) this.post(pauseMessage(true));
-        this.step({ type: 'map', inside: map.inside, enterable: map.parcels });
+        this.step({ type: 'map', inside: map.inside, enterable: this.snap.rooms });
+        // a room the border does not let the map open (one the viewer opened on its own): back to the overview
+        if (map.inside !== null && !this.snap.rooms.includes(map.inside)) this.post(enterMessage(null));
     };
+
+    /**
+     * The border changed (P-IMMMAP-01). Opening: the inside file is read and the viewer reloaded so it reads it
+     * too. Closing (a pass that ended, any refusal): the inside rooms are dropped, the viewer reloaded without
+     * them, and only the open rooms stay enterable — the Center panel shows, never a blank view.
+     */
+    private onBorder = (): void => {
+        const border = this.border.getSnapshot().state;
+        if (border === this.snap.border) return;
+        const was = insideOpen(this.snap.border);
+        const open = insideOpen(border);
+        if (open === was) {
+            this.set({ border });
+            return;
+        }
+        this.insideSeq++;
+        this.insideRooms = null;
+        const rooms = roomsOpen(border, []);
+        this.set({ border, rooms, map: INITIAL_MAP_STATE, inside: open ? 'loading' : 'closed', viewKey: this.snap.viewKey + 1, load: this.gridLoad(border), ...(open ? {} : { sales: null, occupants: null }) });
+        this.step({ type: 'map', inside: null, enterable: rooms });
+        if (open) { void this.loadInside(); void this.loadSales(); }
+        else if (this.handle) { this.handle.camera('dock'); this.set({ camera: 'dock', grid: 'genesis' }); }
+    };
+
+    /** The open file's data, with the inside rooms joined on while the inside is open and they were read. */
+    private gridLoad(border: BorderState = this.snap.border): GridLoad {
+        if (!this.openData) return this.snap.load;
+        const d = this.insideRooms && insideOpen(border) ? joinInside(this.openData, this.insideRooms) : this.openData;
+        const cur = this.snap.load;
+        return cur.kind === 'ok' && cur.data === d ? cur : { kind: 'ok', data: d };
+    }
+
+    private async loadInside(): Promise<void> {
+        const seq = this.insideSeq;
+        let next: InsideLoad = 'unreadable';
+        let raw: unknown = null;
+        try {
+            const r = await this.fetchFn(`${this.base}/data/${this.grid}.inside.json`, { cache: 'no-store', credentials: 'same-origin' });
+            if (r.status === 404) next = 'absent';
+            else if (r.status === 401 || r.status === 403) next = 'refused';
+            else if (r.ok) { raw = await r.json(); next = 'ok'; }
+        } catch { /* unreadable */ }
+        if (seq !== this.insideSeq) return; // the border changed meanwhile
+        if (next === 'refused') { this.set({ inside: 'refused' }); this.border.insideRefused(); return; }
+        if (next === 'ok') {
+            await this.loaded; // the open file first: the inside file must be the same build
+            if (seq !== this.insideSeq) return;
+            const rooms = this.openData ? parseInsideData(raw, this.openData) : null;
+            if (!rooms) next = 'unreadable';
+            else this.insideRooms = rooms;
+        }
+        this.set({ inside: next });
+        this.set({ load: this.gridLoad() });
+    }
 
     private tryMount(): void {
         const host = this.host;
@@ -188,27 +282,43 @@ export class GridStationStore {
         this.step({ type: 'failed' });
     }
 
-    /** The parcel registry's feed, per room. A failure leaves `sales` null (the map then shows no prices). */
+    /**
+     * The parcel registry's feed, per room — an inside route (D-V3-48), so read only past the border, with the
+     * pass (credentials), and a 401/403 sends the person back to the Center. Any other failure leaves `sales`
+     * null (the map then shows no prices).
+     */
     private async loadSales(): Promise<void> {
         if (!this.gridOrigin) return;
+        const seq = this.insideSeq;
         try {
-            const r = await this.fetchFn(`${this.gridOrigin}/api/v1/civic/parcels`, { cache: 'no-store' });
+            const r = await this.fetchFn(`${this.gridOrigin}/api/v1/civic/parcels`, { cache: 'no-store', credentials: 'include' });
+            if (seq !== this.insideSeq) return; // the border changed meanwhile
+            if (r.status === 401 || r.status === 403) { this.border.insideRefused(); return; }
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
             const feed: unknown = await r.json();
+            if (seq !== this.insideSeq) return;
             this.set({ sales: parseRoomSales(feed), occupants: parseRoomOccupants(feed) });
         } catch (e) {
             console.warn('[grid-station] parcel registry feed unavailable:', e instanceof Error ? e.message : e);
         }
     }
 
-    private async load(): Promise<void> {
+    private loaded: Promise<void> = Promise.resolve();
+
+    private load(): Promise<void> {
+        this.loaded = this.loadOpen();
+        return this.loaded;
+    }
+
+    private async loadOpen(): Promise<void> {
         try {
             const r = await this.fetchFn(`${this.base}/data/${this.grid}.json`, { cache: 'no-store' });
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
             const raw: unknown = await r.json();
             const d = parseGridData(raw);
             this.crew = d ? parseCrewModel(raw) : null;
-            this.set({ load: d ? { kind: 'ok', data: d } : { kind: 'none', why: 'The published Grid data is not in a format this map reads.' } });
+            this.openData = d;
+            this.set({ load: d ? this.gridLoad() : { kind: 'none', why: 'The published Grid data is not in a format this map reads.' } });
         } catch {
             this.set({ load: { kind: 'none', why: `Grid ${this.grid} has not been published yet.` } });
         }
@@ -217,14 +327,16 @@ export class GridStationStore {
     }
 }
 
+const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+
 const stores = new Map<string, GridStationStore>();
 
-/** One store per Grid, base and Grid API origin. */
+/** One store per Grid, base and Grid API origin; the border is the one the page's panel shows (borderStore). */
 export function gridStationStore(grid: string, base: string, gridOrigin = ''): GridStationStore {
     const k = `${base}|${grid}|${gridOrigin}`;
     let s = stores.get(k);
     if (!s) {
-        s = new GridStationStore(grid, base, gridOrigin);
+        s = new GridStationStore(grid, base, gridOrigin, undefined, undefined, borderStore(gridOrigin));
         stores.set(k, s);
     }
     return s;
@@ -233,4 +345,5 @@ export function gridStationStore(grid: string, base: string, gridOrigin = ''): G
 /** Tests only: forget every store (each test starts from a fresh fetch). */
 export function resetGridStationStores(): void {
     stores.clear();
+    resetBorderStores();
 }

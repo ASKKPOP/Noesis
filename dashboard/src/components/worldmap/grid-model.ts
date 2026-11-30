@@ -69,7 +69,36 @@ export function parseGridData(x: unknown): GridData | null {
     return { grid: x.grid, commit: x.commit, publishedAt: x.publishedAt, model: { wings, parcels, interiors }, checker: { total: c.total, failed: c.failed } };
 }
 
-export type WingSummary = { id: string; zone: string; parcels: number; built: number; readyBuilt: number; buildYourself: number };
+/**
+ * D-V3-48: the crew's inside file (`/grids/data/<grid>.inside.json`, served only past the border) — the
+ * interiors left out of the open file. Its interiors, or null when it is malformed or not the same build
+ * as the open file (same version, grid and commit): never a half-matched Grid.
+ */
+export function parseInsideData(x: unknown, open: Pick<GridData, 'grid' | 'commit'>): GridInterior[] | null {
+    if (!isObj(x) || x.version !== 1 || x.grid !== open.grid || x.commit !== open.commit) return null;
+    const m = x.model;
+    if (!isObj(m) || !Array.isArray(m.interiors) || m.interiors.length > MAX_PARCELS) return null;
+    const out: GridInterior[] = [];
+    for (const i of m.interiors) {
+        if (!isObj(i) || typeof i.parcel !== 'string' || !PARCEL_ID.test(i.parcel) || !Array.isArray(i.items)) return null;
+        out.push({ parcel: i.parcel, items: i.items });
+    }
+    return out;
+}
+
+/** The open file's data with the inside file's interiors added (each room once; the open file's copy wins). */
+export function joinInside(open: GridData, inside: readonly GridInterior[]): GridData {
+    const have = new Set(open.model.interiors.map((i) => i.parcel));
+    const extra: GridInterior[] = [];
+    for (const i of inside) {
+        if (have.has(i.parcel)) continue;
+        have.add(i.parcel);
+        extra.push(i);
+    }
+    return extra.length === 0 ? open : { ...open, model: { ...open.model, interiors: [...open.model.interiors, ...extra] } };
+}
+
+export type WingSummary ={ id: string; zone: string; parcels: number; built: number; readyBuilt: number; buildYourself: number };
 
 /** P-GRIDMAP-03: one row per wing; each parcel counted once, in its own wing; built ⊆ parcels. */
 export function wingSummary(d: GridData['model']): WingSummary[] {

@@ -223,7 +223,7 @@ fn crew_grid_opens_draws_picks_and_closes() {
     assert_eq!(lit_suns(&mut app), 1, "one directional light draws (WebGL2's limit): the crew view's sun");
     assert_eq!(noesis_viz::crew::labels(app.world_mut()), 11, "a label per spine section (4), the hub, and each wing (6)");
     // camera presets: known names are taken; anything else is the overview
-    for (name, want) in [("spine", "spine"), ("earth", "earth"), ("wing", "wing"), ("nowhere", "overview"), ("overview", "overview")] {
+    for (name, want) in [("spine", "spine"), ("earth", "earth"), ("wing", "wing"), ("dock", "dock"), ("nowhere", "overview"), ("overview", "overview")] {
         scene::push(Cmd::CrewCamera(name.into()));
         app.update();
         assert_eq!(noesis_viz::crew::camera_preset(app.world_mut()), want);
@@ -416,4 +416,19 @@ fn operations_ring_tube_is_thick_enough_for_the_civic_center() {
     // the Civic Center's room: floor 49.4 m from the axis, 4.5 m high, 14 m wide, 26 m long; all inside the tube
     let far = (49.4f64 * 49.4 + 13.0 * 13.0).sqrt() - 48.0;
     assert!((7.0f64 * 7.0 + far * far).sqrt() <= 9.0 - 1.0 && (7.0f64 * 7.0 + (48.0 - 44.9) * (48.0 - 44.9)).sqrt() <= 9.0 - 1.0);
+}
+
+/// D-V3-48: the "dock" preset looks at the spine's +x end (the arrival dock and the Immigration Center),
+/// from the dock's side, closer than the overview.
+#[test]
+fn dock_preset_faces_the_arrival_end() {
+    let model: noesis_viz::crew_layout::CrewModel = serde_json::from_str(&crew_genesis()).unwrap();
+    let l = noesis_viz::crew_layout::layout_crew(&model);
+    let (az, _el, dist, at, follow) = noesis_viz::crew::preset(&l, "dock");
+    let (_, _, overview_dist, _, _) = noesis_viz::crew::preset(&l, "overview");
+    assert_eq!(at, [l.x1, 0.0, 0.0], "the target is the spine's +x end");
+    assert!(l.x1 > l.xm, "the +x end lies past the station's middle");
+    assert!(az.sin() > 0.9, "the camera sits on the +x side (az {az})");
+    assert!(dist < overview_dist && dist > 0.0, "closer than the overview ({dist} vs {overview_dist})");
+    assert!(!follow);
 }

@@ -12,7 +12,10 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-station-store';
-import { enterMessage, GRID_ID, INITIAL_MAP_STATE, occupantText, saleText, wingSummary } from './grid-model';
+import { borderStore } from '@/lib/stores/border-store';
+import BorderPanel from './border-panel';
+import { INITIAL_BORDER, insideOpen } from './border-state';
+import { GRID_ID, INITIAL_MAP_STATE, occupantText, saleText, wingSummary } from './grid-model';
 import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
 import { CAMERA_PRESETS, type CameraPreset } from './orbital-bevy';
 import { CREW_GRIDS, formingText, gridLabel } from './crew-grids';
@@ -20,27 +23,29 @@ import { CREW_GRIDS, formingText, gridLabel } from './crew-grids';
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
 
-const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'overview', labels: true, grid: 'genesis' };
+const SERVER_SNAPSHOT: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'dock', labels: true, grid: 'genesis', border: INITIAL_BORDER, rooms: [], inside: 'closed', viewKey: 0 };
 /** The Grid API (the parcel registry: owners and prices). */
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
 
 export default function GridStationModel({ grid = 'genesis' }: { grid?: string }): React.ReactElement {
     const id = GRID_ID.test(grid) ? grid : 'genesis';
     const store = gridStationStore(id, GRIDS_BASE, GRID_ORIGIN);
-    const { load, map, sales, occupants, outside, camera, labels, grid: aim } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    const { load, map, sales, occupants, outside, camera, labels, grid: aim, border, rooms, inside, viewKey } = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER_SNAPSHOT);
+    const passed = insideOpen(border);
     // ref callbacks, not effects: the store learns which window is the viewer's and where Bevy draws
     const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
     const bevyRef = store.setBevyHost;
     const bevyOn = bevyShown(outside);
-    const open = (parcel: string | null) => store.post(enterMessage(parcel));
+    const open = (parcel: string | null) => store.enter(parcel);
 
     const wings = useMemo(() => (load.kind === 'ok' ? wingSummary(load.data.model) : []), [load]);
-    const enterable = new Set(map.parcels);
+    const enterable = new Set(rooms); // P-IMMMAP-01: rooms open only past the border
 
     return (
         <div style={S.page}>
             <div style={S.view}>
                 <iframe
+                    key={viewKey /* the inside opened or closed: the viewer reloads and reads (or loses) the inside file */}
                     ref={frameRef}
                     title={`Grid ${id}: 3D view of the station as built`}
                     src={`${GRIDS_BASE}/?grid=${id}&embed=1`}
@@ -52,6 +57,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
             </div>
             <aside style={S.side} aria-label="Grid summary">
                 <h1 style={S.h1}>Grid {id}</h1>
+                <BorderPanel store={borderStore(GRID_ORIGIN)} grid={id} inside={inside} />
                 {load.kind === 'loading' && <p style={S.meta}>Loading the Grid…</p>}
                 {load.kind === 'none' && <p style={S.meta} role="status">{load.why}</p>}
                 {load.kind === 'ok' && (
@@ -70,12 +76,12 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                                         <td style={S.td}>{w.id}</td>
                                         <td style={S.td}>{w.zone}</td>
                                         <td style={S.td}>{w.parcels}</td>
-                                        <td style={S.td}>{w.buildYourself ? `${w.built} · ${w.buildYourself} sold empty` : w.built}</td>
+                                        <td style={S.td}>{!passed ? '—' : w.buildYourself ? `${w.built} · ${w.buildYourself} sold empty` : w.built}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
-                        <h2 style={S.h2}>Look inside</h2>
+                        {passed && <><h2 style={S.h2}>Look inside</h2>
                         <div style={S.row}>
                             <button type="button" style={map.inside === null ? S.on : S.btn} onClick={() => open(null)}>Overview</button>
                         </div>
@@ -95,7 +101,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                                         {occupantText(occupants?.get(p.id)) ? ` · ${occupantText(occupants?.get(p.id))}` : ''}
                                     </button>
                                 ))}
-                        </div>
+                        </div></>}
                         {!map.grid && <p style={S.meta}>The 3D view is starting…</p>}
                     </>
                 )}
@@ -139,7 +145,9 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                     Outside drawn by {outside.renderer === 'bevy' ? 'Bevy' : outside.renderer === 'three' ? 'the crew viewer (three.js)' : 'the crew viewer while Bevy starts'}; rooms by the crew viewer.
                 </p>
                 <p style={S.meta}>
-                    {sales
+                    {!passed
+                        ? 'Prices, owners and who is inside are shown past the border.'
+                        : sales
                         ? 'Prices, owners and who is inside: the Grid’s parcel registry, live (each Genesis parcel is one of these rooms).'
                         : 'The Grid’s parcel registry (prices, owners, who is inside) could not be read just now.'}{' '}
                     The earlier <a href="/worldmap/ring" style={S.a}>ring view</a> is still there.
@@ -151,7 +159,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
 
 /** The viewer's camera button names (scene.js camItems). */
 function cameraLabel(k: CameraPreset, wing: string | undefined): string {
-    return k === 'overview' ? 'Overview' : k === 'spine' ? 'Along the spine' : k === 'earth' ? 'With Earth' : `Close to wing ${wing ?? ''}`;
+    return k === 'overview' ? 'Overview' : k === 'spine' ? 'Along the spine' : k === 'earth' ? 'With Earth' : k === 'dock' ? 'Arrival dock' : `Close to wing ${wing ?? ''}`;
 }
 
 const S: Record<string, React.CSSProperties> = {

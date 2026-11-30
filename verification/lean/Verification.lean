@@ -16,3 +16,4 @@ import Verification.SkillTrust
 import Verification.CrewBuilt
 import Verification.ImmigrationStanding
 import Verification.Immigration
+import Verification.ImmigrationMap

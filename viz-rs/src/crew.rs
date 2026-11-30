@@ -957,6 +957,8 @@ pub fn preset(l: &CrewLayout, name: &str) -> (f32, f32, f32, V3, bool) {
     match name {
         "spine" => (0.08, 0.12, ext * 2.6, [xm, 0.0, 0.0], false),
         "earth" => (0.9, 0.5, ext * 6.5, [0.0, -l.ext * 0.45, 0.0], false),
+        // D-V3-48: the arrival dock at the spine's +x end, where the Immigration Center is: a Grid's first stop
+        "dock" => (1.25, 0.22, ext * 0.9, [l.x1, 0.0, 0.0], false),
         "wing" if !l.wings.is_empty() => (0.7, 0.2, ((l.wings[0].w * 10.0) as f32).max(120.0), wing_center(l), true),
         _ => (0.95, 0.32, ext * 3.2, [xm, 0.0, 0.0], false),
     }
@@ -1202,7 +1204,7 @@ fn commands(
             Cmd::CrewCamera(name) => {
                 let Some(l) = c.layout.as_ref() else { continue };
                 let (az, el, dist, at, follow) = preset(l, &name);
-                let known = matches!(name.as_str(), "overview" | "spine" | "earth") || (name == "wing" && follow);
+                let known = matches!(name.as_str(), "overview" | "spine" | "earth" | "dock") || (name == "wing" && follow);
                 c.goal = Some((az, el, dist, fixed_world(l.xm, at)));
                 c.follow = follow;
                 c.preset = if known { name } else { "overview".into() };
