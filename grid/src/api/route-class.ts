@@ -151,9 +151,9 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/governance/laws': 'inside', // public
     'GET /api/v1/governance/laws/:id': 'inside', // public
     'GET /api/v1/governance/proposals': 'inside', // public
-    'POST /api/v1/governance/proposals/:id/ballots/commit': 'inside', // public
+    'POST /api/v1/governance/proposals/:id/ballots/commit': 'inside', // civic_did_required
     'GET /api/v1/governance/proposals/:id/ballots/history': 'inside', // operator_only
-    'POST /api/v1/governance/proposals/:id/ballots/reveal': 'inside', // public
+    'POST /api/v1/governance/proposals/:id/ballots/reveal': 'inside', // civic_did_required
     'GET /api/v1/governance/proposals/:id/body': 'inside', // operator_only
     'POST /api/v1/governance/propose': 'inside', // civic_did_required
     'POST /api/v1/governance/reveal': 'inside', // civic_did_required

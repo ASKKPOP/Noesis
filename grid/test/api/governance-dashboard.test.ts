@@ -20,6 +20,21 @@ import { computeCommitHash } from '../../src/governance/commit-reveal.js';
 import { registerGovernanceRoutes } from '../../src/api/governance/index.js';
 import type { GovernanceStore } from '../../src/governance/store.js';
 
+// The server resolves the caller (req.didContext) and reads the Grid's clock. In these route tests the
+// caller is the x-test-caller header, else the DID the body names (a client naming itself), and the
+// clock stands at the tick the body names (as if the request arrived then).
+function testIdentity(app: { addHook: (n: 'preHandler', f: (req: any) => Promise<void>) => unknown }, clock: { tick: number }): void {
+    app.addHook('preHandler', async (req: any) => {
+        const b = (req.body ?? {}) as Record<string, unknown>;
+        const h = req.headers['x-test-caller'];
+        const did = typeof h === 'string' ? h : (b['voter_did'] ?? b['proposer_did']);
+        if (typeof did === 'string') req.didContext = { did, tier: 'civic_member' };
+        for (const k of ['committed_at_tick', 'revealed_at_tick', 'opened_at_tick']) {
+            if (typeof b[k] === 'number') clock.tick = b[k] as number;
+        }
+    });
+}
+
 const ALICE = 'did:noesis:alice';
 const VALID_NONCE = '00000000000000000000000000000000';
 
@@ -44,7 +59,9 @@ async function buildApp(): Promise<{ app: FastifyInstance; audit: AuditChain; st
     const registry = makeRegistry();
     const logos = makeLogos();
 
-    await registerGovernanceRoutes(app, { audit, store, registry, logos });
+    const clock = { tick: 0 };
+    testIdentity(app, clock);
+    await registerGovernanceRoutes(app, { audit, store, registry, logos, currentTick: () => clock.tick });
     await app.ready();
     return { app, audit, store };
 }

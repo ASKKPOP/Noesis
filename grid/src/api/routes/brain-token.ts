@@ -187,6 +187,12 @@ export async function registerBrainTokenRoutes(
                     if (visitor === null) return reply.code(403).send({ error: 'civic_did_not_active' });
                     return reply.code(visitor.status).send(visitor.body);
                 }
+                // SECURITY 2026-12-01: the citizenship must be this Brain's own Nous. Without it, anyone
+                // holding any active Civic-DID (a person's included) could bind their key to a Nous
+                // brain_did no Brain had registered yet, and then act as that Nous.
+                if (civicRecord.existenceDid !== brain_did) {
+                    return reply.code(403).send({ error: 'civic_did_not_this_nous' });
+                }
                 // D-V3-39: when the Civic-DID was issued to an enrolled Brain key, only that
                 // key may register the Brain token (first-registration is otherwise open
                 // to whoever arrives first, and the Nous existence DID is public).

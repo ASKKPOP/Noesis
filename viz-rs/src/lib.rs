@@ -1,6 +1,7 @@
 //! Noēsis world view in Bevy (option C) — see README.md.
 pub mod layout;
 pub mod geo;
+pub mod camera_input;
 pub mod crew_detail;
 pub mod crew_grids;
 pub mod crew_labels;

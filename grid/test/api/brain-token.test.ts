@@ -12,6 +12,7 @@
  *   8. ROUTE_DID_POLICY has explicit entries for both new routes
  */
 
+import fc from 'fast-check';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { generateKeyPairSync, sign as cryptoSign, createPrivateKey, createPublicKey } from 'node:crypto';
 import { SignJWT } from 'jose';
@@ -246,6 +247,32 @@ describe('POST /api/v1/brain/token/register — error cases', () => {
     });
 });
 
+describe('P-BIND-02: a Brain key registers only under its own Nous\'s citizenship (SECURITY 2026-12-01)', () => {
+    it('any other Nous (or person) presenting CIVIC_DID — which belongs to BRAIN_DID — is refused and nothing is stored', async () => {
+        const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
+        const RUNS = Number(process.env.FC_RUNS ?? 1000);
+        console.log(`[brain-token binding] seed=${SEED} runs=${RUNS}`);
+        const brainStore = makeMockBrainTokenStore();
+        const { app } = buildTestApp({ withBrainStore: brainStore });
+        await app.ready();
+        const other = fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,20}$/).map((s) => `did:noesis:nous:${s}`).filter((d) => d !== BRAIN_DID);
+        let n = 0;
+        await fc.assert(fc.asyncProperty(other, async (brainDid) => {
+            n += 1;
+            const remoteAddress = `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`; // a fresh address each case (the per-IP rate limit)
+            const now = Math.floor(Date.now() / 1000);
+            const { publicKeyJwk, signCanonical } = generateBrainKeyPair();
+            const signature = signCanonical(brainDid, CIVIC_DID, publicKeyJwk, now, now + 86400);
+            const res = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', remoteAddress,
+                payload: { brain_did: brainDid, civic_did: CIVIC_DID, public_key_jwk: publicKeyJwk, issued_at: now, expires_at: now + 86400, signature } });
+            expect(res.statusCode).toBe(403);
+            expect(res.json()).toMatchObject({ error: 'civic_did_not_this_nous' });
+            expect(await brainStore.getByDid(brainDid)).toBeNull();
+        }), { seed: SEED, numRuns: RUNS });
+        await app.close();
+    });
+});
+
 describe('POST /api/v1/brain/token/revoke', () => {
     let appNoAuth: FastifyInstance;
     let appGov: FastifyInstance;
@@ -316,7 +343,8 @@ describe('POST /api/v1/brain/token — SECURITY (D-SEC-05): public register cann
 
     it('re-register of a REVOKED brain_did with a DIFFERENT key: revocation is NOT cleared and the key is NOT overwritten', async () => {
         const now = Math.floor(Date.now() / 1000);
-        const brainDid = 'did:noesis:nous:rotation-test-001';
+        // the citizenship must be this Brain's own Nous (SECURITY 2026-12-01): CIVIC_DID belongs to BRAIN_DID
+        const brainDid = BRAIN_DID;
         const civicDid = CIVIC_DID;
 
         // Step 1: legitimate first registration with key A.

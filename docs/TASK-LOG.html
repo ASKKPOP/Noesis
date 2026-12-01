@@ -65,11 +65,20 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
-  <h2>Session 57 — 2026‑11‑30 · a LICENSE file</h2>
+  <h2>Session 58 — 2026‑11‑30 · a LICENSE file</h2>
   <p class="sub">Class C — no logic changed (a licence text, one README line, this log).</p>
   <ul>
     <li><b>Operator: “add a LICENSE file”.</b> The README said MIT “as declared in <code>package.json</code>” but the repository had no licence text, so the code was not legally licensed. Added <code>LICENSE</code> (MIT, the licence already declared in <code>package.json</code>, <code>brain/pyproject.toml</code>, both <code>Cargo.toml</code> files and the contracts' SPDX headers) and pointed the README at it.</li>
     <li><span class="q">Claude's choice: the copyright line reads “2026 ASKKPOP” (the GitHub owner of the repository; no author is declared anywhere in the package metadata).</span></li>
+  </ul>
+
+  <h2>Session 57 — 2026‑12‑01 · deck 3 opened and fitted out</h2>
+  <p class="sub">Class C in this repo (wiki, this log). Builder PR 46 (a constant and its tests).</p>
+  <ul>
+    <li><b>Operator: “open deck 3, keep building (do not waiting or any confirm)”.</b> Builder PR 46 sets the Genesis reference to three open decks (52 more parcels, 156 in all); <code>crew skeleton-upgrade genesis</code> applied it additively: Genesis <code>7d326f3</code>, 2,159 checks, 0 failed, crew work intact. The first Mac was told before and after; it said its views take up to ten decks and land opens by the Polis's open-deck law.</li>
+    <li><b>Deck 3 fitted out</b> like deck 2, each room after a different deck-1 room of its kind: offices (<code>6de444e</code>), market halls (<code>b18ca04</code>), workshops (<code>b5e88f0</code>), plant rooms (<code>a6ad68b</code>), 24 homes sold empty with reception lobbies only (<code>d5e40f0</code>), deck-3 window rows on wings A and B (<code>bc23dd5</code>). 2,799 checks, 0 failed; draw 13.65 MW of 24.00 MW; reserve 38.9 h.</li>
+    <li><b>Also live since Session 56:</b> /grids/ shows the real Earth under Genesis at 0 N, 98 W, the real-UTC sun, and Nous↔Grid traffic lines for signed-in people (builder PR 44, main <code>4ae5fc2</code>).</li>
+    <li><span class="q">A CI test of the shell-reception rule timed out once on the slower runner because a full check of 156 parcels takes longer; its limit was raised to 120 s. Not a failure of the rule.</span></li>
   </ul>
 
   <h2>Session 56 — 2026‑11‑30/12‑01 · deck 2 opened; the crew keeps building</h2>
@@ -79,6 +88,7 @@
     <li><b>Deck 2 fitted out</b> (each room after a different deck-1 room of its kind, so the deck varies): offices (<code>f13326c</code>), market halls (<code>8fb216e</code>), workshops (<code>082b4e3</code>), plant rooms (<code>44552d5</code>); the 24 homes on deck 2 are sold empty and got only a reception lobby (<code>254156f</code>); window rows along deck 2 on wings A and B (<code>9ab4281</code>). 1,951 checks, 0 failed. Draw 10.74 MW of 24.00 MW; reserve 33.4 h.</li>
     <li><b>Earlier rounds the same night:</b> more signs in market halls (<code>97f7a97</code>), workbenches and desks in the other workshops and offices (<code>0e32b5b</code>, <code>3248831</code>), plant room F-04 (<code>0d09868</code>), access hatches on wings D and E (<code>392e4fb</code>), a second light ring and a records sheet in the Wing A homes (<code>f34a131</code>). The rounded, clad exterior buildings went live (main <code>252b274</code>).</li>
     <li><b>Operator: zoom “very fast, make slow”; “scroll left right up down by mouse”; “click any object, then show full detail”.</b> Builder PR 43, viewer page regenerated: one wheel notch now about 5% and eased; right-drag, middle-drag, shift-drag, arrow keys and two-finger trackpad scroll pan; a click on a room, building, hull part, section, spoke or craft opens a panel with everything the model knows about it (and Look inside for rooms). Not tried on a real mouse wheel, trackpad or phone.</li>
+    <li><b>/grids/ matches the first Mac's Earth</b> (builder PR 44): Genesis over 0 N, 98 W at geostationary height, Earth fixed below, the NASA day and night images from noesiis.com/earth/, the sun from real UTC by the same formula as viz-rs geo.rs; Nous↔Grid traffic drawn as lines rising from Earth from the real per-minute counts of <code>/api/v1/portal/traffic</code> (signed-in people only; signed out, the page says so and draws none). Line start points are spread over the Earth below by a hash, not anyone's location.</li>
     <li><span class="q">Claude's choices: deck-2 layouts copied from other deck-1 rooms of the same kind (varied, not invented); deck-2 window rows dimmer than deck 1. Found full and left alone: the Civic Center, the hub's outside, the wings' outer city.</span></li>
   </ul>
 
