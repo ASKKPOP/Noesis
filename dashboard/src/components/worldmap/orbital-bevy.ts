@@ -111,6 +111,8 @@ function bevyShell(): HTMLDivElement {
     const c = document.createElement('canvas');
     c.id = CANVAS_ID;
     c.style.cssText = 'display:block;width:100%;height:100%;outline:none';
+    // right-drag pans the map (viz-rs camera_input): no browser menu on the canvas
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
     shell.appendChild(c);
     return shell;
 }
