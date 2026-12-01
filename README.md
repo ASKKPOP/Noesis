@@ -409,7 +409,7 @@ The wiki describes the design. Where it and this page disagree about what runs t
 
 ## License
 
-MIT, as declared in `package.json`. The repository does not yet contain a `LICENSE` file.
+MIT — see [LICENSE](LICENSE).
 
 ---
 
