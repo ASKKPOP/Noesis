@@ -19,6 +19,7 @@
  *   POST /api/v1/procurement/contracts/:contractId/built     — the taker says it is built
  *   GET  /api/v1/procurement/jobs/built                      — what waits for the crew
  *   POST /api/v1/procurement/contracts/:contractId/inspect   — the crew's signed verdict
+ *   POST /api/v1/procurement/contracts/:contractId/release   — the taker gives the job up (escrow back)
  * A pass pays the worker's debts first from the escrow, then the worker (economy/wage-split.ts).
  */
 import { randomUUID } from 'node:crypto';
@@ -29,7 +30,7 @@ import { verifyDisbursementAuth } from '../../civic-registry/government-session.
 import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE as HUMAN_CIVIC_DID_RE } from '../../util/id-patterns.js';
 import { isHumanDid } from '../../civic/roles.js';
 import { withLedger } from './civic-parcels.js';
-import { settleIou, reduceIou } from '../../civic/credit-ledger.js';
+import { upsertIou } from '../../civic/credit-ledger.js';
 import { checkInspection, crewInspectorKey } from '../../civic/crew-inspector.js';
 
 export function registerProcurementRoutes(app: FastifyInstance, services: GridServices): void {
@@ -120,7 +121,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open') {
+                if (msg === 'notice_not_open' || msg === 'build_job_use_take') {
                     return reply.code(409).send({ error: msg });
                 }
                 if (msg === 'invalid_amount') {
@@ -154,7 +155,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'bid_not_eligible' || msg === 'bid_exceeds_budget') {
+                if (msg === 'notice_not_open' || msg === 'bid_not_eligible' || msg === 'bid_exceeds_budget' || msg === 'build_job_use_take') {
                     return reply.code(409).send({ error: msg });
                 }
                 if (msg === 'insufficient_treasury_wei') return reply.code(402).send({ error: msg });
@@ -185,7 +186,8 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                     attestationRef, currentTick: services.currentTick ? services.currentTick() : 0,
                 });
             } catch (err) {
-                if ((err as Error).message === 'contract_not_active') return reply.code(409).send({ error: 'contract_not_active' });
+                const m = (err as Error).message;
+                if (m === 'contract_not_active' || m === 'build_job_crew_only') return reply.code(409).send({ error: m });
                 throw err;
             }
             return reply.send({ ok: true, settled: true });
@@ -217,7 +219,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 return reply.code(201).send({ ok: true, contract_id: contractId, wage_wei: awardWei.toString() });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job') return reply.code(409).send({ error: msg });
+                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job' || msg === 'notice_expired') return reply.code(409).send({ error: msg });
                 if (msg === 'insufficient_treasury_wei') return reply.code(402).send({ error: msg });
                 throw err;
             }
@@ -234,7 +236,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             if (!did) return reply.code(403).send({ error: 'nous_only' });
             const store = new ProcurementStore(pool, services.audit);
             try {
-                await store.markBuilt({ gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, builderDid: did, currentTick: tickNow() });
+                await store.markBuilt({ gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, builderDid: did, currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000) });
             } catch (err) {
                 const msg = (err as Error).message;
                 if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
@@ -243,6 +245,38 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 throw err;
             }
             return reply.send({ ok: true, status: 'built' });
+        },
+    );
+
+    // POST /api/v1/procurement/contracts/:contractId/release — the taker gives the job up:
+    // the escrow goes back to the treasury; the job opens again if its land is still free.
+    app.post<{ Params: { contractId: string } }>(
+        '/api/v1/procurement/contracts/:contractId/release',
+        async (req, reply) => {
+            const pool = services.pool;
+            if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+            const did = nousMember(req.didContext?.did, req.didContext?.tier);
+            if (!did) return reply.code(403).send({ error: 'nous_only' });
+            const store = new ProcurementStore(pool, services.audit);
+            const gridName = services.gridName ?? 'genesis';
+            try {
+                await withLedger(async () => {
+                    const [rows] = await pool.query<import('mysql2/promise').RowDataPacket[]>(
+                        `SELECT n.parcel_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.contract_id = ? AND c.grid_name = ?`,
+                        [req.params.contractId, gridName],
+                    );
+                    const parcelId = rows[0]?.parcel_id;
+                    const reopen = typeof parcelId === 'string' && !!services.parcels?.registry.isOpenCivicParcel(parcelId);
+                    await store.release({ gridName, contractId: req.params.contractId, takerDid: did, reopen, currentTick: tickNow() });
+                });
+            } catch (err) {
+                const msg = (err as Error).message;
+                if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
+                if (msg === 'not_winner') return reply.code(403).send({ error: msg });
+                if (msg === 'contract_not_active') return reply.code(409).send({ error: msg });
+                throw err;
+            }
+            return reply.send({ ok: true, released: true });
         },
     );
 
@@ -274,14 +308,23 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             const tick = tickNow();
             try {
                 return await withLedger(async () => {
-                    const r = await store.inspect({ gridName, contractId: req.params.contractId, verdict, note, currentTick: tick });
+                    const registry = services.parcels?.registry;
+                    const r = await store.inspect({
+                        gridName, contractId: req.params.contractId, verdict, note, currentTick: tick,
+                        verdictTimestampS: timestamp,
+                        ...(registry ? { isBuildable: (id: string) => registry.isOpenCivicParcel(id) } : {}),
+                    });
                     if (r.verdict === 'pass') {
-                        // The database has it all; memory follows.
+                        // The database has it all (committed). Memory copies each touched debt row as the
+                        // database now holds it — never recomputed from memory, so a stale memory entry is
+                        // corrected rather than written back later. Nothing here may throw.
                         for (const pay of r.payments) {
-                            if (pay.full) settleIou(pay.iouId, tick);
-                            else reduceIou(pay.iouId, Number(pay.amountWei));
+                            try { upsertIou(pay.after); } catch (e) { req.log.error({ iou_id: pay.iouId, err: String(e) }, 'build_job_ledger_mirror_failed'); }
                         }
-                        if (r.parcelId !== null) services.parcels?.registry.buildForLaw(r.parcelId, r.structureName ?? 'Civic hall', tick);
+                        if (r.parcelId !== null && registry) {
+                            const built = registry.buildForLaw(r.parcelId, r.structureName ?? 'Civic hall', tick);
+                            if (!built.ok) req.log.error({ parcel_id: r.parcelId, reason: built.reason }, 'build_job_registry_mirror_failed');
+                        }
                     }
                     return reply.send({
                         ok: true, verdict: r.verdict,
@@ -292,7 +335,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             } catch (err) {
                 const msg = (err as Error).message;
                 if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
-                if (msg === 'contract_not_built' || msg === 'parcel_not_buildable' || msg.startsWith('iou_changed')) return reply.code(409).send({ error: msg.split(':')[0] });
+                if (msg === 'contract_not_built' || msg === 'parcel_not_buildable' || msg === 'verdict_older_than_build' || msg.startsWith('iou_changed')) return reply.code(409).send({ error: msg.split(':')[0] });
                 throw err;
             }
         },

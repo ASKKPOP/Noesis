@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { splitWage, type WageDebt } from '../../src/economy/wage-split.js';
+import { splitWage, compareIouIds, type WageDebt } from '../../src/economy/wage-split.js';
 
 const SEED = Number(process.env.FC_SEED ?? Date.now() % 2 ** 31);
 const RUNS = Number(process.env.FC_RUNS ?? 10_000);
@@ -24,7 +24,7 @@ const debts = fc.uniqueArray(
 const wage = fc.bigInt({ min: 0n, max: 60_000n });
 
 const ordered = (ds: readonly WageDebt[]) =>
-    [...ds].sort((a, b) => a.createdTick - b.createdTick || (a.iouId < b.iouId ? -1 : a.iouId > b.iouId ? 1 : 0));
+    [...ds].sort((a, b) => a.createdTick - b.createdTick || compareIouIds(a.iouId, b.iouId));
 
 describe('splitWage', () => {
     it(`P-DEBTWORK-02 conserves the wage (seed ${SEED})`, () => {
@@ -76,5 +76,8 @@ describe('splitWage', () => {
         });
         expect(splitWage(100n, ds).toWorkerWei).toBe(10n);
         expect(splitWage(0n, ds)).toEqual({ payments: [], toWorkerWei: 0n });
+        // same tick: by number, iou:9 before iou:12 (not as text)
+        expect(splitWage(5n, [{ iouId: 'iou:12', amountWei: 5n, createdTick: 1 }, { iouId: 'iou:9', amountWei: 5n, createdTick: 1 }]).payments)
+            .toEqual([{ iouId: 'iou:9', amountWei: 5n }]);
     });
 });

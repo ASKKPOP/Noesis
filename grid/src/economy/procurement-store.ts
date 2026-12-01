@@ -20,9 +20,10 @@
 import { createHash } from 'node:crypto';
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
-import { debitTreasuryWeiOnConn, creditAccountOnConn } from './wei-ops.js';
+import { debitTreasuryWeiOnConn, creditAccountOnConn, creditTreasuryWeiOnConn } from './wei-ops.js';
 import { earnCreditOnConn } from './credit-ops.js';
 import { splitWage } from './wage-split.js';
+import type { IouEntry } from '../civic/credit-ledger.js';
 import { CIVIC_WORK_CREDIT } from '../civic/founding-law.js';
 import { appendProcurementNoticeIssued } from '../audit/append-procurement-notice-issued.js';
 import { appendProcurementBidPlaced } from '../audit/append-procurement-bid-placed.js';
@@ -36,7 +37,7 @@ const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('
 /** The civic treasury's account sentinel (matches grid/src/api/routes/irs.ts). */
 const TREASURY_CIVIC_DID = 'did:civic:noesis:treasury';
 
-export interface InspectPayment { iouId: string; creditorDid: string; amountWei: bigint; full: boolean }
+export interface InspectPayment { iouId: string; creditorDid: string; amountWei: bigint; full: boolean; after: IouEntry }
 export interface InspectResult {
     verdict: 'pass' | 'fail';
     winnerDid: string;
@@ -105,13 +106,18 @@ export class ProcurementStore {
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, deadline_tick FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT status, deadline_tick, parcel_id FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.noticeId, p.gridName],
             );
             const notice = rows[0];
             if (!notice || notice.status !== 'open') {
                 await conn.rollback();
                 throw new Error('notice_not_open');
+            }
+            // A build job is taken at its budget (takeAtBudget), never bid on.
+            if (notice.parcel_id !== null && notice.parcel_id !== undefined) {
+                await conn.rollback();
+                throw new Error('build_job_use_take');
             }
             await conn.query(
                 `INSERT INTO procurement_bids (bid_id, notice_id, grid_name, bidder_did, price_wei, artifact_spec, status, created_at)
@@ -143,13 +149,17 @@ export class ProcurementStore {
         try {
             await conn.beginTransaction();
             const [noticeRows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, budget_wei FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT status, budget_wei, parcel_id FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.noticeId, p.gridName],
             );
             const notice = noticeRows[0];
             if (!notice || notice.status !== 'open') {
                 await conn.rollback();
                 throw new Error('notice_not_open');
+            }
+            if (notice.parcel_id !== null && notice.parcel_id !== undefined) {
+                await conn.rollback();
+                throw new Error('build_job_use_take');
             }
             const [bidRows] = await conn.query<RowDataPacket[]>(
                 `SELECT status, price_wei, notice_id, bidder_did FROM procurement_bids WHERE bid_id = ? AND grid_name = ? FOR UPDATE`,
@@ -211,13 +221,20 @@ export class ProcurementStore {
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, winner_did, award_wei, escrow_id FROM procurement_contracts WHERE contract_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT status, winner_did, award_wei, escrow_id,
+                        (SELECT n.parcel_id FROM procurement_notices n WHERE n.notice_id = procurement_contracts.notice_id) AS parcel_id
+                   FROM procurement_contracts WHERE contract_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.contractId, p.gridName],
             );
             const c = rows[0];
             if (!c || c.status !== 'active') {
                 await conn.rollback();
                 throw new Error('contract_not_active');
+            }
+            // A build job is paid only by the crew's inspection, debts first (inspect).
+            if (c.parcel_id !== null && c.parcel_id !== undefined) {
+                await conn.rollback();
+                throw new Error('build_job_crew_only');
             }
             winnerDid = String(c.winner_did);
             awardWei = BigInt(c.award_wei);
@@ -265,12 +282,13 @@ export class ProcurementStore {
         try {
             await conn.beginTransaction();
             const [noticeRows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, budget_wei, parcel_id FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT status, budget_wei, parcel_id, deadline_tick FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.noticeId, p.gridName],
             );
             const notice = noticeRows[0];
             if (!notice || notice.status !== 'open') throw new Error('notice_not_open');
             if (notice.parcel_id === null || notice.parcel_id === undefined) throw new Error('not_a_build_job');
+            if (p.currentTick > Number(notice.deadline_tick)) throw new Error('notice_expired');
             const [mine] = await conn.query<RowDataPacket[]>(
                 `SELECT contract_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built') FOR UPDATE`,
                 [p.gridName, p.takerDid],
@@ -322,7 +340,7 @@ export class ProcurementStore {
     }
 
     /** The taker says the work is done: the contract waits for the crew (`built`). */
-    async markBuilt(p: { gridName: string; contractId: string; builderDid: string; currentTick: number }): Promise<void> {
+    async markBuilt(p: { gridName: string; contractId: string; builderDid: string; currentTick: number; nowS: number }): Promise<void> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
             `SELECT status, winner_did FROM procurement_contracts WHERE contract_id = ? AND grid_name = ?`,
             [p.contractId, p.gridName],
@@ -332,8 +350,8 @@ export class ProcurementStore {
         if (String(c.winner_did) !== p.builderDid) throw new Error('not_winner');
         if (c.status !== 'active') throw new Error('contract_not_active');
         const [res] = await this.pool.query<ResultSetHeader>(
-            `UPDATE procurement_contracts SET status = 'built', updated_at = ? WHERE contract_id = ? AND grid_name = ? AND winner_did = ? AND status = 'active'`,
-            [p.currentTick, p.contractId, p.gridName, p.builderDid],
+            `UPDATE procurement_contracts SET status = 'built', built_at_s = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND winner_did = ? AND status = 'active'`,
+            [p.nowS, p.currentTick, p.contractId, p.gridName, p.builderDid],
         );
         if (res.affectedRows !== 1) throw new Error('contract_not_active');
     }
@@ -346,13 +364,19 @@ export class ProcurementStore {
      * escrow released; contract settled. Only a `built` contract can be inspected, so a replayed
      * verdict does nothing.
      */
-    async inspect(p: { gridName: string; contractId: string; verdict: 'pass' | 'fail'; note: string; currentTick: number }): Promise<InspectResult> {
+    async inspect(p: {
+        gridName: string; contractId: string; verdict: 'pass' | 'fail'; note: string; currentTick: number;
+        /** When the crew signed the verdict (unix s): a verdict older than the latest "built" is refused. */
+        verdictTimestampS: number;
+        /** Still free civic land? Checked before any money moves; absent = trust the row checks. */
+        isBuildable?: (parcelId: string) => boolean;
+    }): Promise<InspectResult> {
         const conn = await this.pool.getConnection();
         let out: InspectResult;
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, n.parcel_id, n.structure_name
+                `SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, n.parcel_id, n.structure_name
                    FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
                   WHERE c.contract_id = ? AND c.grid_name = ? FOR UPDATE`,
                 [p.contractId, p.gridName],
@@ -360,6 +384,10 @@ export class ProcurementStore {
             const c = rows[0];
             if (!c) throw new Error('contract_not_found');
             if (c.status !== 'built') throw new Error('contract_not_built');
+            // A verdict signed before the work was last said to be built is about an older attempt.
+            if (c.built_at_s !== null && c.built_at_s !== undefined && p.verdictTimestampS < Number(c.built_at_s)) {
+                throw new Error('verdict_older_than_build');
+            }
             const winner = String(c.winner_did);
             if (p.verdict === 'fail') {
                 await conn.query(
@@ -370,12 +398,16 @@ export class ProcurementStore {
                 return { verdict: 'fail', winnerDid: winner, payments: [], toWorkerWei: 0n, awardWei: BigInt(c.award_wei), parcelId: c.parcel_id === null ? null : String(c.parcel_id), structureName: c.structure_name === null ? null : String(c.structure_name) };
             }
             const awardWei = BigInt(c.award_wei);
+            if (c.parcel_id !== null && c.parcel_id !== undefined && p.isBuildable && !p.isBuildable(String(c.parcel_id))) {
+                throw new Error('parcel_not_buildable');
+            }
             const [debtRows] = await conn.query<RowDataPacket[]>(
-                `SELECT iou_id, creditor_civic_did, amount_wei, created_tick FROM civic_credit_ledger
+                `SELECT iou_id, creditor_civic_did, amount_wei, created_tick, reason_ref FROM civic_credit_ledger
                   WHERE grid_name = ? AND debtor_civic_did = ? AND settled_tick IS NULL FOR UPDATE`,
                 [p.gridName, winner],
             );
             const creditorOf = new Map(debtRows.map((r) => [String(r.iou_id), String(r.creditor_civic_did)]));
+            const rowOf = new Map(debtRows.map((r) => [String(r.iou_id), r]));
             const owed = new Map(debtRows.map((r) => [String(r.iou_id), BigInt(r.amount_wei)]));
             const split = splitWage(awardWei, debtRows.map((r) => ({
                 iouId: String(r.iou_id), amountWei: BigInt(r.amount_wei), createdTick: Number(r.created_tick),
@@ -395,7 +427,17 @@ export class ProcurementStore {
                 if (res.affectedRows !== 1) throw new Error(`iou_changed: ${pay.iouId}`);
                 const creditor = creditorOf.get(pay.iouId)!;
                 await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: creditor, amountWei: pay.amountWei, currentTick: p.currentTick });
-                payments.push({ iouId: pay.iouId, creditorDid: creditor, amountWei: pay.amountWei, full });
+                const row = rowOf.get(pay.iouId)!;
+                payments.push({
+                    iouId: pay.iouId, creditorDid: creditor, amountWei: pay.amountWei, full,
+                    // The row as it now stands in the database, for memory to copy.
+                    after: {
+                        iou_id: pay.iouId, creditor_civic_did: creditor, debtor_civic_did: winner,
+                        amount_wei: Number(full ? owed.get(pay.iouId)! : owed.get(pay.iouId)! - pay.amountWei),
+                        reason_ref: String(row.reason_ref ?? ''), created_tick: Number(row.created_tick),
+                        settled_tick: full ? p.currentTick : null,
+                    },
+                });
             }
             if (split.toWorkerWei > 0n) {
                 await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: winner, amountWei: split.toWorkerWei, currentTick: p.currentTick });
@@ -441,6 +483,37 @@ export class ProcurementStore {
             }
         }
         return out;
+    }
+
+    /**
+     * The taker gives a build job up (active or built, never once paid): the escrow goes back to
+     * the treasury and the job is cancelled. The notice opens again when its land is still free
+     * civic land (`reopen`), else it is cancelled too. The way out of a job stuck for any reason.
+     */
+    async release(p: { gridName: string; contractId: string; takerDid: string; reopen: boolean; currentTick: number }): Promise<void> {
+        const conn = await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            const [rows] = await conn.query<RowDataPacket[]>(
+                `SELECT status, winner_did, award_wei, escrow_id, notice_id FROM procurement_contracts WHERE contract_id = ? AND grid_name = ? FOR UPDATE`,
+                [p.contractId, p.gridName],
+            );
+            const c = rows[0];
+            if (!c) throw new Error('contract_not_found');
+            if (String(c.winner_did) !== p.takerDid) throw new Error('not_winner');
+            if (c.status !== 'active' && c.status !== 'built') throw new Error('contract_not_active');
+            const award = BigInt(c.award_wei);
+            if (award > 0n) await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: award, currentTick: p.currentTick });
+            await conn.query(`UPDATE labor_escrow SET status = 'reclaimed', updated_at = ? WHERE escrow_id = ? AND status = 'funded'`, [p.currentTick, String(c.escrow_id)]);
+            await conn.query(`UPDATE procurement_contracts SET status = 'cancelled', updated_at = ? WHERE contract_id = ? AND grid_name = ?`, [p.currentTick, p.contractId, p.gridName]);
+            await conn.query(`UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ? AND grid_name = ?`, [p.reopen ? 'open' : 'cancelled', p.currentTick, String(c.notice_id), p.gridName]);
+            await conn.commit();
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* the first error is the one to report */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
     }
 
     /** Build jobs waiting for the crew (no DIDs: the crew judges the work, not the worker). */

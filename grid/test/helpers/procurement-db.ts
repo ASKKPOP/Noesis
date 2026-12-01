@@ -46,11 +46,11 @@ export function makeProcurementDb(): ProcurementDb {
         if (q.startsWith('INSERT INTO procurement_notices')) {
             const withParcel = q.includes('parcel_id, structure_name');
             const [id, grid, ref, title, spec, budget, zone, fn] = p;
-            const [parcel, sname] = withParcel ? [p[8], p[9]] : [null, null];
-            notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), zone, function_type: fn, parcel_id: parcel, structure_name: sname, status: 'open' });
+            const [parcel, sname, deadline] = withParcel ? [p[8], p[9], p[10]] : [null, null, p[8]];
+            notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), zone, function_type: fn, parcel_id: parcel, structure_name: sname, status: 'open', deadline_tick: deadline });
             return done(1);
         }
-        if (q.startsWith('SELECT status, budget_wei, parcel_id FROM procurement_notices WHERE notice_id = ?')) {
+        if (q.startsWith('SELECT status, budget_wei, parcel_id, deadline_tick FROM procurement_notices WHERE notice_id = ?')) {
             const n = notices.get(String(p[0]));
             return rows(n && n.grid_name === p[1] ? [n] : []);
         }
@@ -77,12 +77,12 @@ export function makeProcurementDb(): ProcurementDb {
             const c = contracts.get(String(p[0]));
             return rows(c && c.grid_name === p[1] ? [c] : []);
         }
-        if (q.startsWith("UPDATE procurement_contracts SET status = 'built'")) {
-            const c = contracts.get(String(p[1]));
-            if (!c || c.grid_name !== p[2] || c.winner_did !== p[3] || c.status !== 'active') return done(0);
-            c.status = 'built'; return done(1);
+        if (q.startsWith("UPDATE procurement_contracts SET status = 'built', built_at_s = ?")) {
+            const c = contracts.get(String(p[2]));
+            if (!c || c.grid_name !== p[3] || c.winner_did !== p[4] || c.status !== 'active') return done(0);
+            c.status = 'built'; c.built_at_s = p[0]; return done(1);
         }
-        if (q.startsWith('SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, n.parcel_id, n.structure_name')) {
+        if (q.startsWith('SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, n.parcel_id, n.structure_name')) {
             const c = contracts.get(String(p[0]));
             if (!c || c.grid_name !== p[1]) return rows([]);
             const n = notices.get(String(c.notice_id))!;
@@ -93,7 +93,7 @@ export function makeProcurementDb(): ProcurementDb {
             if (!c || c.status !== 'built') return done(0);
             c.status = 'active'; c.inspection_note = p[0]; return done(1);
         }
-        if (q.startsWith('SELECT iou_id, creditor_civic_did, amount_wei, created_tick FROM civic_credit_ledger')) {
+        if (q.startsWith('SELECT iou_id, creditor_civic_did, amount_wei, created_tick, reason_ref FROM civic_credit_ledger')) {
             return rows([...ious.values()].filter((i) => i.grid_name === p[0] && i.debtor_civic_did === p[1] && i.settled_tick === null)
                 .map((i) => ({ ...i, amount_wei: String(i.amount_wei) })));
         }
@@ -121,6 +121,38 @@ export function makeProcurementDb(): ProcurementDb {
             const c = contracts.get(String(p[3]));
             if (!c || c.status !== 'built') return done(0);
             c.status = 'settled'; c.settled_count = Number(c.settled_count) + 1; return done(1);
+        }
+        if (q.startsWith('SELECT status, winner_did, award_wei, escrow_id, notice_id FROM procurement_contracts WHERE contract_id = ?')) {
+            const c = contracts.get(String(p[0]));
+            return rows(c && c.grid_name === p[1] ? [c] : []);
+        }
+        if (q.startsWith("UPDATE labor_escrow SET status = 'reclaimed'")) {
+            const e = escrow.get(String(p[1]));
+            if (!e || e.status !== 'funded') return done(0);
+            e.status = 'reclaimed'; return done(1);
+        }
+        if (q.startsWith("UPDATE procurement_contracts SET status = 'cancelled'")) {
+            const c = contracts.get(String(p[1])); if (c) c.status = 'cancelled';
+            return done(c ? 1 : 0);
+        }
+        if (q.startsWith('UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ?')) {
+            const n = notices.get(String(p[2])); if (n) n.status = p[0];
+            return done(n ? 1 : 0);
+        }
+        if (q.startsWith('SELECT n.parcel_id FROM procurement_contracts c JOIN procurement_notices n')) {
+            const c = contracts.get(String(p[0]));
+            return rows(c ? [{ parcel_id: notices.get(String(c.notice_id))!.parcel_id }] : []);
+        }
+        // The Polis paths (bid, award, settle) read these rows; for build jobs they must refuse.
+        if (q.startsWith('SELECT status, deadline_tick, parcel_id FROM procurement_notices WHERE notice_id = ?')
+            || q.startsWith('SELECT status, budget_wei, parcel_id FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE')) {
+            const n = notices.get(String(p[0]));
+            return rows(n && n.grid_name === p[1] ? [n] : []);
+        }
+        if (q.startsWith('SELECT status, winner_did, award_wei, escrow_id, (SELECT n.parcel_id')) {
+            const c = contracts.get(String(p[0]));
+            if (!c || c.grid_name !== p[1]) return rows([]);
+            return rows([{ ...c, parcel_id: notices.get(String(c.notice_id))!.parcel_id }]);
         }
         throw new Error(`procurement-db: unexpected statement: ${q}`);
     }
@@ -155,7 +187,7 @@ export function makeProcurementDb(): ProcurementDb {
         pool, accts, notices, contracts, escrow, ious, parcels,
         seedParcel(id) { parcels.set(id, { parcel_id: id, owner_civic_did: null, structure_type: null, structure_name: null }); },
         seedIou(r) {
-            ious.set(r.iou_id, { iou_id: r.iou_id, grid_name: 'genesis', creditor_civic_did: r.creditor, debtor_civic_did: r.debtor, amount_wei: r.amount, created_tick: r.created_tick, settled_tick: null, paid_tick: null });
+            ious.set(r.iou_id, { iou_id: r.iou_id, grid_name: 'genesis', creditor_civic_did: r.creditor, debtor_civic_did: r.debtor, amount_wei: r.amount, reason_ref: 'test', created_tick: r.created_tick, settled_tick: null, paid_tick: null });
         },
     };
     return db;

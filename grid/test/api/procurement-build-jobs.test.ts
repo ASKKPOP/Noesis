@@ -154,4 +154,55 @@ describe('build jobs', () => {
         const id = (await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).json().contract_id;
         expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).statusCode).toBe(409);
     });
+
+    it('the taker can give a job up: the escrow goes back and the job opens again', async () => {
+        const id = await takeAndBuild();
+        expect(h.db.accts.treasuryOf()).toBe(700n);
+        expect((await h.post(CREDITOR, `/api/v1/procurement/contracts/${id}/release`)).statusCode).toBe(403);
+        expect((await h.post(NOUS, `/api/v1/procurement/contracts/${id}/release`)).json()).toEqual({ ok: true, released: true });
+        expect(h.db.accts.treasuryOf()).toBe(1_000n);
+        expect(h.db.notices.get(N1)!.status).toBe('open');
+        // and it can be taken again (one live job: the released one no longer counts)
+        expect((await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).statusCode).toBe(201);
+    });
+
+    it('land that stopped being free civic land: the pass is refused before any money moves', async () => {
+        const id = await takeAndBuild();
+        expect(h.registry.buildForLaw(PARCEL, 'Something else', 1).ok).toBe(true);   // built some other way
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).json()).toEqual({ error: 'parcel_not_buildable' });
+        expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
+        // the way out: the taker releases it, and since the land is not free, the job is cancelled
+        await h.post(NOUS, `/api/v1/procurement/contracts/${id}/release`);
+        expect(h.db.accts.treasuryOf()).toBe(1_000n);
+        expect(h.db.notices.get(N1)!.status).toBe('cancelled');
+    });
+
+    it('a verdict signed before the work was last said to be built is refused', async () => {
+        const id = await takeAndBuild();
+        const old = verdict(id, 'fail', 'old', Math.floor(Date.now() / 1000) - 120);
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, old)).json()).toEqual({ error: 'verdict_older_than_build' });
+        expect(h.db.contracts.get(id)!.status).toBe('built');
+    });
+
+    it('memory copies the database even when memory was out of step', async () => {
+        recordIou(CREDITOR, NOUS, 50, 'cowork:z', 2);
+        const iou = allIous()[0]!;
+        // the database holds 120 for this debt (memory says 50: a save that did not land)
+        h.db.seedIou({ iou_id: iou.iou_id, creditor: CREDITOR, debtor: NOUS, amount: 400n, created_tick: 2 });
+        const id = await takeAndBuild();
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).statusCode).toBe(200);
+        expect(outstandingFor(NOUS)).toBe(100);           // 400 − 300, as the database now holds
+    });
 });
+
+describe('build jobs cannot be paid the Polis way', () => {
+    it('a build job cannot be bid on, awarded, or settled outside the crew inspection', async () => {
+        const store = new ProcurementStore(h.db.pool);
+        await expect(store.placeBid({ gridName: 'genesis', bidId: 'b', noticeId: N1, bidderDid: NOUS, priceWei: 0n, artifactSpec: '{}', currentTick: 2 })).rejects.toThrow('build_job_use_take');
+        await expect(store.award({ gridName: 'genesis', noticeId: N1, bidId: 'b', contractId: 'x', escrowId: 'y', currentTick: 2 })).rejects.toThrow('build_job_use_take');
+        const id = (await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).json().contract_id;
+        await expect(store.settleContract({ gridName: 'genesis', contractId: id, attestationRef: 'polis', currentTick: 3 })).rejects.toThrow('build_job_crew_only');
+        expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
+    });
+});
+

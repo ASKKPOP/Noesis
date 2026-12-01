@@ -3,7 +3,7 @@
    grid/src/civic/parcel-registry.ts revokeRole, grid/src/economy/procurement-store.ts
    takeAtBudget / markBuilt / inspect, grid/src/economy/wage-split.ts splitWage.
    A Nous takes a civic build job (the treasury pays the budget into escrow), says it is built,
-   and the crew passes or fails it. A pass pays the taker's debts oldest first, the last in part,
+   and the crew passes or fails it; until it is paid the taker may give it up (escrow back). A pass pays the taker's debts oldest first, the last in part,
    the rest to the taker. Meanwhile debts are recorded, paid with money, and roles revoked.
    P-DEBTWORK-01..05; P-DEBTWORK-06's boundary: only a crew verdict moves a built job. *)
 EXTENDS Naturals, Sequences, FiniteSets
@@ -88,9 +88,21 @@ CrewPass(c) ==
     /\ paid' = [paid EXCEPT ![c] = @ + 1]
     /\ UNCHANGED <<treasury, taker, role>>
 
-Next == \/ \E i \in Ious : Lend(i) \/ PayDebt(i)
+\* The taker gives the job up before it is paid: the escrow goes back to the treasury.
+Release(c, n) == /\ cst[c] \in Live /\ taker[c] = n
+                 /\ treasury' = treasury + escrow[c]
+                 /\ escrow' = [escrow EXCEPT ![c] = 0]
+                 /\ cst' = [cst EXCEPT ![c] = "cancelled"]
+                 /\ UNCHANGED <<bal, owed, taker, paid, role>>
+
+\* Every job finished or given up and nothing left to do: the world rests (not a deadlock).
+Done == /\ \A c \in Contracts : cst[c] \in {"settled", "cancelled"}
+        /\ UNCHANGED vars
+
+Next == \/ Done
+        \/ \E i \in Ious : Lend(i) \/ PayDebt(i)
         \/ Revoke
-        \/ \E c \in Contracts : CrewFail(c) \/ CrewPass(c) \/ \E n \in Nous : Take(c, n) \/ Built(c, n)
+        \/ \E c \in Contracts : CrewFail(c) \/ CrewPass(c) \/ \E n \in Nous : Take(c, n) \/ Built(c, n) \/ Release(c, n)
 
 Spec == Init /\ [][Next]_vars
 

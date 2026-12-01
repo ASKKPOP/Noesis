@@ -2023,11 +2023,13 @@ export const MIGRATIONS: Migration[] = [
             ALTER TABLE procurement_contracts
                 MODIFY COLUMN status ENUM('active','built','settled','cancelled') NOT NULL DEFAULT 'active',
                 ADD COLUMN inspection_note VARCHAR(500) NULL AFTER attested_tick,
+                ADD COLUMN built_at_s      BIGINT       NULL AFTER inspection_note,
                 ADD INDEX idx_grid_winner (grid_name, winner_did, status)
         `,
         down: `
             ALTER TABLE procurement_contracts
                 DROP INDEX idx_grid_winner,
+                DROP COLUMN built_at_s,
                 DROP COLUMN inspection_note,
                 MODIFY COLUMN status ENUM('active','settled','cancelled') NOT NULL DEFAULT 'active';
             ALTER TABLE procurement_notices

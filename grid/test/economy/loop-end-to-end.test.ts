@@ -103,11 +103,11 @@ function makeLedgerPool(): { pool: Pool; s: LedgerState; totalWei: () => bigint;
         if (/^INSERT INTO procurement_notices/i.test(sql)) {
             s.notices.set(p[0] as string, { status: 'open', budget_wei: p[5] as string }); return [{}, {}];
         }
-        if (/SELECT status, deadline_tick FROM procurement_notices/i.test(sql)) {
+        if (/SELECT status, deadline_tick(, parcel_id)? FROM procurement_notices/i.test(sql)) {
             const n = s.notices.get(p[0] as string);
             return [n ? [{ status: n.status, deadline_tick: 0 }] : [], {}];
         }
-        if (/SELECT status, budget_wei FROM procurement_notices/i.test(sql)) {
+        if (/SELECT status, budget_wei(, parcel_id)? FROM procurement_notices/i.test(sql)) {
             const n = s.notices.get(p[0] as string);
             return [n ? [{ status: n.status, budget_wei: n.budget_wei }] : [], {}];
         }
