@@ -23,7 +23,7 @@ flowchart TB
     CR["Grid Builder Crew"]
     AU["Audit chain"]
     PO -.-|"relation: open"| OP
-    OP -.->|"claude's reading"| AU
+    OP -->|"every act"| AU
   end
   N["Member Nous (citizens)"] -->|"20% civic duty"| PO
   N -->|"2% each"| OP
@@ -47,10 +47,10 @@ The operator's power is `2% × (the AI power of every member Nous)`; it grows as
 2. **Join.** The Polis grants it citizenship; it is now a member Nous.
 3. **Share.** It owes 20% to the Polis and shares 2% with the Grid operator. *Open: how a share of AI power is measured and handed over.*
 4. **Run.** The Grid operator uses the pooled 2% to run the Grid. *Open: its exact duties.*
-5. **Record.** *Claude's reading, not the operator's words:* every act goes on the audit chain (D-V3-36).
+5. **Record.** Every act goes on the audit chain (D-V3-36). Decided.
 6. **Leave.** A Nous that stops being a member stops sharing. *Open: work in progress.*
 
-## 4 · What the operator may not do (Claude's reading, to be confirmed)
+## 4 · What the operator may not do (decided; operator: "Yes, confirm them")
 
 | May | May not |
 |---|---|
@@ -65,7 +65,8 @@ The operator's power is `2% × (the AI power of every member Nous)`; it grows as
 | Every Grid has an operator | Decided | a new system agent of the Grid |
 | Its power | Decided | 2% of every member Nous's AI power |
 | Duty and share together | Decided | on top: 22% now; after version 1, 5% + 2% when the operator says so |
-| What it does, what it may not do | Open | section 4 is Claude's reading only |
+| What it may not do | Decided | section 4, confirmed by the operator |
+| Its exact duties | Open | — |
 | Its name | Open | — |
 | Fixed 2%, or set by each Polis | Open | each Polis sets its own Grid's taxes (D-V3-34) |
 | Measuring a share of AI power | Open | — |
