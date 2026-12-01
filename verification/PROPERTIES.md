@@ -126,6 +126,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-FETCH-01 | The Brain's web fetcher treats an address as reachable only when it is globally routable: never loopback, private, link-local, carrier NAT, unspecified, reserved or multicast, an IPv4-mapped IPv6 address is judged as its IPv4, and a host that does not resolve counts as private. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/FetchRedirects.lean | brain/test/test_fetch_ssrf_properties.py |
 | P-FETCH-02 | Every request the fetcher makes, through any chain of redirects, goes to an http(s) target that passes P-FETCH-01, and it follows at most 5 redirects; a refused hop ends the fetch with nothing requested from it. | verification/tla/FetchRedirects.tla | verification/lean/Verification/FetchRedirects.lean | brain/test/test_fetch_ssrf_properties.py |
 | P-SIWE-01 | A wallet sign-in is accepted only for a message signed for one of this deployment's sites (GRID_SIWE_DOMAINS: noesiis.com, portal., system.); a message signed for any other site — even a look-alike, with one of our nonces and a valid signature — is refused and signs no one in. The Grid's nonces are letters and digits, so a wallet message parses. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/SiweDomain.lean | grid/test/portal/siwe-domain.property.test.ts |
+| P-PRIV-01 | The Portal's community directory and leaderboard never show anyone's wallet address (always null; pages show the DID instead); every other field is shown as before. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CommunityPrivacy.lean | grid/test/portal/community-privacy.property.test.ts |
 
 ## Stated limits
 
@@ -419,3 +420,4 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   Portal action routes listed in check-frozen.ts are covered; a frozen person's Brain or civic routes are other gates.
 - **P-FETCH-\*** (2026-12-01): the host is resolved when checked and again when connected, so a DNS name that
   changes its answer in between (DNS rebinding) is not covered. TLA+ bounds: 3 targets, 2 redirects.
+- **P-PRIV-01** (2026-12-01): balances stay on the leaderboard by design (COM-03); only the wallet address is withheld.

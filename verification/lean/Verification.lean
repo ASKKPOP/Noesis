@@ -34,3 +34,4 @@ import Verification.BrainChoice
 import Verification.Sanctions
 import Verification.FetchRedirects
 import Verification.SiweDomain
+import Verification.CommunityPrivacy
