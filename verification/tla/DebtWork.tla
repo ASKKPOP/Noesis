@@ -3,7 +3,8 @@
    grid/src/civic/parcel-registry.ts revokeRole, grid/src/economy/procurement-store.ts
    takeAtBudget / markBuilt / inspect, grid/src/economy/wage-split.ts splitWage.
    A Nous takes a civic build job (the treasury pays the budget into escrow), says it is built,
-   and the crew passes or fails it. A taken job must be finished: it never goes back (operator 2026-12-01). A pass pays the taker's debts oldest first, the last in part,
+   and the crew passes or fails it. A taken job must be finished: it never goes back. Working time is paid even on a fail, and a fail
+   fires the taker from that job (operator 2026-12-01). A pass pays the taker's debts oldest first, the last in part,
    the rest to the taker. Meanwhile debts are recorded, paid with money, and roles revoked.
    P-DEBTWORK-01..05; P-DEBTWORK-06's boundary: only a crew verdict moves a built job. *)
 EXTENDS Naturals, Sequences, FiniteSets
@@ -19,8 +20,8 @@ Creditor == [i \in {"i1", "i2", "i3"} |-> IF i = "i3" THEN a ELSE b]
 Ious == {Order[k] : k \in 1..Len(Order)}
 Live == {"active", "built"}
 
-VARIABLES treasury, bal, owed, cst, taker, escrow, paid, role, founded
-vars == <<treasury, bal, owed, cst, taker, escrow, paid, role, founded>>
+VARIABLES treasury, bal, owed, cst, taker, escrow, paid, role, founded, work, fired
+vars == <<treasury, bal, owed, cst, taker, escrow, paid, role, founded, work, fired>>
 
 RECURSIVE SumF(_, _)
 SumF(f, S) == IF S = {} THEN 0 ELSE LET x == CHOOSE y \in S : TRUE IN f[x] + SumF(f, S \ {x})
@@ -38,38 +39,40 @@ Init == /\ treasury = Treasury0
         /\ paid = [c \in Contracts |-> 0]
         /\ role = TRUE
         /\ founded = FALSE
+        /\ work = [c \in Contracts |-> 0]
+        /\ fired = [c \in Contracts |-> {}]
 
 \* A debt is recorded (co-work not paid): bookkeeping only, no money moves.
 Lend(i) == /\ owed[i] < MaxOwed
            /\ owed' = [owed EXCEPT ![i] = @ + 1]
-           /\ UNCHANGED <<treasury, bal, cst, taker, escrow, paid, role, founded>>
+           /\ UNCHANGED <<treasury, bal, cst, taker, escrow, paid, role, founded, work, fired>>
 
 \* The debtor pays one debt in full with its own money (/civic/ious/:id/pay).
 PayDebt(i) == /\ owed[i] > 0 /\ bal[Debtor[i]] >= owed[i]
               /\ bal' = [bal EXCEPT ![Debtor[i]] = @ - owed[i], ![Creditor[i]] = @ + owed[i]]
               /\ owed' = [owed EXCEPT ![i] = 0]
-              /\ UNCHANGED <<treasury, cst, taker, escrow, paid, role, founded>>
+              /\ UNCHANGED <<treasury, cst, taker, escrow, paid, role, founded, work, fired>>
 
 \* The owner revokes the role: severance, never touching a debt.
 Revoke == /\ role
           /\ role' = FALSE
-          /\ UNCHANGED <<treasury, bal, owed, cst, taker, escrow, paid, founded>>
+          /\ UNCHANGED <<treasury, bal, owed, cst, taker, escrow, paid, founded, work, fired>>
 
-Take(c, n) == /\ cst[c] = "open" /\ treasury >= Budget
+Take(c, n) == /\ cst[c] = "open" /\ treasury >= Budget /\ n \notin fired[c]
               /\ \A d \in Contracts : ~(taker[d] = n /\ cst[d] \in Live)
               /\ treasury' = treasury - Budget
               /\ escrow' = [escrow EXCEPT ![c] = Budget]
               /\ cst' = [cst EXCEPT ![c] = "active"]
               /\ taker' = [taker EXCEPT ![c] = n]
-              /\ UNCHANGED <<bal, owed, paid, role, founded>>
+              /\ UNCHANGED <<bal, owed, paid, role, founded, work, fired>>
 
-Built(c, n) == /\ cst[c] = "active" /\ taker[c] = n
-               /\ cst' = [cst EXCEPT ![c] = "built"]
-               /\ UNCHANGED <<treasury, bal, owed, taker, escrow, paid, role, founded>>
+\* Says built after working time worth w wei (0 .. the cap): what that time earns.
+Built(c, n, w) == /\ cst[c] = "active" /\ taker[c] = n
+                  /\ cst' = [cst EXCEPT ![c] = "built"]
+                  /\ work' = [work EXCEPT ![c] = w]
+                  /\ UNCHANGED <<treasury, bal, owed, taker, escrow, paid, role, founded, fired>>
 
-CrewFail(c) == /\ cst[c] = "built"
-               /\ cst' = [cst EXCEPT ![c] = "active"]
-               /\ UNCHANGED <<treasury, bal, owed, taker, escrow, paid, role, founded>>
+(* (the old fail-back-to-active is gone: a fail fires — see Inspect) *)
 
 \* splitWage: walk the debts oldest first, paying each while the wage lasts.
 RECURSIVE Split(_, _, _, _)
@@ -79,41 +82,51 @@ Split(n, k, left, o) ==
              pay == IF Debtor[i] = n THEN (IF o[i] < left THEN o[i] ELSE left) ELSE 0
          IN Split(n, k + 1, left - pay, [o EXCEPT ![i] = @ - pay])
 
-CrewPass(c) ==
+\* The crew's verdict. Pass or fail, the working time is paid from the escrow, debts first; the rest
+\* of the escrow goes back to the treasury. Pass settles the job; fail fires the taker from it and
+\* opens it again.
+Inspect(c, pass) ==
     /\ cst[c] = "built"
     /\ LET n == taker[c]
-           r == Split(n, 1, escrow[c], owed)
+           r == Split(n, 1, work[c], owed)
            got(m) == SumF([i \in Ious |-> IF Creditor[i] = m /\ Debtor[i] = n THEN owed[i] - r.owed[i] ELSE 0], Ious)
        IN /\ owed' = r.owed
           /\ bal' = [m \in Nous |-> bal[m] + got(m) + (IF m = n THEN r.left ELSE 0)]
+          /\ fired' = IF pass THEN fired ELSE [fired EXCEPT ![c] = @ \cup {n}]
+          /\ taker' = IF pass THEN taker ELSE [taker EXCEPT ![c] = "none"]
+    /\ treasury' = treasury + (escrow[c] - work[c])
     /\ escrow' = [escrow EXCEPT ![c] = 0]
-    /\ cst' = [cst EXCEPT ![c] = "settled"]
+    /\ cst' = [cst EXCEPT ![c] = IF pass THEN "settled" ELSE "open"]
     /\ paid' = [paid EXCEPT ![c] = @ + 1]
-    /\ UNCHANGED <<treasury, taker, role, founded>>
+    /\ work' = [work EXCEPT ![c] = 0]
+    /\ UNCHANGED <<role, founded>>
 
 \* The founding law (once): the treasury gets the grant and every base job is posted.
 Found == /\ ~founded
          /\ founded' = TRUE
          /\ treasury' = treasury + Grant
          /\ cst' = [c \in Contracts |-> "open"]
-         /\ UNCHANGED <<bal, owed, taker, escrow, paid, role>>
+         /\ UNCHANGED <<bal, owed, taker, escrow, paid, role, work, fired>>
 
-\* Every job finished and nothing left to do: the world rests (not a deadlock).
-Done == /\ \A c \in Contracts : cst[c] = "settled"
-        /\ UNCHANGED vars
+\* Rest.
+Done == UNCHANGED vars   \* the world may rest at any time (only safety is claimed)
 
 Next == \/ Done
         \/ Found
         \/ \E i \in Ious : Lend(i) \/ PayDebt(i)
         \/ Revoke
-        \/ \E c \in Contracts : CrewFail(c) \/ CrewPass(c) \/ \E n \in Nous : Take(c, n) \/ Built(c, n)
+        \/ \E c \in Contracts : (\E pass \in BOOLEAN : Inspect(c, pass))
+                                 \/ \E n \in Nous : Take(c, n) \/ \E w \in 0..Budget : Built(c, n, w)
 
 Spec == Init /\ [][Next]_vars
 
 \* P-DEBTWORK-02: no wei created or lost.
 Conservation == treasury + SumF(bal, Nous) + SumF(escrow, Contracts) = Total
 \* P-DEBTWORK-04
-PaidOnce == \A c \in Contracts : paid[c] <= 1 /\ (paid[c] = 1 <=> cst[c] = "settled")
+\* Each attempt is paid once: one payment per Nous fired from the job, plus one if it passed.
+PaidOnce == \A c \in Contracts : paid[c] = Cardinality(fired[c]) + (IF cst[c] = "settled" THEN 1 ELSE 0)
+NeverRetakeAfterFired == \A c \in Contracts : cst[c] \in Live => taker[c] \notin fired[c]
+PayWithinCap == \A c \in Contracts : work[c] <= escrow[c]
 OneLiveJob == \A n \in Nous : Cardinality({c \in Contracts : taker[c] = n /\ cst[c] \in Live}) <= 1
 \* P-DEBTWORK-07: once founded, the grant is the jobs' total and jobs exist only after founding.
 FoundedOnce == (~founded => \A c \in Contracts : cst[c] = "unposted") /\ treasury <= Treasury0 + Grant
@@ -124,7 +137,9 @@ RevokeKeepsDebts == [][role' # role => owed' = owed]_vars
 \* P-DEBTWORK-04: pay only out of `built`.
 PaidOnlyFromBuilt == [][\A c \in Contracts : paid'[c] > paid[c] => cst[c] = "built"]_vars
 \* P-DEBTWORK-04: a taken job must be finished — it stays live until the crew passes it.
-MustFinish == [][\A c \in Contracts : cst[c] \in Live => cst'[c] \in Live \cup {"settled"}]_vars
+MustFinish == [][\A c \in Contracts : cst[c] = "active" => cst'[c] \in {"active", "built"}]_vars
+\* P-DEBTWORK-08: pass or fail, exactly the work's pay leaves the escrow for the worker's side.
+WorkIsPaid == [][\A c \in Contracts : paid'[c] > paid[c] => treasury' = treasury + escrow[c] - work[c]]_vars
 \* P-DEBTWORK-05: no payment makes a debt grow (only Lend adds to a debt, and Lend pays nothing).
 PayNeverGrows == [][(\E c \in Contracts : paid'[c] > paid[c]) => \A i \in Ious : owed'[i] <= owed[i]]_vars
 \* P-DEBTWORK-03: on a pass the taker gains money only when none of its debts is left.

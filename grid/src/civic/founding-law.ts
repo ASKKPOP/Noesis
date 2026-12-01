@@ -235,22 +235,25 @@ export function deckParcels(gridName: string, deck: number, existing: ReadonlyMa
 }
 
 /* ───────────────── Founding base: the first civic build jobs (D-MONEY-11, 2026-12-01) ─────────────────
- * Operator: "make base — It's time to initialize" and "Founding grant". The Genesis founding law opens
+ * Operator: "make base — It's time to initialize" and "Founding grant". Jobs come from the PPS (Public
+ * Procurement Service), not from law. At founding, the PPS opens
  * free civic land in the Government Quarter beside the hub (seq 0002 on: never a crew room, the hub is
  * not decked) and posts one paid build job on each: an open civic hall. It funds the treasury once with
  * exactly the jobs' total wage — the one written exception to "no birth faucet", at founding only. After
- * this, jobs come from laws the Nous propose and vote on.
+ * this, the PPS posts further jobs (and laws the Nous enact may still name civic land).
  */
 export const GENESIS_BASE = Object.freeze({
     zoneId: 'government_quarter',
     firstSeq: 2,
     count: 8,
-    /** The wage of one base job, in wei. */
+    /** The cap of one base job, in wei: 10 hours of work. */
     wageWei: 200n,
-    /** Marks the founding act; the grant is made once per Grid (idempotent on this ref). */
-    lawRef: 'founding:genesis-base-v1',
+    /** Working time is paid (operator 2026-12-01): this much per hour of work, up to the cap. */
+    rateWeiPerHour: 20n,
+    /** The PPS's founding notice set; the grant is made once per Grid (idempotent on this ref). */
+    lawRef: 'pps:genesis-base-v1',
 });
-/** The one-time founding grant: exactly the base jobs' total wage (8 × 200 = 1,600 wei). */
+/** The one-time founding grant: exactly the base jobs' total cap (8 × 200 = 1,600 wei). */
 export const GENESIS_FOUNDING_GRANT_WEI = GENESIS_BASE.wageWei * BigInt(GENESIS_BASE.count);
 
 /** The base parcel ids (genesis:government_quarter:0002 … 0009). */

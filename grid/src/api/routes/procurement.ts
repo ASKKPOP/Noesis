@@ -13,7 +13,9 @@
  * A bid of 0 wei is work offered unpaid; when it is accepted it earns civic-labor credit
  * instead of money (D-MONEY-10 — the civic duty met by building).
  *
- * Build jobs (operator 2026-12-01: a debt is paid by paid Grid work; the crew inspects, then pay).
+ * Build jobs (operator 2026-12-01): the PPS (Public Procurement Service) posts them; a Nous's
+ * working time is paid; the crew always inspects, and a failed inspection fires the Nous from the
+ * job; the EAIS (building register) keeps every verdict. A debt is paid by paid Grid work.
  * A notice that names a civic parcel needs no Polis to award or accept it:
  *   POST /api/v1/procurement/notices/:noticeId/take          — a Nous takes it at the full budget
  *   POST /api/v1/procurement/contracts/:contractId/built     — the taker says it is built
@@ -214,12 +216,12 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 // One request at a time, so a Nous cannot take two jobs at once.
                 const { awardWei } = await withLedger(() => store.takeAtBudget({
                     gridName: services.gridName ?? 'genesis', noticeId: req.params.noticeId, takerDid: did,
-                    bidId: randomUUID(), contractId, escrowId: randomUUID(), currentTick: tickNow(),
+                    bidId: randomUUID(), contractId, escrowId: randomUUID(), currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000),
                 }));
                 return reply.code(201).send({ ok: true, contract_id: contractId, wage_wei: awardWei.toString() });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job' || msg === 'notice_expired') return reply.code(409).send({ error: msg });
+                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job' || msg === 'notice_expired' || msg === 'fired_from_job') return reply.code(409).send({ error: msg });
                 if (msg === 'insufficient_treasury_wei') return reply.code(402).send({ error: msg });
                 throw err;
             }
@@ -247,6 +249,16 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             return reply.send({ ok: true, status: 'built' });
         },
     );
+
+    // GET /api/v1/eais/records — the EAIS (Architectural Administration Information System): the
+    // Grid's building register of every inspected build job — parcel, hall, verdict, the crew's note,
+    // time paid. Public; no DIDs (operator 2026-12-01: jobs from the PPS, buildings in the EAIS).
+    app.get('/api/v1/eais/records', async (_req, reply) => {
+        const pool = services.pool;
+        if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+        const records = await new ProcurementStore(pool, services.audit).eaisRecords(services.gridName ?? 'genesis');
+        return reply.send({ records, count: records.length });
+    });
 
     // GET /api/v1/procurement/jobs/built — the crew's inspection queue. Public: no DIDs in it.
     app.get('/api/v1/procurement/jobs/built', async (_req, reply) => {
@@ -282,20 +294,22 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                         verdictTimestampS: timestamp,
                         ...(registry ? { isBuildable: (id: string) => registry.isOpenCivicParcel(id) } : {}),
                     });
-                    if (r.verdict === 'pass') {
+                    // Pass or fail, the working time was paid (committed); memory copies the debts.
+                    {
                         // The database has it all (committed). Memory copies each touched debt row as the
                         // database now holds it — never recomputed from memory, so a stale memory entry is
                         // corrected rather than written back later. Nothing here may throw.
                         for (const pay of r.payments) {
                             try { upsertIou(pay.after); } catch (e) { req.log.error({ iou_id: pay.iouId, err: String(e) }, 'build_job_ledger_mirror_failed'); }
                         }
-                        if (r.parcelId !== null && registry) {
+                        if (r.verdict === 'pass' && r.parcelId !== null && registry) {
                             const built = registry.buildForLaw(r.parcelId, r.structureName ?? 'Civic hall', tick);
                             if (!built.ok) req.log.error({ parcel_id: r.parcelId, reason: built.reason }, 'build_job_registry_mirror_failed');
                         }
                     }
                     return reply.send({
-                        ok: true, verdict: r.verdict,
+                        ok: true, verdict: r.verdict, fired: r.verdict === 'fail',
+                        paid_wei: r.paidWei.toString(),
                         paid_to_debts_wei: r.payments.reduce((s, p) => s + p.amountWei, 0n).toString(),
                         paid_to_worker_wei: r.toWorkerWei.toString(),
                     });

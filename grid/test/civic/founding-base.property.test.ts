@@ -26,7 +26,7 @@ function seeded(): ParcelRegistry {
 
 const jobsFor = (ids: string[]) => ids.map((id, i) => ({
     noticeId: `0000000${i}-0000-4000-8000-000000000000`, parcelId: id, structureName: `Base hall ${i + 1}`,
-    title: `Build base hall ${i + 1}`, spec: 's', wageWei: GENESIS_BASE.wageWei,
+    title: `Build base hall ${i + 1}`, spec: 's', wageWei: GENESIS_BASE.wageWei, rateWeiPerHour: GENESIS_BASE.rateWeiPerHour,
 }));
 
 describe('P-DEBTWORK-07 founding base', () => {
@@ -85,10 +85,10 @@ describe('P-DEBTWORK-07 founding base', () => {
         const jobs = jobsFor(ids);
         await store.foundBase({ gridName: 'genesis', lawRef: GENESIS_BASE.lawRef, deadlineTick: 10_000, currentTick: 1, jobs });
         db.seedIou({ iou_id: 'iou:1', creditor: 'did:civic:noesis:owed', debtor: NOUS, amount: 120n, created_tick: 1 });
-        await store.takeAtBudget({ gridName: 'genesis', noticeId: jobs[0]!.noticeId, takerDid: NOUS, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 2 });
+        await store.takeAtBudget({ gridName: 'genesis', noticeId: jobs[0]!.noticeId, takerDid: NOUS, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 2, nowS: 0 });
         expect(db.accts.treasuryOf()).toBe(1_400n);
-        await store.markBuilt({ gridName: 'genesis', contractId: 'c', builderDid: NOUS, currentTick: 3, nowS: 3 });
-        const r = await store.inspect({ gridName: 'genesis', contractId: 'c', verdict: 'pass', note: 'ok', currentTick: 4, verdictTimestampS: 4 });
+        await store.markBuilt({ gridName: 'genesis', contractId: 'c', builderDid: NOUS, currentTick: 3, nowS: 10 * 3600 });   // 10 hours: the full 200
+        const r = await store.inspect({ gridName: 'genesis', contractId: 'c', verdict: 'pass', note: 'ok', currentTick: 4, verdictTimestampS: 10 * 3600 });
         expect(r.payments.map((x) => x.amountWei)).toEqual([120n]);
         expect(r.toWorkerWei).toBe(80n);
         expect(db.accts.balanceOf('did:civic:noesis:owed')).toBe(120n);

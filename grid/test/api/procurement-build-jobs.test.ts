@@ -123,12 +123,19 @@ describe('build jobs', () => {
         expect(h.db.ious.get(iou.iou_id)!.amount_wei).toBe(100n);
     });
 
-    it('a fail sends it back to the worker and pays nothing', async () => {
+    it('a fail still pays the work done, fires the Nous from the job, and opens it for another Nous', async () => {
         const id = await takeAndBuild();
         const r = await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'fail', 'door missing'));
-        expect(r.json()).toMatchObject({ verdict: 'fail', paid_to_worker_wei: '0' });
-        expect(h.db.contracts.get(id)!.status).toBe('active');
-        expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
+        // No rate on this job: the whole cap (300) is its pay for the work, pass or fail.
+        expect(r.json()).toMatchObject({ verdict: 'fail', fired: true, paid_wei: '300', paid_to_worker_wei: '300' });
+        expect(h.db.contracts.get(id)!.status).toBe('fired');
+        expect(h.db.accts.balanceOf(NOUS)).toBe(300n);
+        expect(h.registry.get(PARCEL)!.structure).toBeNull();
+        expect((await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).json()).toEqual({ error: 'fired_from_job' });
+        expect((await h.post(CREDITOR, `/api/v1/procurement/notices/${N1}/take`)).statusCode).toBe(201);
+        // the EAIS keeps the verdict
+        const eais = await h.app.inject({ method: 'GET', url: '/api/v1/eais/records' });
+        expect(eais.json().records).toEqual([expect.objectContaining({ contract_id: id, verdict: 'fail', inspection_note: 'door missing' })]);
     });
 
     it('a verdict that is unsigned, signed by someone else, altered or stale is refused', async () => {

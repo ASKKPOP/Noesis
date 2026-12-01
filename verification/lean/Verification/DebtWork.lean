@@ -86,11 +86,11 @@ theorem revoke_keeps_debts (s : State) : (revoke s).ledger = s.ledger ∧ (revok
 /-- P-DEBTWORK-06 (boundary): Ed25519 is third-party, so a verdict is modelled as signed by the
     configured crew key or not. Only a signed verdict on a built job changes it, and only a signed
     pass settles (pays) it. -/
-inductive Status | active | built | settled
+inductive Status | active | built | settled | fired
   deriving DecidableEq
 
 def inspect (keyConfigured signedByCrew pass : Bool) : Status → Status
-  | .built => if keyConfigured && signedByCrew then (if pass then .settled else .active) else .built
+  | .built => if keyConfigured && signedByCrew then (if pass then .settled else .fired) else .built
   | s => s
 
 theorem settles_only_signed_pass (k g p : Bool) (s : Status) (h : inspect k g p s = .settled) (hs : s ≠ .settled) :
@@ -104,6 +104,24 @@ theorem paid_at_most_once (k g p : Bool) : inspect k g p .settled = .settled := 
 
 theorem only_built_moves (k g p : Bool) : inspect k g p .active = .active := by
   simp [inspect]
+
+/-- P-DEBTWORK-04 (2026-12-01): a signed fail fires the taker from the job, never back to work. -/
+theorem fail_fires : inspect true true false .built = .fired := by simp [inspect]
+
+/-- P-DEBTWORK-08: working time is paid — rate × seconds / 3600, at most the cap, and more time
+    never pays less. -/
+def workPay (rate cap secs : Nat) : Nat := min (rate * secs / 3600) cap
+
+theorem work_pay_le_cap (rate cap secs : Nat) : workPay rate cap secs ≤ cap := Nat.min_le_right _ _
+
+theorem work_pay_mono (rate cap a b : Nat) (h : a ≤ b) : workPay rate cap a ≤ workPay rate cap b := by
+  unfold workPay
+  have h1 : rate * a ≤ rate * b := Nat.mul_le_mul_left rate h
+  have : rate * a / 3600 ≤ rate * b / 3600 :=
+    (Nat.le_div_iff_mul_le (by decide)).2 (Nat.le_trans (Nat.div_mul_le_self _ _) h1)
+  omega
+
+theorem genesis_three_hours : workPay 20 200 (3 * 3600) = 60 := by decide
 
 theorem no_key_no_pay (g p : Bool) (s : Status) : inspect false g p s = s := by
   cases s <;> simp [inspect]
@@ -137,6 +155,10 @@ end DebtWork
 #print axioms DebtWork.revoke_keeps_debts
 #print axioms DebtWork.settles_only_signed_pass
 #print axioms DebtWork.no_key_no_pay
+#print axioms DebtWork.fail_fires
+#print axioms DebtWork.work_pay_le_cap
+#print axioms DebtWork.work_pay_mono
+#print axioms DebtWork.genesis_three_hours
 #print axioms DebtWork.paid_at_most_once
 #print axioms DebtWork.only_built_moves
 #print axioms DebtWork.grant_is_jobs_total

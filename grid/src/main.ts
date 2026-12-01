@@ -304,7 +304,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // D-V3-40: land rules key on each zone's kind — load this Grid's legislated zone set.
         parcelRegistry.setZones(await new ZoneRegistry(presencePool, chain!).listZones(config.genesisConfig.gridName));
         console.log(`[civic] parcels loaded: ${parcelCount}`);
-        // D-MONEY-11 founding base (operator 2026-12-01, "make base", "Founding grant"): open the
+        // D-MONEY-11 founding base (operator 2026-12-01, "make base", "Founding grant"): the PPS opens the
         // base civic land beside the hub and, once per Grid, fund the treasury with exactly the wage
         // of a build job on each free base parcel. Idempotent; a failure is logged, never fatal.
         try {
@@ -319,7 +319,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
                     gridName, lawRef: GENESIS_BASE.lawRef, currentTick: tick, deadlineTick: tick + 5_256_000,
                     jobs: free.map((id, i) => ({
                         noticeId: randomUUID(), parcelId: id, structureName: `Base hall ${i + 1}`,
-                        title: `Build base hall ${i + 1}`, wageWei: GENESIS_BASE.wageWei,
+                        title: `Build base hall ${i + 1}`, wageWei: GENESIS_BASE.wageWei, rateWeiPerHour: GENESIS_BASE.rateWeiPerHour,
                         spec: 'An open civic hall on free civic land beside the hub (founding base, D-MONEY-11).',
                     })),
                 });

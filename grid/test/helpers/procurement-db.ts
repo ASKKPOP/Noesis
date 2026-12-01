@@ -55,9 +55,13 @@ export function makeProcurementDb(): ProcurementDb {
         }
         if (q.startsWith('INSERT INTO procurement_notices')) {
             const withParcel = q.includes('parcel_id, structure_name');
-            const [id, grid, ref, title, spec, budget, zone, fn] = p;
-            const [parcel, sname, deadline] = withParcel ? [p[8], p[9], p[10]] : [null, null, p[8]];
-            notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), zone, function_type: fn, parcel_id: parcel, structure_name: sname, status: 'open', deadline_tick: deadline });
+            if (withParcel) {
+                const [id, grid, ref, title, spec, budget, rate, zone, fn, parcel, sname, deadline] = p;
+                notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), rate_wei_per_hour: rate === null ? null : String(rate), zone, function_type: fn, parcel_id: parcel, structure_name: sname, status: 'open', deadline_tick: deadline });
+            } else {
+                const [id, grid, ref, title, spec, budget, zone, fn, deadline] = p;
+                notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), rate_wei_per_hour: null, zone, function_type: fn, parcel_id: null, structure_name: null, status: 'open', deadline_tick: deadline });
+            }
             return done(1);
         }
         if (q.startsWith('SELECT status, budget_wei, parcel_id, deadline_tick FROM procurement_notices WHERE notice_id = ?')) {
@@ -66,6 +70,9 @@ export function makeProcurementDb(): ProcurementDb {
         }
         if (q.startsWith("SELECT contract_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built')")) {
             return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && c.winner_did === p[1] && (c.status === 'active' || c.status === 'built')));
+        }
+        if (q.startsWith("SELECT contract_id FROM procurement_contracts WHERE notice_id = ? AND grid_name = ? AND winner_did = ? AND status = 'fired'")) {
+            return rows([...contracts.values()].filter((c) => c.notice_id === p[0] && c.grid_name === p[1] && c.winner_did === p[2] && c.status === 'fired'));
         }
         if (q.startsWith('INSERT INTO procurement_bids')) {
             bids.set(String(p[0]), { bid_id: p[0], notice_id: p[1], bidder_did: p[3], price_wei: p[4] });
@@ -76,7 +83,7 @@ export function makeProcurementDb(): ProcurementDb {
             return done(1);
         }
         if (q.startsWith('INSERT INTO procurement_contracts')) {
-            contracts.set(String(p[0]), { contract_id: p[0], notice_id: p[1], grid_name: p[2], winner_did: p[3], award_wei: String(p[4]), escrow_id: p[5], status: 'active', settled_count: 0 });
+            contracts.set(String(p[0]), { contract_id: p[0], notice_id: p[1], grid_name: p[2], winner_did: p[3], award_wei: String(p[4]), escrow_id: p[5], status: 'active', taken_at_s: p[6], built_at_s: null, settled_count: 0 });
             return done(1);
         }
         if (q === "UPDATE procurement_notices SET status = 'awarded', updated_at = ? WHERE notice_id = ?") {
@@ -92,16 +99,11 @@ export function makeProcurementDb(): ProcurementDb {
             if (!c || c.grid_name !== p[3] || c.winner_did !== p[4] || c.status !== 'active') return done(0);
             c.status = 'built'; c.built_at_s = p[0]; return done(1);
         }
-        if (q.startsWith('SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, n.parcel_id, n.structure_name')) {
+        if (q.startsWith('SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, c.taken_at_s, c.notice_id, n.parcel_id, n.structure_name, n.rate_wei_per_hour')) {
             const c = contracts.get(String(p[0]));
             if (!c || c.grid_name !== p[1]) return rows([]);
             const n = notices.get(String(c.notice_id))!;
-            return rows([{ ...c, parcel_id: n.parcel_id, structure_name: n.structure_name }]);
-        }
-        if (q.startsWith("UPDATE procurement_contracts SET status = 'active', inspection_note = ?")) {
-            const c = contracts.get(String(p[2]));
-            if (!c || c.status !== 'built') return done(0);
-            c.status = 'active'; c.inspection_note = p[0]; return done(1);
+            return rows([{ ...c, parcel_id: n.parcel_id, structure_name: n.structure_name, rate_wei_per_hour: n.rate_wei_per_hour }]);
         }
         if (q.startsWith('SELECT iou_id, creditor_civic_did, amount_wei, created_tick, reason_ref FROM civic_credit_ledger')) {
             return rows([...ious.values()].filter((i) => i.grid_name === p[0] && i.debtor_civic_did === p[1] && i.settled_tick === null)
@@ -127,10 +129,14 @@ export function makeProcurementDb(): ProcurementDb {
             const e = escrow.get(String(p[2])); if (e) e.status = 'released';
             return done(e ? 1 : 0);
         }
-        if (q.startsWith("UPDATE procurement_contracts SET status = 'settled'")) {
-            const c = contracts.get(String(p[3]));
+        if (q.startsWith('UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?')) {
+            const c = contracts.get(String(p[5]));
             if (!c || c.status !== 'built') return done(0);
-            c.status = 'settled'; c.settled_count = Number(c.settled_count) + 1; return done(1);
+            c.status = p[0]; c.inspection_note = p[2]; c.paid_wei = String(p[3]); c.settled_count = Number(c.settled_count) + 1; return done(1);
+        }
+        if (q.startsWith("UPDATE procurement_notices SET status = 'open', updated_at = ? WHERE notice_id = ? AND grid_name = ?")) {
+            const n = notices.get(String(p[1])); if (n) n.status = 'open';
+            return done(n ? 1 : 0);
         }
         // The Polis paths (bid, award, settle) read these rows; for build jobs they must refuse.
         if (q.startsWith('SELECT status, deadline_tick, parcel_id FROM procurement_notices WHERE notice_id = ?')
@@ -142,6 +148,10 @@ export function makeProcurementDb(): ProcurementDb {
             const c = contracts.get(String(p[0]));
             if (!c || c.grid_name !== p[1]) return rows([]);
             return rows([{ ...c, parcel_id: notices.get(String(c.notice_id))!.parcel_id }]);
+        }
+        if (q.startsWith('SELECT c.contract_id, n.parcel_id, n.structure_name, CASE c.status')) {
+            return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && (c.status === 'settled' || c.status === 'fired'))
+                .map((c) => { const n = notices.get(String(c.notice_id))!; return { contract_id: c.contract_id, parcel_id: n.parcel_id, structure_name: n.structure_name, verdict: c.status === 'settled' ? 'pass' : 'fail', inspection_note: c.inspection_note, paid_wei: c.paid_wei }; }));
         }
         throw new Error(`procurement-db: unexpected statement: ${q}`);
     }

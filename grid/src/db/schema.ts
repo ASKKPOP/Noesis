@@ -2038,4 +2038,27 @@ export const MIGRATIONS: Migration[] = [
                 DROP COLUMN parcel_id
         `,
     },
+    // Operator 2026-12-01: working time is paid, always inspected; a failed inspection fires the
+    // Nous from that job (its time still paid) and the job opens for another Nous. Jobs come from
+    // the PPS (Public Procurement Service); the EAIS (building register) reads the verdicts.
+    {
+        version: 86,
+        name: 'procurement_working_time',
+        up: `
+            ALTER TABLE procurement_notices
+                ADD COLUMN rate_wei_per_hour DECIMAL(65,0) NULL AFTER budget_wei;
+            ALTER TABLE procurement_contracts
+                MODIFY COLUMN status ENUM('active','built','settled','fired','cancelled') NOT NULL DEFAULT 'active',
+                ADD COLUMN taken_at_s BIGINT NULL AFTER built_at_s,
+                ADD COLUMN paid_wei   DECIMAL(65,0) NULL AFTER taken_at_s
+        `,
+        down: `
+            ALTER TABLE procurement_contracts
+                DROP COLUMN paid_wei,
+                DROP COLUMN taken_at_s,
+                MODIFY COLUMN status ENUM('active','built','settled','cancelled') NOT NULL DEFAULT 'active';
+            ALTER TABLE procurement_notices
+                DROP COLUMN rate_wei_per_hour
+        `,
+    },
 ];
