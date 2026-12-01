@@ -47,6 +47,7 @@ import type { GroupStore, GroupRole } from '../economy/group-store.js';
 import type { NousAccountStore } from '../economy/nous-account-store.js';
 import type { CivicDidStore } from '../civic-registry/civic-did-store.js';
 import { checkPeerText, isLoreHash, isLoreResponsePayload, type PeerMessageSink } from './peer-messages.js';
+import { trafficCounter } from '../traffic/traffic-counter.js';
 
 export interface NousRunnerConfig {
     nousDid: string;
@@ -269,6 +270,7 @@ export class NousRunner {
         const t0 = performance.now();
         let actions: BrainAction[];
         try {
+            trafficCounter.record('nous_grid', Date.now()); // the Grid calls the Brain (counts only)
             actions = await this.bridge.sendTick(params);
         } finally {
             this.tickLatencyBuffer.push(performance.now() - t0);
@@ -312,6 +314,7 @@ export class NousRunner {
     ): Promise<void> {
         if (!this.bridge.connected) return;
 
+        trafficCounter.record('nous_grid', Date.now()); // the Grid calls the Brain (counts only)
         const actions = await this.bridge.sendMessage({
             sender_name: senderName,
             sender_did: senderDid,

@@ -72,7 +72,7 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
         new THREE.MeshStandardMaterial({ color: 0x123a5c, emissive: 0x0a1c30, emissiveIntensity: 0.6, roughness: 1, metalness: 0 }));
     planet.position.set(80, -450, -150); planet.rotation.z = 0.41; scene.add(planet);
     new THREE.TextureLoader().setCrossOrigin('anonymous').load(
-        'https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg',
+        `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/earth/day.jpg`, // NASA Blue Marble, served from this site
         (tex) => {
             tex.colorSpace = THREE.SRGBColorSpace;
             planet.material = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x223a55, emissiveIntensity: 0.22, roughness: 1, metalness: 0 });

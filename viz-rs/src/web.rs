@@ -139,6 +139,11 @@ pub fn pulse(parcel_id: Option<String>) {
 pub fn set_earth(width: u32, height: u32, rgba: Vec<u8>) {
     scene::push(Cmd::Earth(width, height, rgba));
 }
+/// NASA's city lights at night (equirectangular RGBA8), for the crew view's Earth.
+#[wasm_bindgen]
+pub fn set_earth_night(width: u32, height: u32, rgba: Vec<u8>) {
+    scene::push(Cmd::CrewEarthNight(width, height, rgba));
+}
 /// Stop drawing (the map was unmounted) or start again.
 #[wasm_bindgen]
 pub fn set_paused(paused: bool) {

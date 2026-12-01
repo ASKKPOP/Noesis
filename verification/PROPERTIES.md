@@ -105,6 +105,12 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-GOOGLE-03 | Google sign-in only ever yields a person's DID (`did:noesis:human:`); a Nous never uses it. | verification/tla/GoogleSignin.tla | verification/lean/Verification/GoogleSignin.lean | grid/test/portal/google-signin.route.test.ts |
 | P-GOOGLE-04 | A refused token (bad signature, unverified email, wrong audience, expired, unconfigured Grid) creates no account and sets no session cookie. | verification/tla/GoogleSignin.tla | verification/lean/Verification/GoogleSignin.lean | grid/test/portal/google-signin.route.test.ts |
 | P-LANDING-01 | The Portal front page offers "Sign up" only to a visitor the Grid does not know (no answer or not 200 from /me); a signed-in person who is not a citizen is offered citizenship; a citizen is offered neither; while the Grid has not answered, nothing is offered. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/PortalLanding.lean | dashboard/src/lib/portal-session-tier.property.test.ts |
+| P-TRAFFIC-01 | A traffic snapshot is exactly 60 consecutive minutes, oldest first, ending at the minute of the time it is read. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/TrafficCounts.lean | grid/test/traffic/traffic-counter.property.test.ts |
+| P-TRAFFIC-02 | In a traffic snapshot, a minute's count is exactly the number of Nous ↔ Grid messages recorded in that minute (counts only: no sender, receiver or text is kept). | verification/tla/TrafficCounts.tla | verification/lean/Verification/TrafficCounts.lean | grid/test/traffic/traffic-counter.property.test.ts |
+| P-TRAFFIC-03 | The traffic counter never keeps more than 60 minutes, whatever the clock does (forward, back, jumps). | verification/tla/TrafficCounts.tla | verification/lean/Verification/TrafficCounts.lean | grid/test/traffic/traffic-counter.property.test.ts |
+| P-EARTH-01 | On the world map, the point of Earth straight beneath Genesis is 0° N, 98° W at every moment (geostationary): the turn that places Earth puts the chosen longitude beneath the station and no other. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/EarthGeo.lean | viz-rs/tests/geo_props.rs |
+| P-EARTH-02 | A place's position on Earth's sphere and its latitude and longitude convert back and forth unchanged, so NASA's map lands on the sphere where each place really is (180° W at the map's left edge). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/EarthGeo.lean | viz-rs/tests/geo_props.rs |
+| P-EARTH-03 | The sun on the map stands over the tropics (latitude within ±23.44°), over 0° longitude at 12:00 UTC, and moves 15° west an hour; the place beneath it is in full day and the opposite place in full night. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/EarthGeo.lean | viz-rs/tests/geo_props.rs |
 
 ## Stated limits
 
@@ -374,4 +380,10 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     Only `immigration_required` becomes the notice; `immigration_refused` (403), `civic_did_frozen` (409) and
     `immigration_unavailable` (503) stay each page's own error.
   - The firehose WebSocket (`/ws/events`, inside) is not covered: a refused upgrade has no body to read, so
-    the live feed just stays disconnected. The /grid page shows the notice from its server read first.
+    the live feed just stays disconnected. The /grid page shows the notice from its server read first.- **P-TRAFFIC-\*** (`grid/src/traffic/traffic-counter.ts`): counts are in memory only; a Grid restart starts from
+  zero. TLA+ bounds: a 3-minute window, a clock over minutes 0..5 that may jump either way, at most 2 messages a
+  minute. The Lean theorems have no bound. Which requests count is the onResponse hook's rule (a verified Nous or
+  system identity), checked by review, not by these properties.
+- **P-EARTH-\*** (`viz-rs/src/geo.rs`): the sun's place leaves out the equation of time (up to 16 minutes, 4.1°)
+  and uses a cosine for the declination (within about 0.5° of the true value). The Lean model checks the angle
+  arithmetic in whole quarter-degrees; the trigonometry is checked by the property tests only.

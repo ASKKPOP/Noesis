@@ -9,6 +9,7 @@
 //! parcel cell tells the page its id ([`crate::scene::Host::crew_pick`]).
 
 use crate::crew_detail;
+use crate::geo;
 use crate::crew_grids::{aim_after, grid_target, ray_sphere, resolve_click, Click, GridTarget};
 use crate::crew_labels::{self, LabelBox};
 use crate::crew_layout::{self, cell_triangles, layout_crew, pick, pick_scene, station_ray, wing_point, CrewLayout, CrewModel, PickScene, V3};
@@ -100,11 +101,23 @@ struct Crew {
     aim: GridTarget,
     /// The forming Grids drawn (Moon, Mars), where a click finds them.
     forming: Vec<Forming>,
+    /// Earth's material, its city lights (a sphere texture, unmasked) and when the night side was last baked (UTC ms).
+    earth: Option<Handle<StandardMaterial>>,
+    lights: Option<(u32, u32, Vec<u8>)>,
+    baked_at: f64,
+}
+
+/// NASA's maps of Earth as the page sent them, laid onto the sphere: the day map, and the city lights.
+/// Kept across rebuilds of the crew view (the page sends them once).
+#[derive(Resource, Default)]
+pub(crate) struct EarthPhotos {
+    day: Option<(u32, u32, Vec<u8>)>,
+    lights: Option<(u32, u32, Vec<u8>)>,
 }
 
 impl Default for Crew {
     fn default() -> Self {
-        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO, aim: GridTarget::Genesis, forming: Vec::new() }
+        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO, aim: GridTarget::Genesis, forming: Vec::new(), earth: None, lights: None, baked_at: f64::NEG_INFINITY }
     }
 }
 
@@ -240,7 +253,7 @@ fn pick_ray(c: &Crew, root_inv: Mat4, origin: Vec3, dir: Vec3) -> Option<usize> 
 }
 
 pub(crate) fn install(app: &mut App) {
-    app.init_resource::<CrewInbox>().init_resource::<Crew>().add_systems(Startup, spawn_camera).add_systems(PostUpdate, (labels_follow, sky_follow).after(bevy::transform::TransformSystems::Propagate));
+    app.init_resource::<CrewInbox>().init_resource::<Crew>().init_resource::<EarthPhotos>().add_systems(Startup, spawn_camera).add_systems(PostUpdate, (labels_follow, sky_follow).after(bevy::transform::TransformSystems::Propagate));
 }
 
 /// The crew systems, to run after the station's command drain.
@@ -448,18 +461,34 @@ fn fbm(x: f64, y: f64, z: f64, s: i64, oct: i64) -> f64 {
     }
     a
 }
-/// The sun's direction at the start of the orbit (scene.js SUN0).
-fn sun0() -> Vec3 {
-    Vec3::new(-0.55, 0.62, 0.56).normalize()
+/// Earth's fixed turn (world): its pole on +z, 0° N 98° W straight beneath Genesis (+y). Genesis is
+/// geostationary, so Earth never turns under it (operator 2026-11-30).
+fn earth_rot() -> Quat {
+    Quat::from_rotation_z(geo::earth_turn(geo::GEO_LON_DEG) as f32)
 }
-/// Earth's tilt in the orbit frame (scene.js earthTilt).
-fn earth_tilt() -> Quat {
-    Quat::from_rotation_z(PI / 2.0 - 0.6)
+/// The sun's direction (world) at a UTC time: where it really stands over Earth.
+fn sun_world(utc_ms: f64) -> Vec3 {
+    let s = geo::sun_local(utc_ms);
+    earth_rot() * Vec3::new(s[0] as f32, s[1] as f32, s[2] as f32)
 }
-fn smoothstep(e0: f64, e1: f64, x: f64) -> f64 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+/// The sun in Earth's own frame (for the night side).
+fn sun_earth(utc_ms: f64) -> [f64; 3] {
+    geo::sun_local(utc_ms)
 }
+/// The viewer's clock, UTC ms since 1970.
+#[cfg(target_arch = "wasm32")]
+fn now_ms() -> f64 {
+    js_sys::Date::now()
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn now_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0)
+}
+/// The day map NASA's photo is laid onto, and the city lights (smaller: baked again every minute).
+const DAY_TEX: (u32, u32) = (2048, 1024);
+const NIGHT_TEX: (u32, u32) = (1024, 512);
+/// How often the night side is baked again (the sun moves a quarter of a degree a minute).
+const REBAKE_MS: f64 = 60_000.0;
 /// The point of Bevy's UV sphere (pole on +z) at texture (u, v), in the sphere's own frame.
 fn uv_point(u: f64, v: f64) -> [f64; 3] {
     let (lat, lon) = (std::f64::consts::PI * (0.5 - v), 2.0 * std::f64::consts::PI * u);
@@ -492,13 +521,11 @@ fn city_light(x: f64, y: f64, z: f64, lat: f64, n: f64, dry: bool, ix: i64, iy: 
     }
     if hashi(ix, iy, 3, 99) < dens * 0.7 { 0.65 + 0.35 * hashi(ix, iy, 4, 99) } else { (dens * 0.7).min(0.32) }
 }
-/// Earth's day colours and its night-side city lights (scene.js earthColor, cityLight and the shader that
-/// shows the lights only at night). The orbit turns the Earth and the sun together, so where night is
-/// on the Earth never changes: the night mask is baked in. Texels are computed at the point of Bevy's
-/// sphere they land on, expressed in three's sphere frame, so the land lies where the crew viewer puts it.
-fn earth_textures(w: u32, h: u32) -> (Image, Image) {
+/// The procedural Earth (scene.js earthColor, cityLight) shown until NASA's maps arrive: day colours and
+/// city lights (unmasked: the night side is baked from the real sun, geo::bake_night). Texels are computed at
+/// the point of Bevy's sphere they land on, expressed in three's sphere frame.
+fn earth_textures(w: u32, h: u32) -> (Vec<u8>, Vec<u8>) {
     let (mut day, mut night) = (vec![0u8; (w * h * 4) as usize], vec![0u8; (w * h * 4) as usize]);
-    let (tilt, sun) = (earth_tilt(), sun0());
     for yy in 0..h {
         for xx in 0..w {
             let q = uv_point((xx as f64 + 0.5) / w as f64, (yy as f64 + 0.5) / h as f64);
@@ -508,13 +535,11 @@ fn earth_textures(w: u32, h: u32) -> (Image, Image) {
             let (col, n, dry) = earth_color(x, y, z, lat);
             let o = ((yy * w + xx) * 4) as usize;
             day[o..o + 4].copy_from_slice(&[col[0] as u8, col[1] as u8, col[2] as u8, 255]);
-            let nw = tilt * Vec3::new(q[0] as f32, q[1] as f32, q[2] as f32);
-            let dark = 1.0 - smoothstep(-0.18, 0.04, nw.dot(sun) as f64);
-            let l = city_light(x, y, z, lat, n, dry, xx as i64, yy as i64) * dark * 255.0;
+            let l = city_light(x, y, z, lat, n, dry, xx as i64, yy as i64) * 255.0;
             night[o..o + 4].copy_from_slice(&[l as u8, (l * 0.78) as u8, (l * 0.45) as u8, 255]);
         }
     }
-    (rgba_image(w, h, day, false), rgba_image(w, h, night, false))
+    (day, night)
 }
 /// scene.js cloudTexture: white with fbm cover.
 fn cloud_texture(w: u32, h: u32) -> Image {
@@ -637,9 +662,10 @@ fn merged(prim: &Mesh, list: &[&crew_detail::DetailInstance]) -> Mesh {
 
 /// Earth's radius and the station's height above it (the crew viewer's real scale).
 const RE: f32 = 6_371_000.0;
-const ALT: f32 = 420_000.0;
+/// Genesis's height above the equator: geostationary (operator 2026-11-30).
+const ALT: f32 = geo::GEO_ALT_M as f32;
 
-fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayout, earth: Option<Handle<StandardMaterial>>) {
+fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayout, earth: Option<Handle<StandardMaterial>>, photos: &EarthPhotos) {
     let root = k.cmd.spawn((Transform::from_translation(ORIGIN), Visibility::default(), RenderLayers::layer(LAYER), CrewTag, CrewRoot)).id();
     c.root = Some(root);
     let station = k.group(Some(root), Transform::from_xyz(-l.xm as f32, 0.0, 0.0));
@@ -671,7 +697,8 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     }
     let sky = k.mesh(None, points(stars), basic(0xcfd6e4, 1.0, Blend::Normal, None), Transform::from_translation(ORIGIN));
     k.cmd.entity(sky).insert(CrewTag);
-    let sun = sun0();
+    let now = now_ms();
+    let sun = sun_world(now);
     // the one directional light WebGL2 draws, and the one that casts shadows (one cascade over the station)
     let shadow = bevy::light::CascadeShadowConfigBuilder { num_cascades: 1, minimum_distance: 1.0, maximum_distance: (l.ext * 12.0) as f32, first_cascade_far_bound: (l.ext * 12.0) as f32, overlap_proportion: 0.2 }.build();
     k.cmd.spawn((DirectionalLight { color: hex(0xfff4e6), illuminance: SUN_LIGHT, shadow_maps_enabled: true, shadow_depth_bias: 0.04, shadow_normal_bias: 1.2, ..default() }, shadow, Transform::from_translation(ORIGIN + sun).looking_at(ORIGIN, Vec3::Y), RenderLayers::layer(LAYER), CrewTag, CrewSun));
@@ -680,17 +707,31 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     k.cmd.entity(sun_disc).insert((CrewTag, SunDisc, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
     k.cmd.entity(sky).insert((bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
     let earth_at = ORIGIN - Vec3::Y * (RE + ALT);
-    // the crew viewer's procedural Earth (land, sea, ice), not the ring station's photo
+    // NASA's Earth (Blue Marble by day, city lights by night) once the page has sent it; until then the
+    // crew viewer's procedural Earth. The night side is baked from the real sun (and again every minute).
     let _ = earth;
-    let (day, night) = earth_textures(1536, 768);
-    let (et, nt) = (k.images.add(day), k.images.add(night));
+    let ((dw, dh, day), lights) = match (&photos.day, &photos.lights) {
+        (Some(d), Some(n)) => (d.clone(), n.clone()),
+        (Some(d), None) => {
+            let (_, n) = earth_textures(NIGHT_TEX.0, NIGHT_TEX.1);
+            (d.clone(), (NIGHT_TEX.0, NIGHT_TEX.1, n))
+        }
+        _ => {
+            let (d, n) = earth_textures(1536, 768);
+            ((1536, 768, d), photos.lights.clone().unwrap_or((1536, 768, n)))
+        }
+    };
+    let night = geo::bake_night(&lights.2, lights.0, lights.1, sun_earth(now));
+    let et = k.images.add(rgba_image(dw, dh, day, false));
+    let nt = k.images.add(rgba_image(lights.0, lights.1, night, false));
     let earth_mat = k.mats.add(StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(et), emissive: LinearRgba::rgb(2.2, 2.2, 2.2), emissive_texture: Some(nt), perceptual_roughness: 0.92, ..default() });
+    (c.earth, c.lights, c.baked_at) = (Some(earth_mat.clone()), Some(lights), now);
     let em = k.meshes.add(Sphere::new(RE).mesh().uv(160, 80));
-    k.cmd.spawn((Mesh3d(em), MeshMaterial3d(earth_mat), Transform::from_translation(earth_at).with_rotation(earth_tilt()), RenderLayers::layer(LAYER), CrewTag, EarthBody, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
+    k.cmd.spawn((Mesh3d(em), MeshMaterial3d(earth_mat), Transform::from_translation(earth_at).with_rotation(earth_rot()), RenderLayers::layer(LAYER), CrewTag, EarthBody, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
     let ct = k.images.add(cloud_texture(1024, 512));
     let cloud_mat = k.mats.add(StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(ct), perceptual_roughness: 1.0, alpha_mode: AlphaMode::Blend, ..default() });
     let cm = k.meshes.add(Sphere::new(RE * 1.0018).mesh().uv(160, 80));
-    k.cmd.spawn((Mesh3d(cm), MeshMaterial3d(cloud_mat), Transform::from_translation(earth_at).with_rotation(earth_tilt()), RenderLayers::layer(LAYER), CrewTag, Clouds, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
+    k.cmd.spawn((Mesh3d(cm), MeshMaterial3d(cloud_mat), Transform::from_translation(earth_at).with_rotation(earth_rot()), RenderLayers::layer(LAYER), CrewTag, Clouds, bevy::light::NotShadowCaster, bevy::light::NotShadowReceiver));
     // the limb glow (scene.js atmo): placed each frame where Earth's edge is, seen from the camera
     let rim = k.meshes.add(rim_mesh(Vec3::ZERO, Vec3::Y, 0.0, 1.0, Vec3::ZERO, Vec3::Y));
     let rim_mat = k.mats.add(StandardMaterial { base_color: Color::WHITE, unlit: true, alpha_mode: AlphaMode::Add, cull_mode: None, ..default() });
@@ -956,7 +997,9 @@ pub fn preset(l: &CrewLayout, name: &str) -> (f32, f32, f32, V3, bool) {
     let (ext, xm) = (l.ext as f32, l.xm);
     match name {
         "spine" => (0.08, 0.12, ext * 2.6, [xm, 0.0, 0.0], false),
-        "earth" => (0.9, 0.5, ext * 6.5, [0.0, -l.ext * 0.45, 0.0], false),
+        // "With Earth": Genesis is geostationary, so Earth (17° across) is straight below it: look down past
+        // the station (74° down, under the drag limit of 1.4) so the whole of Earth is in view behind it
+        "earth" => (0.9, 1.3, ext * 3.0, [0.0, -l.ext * 0.45, 0.0], false),
         // D-V3-48: the arrival dock at the spine's +x end, where the Immigration Center is: a Grid's first stop
         "dock" => (1.25, 0.22, ext * 0.9, [l.x1, 0.0, 0.0], false),
         "wing" if !l.wings.is_empty() => (0.7, 0.2, ((l.wings[0].w * 10.0) as f32).max(120.0), wing_center(l), true),
@@ -1163,6 +1206,7 @@ fn commands(
     window: Query<&Window, With<PrimaryWindow>>,
     host: NonSend<HostRes>,
     earth: Option<Res<EarthMat>>,
+    mut photos: ResMut<EarthPhotos>,
     mut station_sun: Query<&mut Visibility, With<StationSun>>,
     mut cams: ParamSet<(Query<&mut Camera, With<MainCam>>, Query<(&mut Camera, &mut Projection), With<CrewCam>>)>,
 ) {
@@ -1187,12 +1231,13 @@ fn commands(
                 let (az, el, dist, at, _) = preset(&l, "overview");
                 (c.az, c.el, c.dist, c.target) = (az, el, dist, fixed_world(l.xm, at));
                 let mut k = Kit { cmd: &mut cmd, meshes: &mut meshes, mats: &mut mats, images: &mut images, layers: RenderLayers::layer(LAYER) };
-                build(&mut k, host.0.as_ref(), &mut c, &l, earth.as_ref().map(|e| e.0.clone()));
+                build(&mut k, host.0.as_ref(), &mut c, &l, earth.as_ref().map(|e| e.0.clone()), &photos);
                 CSTATS.with(|s| *s.borrow_mut() = (true, l.wings.len(), l.parcels.len(), l.spokes.len(), l.blocks.len()));
                 c.picks = Some(pick_scene(&l));
                 c.ready_in = READY_FRAMES;
                 // Earth lies 6,800 km below: the far plane (frustum culling only; depth is reverse-Z) reaches past it
-                let far = 2.0e7f32.max((l.ext * 40.0) as f32);
+                // Earth lies 35,786 km below (geostationary): the far plane reaches past its far side
+                let far = 6.0e7f32.max((l.ext * 40.0) as f32);
                 for (_, mut proj) in cams.p1().iter_mut() {
                     if let Projection::Perspective(p) = proj.as_mut() {
                         p.far = far;
@@ -1200,6 +1245,30 @@ fn commands(
                 }
                 c.layout = Some(l);
                 show = Some(true);
+            }
+            Cmd::CrewEarthDay(w, h, rgba) => {
+                if w == 0 || h == 0 || rgba.len() != (w * h * 4) as usize {
+                    continue;
+                }
+                let day = geo::to_sphere(&rgba, w, h, DAY_TEX.0, DAY_TEX.1);
+                if let Some(e) = c.earth.clone() {
+                    let tex = images.add(rgba_image(DAY_TEX.0, DAY_TEX.1, day.clone(), false));
+                    if let Some(mut m) = mats.get_mut(&e) {
+                        m.base_color_texture = Some(tex);
+                    }
+                }
+                photos.day = Some((DAY_TEX.0, DAY_TEX.1, day));
+            }
+            Cmd::CrewEarthNight(w, h, rgba) => {
+                if w == 0 || h == 0 || rgba.len() != (w * h * 4) as usize {
+                    continue;
+                }
+                let lights = (NIGHT_TEX.0, NIGHT_TEX.1, geo::city_lights(&geo::to_sphere(&rgba, w, h, NIGHT_TEX.0, NIGHT_TEX.1)));
+                if c.earth.is_some() {
+                    c.lights = Some(lights.clone());
+                    c.baked_at = f64::NEG_INFINITY; // baked again on the next frame
+                }
+                photos.lights = Some(lights);
             }
             Cmd::CrewCamera(name) => {
                 let Some(l) = c.layout.as_ref() else { continue };
@@ -1266,6 +1335,7 @@ fn frame(
         Query<(&Craft, &mut Transform)>,
     )>,
     mut mats: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
     host: NonSend<HostRes>,
     mut blinks: ParamSet<(Query<&mut Visibility, With<Blink>>, Query<(&Nav, &mut Visibility)>, Query<&mut Visibility, Or<(With<SunDisc>, With<SunGlare>)>>)>,
 ) {
@@ -1304,10 +1374,20 @@ fn frame(
         root_inv = Some(gt.to_matrix().inverse());
         root_gt = Some(*gt);
     }
-    // the orbit turns Earth and the sun together about z (scene.js orbitGroup and SUN); in Earth's shadow the sun goes out
-    let orb = 2.0 * PI * sim / (92.8 * 60.0);
-    let spin = Quat::from_rotation_z(orb);
-    let sun = spin * sun0();
+    // Genesis is geostationary: Earth stays put beneath it and the sun goes round once a day, where it really
+    // is at the viewer's UTC time; in Earth's shadow the sun goes out
+    let now = now_ms();
+    let sun = sun_world(now);
+    if now - c.baked_at >= REBAKE_MS {
+        if let (Some(e), Some((w, h, l))) = (c.earth.clone(), c.lights.as_ref()) {
+            let night = geo::bake_night(l, *w, *h, sun_earth(now));
+            let tex = images.add(rgba_image(*w, *h, night, false));
+            if let Some(mut m) = mats.get_mut(&e) {
+                m.emissive_texture = Some(tex);
+            }
+        }
+        c.baked_at = now;
+    }
     let ec = Vec3::new(0.0, -(RE + ALT), 0.0);
     let cs = ec.dot(sun);
     let dd = (ec.length_squared() - cs * cs).max(0.0).sqrt();
@@ -1317,10 +1397,11 @@ fn frame(
         light.illuminance = SUN_LIGHT * (NIGHT_FILL + (1.0 - NIGHT_FILL) * lit);
     }
     for mut tf in q.p3().iter_mut() {
-        tf.rotation = spin * earth_tilt();
+        tf.rotation = earth_rot();
     }
+    // the clouds drift slowly round Earth's axis (once in six hours)
     for mut tf in q.p4().iter_mut() {
-        tf.rotation = spin * earth_tilt() * Quat::from_rotation_y(sim * 2.0 * PI / 400000.0 * 60.0);
+        tf.rotation = earth_rot() * Quat::from_rotation_z(sim * 2.0 * PI / (6.0 * 3600.0));
     }
     let far = c.layout.as_ref().map(|l| (l.ext * 30.0) as f32).unwrap_or(10000.0);
     c.sun = sun;

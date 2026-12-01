@@ -47,6 +47,8 @@ const ALLOWED_OUTSIDE = new Set([
     'GET /api/v1/immigration/info', 'GET /api/v1/immigration/search',
     'POST /api/v1/immigration/challenge', 'POST /api/v1/immigration/admit', 'GET /api/v1/immigration/pass/check',
     'GET /api/v1/immigration/citizen/:existenceDid', 'POST /portal/api/v1/cross-grid/identity/confirm',
+    // Operator 2026-11-30: Nous <-> Grid message counts for the live view, signed-in people only (counts only).
+    'GET /api/v1/portal/traffic',
 ]);
 
 function* walk(dir) {

@@ -120,6 +120,7 @@ See [[philosophy]].
 | D-NH-09 | A Polis can legislate a new ring into existence. |
 | D-NH-10 | Structure address is a vector: ring / sector_deg / level. |
 | D-NH-13 | A council of cities can charter an entirely new Grid. |
+| D-NH-14 | **Genesis is in geostationary orbit over the United States (operator 2026-11-30).** It sits 35,786 km above the equator at 98° W, so the same face of Earth is always beneath it. The world map shows the real Earth (NASA's Blue Marble by day, its city lights by night, served from noesiis.com/earth/) and the sun where it really stands at the viewer's UTC time; the night side moves across the map over the day. Refines D-NH-12 ("Genesis stays near Earth"): near means geostationary, Earth still never transforms. Checked: P-EARTH-01…03. |
 
 ## Grid House Objects — `D-OBJ-*`
 

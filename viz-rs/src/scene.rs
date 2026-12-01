@@ -54,6 +54,10 @@ pub enum Cmd {
     Pulse(Option<String>),
     /// Earth's texture as RGBA8 pixels (the browser decodes the JPEG).
     Earth(u32, u32, Vec<u8>),
+    /// The crew view's Earth: NASA's day map (an equirectangular RGBA8 map; sent on from `Earth`).
+    CrewEarthDay(u32, u32, Vec<u8>),
+    /// The crew view's Earth: NASA's city lights at night (an equirectangular RGBA8 map).
+    CrewEarthNight(u32, u32, Vec<u8>),
     Paused(bool),
     /// Open the district level for a zone drawn in `accent` (0xRRGGBB).
     DistrictOpen(u32),
@@ -917,6 +921,7 @@ fn drain_commands(
             }
             Cmd::Earth(width, height, rgba) => {
                 if width > 0 && height > 0 && rgba.len() == (width * height * 4) as usize {
+                    crew.0.push(Cmd::CrewEarthDay(width, height, rgba.clone()));
                     let img = Image::new(Extent3d { width, height, depth_or_array_layers: 1 }, TextureDimension::D2, rgba, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::default());
                     let tex = k.images.add(img);
                     if let Some(mut m) = k.mats.get_mut(&w.planet_mat) {
@@ -928,7 +933,7 @@ fn drain_commands(
                 }
             }
             c @ (Cmd::DistrictOpen(_) | Cmd::DistrictClose | Cmd::DistrictLots(_) | Cmd::DistrictNous(_) | Cmd::DistrictAct(_, _) | Cmd::DistrictPulse(_)) => inbox.0.push(c),
-            c @ (Cmd::CrewModel(_) | Cmd::CrewSelect(_) | Cmd::CrewCamera(_) | Cmd::CrewGrid(_) | Cmd::CrewLabels(_) | Cmd::CrewClose) => crew.0.push(c),
+            c @ (Cmd::CrewEarthDay(..) | Cmd::CrewEarthNight(..) | Cmd::CrewModel(_) | Cmd::CrewSelect(_) | Cmd::CrewCamera(_) | Cmd::CrewGrid(_) | Cmd::CrewLabels(_) | Cmd::CrewClose) => crew.0.push(c),
             Cmd::Paused(p) => {
                 *winit = if p { WinitSettings { focused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)), unfocused_mode: UpdateMode::reactive_low_power(Duration::from_secs(3600)) } } else { WinitSettings::continuous() };
             }

@@ -100,6 +100,7 @@ describe('route classes (B3)', () => {
             'GET /api/v1/portal/human/me/nous', 'GET /portal/api/v1/notifications', 'POST /portal/api/v1/notifications/:id/read',
             'GET /api/v1/portal/support/tickets', 'POST /api/v1/portal/support/tickets',
             'POST /api/v1/portal/civic/apply', 'GET /api/v1/portal/civic/application',
+            'GET /api/v1/portal/traffic',
         ].sort());
     });
 });
