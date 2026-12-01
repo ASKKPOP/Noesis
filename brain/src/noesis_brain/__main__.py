@@ -452,6 +452,25 @@ def _build_http_server(handler: BrainHandler) -> BrainHttpServer:
 
 # ── Environment-based factory ─────────────────────────────────────────────────
 
+def models_for_provider(provider: str, local_ai: dict, env_model: str | None) -> tuple[str, str, str]:
+    """The (small, primary, large) model names a Brain joining a Grid uses (2026-12-01).
+
+    The Grid's Local AI settings name local (Ollama) models. They apply only to an Ollama Brain.
+    A Brain the owner set to Claude (in the Nous app on their own computer) never takes them: it
+    uses the Claude model the owner chose (LLM_MODEL, a ``claude-`` name) or, when none, the
+    sentinel "qwen3:4b", which the Claude branch reads as "unset" and replaces with its own
+    defaults by task.
+    """
+    if provider in ("claude", "anthropic"):
+        chosen = env_model if isinstance(env_model, str) and env_model.startswith("claude-") else "qwen3:4b"
+        return chosen, chosen, chosen
+    return (
+        local_ai.get("small_model", "qwen3:4b"),
+        local_ai.get("primary_model", "qwen3:4b"),
+        local_ai.get("large_model", "qwen3:4b"),
+    )
+
+
 async def _fetch_operator_settings(grid_url: str, token: str) -> dict:
     """Fetch operator settings from Grid at Brain startup (D-40-01).
 
@@ -553,9 +572,9 @@ async def create_brain_app_from_env() -> BrainApp:
             bearer_token = await token_manager.get_token()
             settings_data = await _fetch_operator_settings(grid_url, bearer_token)
             local_ai = settings_data.get("local_ai", {})
-            small_model = local_ai.get("small_model", "qwen3:4b")
-            primary_model = local_ai.get("primary_model", "qwen3:4b")
-            large_model = local_ai.get("large_model", "qwen3:4b")
+            small_model, primary_model, large_model = models_for_provider(
+                os.environ.get("LLM_PROVIDER", "ollama"), local_ai, os.environ.get("LLM_MODEL"),
+            )
             temperature = float(local_ai.get("temperature", 0.7))
             max_tokens = int(local_ai.get("max_tokens", 2048))
             log.info(

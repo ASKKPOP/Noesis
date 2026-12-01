@@ -15,6 +15,10 @@ struct AppSettings: Codable, Equatable {
     var model = ""
     /// Where the local model server (Ollama) listens.
     var ollamaHost = "http://localhost:11434"
+    /// What the Nous thinks with: Ollama on this Mac, or Claude (key in the Keychain, never here).
+    var brainProvider: BrainProvider = .ollama
+    /// The Claude model, when Claude is chosen. Empty = the Brain picks by task.
+    var claudeModel = ""
     /// The Portal page that shows the map of Grids.
     var mapURL = "https://noesiis.com/worldmap/orbital"
     /// The Grid this app reaches: your account there, and the Grid the Nous may join.
@@ -39,6 +43,8 @@ struct AppSettings: Codable, Equatable {
         extraEnv = try c.decodeIfPresent(String.self, forKey: .extraEnv) ?? d.extraEnv
         model = try c.decodeIfPresent(String.self, forKey: .model) ?? d.model
         ollamaHost = try c.decodeIfPresent(String.self, forKey: .ollamaHost) ?? d.ollamaHost
+        brainProvider = try c.decodeIfPresent(BrainProvider.self, forKey: .brainProvider) ?? d.brainProvider
+        claudeModel = try c.decodeIfPresent(String.self, forKey: .claudeModel) ?? d.claudeModel
         mapURL = try c.decodeIfPresent(String.self, forKey: .mapURL) ?? d.mapURL
         let grid = try c.decodeIfPresent(String.self, forKey: .gridURL) ?? ""
         gridURL = grid.isEmpty ? d.gridURL : grid
