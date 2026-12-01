@@ -141,6 +141,11 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                         <a href="/worldmap/portal" style={S.a}>All Grids →</a>
                     </p>
                 )}
+                {outside.renderer === 'bevy' && (
+                    <p style={S.meta} data-testid="map-controls">
+                        Drag to turn · right-drag or Shift-drag to move · scroll to zoom
+                    </p>
+                )}
                 <p style={S.meta} data-testid="grid-renderer">
                     Outside drawn by {outside.renderer === 'bevy' ? 'Bevy' : outside.renderer === 'three' ? 'the crew viewer (three.js)' : 'the crew viewer while Bevy starts'}; rooms by the crew viewer.
                 </p>

@@ -95,6 +95,8 @@ struct Crew {
     sun: Vec3,
     turn: f32,
     drag: bool,
+    /// Panning (right or middle button, or Shift with the left): the target follows the pointer.
+    pan: bool,
     last: Vec2,
     down: Vec2,
     /// The Grid the camera went to last (P-CREWGRIDS-01): Genesis, or a forming Grid.
@@ -117,7 +119,7 @@ pub(crate) struct EarthPhotos {
 
 impl Default for Crew {
     fn default() -> Self {
-        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, last: Vec2::ZERO, down: Vec2::ZERO, aim: GridTarget::Genesis, forming: Vec::new(), earth: None, lights: None, baked_at: f64::NEG_INFINITY }
+        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, pan: false, last: Vec2::ZERO, down: Vec2::ZERO, aim: GridTarget::Genesis, forming: Vec::new(), earth: None, lights: None, baked_at: f64::NEG_INFINITY }
     }
 }
 
@@ -1321,6 +1323,7 @@ fn frame(
     time: Res<Time>,
     mut c: ResMut<Crew>,
     buttons: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
     touches: Option<Res<Touches>>,
     mut wheel: MessageReader<bevy::input::mouse::MouseWheel>,
     window: Query<&Window, With<PrimaryWindow>>,
@@ -1426,13 +1429,24 @@ fn frame(
         tf.rotation = Quat::from_rotation_x(a + if cr.w > 0.0 { PI / 2.0 } else { -PI / 2.0 });
     }
 
-    // input: drag turns the camera, the wheel moves closer or further, a click picks (scene.js pointer handlers)
+    // input: drag turns the camera, right/middle-drag (or Shift-drag) pans, the wheel moves closer or
+    // further gently (a notch 8 %, a trackpad pixel 0.2 %), a sideways scroll pans, a click picks
     let touches = touches.as_deref();
     let win = window.single().ok();
     let aspect = win.map(|w| w.width() / w.height().max(1.0)).unwrap_or(16.0 / 9.0);
     let pointer = touches.and_then(|t| t.iter().next()).map(|t| t.position()).or_else(|| win.and_then(|w| w.cursor_position()));
     let up_pos = touches.and_then(|t| t.iter_just_released().next()).map(|t| t.position()).or(pointer);
-    if buttons.just_pressed(MouseButton::Left) || touches.is_some_and(|t| t.any_just_pressed()) {
+    let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+    if buttons.just_pressed(MouseButton::Right) || buttons.just_pressed(MouseButton::Middle) || (shift && buttons.just_pressed(MouseButton::Left)) {
+        if let Some(p) = pointer {
+            c.pan = true;
+            c.last = p;
+            if let Some(g) = c.goal.take() {
+                c.target = g.3;
+            }
+            c.follow = false;
+        }
+    } else if buttons.just_pressed(MouseButton::Left) || touches.is_some_and(|t| t.any_just_pressed()) {
         if let Some(p) = pointer {
             c.drag = true;
             c.last = p;
@@ -1441,6 +1455,16 @@ fn frame(
             if let Some(g) = c.goal.take() {
                 c.target = g.3;
             }
+        }
+    }
+    if c.pan {
+        if !(buttons.pressed(MouseButton::Right) || buttons.pressed(MouseButton::Middle) || buttons.pressed(MouseButton::Left)) {
+            c.pan = false;
+        } else if let Some(p) = pointer {
+            let d = p - c.last;
+            let o = crate::camera_input::pan_offset(c.az, c.el, d.x, d.y, c.dist);
+            c.target += Vec3::new(o[0], o[1], o[2]);
+            c.last = p;
         }
     }
     let mut click = None;
@@ -1462,13 +1486,20 @@ fn frame(
     }
     let ext = c.layout.as_ref().map(|l| l.ext as f32).unwrap_or(300.0);
     for ev in wheel.read() {
-        let dy = match ev.unit {
-            bevy::input::mouse::MouseScrollUnit::Line => -ev.y,
-            bevy::input::mouse::MouseScrollUnit::Pixel => -ev.y / 40.0,
-        };
-        if dy != 0.0 {
+        let lines = matches!(ev.unit, bevy::input::mouse::MouseScrollUnit::Line);
+        if ev.y != 0.0 {
+            if let Some(g) = c.goal.take() {
+                c.target = g.3;
+            }
+            c.dist = (c.dist * crate::camera_input::zoom_factor(lines, ev.y)).clamp(ext * 0.15, ext * 10.0);
+        }
+        // a sideways scroll (trackpad, tilt wheel) pans left and right
+        if ev.x != 0.0 {
+            let px = if lines { ev.x * 40.0 } else { ev.x };
+            let o = crate::camera_input::pan_offset(c.az, c.el, -px, 0.0, c.dist);
+            c.target += Vec3::new(o[0], o[1], o[2]);
+            c.follow = false;
             c.goal = None;
-            c.dist = (c.dist * if dy > 0.0 { 1.1 } else { 1.0 / 1.1 }).clamp(ext * 0.15, ext * 10.0);
         }
     }
     // a preset that follows wing A tracks it as the station turns

@@ -26,3 +26,4 @@ import Verification.GoogleSignin
 import Verification.PortalLanding
 import Verification.TrafficCounts
 import Verification.EarthGeo
+import Verification.MapControls

@@ -111,6 +111,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-EARTH-01 | On the world map, the point of Earth straight beneath Genesis is 0° N, 98° W at every moment (geostationary): the turn that places Earth puts the chosen longitude beneath the station and no other. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/EarthGeo.lean | viz-rs/tests/geo_props.rs |
 | P-EARTH-02 | A place's position on Earth's sphere and its latitude and longitude convert back and forth unchanged, so NASA's map lands on the sphere where each place really is (180° W at the map's left edge). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/EarthGeo.lean | viz-rs/tests/geo_props.rs |
 | P-EARTH-03 | The sun on the map stands over the tropics (latitude within ±23.44°), over 0° longitude at 12:00 UTC, and moves 15° west an hour; the place beneath it is in full day and the opposite place in full night. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/EarthGeo.lean | viz-rs/tests/geo_props.rs |
+| P-MAPCTL-01 | On the world map, zooming is gentle and reversible: one wheel notch changes the camera distance by at most 8 %, one trackpad pixel by at most 0.2 %, scrolling away from you zooms in, and the same scroll back returns to the same distance. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/MapControls.lean | viz-rs/tests/camera_input_props.rs |
+| P-MAPCTL-02 | Panning (right or middle drag, Shift-drag, sideways scroll) moves the view sideways only, never toward or away from the camera, in proportion to the drag and the camera's distance; the world follows the pointer. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/MapControls.lean | viz-rs/tests/camera_input_props.rs |
 
 ## Stated limits
 
@@ -387,3 +389,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 - **P-EARTH-\*** (`viz-rs/src/geo.rs`): the sun's place leaves out the equation of time (up to 16 minutes, 4.1°)
   and uses a cosine for the declination (within about 0.5° of the true value). The Lean model checks the angle
   arithmetic in whole quarter-degrees; the trigonometry is checked by the property tests only.
+- **P-MAPCTL-\*** (`viz-rs/src/camera_input.rs`): the Lean model checks zoom on the log scale and pan over integer
+  vectors given that screen-right and screen-up are across the view; that they are, for every azimuth and elevation, is
+  trigonometry checked by the property tests. Only the crew view (Bevy) uses these controls; the three.js fallback and
+  the crew session's /grids/ viewer have their own.
