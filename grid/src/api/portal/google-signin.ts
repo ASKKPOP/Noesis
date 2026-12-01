@@ -99,6 +99,19 @@ export function registerGoogleSignInRoute(
         }
         // P-GOOGLE-03: only a person's DID ever comes out of this path.
         if (!human.did.startsWith('did:noesis:human:')) return reply.status(401).send({ error: 'invalid_google_token' });
+        // P-GOOGLE-05 (SECURITY 2026-12-01): an email sign-up never proved the address, so whoever made
+        // it may not own it. Google has just proved it: the password set without that proof is dropped
+        // (database first, so a restart cannot bring it back), before anyone is signed in.
+        if (!isNew && registry.getPasswordHash(gridName, verdict.email) !== undefined) {
+            if (services.humanPool) {
+                try {
+                    await services.humanPool.query('UPDATE human_users SET password_hash = NULL WHERE grid_name = ? AND did = ?', [gridName, human.did]);
+                } catch {
+                    return reply.status(503).send({ error: 'account_update_failed' });
+                }
+            }
+            registry.clearPassword(gridName, verdict.email);
+        }
         appendPortalAuthLogin(services.audit, { human_did: human.did, method: 'google', tick });
 
         await issuePortalSession(reply, human, gridName);

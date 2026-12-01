@@ -23,7 +23,7 @@
  *   CI gate `check-governance-isolation.mjs` (Wave 4) enforces this.
  *   NO operator.* audit emit in this file. NO import from operator-events.ts.
  *
- * Wall-clock ban: no Date.now, no Math.random (tick comes from request body).
+ * Wall-clock ban: no Date.now, no Math.random (the tick is the Grid's clock, deps.currentTick).
  *
  * Phase 12 Wave 3 — VOTE-01..05 / D-12-04 / D-12-05 / D-12-06 / D-12-09 / T-09-12.
  */
@@ -46,7 +46,31 @@ import {
     type GovernanceRegistry,
 } from './_validation.js';
 
+import { GOVERNANCE_CONFIG } from '../../governance/config.js';
+import type { DIDContext } from '../preHandlers/types.js';
+import { CIVIC_HUMAN_DID_PREFIX_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
+
 const MAX_BODY_TEXT_BYTES = 32 * 1024; // 32 KiB
+
+/**
+ * The Nous making this request, as the Grid verified it (SECURITY 2026-12-01): a Brain token's own
+ * Nous (`operatorDid` = the token's issuer), else a Civic-DID bearer's subject. Never a person
+ * (VOTE-05: Nous only), never a DID named in the request body. Null when the caller is no Nous.
+ */
+export function callerNousDid(ctx: DIDContext | null | undefined): string | null {
+    if (!ctx || ctx.tier !== 'civic_member') return null;
+    const did = ctx.operatorDid ?? ctx.did;
+    if (HUMAN_DID_RE.test(did) || CIVIC_HUMAN_DID_PREFIX_RE.test(did)) return null;
+    return did;
+}
+
+/** The acting DID, or the error to send: the caller must be a Nous, and a DID named in the body must be the caller's. */
+function actingDid(ctx: DIDContext | null | undefined, named: unknown): { did: string } | { status: number; error: string } {
+    const caller = callerNousDid(ctx);
+    if (caller === null) return { status: 403, error: 'nous_only' };
+    if (named !== undefined && named !== caller) return { status: 403, error: 'did_mismatch' };
+    return { did: caller };
+}
 const VALID_CHOICES = new Set(['yes', 'no', 'abstain']);
 
 export interface GovernanceRouteDeps {
@@ -54,6 +78,8 @@ export interface GovernanceRouteDeps {
     readonly store: GovernanceStore;
     readonly registry: GovernanceRegistry;
     readonly logos: LogosEngine | { addLaw(): void; activeLaws(): unknown[] };
+    /** The Grid's clock: proposals open, ballots are cast and revealed at this tick, never at one the caller names. */
+    readonly currentTick: () => number;
 }
 
 /**
@@ -64,7 +90,7 @@ export async function registerGovernanceRoutes(
     fastify: FastifyInstance,
     deps: GovernanceRouteDeps,
 ): Promise<void> {
-    const { audit, store, registry } = deps;
+    const { audit, store, registry, currentTick } = deps;
 
     // ─────────────────────────────────────────────────────────────────────────
     // POST /api/v1/governance/proposals — open a proposal
@@ -95,12 +121,13 @@ export async function registerGovernanceRoutes(
         ) => {
             const body = (req.body ?? {}) as Record<string, unknown>;
 
-            // 1. Validate DID shape + registry + tombstone
-            const proposerDid = body['proposer_did'];
-            if (typeof proposerDid !== 'string') {
-                reply.code(400);
-                return { error: 'invalid_did' };
+            // 1. The proposer is the calling Nous (a proposer_did in the body must be it)
+            const acting = actingDid(req.didContext, body['proposer_did']);
+            if ('error' in acting) {
+                reply.code(acting.status);
+                return { error: acting.error };
             }
+            const proposerDid = acting.did;
             const didResult = validateProposerDid(proposerDid, registry);
             if (!didResult.ok) {
                 reply.code(didResult.status);
@@ -118,16 +145,13 @@ export async function registerGovernanceRoutes(
                 return { error: 'body_text_too_large' };
             }
 
-            // 3. Validate deadline_tick and opened_at_tick
+            // 3. Validate deadline_tick; the proposal opens now, on the Grid's clock (an opened_at_tick
+            //    in the body is ignored)
             const deadlineTick = body['deadline_tick'];
-            const openedAtTick = body['opened_at_tick'];
+            const openedAtTick = currentTick();
             if (typeof deadlineTick !== 'number' || !Number.isInteger(deadlineTick) || deadlineTick <= 0) {
                 reply.code(400);
                 return { error: 'invalid_deadline_tick' };
-            }
-            if (typeof openedAtTick !== 'number' || !Number.isInteger(openedAtTick) || openedAtTick < 0) {
-                reply.code(400);
-                return { error: 'invalid_opened_at_tick' };
             }
             if (deadlineTick <= openedAtTick) {
                 reply.code(400);
@@ -144,6 +168,11 @@ export async function registerGovernanceRoutes(
                     return { error: pctResult.error };
                 }
                 quorumPct = body['quorum_pct'] as number;
+                // a proposer may ask for more agreement than the Polis default, never less
+                if (quorumPct < GOVERNANCE_CONFIG.quorumPctDefault) {
+                    reply.code(400);
+                    return { error: 'quorum_below_default' };
+                }
             }
             if (body['supermajority_pct'] !== undefined) {
                 const pctResult = validatePctRange(body['supermajority_pct'], 'supermajority_pct');
@@ -152,6 +181,10 @@ export async function registerGovernanceRoutes(
                     return { error: pctResult.error };
                 }
                 supermajorityPct = body['supermajority_pct'] as number;
+                if (supermajorityPct < GOVERNANCE_CONFIG.supermajorityPctDefault) {
+                    reply.code(400);
+                    return { error: 'supermajority_below_default' };
+                }
             }
 
             // 5. Call sole-producer (this is the ONLY caller of appendProposalOpened in this file)
@@ -197,12 +230,13 @@ export async function registerGovernanceRoutes(
             const proposalId = req.params.id;
             const body = (req.body ?? {}) as Record<string, unknown>;
 
-            // 1. Validate voter DID
-            const voterDid = body['voter_did'];
-            if (typeof voterDid !== 'string') {
-                reply.code(400);
-                return { error: 'invalid_did' };
+            // 1. The voter is the calling Nous (a voter_did in the body must be it)
+            const acting = actingDid(req.didContext, body['voter_did']);
+            if ('error' in acting) {
+                reply.code(acting.status);
+                return { error: acting.error };
             }
+            const voterDid = acting.did;
             if (!DID_REGEX.test(voterDid)) {
                 reply.code(400);
                 return { error: 'invalid_did' };
@@ -220,12 +254,8 @@ export async function registerGovernanceRoutes(
                 return { error: 'invalid_commit_hash' };
             }
 
-            // 3. Validate committed_at_tick
-            const committedAtTick = body['committed_at_tick'];
-            if (typeof committedAtTick !== 'number' || !Number.isInteger(committedAtTick)) {
-                reply.code(400);
-                return { error: 'invalid_committed_at_tick' };
-            }
+            // 3. The ballot is cast now, on the Grid's clock (a committed_at_tick in the body is ignored)
+            const committedAtTick = currentTick();
 
             // 4. Check proposal exists
             const proposal = await store.getProposal(proposalId);
@@ -282,9 +312,14 @@ export async function registerGovernanceRoutes(
             const proposalId = req.params.id;
             const body = (req.body ?? {}) as Record<string, unknown>;
 
-            // 1. Validate voter DID
-            const voterDid = body['voter_did'];
-            if (typeof voterDid !== 'string' || !DID_REGEX.test(voterDid)) {
+            // 1. The voter is the calling Nous (a voter_did in the body must be it)
+            const acting = actingDid(req.didContext, body['voter_did']);
+            if ('error' in acting) {
+                reply.code(acting.status);
+                return { error: acting.error };
+            }
+            const voterDid = acting.did;
+            if (!DID_REGEX.test(voterDid)) {
                 reply.code(400);
                 return { error: 'invalid_did' };
             }
@@ -307,12 +342,8 @@ export async function registerGovernanceRoutes(
                 return { error: 'invalid_nonce' };
             }
 
-            // 4. Validate revealed_at_tick
-            const revealedAtTick = body['revealed_at_tick'];
-            if (typeof revealedAtTick !== 'number' || !Number.isInteger(revealedAtTick)) {
-                reply.code(400);
-                return { error: 'invalid_revealed_at_tick' };
-            }
+            // 4. Revealed now, on the Grid's clock (a revealed_at_tick in the body is ignored)
+            const revealedAtTick = currentTick();
 
             // 5. Call sole-producer — catches HashMismatchError → 422
             try {

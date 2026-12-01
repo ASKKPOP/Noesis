@@ -252,8 +252,9 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // and the handler enforces the per-route minimum tier (>=2 / >=5) from req.didContext.
     'GET /api/v1/governance/proposals/:id/body': 'operator_only',
     'GET /api/v1/governance/proposals/:id/ballots/history': 'operator_only',
-    'POST /api/v1/governance/proposals/:id/ballots/commit': 'public',
-    'POST /api/v1/governance/proposals/:id/ballots/reveal': 'public',
+    // SECURITY 2026-12-01: a ballot is cast by the verified calling Nous (VOTE-05), never a DID in the body
+    'POST /api/v1/governance/proposals/:id/ballots/commit': 'civic_did_required',
+    'POST /api/v1/governance/proposals/:id/ballots/reveal': 'civic_did_required',
 
     // Relationship graph
     'GET /api/v1/nous/:did/relationships': 'public',

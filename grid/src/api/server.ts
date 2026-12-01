@@ -1058,6 +1058,7 @@ export function buildServerWithHub(
                 store: services.governance!.store,
                 registry: services.registry!,
                 logos: services.logos,
+                currentTick: () => services.clock.state.tick,
             });
         });
     }
