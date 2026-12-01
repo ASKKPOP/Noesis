@@ -71,6 +71,7 @@ body.embed canvas{height:calc(100vh - 24px)}
     <div class="group"><h3>Parcel</h3><div class="row"><select id="pick" aria-label="Look inside a parcel"></select></div></div>
     <div class="group"><h3>View</h3><div class="row" id="gView"></div></div>
     <p class="meta">Drag to turn the view; right-drag, shift-drag, two-finger scroll or the arrow keys to move it; mouse wheel, pinch or +/− to zoom. Click anything to see its details. Inside a parcel: drag to look around.</p>
+    <p class="meta" id="traffic" role="status"></p>
   </div>
 </div>
 <h2>Wings</h2>
@@ -286,8 +287,9 @@ function earthHiRes(mat) { // build a 2048×1024 texture a few rows at a time, t
     g.putImageData(img, 0, y); lg.putImageData(limg, 0, y); y += rows;
     if (y < h) setTimeout(step, 0);
     else {
-      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; mat.map.dispose(); mat.map = t;
-      const lt = new T.CanvasTexture(lc); lt.colorSpace = T.SRGBColorSpace; lt.generateMipmaps = false; lt.minFilter = T.LinearFilter; mat.emissiveMap = lt; mat.emissive.set(0xffffff); mat.emissiveIntensity = 2.2; mat.needsUpdate = true;
+      if (EARTH_STATE.day !== 'real') { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; mat.map.dispose(); mat.map = t; } // the real map wins
+      if (EARTH_STATE.night !== 'real') { const lt = new T.CanvasTexture(lc); lt.colorSpace = T.SRGBColorSpace; lt.generateMipmaps = false; lt.minFilter = T.LinearFilter; mat.emissiveMap = lt; mat.emissive.set(0xffffff); mat.emissiveIntensity = 2.2; }
+      mat.needsUpdate = true;
     }
   };
   setTimeout(step, 400);
@@ -346,23 +348,47 @@ renderer.shadowMap.enabled = quality === 'high'; renderer.shadowMap.type = T.PCF
 const scene = new T.Scene(); scene.background = new T.Color(0x000000);
 const camera = new T.PerspectiveCamera(42, 1, 0.5, 2e9);
 
-const SUN0 = new T.Vector3(-0.55, 0.62, 0.56).normalize(), SUN = SUN0.clone(); const ORBIT_MIN = 92.8, SUN_D = EXT * 3.4;
+// ---------- Genesis on the real Earth (operator 2026-11-30; same figures and frames as the Noēsis map, viz-rs/src/geo.rs) ----------
+// Genesis sits in geostationary orbit, 35,786 km above the equator at 98° W, so the same face of Earth is always beneath it.
+// The sun stands where it really is at the viewer's UTC time (sub-solar point: declination from the day of the year,
+// longitude from the hour; the equation of time, ≤ 4.1°, is left out — as geo.rs).
+// Scene frame: the station's up (+y) points away from Earth's centre; Earth's north is +z (as the map: pole on +z,
+// the station's longitude turned to +y); the spine (+x) therefore runs west → east… more exactly +x = y × z.
+const GEO = { lonDeg: -98, altM: 35786000, earthR: 6371e3, obliquityDeg: 23.44, yearDays: 365.2422, j2000Days: 10957.5 };
+function subsolar(utcMs) { // radians, as geo.rs `subsolar`
+  const days = utcMs / 86400000, frac = ((days % 1) + 1) % 1;
+  let lon = (0.5 - frac) * 2 * Math.PI; if (lon <= -Math.PI) lon += 2 * Math.PI;
+  const doy = (((days - GEO.j2000Days) % GEO.yearDays) + GEO.yearDays) % GEO.yearDays + 0.5;
+  const lat = -GEO.obliquityDeg * Math.PI / 180 * Math.cos(2 * Math.PI * (doy + 10) / GEO.yearDays);
+  return { lat, lon };
+}
+// A place in the frame of three.js's sphere (pole +y, u = 0 at −x = 180° W, as an equirectangular map lies on it).
+const geoLocal = (lat, lon) => new T.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
+// The turn from that sphere frame to the scene: north → +z, the point under the station → +y.
+const EARTH_ROT = (() => {
+  const a = geoLocal(0, GEO.lonDeg * Math.PI / 180), b = new T.Vector3(0, 1, 0), c = new T.Vector3().crossVectors(a, b);
+  const from = new T.Matrix4().makeBasis(a, b, c), to = new T.Matrix4().makeBasis(new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0));
+  return new T.Quaternion().setFromRotationMatrix(to.multiply(from.transpose()));
+})();
+const geoWorld = (lat, lon) => geoLocal(lat, lon).applyQuaternion(EARTH_ROT); // a place's direction from Earth's centre, in the scene
+const sunWorld = utcMs => { const s = subsolar(utcMs); return geoWorld(s.lat, s.lon); };
+const SUN = sunWorld(Date.now()), SUN_D = EXT * 3.4;
 const sun = new T.DirectionalLight(0xfff4e6, 3.4); sun.position.copy(SUN).multiplyScalar(SUN_D); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -EXT * 1.2, right: EXT * 1.2, top: EXT * 1.2, bottom: -EXT * 1.2, near: 10, far: SUN_D * 2.1 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
 const earthshine = new T.HemisphereLight(0x0a0c14, 0x2d5c96, 0.55); scene.add(earthshine); // dark sky above, blue Earthshine from below
 scene.add(new T.AmbientLight(0x202530, 0.25));
 
-// Earth at real scale, 420 km below
-const RE = 6371e3, ALT = 420e3, EARTH_Y = -(RE + ALT);
+// Earth at real scale, 35,786 km below
+const RE = GEO.earthR, ALT = GEO.altM, EARTH_Y = -(RE + ALT);
 const earth = new T.Mesh(new T.SphereGeometry(RE, 128, 64), new T.MeshStandardMaterial({ map: sphereTex(512, 256, earthColor), roughness: 0.92, metalness: 0, emissive: 0x000000 }));
 earth.material.onBeforeCompile = sh => { // city lights show only where it is night
   sh.uniforms.sunDir = { value: SUN };
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sunDir; varying vec3 vWN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - smoothstep(-0.18, 0.04, dot(normalize(vWN), sunDir));');
 };
-const orbitGroup = new T.Group(); orbitGroup.position.y = EARTH_Y; scene.add(orbitGroup); // turns once per orbit in the station's frame
-const earthTilt = new T.Group(); earthTilt.rotation.z = Math.PI / 2 - 0.6; orbitGroup.add(earthTilt); earthTilt.add(earth);
+const orbitGroup = new T.Group(); orbitGroup.position.y = EARTH_Y; scene.add(orbitGroup); // geostationary: Earth does not turn under the station
+const earthTilt = new T.Group(); earthTilt.quaternion.copy(EARTH_ROT); orbitGroup.add(earthTilt); earthTilt.add(earth);
 earthHiRes(earth.material);
 const clouds = new T.Mesh(new T.SphereGeometry(RE * 1.0018, 128, 64), new T.MeshStandardMaterial({ map: cloudTexture(), transparent: true, depthWrite: false, roughness: 1 }));
 earthTilt.add(clouds);
@@ -373,6 +399,29 @@ const atmo = new T.Mesh(new T.SphereGeometry(RE * 1.012, 160, 80), new T.ShaderM
   fragmentShader: '#include <logdepthbuf_pars_fragment>\nuniform vec3 sunDir; varying vec3 vN; varying vec3 vV; varying vec3 vW;\nvoid main(){\n#include <logdepthbuf_fragment>\nfloat rim=pow(clamp(1.0-abs(dot(vN,vV)),0.0,1.0),5.0); float day=clamp(dot(vW,sunDir)*1.2+0.45,0.0,1.0); gl_FragColor=vec4(vec3(0.35,0.62,1.0)*rim*day*1.3, rim*day);}',
 }));
 atmo.position.y = EARTH_Y; scene.add(atmo);
+// NASA's Blue Marble by day and its city lights by night, served beside the Noēsis map (noesiis.com/earth/*.jpg, 2048×1024
+// equirectangular, 180° W at the left edge). If they do not load (another origin, offline), the drawn Earth above stays.
+const EARTH_IMG = { day: 'https://noesiis.com/earth/day.jpg', night: 'https://noesiis.com/earth/night.jpg', lightFloor: 60 };
+const EARTH_STATE = { day: 'drawn', night: 'drawn' };
+function cityLightsCanvas(img) { // as geo.rs city_lights: the dark ground dropped, only lit towns stay (warm white, by red)
+  const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, w, h), px = d.data;
+  for (let o = 0; o < px.length; o += 4) { const l = Math.max(0, px[o] - EARTH_IMG.lightFloor) / (255 - EARTH_IMG.lightFloor); px[o] = 255 * l; px[o + 1] = 200 * l; px[o + 2] = 115 * l; px[o + 3] = 255; }
+  g.putImageData(d, 0, 0); return c;
+}
+function realEarth(mat) {
+  if (typeof window === 'undefined' || window.GRID_REAL_EARTH === false) return;
+  // a loader can be handed in (tests); otherwise three's, which needs a browser (Image)
+  const ld = window.GRID_EARTH_LOADER || (typeof T.TextureLoader === 'function' && typeof Image === 'function' ? new T.TextureLoader() : null);
+  if (!ld) return; if (ld.setCrossOrigin) ld.setCrossOrigin('anonymous');
+  ld.load(EARTH_IMG.day, t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (mat.map) mat.map.dispose(); mat.map = t; mat.needsUpdate = true; clouds.visible = false; EARTH_STATE.day = 'real'; }, undefined, () => { EARTH_STATE.day = 'drawn (the real map did not load)'; });
+  ld.load(EARTH_IMG.night, t => {
+    try { const ct = new T.CanvasTexture(cityLightsCanvas(t.image)); ct.colorSpace = T.SRGBColorSpace; ct.generateMipmaps = false; ct.minFilter = T.LinearFilter; mat.emissiveMap = ct; mat.emissive.set(0xffffff); mat.emissiveIntensity = 2.2; mat.needsUpdate = true; EARTH_STATE.night = 'real'; }
+    catch (e) { EARTH_STATE.night = 'drawn (the real lights could not be read)'; }
+  }, undefined, () => { EARTH_STATE.night = 'drawn (the real lights did not load)'; });
+}
+// the real maps replace the drawn ones as soon as they arrive (the drawn high-res map may finish later: it then yields)
+const _hiRes = earth.material; realEarth(_hiRes);
 
 // stars + sun disc
 let sunSprite;
@@ -862,6 +911,58 @@ const DETAIL = (() => {
   }
   return { meshes, built, skipped, blink: meshes.filter(m => m.userData.detail.endsWith('|blink')), BUILD: B };
 })();
+// ---------- Nous ↔ Grid traffic (operator 2026-11-30: the view is for people, to see the communication Nous see through the API) ----------
+// A Nous's Brain runs on a computer on Earth and calls the Grid. The Noēsis Portal counts those calls per minute and shows
+// the counts to signed-in people only (GET /api/v1/portal/traffic). One line per call of the last TRAFFIC_MINUTES minutes
+// rises from Earth to the station, brighter the newer. Where a line starts on Earth is NOT where anyone is: the start is
+// spread over the face of Earth below the station by a stable hash. No counts (anonymous viewer, error, or zero) = no lines.
+const TRAFFIC_URL = 'https://api.noesiis.com/api/v1/portal/traffic', TRAFFIC_MINUTES = 5, TRAFFIC_MAX = { high: 60, light: 20 };
+const TRAFFIC = { status: 'waiting', perMinute: [], lastHour: 0, lines: 0 };
+const trafficLines = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false }));
+trafficLines.frustumCulled = false; scene.add(trafficLines);
+function trafficCounts(body) { // the nous_grid channel's per-minute counts, oldest first; null when the shape is not the agreed one
+  const ch = body && Array.isArray(body.channels) ? body.channels.find(c => c && c.channel === 'nous_grid') : null;
+  if (!ch || !Array.isArray(ch.per_minute)) return null;
+  return ch.per_minute.map(m => { const n = Number(m && m.count); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; });
+}
+function trafficPlan(perMinute, max) { // [{ i, age }] newest first: one entry per call of the last minutes, at most `max`
+  const out = []; const recent = perMinute.slice(-TRAFFIC_MINUTES).reverse();
+  recent.forEach((n, age) => { for (let k = 0; k < n && out.length < max; k++) out.push({ i: out.length, age }); });
+  return out;
+}
+function drawTraffic() {
+  const plan = TRAFFIC.status === 'ok' ? trafficPlan(TRAFFIC.perMinute, TRAFFIC_MAX[quality] || TRAFFIC_MAX.high) : [];
+  const pos = new Float32Array(plan.length * 6), col = new Float32Array(plan.length * 6), top = new T.Vector3(0, 0, 0);
+  plan.forEach(({ i, age }, j) => {
+    const lat = (hash(i, 7, 7, 1) - 0.5) * 1.1, lon = GEO.lonDeg * Math.PI / 180 + (hash(i, 7, 7, 2) - 0.5) * 1.3; // the face below the station, not a place
+    const a = geoWorld(lat, lon).multiplyScalar(RE * 1.002).add(EC), b = 1 - 0.75 * age / TRAFFIC_MINUTES;
+    pos.set([a.x, a.y, a.z, top.x, top.y, top.z], j * 6); col.set([0.35 * b, 0.85 * b, 1.0 * b, 0.9 * b, 0.95 * b, 1.0 * b], j * 6);
+  });
+  trafficLines.geometry.dispose(); const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); trafficLines.geometry = g;
+  TRAFFIC.lines = plan.length;
+  const note = document.getElementById('traffic'); if (!note) return;
+  note.textContent = TRAFFIC.status === 'signin' ? 'Nous↔Grid traffic is shown to signed-in people.'
+    : TRAFFIC.status === 'error' ? 'Nous↔Grid traffic could not be read just now.'
+    : TRAFFIC.status !== 'ok' ? ''
+    : TRAFFIC.lastHour === 0 ? 'No Nous↔Grid traffic in the last hour.'
+    : 'Nous↔Grid traffic: ' + TRAFFIC.lastHour + ' calls in the last hour. Lines: the calls of the last ' + TRAFFIC_MINUTES + ' minutes (' + plan.length + ' shown), rising from Earth; where a line starts is not where anyone is.';
+}
+function setTraffic(r) { // r: the endpoint's JSON, or { status: 401 | 'error' | <http code> }
+  const counts = r && r.status === undefined ? trafficCounts(r) : null;
+  if (counts) { TRAFFIC.status = 'ok'; TRAFFIC.perMinute = counts; TRAFFIC.lastHour = counts.reduce((a, n) => a + n, 0); }
+  else { TRAFFIC.status = r && r.status === 401 ? 'signin' : 'error'; TRAFFIC.perMinute = []; TRAFFIC.lastHour = 0; }
+  drawTraffic();
+}
+function pollTraffic() {
+  if (typeof window === 'undefined' || typeof window.fetch !== 'function' || window.GRID_TRAFFIC === false) return;
+  window.fetch(TRAFFIC_URL, { credentials: 'include' })
+    .then(r => (r.ok ? r.json() : { status: r.status }), () => ({ status: 'error' }))
+    .then(setTraffic, () => setTraffic({ status: 'error' }));
+  setTimeout(pollTraffic, 60000);
+}
+pollTraffic();
+
 // craft round the station (in Earth orbit with it, not turning with it): only the craft of the model's fleet
 // (craft/fleet.json), each a Grid object with an owner and a purpose. Nothing else flies here.
 const CRAFT_LOOK = { cargo_tug: [[7, 3, 3], 0x9aa1a8], maintenance_pod: [[3.5, 2.2, 2.2], 0xeef0f2], patrol_craft: [[5.5, 2, 2.6], 0x8fb4d9] };
@@ -1489,7 +1590,7 @@ const W0 = WINGS[0];
 const PRESETS = {
   overview: { az: 0.95, el: 0.32, dist: EXT * 3.2, target: [XM, 0, 0] },
   spine: { az: 0.08, el: 0.12, dist: EXT * 2.6, target: [XM, 0, 0] },
-  earth: { az: 0.9, el: 0.5, dist: EXT * 6.5, target: [0, -EXT * 0.45, 0] },
+  earth: { az: 0.9, el: 1.38, dist: EXT * 3.2, target: [XM, 0, 0] }, // from above the station, looking down past it to Earth 35,786 km below
   wing: { az: 0.7, el: 0.2, dist: W0 ? Math.max(120, W0.W * 10) : EXT, target: [0, 0, 0], follow: true },
 };
 const WING_CENTER = W0 ? radial(W0.R - 8, W0.th, W0.x) : new T.Vector3();
@@ -1739,7 +1840,7 @@ function resize() { const r = canvas.getBoundingClientRect(); renderer.setSize(r
 window.addEventListener('resize', resize); resize();
 const hud = document.getElementById('hud');
 const nInt = INTERIORS.size, nBuilt = PARCELS.filter(p => p.state === 'starter_built').length;
-let last = performance.now(), simT = 0, inShadow = false; const v = new T.Vector3(), ZAX = new T.Vector3(0, 0, 1), EC = new T.Vector3(0, EARTH_Y, 0);
+let last = performance.now(), simT = 0, inShadow = false, sunAt = -Infinity; const v = new T.Vector3(), EC = new T.Vector3(0, EARTH_Y, 0);
 // pause (the Noesis map pauses this view while its own renderer draws the outside): no frames, no GPU work
 // also no frames while the page is hidden or the view is scrolled out of sight, and at most FRAME_CAP frames a second
 let paused = false, looping = true, unseen = false, lastDraw = -Infinity, hudHtml = '';
@@ -1749,7 +1850,7 @@ function setQuality(q) {
   try { if (window.localStorage) window.localStorage.setItem(Q_KEY, quality); } catch (e) { /* private mode: not remembered */ }
   renderer.setPixelRatio(quality === 'light' ? 1 : Math.min(2, window.devicePixelRatio || 1)); resize();
   renderer.shadowMap.enabled = quality === 'high';
-  applyLook();
+  applyLook(); drawTraffic(); // Light draws fewer traffic lines
   scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); }); // shaders change with shadows
 }
 const idle = () => paused || unseen;
@@ -1767,7 +1868,7 @@ function frame(now) {
   lastDraw = now;
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; simT += dt; // time is real time (operator, 2026-11-28)
   station.rotation.x = omega() * simT;
-  const orb = 2 * Math.PI * simT / (ORBIT_MIN * 60); orbitGroup.rotation.z = orb; SUN.copy(SUN0).applyAxisAngle(ZAX, orb);
+  if (now - sunAt > 1000) { sunAt = now; SUN.copy(sunWorld(Date.now())); } // the real sun at the viewer's UTC time; Earth stays put under the station
   sun.position.copy(SUN).multiplyScalar(SUN_D); sunSprite.position.copy(SUN).multiplyScalar(6e8); atmo.material.uniforms.sunDir.value.copy(SUN);
   const cs = EC.dot(SUN), dd = Math.sqrt(Math.max(0, EC.lengthSq() - cs * cs)); const lit = cs <= 0 ? 1 : Math.min(1, Math.max(0, (dd - RE) / 60e3 + 0.5));
   sun.intensity = 3.4 * (0.6 + 0.4 * lit); // the station reads clearly on the night side too sunSprite.visible = lit > 0.02; earthshine.intensity = 0.08 + 0.5 * Math.max(0, Math.min(1, SUN.y * 1.5 + 0.4)); inShadow = lit < 0.5;
@@ -1822,7 +1923,7 @@ function frame(now) {
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
+window.__gridScene = { earth: { GEO, subsolar, geoWorld, sunWorld, EARTH_ROT, EARTH_STATE, EARTH_IMG, SUN, EC, RE, ALT, orbitGroup, earthTilt }, traffic: { setTraffic, TRAFFIC, trafficLines, trafficPlan, TRAFFIC_URL, TRAFFIC_MINUTES, TRAFFIC_MAX }, controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
 
       })();
       embedBridge(grid, data.commit);
