@@ -217,11 +217,12 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 const { awardWei } = await withLedger(() => store.takeAtBudget({
                     gridName: services.gridName ?? 'genesis', noticeId: req.params.noticeId, takerDid: did,
                     bidId: randomUUID(), contractId, escrowId: randomUUID(), currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000),
+                    ...(services.parcels ? { isBuildable: (id: string) => services.parcels!.registry.isOpenCivicParcel(id) } : {}),
                 }));
                 return reply.code(201).send({ ok: true, contract_id: contractId, wage_wei: awardWei.toString() });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job' || msg === 'notice_expired' || msg === 'fired_from_job') return reply.code(409).send({ error: msg });
+                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job' || msg === 'notice_expired' || msg === 'fired_from_job' || msg === 'parcel_not_buildable') return reply.code(409).send({ error: msg });
                 if (msg === 'insufficient_treasury_wei') return reply.code(402).send({ error: msg });
                 throw err;
             }
@@ -302,13 +303,13 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                         for (const pay of r.payments) {
                             try { upsertIou(pay.after); } catch (e) { req.log.error({ iou_id: pay.iouId, err: String(e) }, 'build_job_ledger_mirror_failed'); }
                         }
-                        if (r.verdict === 'pass' && r.parcelId !== null && registry) {
+                        if (r.hallBuilt && r.parcelId !== null && registry) {
                             const built = registry.buildForLaw(r.parcelId, r.structureName ?? 'Civic hall', tick);
                             if (!built.ok) req.log.error({ parcel_id: r.parcelId, reason: built.reason }, 'build_job_registry_mirror_failed');
                         }
                     }
                     return reply.send({
-                        ok: true, verdict: r.verdict, fired: r.verdict === 'fail',
+                        ok: true, verdict: r.verdict, fired: r.verdict === 'fail', hall_built: r.hallBuilt,
                         paid_wei: r.paidWei.toString(),
                         paid_to_debts_wei: r.payments.reduce((s, p) => s + p.amountWei, 0n).toString(),
                         paid_to_worker_wei: r.toWorkerWei.toString(),

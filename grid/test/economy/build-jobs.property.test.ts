@@ -99,7 +99,8 @@ async function run(steps: Step[]): Promise<void> {
                     cov.fail++;
                     // Fired: the job opens again, and this Nous can never take it.
                     expect(db.contracts.get(c)!.status).toBe('fired');
-                    expect(notice.status).toBe('open');
+                    // reopened while it can still be taken (deadline not passed), else cancelled
+                    expect(notice.status).toBe(tick <= Number(notice.deadline_tick) ? 'open' : 'cancelled');
                     await expect(store.takeAtBudget({ gridName: G, noticeId: String(row.notice_id), takerDid: winner, bidId: 'x', contractId: `retake-${c}`, escrowId: 'y', currentTick: tick, nowS: tick * SECS_PER_STEP })).rejects.toThrow(/fired_from_job|already_has_job|insufficient_treasury_wei|notice_expired/);
                 }
                 {
@@ -183,6 +184,18 @@ describe('build jobs pay debts — stateful', () => {
         // A replayed pass does nothing.
         await expect(store.inspect({ gridName: G, contractId: 'c', verdict: 'pass', note: 'ok', currentTick: 11, verdictTimestampS: 11 })).rejects.toThrow('contract_not_built');
         expect(db.accts.balanceOf(NOUS[0]!)).toBe(80n);
+    });
+
+    it('a fail after the deadline pays the time and cancels the job instead of reopening it', async () => {
+        const db = makeProcurementDb();
+        db.seedParcel(PARCELS[0]!);
+        db.accts.seedTreasury(1_000n);
+        const store = new ProcurementStore(db.pool);
+        await store.issueNotice({ gridName: G, noticeId: 'n1', polisAuthorizationRef: 'pps:1', title: 'Hall', spec: 's', budgetWei: 200n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 5, currentTick: 1, parcelId: PARCELS[0]!, structureName: 'Hall' });
+        await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 2, nowS: 0 });
+        await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 9, nowS: 10 });
+        await store.inspect({ gridName: G, contractId: 'c', verdict: 'fail', note: 'x', currentTick: 9, verdictTimestampS: 10 });
+        expect(db.notices.get('n1')!.status).toBe('cancelled');
     });
 
     it('working time: 20 wei an hour, 3 hours worked, failed: 60 paid, the rest back, the Nous fired', async () => {

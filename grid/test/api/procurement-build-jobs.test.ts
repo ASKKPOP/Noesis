@@ -168,12 +168,21 @@ describe('build jobs', () => {
         expect(h.db.contracts.get(id)!.status).toBe('built');
     });
 
-    it('land that stopped being free civic land: the pass is refused before any money moves', async () => {
+    it('land taken meanwhile: a pass still pays the working time and closes the job, with no hall', async () => {
         const id = await takeAndBuild();
         expect(h.registry.buildForLaw(PARCEL, 'Something else', 1).ok).toBe(true);   // built some other way
-        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).json()).toEqual({ error: 'parcel_not_buildable' });
-        expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
-        expect(h.db.contracts.get(id)!.status).toBe('built');
+        const r = await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'));
+        expect(r.json()).toMatchObject({ verdict: 'pass', hall_built: false, paid_wei: '300' });
+        expect(h.db.contracts.get(id)!.status).toBe('settled');
+        expect(h.db.accts.balanceOf(NOUS)).toBe(300n);
+        // and the Nous is free to take other work
+        expect((await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).statusCode).toBe(409);
+    });
+
+    it('a job on land that is no longer free cannot be taken: no escrow is moved', async () => {
+        expect(h.registry.buildForLaw(PARCEL, 'Something else', 1).ok).toBe(true);
+        expect((await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).json()).toEqual({ error: 'parcel_not_buildable' });
+        expect(h.db.accts.treasuryOf()).toBe(1_000n);
     });
 
     it('a verdict signed before the work was last said to be built is refused', async () => {

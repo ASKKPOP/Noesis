@@ -134,8 +134,12 @@ export function makeProcurementDb(): ProcurementDb {
             if (!c || c.status !== 'built') return done(0);
             c.status = p[0]; c.inspection_note = p[2]; c.paid_wei = String(p[3]); c.settled_count = Number(c.settled_count) + 1; return done(1);
         }
-        if (q.startsWith("UPDATE procurement_notices SET status = 'open', updated_at = ? WHERE notice_id = ? AND grid_name = ?")) {
-            const n = notices.get(String(p[1])); if (n) n.status = 'open';
+        if (q.startsWith('SELECT deadline_tick FROM procurement_notices WHERE notice_id = ?')) {
+            const n = notices.get(String(p[0]));
+            return rows(n && n.grid_name === p[1] ? [n] : []);
+        }
+        if (q.startsWith('UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ? AND grid_name = ?')) {
+            const n = notices.get(String(p[2])); if (n) n.status = p[0];
             return done(n ? 1 : 0);
         }
         // The Polis paths (bid, award, settle) read these rows; for build jobs they must refuse.

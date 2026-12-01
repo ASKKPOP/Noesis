@@ -48,6 +48,8 @@ export interface InspectResult {
     awardWei: bigint;
     /** What the working time earned (≤ awardWei, the cap); the rest went back to the treasury. */
     paidWei: bigint;
+    /** A pass on land still free got its hall; false on a fail, or when the land was taken meanwhile. */
+    hallBuilt: boolean;
     parcelId: string | null;
     structureName: string | null;
 }
@@ -286,7 +288,7 @@ export class ProcurementStore {
      * when the crew inspects. A Nous fired from this job never takes it again. One live job (active or built) per Nous. Only notices that name a
      * parcel can be taken; bidding notices keep the Polis award.
      */
-    async takeAtBudget(p: { gridName: string; noticeId: string; takerDid: string; bidId: string; contractId: string; escrowId: string; currentTick: number; nowS: number }): Promise<{ awardWei: bigint }> {
+    async takeAtBudget(p: { gridName: string; noticeId: string; takerDid: string; bidId: string; contractId: string; escrowId: string; currentTick: number; nowS: number; isBuildable?: (parcelId: string) => boolean }): Promise<{ awardWei: bigint }> {
         const conn = await this.pool.getConnection();
         let award = 0n;
         try {
@@ -299,6 +301,8 @@ export class ProcurementStore {
             if (!notice || notice.status !== 'open') throw new Error('notice_not_open');
             if (notice.parcel_id === null || notice.parcel_id === undefined) throw new Error('not_a_build_job');
             if (p.currentTick > Number(notice.deadline_tick)) throw new Error('notice_expired');
+            // Never escrow the pay for land that can no longer get its hall.
+            if (p.isBuildable && !p.isBuildable(String(notice.parcel_id))) throw new Error('parcel_not_buildable');
             const [mine] = await conn.query<RowDataPacket[]>(
                 `SELECT contract_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built') FOR UPDATE`,
                 [p.gridName, p.takerDid],
@@ -410,9 +414,9 @@ export class ProcurementStore {
             const winner = String(c.winner_did);
             const awardWei = BigInt(c.award_wei);
             const parcelId = c.parcel_id === null || c.parcel_id === undefined ? null : String(c.parcel_id);
-            if (p.verdict === 'pass' && parcelId !== null && p.isBuildable && !p.isBuildable(parcelId)) {
-                throw new Error('parcel_not_buildable');
-            }
+            // Is the land still free civic land? A pass builds the hall only there; either way the
+            // working time is paid and the job closes, so it can never get stuck.
+            const landFree = parcelId === null || !p.isBuildable || p.isBuildable(parcelId);
             const payWei = workingTimePay({
                 rateWeiPerHour: c.rate_wei_per_hour === null || c.rate_wei_per_hour === undefined ? null : BigInt(c.rate_wei_per_hour),
                 capWei: awardWei,
@@ -462,27 +466,33 @@ export class ProcurementStore {
             }
             const leftover = awardWei - payWei;
             if (leftover > 0n) await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: leftover, currentTick: p.currentTick });
-            if (p.verdict === 'pass' && parcelId !== null) {
+            let hallBuilt = false;
+            if (p.verdict === 'pass' && parcelId !== null && landFree) {
                 const [built] = await conn.query<ResultSetHeader>(
                     `UPDATE civic_parcels SET structure_name = ?, structure_type = 'venue', visibility = 'open', built_at_tick = ? WHERE parcel_id = ? AND owner_civic_did IS NULL AND structure_type IS NULL`,
                     [String(c.structure_name), p.currentTick, parcelId],
                 );
-                // The land is no longer free civic land (owned or built some other way): pay nothing.
-                if (built.affectedRows !== 1) throw new Error('parcel_not_buildable');
+                hallBuilt = built.affectedRows === 1;
             }
             await conn.query(`UPDATE labor_escrow SET status = 'released', attestation_ref = ?, updated_at = ? WHERE escrow_id = ?`, [`crew:${p.contractId}`, p.currentTick, String(c.escrow_id)]);
             await conn.query(
                 `UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
                 [p.verdict === 'pass' ? 'settled' : 'fired', p.currentTick, p.note, payWei.toString(), p.currentTick, p.contractId, p.gridName],
             );
-            // Fired: the job opens for another Nous (the fired one is barred at take).
+            // Fired: the job opens for another Nous (the fired one is barred at take) — only while it can
+            // still be taken (before its deadline, on land still free); otherwise it is cancelled.
             if (p.verdict === 'fail') {
-                await conn.query(`UPDATE procurement_notices SET status = 'open', updated_at = ? WHERE notice_id = ? AND grid_name = ?`, [p.currentTick, String(c.notice_id), p.gridName]);
+                const [nrows] = await conn.query<RowDataPacket[]>(
+                    `SELECT deadline_tick FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
+                    [String(c.notice_id), p.gridName],
+                );
+                const takeable = landFree && nrows[0] !== undefined && p.currentTick <= Number(nrows[0].deadline_tick);
+                await conn.query(`UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ? AND grid_name = ?`, [takeable ? 'open' : 'cancelled', p.currentTick, String(c.notice_id), p.gridName]);
             }
             await conn.commit();
             out = {
                 verdict: p.verdict, winnerDid: winner, payments, toWorkerWei: split.toWorkerWei, awardWei,
-                paidWei: payWei, parcelId, structureName: c.structure_name === null ? null : String(c.structure_name),
+                paidWei: payWei, hallBuilt, parcelId, structureName: c.structure_name === null ? null : String(c.structure_name),
             };
         } catch (err) {
             try { await conn.rollback(); } catch { /* the first error is the one to report */ }
