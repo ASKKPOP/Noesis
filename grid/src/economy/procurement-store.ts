@@ -18,10 +18,11 @@
  * producer-boundary tests stay green).
  */
 import { createHash } from 'node:crypto';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { debitTreasuryWeiOnConn, creditAccountOnConn } from './wei-ops.js';
 import { earnCreditOnConn } from './credit-ops.js';
+import { splitWage } from './wage-split.js';
 import { CIVIC_WORK_CREDIT } from '../civic/founding-law.js';
 import { appendProcurementNoticeIssued } from '../audit/append-procurement-notice-issued.js';
 import { appendProcurementBidPlaced } from '../audit/append-procurement-bid-placed.js';
@@ -35,20 +36,56 @@ const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('
 /** The civic treasury's account sentinel (matches grid/src/api/routes/irs.ts). */
 const TREASURY_CIVIC_DID = 'did:civic:noesis:treasury';
 
+export interface InspectPayment { iouId: string; creditorDid: string; amountWei: bigint; full: boolean }
+export interface InspectResult {
+    verdict: 'pass' | 'fail';
+    winnerDid: string;
+    payments: InspectPayment[];
+    toWorkerWei: bigint;
+    awardWei: bigint;
+    parcelId: string | null;
+    structureName: string | null;
+}
+
 export class ProcurementStore {
     constructor(
         private readonly pool: Pool,
         private readonly audit?: AuditChain,
     ) {}
 
-    async issueNotice(p: { gridName: string; noticeId: string; polisAuthorizationRef: string; title: string; spec: string; budgetWei: bigint; zone: string; functionType: string; deadlineTick: number; currentTick: number }): Promise<void> {
+    async issueNotice(p: { gridName: string; noticeId: string; polisAuthorizationRef: string; title: string; spec: string; budgetWei: bigint; zone: string; functionType: string; deadlineTick: number; currentTick: number; parcelId?: string; structureName?: string }): Promise<void> {
         if (p.budgetWei <= 0n) throw new Error('invalid_amount');
-        await this.pool.query(
-            `INSERT INTO procurement_notices
-               (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, zone, function_type, status, deadline_tick, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
-            [p.noticeId, p.gridName, p.polisAuthorizationRef, p.title, p.spec, p.budgetWei.toString(), p.zone, p.functionType, p.deadlineTick, p.currentTick, p.currentTick],
-        );
+        if (p.parcelId === undefined) {
+            await this.pool.query(
+                `INSERT INTO procurement_notices
+                   (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, zone, function_type, status, deadline_tick, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+                [p.noticeId, p.gridName, p.polisAuthorizationRef, p.title, p.spec, p.budgetWei.toString(), p.zone, p.functionType, p.deadlineTick, p.currentTick, p.currentTick],
+            );
+        } else {
+            // A build job (operator 2026-12-01): one live job per parcel, checked and written together.
+            const conn = await this.pool.getConnection();
+            try {
+                await conn.beginTransaction();
+                const [live] = await conn.query<RowDataPacket[]>(
+                    `SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND parcel_id = ? AND status IN ('open','awarded') FOR UPDATE`,
+                    [p.gridName, p.parcelId],
+                );
+                if (live.length > 0) throw new Error('parcel_has_job');
+                await conn.query(
+                    `INSERT INTO procurement_notices
+                       (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, zone, function_type, parcel_id, structure_name, status, deadline_tick, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+                    [p.noticeId, p.gridName, p.polisAuthorizationRef, p.title, p.spec, p.budgetWei.toString(), p.zone, p.functionType, p.parcelId, p.structureName ?? p.title, p.deadlineTick, p.currentTick, p.currentTick],
+                );
+                await conn.commit();
+            } catch (err) {
+                try { await conn.rollback(); } catch { /* the first error is the one to report */ }
+                throw err;
+            } finally {
+                conn.release();
+            }
+        }
         if (this.audit) {
             appendProcurementNoticeIssued(this.audit, {
                 budget_wei: p.budgetWei.toString(),
@@ -214,6 +251,196 @@ export class ProcurementStore {
                 winner_did_hash: sha256Hex(winnerDid),
             });
         }
+    }
+
+    /**
+     * A Nous takes a build job at its full budget (operator 2026-12-01): its bid and the award are
+     * one transaction, and the treasury is debited into escrow now, so the wage is there when the
+     * crew passes the work. One live job (active or built) per Nous. Only notices that name a
+     * parcel can be taken; bidding notices keep the Polis award.
+     */
+    async takeAtBudget(p: { gridName: string; noticeId: string; takerDid: string; bidId: string; contractId: string; escrowId: string; currentTick: number }): Promise<{ awardWei: bigint }> {
+        const conn = await this.pool.getConnection();
+        let award = 0n;
+        try {
+            await conn.beginTransaction();
+            const [noticeRows] = await conn.query<RowDataPacket[]>(
+                `SELECT status, budget_wei, parcel_id FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
+                [p.noticeId, p.gridName],
+            );
+            const notice = noticeRows[0];
+            if (!notice || notice.status !== 'open') throw new Error('notice_not_open');
+            if (notice.parcel_id === null || notice.parcel_id === undefined) throw new Error('not_a_build_job');
+            const [mine] = await conn.query<RowDataPacket[]>(
+                `SELECT contract_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built') FOR UPDATE`,
+                [p.gridName, p.takerDid],
+            );
+            if (mine.length > 0) throw new Error('already_has_job');
+            award = BigInt(notice.budget_wei);
+            await debitTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: award, currentTick: p.currentTick });
+            await conn.query(
+                `INSERT INTO procurement_bids (bid_id, notice_id, grid_name, bidder_did, price_wei, artifact_spec, status, created_at)
+                 VALUES (?, ?, ?, ?, ?, 'take', 'awarded', ?)`,
+                [p.bidId, p.noticeId, p.gridName, p.takerDid, award.toString(), p.currentTick],
+            );
+            await conn.query(
+                `INSERT INTO labor_escrow
+                   (escrow_id, grid_name, payer_did, worker_did, amount_wei, fee_wei, ref, status, attestation_ref, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, 0, ?, 'funded', NULL, ?, ?)`,
+                [p.escrowId, p.gridName, TREASURY_CIVIC_DID, p.takerDid, award.toString(), `rfp:${p.noticeId}`, p.currentTick, p.currentTick],
+            );
+            await conn.query(
+                `INSERT INTO procurement_contracts
+                   (contract_id, notice_id, grid_name, winner_did, award_wei, escrow_id, status, attested_tick, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?)`,
+                [p.contractId, p.noticeId, p.gridName, p.takerDid, award.toString(), p.escrowId, p.currentTick, p.currentTick],
+            );
+            await conn.query(`UPDATE procurement_notices SET status = 'awarded', updated_at = ? WHERE notice_id = ?`, [p.currentTick, p.noticeId]);
+            await conn.commit();
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* the first error is the one to report */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
+        if (this.audit) {
+            appendProcurementBidPlaced(this.audit, {
+                bid_id: p.bidId, bidder_did_hash: sha256Hex(p.takerDid), notice_id: p.noticeId,
+                price_wei: award.toString(), tick: p.currentTick,
+            });
+            appendProcurementAwarded(this.audit, {
+                award_wei: award.toString(), contract_id: p.contractId, notice_id: p.noticeId,
+                tick: p.currentTick, winner_did_hash: sha256Hex(p.takerDid),
+            });
+        }
+        return { awardWei: award };
+    }
+
+    /** The taker says the work is done: the contract waits for the crew (`built`). */
+    async markBuilt(p: { gridName: string; contractId: string; builderDid: string; currentTick: number }): Promise<void> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT status, winner_did FROM procurement_contracts WHERE contract_id = ? AND grid_name = ?`,
+            [p.contractId, p.gridName],
+        );
+        const c = rows[0];
+        if (!c) throw new Error('contract_not_found');
+        if (String(c.winner_did) !== p.builderDid) throw new Error('not_winner');
+        if (c.status !== 'active') throw new Error('contract_not_active');
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE procurement_contracts SET status = 'built', updated_at = ? WHERE contract_id = ? AND grid_name = ? AND winner_did = ? AND status = 'active'`,
+            [p.currentTick, p.contractId, p.gridName, p.builderDid],
+        );
+        if (res.affectedRows !== 1) throw new Error('contract_not_active');
+    }
+
+    /**
+     * The Grid Builder Crew's verdict on a built job (operator 2026-12-01: "Crew inspects, then pay").
+     * fail → back to the same Nous (`active`) with the crew's note; nothing moves.
+     * pass → in ONE transaction: the escrow pays the worker's outstanding debts first, oldest first
+     * (the last may be paid in part), the rest to the worker; the parcel gets the job's civic hall;
+     * escrow released; contract settled. Only a `built` contract can be inspected, so a replayed
+     * verdict does nothing.
+     */
+    async inspect(p: { gridName: string; contractId: string; verdict: 'pass' | 'fail'; note: string; currentTick: number }): Promise<InspectResult> {
+        const conn = await this.pool.getConnection();
+        let out: InspectResult;
+        try {
+            await conn.beginTransaction();
+            const [rows] = await conn.query<RowDataPacket[]>(
+                `SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, n.parcel_id, n.structure_name
+                   FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
+                  WHERE c.contract_id = ? AND c.grid_name = ? FOR UPDATE`,
+                [p.contractId, p.gridName],
+            );
+            const c = rows[0];
+            if (!c) throw new Error('contract_not_found');
+            if (c.status !== 'built') throw new Error('contract_not_built');
+            const winner = String(c.winner_did);
+            if (p.verdict === 'fail') {
+                await conn.query(
+                    `UPDATE procurement_contracts SET status = 'active', inspection_note = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
+                    [p.note, p.currentTick, p.contractId, p.gridName],
+                );
+                await conn.commit();
+                return { verdict: 'fail', winnerDid: winner, payments: [], toWorkerWei: 0n, awardWei: BigInt(c.award_wei), parcelId: c.parcel_id === null ? null : String(c.parcel_id), structureName: c.structure_name === null ? null : String(c.structure_name) };
+            }
+            const awardWei = BigInt(c.award_wei);
+            const [debtRows] = await conn.query<RowDataPacket[]>(
+                `SELECT iou_id, creditor_civic_did, amount_wei, created_tick FROM civic_credit_ledger
+                  WHERE grid_name = ? AND debtor_civic_did = ? AND settled_tick IS NULL FOR UPDATE`,
+                [p.gridName, winner],
+            );
+            const creditorOf = new Map(debtRows.map((r) => [String(r.iou_id), String(r.creditor_civic_did)]));
+            const owed = new Map(debtRows.map((r) => [String(r.iou_id), BigInt(r.amount_wei)]));
+            const split = splitWage(awardWei, debtRows.map((r) => ({
+                iouId: String(r.iou_id), amountWei: BigInt(r.amount_wei), createdTick: Number(r.created_tick),
+            })));
+            const payments: InspectPayment[] = [];
+            for (const pay of split.payments) {
+                const full = pay.amountWei === owed.get(pay.iouId);
+                const [res] = full
+                    ? await conn.query<ResultSetHeader>(
+                        `UPDATE civic_credit_ledger SET settled_tick = ?, paid_tick = ? WHERE grid_name = ? AND iou_id = ? AND amount_wei = ? AND settled_tick IS NULL`,
+                        [p.currentTick, p.currentTick, p.gridName, pay.iouId, pay.amountWei.toString()],
+                    )
+                    : await conn.query<ResultSetHeader>(
+                        `UPDATE civic_credit_ledger SET amount_wei = amount_wei - ? WHERE grid_name = ? AND iou_id = ? AND amount_wei > ? AND settled_tick IS NULL`,
+                        [pay.amountWei.toString(), p.gridName, pay.iouId, pay.amountWei.toString()],
+                    );
+                if (res.affectedRows !== 1) throw new Error(`iou_changed: ${pay.iouId}`);
+                const creditor = creditorOf.get(pay.iouId)!;
+                await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: creditor, amountWei: pay.amountWei, currentTick: p.currentTick });
+                payments.push({ iouId: pay.iouId, creditorDid: creditor, amountWei: pay.amountWei, full });
+            }
+            if (split.toWorkerWei > 0n) {
+                await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: winner, amountWei: split.toWorkerWei, currentTick: p.currentTick });
+            }
+            if (c.parcel_id !== null && c.parcel_id !== undefined) {
+                const [built] = await conn.query<ResultSetHeader>(
+                    `UPDATE civic_parcels SET structure_name = ?, structure_type = 'venue', visibility = 'open', built_at_tick = ? WHERE parcel_id = ? AND owner_civic_did IS NULL AND structure_type IS NULL`,
+                    [String(c.structure_name), p.currentTick, String(c.parcel_id)],
+                );
+                // The land is no longer free civic land (owned or built some other way): pay nothing.
+                if (built.affectedRows !== 1) throw new Error('parcel_not_buildable');
+            }
+            await conn.query(`UPDATE labor_escrow SET status = 'released', attestation_ref = ?, updated_at = ? WHERE escrow_id = ?`, [`crew:${p.contractId}`, p.currentTick, String(c.escrow_id)]);
+            await conn.query(
+                `UPDATE procurement_contracts SET status = 'settled', attested_tick = ?, inspection_note = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
+                [p.currentTick, p.note, p.currentTick, p.contractId, p.gridName],
+            );
+            await conn.commit();
+            out = {
+                verdict: 'pass', winnerDid: winner, payments, toWorkerWei: split.toWorkerWei, awardWei,
+                parcelId: c.parcel_id === null ? null : String(c.parcel_id),
+                structureName: c.structure_name === null ? null : String(c.structure_name),
+            };
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* the first error is the one to report */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
+        if (this.audit) {
+            appendProcurementAttested(this.audit, {
+                attestation_ref_hash: sha256Hex(`crew:${p.contractId}`), contract_id: p.contractId, tick: p.currentTick,
+            });
+            appendProcurementSettled(this.audit, {
+                award_wei: out.awardWei.toString(), contract_id: p.contractId, tick: p.currentTick,
+                winner_did_hash: sha256Hex(out.winnerDid),
+            });
+        }
+        return out;
+    }
+
+    /** Build jobs waiting for the crew (no DIDs: the crew judges the work, not the worker). */
+    async listBuilt(gridName: string): Promise<RowDataPacket[]> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT c.contract_id, c.notice_id, n.parcel_id, n.structure_name, n.title, n.spec, c.updated_at
+               FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
+              WHERE c.grid_name = ? AND c.status = 'built' ORDER BY c.updated_at ASC LIMIT 200`,
+            [gridName],
+        );
+        return rows;
     }
 
     async listNotices(gridName: string, status = 'open'): Promise<RowDataPacket[]> {

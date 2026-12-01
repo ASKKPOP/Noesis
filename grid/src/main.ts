@@ -287,6 +287,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // Phase 58 HOUSE-1: seed the Genesis Core (idempotent, no audit events) then
         // hydrate the read cache from the DB (source of truth) and emit the boot log.
         const parcelRegistry = new ParcelRegistry(config.genesisConfig.gridName);
+        // Build-job bills may name only free civic land (operator 2026-12-01).
+        launcher.governance.attachProcurementParcelCheck((id) => parcelRegistry.isOpenCivicParcel(id));
         const parcelStore = new ParcelStore(presencePool, config.genesisConfig.gridName);
         await parcelStore.seedGenesisCore(parcelRegistry);
         const parcelCount = await parcelStore.hydrate(parcelRegistry);

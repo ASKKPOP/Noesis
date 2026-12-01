@@ -1,0 +1,162 @@
+/**
+ * Test helper — a fake database for build jobs (operator 2026-12-01): procurement notices, bids,
+ * contracts, labor escrow, the IOU ledger and the civic parcels a job builds on, over the
+ * accounts-pool wei rails. One transaction snapshot covers every table, so a rollback undoes
+ * the money and the rows together, as MySQL would.
+ *
+ * It recognises only the statements ProcurementStore issues for build jobs (matched on their
+ * normalised text); anything else throws, so a changed statement fails here instead of passing.
+ */
+import { makeAccountsPool, type AccountsPool } from './accounts-pool.js';
+import type { Pool, PoolConnection } from 'mysql2/promise';
+
+type Row = Record<string, unknown>;
+
+export interface ProcurementDb {
+    pool: Pool;
+    accts: AccountsPool;
+    notices: Map<string, Row>;
+    contracts: Map<string, Row>;
+    escrow: Map<string, Row>;
+    ious: Map<string, Row>;
+    parcels: Map<string, Row>;
+    seedParcel(id: string): void;
+    seedIou(row: { iou_id: string; creditor: string; debtor: string; amount: bigint; created_tick: number }): void;
+}
+
+const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
+const done = (affectedRows: number): [unknown, unknown] => [{ affectedRows }, []];
+const rows = (r: Row[]): [unknown, unknown] => [r.map((x) => ({ ...x })), []];
+
+export function makeProcurementDb(): ProcurementDb {
+    let notices = new Map<string, Row>();
+    let bids = new Map<string, Row>();
+    let contracts = new Map<string, Row>();
+    let escrow = new Map<string, Row>();
+    let ious = new Map<string, Row>();
+    let parcels = new Map<string, Row>();
+    let snap: Map<string, Row>[] | null = null;
+    const copy = (m: Map<string, Row>) => new Map([...m].map(([k, v]) => [k, { ...v }]));
+
+    function other(sqlRaw: string, p: unknown[]): [unknown, unknown] {
+        const q = norm(sqlRaw);
+        if (q.startsWith('SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND parcel_id = ?')) {
+            return rows([...notices.values()].filter((n) => n.grid_name === p[0] && n.parcel_id === p[1] && (n.status === 'open' || n.status === 'awarded')));
+        }
+        if (q.startsWith('INSERT INTO procurement_notices')) {
+            const withParcel = q.includes('parcel_id, structure_name');
+            const [id, grid, ref, title, spec, budget, zone, fn] = p;
+            const [parcel, sname] = withParcel ? [p[8], p[9]] : [null, null];
+            notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), zone, function_type: fn, parcel_id: parcel, structure_name: sname, status: 'open' });
+            return done(1);
+        }
+        if (q.startsWith('SELECT status, budget_wei, parcel_id FROM procurement_notices WHERE notice_id = ?')) {
+            const n = notices.get(String(p[0]));
+            return rows(n && n.grid_name === p[1] ? [n] : []);
+        }
+        if (q.startsWith("SELECT contract_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built')")) {
+            return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && c.winner_did === p[1] && (c.status === 'active' || c.status === 'built')));
+        }
+        if (q.startsWith('INSERT INTO procurement_bids')) {
+            bids.set(String(p[0]), { bid_id: p[0], notice_id: p[1], bidder_did: p[3], price_wei: p[4] });
+            return done(1);
+        }
+        if (q.startsWith('INSERT INTO labor_escrow')) {
+            escrow.set(String(p[0]), { escrow_id: p[0], worker_did: p[3], amount_wei: String(p[4]), status: 'funded' });
+            return done(1);
+        }
+        if (q.startsWith('INSERT INTO procurement_contracts')) {
+            contracts.set(String(p[0]), { contract_id: p[0], notice_id: p[1], grid_name: p[2], winner_did: p[3], award_wei: String(p[4]), escrow_id: p[5], status: 'active', settled_count: 0 });
+            return done(1);
+        }
+        if (q === "UPDATE procurement_notices SET status = 'awarded', updated_at = ? WHERE notice_id = ?") {
+            const n = notices.get(String(p[1])); if (n) n.status = 'awarded';
+            return done(n ? 1 : 0);
+        }
+        if (q.startsWith('SELECT status, winner_did FROM procurement_contracts WHERE contract_id = ?')) {
+            const c = contracts.get(String(p[0]));
+            return rows(c && c.grid_name === p[1] ? [c] : []);
+        }
+        if (q.startsWith("UPDATE procurement_contracts SET status = 'built'")) {
+            const c = contracts.get(String(p[1]));
+            if (!c || c.grid_name !== p[2] || c.winner_did !== p[3] || c.status !== 'active') return done(0);
+            c.status = 'built'; return done(1);
+        }
+        if (q.startsWith('SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, n.parcel_id, n.structure_name')) {
+            const c = contracts.get(String(p[0]));
+            if (!c || c.grid_name !== p[1]) return rows([]);
+            const n = notices.get(String(c.notice_id))!;
+            return rows([{ ...c, parcel_id: n.parcel_id, structure_name: n.structure_name }]);
+        }
+        if (q.startsWith("UPDATE procurement_contracts SET status = 'active', inspection_note = ?")) {
+            const c = contracts.get(String(p[2]));
+            if (!c || c.status !== 'built') return done(0);
+            c.status = 'active'; c.inspection_note = p[0]; return done(1);
+        }
+        if (q.startsWith('SELECT iou_id, creditor_civic_did, amount_wei, created_tick FROM civic_credit_ledger')) {
+            return rows([...ious.values()].filter((i) => i.grid_name === p[0] && i.debtor_civic_did === p[1] && i.settled_tick === null)
+                .map((i) => ({ ...i, amount_wei: String(i.amount_wei) })));
+        }
+        if (q.startsWith('UPDATE civic_credit_ledger SET settled_tick = ?, paid_tick = ? WHERE grid_name = ? AND iou_id = ? AND amount_wei = ?')) {
+            const i = ious.get(String(p[3]));
+            if (!i || i.grid_name !== p[2] || i.settled_tick !== null || BigInt(String(i.amount_wei)) !== BigInt(String(p[4]))) return done(0);
+            i.settled_tick = p[0]; i.paid_tick = p[1]; return done(1);
+        }
+        if (q.startsWith('UPDATE civic_credit_ledger SET amount_wei = amount_wei - ?')) {
+            const i = ious.get(String(p[2]));
+            const by = BigInt(String(p[0]));
+            if (!i || i.grid_name !== p[1] || i.settled_tick !== null || !(BigInt(String(i.amount_wei)) > by)) return done(0);
+            i.amount_wei = BigInt(String(i.amount_wei)) - by; return done(1);
+        }
+        if (q.startsWith("UPDATE civic_parcels SET structure_name = ?, structure_type = 'venue'")) {
+            const x = parcels.get(String(p[2]));
+            if (!x || x.owner_civic_did !== null || x.structure_type !== null) return done(0);
+            x.structure_name = p[0]; x.structure_type = 'venue'; x.built_at_tick = p[1]; return done(1);
+        }
+        if (q.startsWith("UPDATE labor_escrow SET status = 'released'")) {
+            const e = escrow.get(String(p[2])); if (e) e.status = 'released';
+            return done(e ? 1 : 0);
+        }
+        if (q.startsWith("UPDATE procurement_contracts SET status = 'settled'")) {
+            const c = contracts.get(String(p[3]));
+            if (!c || c.status !== 'built') return done(0);
+            c.status = 'settled'; c.settled_count = Number(c.settled_count) + 1; return done(1);
+        }
+        throw new Error(`procurement-db: unexpected statement: ${q}`);
+    }
+
+    const accts = makeAccountsPool({ otherQuery: other });
+    const inner = accts.pool as unknown as { query: Pool['query']; getConnection: () => Promise<PoolConnection> };
+    const pool = {
+        query: inner.query,
+        getConnection: async () => {
+            const conn = await inner.getConnection();
+            return {
+                query: conn.query,
+                beginTransaction: async () => {
+                    snap = [copy(notices), copy(bids), copy(contracts), copy(escrow), copy(ious), copy(parcels)];
+                    await conn.beginTransaction();
+                },
+                commit: async () => { snap = null; await conn.commit(); },
+                rollback: async () => {
+                    if (snap) {
+                        [notices, bids, contracts, escrow, ious, parcels] = snap;
+                        db.notices = notices; db.contracts = contracts; db.escrow = escrow; db.ious = ious; db.parcels = parcels;
+                        snap = null;
+                    }
+                    await conn.rollback();
+                },
+                release: () => {},
+            } as unknown as PoolConnection;
+        },
+    } as unknown as Pool;
+
+    const db: ProcurementDb = {
+        pool, accts, notices, contracts, escrow, ious, parcels,
+        seedParcel(id) { parcels.set(id, { parcel_id: id, owner_civic_did: null, structure_type: null, structure_name: null }); },
+        seedIou(r) {
+            ious.set(r.iou_id, { iou_id: r.iou_id, grid_name: 'genesis', creditor_civic_did: r.creditor, debtor_civic_did: r.debtor, amount_wei: r.amount, created_tick: r.created_tick, settled_tick: null, paid_tick: null });
+        },
+    };
+    return db;
+}

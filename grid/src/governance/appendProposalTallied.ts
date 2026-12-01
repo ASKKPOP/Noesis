@@ -213,6 +213,20 @@ async function onProcurementBillEnacted(
         return;
     }
 
+    // A build job (operator 2026-12-01): the bill names a free civic parcel and the hall to build.
+    const parcelId = body['parcel_id'];
+    const structureName = body['structure_name'];
+    if (parcelId !== undefined) {
+        if (
+            typeof parcelId !== 'string' || !/^[a-z0-9_:-]{1,63}$/.test(parcelId) ||
+            (structureName !== undefined && (typeof structureName !== 'string' || structureName.trim() === '' || structureName.length > 120)) ||
+            !deps.isOpenCivicParcel?.(parcelId)
+        ) {
+            console.warn(`[procurement-bridge] enacted bill ${proposalId} names parcel ${String(parcelId)} that is not free civic land — skipping`);
+            return;
+        }
+    }
+
     try {
         const store = new ProcurementStore(deps.pool, deps.audit);
         await store.issueNotice({
@@ -226,6 +240,9 @@ async function onProcurementBillEnacted(
             functionType: function_type.trim(),
             deadlineTick: currentTick + deadline_offset_ticks,
             currentTick,
+            ...(typeof parcelId === 'string'
+                ? { parcelId, structureName: typeof structureName === 'string' ? structureName.trim() : title.trim() }
+                : {}),
         });
     } catch (err) {
         // Fire-and-forget: failure is non-fatal (log + skip). Never throws out of enactment.

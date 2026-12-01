@@ -2009,4 +2009,31 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS immigration_passes`,
     },
+    // Operator 2026-12-01: a debt is paid by paid Grid work. A procurement notice that names a
+    // civic parcel is a BUILD JOB: a Nous takes it at the budget, builds, and the Grid Builder Crew
+    // inspects before the escrow pays out (debts first). 'built' = waiting for the crew.
+    {
+        version: 85,
+        name: 'procurement_build_jobs',
+        up: `
+            ALTER TABLE procurement_notices
+                ADD COLUMN parcel_id      VARCHAR(63)  NULL AFTER function_type,
+                ADD COLUMN structure_name VARCHAR(120) NULL AFTER parcel_id,
+                ADD INDEX idx_grid_parcel (grid_name, parcel_id);
+            ALTER TABLE procurement_contracts
+                MODIFY COLUMN status ENUM('active','built','settled','cancelled') NOT NULL DEFAULT 'active',
+                ADD COLUMN inspection_note VARCHAR(500) NULL AFTER attested_tick,
+                ADD INDEX idx_grid_winner (grid_name, winner_did, status)
+        `,
+        down: `
+            ALTER TABLE procurement_contracts
+                DROP INDEX idx_grid_winner,
+                DROP COLUMN inspection_note,
+                MODIFY COLUMN status ENUM('active','settled','cancelled') NOT NULL DEFAULT 'active';
+            ALTER TABLE procurement_notices
+                DROP INDEX idx_grid_parcel,
+                DROP COLUMN structure_name,
+                DROP COLUMN parcel_id
+        `,
+    },
 ];

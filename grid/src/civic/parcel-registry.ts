@@ -273,6 +273,27 @@ export class ParcelRegistry {
     }
 
     /**
+     * A law's build job finished and passed the crew's inspection (operator 2026-12-01): the
+     * parcel gets an open civic hall (`venue`, the type every civic structure has). It stays
+     * ownerless — the building is the Polis's, not the worker's. Only free civic land.
+     */
+    buildForLaw(address: string, name: string, tick: number): ParcelResult<BuildReason> {
+        const p = this.parcels.get(address);
+        if (!p) return { ok: false, reason: 'parcel_not_found' };
+        if (p.ownerDid !== null) return { ok: false, reason: 'not_owner' };
+        if (p.structure !== null) return { ok: false, reason: 'already_built' };
+        if (this.zones.get(p.zoneId)?.kind !== 'civic') return { ok: false, reason: 'type_zone_mismatch' };
+        p.structure = { name, type: 'venue', visibility: 'open', builtAtTick: tick, namedAddress: null };
+        return { ok: true, parcel: this.clone(p) };
+    }
+
+    /** True when the parcel is free civic land a build-job law may name: civic kind, unowned, unbuilt. */
+    isOpenCivicParcel(address: string): boolean {
+        const p = this.parcels.get(address);
+        return !!p && p.ownerDid === null && p.structure === null && this.zones.get(p.zoneId)?.kind === 'civic';
+    }
+
+    /**
      * The owner makes its structure public or private (D-V3-48: a home is public or private,
      * the owner's choice). `open` = public: anyone may enter. `allowlist` = private: only the
      * owner and the DIDs on the list. This is the ONE place the setting changes after building:

@@ -173,6 +173,20 @@ export function settleIou(iouId: string, tick: number, deps: LedgerDeps = {}): v
     deps.persistIouSettle?.(iouId, tick);
 }
 
+/**
+ * Part of a debt was paid (by the wage of a Grid build job, operator 2026-12-01): lower what is
+ * still owed. The database is written first by the caller; this mirrors it. Never settles and
+ * never goes to zero or below — a payment of the whole debt is `settleIou`.
+ */
+export function reduceIou(iouId: string, byWei: number): void {
+    const entry = ledger.find(e => e.iou_id === iouId);
+    if (!entry || entry.settled_tick !== null) return;
+    if (!Number.isInteger(byWei) || byWei <= 0 || byWei >= entry.amount_wei) {
+        throw new Error(`iou_invalid_part: ${byWei} of ${entry.amount_wei}`);
+    }
+    entry.amount_wei -= byWei;
+}
+
 /** All outstanding IOUs between a pair in EITHER direction (used by severance SETTLEMENT drain). */
 export function outstandingBetween(a: string, b: string): IouEntry[] {
     return ledger.filter(e =>
