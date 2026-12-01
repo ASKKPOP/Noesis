@@ -81,3 +81,9 @@ def test_hash_output_is_64_lowercase_hex_chars():
 def test_abstain_choice_produces_valid_hash():
     h = compute_commit_hash("abstain", "00000000000000000000000000000000", "did:noesis:carol")
     assert len(h) == 64
+
+
+def test_nous_existence_did_fixture_matches_js():
+    """2026-12-01: a Nous existence-DID votes too. Same vector as governance-commit-hash.test.ts."""
+    actual = compute_commit_hash("yes", "00000000000000000000000000000000", "did:noesis:nous:genesis-alice-01")
+    assert actual == "ca37ae8753b69236b77628853f7d643326b29d537cc80e27ba8c9fe0d640a69c"

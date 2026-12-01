@@ -22,7 +22,7 @@ import {
 } from './types.js';
 import { GovernanceError } from './errors.js';
 import type { GovernanceStore } from './store.js';
-import { NOESIS_DID_RE as DID_RE } from '../util/id-patterns.js';
+import { GOVERNANCE_DID_RE as DID_RE } from '../util/id-patterns.js';
 
 export interface AppendBallotCommittedInput {
     proposal_id: string;

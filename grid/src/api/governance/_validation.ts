@@ -13,7 +13,7 @@
  * from the Portal-session DID + GRID_OPERATOR_DIDS allowlist (req.didContext.operatorTier).
  *
  * Key constraints (from D-12-05 / D-12-06):
- *   - DID regex must match /^did:noesis:[a-z0-9_\-]+$/i — same pattern as all entry points.
+ *   - DID must be a Nous DID (GOVERNANCE_DID_RE: did:noesis:<name> or did:noesis:nous:<id>; never a person).
  *   - validateProposerDid / validateVoterDid BOTH check:
  *     1. DID regex
  *     2. NousRegistry membership (operator DIDs never have this)
@@ -22,7 +22,7 @@
  * Privacy: no body_text, no voter choices appear in this module.
  * Wall-clock ban: no Date.now, no Math.random.
  */
-import { NOESIS_DID_RE as DID_REGEX } from '../../util/id-patterns.js';
+import { GOVERNANCE_DID_RE as DID_REGEX } from '../../util/id-patterns.js';
 export { DID_REGEX };
 
 export const COMMIT_HASH_RE = /^[0-9a-f]{64}$/i;
