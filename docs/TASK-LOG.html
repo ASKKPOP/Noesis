@@ -65,6 +65,13 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 62 — 2026‑12‑01 · a checker rule for chamber walls</h2>
+  <p class="sub">Class C in this repo (wiki, this log). Builder PR 56 (class B: property tests 1,000 × 2 seeds; TLA+ and Lean NOT VERIFIED).</p>
+  <ul>
+    <li><b>Operator</b>: “Yes, add the rule”, after the lead's audit found four serviced apartments whose chamber wall cut a lobby wall and the checker passed them.</li>
+    <li><b>Builder PR 56</b>: <code>interior.chamber_walls</code> (P-RECEPTION-03). In a home with a round wall, no partition, corridor panel or door but the chamber door reaches more than 0.3 m inside it. Tests: unit cases including the 0.3 m line; 1,000 generated homes × seeds 20261201 and 77131 against an independent footprint-sampling oracle; breaking the rule two ways fails 3 and 4 tests. Live Genesis <code>cf25da9</code>: 72 homes checked, 0 refused (2,866 checks, 0 failed); the old commit <code>c84dbe3</code>: refuses exactly A-04-d3, A-07-d3, A-11-d3. Suite 594/594 twice; CI green. The live report shows the rule from the next land.</li>
+  </ul>
+
   <h2>Session 61 — 2026‑12‑01 · every Genesis home a serviced apartment</h2>
   <p class="sub">Class C in this repo (wiki, this log). Builder PRs 51–53 (class B: example tests only; property tests, TLA+ and Lean NOT VERIFIED).</p>
   <ul>
