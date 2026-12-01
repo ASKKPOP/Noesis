@@ -36,6 +36,21 @@ async function getHumanDid(req: FastifyRequest): Promise<string | null> {
     }
 }
 
+/**
+ * P-PRIV-01 (SECURITY 2026-12-01, D-SEC-12): what another person may see of a person in the directory
+ * and on the leaderboard — never their wallet address (the audit chain already keeps only its hash).
+ * The field stays, always null, so pages fall back to the DID.
+ */
+export function withoutWallet(row: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(row)) {
+        if (k === 'eth_address') continue;
+        out[k] = v;
+    }
+    out['eth_address'] = null;
+    return out;
+}
+
 export function registerCommunityRoutes(
     app: FastifyInstance,
     services: Pick<GridServices, 'humanPool' | 'audit' | 'gridName'>,
@@ -46,14 +61,15 @@ export function registerCommunityRoutes(
 
     // GET /api/v1/portal/community/users
     // Returns up to 100 human users sorted by balance_wei DESC.
-    // Each row: did, eth_address, balance_wei, created_at, nous_name (nullable).
+    // Each row: did, eth_address (always null — a person's wallet address is never shown to others,
+    // SECURITY 2026-12-01 / D-SEC-12), balance_wei, created_at, nous_name (nullable).
     app.get('/api/v1/portal/community/users', async (req, reply) => {
         const humanDid = await getHumanDid(req);
         if (!humanDid) { reply.code(401).send({ error: 'unauthorized' }); return; }
         const pool = services.humanPool;
         if (!pool) { reply.code(503).send({ error: 'portal_unavailable' }); return; }
         const [rows] = await pool.query(
-            `SELECT hu.did, hu.eth_address, hu.balance_wei, hu.created_at,
+            `SELECT hu.did, hu.balance_wei, hu.created_at,
                     nr.name AS nous_name
              FROM human_users hu
              LEFT JOIN nous_registry nr ON nr.human_owner = hu.did AND nr.grid_name = hu.grid_name
@@ -62,7 +78,7 @@ export function registerCommunityRoutes(
              LIMIT 100`,
             [gridName],
         );
-        reply.send({ users: rows });
+        reply.send({ users: (rows as Record<string, unknown>[]).map(withoutWallet) });
     });
 
     // ── COM-02: Community Board ─────────────────────────────────────────────
@@ -179,7 +195,7 @@ export function registerCommunityRoutes(
         if (!pool) { reply.code(503).send({ error: 'portal_unavailable' }); return; }
         // nous_score = count of nous.spoke + lore.contributed events for owned Nous.
         const [rows] = await pool.query(
-            `SELECT hu.did, hu.eth_address, hu.balance_wei, hu.created_at,
+            `SELECT hu.did, hu.balance_wei, hu.created_at,
                     nr.name AS nous_name, nr.did AS nous_did,
                     COALESCE(contrib.score, 0) AS nous_score
              FROM human_users hu
@@ -197,7 +213,7 @@ export function registerCommunityRoutes(
              LIMIT 50`,
             [gridName, gridName],
         );
-        reply.send({ entries: rows });
+        reply.send({ entries: (rows as Record<string, unknown>[]).map(withoutWallet) });
     });
 
     // ── COM-04: Follow Users ────────────────────────────────────────────────
