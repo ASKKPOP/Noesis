@@ -32,3 +32,4 @@ import Verification.Binding
 import Verification.GovDid
 import Verification.BrainChoice
 import Verification.Sanctions
+import Verification.FetchRedirects
