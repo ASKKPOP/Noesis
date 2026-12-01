@@ -30,7 +30,7 @@ import { TEMPLATE_ZONE_META, type ZoneKind } from '../zoning/zone-types.js';
 import { FURNITURE_CATALOG, isValidFurniture } from './furniture.js';
 import { RECLAIM_GRACE_PERIODS, foundingStructureOf } from './founding-law.js';
 import { type Role, type GrantableRole, type RoleEdge, isHumanDid } from './roles.js';
-import { advanceSeverance, makeIouDrain, type SeveranceState } from './severance.js';
+import { advanceSeverance, type SeveranceState } from './severance.js';
 import { registerPlace } from './place-registry.js';
 import type { ShopRegistry } from '../economy/shop-registry.js';
 
@@ -515,14 +515,13 @@ export class ParcelRegistry {
         if (!edge) return 'ARCHIVED';
         const forCause = reason === 'for_cause';
         let state: SeveranceState = 'ACTIVE';
-        // SETTLEMENT drains every outstanding IOU between the pair BEFORE REVOKE (D-NH-06):
-        // makeIouDrain settles them via credit-ledger.settleIou. owner↔holder is the pair.
+        // Revoke never touches a debt (operator 2026-12-01, D-NH-06 amended): what either side owes
+        // the other stays owed, to be paid with money or by paid Grid work. SETTLEMENT moves nothing.
         const host = this.parcels.get(address)?.ownerDid ?? edge.granted_by_civic_did;
-        const drainIous = makeIouDrain(host, holderDid, tick);
         // Step the FSM to completion (request-driven; no clock.onTick — D-60-11).
         for (let i = 0; i < 8 && state !== 'ARCHIVED'; i++) {
             state = advanceSeverance({
-                state, parcel_id: address, host, holder: holderDid, forCause, drainIous,
+                state, parcel_id: address, host, holder: holderDid, forCause,
             });
         }
         // Downgrade the edge to retained history — keep the row (trust continuity), never delete.

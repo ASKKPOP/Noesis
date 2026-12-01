@@ -51,7 +51,7 @@ import { appendSkillBlueprintExecuted } from '../../audit/append-skill-blueprint
 import { isHumanDid, type RoleEdge } from '../../civic/roles.js';
 import type { ParcelRegistry } from '../../civic/parcel-registry.js';
 import { postTask, claimTask, completeTask, getAgreement, removeAgreement } from '../../civic/cowork.js';
-import { recordIou, settleIou, allIous, outstandingBetween, type LedgerDeps, type IouEntry } from '../../civic/credit-ledger.js';
+import { recordIou, settleIou, allIous, type LedgerDeps, type IouEntry } from '../../civic/credit-ledger.js';
 import { buildFromBlueprint } from '../../civic/blueprint.js';
 import { coBuildStaffOf } from '../../civic/co-build.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
@@ -824,17 +824,10 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             // One ledger step, so a waiting revoke never leaves the database saying "revoked"
             // while memory still grants the role. Database first: if that write fails nothing
             // has changed; the other order would let a revoked role come back at a restart.
-            // Severance settles every debt between the two in the ledger; note which, and
-            // save them as they stand afterwards.
+            // Revoke leaves every debt between the two as it is (D-NH-06 amended 2026-12-01).
             await withLedger(async () => {
                 await guarded.store.persistRoleRevoke(addr, holder, tick);
-                const drained = outstandingBetween(buyerDid, holder).map((e) => e.iou_id);
                 parcelRegistry.revokeRole(addr, holder, forCause ? 'for_cause' : 'owner_revoked', tick);
-                try {
-                    await saveIous(guarded.store, drained);
-                } catch (e) {
-                    req.log.warn({ parcel_id: addr, err: e instanceof Error ? e.message : String(e) }, 'severance_ledger_persist_failed');
-                }
             });
             appendZoningRoleRevoked(services.audit, {
                 holder_civic_did_hash: sha256Hex(holder),
@@ -1151,17 +1144,6 @@ export function withLedger<T>(fn: () => Promise<T>, waitMs = LEDGER_WAIT_MS): Pr
 
 /** Task ids with a completion in flight (one process, so a Set is the whole lock). */
 const completing = new Set<string>();
-
-/** Write the ledger entries with these ids as they stand now (new, netted or settled). */
-async function saveIous(
-    store: NonNullable<GridServices['parcels']>['store'], ids: Iterable<string>,
-): Promise<void> {
-    const byId = new Map(allIous().map((e) => [e.iou_id, e]));
-    for (const id of ids) {
-        const entry = byId.get(id);
-        if (entry) await store.persistIou(entry);
-    }
-}
 
 /**
  * The edge a grant is about to make, built before memory changes so the database can be
