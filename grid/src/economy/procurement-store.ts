@@ -303,15 +303,20 @@ export class ProcurementStore {
         } finally {
             conn.release();
         }
+        // The job is taken (committed). A failing audit write must not turn that into an error.
         if (this.audit) {
-            appendProcurementBidPlaced(this.audit, {
-                bid_id: p.bidId, bidder_did_hash: sha256Hex(p.takerDid), notice_id: p.noticeId,
-                price_wei: award.toString(), tick: p.currentTick,
-            });
-            appendProcurementAwarded(this.audit, {
-                award_wei: award.toString(), contract_id: p.contractId, notice_id: p.noticeId,
-                tick: p.currentTick, winner_did_hash: sha256Hex(p.takerDid),
-            });
+            try {
+                appendProcurementBidPlaced(this.audit, {
+                    bid_id: p.bidId, bidder_did_hash: sha256Hex(p.takerDid), notice_id: p.noticeId,
+                    price_wei: award.toString(), tick: p.currentTick,
+                });
+                appendProcurementAwarded(this.audit, {
+                    award_wei: award.toString(), contract_id: p.contractId, notice_id: p.noticeId,
+                    tick: p.currentTick, winner_did_hash: sha256Hex(p.takerDid),
+                });
+            } catch (err) {
+                console.error('[procurement] take committed; audit append failed', err);
+            }
         }
         return { awardWei: award };
     }
@@ -420,14 +425,20 @@ export class ProcurementStore {
         } finally {
             conn.release();
         }
+        // Paid (committed): the caller must still bring memory up to date, so a failing audit
+        // write is logged, never thrown.
         if (this.audit) {
-            appendProcurementAttested(this.audit, {
-                attestation_ref_hash: sha256Hex(`crew:${p.contractId}`), contract_id: p.contractId, tick: p.currentTick,
-            });
-            appendProcurementSettled(this.audit, {
-                award_wei: out.awardWei.toString(), contract_id: p.contractId, tick: p.currentTick,
-                winner_did_hash: sha256Hex(out.winnerDid),
-            });
+            try {
+                appendProcurementAttested(this.audit, {
+                    attestation_ref_hash: sha256Hex(`crew:${p.contractId}`), contract_id: p.contractId, tick: p.currentTick,
+                });
+                appendProcurementSettled(this.audit, {
+                    award_wei: out.awardWei.toString(), contract_id: p.contractId, tick: p.currentTick,
+                    winner_did_hash: sha256Hex(out.winnerDid),
+                });
+            } catch (err) {
+                console.error('[procurement] inspection committed; audit append failed', err);
+            }
         }
         return out;
     }

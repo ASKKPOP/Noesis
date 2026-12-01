@@ -1,0 +1,121 @@
+/-
+Model of splitWage (grid/src/economy/wage-split.ts) and revoke (parcel-registry.ts revokeRole),
+operator 2026-12-01: a debt is paid by paid Grid work, never erased by a revoke.
+Debts are given oldest first (the code sorts by created tick, then id). A debt the wage no
+longer reaches gets a payment of 0 here; the code leaves it out. Nothing is bounded.
+P-DEBTWORK-01, -02, -03, -05.
+-/
+namespace DebtWork
+
+/-- (payments, to the worker): each debt in order gets `min debt left`. -/
+def split : Nat → List Nat → List Nat × Nat
+  | w, [] => ([], w)
+  | w, d :: ds =>
+    let p := min d w
+    let r := split (w - p) ds
+    (p :: r.1, r.2)
+
+/-- P-DEBTWORK-02: nothing is created or lost. -/
+theorem conserves (w : Nat) (ds : List Nat) : (split w ds).1.sum + (split w ds).2 = w := by
+  induction ds generalizing w with
+  | nil => simp [split]
+  | cons d ds ih =>
+    simp only [split, List.sum_cons]
+    have h := ih (w - min d w)
+    have hm : min d w ≤ w := Nat.min_le_right d w
+    omega
+
+/-- P-DEBTWORK-05: no payment is more than its debt (payments and debts paired in order). -/
+theorem pay_le_debt (w : Nat) (ds : List Nat) :
+    ∀ pr ∈ (split w ds).1.zip ds, pr.1 ≤ pr.2 := by
+  induction ds generalizing w with
+  | nil => simp [split]
+  | cons d ds ih =>
+    intro pr hpr
+    simp only [split, List.zip_cons_cons, List.mem_cons] at hpr
+    rcases hpr with h | h
+    · subst h; exact Nat.min_le_left d w
+    · exact ih (w - min d w) pr h
+
+/-- P-DEBTWORK-03: the worker gets anything only when every debt is paid in full. -/
+theorem worker_after_debts (w : Nat) (ds : List Nat) (h : 0 < (split w ds).2) :
+    (split w ds).1 = ds := by
+  induction ds generalizing w with
+  | nil => simp [split]
+  | cons d ds ih =>
+    simp only [split] at h ⊢
+    rcases Nat.lt_or_ge w d with hw | hw
+    · exfalso
+      have hm : min d w = w := Nat.min_eq_right (Nat.le_of_lt hw)
+      rw [hm, Nat.sub_self] at h
+      have := conserves 0 ds
+      omega
+    · have hm : min d w = d := Nat.min_eq_left hw
+      rw [hm] at h ⊢
+      rw [ih (w - d) h]
+
+/-- P-DEBTWORK-03: while the wage lasts, debts are paid in order — once a debt is cut short,
+    everything after it gets nothing. -/
+theorem cut_short_rest_zero (w d : Nat) (ds : List Nat) (h : min d w < d) :
+    ∀ p ∈ (split w (d :: ds)).1.tail, p = 0 := by
+  have hz : w - min d w = 0 := by omega
+  simp only [split, List.tail_cons, hz]
+  intro p hp
+  have zero_split : ∀ (xs : List Nat), ∀ q ∈ (split 0 xs).1, q = 0 := by
+    intro xs
+    induction xs with
+    | nil => simp [split]
+    | cons x xs ih =>
+      intro q hq
+      simp only [split, Nat.min_zero, Nat.sub_zero, List.mem_cons] at hq
+      rcases hq with hq | hq
+      · exact hq
+      · exact ih q hq
+  exact zero_split ds p hp
+
+/-- P-DEBTWORK-01: a revoke takes the role away and leaves the ledger exactly as it was. -/
+structure State where
+  ledger : List (Nat × Nat × Nat)   -- (debtor, creditor, amount)
+  role : Bool
+
+def revoke (s : State) : State := { s with role := false }
+
+theorem revoke_keeps_debts (s : State) : (revoke s).ledger = s.ledger ∧ (revoke s).role = false := by
+  simp [revoke]
+
+/-- P-DEBTWORK-06 (boundary): Ed25519 is third-party, so a verdict is modelled as signed by the
+    configured crew key or not. Only a signed verdict on a built job changes it, and only a signed
+    pass settles (pays) it. -/
+inductive Status | active | built | settled
+  deriving DecidableEq
+
+def inspect (keyConfigured signedByCrew pass : Bool) : Status → Status
+  | .built => if keyConfigured && signedByCrew then (if pass then .settled else .active) else .built
+  | s => s
+
+theorem settles_only_signed_pass (k g p : Bool) (s : Status) (h : inspect k g p s = .settled) (hs : s ≠ .settled) :
+    k = true ∧ g = true ∧ p = true ∧ s = .built := by
+  cases s <;> cases k <;> cases g <;> cases p <;> simp_all [inspect]
+
+/-- P-DEBTWORK-04: a settled (paid) job stays settled whatever arrives, so it is paid at most
+    once; and a job that is not built is never moved by a verdict. -/
+theorem paid_at_most_once (k g p : Bool) : inspect k g p .settled = .settled := by
+  simp [inspect]
+
+theorem only_built_moves (k g p : Bool) : inspect k g p .active = .active := by
+  simp [inspect]
+
+theorem no_key_no_pay (g p : Bool) (s : Status) : inspect false g p s = s := by
+  cases s <;> simp [inspect]
+
+end DebtWork
+
+#print axioms DebtWork.conserves
+#print axioms DebtWork.pay_le_debt
+#print axioms DebtWork.worker_after_debts
+#print axioms DebtWork.cut_short_rest_zero
+#print axioms DebtWork.revoke_keeps_debts
+#print axioms DebtWork.settles_only_signed_pass
+#print axioms DebtWork.no_key_no_pay
+#print axioms DebtWork.paid_at_most_once
+#print axioms DebtWork.only_built_moves

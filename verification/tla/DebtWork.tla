@@ -1,0 +1,114 @@
+------------------------------ MODULE DebtWork ------------------------------
+(* Debts are paid by paid Grid work (operator 2026-12-01).
+   grid/src/civic/parcel-registry.ts revokeRole, grid/src/economy/procurement-store.ts
+   takeAtBudget / markBuilt / inspect, grid/src/economy/wage-split.ts splitWage.
+   A Nous takes a civic build job (the treasury pays the budget into escrow), says it is built,
+   and the crew passes or fails it. A pass pays the taker's debts oldest first, the last in part,
+   the rest to the taker. Meanwhile debts are recorded, paid with money, and roles revoked.
+   P-DEBTWORK-01..05; P-DEBTWORK-06's boundary: only a crew verdict moves a built job. *)
+EXTENDS Naturals, Sequences, FiniteSets
+
+CONSTANTS a, b, Contracts, Budget, Treasury0, Balance0, MaxOwed
+
+Nous == {a, b}
+\* Three debts, oldest first: two that a owes b, one that b owes a.
+Order == <<"i1", "i2", "i3">>
+Debtor == [i \in {"i1", "i2", "i3"} |-> IF i = "i3" THEN b ELSE a]
+Creditor == [i \in {"i1", "i2", "i3"} |-> IF i = "i3" THEN a ELSE b]
+
+Ious == {Order[k] : k \in 1..Len(Order)}
+Live == {"active", "built"}
+
+VARIABLES treasury, bal, owed, cst, taker, escrow, paid, role
+vars == <<treasury, bal, owed, cst, taker, escrow, paid, role>>
+
+RECURSIVE SumF(_, _)
+SumF(f, S) == IF S = {} THEN 0 ELSE LET x == CHOOSE y \in S : TRUE IN f[x] + SumF(f, S \ {x})
+
+Total == Treasury0 + Balance0 * Cardinality(Nous)
+
+Init == /\ treasury = Treasury0
+        /\ bal = [n \in Nous |-> Balance0]
+        /\ owed = [i \in Ious |-> 0]
+        /\ cst = [c \in Contracts |-> "open"]
+        /\ taker = [c \in Contracts |-> "none"]
+        /\ escrow = [c \in Contracts |-> 0]
+        /\ paid = [c \in Contracts |-> 0]
+        /\ role = TRUE
+
+\* A debt is recorded (co-work not paid): bookkeeping only, no money moves.
+Lend(i) == /\ owed[i] < MaxOwed
+           /\ owed' = [owed EXCEPT ![i] = @ + 1]
+           /\ UNCHANGED <<treasury, bal, cst, taker, escrow, paid, role>>
+
+\* The debtor pays one debt in full with its own money (/civic/ious/:id/pay).
+PayDebt(i) == /\ owed[i] > 0 /\ bal[Debtor[i]] >= owed[i]
+              /\ bal' = [bal EXCEPT ![Debtor[i]] = @ - owed[i], ![Creditor[i]] = @ + owed[i]]
+              /\ owed' = [owed EXCEPT ![i] = 0]
+              /\ UNCHANGED <<treasury, cst, taker, escrow, paid, role>>
+
+\* The owner revokes the role: severance, never touching a debt.
+Revoke == /\ role
+          /\ role' = FALSE
+          /\ UNCHANGED <<treasury, bal, owed, cst, taker, escrow, paid>>
+
+Take(c, n) == /\ cst[c] = "open" /\ treasury >= Budget
+              /\ \A d \in Contracts : ~(taker[d] = n /\ cst[d] \in Live)
+              /\ treasury' = treasury - Budget
+              /\ escrow' = [escrow EXCEPT ![c] = Budget]
+              /\ cst' = [cst EXCEPT ![c] = "active"]
+              /\ taker' = [taker EXCEPT ![c] = n]
+              /\ UNCHANGED <<bal, owed, paid, role>>
+
+Built(c, n) == /\ cst[c] = "active" /\ taker[c] = n
+               /\ cst' = [cst EXCEPT ![c] = "built"]
+               /\ UNCHANGED <<treasury, bal, owed, taker, escrow, paid, role>>
+
+CrewFail(c) == /\ cst[c] = "built"
+               /\ cst' = [cst EXCEPT ![c] = "active"]
+               /\ UNCHANGED <<treasury, bal, owed, taker, escrow, paid, role>>
+
+\* splitWage: walk the debts oldest first, paying each while the wage lasts.
+RECURSIVE Split(_, _, _, _)
+Split(n, k, left, o) ==
+    IF k > Len(Order) THEN [owed |-> o, left |-> left]
+    ELSE LET i == Order[k]
+             pay == IF Debtor[i] = n THEN (IF o[i] < left THEN o[i] ELSE left) ELSE 0
+         IN Split(n, k + 1, left - pay, [o EXCEPT ![i] = @ - pay])
+
+CrewPass(c) ==
+    /\ cst[c] = "built"
+    /\ LET n == taker[c]
+           r == Split(n, 1, escrow[c], owed)
+           got(m) == SumF([i \in Ious |-> IF Creditor[i] = m /\ Debtor[i] = n THEN owed[i] - r.owed[i] ELSE 0], Ious)
+       IN /\ owed' = r.owed
+          /\ bal' = [m \in Nous |-> bal[m] + got(m) + (IF m = n THEN r.left ELSE 0)]
+    /\ escrow' = [escrow EXCEPT ![c] = 0]
+    /\ cst' = [cst EXCEPT ![c] = "settled"]
+    /\ paid' = [paid EXCEPT ![c] = @ + 1]
+    /\ UNCHANGED <<treasury, taker, role>>
+
+Next == \/ \E i \in Ious : Lend(i) \/ PayDebt(i)
+        \/ Revoke
+        \/ \E c \in Contracts : CrewFail(c) \/ CrewPass(c) \/ \E n \in Nous : Take(c, n) \/ Built(c, n)
+
+Spec == Init /\ [][Next]_vars
+
+\* P-DEBTWORK-02: no wei created or lost.
+Conservation == treasury + SumF(bal, Nous) + SumF(escrow, Contracts) = Total
+\* P-DEBTWORK-04
+PaidOnce == \A c \in Contracts : paid[c] <= 1 /\ (paid[c] = 1 <=> cst[c] = "settled")
+OneLiveJob == \A n \in Nous : Cardinality({c \in Contracts : taker[c] = n /\ cst[c] \in Live}) <= 1
+EscrowHeld == \A c \in Contracts : escrow[c] = (IF cst[c] \in Live THEN Budget ELSE 0)
+
+\* P-DEBTWORK-01: a revoke never changes a debt.
+RevokeKeepsDebts == [][role' # role => owed' = owed]_vars
+\* P-DEBTWORK-04: pay only out of `built`.
+PaidOnlyFromBuilt == [][\A c \in Contracts : paid'[c] > paid[c] => cst[c] = "built"]_vars
+\* P-DEBTWORK-05: no payment makes a debt grow (only Lend adds to a debt, and Lend pays nothing).
+PayNeverGrows == [][(\E c \in Contracts : paid'[c] > paid[c]) => \A i \in Ious : owed'[i] <= owed[i]]_vars
+\* P-DEBTWORK-03: on a pass the taker gains money only when none of its debts is left.
+DebtsFirst == [][\A c \in Contracts :
+                    (paid'[c] > paid[c] /\ bal'[taker[c]] > bal[taker[c]])
+                        => \A i \in Ious : Debtor[i] = taker[c] => owed'[i] = 0]_vars
+=============================================================================

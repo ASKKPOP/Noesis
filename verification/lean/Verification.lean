@@ -35,3 +35,4 @@ import Verification.Sanctions
 import Verification.FetchRedirects
 import Verification.SiweDomain
 import Verification.CommunityPrivacy
+import Verification.DebtWork
