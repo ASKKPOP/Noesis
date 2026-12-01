@@ -130,6 +130,32 @@ async function admitNonCitizenBrain(
     };
 }
 
+export type BrainRegistrationRefusal = 'not_your_civic_did' | 'brain_key_not_enrolled';
+
+/**
+ * P-BRAINKEY-01 / P-BRAINKEY-02 — may `keyX` be registered as the Brain key of `brainDid` under a
+ * Civic-DID whose record names `civicExistenceDid`? Returns null to go on, or the refusal.
+ *
+ *   1. The Civic-DID must be this Nous's own (its record's existence DID is `brainDid`) — never a
+ *      person's or another Nous's.
+ *   2. The key must be the one already bound to this Nous, taken from the first source that has
+ *      one: the key enrolled on the Civic-DID, the key on the approved registration, the key
+ *      already registered. With no source, the registration is refused.
+ */
+export function decideBrainRegistration(p: {
+    readonly brainDid: string;
+    readonly civicExistenceDid: string;
+    readonly keyX: unknown;
+    readonly enrolledX: string | null;
+    readonly approvedX: string | null;
+    readonly registeredX: string | null;
+}): BrainRegistrationRefusal | null {
+    if (p.civicExistenceDid !== p.brainDid) return 'not_your_civic_did';
+    const bound = p.enrolledX ?? p.approvedX ?? p.registeredX;
+    if (bound === null || typeof p.keyX !== 'string' || p.keyX !== bound) return 'brain_key_not_enrolled';
+    return null;
+}
+
 export async function registerBrainTokenRoutes(
     app: FastifyInstance,
     services: GridServices,
@@ -187,12 +213,28 @@ export async function registerBrainTokenRoutes(
                     if (visitor === null) return reply.code(403).send({ error: 'civic_did_not_active' });
                     return reply.code(visitor.status).send(visitor.body);
                 }
-                // D-V3-39: when the Civic-DID was issued to an enrolled Brain key, only that
-                // key may register the Brain token (first-registration is otherwise open
-                // to whoever arrives first, and the Nous existence DID is public).
+                // SECURITY 2026-11-30 (D-SEC-09, P-BRAINKEY-01/02): the signature below proves only
+                // that the caller holds the key it submits, and a Nous's DID and Civic-DID are
+                // public. So the Civic-DID must be this Nous's own, and the key must be one already
+                // bound to this Nous — the key enrolled on its Civic-DID (D-V3-39), else the key on
+                // its approved registration, else the key already registered. With nothing bound,
+                // nothing is registered: there is no first-come binding.
                 const enrolledX = (civicRecord.existencePublicKeyJwk as { x?: unknown } | null | undefined)?.x;
-                if (typeof enrolledX === 'string' && enrolledX !== jwk['x']) {
-                    return reply.code(403).send({ error: 'brain_key_not_enrolled' });
+                const keyX = (id: unknown): string | null => (typeof id === 'string' && id.length > 0 ? id : null);
+                const approvedX = keyX(enrolledX) === null && services.pool
+                    ? await new NousRegistrationStore(services.pool, services.audit).approvedBrainKey(services.gridName, brain_did)
+                    : null;
+                const registered = await store.getByDid(brain_did);
+                const refusal = decideBrainRegistration({
+                    brainDid: brain_did,
+                    civicExistenceDid: civicRecord.existenceDid,
+                    keyX: jwk['x'],
+                    enrolledX: keyX(enrolledX),
+                    approvedX: keyX(approvedX),
+                    registeredX: keyX((registered?.publicKeyJwk as { x?: unknown } | undefined)?.x),
+                });
+                if (refusal !== null) {
+                    return reply.code(403).send({ error: refusal });
                 }
             }
 

@@ -38,7 +38,10 @@ function makeApp(boundKey: string | null | undefined, activeBrains = 0) {
         async getByExistenceDid(_g: string, did: string) { return [...records.values()].find((r) => r.existenceDid === did) ?? null; },
     };
     const tokens = new Map<string, unknown>();
-    const brainTokenStore = { async insert(r: { brainDid: string }) { if (!tokens.has(r.brainDid)) tokens.set(r.brainDid, r); } };
+    const brainTokenStore = {
+        async insert(r: { brainDid: string }) { if (!tokens.has(r.brainDid)) tokens.set(r.brainDid, r); },
+        async getByDid(did: string) { return tokens.get(did) ?? null; },
+    };
     const owners: unknown[][] = [];
     const pool = {
         query: async (sql: string, params: unknown[] = []) => {

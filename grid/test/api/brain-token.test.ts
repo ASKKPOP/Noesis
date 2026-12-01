@@ -67,6 +67,13 @@ function makeMockBrainTokenStore() {
 
 // ── In-memory CivicDidStore stub ──────────────────────────────────────────────
 
+/**
+ * What the Civic-DID record says (D-SEC-09): whose Civic-DID it is and which Brain key was
+ * enrolled on it. A test sets these to the Nous and key it registers.
+ */
+let civicExistenceDid = BRAIN_DID;
+let enrolledJwk: object | null = null;
+
 function makeMockCivicStore(activeDids: string[] = [CIVIC_DID]) {
     return {
         async get(_gridName: string, civicDid: string): Promise<CivicDidRecord | null> {
@@ -74,10 +81,11 @@ function makeMockCivicStore(activeDids: string[] = [CIVIC_DID]) {
                 return {
                     gridName: GRID_NAME,
                     civicDid,
-                    existenceDid: BRAIN_DID,
+                    existenceDid: civicExistenceDid,
                     credentialJson: {},
                     status: 'active',
                     issuedAtTick: 1,
+                    existencePublicKeyJwk: enrolledJwk,
                 } as CivicDidRecord;
             }
             return null;
@@ -165,6 +173,8 @@ describe('POST /api/v1/brain/token/register — happy path', () => {
         const issued_at = now;
         const expires_at = now + 86400;
         const signature = signCanonical(BRAIN_DID, CIVIC_DID, publicKeyJwk, issued_at, expires_at);
+        civicExistenceDid = BRAIN_DID;
+        enrolledJwk = publicKeyJwk;
 
         const res = await app.inject({
             method: 'POST',
@@ -199,6 +209,8 @@ describe('POST /api/v1/brain/token/register — error cases', () => {
         const issued_at = now;
         const expires_at = now + 86400;
         const signature = signCanonical(BRAIN_DID, CIVIC_DID, publicKeyJwk, issued_at, expires_at);
+        civicExistenceDid = BRAIN_DID;
+        enrolledJwk = publicKeyJwk;
 
         // Corrupt a LEADING (significant) base64url char. Flipping the *last* char only
         // toggles padding bits of a 64-byte Ed25519 signature ('A'/'B' decode identically),
@@ -321,6 +333,8 @@ describe('POST /api/v1/brain/token — SECURITY (D-SEC-05): public register cann
 
         // Step 1: legitimate first registration with key A.
         const keyA = generateBrainKeyPair();
+        civicExistenceDid = brainDid;
+        enrolledJwk = keyA.publicKeyJwk;
         const sigA = keyA.signCanonical(brainDid, civicDid, keyA.publicKeyJwk, now, now + 86400);
         const reg1 = await app.inject({
             method: 'POST',
@@ -337,7 +351,8 @@ describe('POST /api/v1/brain/token — SECURITY (D-SEC-05): public register cann
 
         // Step 3: attacker re-registers the SAME brain_did with a DIFFERENT key B.
         // Pre-fix this cleared revoked=0 (un-revoke) AND overwrote the key (hijack).
-        // Post-fix (insert / INSERT IGNORE): the row is untouched.
+        // Post-fix (insert / INSERT IGNORE): the row is untouched. Since D-SEC-09 a key that is
+        // not the one bound to this Nous is refused outright.
         const keyB = generateBrainKeyPair();
         const sigB = keyB.signCanonical(brainDid, civicDid, keyB.publicKeyJwk, now + 1, now + 86401);
         const reg2 = await app.inject({
@@ -345,7 +360,8 @@ describe('POST /api/v1/brain/token — SECURITY (D-SEC-05): public register cann
             url: '/api/v1/brain/token/register',
             payload: { brain_did: brainDid, civic_did: civicDid, public_key_jwk: keyB.publicKeyJwk, issued_at: now + 1, expires_at: now + 86401, signature: sigB },
         });
-        expect(reg2.statusCode).toBe(200); // idempotent no-op — no error oracle
+        expect(reg2.statusCode).toBe(403);
+        expect(reg2.json()).toMatchObject({ error: 'brain_key_not_enrolled' });
 
         // The revocation MUST still hold and the key MUST still be A (not the attacker's B).
         expect(await store.isRevoked(brainDid)).toBe(true);
