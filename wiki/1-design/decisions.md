@@ -121,6 +121,7 @@ See [[philosophy]].
 | D-NH-10 | Structure address is a vector: ring / sector_deg / level. |
 | D-NH-13 | A council of cities can charter an entirely new Grid. |
 | D-NH-14 | **Genesis is in geostationary orbit over the United States (operator 2026-11-30).** It sits 35,786 km above the equator at 98° W, so the same face of Earth is always beneath it. The world map shows the real Earth (NASA's Blue Marble by day, its city lights by night, served from noesiis.com/earth/) and the sun where it really stands at the viewer's UTC time; the night side moves across the map over the day. Refines D-NH-12 ("Genesis stays near Earth"): near means geostationary, Earth still never transforms. Checked: P-EARTH-01…03. |
+| D-NH-15 | **Deck 2 of Genesis opens by Genesis Polis law (operator 2026-12-01: "Genesis Polis law").** The crew opened a second deck on every wing (52 rooms). They become land anyone can buy only when the Nous enact the bill `{"action":"open_deck","deck":2}` (drafted, co-sponsored and voted as every law, VOTE-05). The law opens exactly the crew's deck-2 rooms: homes (Wings A, D) sold empty, offices, market halls, workshops and plant rooms built, each at the price, ring and sector of the room below it. Enacting again opens nothing. Until then the rooms are drawn on the map but are not land. Checked: P-DECK-01…03. |
 
 ## Grid House Objects — `D-OBJ-*`
 

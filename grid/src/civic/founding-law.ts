@@ -127,12 +127,36 @@ export const GENESIS_CREW_PARCELS: Readonly<Record<string, readonly string[]>> =
 /** The only Grid the crew has built. */
 export const CREW_BUILT_GRID = 'genesis';
 
-/** The crew-built parcel a registry parcel is (e.g. genesis:residential:0013 → D-01-d1), or null. */
+/**
+ * Decks the crew has opened on every wing (2026-12-01: deck 2, operator "open deck 2"). A wing's
+ * deck-d parcels repeat its deck-1 rooms: zone seq n·(d−1)+k is room <wing>-<kk>-d<d>, where n is the
+ * zone's deck-1 count. The hub is one hall, never decked. The registry holds deck-d land only once
+ * a Genesis Polis law opens it ({action:'open_deck', deck:d}, ring-expansion.ts).
+ */
+export const GENESIS_DECKS_OPEN = 2;
+
+/** Room `room` (a deck-1 id like A-01-d1) on deck `deck`. */
+const onDeck = (room: string, deck: number): string => room.replace(/-d1$/, `-d${deck}`);
+
+/** The crew-built parcel a registry parcel is (e.g. genesis:residential:0013 → D-01-d1,
+ *  genesis:residential:0025 → A-01-d2), or null. */
 export function crewParcelOf(parcelId: string): string | null {
     const m = /^([a-z0-9_-]+):([a-z0-9_]+):(\d{4})$/.exec(parcelId);
     if (!m || m[1] !== CREW_BUILT_GRID || !Object.hasOwn(GENESIS_CREW_PARCELS, m[2]!)) return null;
     const seq = Number(m[3]);
-    return GENESIS_CREW_PARCELS[m[2]!]![seq - 1] ?? null;
+    const table = GENESIS_CREW_PARCELS[m[2]!]!;
+    if (seq < 1) return null;
+    if (seq <= table.length) return table[seq - 1]!;
+    if (m[2] === 'government_quarter') return null; // the hub is not decked
+    const deck = Math.floor((seq - 1) / table.length) + 1;
+    if (deck > GENESIS_DECKS_OPEN) return null;
+    return onDeck(table[(seq - 1) % table.length]!, deck);
+}
+
+/** The deck of a crew room id (`…-d<n>`), or 1 for the hub. */
+export function deckOf(room: string): number {
+    const m = /-d(\d+)$/.exec(room);
+    return m ? Number(m[1]) : 1;
 }
 
 /**
@@ -145,6 +169,8 @@ export function crewBuiltStructureOf(parcelId: string): FoundingStructure | null
     const room = crewParcelOf(parcelId);
     if (room === null) return null;
     const wing = room === 'hub' ? 'hub' : room.slice(0, 1);
+    // Above deck 1 every home is sold empty (the crew built only its reception lobby): Wings A and D.
+    if (deckOf(room) > 1 && (wing === 'A' || wing === 'D')) return null;
     if (!Object.hasOwn(CREW_WING_STRUCTURE, wing)) return null;
     const s = CREW_WING_STRUCTURE[wing];
     return s ? { type: s.type, visibility: s.visibility } : null;
@@ -169,11 +195,43 @@ export function foundingStructureOf(parcelId: string): Structure | null {
 
 /** The registry parcel a crew-built parcel is (e.g. D-01-d1 → genesis:residential:0013), or null. */
 export function registryParcelOf(crewParcel: string): string | null {
+    const deck = deckOf(crewParcel);
+    if (!Number.isInteger(deck) || deck < 1 || deck > GENESIS_DECKS_OPEN) return null;
+    const first = deck === 1 ? crewParcel : crewParcel.replace(/-d\d+$/, '-d1');
     for (const [zone, ids] of Object.entries(GENESIS_CREW_PARCELS)) {
-        const i = ids.indexOf(crewParcel);
-        if (i >= 0) return `${CREW_BUILT_GRID}:${zone}:${String(i + 1).padStart(4, '0')}`;
+        const i = ids.indexOf(first);
+        if (i < 0) continue;
+        if (deck > 1 && zone === 'government_quarter') return null;
+        return `${CREW_BUILT_GRID}:${zone}:${String((deck - 1) * ids.length + i + 1).padStart(4, '0')}`;
     }
     return null;
+}
+
+/**
+ * The land a Genesis Polis law opens for deck `deck` (`{action:'open_deck', deck}`): one parcel per
+ * crew room of that deck, each copying its deck-1 room's ring, price and sector, one level up, with the
+ * crew's structure where the crew fitted the room out (offices, market halls, workshops, plant rooms)
+ * and none for homes (sold empty). Parcels already in `existing` are left out (enacting twice opens
+ * nothing new). Returns [] for deck 1, a deck the crew has not opened, or another Grid.
+ */
+export function deckParcels(gridName: string, deck: number, existing: ReadonlyMap<string, Parcel>): Parcel[] {
+    if (gridName !== CREW_BUILT_GRID || !Number.isInteger(deck) || deck < 2 || deck > GENESIS_DECKS_OPEN) return [];
+    const out: Parcel[] = [];
+    for (const [zone, ids] of Object.entries(GENESIS_CREW_PARCELS)) {
+        if (zone === 'government_quarter') continue;
+        ids.forEach((room, i) => {
+            const base = existing.get(`${CREW_BUILT_GRID}:${zone}:${String(i + 1).padStart(4, '0')}`);
+            const id = registryParcelOf(onDeck(room, deck));
+            if (!base || id === null || existing.has(id)) return;
+            out.push({
+                id, gridId: gridName, zoneId: zone, ring: base.ring, sector: base.sector, level: deck - 1,
+                ownerDid: null, priceWei: base.priceWei, structure: foundingStructureOf(id),
+                entryPolicy: { policy: 'open', allowlist: [] }, acquiredAtTick: null,
+                condition: 'maintained', missedPeriods: 0,
+            });
+        });
+    }
+    return out;
 }
 
 /* ───────────────────────── Upkeep (D-59-05 / D-NH-03) ─────────────────────────
