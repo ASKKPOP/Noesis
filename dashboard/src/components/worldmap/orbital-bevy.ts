@@ -27,6 +27,8 @@ export interface VizModule {
     focus_grid(name: string): void;
     pulse(parcelId?: string): void;
     set_earth(width: number, height: number, rgba: Uint8Array): void;
+    /** NASA's city lights for the crew view's night side (bundles before 2026-11-30 lack it). */
+    set_earth_night?(width: number, height: number, rgba: Uint8Array): void;
     set_paused(paused: boolean): void;
     /** `{ parcels, modules, pickables, frames }` as JSON — for checks. */
     stats(): string;
@@ -62,7 +64,11 @@ export function rendererChoice(search: string): OrbitalRenderer {
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 const GLUE_URL = `${BASE}/viz/noesis_viz.js`;
-const EARTH_URL = 'https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg';
+/** NASA's Blue Marble (day) and Earth at Night (city lights), equirectangular, served from this site. */
+export const EARTH_URL = `${BASE}/earth/day.jpg`;
+export const EARTH_NIGHT_URL = `${BASE}/earth/night.jpg`;
+/** The widest map handed to the WASM (the crew view lays the day map onto a 2048-texel sphere). */
+const EARTH_MAX_W = 2048;
 /** How long Bevy may take to draw its first frames before the map falls back to three.js. */
 export const READY_TIMEOUT_MS = 20000;
 const CANVAS_ID = 'noesis-bevy-canvas';
@@ -120,22 +126,41 @@ function signPixels(text: string, hex: number): { width: number; height: number;
     return { width: c.width, height: c.height, data: new Uint8Array(img.data.buffer) };
 }
 
-/** Earth's texture, decoded by the browser (the WASM carries no JPEG decoder). */
-function earthPixels(): Promise<{ width: number; height: number; data: Uint8Array }> {
+/** A map of Earth, decoded by the browser (the WASM carries no JPEG decoder), at most EARTH_MAX_W wide. */
+function earthPixels(url: string = EARTH_URL): Promise<{ width: number; height: number; data: Uint8Array }> {
     return new Promise((resolve, reject) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => {
             try {
-                const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-                const x = c.getContext('2d')!; x.drawImage(img, 0, 0);
+                const k = Math.min(1, EARTH_MAX_W / Math.max(1, img.naturalWidth));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+                const x = c.getContext('2d')!; x.drawImage(img, 0, 0, c.width, c.height);
                 const d = x.getImageData(0, 0, c.width, c.height);
                 resolve({ width: c.width, height: c.height, data: new Uint8Array(d.data.buffer) });
             } catch (e) { reject(e); }
         };
         img.onerror = () => reject(new Error('earth texture'));
-        img.src = EARTH_URL;
+        img.src = url;
     });
+}
+
+/** Send Earth's day map, then its city lights, while the app is still the live one. A failure leaves the
+ *  procedural Earth (and lets a later mount try again). */
+function sendEarth(mod: VizModule, isLive: () => boolean): void {
+    if (earthSent) return;
+    earthSent = true;
+    earthPixels(EARTH_URL)
+        .then(({ width, height, data }) => {
+            if (!isLive()) { earthSent = false; return; }
+            mod.set_earth(width, height, data);
+            if (typeof mod.set_earth_night !== 'function') return;
+            return earthPixels(EARTH_NIGHT_URL).then(({ width: w, height: h, data: d }) => {
+                if (isLive()) mod.set_earth_night!(w, h, d);
+            });
+        })
+        .catch(() => { earthSent = false; /* Earth stays the procedural one */ });
 }
 
 /** Bevy's first frames, or a rejection after READY_TIMEOUT_MS (the caller then falls back). */
@@ -206,11 +231,7 @@ export async function mountOrbitalBevy(canvas: HTMLCanvasElement, opts: MountOpt
     mounted = true;
     const me: LiveBevy = { mod, box, home: canvas, lost: new Set() };
     live = me;
-    if (!earthSent) {
-        earthSent = true;
-        earthPixels().then(({ width, height, data }) => mod.set_earth(width, height, data))
-            .catch(() => { earthSent = false; /* Earth stays the plain blue sphere */ });
-    }
+    sendEarth(mod, isLive);
     return {
         setParcels: (parcels: ParcelFeedEntry[]) => mod.set_parcels(JSON.stringify(parcels)),
         setZones: (zones: readonly GridZoneView[]) => mod.set_zones(JSON.stringify(zones)),
@@ -350,11 +371,7 @@ export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick
     if (!isLive()) throw new Error(SUPERSEDED);
     mounted = true;
     // Earth below the station, in the crew view as on the ring station (the browser decodes the JPEG)
-    if (!earthSent) {
-        earthSent = true;
-        earthPixels().then(({ width, height, data }) => { if (isLive()) mod.set_earth(width, height, data); else earthSent = false; })
-            .catch(() => { earthSent = false; /* Earth stays the plain blue sphere */ });
-    }
+    sendEarth(mod, isLive);
     /** A call into the app after mounting threw (an old bundle, a dead app): stop it and fall back. */
     const guard = (f: () => void): void => {
         if (!isLive()) return;
