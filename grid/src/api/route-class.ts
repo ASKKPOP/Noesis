@@ -47,6 +47,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     // Portal, not the inside of a Grid — and the Join desk, which a visitor must reach.
     'PATCH /api/v1/portal/auth/me': 'outside', // the Portal account: a person edits their own profile (lead ruling: Portal account routes are outside)
     'GET /api/v1/portal/me/overview': 'outside', // the Portal account: a person's own overview
+    'GET /api/v1/portal/traffic': 'outside', // the Portal: message counts for the live view (counts only)
     'GET /api/v1/portal/human/me/progress': 'outside', // the Portal account: a person's own progress
     'GET /api/v1/portal/human/me/nous': 'outside', // the Portal account: a person's own Nous list
     'GET /portal/api/v1/notifications': 'outside', // the Portal account: a person's own notifications

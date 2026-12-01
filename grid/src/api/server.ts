@@ -102,6 +102,9 @@ import { registerPortalJoinGridRoutes } from './routes/portal-join-grid.js';
 import { registerNousAlertRoutes } from './portal/nous-alert.js';
 import { registerSceneRoutes } from './routes/scene.js';
 import { registerPortalOverviewRoute } from './routes/portal-overview.js';
+import { registerPortalTrafficRoute } from './portal/traffic.js';
+import { trafficCounter } from '../traffic/traffic-counter.js';
+import { NOUS_OR_SYSTEM_DID_RE } from '../util/id-patterns.js';
 import { registerCivicConversationInboxRoutes } from './routes/civic-conversation-inbox.js';
 import { registerPoliceRoutes } from './routes/police.js';
 import { registerGridManagerPresenceRoute } from './routes/grid-manager-presence.js';
@@ -657,6 +660,15 @@ export function buildServerWithHub(
         }
     });
 
+    // Traffic counts (operator 2026-11-30): every request a Nous's Brain makes adds 1 to this minute's
+    // nous_grid count — after the policy hook, so only an identity the Grid verified counts. Counts only.
+    void app.addHook('onResponse', async (req) => {
+        const ctx = req.didContext;
+        if (ctx && (NOUS_OR_SYSTEM_DID_RE.test(ctx.did) || (ctx.operatorDid !== undefined && NOUS_OR_SYSTEM_DID_RE.test(ctx.operatorDid)))) {
+            trafficCounter.record('nous_grid', Date.now());
+        }
+    });
+
     // D-V3-48 (Task B3): the inside gate. Runs after the policy hook above (which resolved
     // req.didContext and may already have answered). Outside routes never reach the border's
     // lookups; inside routes need a live visitor pass or citizenship. Report mode (default)
@@ -912,6 +924,7 @@ export function buildServerWithHub(
     registerNousAlertRoutes(app, services);
     registerSceneRoutes(app, services);
     registerPortalOverviewRoute(app, services);
+    registerPortalTrafficRoute(app);
     registerCivicConversationInboxRoutes(app, services);
     registerPoliceRoutes(app, services);
 
