@@ -195,6 +195,26 @@ describe('build jobs', () => {
     });
 });
 
+describe('a job past its deadline never holds its parcel', () => {
+    it('released after the deadline: cancelled, not reopened; and a new law for the parcel is accepted', async () => {
+        const id = (await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).json().contract_id;   // deadline 99, tick 9
+        const store = new ProcurementStore(h.db.pool);
+        await store.release({ gridName: 'genesis', contractId: id, takerDid: NOUS, reopen: true, currentTick: 150 });
+        expect(h.db.notices.get(N1)!.status).toBe('cancelled');
+        await store.issueNotice({ gridName: 'genesis', noticeId: N2, polisAuthorizationRef: 'law:2', title: 'Hall again', spec: 's', budgetWei: 100n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 300, currentTick: 151, parcelId: PARCEL, structureName: 'Hall' });
+        expect(h.db.notices.get(N2)!.status).toBe('open');
+    });
+
+    it('an open job nobody took by its deadline is closed when a new law names the parcel', async () => {
+        const store = new ProcurementStore(h.db.pool);
+        await store.issueNotice({ gridName: 'genesis', noticeId: N2, polisAuthorizationRef: 'law:2', title: 'Hall again', spec: 's', budgetWei: 100n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 300, currentTick: 120, parcelId: PARCEL, structureName: 'Hall' });
+        expect(h.db.notices.get(N1)!.status).toBe('cancelled');
+        expect(h.db.notices.get(N2)!.status).toBe('open');
+        // before the deadline the old job still holds the parcel
+        await expect(store.issueNotice({ gridName: 'genesis', noticeId: '33333333-3333-4333-8333-333333333333', polisAuthorizationRef: 'law:3', title: 'x', spec: 's', budgetWei: 1n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 400, currentTick: 130, parcelId: PARCEL, structureName: 'x' })).rejects.toThrow('parcel_has_job');
+    });
+});
+
 describe('build jobs cannot be paid the Polis way', () => {
     it('a build job cannot be bid on, awarded, or settled outside the crew inspection', async () => {
         const store = new ProcurementStore(h.db.pool);

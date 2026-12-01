@@ -40,6 +40,17 @@ export function makeProcurementDb(): ProcurementDb {
 
     function other(sqlRaw: string, p: unknown[]): [unknown, unknown] {
         const q = norm(sqlRaw);
+        if (q.startsWith("UPDATE procurement_notices SET status = 'cancelled', updated_at = ? WHERE grid_name = ? AND parcel_id = ? AND status = 'open' AND deadline_tick < ?")) {
+            let n = 0;
+            for (const x of notices.values()) {
+                if (x.grid_name === p[1] && x.parcel_id === p[2] && x.status === 'open' && Number(x.deadline_tick) < Number(p[3])) { x.status = 'cancelled'; n++; }
+            }
+            return done(n);
+        }
+        if (q.startsWith('SELECT deadline_tick FROM procurement_notices WHERE notice_id = ?')) {
+            const n = notices.get(String(p[0]));
+            return rows(n && n.grid_name === p[1] ? [n] : []);
+        }
         if (q.startsWith('SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND parcel_id = ?')) {
             return rows([...notices.values()].filter((n) => n.grid_name === p[0] && n.parcel_id === p[1] && (n.status === 'open' || n.status === 'awarded')));
         }

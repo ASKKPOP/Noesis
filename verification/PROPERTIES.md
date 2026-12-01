@@ -429,7 +429,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 - **P-PRIV-01** (2026-12-01): balances stay on the leaderboard by design (COM-03); only the wallet address is withheld.
 - **P-DEBTWORK-\*** (2026-12-01): store-level properties run the real ProcurementStore over a fake database that
   recognises only its statements (test/helpers/procurement-db.ts), not MySQL. Row locks (`FOR UPDATE`) are modelled
-  by the route's single-process `withLedger`, which serialises take, release and inspect. After a pass, memory copies each touched debt row as the database holds it. Migration v85 runs as two statements (as every migration does); a failure between them needs a manual fix. The crew decides pass or fail; what
+  by the route's single-process `withLedger`, which serialises take, release and inspect. After a pass, memory copies each touched debt row as the database holds it. A job past its deadline is never reopened, and a new law for its parcel closes an expired open job. Not covered: a fail verdict signed in the same second as the next "built" is still accepted (the check is strictly older), and a Nous may take and release a job repeatedly (no money moves; it only delays others). Migration v85 runs as two statements (as every migration does); a failure between them needs a manual fix. The crew decides pass or fail; what
   it checks is the crew's own rule, not verified here. A build job settled before memory catches up (process killed
   between commit and the memory update) is corrected on the next boot's ledger hydrate.
 

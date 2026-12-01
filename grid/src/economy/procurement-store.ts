@@ -68,6 +68,12 @@ export class ProcurementStore {
             const conn = await this.pool.getConnection();
             try {
                 await conn.beginTransaction();
+                // An open job nobody took before its deadline can never be taken: close it, so it
+                // does not hold the parcel against the new law.
+                await conn.query(
+                    `UPDATE procurement_notices SET status = 'cancelled', updated_at = ? WHERE grid_name = ? AND parcel_id = ? AND status = 'open' AND deadline_tick < ?`,
+                    [p.currentTick, p.gridName, p.parcelId, p.currentTick],
+                );
                 const [live] = await conn.query<RowDataPacket[]>(
                     `SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND parcel_id = ? AND status IN ('open','awarded') FOR UPDATE`,
                     [p.gridName, p.parcelId],
@@ -503,10 +509,16 @@ export class ProcurementStore {
             if (String(c.winner_did) !== p.takerDid) throw new Error('not_winner');
             if (c.status !== 'active' && c.status !== 'built') throw new Error('contract_not_active');
             const award = BigInt(c.award_wei);
+            // Reopen only a job that can still be taken (before its deadline); otherwise it ends here.
+            const [nrows] = await conn.query<RowDataPacket[]>(
+                `SELECT deadline_tick FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
+                [String(c.notice_id), p.gridName],
+            );
+            const reopen = p.reopen && nrows[0] !== undefined && p.currentTick <= Number(nrows[0].deadline_tick);
             if (award > 0n) await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: award, currentTick: p.currentTick });
             await conn.query(`UPDATE labor_escrow SET status = 'reclaimed', updated_at = ? WHERE escrow_id = ? AND status = 'funded'`, [p.currentTick, String(c.escrow_id)]);
             await conn.query(`UPDATE procurement_contracts SET status = 'cancelled', updated_at = ? WHERE contract_id = ? AND grid_name = ?`, [p.currentTick, p.contractId, p.gridName]);
-            await conn.query(`UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ? AND grid_name = ?`, [p.reopen ? 'open' : 'cancelled', p.currentTick, String(c.notice_id), p.gridName]);
+            await conn.query(`UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ? AND grid_name = ?`, [reopen ? 'open' : 'cancelled', p.currentTick, String(c.notice_id), p.gridName]);
             await conn.commit();
         } catch (err) {
             try { await conn.rollback(); } catch { /* the first error is the one to report */ }
