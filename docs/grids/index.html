@@ -33,6 +33,12 @@ tr.fail td{background:#1d1012}
 code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:#16203a;padding:0 4px;border-radius:4px;word-break:break-all}
 #summary{font-weight:600}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pick{position:absolute;left:10px;right:10px;bottom:10px;max-height:46%;overflow:auto;z-index:3;background:rgba(12,17,29,.94);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}
+@media (min-width:881px){.pick{right:auto;width:min(420px,calc(100% - 20px))}}
+.pick-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.pick-x{padding:0 9px;font-size:16px;line-height:1.5}
+.pick table{min-width:0;font-size:12.5px}.pick th{width:34%;font-size:11px;padding:4px 6px}.pick td{padding:4px 6px}
+.pick-in{margin-top:6px}
 .lbl{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;color:#dfe6f3;text-shadow:0 1px 3px #000,0 0 2px #000;margin:-22px 0 0 8px}
 .lbl::before{content:"";position:absolute;left:-8px;top:14px;width:5px;height:5px;border-radius:50%;background:#dfe6f3}
 #fresh{display:none;margin:8px 0;padding:8px 12px;border:1px solid var(--a);border-radius:8px;background:#0d2630}
@@ -64,7 +70,7 @@ body.embed canvas{height:calc(100vh - 24px)}
     <div class="group"><h3>Camera</h3><div class="row" id="gCam"></div></div>
     <div class="group"><h3>Parcel</h3><div class="row"><select id="pick" aria-label="Look inside a parcel"></select></div></div>
     <div class="group"><h3>View</h3><div class="row" id="gView"></div></div>
-    <p class="meta">Drag to orbit (inside a parcel: drag to look around), scroll or pinch to zoom.</p>
+    <p class="meta">Drag to turn the view; right-drag, shift-drag, two-finger scroll or the arrow keys to move it; mouse wheel, pinch or +/− to zoom. Click anything to see its details. Inside a parcel: drag to look around.</p>
   </div>
 </div>
 <h2>Wings</h2>
@@ -185,6 +191,7 @@ else {
     render(data);
     watch(grid, data.commit); // before the scene: a page without WebGL still tells you about new lands
     window.GRID_MODEL = data.model;
+    window.GRID_KINDS = {"detail":{"hull_rib":"Structural hoop round a wing or spine section that carries the hull loads between bulkheads.","plating_band":"Raised strip of armour plating that shields the hull from debris and micrometeoroids.","window_row":"Row of windows that lets the decks behind it see out; lit when the decks are in use.","antenna":"Communications mast for radio links to craft, Earth and the other Grids.","sensor_dish":"Dish antenna for high-gain links and tracking craft and debris.","radiator_fin":"Array of heat radiator panels that sheds the waste heat of the plant into space.","docking_port":"Berth for craft: a collar that seals to a craft's hatch, with a guide light.","thruster":"Attitude thruster quad that holds the station's orientation and orbit.","truss":"Lattice beam that carries equipment and ties structure together.","beacon":"Navigation light that marks the hull's extent for craft (blinks).","conduit":"Pipe and cable run along the hull carrying coolant, power and data between sections.","hatch":"Service hatch for crews and robots to reach the hull and what is mounted on it."},"drawW":{"corridor_panel":0,"wall_rib":0,"window":0,"door":60,"seat":0,"light_ring":120,"light":40,"display_sheet":150,"round_wall":0,"compute_column":40000,"column_platform":0,"console_table":400,"reception_desk":200,"work_desk":300,"meeting_table":100,"partition":0,"counter":200,"shelf":0,"kiosk":500,"fabricator":25000,"workbench":800,"storage_rack":0,"robot_arm":4000,"server_rack":12000,"battery_bank":0,"life_support_unit":15000,"pipe_run":0,"assembly_seat":30,"speaker_dais":300,"vote_display":1000,"records_archive":500,"power_core":0,"turbine_generator":0,"switchgear":0,"control_console":1500,"library_stack":200,"service_desk":300,"info_wall":1200,"search_terminal":400,"passport_booth":600,"entry_gate":300},"detailDrawW":{"hull_rib":0,"plating_band":0,"window_row":0,"antenna":400,"sensor_dish":1500,"radiator_fin":0,"docking_port":2000,"thruster":500,"truss":0,"beacon":100,"conduit":0,"hatch":0}};
     try {
       (function(){
 // ===================== Grid result — 3D view built from the landed model (three.js r160, MIT) =====================
@@ -382,6 +389,9 @@ let sunSprite;
 
 // ---------- station ----------
 const station = new T.Group(); scene.add(station);
+// what a click can pick: points (station-local) of the small things, and the solid shells a click ray stops at
+const PICK_PTS = [], SOLIDS = [];
+const tagNew = (parent, n0, info) => { for (let i = n0; i < parent.children.length; i++) parent.children[i].traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.userData.pick = info; SOLIDS.push(o); } }); };
 const M = {
   hull: new T.MeshStandardMaterial({ color: 0xc9cdd4, map: panelTexture('#c4c8cf', 1), metalness: 0.55, roughness: 0.42 }),
   hullDark: new T.MeshStandardMaterial({ color: 0x8a919c, map: panelTexture('#80868f', 2), metalness: 0.6, roughness: 0.5 }),
@@ -411,6 +421,10 @@ const ringX = (x, r, tube, mat) => put(new T.Mesh(new T.TorusGeometry(r, tube, 1
 cylX(X0, X1, Math.max(1.5, HUB.radius * 0.34), M.hullDark);
 const LBL_SPOTS = [];
 SECTIONS.forEach((s, si) => {
+  const n0 = station.children.length;
+  try { sectionBody(s, si); } finally { tagNew(station, n0, { type: 'section', s }); }
+});
+function sectionBody(s, si) {
   const xm = (s.x0 + s.x1) / 2, len = s.x1 - s.x0, name = String(s.name).replace(/_/g, ' ');
   if (s.name === 'hub') return; // drawn from structure/hub.json
   if (s.name === 'radiators') { // heat from the power plant must be radiated away
@@ -438,12 +452,14 @@ SECTIONS.forEach((s, si) => {
     cylX(s.x0, s.x1, 12 * RS, M.hull, 48);
   }
   LBL_SPOTS.push([name, new T.Vector3(xm, 40 * RS + 10, 0)]);
-});
+}
 // hub: the long tube the spokes dock to, with the gravity generator ring
+const HUB_N0 = station.children.length;
 cylX(HUB.x0, HUB.x1, HUB.radius, M.hull, 64);
 const genRing = ringX(HUB.gravityGeneratorX, HUB.radius * 1.42, 2.4 * RS, M.gen);
 for (let k = 0; k <= 3; k++) ringX(HUB.x0 + (HUB.x1 - HUB.x0) * (0.03 + 0.94 * k / 3), HUB.radius * 1.05, 1.6 * RS, M.hullDark);
 LBL_SPOTS.push(['hub · gravity generator', new T.Vector3(HUB.gravityGeneratorX, HUB.radius * 1.8, 0)]);
+tagNew(station, HUB_N0, { type: 'hub' });
 const navs = [];
 for (const [x, mat] of [[X0 - 4, M.navR], [X1 + 4, M.navG]]) { const m = new T.Mesh(new T.SphereGeometry(1.8, 12, 8), mat); m.position.set(x, 0, 0); station.add(m); navs.push(m); }
 
@@ -494,7 +510,7 @@ function buildWing(a) {
   const trims = new T.Group();
   for (const cs of corner) trims.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cs), NSEG, EDGE_R, 12, false), M.trim));
   grp.add(trims); LOOK_LAYERS.push(trims);
-  grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.pick = { type: 'wing', a }; SOLIDS.push(o); } });
   station.add(grp); a.group = grp; a.cars = [];
   LBL_SPOTS.push([a.name, radial(a.R + 30 * RS, a.th, a.x)]);
 }
@@ -502,6 +518,10 @@ WINGS.forEach(buildWing);
 // spokes: enclosed elevator shafts from structure/spokes/*
 const CARS = [];
 SPOKES.forEach((s, si) => {
+  const sg0 = WING_BY.get(s.wing) ? WING_BY.get(s.wing).group : station, sn0 = sg0.children.length;
+  try { spokeBody(s, si); } finally { tagNew(sg0, sn0, { type: 'spoke', s }); }
+});
+function spokeBody(s, si) {
   const p0 = radial(s.from.radius, s.from.angleDeg * DEG, s.from.x), p1 = radial(s.to.radius, s.to.angleDeg * DEG, s.to.x);
   const dir = new T.Vector3().subVectors(p1, p0), len = dir.length(); if (len < 1) return; dir.normalize();
   const D = s.width, a = WING_BY.get(s.wing), grp = a ? a.group : station, cl = s.collarLength;
@@ -515,7 +535,7 @@ SPOKES.forEach((s, si) => {
     const car = new T.Mesh(new T.CylinderGeometry(D / 2 + 0.12, D / 2 + 0.12, Math.min(6, len / 4), 32, 1, true), M.car); car.quaternion.setFromUnitVectors(_up, dir); grp.add(car);
     CARS.push({ car, from: p0.clone().addScaledVector(dir, Math.min(12, len / 4)), to: p1.clone().addScaledVector(dir, -Math.min(12, len / 4)), ph: hash(si, 1, 1, 2) * 6 });
   }
-});
+}
 
 // the collar lips: one instanced torus, sized per collar (its tube is 8% of its radius)
 {
@@ -642,6 +662,7 @@ const CRUST = {};
     const lit = Math.max(0, Math.min(1, Number(b.lit) || 0)), seed = Math.floor(hh(38) * 997);
     const at = h => foot.clone().addScaledVector(n, h);
     // the skirt: a low plinth a little wider than the block, standing on the hull, so no block floats
+    PICK_PTS.push({ p: at(b.H / 2), info: { type: 'block', a, b, i } });
     skirt.push([at(SKIRT_H / 2), q, [b.L + 0.8, SKIRT_H, b.W + 0.8], [tone[0] * 0.75, tone[1] * 0.75, tone[2] * 0.75], 0, seed]);
     // the body, and on a tall block an inset upper tier: together exactly the block's height
     const tiered = b.H > TALL && hh(39) < 0.75, hBody = (tiered ? b.H * 0.72 : b.H) - SKIRT_H;
@@ -695,7 +716,9 @@ const DETAIL = (() => {
   const bins = new Map(); // 'prim|finish' -> [{ m, c }]
   const L = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), Sc = new T.Vector3();
   // F: the part's frame (a Matrix4 whose columns are along, across, out and whose origin is on the hull)
+  let curPick = null; // the part being built: its first frame's origin is where a click finds it
   const emit = (F, prim, fin, at, q, s, color) => {
+    if (curPick && !curPick.pos) curPick.pos = new T.Vector3().setFromMatrixPosition(F);
     L.compose(P.set(at[0], at[1], at[2]), q || Q.identity(), Sc.set(s[0], s[1], s[2]));
     const key = prim + '|' + fin; if (!bins.has(key)) bins.set(key, []);
     bins.get(key).push({ m: F.clone().multiply(L), c: color == null ? DM[fin].color : color });
@@ -799,7 +822,7 @@ const DETAIL = (() => {
     const parts = Array.isArray(d.parts) ? d.parts.slice(0, 800) : [];
     const wingId = /^wing:(.+)$/.exec(d.area || ''), a = wingId ? WING_BY.get(wingId[1]) : null;
     if (wingId && !a) continue;
-    for (const p of parts) part(() => {
+    for (const p of parts) { curPick = { type: 'detail', area: d.area, a, p }; part(() => {
       const build = Object.hasOwn(B, p.kind) ? B[p.kind] : null; if (!build) throw new Error('unknown kind ' + p.kind);
       const size = (p.size || []).slice(0, 3).map(v => Math.max(0.05, Math.min(200, Number(v) || 0))); if (size.length < 3) throw new Error('bad size');
       const lit = Math.max(0, Math.min(1, p.lit == null ? 1 : Number(p.lit) || 0));
@@ -826,7 +849,7 @@ const DETAIL = (() => {
         const n = WRAPPED.has(p.kind) ? Math.max(1, Math.ceil(size[1] / 4)) : 1, w = size[1] / n, ang = Number(p.angle) || 0;
         for (let k = 0; k < n; k++) build(axisFrame(r, ang + ((k + 0.5) * w - size[1] / 2) / r / DEG, x), p, [size[0], w, size[2]], lit, k);
       } else throw new Error('unknown area ' + d.area);
-    });
+    }); if (curPick.pos) PICK_PTS.push({ p: curPick.pos, info: curPick }); curPick = null; }
   }
   const meshes = [];
   for (const [key, list] of bins) {
@@ -1477,7 +1500,7 @@ function setInside(room) {
   if (room) { room.g.visible = true; room.lights.forEach(L => L.intensity = L.userData.i); room.a.sidePlus.visible = false; look.eye.copy(room.view.eye); look.yaw = room.view.yaw; look.pitch = room.view.pitch; goal = null; follow = false; }
   labelBox.hidden = !!room || !S.labels; relight();
 }
-function setPreset(k) { setInside(null); const p = PRESETS[k]; follow = !!p.follow; goal = { az: p.az, el: p.el, dist: p.dist, target: new T.Vector3(...p.target) }; }
+function setPreset(k) { setInside(null); zoomTo = null; const p = PRESETS[k]; follow = !!p.follow; goal = { az: p.az, el: p.el, dist: p.dist, target: new T.Vector3(...p.target) }; }
 function enter(p) { // true when the camera is now in p's room; on failure nothing is left half-built and the view is unchanged
   let room = null;
   try { room = p ? buildRoom(p) : null; } catch (e) { console.error('parcel ' + (p && p.id) + ' could not be built: ' + (e && e.message)); return false; }
@@ -1486,15 +1509,65 @@ function enter(p) { // true when the camera is now in p's room; on failure nothi
 }
 const ptrs = new Map(); let pinch0 = 0;
 const clampD = d => Math.max(EXT * 0.15, Math.min(EXT * 10, d));
+// zoom is slow and smooth (operator 2026-11-30: "zoom in and zoom out very fast, make slow"): every input moves a target
+// distance by a small factor, and the camera eases toward it over a few frames
+const ZOOM_PER_PX = 0.0005;   // one mouse-wheel notch (100 px) ≈ 5 %
+const PINCH_PER_PX = 0.01;    // a trackpad pinch step (a few px each) ≈ 1–5 %
+const ZOOM_EASE = 0.18;       // share of the way to the target covered each frame
+let zoomTo = null;            // the distance the camera is easing to, or null
+function zoomBy(px, perPx) { if (inside) return; if (goal) { CAM.target.copy(goal.target); goal = null; } zoomTo = clampD((zoomTo == null ? CAM.dist : zoomTo) * Math.exp(px * perPx)); }
+function easeZoom() { if (zoomTo == null) return; CAM.dist += (zoomTo - CAM.dist) * ZOOM_EASE; if (Math.abs(zoomTo - CAM.dist) < CAM.dist * 1e-4) { CAM.dist = zoomTo; zoomTo = null; } }
+// pan (operator: "scroll left right up down by mouse"): the look-at point moves in the screen's plane, by as many
+// metres as the pixels cover at the look-at point's distance, so it feels the same near and far
+const _pr = new T.Vector3(), _pu = new T.Vector3();
+function panBy(dxPx, dyPx) {
+  if (inside) return; if (goal) { CAM.target.copy(goal.target); goal = null; } follow = false;
+  const h = Math.max(1, (canvas.getBoundingClientRect().height || 600)), dk = CAM.dist * Math.max(1, 1.3 / (camera.aspect || 1));
+  const mPerPx = 2 * dk * Math.tan((camera.fov || 42) * DEG / 2) / h;
+  camera.updateMatrixWorld(); _pr.setFromMatrixColumn(camera.matrixWorld, 0); _pu.setFromMatrixColumn(camera.matrixWorld, 1);
+  CAM.target.addScaledVector(_pr, -dxPx * mPerPx).addScaledVector(_pu, dyPx * mPerPx);
+}
+// wheel vs trackpad: a mouse wheel sends whole notches (deltaMode lines, or wheelDelta a multiple of 120, or a whole
+// step of 50 px or more, with no sideways part); anything else is a trackpad. A pinch on a trackpad arrives as a wheel event with ctrlKey.
+const wheelPx = e => { const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 800 : 1; return [e.deltaX * k, e.deltaY * k]; };
+const isMouseWheel = e => e.deltaMode === 1 || e.deltaMode === 2 || (!e.deltaX && ((typeof e.wheelDeltaY === 'number' && e.wheelDeltaY !== 0 && e.wheelDeltaY % 120 === 0) || (Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50)));
+function onWheel(e) {
+  if (e.preventDefault) e.preventDefault(); if (inside) return;
+  const [dx, dy] = wheelPx(e);
+  if (e.ctrlKey) zoomBy(dy, PINCH_PER_PX);            // pinch on a trackpad
+  else if (isMouseWheel(e)) zoomBy(dy, ZOOM_PER_PX);  // a mouse wheel zooms, slowly
+  else panBy(-dx, -dy);                               // two fingers on a trackpad pan
+}
 let tap = null; // where a single pointer went down, to tell a click from a drag
-canvas.addEventListener('pointerdown', e => { tap = ptrs.size === 0 ? { x: e.clientX, y: e.clientY } : null; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); if (goal) CAM.target.copy(goal.target); goal = null; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); } });
+canvas.addEventListener('pointerdown', e => {
+  tap = ptrs.size === 0 ? { x: e.clientX, y: e.clientY } : null;
+  const pan = e.button === 1 || e.button === 2 || e.shiftKey; if (e.button === 1 && e.preventDefault) e.preventDefault(); // no auto-scroll on a middle press
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, pan }); canvas.setPointerCapture(e.pointerId); if (canvas.focus) canvas.focus();
+  if (goal) CAM.target.copy(goal.target); goal = null;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
+});
 canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
-  if (ptrs.size === 1) { if (inside) { look.yaw -= (e.clientX - p.x) * 0.004; look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch + (e.clientY - p.y) * 0.004)); } else { CAM.az -= (e.clientX - p.x) * 0.006; CAM.el = Math.max(-1.3, Math.min(1.4, CAM.el + (e.clientY - p.y) * 0.005)); } }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (ptrs.size === 1) {
+    if (inside) { look.yaw -= dx * 0.004; look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch + dy * 0.004)); }
+    else if (p.pan) panBy(dx, dy);
+    else { CAM.az -= dx * 0.006; CAM.el = Math.max(-1.3, Math.min(1.4, CAM.el + dy * 0.005)); }
+  }
   p.x = e.clientX; p.y = e.clientY;
-  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) CAM.dist = clampD(CAM.dist * pinch0 / d); pinch0 = d; }
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0 && d) zoomBy(Math.log(pinch0 / d) / PINCH_PER_PX, PINCH_PER_PX); pinch0 = d; }
 });
 const endPtr = e => { ptrs.delete(e.pointerId); pinch0 = 0; };
+canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button pans
+if (canvas.setAttribute) canvas.setAttribute('tabindex', '0');
+const PAN_KEY_PX = 40;
+canvas.addEventListener('keydown', e => {
+  const k = e.key, m = { ArrowLeft: [PAN_KEY_PX, 0], ArrowRight: [-PAN_KEY_PX, 0], ArrowUp: [0, PAN_KEY_PX], ArrowDown: [0, -PAN_KEY_PX] }[k];
+  if (m) { e.preventDefault(); panBy(m[0], m[1]); }
+  else if (k === '+' || k === '=') { e.preventDefault(); zoomBy(-100, ZOOM_PER_PX); }
+  else if (k === '-' || k === '_') { e.preventDefault(); zoomBy(100, ZOOM_PER_PX); }
+  else if (k === 'Escape') clearSelection();
+});
 // a click or tap (the pointer hardly moved) on a craft, or within CRAFT_PICK_PX of it on screen, picks it; elsewhere clears the pick
 const CRAFT_PICK_PX = 16, _pv = new T.Vector3();
 function craftAt(clientX, clientY) {
@@ -1502,9 +1575,143 @@ function craftAt(clientX, clientY) {
   for (const c of CRAFT) { _pv.copy(c.mesh.position).project(camera); if (_pv.z >= 1) continue; const d = Math.hypot((_pv.x + 1) / 2 * r.width + (r.left || 0) - clientX, (1 - _pv.y) / 2 * r.height + (r.top || 0) - clientY); if (d <= bd) { bd = d; best = c; } }
   return best;
 }
-canvas.addEventListener('pointerup', e => { const t = tap; tap = null; endPtr(e); if (t && !inside && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 5) pickCraft(craftAt(e.clientX, e.clientY)); });
+canvas.addEventListener('pointerup', e => { const t = tap; tap = null; endPtr(e); if (t && !inside && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 5) selectAt(e.clientX, e.clientY); });
 canvas.addEventListener('pointercancel', e => { tap = null; endPtr(e); });
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (inside) return; goal = null; CAM.dist = clampD(CAM.dist * (e.deltaY > 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
+canvas.addEventListener('wheel', onWheel, { passive: false });
+
+// ---------- click anything: full detail (operator 2026-11-30: "when user click any object, then show full detail") ----------
+// Small things (buildings of the city crust, hull parts, craft) are found by their point on screen; the shells (wings, spine
+// sections, the hub, spokes) by a ray. A point wins when it is on screen within PICK_PX of the click and not behind the shell
+// the ray hit. Everything shown is a field of the model; nothing is invented.
+const PICK_PX = 12, KINDS = (typeof window !== 'undefined' && window.GRID_KINDS) || {};
+const _ray = new T.Raycaster(), _ndc = new T.Vector2(), _w = new T.Vector3();
+let selected = null, marker = null;
+const fmt = (v, d = 1) => (Math.round(Number(v) * 10 ** d) / 10 ** d).toLocaleString('en-US');
+const words = s => String(s == null ? '' : s).replace(/_/g, ' ');
+const countKinds = items => { const c = {}; for (const it of items || []) c[it.kind] = (c[it.kind] || 0) + 1; return Object.entries(c).sort((x, y) => y[1] - x[1]); };
+const drawOf = items => { const w = KINDS.drawW || {}; let s = 0, known = false; for (const it of items || []) if (Object.hasOwn(w, it.kind)) { s += w[it.kind]; known = true; } return known ? s : null; };
+const watts = w => w >= 1e6 ? fmt(w / 1e6, 2) + ' MW' : w >= 1e3 ? fmt(w / 1e3, 1) + ' kW' : fmt(w, 0) + ' W';
+// the parcel a point on a wing belongs to: section from where along the wing, deck from how far in from the floor
+function parcelOnWing(a, local) {
+  const r = Math.hypot(local.y, local.z); let d = Math.atan2(local.z, local.y) - a.th; d = Math.atan2(Math.sin(d), Math.cos(d));
+  const u = Math.max(-1, Math.min(1, d / (a.span / 2))), section = Math.max(1, Math.min(a.n, Math.floor((u + 1) / 2 * a.n) + 1));
+  let deck;
+  if (r >= a.R - 0.5) deck = 1; // the floor (outer face): deck 1
+  else if (r <= a.rIn + 1) deck = Math.max(1, a.open); // the roof side: the highest open deck
+  else deck = Math.max(1, Math.min(a.decks, Math.floor((a.R - r) / a.deck) + 1));
+  return { section, deck, u, parcel: parcelAt(a, section, deck) || null };
+}
+const hallIn = (x0, x1) => (MODEL.halls || []).find(h => h.frame && h.frame.origin[0] >= x0 && h.frame.origin[0] < x1) || null; // a section owns its start, not its end
+const hallPick = h => PICKS.find(p => p.hall && p.id === h.id) || null;
+const parcelPick = p => PICKS.find(q => !q.hall && q.id === p.id) || null;
+function interiorRows(id) {
+  const d = INTERIORS.get(id);
+  if (!d) return [['Inside', INSIDE_OPEN ? 'nothing built inside yet (an empty shell)' : 'the inside needs a visitor pass']];
+  const rows = [['Inside', d.items.length + ' parts: ' + countKinds(d.items).map(([k, n]) => words(k) + ' ' + n).join(' · ')]];
+  const w = drawOf(d.items); if (w != null) rows.push(['Electric draw', watts(w)]);
+  return rows;
+}
+// what a pick is, as a title and rows of [field, value] (plain text; escaped where it is shown)
+function describe(info) {
+  if (!info) return null;
+  if (info.type === 'parcel') {
+    const p = info.p, a = info.a, v = p.volume || {};
+    const rows = [['Wing', a.name], ['Section', p.address.section + ' of ' + a.n], ['Deck', p.address.deck + ' (' + a.open + ' of ' + a.decks + ' open)'], ['Zone', words(p.zone)],
+      ['Offer', p.offer ? words(p.offer).replace('ready built', 'ready-built').replace('build yourself', 'build-yourself') : '—'], ['Size', fmt(v.length) + ' × ' + fmt(v.width) + ' × ' + fmt(v.height) + ' m'], ['State', words(p.state)]];
+    return { title: 'Parcel ' + p.id, rows: rows.concat(interiorRows(p.id)), enter: parcelPick(p) };
+  }
+  if (info.type === 'wingspace') {
+    const a = info.a; return { title: a.name, rows: [['Section', info.section + ' of ' + a.n], ['Deck', info.deck + ' — not open (' + a.open + ' of ' + a.decks + ' decks open)']] };
+  }
+  if (info.type === 'block') {
+    const a = info.a, b = info.b, half = a.doc.length / 2, under = parcelOnWing(a, radial(b.face === 'inner' ? a.rIn : a.R, wAng(a, b.u), wX(a, b.u)));
+    return { title: 'Building on ' + a.name, rows: [['Face', b.face === 'inner' ? 'inner face (toward the spine)' : 'outer face'], ['Along the wing', fmt(b.u * half) + ' m from its middle (u ' + fmt(b.u, 3) + ')'],
+      ['Across', fmt(b.across) + ' m'], ['Size', fmt(b.L) + ' × ' + fmt(b.W) + ' × ' + fmt(b.H) + ' m (long × wide × high)'], ['Lit', fmt(b.lit, 2)],
+      ['Over', 'section ' + under.section + (under.parcel ? ' · parcel ' + under.parcel.id : '')], ['File', 'exterior/' + a.id + '.json, block ' + (info.i + 1)]] };
+  }
+  if (info.type === 'detail') {
+    const p = info.p, s = p.size || [], where = info.a ? info.a.name + ' · ' + (p.face || 'outer') + (p.face === 'side' ? (p.sign < 0 ? ' (−x)' : ' (+x)') : '') : (info.area === 'hub' ? 'hub' : 'spine');
+    const at = info.a ? 'u ' + fmt(p.u, 3) + ', across ' + fmt(p.across) + ' m' : 'x ' + fmt(p.x) + ' m, angle ' + fmt(p.angle || 0) + '°';
+    const rows = [['Kind', words(p.kind)], ['What it does', (KINDS.detail || {})[p.kind] || '—'], ['Label', p.label || '—'], ['Size', s.map(x => fmt(x)).join(' × ') + ' m'], ['Where', where], ['Position', at]];
+    if (p.lit != null) rows.push(['Lit', fmt(p.lit, 2)]);
+    const w = (KINDS.detailDrawW || {})[p.kind]; if (w) rows.push(['Electric draw', watts(w)]);
+    return { title: words(p.kind).replace(/^./, c => c.toUpperCase()) + (p.label ? ': ' + p.label : ''), rows };
+  }
+  if (info.type === 'craft') {
+    const c = info.c, t = craftText(c), o = c.doc.orbit || {};
+    return { title: t.name, rows: [['What it is', t.what], ['Owner', t.owner], ['Built by', t.builder], ['Purpose', t.purpose], ['Home berth', t.berth],
+      ['Orbit', 'radius ' + fmt(o.radius) + ' m, at x ' + fmt(o.x) + ' m, once every ' + fmt(Math.abs(o.periodS) / 60, 1) + ' min' + (o.periodS < 0 ? ' (the other way)' : '')]] };
+  }
+  if (info.type === 'section' || info.type === 'hub') {
+    const s = info.type === 'hub' ? { name: 'hub', x0: HUB.x0, x1: HUB.x1 } : info.s, h = info.type === 'hub' ? (MODEL.halls || []).find(x => x.id === 'hub') || null : hallIn(s.x0, s.x1);
+    const rows = [['Along the spine', 'x ' + fmt(s.x0) + ' to ' + fmt(s.x1) + ' m (' + fmt(s.x1 - s.x0) + ' m)']];
+    if (info.type === 'hub') rows.push(['Radius', fmt(HUB.radius) + ' m'], ['Gravity generator', 'at x ' + fmt(HUB.gravityGeneratorX) + ' m']);
+    let enter = null;
+    if (h) {
+      const v = h.volume || {}; rows.push(['Hall', h.name + (Object.hasOwn(HALL_TEXT, h.id) ? ' — ' + HALL_TEXT[h.id][1] : '')], ['Hall size', fmt(v.length) + ' × ' + fmt(v.width) + ' × ' + fmt(v.height) + ' m']);
+      rows.push(...interiorRows(h.id)); enter = hallPick(h);
+    }
+    return { title: info.type === 'hub' ? 'Hub' : words(s.name).replace(/^./, c => c.toUpperCase()), rows, enter };
+  }
+  if (info.type === 'spoke') {
+    const s = info.s; return { title: 'Spoke ' + s.id, rows: [['Wing', s.wing], ['Length', fmt(s.length) + ' m'], ['Width', fmt(s.width) + ' m'], ['From', 'radius ' + fmt(s.from.radius) + ' m at x ' + fmt(s.from.x) + ' m'], ['To', 'radius ' + fmt(s.to.radius) + ' m at x ' + fmt(s.to.x) + ' m'], ['Elevator', s.elevator ? 'yes' : 'no']] };
+  }
+  if (info.type === 'wing') {
+    const a = info.a, w = a.doc; return { title: a.name, rows: [['Sections', String(a.n)], ['Decks', a.open + ' of ' + a.decks + ' open'], ['Length', fmt(w.length) + ' m'], ['Width', fmt(w.width) + ' m'], ['Floor radius', fmt(w.floorRadius) + ' m'], ['Parcels', String(a.parcels.length)]] };
+  }
+  return null;
+}
+// the panel: inside the view, under the canvas's lower edge; closed with its button or Escape
+const panel = document.createElement('div'); panel.className = 'pick'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Details of the picked object');
+if (canvas.parentElement && canvas.parentElement.appendChild) canvas.parentElement.appendChild(panel);
+function detailHtml(d) {
+  return '<div class="pick-head"><b>' + esc(d.title) + '</b><button type="button" class="pick-x" aria-label="Close">×</button></div><table>' +
+    d.rows.map(([k, v]) => '<tr><th>' + esc(k) + '</th><td>' + esc(v) + '</td></tr>').join('') + '</table>' + (d.enter ? '<button type="button" class="pick-in">Look inside</button>' : '');
+}
+function showDetail(info, at) {
+  const d = describe(info); if (!d) return clearSelection();
+  selected = { info, d }; panel.innerHTML = detailHtml(d); panel.hidden = false;
+  const x = panel.querySelector && panel.querySelector('.pick-x'); if (x) x.onclick = () => clearSelection();
+  const b = panel.querySelector && panel.querySelector('.pick-in'); if (b) b.onclick = () => { const p = d.enter; clearSelection(); if (enter(p)) { cam = p === CHAMBER ? 'chamber' : 'parcel'; pick.value = String(PICKS.indexOf(p)); groups.forEach(s => s()); } };
+  placeMarker(info, at);
+}
+function placeMarker(info, at) {
+  if (!marker) { marker = new T.Mesh(new T.SphereGeometry(1, 16, 12), new T.MeshBasicMaterial({ color: 0x6fc3dd, wireframe: true, transparent: true, opacity: 0.85, depthTest: false })); marker.renderOrder = 10; }
+  if (marker.parent) marker.parent.remove(marker);
+  if (info.type === 'craft') { info.c.mesh.add(marker); marker.position.set(0, 0, 0); marker.scale.setScalar(6); return; }
+  const r = info.type === 'block' ? Math.max(info.b.L, info.b.W, info.b.H) * 0.7 : info.type === 'detail' ? Math.max(2, Math.max(...(info.p.size || [2])) * 0.6) : info.type === 'parcel' ? (info.p.volume.length || 20) * 0.5 : 6;
+  station.add(marker); marker.position.copy(at); marker.scale.setScalar(Math.min(80, r));
+}
+function clearSelection() { selected = null; panel.hidden = true; panel.innerHTML = ''; if (marker && marker.parent) marker.parent.remove(marker); pickCraft(null); }
+// what is at a screen point: { info, at } (at: station-local point) or null
+function pickAt(clientX, clientY) {
+  const r = canvas.getBoundingClientRect(), w = r.width || 1, h = r.height || 1;
+  _ndc.set(((clientX - (r.left || 0)) / w) * 2 - 1, -((clientY - (r.top || 0)) / h) * 2 + 1);
+  camera.updateMatrixWorld(); station.updateMatrixWorld(true); _ray.setFromCamera(_ndc, camera);
+  // a shell is hit from either side (some faces are drawn one-sided); the materials are put back before anything is drawn
+  const sides = new Map(); for (const o of SOLIDS) { const m = o.material; if (m && !sides.has(m)) { sides.set(m, m.side); m.side = T.DoubleSide; } }
+  let hit = null; try { hit = SOLIDS.length ? _ray.intersectObjects(SOLIDS, false)[0] || null : null; } finally { for (const [m, sd] of sides) m.side = sd; }
+  const far = hit ? hit.distance + 6 : Infinity;
+  const c = craftAt(clientX, clientY); if (c && camera.position.distanceTo(c.mesh.position) <= far) return { info: { type: 'craft', c }, at: null };
+  let best = null, bd = PICK_PX;
+  for (const q of PICK_PTS) {
+    _w.copy(q.p).applyMatrix4(station.matrixWorld); const dist = camera.position.distanceTo(_w); if (dist > far) continue;
+    _pv.copy(_w).project(camera); if (_pv.z >= 1 || _pv.z <= -1) continue;
+    const d = Math.hypot((_pv.x + 1) / 2 * w + (r.left || 0) - clientX, (1 - _pv.y) / 2 * h + (r.top || 0) - clientY);
+    if (d < bd || (d === bd && best && dist < best.dist)) { bd = d; best = { q, dist }; }
+  }
+  if (best) return { info: best.q.info, at: best.q.p.clone() };
+  if (!hit) return null;
+  const tag = hit.object.userData.pick, local = station.worldToLocal(hit.point.clone());
+  if (tag.type === 'wing') { const w2 = parcelOnWing(tag.a, local); return { info: w2.parcel ? { type: 'parcel', a: tag.a, p: w2.parcel } : { type: 'wingspace', a: tag.a, section: w2.section, deck: w2.deck }, at: local }; }
+  return { info: tag, at: local };
+}
+function selectAt(clientX, clientY) {
+  const p = pickAt(clientX, clientY);
+  if (!p) { clearSelection(); return null; }
+  if (p.info.type === 'craft') pickCraft(p.info.c); else pickCraft(null);
+  showDetail(p.info, p.at); return p;
+}
 
 // ---------- controls ----------
 const groups = [];
@@ -1586,7 +1793,8 @@ function frame(now) {
   } else {
     camera.up.set(0, 1, 0);
     if (goal) { const k = 0.06; CAM.az += (goal.az - CAM.az) * k; CAM.el += (goal.el - CAM.el) * k; CAM.dist += (goal.dist - CAM.dist) * k; CAM.target.lerp(goal.target, k); }
-    else if (!ptrs.size) CAM.az += dt * 0.02;
+    else if (!ptrs.size && !selected) CAM.az += dt * 0.02; // a picked object stays where it is
+    if (!goal) easeZoom();
     const dk = CAM.dist * Math.max(1, 1.3 / camera.aspect); // pull back on tall (phone) screens
     camera.position.set(CAM.target.x + dk * Math.cos(CAM.el) * Math.sin(CAM.az), CAM.target.y + dk * Math.sin(CAM.el), CAM.target.z + dk * Math.cos(CAM.el) * Math.cos(CAM.az));
     camera.lookAt(CAM.target);
@@ -1614,7 +1822,7 @@ function frame(now) {
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
+window.__gridScene = { controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
 
       })();
       embedBridge(grid, data.commit);
