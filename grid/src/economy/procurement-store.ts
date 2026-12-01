@@ -21,8 +21,10 @@ import { createHash } from 'node:crypto';
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { debitTreasuryWeiOnConn, creditAccountOnConn, creditTreasuryWeiOnConn } from './wei-ops.js';
+import { appendTreasuryFoundingGrant } from '../audit/append-treasury-founding-grant.js';
 import { earnCreditOnConn } from './credit-ops.js';
 import { splitWage } from './wage-split.js';
+import { workingTimePay } from './working-time.js';
 import type { IouEntry } from '../civic/credit-ledger.js';
 import { CIVIC_WORK_CREDIT } from '../civic/founding-law.js';
 import { appendProcurementNoticeIssued } from '../audit/append-procurement-notice-issued.js';
@@ -44,6 +46,10 @@ export interface InspectResult {
     payments: InspectPayment[];
     toWorkerWei: bigint;
     awardWei: bigint;
+    /** What the working time earned (≤ awardWei, the cap); the rest went back to the treasury. */
+    paidWei: bigint;
+    /** A pass on land still free got its hall; false on a fail, or when the land was taken meanwhile. */
+    hallBuilt: boolean;
     parcelId: string | null;
     structureName: string | null;
 }
@@ -54,7 +60,7 @@ export class ProcurementStore {
         private readonly audit?: AuditChain,
     ) {}
 
-    async issueNotice(p: { gridName: string; noticeId: string; polisAuthorizationRef: string; title: string; spec: string; budgetWei: bigint; zone: string; functionType: string; deadlineTick: number; currentTick: number; parcelId?: string; structureName?: string }): Promise<void> {
+    async issueNotice(p: { gridName: string; noticeId: string; polisAuthorizationRef: string; title: string; spec: string; budgetWei: bigint; zone: string; functionType: string; deadlineTick: number; currentTick: number; parcelId?: string; structureName?: string; rateWeiPerHour?: bigint }): Promise<void> {
         if (p.budgetWei <= 0n) throw new Error('invalid_amount');
         if (p.parcelId === undefined) {
             await this.pool.query(
@@ -81,9 +87,9 @@ export class ProcurementStore {
                 if (live.length > 0) throw new Error('parcel_has_job');
                 await conn.query(
                     `INSERT INTO procurement_notices
-                       (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, zone, function_type, parcel_id, structure_name, status, deadline_tick, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
-                    [p.noticeId, p.gridName, p.polisAuthorizationRef, p.title, p.spec, p.budgetWei.toString(), p.zone, p.functionType, p.parcelId, p.structureName ?? p.title, p.deadlineTick, p.currentTick, p.currentTick],
+                       (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, rate_wei_per_hour, zone, function_type, parcel_id, structure_name, status, deadline_tick, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+                    [p.noticeId, p.gridName, p.polisAuthorizationRef, p.title, p.spec, p.budgetWei.toString(), p.rateWeiPerHour === undefined ? null : p.rateWeiPerHour.toString(), p.zone, p.functionType, p.parcelId, p.structureName ?? p.title, p.deadlineTick, p.currentTick, p.currentTick],
                 );
                 await conn.commit();
             } catch (err) {
@@ -277,12 +283,12 @@ export class ProcurementStore {
     }
 
     /**
-     * A Nous takes a build job at its full budget (operator 2026-12-01): its bid and the award are
-     * one transaction, and the treasury is debited into escrow now, so the wage is there when the
-     * crew passes the work. One live job (active or built) per Nous. Only notices that name a
+     * A Nous takes a build job (operator 2026-12-01): its bid and the award are one transaction, and
+     * the treasury moves the job's cap into escrow now, so the pay for its working time is there
+     * when the crew inspects. A Nous fired from this job never takes it again. One live job (active or built) per Nous. Only notices that name a
      * parcel can be taken; bidding notices keep the Polis award.
      */
-    async takeAtBudget(p: { gridName: string; noticeId: string; takerDid: string; bidId: string; contractId: string; escrowId: string; currentTick: number }): Promise<{ awardWei: bigint }> {
+    async takeAtBudget(p: { gridName: string; noticeId: string; takerDid: string; bidId: string; contractId: string; escrowId: string; currentTick: number; nowS: number; isBuildable?: (parcelId: string) => boolean }): Promise<{ awardWei: bigint }> {
         const conn = await this.pool.getConnection();
         let award = 0n;
         try {
@@ -295,11 +301,19 @@ export class ProcurementStore {
             if (!notice || notice.status !== 'open') throw new Error('notice_not_open');
             if (notice.parcel_id === null || notice.parcel_id === undefined) throw new Error('not_a_build_job');
             if (p.currentTick > Number(notice.deadline_tick)) throw new Error('notice_expired');
+            // Never escrow the pay for land that can no longer get its hall.
+            if (p.isBuildable && !p.isBuildable(String(notice.parcel_id))) throw new Error('parcel_not_buildable');
             const [mine] = await conn.query<RowDataPacket[]>(
                 `SELECT contract_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built') FOR UPDATE`,
                 [p.gridName, p.takerDid],
             );
             if (mine.length > 0) throw new Error('already_has_job');
+            // A Nous fired from this job (it failed inspection) never takes it again.
+            const [fired] = await conn.query<RowDataPacket[]>(
+                `SELECT contract_id FROM procurement_contracts WHERE notice_id = ? AND grid_name = ? AND winner_did = ? AND status = 'fired'`,
+                [p.noticeId, p.gridName, p.takerDid],
+            );
+            if (fired.length > 0) throw new Error('fired_from_job');
             award = BigInt(notice.budget_wei);
             await debitTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: award, currentTick: p.currentTick });
             await conn.query(
@@ -315,9 +329,9 @@ export class ProcurementStore {
             );
             await conn.query(
                 `INSERT INTO procurement_contracts
-                   (contract_id, notice_id, grid_name, winner_did, award_wei, escrow_id, status, attested_tick, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?)`,
-                [p.contractId, p.noticeId, p.gridName, p.takerDid, award.toString(), p.escrowId, p.currentTick, p.currentTick],
+                   (contract_id, notice_id, grid_name, winner_did, award_wei, escrow_id, status, attested_tick, taken_at_s, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?)`,
+                [p.contractId, p.noticeId, p.gridName, p.takerDid, award.toString(), p.escrowId, p.nowS, p.currentTick, p.currentTick],
             );
             await conn.query(`UPDATE procurement_notices SET status = 'awarded', updated_at = ? WHERE notice_id = ?`, [p.currentTick, p.noticeId]);
             await conn.commit();
@@ -363,18 +377,21 @@ export class ProcurementStore {
     }
 
     /**
-     * The Grid Builder Crew's verdict on a built job (operator 2026-12-01: "Crew inspects, then pay").
-     * fail → back to the same Nous (`active`) with the crew's note; nothing moves.
-     * pass → in ONE transaction: the escrow pays the worker's outstanding debts first, oldest first
-     * (the last may be paid in part), the rest to the worker; the parcel gets the job's civic hall;
-     * escrow released; contract settled. Only a `built` contract can be inspected, so a replayed
-     * verdict does nothing.
+     * The Grid Builder Crew's verdict on a built job — every built job is inspected (operator
+     * 2026-12-01: "working time must be pay, but always inspection, when doesn't pass inspection
+     * will be fire"). Either way, in ONE transaction, the worker's working time is paid from the
+     * escrow (economy/working-time.ts), its outstanding debts first, oldest first (the last may be
+     * paid in part), the rest to the worker; the escrow left over goes back to the treasury.
+     *   pass → the parcel gets the job's open civic hall; the contract is settled.
+     *   fail → no hall; the worker is FIRED from this job (it can never take it again) and the job
+     *          opens for another Nous.
+     * Only a `built` contract is judged, so a replayed verdict does nothing.
      */
     async inspect(p: {
         gridName: string; contractId: string; verdict: 'pass' | 'fail'; note: string; currentTick: number;
-        /** When the crew signed the verdict (unix s): a verdict older than the latest "built" is refused. */
+        /** When the crew signed the verdict (unix s): a verdict older than "built" is refused. */
         verdictTimestampS: number;
-        /** Still free civic land? Checked before any money moves; absent = trust the row checks. */
+        /** Still free civic land? Checked before any money moves on a pass; absent = trust the row checks. */
         isBuildable?: (parcelId: string) => boolean;
     }): Promise<InspectResult> {
         const conn = await this.pool.getConnection();
@@ -382,7 +399,8 @@ export class ProcurementStore {
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, n.parcel_id, n.structure_name
+                `SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, c.taken_at_s, c.notice_id,
+                        n.parcel_id, n.structure_name, n.rate_wei_per_hour
                    FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
                   WHERE c.contract_id = ? AND c.grid_name = ? FOR UPDATE`,
                 [p.contractId, p.gridName],
@@ -390,23 +408,21 @@ export class ProcurementStore {
             const c = rows[0];
             if (!c) throw new Error('contract_not_found');
             if (c.status !== 'built') throw new Error('contract_not_built');
-            // A verdict signed before the work was last said to be built is about an older attempt.
             if (c.built_at_s !== null && c.built_at_s !== undefined && p.verdictTimestampS < Number(c.built_at_s)) {
                 throw new Error('verdict_older_than_build');
             }
             const winner = String(c.winner_did);
-            if (p.verdict === 'fail') {
-                await conn.query(
-                    `UPDATE procurement_contracts SET status = 'active', inspection_note = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
-                    [p.note, p.currentTick, p.contractId, p.gridName],
-                );
-                await conn.commit();
-                return { verdict: 'fail', winnerDid: winner, payments: [], toWorkerWei: 0n, awardWei: BigInt(c.award_wei), parcelId: c.parcel_id === null ? null : String(c.parcel_id), structureName: c.structure_name === null ? null : String(c.structure_name) };
-            }
             const awardWei = BigInt(c.award_wei);
-            if (c.parcel_id !== null && c.parcel_id !== undefined && p.isBuildable && !p.isBuildable(String(c.parcel_id))) {
-                throw new Error('parcel_not_buildable');
-            }
+            const parcelId = c.parcel_id === null || c.parcel_id === undefined ? null : String(c.parcel_id);
+            // Is the land still free civic land? A pass builds the hall only there; either way the
+            // working time is paid and the job closes, so it can never get stuck.
+            const landFree = parcelId === null || !p.isBuildable || p.isBuildable(parcelId);
+            const payWei = workingTimePay({
+                rateWeiPerHour: c.rate_wei_per_hour === null || c.rate_wei_per_hour === undefined ? null : BigInt(c.rate_wei_per_hour),
+                capWei: awardWei,
+                takenAtS: c.taken_at_s === null || c.taken_at_s === undefined ? null : Number(c.taken_at_s),
+                builtAtS: c.built_at_s === null || c.built_at_s === undefined ? null : Number(c.built_at_s),
+            });
             const [debtRows] = await conn.query<RowDataPacket[]>(
                 `SELECT iou_id, creditor_civic_did, amount_wei, created_tick, reason_ref FROM civic_credit_ledger
                   WHERE grid_name = ? AND debtor_civic_did = ? AND settled_tick IS NULL FOR UPDATE`,
@@ -415,7 +431,7 @@ export class ProcurementStore {
             const creditorOf = new Map(debtRows.map((r) => [String(r.iou_id), String(r.creditor_civic_did)]));
             const rowOf = new Map(debtRows.map((r) => [String(r.iou_id), r]));
             const owed = new Map(debtRows.map((r) => [String(r.iou_id), BigInt(r.amount_wei)]));
-            const split = splitWage(awardWei, debtRows.map((r) => ({
+            const split = splitWage(payWei, debtRows.map((r) => ({
                 iouId: String(r.iou_id), amountWei: BigInt(r.amount_wei), createdTick: Number(r.created_tick),
             })));
             const payments: InspectPayment[] = [];
@@ -448,24 +464,35 @@ export class ProcurementStore {
             if (split.toWorkerWei > 0n) {
                 await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: winner, amountWei: split.toWorkerWei, currentTick: p.currentTick });
             }
-            if (c.parcel_id !== null && c.parcel_id !== undefined) {
+            const leftover = awardWei - payWei;
+            if (leftover > 0n) await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: leftover, currentTick: p.currentTick });
+            let hallBuilt = false;
+            if (p.verdict === 'pass' && parcelId !== null && landFree) {
                 const [built] = await conn.query<ResultSetHeader>(
                     `UPDATE civic_parcels SET structure_name = ?, structure_type = 'venue', visibility = 'open', built_at_tick = ? WHERE parcel_id = ? AND owner_civic_did IS NULL AND structure_type IS NULL`,
-                    [String(c.structure_name), p.currentTick, String(c.parcel_id)],
+                    [String(c.structure_name), p.currentTick, parcelId],
                 );
-                // The land is no longer free civic land (owned or built some other way): pay nothing.
-                if (built.affectedRows !== 1) throw new Error('parcel_not_buildable');
+                hallBuilt = built.affectedRows === 1;
             }
             await conn.query(`UPDATE labor_escrow SET status = 'released', attestation_ref = ?, updated_at = ? WHERE escrow_id = ?`, [`crew:${p.contractId}`, p.currentTick, String(c.escrow_id)]);
             await conn.query(
-                `UPDATE procurement_contracts SET status = 'settled', attested_tick = ?, inspection_note = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
-                [p.currentTick, p.note, p.currentTick, p.contractId, p.gridName],
+                `UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
+                [p.verdict === 'pass' ? 'settled' : 'fired', p.currentTick, p.note, payWei.toString(), p.currentTick, p.contractId, p.gridName],
             );
+            // Fired: the job opens for another Nous (the fired one is barred at take) — only while it can
+            // still be taken (before its deadline, on land still free); otherwise it is cancelled.
+            if (p.verdict === 'fail') {
+                const [nrows] = await conn.query<RowDataPacket[]>(
+                    `SELECT deadline_tick FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
+                    [String(c.notice_id), p.gridName],
+                );
+                const takeable = landFree && nrows[0] !== undefined && p.currentTick <= Number(nrows[0].deadline_tick);
+                await conn.query(`UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ? AND grid_name = ?`, [takeable ? 'open' : 'cancelled', p.currentTick, String(c.notice_id), p.gridName]);
+            }
             await conn.commit();
             out = {
-                verdict: 'pass', winnerDid: winner, payments, toWorkerWei: split.toWorkerWei, awardWei,
-                parcelId: c.parcel_id === null ? null : String(c.parcel_id),
-                structureName: c.structure_name === null ? null : String(c.structure_name),
+                verdict: p.verdict, winnerDid: winner, payments, toWorkerWei: split.toWorkerWei, awardWei,
+                paidWei: payWei, hallBuilt, parcelId, structureName: c.structure_name === null ? null : String(c.structure_name),
             };
         } catch (err) {
             try { await conn.rollback(); } catch { /* the first error is the one to report */ }
@@ -478,10 +505,10 @@ export class ProcurementStore {
         if (this.audit) {
             try {
                 appendProcurementAttested(this.audit, {
-                    attestation_ref_hash: sha256Hex(`crew:${p.contractId}`), contract_id: p.contractId, tick: p.currentTick,
+                    attestation_ref_hash: sha256Hex(`crew:${p.contractId}:${p.verdict}`), contract_id: p.contractId, tick: p.currentTick,
                 });
                 appendProcurementSettled(this.audit, {
-                    award_wei: out.awardWei.toString(), contract_id: p.contractId, tick: p.currentTick,
+                    award_wei: out.paidWei.toString(), contract_id: p.contractId, tick: p.currentTick,
                     winner_did_hash: sha256Hex(out.winnerDid),
                 });
             } catch (err) {
@@ -492,33 +519,36 @@ export class ProcurementStore {
     }
 
     /**
-     * The taker gives a build job up (active or built, never once paid): the escrow goes back to
-     * the treasury and the job is cancelled. The notice opens again when its land is still free
-     * civic land (`reopen`), else it is cancelled too. The way out of a job stuck for any reason.
+     * The founding base (D-MONEY-11, operator 2026-12-01 "Founding grant"): in ONE transaction the
+     * treasury receives exactly the jobs' total wage and every base job is posted. Once per Grid:
+     * if any notice already carries `lawRef`, nothing happens and false is returned.
      */
-    async release(p: { gridName: string; contractId: string; takerDid: string; reopen: boolean; currentTick: number }): Promise<void> {
+    async foundBase(p: {
+        gridName: string; lawRef: string; deadlineTick: number; currentTick: number;
+        jobs: readonly { noticeId: string; parcelId: string; structureName: string; title: string; spec: string; wageWei: bigint; rateWeiPerHour?: bigint }[];
+    }): Promise<boolean> {
+        if (p.jobs.length === 0 || p.jobs.some((j) => j.wageWei <= 0n)) throw new Error('invalid_amount');
+        const grant = p.jobs.reduce((t, j) => t + j.wageWei, 0n);
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
-            const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, winner_did, award_wei, escrow_id, notice_id FROM procurement_contracts WHERE contract_id = ? AND grid_name = ? FOR UPDATE`,
-                [p.contractId, p.gridName],
+            const [done] = await conn.query<RowDataPacket[]>(
+                `SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND polis_authorization_ref = ? LIMIT 1 FOR UPDATE`,
+                [p.gridName, p.lawRef],
             );
-            const c = rows[0];
-            if (!c) throw new Error('contract_not_found');
-            if (String(c.winner_did) !== p.takerDid) throw new Error('not_winner');
-            if (c.status !== 'active' && c.status !== 'built') throw new Error('contract_not_active');
-            const award = BigInt(c.award_wei);
-            // Reopen only a job that can still be taken (before its deadline); otherwise it ends here.
-            const [nrows] = await conn.query<RowDataPacket[]>(
-                `SELECT deadline_tick FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
-                [String(c.notice_id), p.gridName],
-            );
-            const reopen = p.reopen && nrows[0] !== undefined && p.currentTick <= Number(nrows[0].deadline_tick);
-            if (award > 0n) await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: award, currentTick: p.currentTick });
-            await conn.query(`UPDATE labor_escrow SET status = 'reclaimed', updated_at = ? WHERE escrow_id = ? AND status = 'funded'`, [p.currentTick, String(c.escrow_id)]);
-            await conn.query(`UPDATE procurement_contracts SET status = 'cancelled', updated_at = ? WHERE contract_id = ? AND grid_name = ?`, [p.currentTick, p.contractId, p.gridName]);
-            await conn.query(`UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ? AND grid_name = ?`, [reopen ? 'open' : 'cancelled', p.currentTick, String(c.notice_id), p.gridName]);
+            if (done.length > 0) {
+                await conn.rollback();
+                return false;
+            }
+            await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: grant, currentTick: p.currentTick });
+            for (const j of p.jobs) {
+                await conn.query(
+                    `INSERT INTO procurement_notices
+                       (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, rate_wei_per_hour, zone, function_type, parcel_id, structure_name, status, deadline_tick, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+                    [j.noticeId, p.gridName, p.lawRef, j.title, j.spec, j.wageWei.toString(), j.rateWeiPerHour === undefined ? null : j.rateWeiPerHour.toString(), j.parcelId.split(':')[1], 'civic_hall', j.parcelId, j.structureName, p.deadlineTick, p.currentTick, p.currentTick],
+                );
+            }
             await conn.commit();
         } catch (err) {
             try { await conn.rollback(); } catch { /* the first error is the one to report */ }
@@ -526,6 +556,37 @@ export class ProcurementStore {
         } finally {
             conn.release();
         }
+        if (this.audit) {
+            try {
+                appendTreasuryFoundingGrant(this.audit, {
+                    amount_wei: grant.toString(), grid_name: p.gridName,
+                    law_ref_hash: sha256Hex(p.lawRef), tick: p.currentTick,
+                });
+                for (const j of p.jobs) {
+                    appendProcurementNoticeIssued(this.audit, {
+                        budget_wei: j.wageWei.toString(), function_type: 'civic_hall', notice_id: j.noticeId,
+                        polis_authorization_ref_hash: sha256Hex(p.lawRef), tick: p.currentTick, zone: j.parcelId.split(':')[1]!,
+                    });
+                }
+            } catch (err) {
+                console.error('[procurement] founding base committed; audit append failed', err);
+            }
+        }
+        return true;
+    }
+
+    /** The EAIS building register: every inspected build job (no DIDs), newest first. */
+    async eaisRecords(gridName: string): Promise<RowDataPacket[]> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT c.contract_id, n.parcel_id, n.structure_name,
+                    CASE c.status WHEN 'settled' THEN 'pass' ELSE 'fail' END AS verdict,
+                    c.inspection_note, c.paid_wei, c.attested_tick
+               FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
+              WHERE c.grid_name = ? AND c.status IN ('settled','fired') AND n.parcel_id IS NOT NULL
+              ORDER BY c.attested_tick DESC LIMIT 500`,
+            [gridName],
+        );
+        return rows;
     }
 
     /** Build jobs waiting for the crew (no DIDs: the crew judges the work, not the worker). */

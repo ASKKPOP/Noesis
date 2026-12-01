@@ -765,6 +765,13 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     'immigration.pass_revoked',            // (165)
     'immigration.foreign_confirmed',       // (166)
     'immigration.foreign_refused',         // (167)
+    // D-MONEY-11 founding base (operator 2026-12-01, "Founding grant") — Allowlist 167 → 168.
+    // The Genesis founding law funds the treasury once with exactly the wage of the first civic
+    // build jobs. The one written exception to "no birth faucet": at founding, once per Grid.
+    // treasury.founding_grant (168): actorDid = 'did:civic:noesis:treasury'.
+    //   sole-producer grid/src/audit/append-treasury-founding-grant.ts
+    //   closed 4-key {amount_wei, grid_name, law_ref_hash, tick}
+    'treasury.founding_grant',             // (168)
 ] as const;
 
 /**
