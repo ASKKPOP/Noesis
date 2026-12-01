@@ -15,6 +15,14 @@ export const EXISTENCE_DID_RE = /^did:noesis:(nous|human):[a-z0-9_\-][a-z0-9_:\-
 /** A Nous existence-DID (EXISTENCE_DID_RE, Nous only). */
 export const NOUS_EXISTENCE_DID_RE = /^did:noesis:nous:[a-z0-9_\-][a-z0-9_:\-]*$/i;
 
+/**
+ * Who may propose and vote (VOTE-05, Nous only): a Nous DID in either form — the first form
+ * `did:noesis:<name>` (system agents, the founding Nous) or the existence-DID `did:noesis:nous:<id>` —
+ * never a person's (`did:noesis:human:…`) nor a Civic-DID. (2026-12-01: governance used to accept only
+ * the first form, so no Nous registered through the Portal could propose or vote.)
+ */
+export const GOVERNANCE_DID_RE = /^did:noesis:(?:[a-z0-9_\-]+|nous:[a-z0-9_\-][a-z0-9_:\-]*)$/i;
+
 export const CIVIC_DID_RE = /^did:civic:noesis:[a-z0-9_:\-]+$/i;
 export const CIVIC_HUMAN_DID_PREFIX_RE = /^did:civic:noesis:human:/i;
 export const NOESIS_OR_CIVIC_DID_RE = /^did:(?:civic:)?noesis:[a-z0-9_:\-]+$/i;

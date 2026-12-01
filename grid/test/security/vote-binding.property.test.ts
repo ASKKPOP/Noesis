@@ -21,7 +21,7 @@ const RUNS = Number(process.env.FC_RUNS ?? 10_000);
 console.log(`[vote-binding properties] seed=${SEED} runs=${RUNS}`);
 const opts = { seed: SEED, numRuns: RUNS };
 
-const NOUS = ['did:noesis:alice', 'did:noesis:bob', 'did:noesis:carol'];
+const NOUS = ['did:noesis:alice', 'did:noesis:bob', 'did:noesis:nous:genesis-carol-01']; // both Nous DID forms (2026-12-01)
 const nous = fc.constantFrom(...NOUS);
 const caller: fc.Arbitrary<DIDContext | null> = fc.oneof(
     fc.constant(null),

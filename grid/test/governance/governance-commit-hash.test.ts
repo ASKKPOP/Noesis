@@ -20,6 +20,11 @@ import { describe, it, expect } from 'vitest';
 import { computeCommitHash } from '../../src/governance/commit-reveal.js';
 
 describe('commit_hash — sha256(choice|nonce|voter_did) cross-language fixture (D-12-02)', () => {
+    it('matches the Nous existence-DID fixture (2026-12-01): yes|00000...|did:noesis:nous:genesis-alice-01', () => {
+        expect(computeCommitHash('yes', '00000000000000000000000000000000', 'did:noesis:nous:genesis-alice-01'))
+            .toBe('ca37ae8753b69236b77628853f7d643326b29d537cc80e27ba8c9fe0d640a69c');
+    });
+
     it('matches the canonical fixture: yes|00000...|did:noesis:alice', () => {
         const choice = 'yes';
         const nonce = '00000000000000000000000000000000';  // 32 hex chars (16 zero bytes)
