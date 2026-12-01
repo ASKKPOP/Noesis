@@ -1,15 +1,15 @@
 /-
 Model of the deck rule in grid/src/civic/founding-law.ts (crewParcelOf / registryParcelOf /
 deckParcels). A zone has `n` rooms on deck 1; registry seq (1-based) maps to (deck, k), k < n, with
-seq = (deck − 1)·n + k + 1, for decks 1 … 2 (GENESIS_DECKS_OPEN).
-P-DECK-01: the map is one-to-one both ways, and nothing past deck 2 is a room.
+seq = (deck − 1)·n + k + 1, for decks 1 … 3 (GENESIS_DECKS_OPEN).
+P-DECK-01: the map is one-to-one both ways, and nothing past deck 3 is a room.
 P-DECK-02: homes above deck 1 are sold empty; other rooms are built as the room below.
 P-DECK-03: opening skips land that exists, so opening again opens nothing.
 Nothing is bounded.
 -/
 namespace OpenDeck
 
-def decksOpen : Nat := 2
+def decksOpen : Nat := 3
 
 def seqOf (n deck k : Nat) : Nat := (deck - 1) * n + k + 1
 
@@ -49,10 +49,10 @@ theorem seq_of_room (n seq deck k : Nat) (h : roomOf n seq = some (deck, k)) : s
       rw [hd, Nat.mul_comm]
       refine ⟨by omega, by omega, by omega⟩
 
-/-- Past deck 2 nothing is a room. -/
+/-- Past deck 3 nothing is a room. -/
 theorem past_decks (n seq : Nat) (hn : 0 < n) (h : decksOpen * n < seq) : roomOf n seq = none := by
   unfold roomOf decksOpen at *
-  have : 2 ≤ (seq - 1) / n := (Nat.le_div_iff_mul_le hn).mpr (by omega)
+  have : 3 ≤ (seq - 1) / n := (Nat.le_div_iff_mul_le hn).mpr (by omega)
   split <;> (try split) <;> simp_all <;> omega
 
 /-- P-DECK-03: opening adds only what is not land; opening again adds nothing. -/

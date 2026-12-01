@@ -25,11 +25,12 @@ const crew = JSON.parse(readFileSync(new URL('../fixtures/crew-genesis-parcels.j
 };
 const seed = buildGenesisCoreParcels('genesis');
 const seedIds = seed.map(p => p.id);
-const deck2Ids = seed.filter(p => p.zoneId !== 'government_quarter').map(p => {
+// decks 2 and 3 (opened 2026-12-01): genesis:<zone>:<n·(d−1)+k> is room k on deck d
+const deck2Ids = [2, 3].flatMap(d => seed.filter(p => p.zoneId !== 'government_quarter').map(p => {
     const [g, z, n] = p.id.split(':');
     const perZone = seed.filter(q => q.zoneId === z).length;
-    return `${g}:${z}:${String(Number(n) + perZone).padStart(4, '0')}`;
-});
+    return `${g}:${z}:${String(Number(n) + perZone * (d - 1)).padStart(4, '0')}`;
+}));
 const crewIds = [...crew.parcels.map(p => p.id), 'hub'];
 const zoneOfCrew = new Map<string, string>([...crew.parcels.map(p => [p.id, p.zone] as const), ['hub', 'government_quarter']]);
 
@@ -93,7 +94,7 @@ describe('P-CREWPARCEL-03: the table covers exactly the founding plan and the cr
 });
 
 describe('P-CREWPARCEL-04: anything else maps to nothing and never throws', () => {
-    it('other Grids, unknown zones, seq past deck 2, malformed ids → null', () => {
+    it('other Grids, unknown zones, seq past deck 3, malformed ids → null', () => {
         const id = fc.oneof(
             fc.string(),
             fc.tuple(fc.stringMatching(/^[a-z0-9_-]{1,10}$/), fc.stringMatching(/^[a-z_]{1,20}$/), fc.integer({ min: 0, max: 9999 }))
