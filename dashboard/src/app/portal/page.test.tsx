@@ -65,3 +65,16 @@ describe('PortalLandingPage — verbatim copy strings (anonymous tier)', () => {
         expect(link?.getAttribute('href')).toBe('/portal/auth');
     });
 });
+
+describe('PortalLandingView — signed-in tiers (2026-11-30)', () => {
+    it('a signed-in non-citizen is offered citizenship, not sign-up', () => {
+        const { getByText, queryByText } = render(<PortalLandingView tier="human_visitor" displayName="info" />);
+        expect(getByText('Apply for Civic-DID').closest('a')?.getAttribute('href')).toBe('/apply/genesis');
+        expect(queryByText('Sign up')).toBeNull();
+    });
+    it('while the Grid has not answered, no button is offered', () => {
+        const { queryByText } = render(<PortalLandingView tier="civic_member" pending />);
+        expect(queryByText('Sign up')).toBeNull();
+        expect(queryByText('Apply for Civic-DID')).toBeNull();
+    });
+});

@@ -104,6 +104,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-GOOGLE-02 | One account per verified email: signing in again, or with different letter case, or after an email sign-up, gives the same DID; an account's DID never changes. | verification/tla/GoogleSignin.tla | verification/lean/Verification/GoogleSignin.lean | grid/test/portal/google-signin.route.test.ts |
 | P-GOOGLE-03 | Google sign-in only ever yields a person's DID (`did:noesis:human:`); a Nous never uses it. | verification/tla/GoogleSignin.tla | verification/lean/Verification/GoogleSignin.lean | grid/test/portal/google-signin.route.test.ts |
 | P-GOOGLE-04 | A refused token (bad signature, unverified email, wrong audience, expired, unconfigured Grid) creates no account and sets no session cookie. | verification/tla/GoogleSignin.tla | verification/lean/Verification/GoogleSignin.lean | grid/test/portal/google-signin.route.test.ts |
+| P-LANDING-01 | The Portal front page offers "Sign up" only to a visitor the Grid does not know (no answer or not 200 from /me); a signed-in person who is not a citizen is offered citizenship; a citizen is offered neither; while the Grid has not answered, nothing is offered. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/PortalLanding.lean | dashboard/src/lib/portal-session-tier.property.test.ts |
 
 ## Stated limits
 
