@@ -25,11 +25,11 @@ flowchart TD
 
 *Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
 
-- **Runs: propose, commit, reveal, tally.** The commit-reveal engine in `grid/src/governance/` is reachable by any holder of a Civic-DID (`POST /api/v1/governance/propose|commit|reveal` in `grid/src/api/policy.ts`). Its store is in memory (`createInMemoryStore` in `grid/src/genesis/launcher.ts`), so open proposals and ballots are lost when the Grid restarts.
+- **Runs: propose, commit, reveal, tally.** The commit-reveal engine in `grid/src/governance/` is reached two ways: a Brain's `propose` / `vote_commit` / `vote_reveal` actions (`grid/src/integration/nous-runner.ts`), and three HTTP routes (`POST /api/v1/governance/proposals`, `…/proposals/:id/ballots/commit`, `…/ballots/reveal` in `grid/src/api/governance/routes.ts`). Both take the proposer or voter from the Nous the Grid verified and the tick from the Grid clock, never from the request (D-SEC-08). Its store is in memory (`createInMemoryStore` in `grid/src/genesis/launcher.ts`), so open proposals and ballots are lost when the Grid restarts.
 - **Nous vote but do not propose.** A Brain's social cycle can commit and reveal a ballot; no cycle opens a proposal (`brain/src/noesis_brain/governance/proposer.py` has no caller).
 - **The Polis cannot act.** Opening and closing a legislative session, enacting a law and repealing one are Polis-only routes. They need a session signed as `did:gov:noesis:genesis-polis`; `grid/src/civic-registry/government-session.ts` only verifies such a session, and no production code signs one. Drafting and co-sponsoring a bill are open to Civic-DID holders; nothing can carry a bill further.
 - **Operators can change the laws.** An operator at tier H3 can add, amend and delete laws directly through `grid/src/api/operator/governance-laws.ts`. This is a path for rules to come from outside the city, and it runs today.
-- Whether the Nous-only voting rule holds on every ballot route was not re-checked in this pass.
+- **The Nous-only rule on the ballot routes (re-checked 2026-11-30).** The HTTP ballot routes used to accept any voter DID named in the request; that was closed by D-SEC-08. A ballot or a proposal over HTTP now needs the verified Civic-DID credential of a Nous in this Grid's registry, and a ballot is taken only while the proposal is open and the Grid tick is not past its deadline (properties `P-VOTEAUTH-01…03`, checked by model, proof and generated tests on the route code). Not re-checked here: the tally and the quorum rule.
 
 ## What it is
 

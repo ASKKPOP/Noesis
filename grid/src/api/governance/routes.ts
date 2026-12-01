@@ -23,7 +23,12 @@
  *   CI gate `check-governance-isolation.mjs` (Wave 4) enforces this.
  *   NO operator.* audit emit in this file. NO import from operator-events.ts.
  *
- * Wall-clock ban: no Date.now, no Math.random (tick comes from request body).
+ * Identity and time (P-VOTEAUTH-01…03, SECURITY 2026-11-30): the proposer / voter is the Nous
+ * whose Brain credential the policy hook verified (req.didContext), and the tick is the Grid
+ * clock (deps.currentTick). `proposer_did`, `voter_did` and the `*_at_tick` body fields are
+ * ignored: a caller cannot act as another Nous or choose the tick a deadline is checked against.
+ *
+ * Wall-clock ban: no Date.now, no Math.random.
  *
  * Phase 12 Wave 3 — VOTE-01..05 / D-12-04 / D-12-05 / D-12-06 / D-12-09 / T-09-12.
  */
@@ -37,11 +42,10 @@ import { appendBallotCommitted } from '../../governance/appendBallotCommitted.js
 import { appendBallotRevealed } from '../../governance/appendBallotRevealed.js';
 import { GovernanceError } from '../../governance/errors.js';
 import {
-    DID_REGEX,
     COMMIT_HASH_RE,
     NONCE_RE,
-    validateProposerDid,
-    validateVoterDid,
+    resolveGovernanceActor,
+    ballotWindowOpen,
     validatePctRange,
     type GovernanceRegistry,
 } from './_validation.js';
@@ -54,6 +58,8 @@ export interface GovernanceRouteDeps {
     readonly store: GovernanceStore;
     readonly registry: GovernanceRegistry;
     readonly logos: LogosEngine | { addLaw(): void; activeLaws(): unknown[] };
+    /** The Grid clock. Every tick these routes record or compare comes from here. */
+    readonly currentTick: () => number;
 }
 
 /**
@@ -64,7 +70,7 @@ export async function registerGovernanceRoutes(
     fastify: FastifyInstance,
     deps: GovernanceRouteDeps,
 ): Promise<void> {
-    const { audit, store, registry } = deps;
+    const { audit, store, registry, currentTick } = deps;
 
     // ─────────────────────────────────────────────────────────────────────────
     // POST /api/v1/governance/proposals — open a proposal
@@ -95,17 +101,13 @@ export async function registerGovernanceRoutes(
         ) => {
             const body = (req.body ?? {}) as Record<string, unknown>;
 
-            // 1. Validate DID shape + registry + tombstone
-            const proposerDid = body['proposer_did'];
-            if (typeof proposerDid !== 'string') {
-                reply.code(400);
-                return { error: 'invalid_did' };
+            // 1. The proposer is the verified caller (P-VOTEAUTH-01/02), never a body field.
+            const actor = resolveGovernanceActor(req.didContext, registry);
+            if (!actor.ok) {
+                reply.code(actor.status);
+                return { error: actor.error };
             }
-            const didResult = validateProposerDid(proposerDid, registry);
-            if (!didResult.ok) {
-                reply.code(didResult.status);
-                return { error: didResult.error };
-            }
+            const proposerDid = actor.did;
 
             // 2. Validate body_text
             const bodyText = body['body_text'];
@@ -118,16 +120,12 @@ export async function registerGovernanceRoutes(
                 return { error: 'body_text_too_large' };
             }
 
-            // 3. Validate deadline_tick and opened_at_tick
+            // 3. Validate deadline_tick against the Grid tick (P-VOTEAUTH-03)
             const deadlineTick = body['deadline_tick'];
-            const openedAtTick = body['opened_at_tick'];
+            const openedAtTick = currentTick();
             if (typeof deadlineTick !== 'number' || !Number.isInteger(deadlineTick) || deadlineTick <= 0) {
                 reply.code(400);
                 return { error: 'invalid_deadline_tick' };
-            }
-            if (typeof openedAtTick !== 'number' || !Number.isInteger(openedAtTick) || openedAtTick < 0) {
-                reply.code(400);
-                return { error: 'invalid_opened_at_tick' };
             }
             if (deadlineTick <= openedAtTick) {
                 reply.code(400);
@@ -197,21 +195,13 @@ export async function registerGovernanceRoutes(
             const proposalId = req.params.id;
             const body = (req.body ?? {}) as Record<string, unknown>;
 
-            // 1. Validate voter DID
-            const voterDid = body['voter_did'];
-            if (typeof voterDid !== 'string') {
-                reply.code(400);
-                return { error: 'invalid_did' };
+            // 1. The voter is the verified caller (P-VOTEAUTH-01/02), never a body field.
+            const actor = resolveGovernanceActor(req.didContext, registry);
+            if (!actor.ok) {
+                reply.code(actor.status);
+                return { error: actor.error };
             }
-            if (!DID_REGEX.test(voterDid)) {
-                reply.code(400);
-                return { error: 'invalid_did' };
-            }
-            // Tombstone check (registry membership check is optional for voters — they may be any active Nous)
-            if (registry.isTombstoned(voterDid)) {
-                reply.code(410);
-                return { error: 'tombstoned' };
-            }
+            const voterDid = actor.did;
 
             // 2. Validate commit_hash (64 hex chars)
             const commitHash = body['commit_hash'];
@@ -220,12 +210,8 @@ export async function registerGovernanceRoutes(
                 return { error: 'invalid_commit_hash' };
             }
 
-            // 3. Validate committed_at_tick
-            const committedAtTick = body['committed_at_tick'];
-            if (typeof committedAtTick !== 'number' || !Number.isInteger(committedAtTick)) {
-                reply.code(400);
-                return { error: 'invalid_committed_at_tick' };
-            }
+            // 3. The tick is the Grid clock (P-VOTEAUTH-03)
+            const committedAtTick = currentTick();
 
             // 4. Check proposal exists
             const proposal = await store.getProposal(proposalId);
@@ -234,8 +220,8 @@ export async function registerGovernanceRoutes(
                 return { error: 'proposal_not_found' };
             }
 
-            // 5. Check deadline not passed
-            if (committedAtTick > proposal.deadline_tick) {
+            // 5. Open, and the Grid tick not past the deadline
+            if (!ballotWindowOpen(proposal, committedAtTick)) {
                 reply.code(422);
                 return { error: 'deadline_passed' };
             }
@@ -282,16 +268,13 @@ export async function registerGovernanceRoutes(
             const proposalId = req.params.id;
             const body = (req.body ?? {}) as Record<string, unknown>;
 
-            // 1. Validate voter DID
-            const voterDid = body['voter_did'];
-            if (typeof voterDid !== 'string' || !DID_REGEX.test(voterDid)) {
-                reply.code(400);
-                return { error: 'invalid_did' };
+            // 1. The voter is the verified caller (P-VOTEAUTH-01/02), never a body field.
+            const actor = resolveGovernanceActor(req.didContext, registry);
+            if (!actor.ok) {
+                reply.code(actor.status);
+                return { error: actor.error };
             }
-            if (registry.isTombstoned(voterDid)) {
-                reply.code(410);
-                return { error: 'tombstoned' };
-            }
+            const voterDid = actor.did;
 
             // 2. Validate choice
             const choice = body['choice'];
@@ -307,11 +290,16 @@ export async function registerGovernanceRoutes(
                 return { error: 'invalid_nonce' };
             }
 
-            // 4. Validate revealed_at_tick
-            const revealedAtTick = body['revealed_at_tick'];
-            if (typeof revealedAtTick !== 'number' || !Number.isInteger(revealedAtTick)) {
-                reply.code(400);
-                return { error: 'invalid_revealed_at_tick' };
+            // 4. The tick is the Grid clock; a reveal is taken only in the ballot window (P-VOTEAUTH-03)
+            const revealedAtTick = currentTick();
+            const proposal = await store.getProposal(proposalId);
+            if (!proposal) {
+                reply.code(404);
+                return { error: 'proposal_not_found' };
+            }
+            if (!ballotWindowOpen(proposal, revealedAtTick)) {
+                reply.code(422);
+                return { error: 'deadline_passed' };
             }
 
             // 5. Call sole-producer — catches HashMismatchError → 422

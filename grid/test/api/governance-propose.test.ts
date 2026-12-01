@@ -34,6 +34,9 @@ function makeRegistry(opts: { hasDid?: boolean; tombstoned?: boolean } = {}) {
     };
 }
 
+/** The Grid clock the routes read (P-VOTEAUTH-03). */
+let gridTick = 5;
+
 function makeLogos() {
     return { addLaw: () => {}, activeLaws: () => [] };
 }
@@ -49,7 +52,12 @@ async function buildApp(opts: { hasDid?: boolean; tombstoned?: boolean } = {}): 
     const registry = makeRegistry(opts);
     const logos = makeLogos();
 
-    await registerGovernanceRoutes(app, { audit, store, registry, logos });
+    // Stands in for the server's policy hook: the verified Brain credential (P-VOTEAUTH-01).
+    app.addHook('onRequest', async (req) => {
+        const did = req.headers['x-test-nous'];
+        req.didContext = typeof did === 'string' ? { did: 'did:civic:noesis:test', tier: 'civic_member', operatorDid: did } : null;
+    });
+    await registerGovernanceRoutes(app, { audit, store, registry, logos, currentTick: () => gridTick });
     await app.ready();
     return app;
 }
@@ -61,11 +69,12 @@ describe('POST /api/v1/governance/proposals', () => {
         await app?.close();
     });
 
-    it('400 bad DID — fails DID regex', async () => {
+    it('403 the verified caller is not a Nous DID', async () => {
         app = await buildApp();
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals',
+            headers: { 'x-test-nous': 'not-a-did' },
             payload: {
                 proposer_did: 'not-a-did',
                 body_text: 'A valid proposal.',
@@ -73,7 +82,7 @@ describe('POST /api/v1/governance/proposals', () => {
                 opened_at_tick: 1,
             },
         });
-        expect(res.statusCode).toBe(400);
+        expect(res.statusCode).toBe(403);
         const body = JSON.parse(res.body) as { error: string };
         expect(body.error).toBeTruthy();
     });
@@ -83,6 +92,7 @@ describe('POST /api/v1/governance/proposals', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals',
+            headers: { 'x-test-nous': ALICE },
             payload: {
                 proposer_did: ALICE,
                 deadline_tick: 10,
@@ -98,6 +108,7 @@ describe('POST /api/v1/governance/proposals', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals',
+            headers: { 'x-test-nous': ALICE },
             payload: {
                 proposer_did: ALICE,
                 body_text: 'A proposal.',
@@ -115,6 +126,7 @@ describe('POST /api/v1/governance/proposals', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals',
+            headers: { 'x-test-nous': ALICE },
             payload: {
                 proposer_did: ALICE,
                 body_text: 'A proposal.',
@@ -132,6 +144,7 @@ describe('POST /api/v1/governance/proposals', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals',
+            headers: { 'x-test-nous': ALICE },
             payload: {
                 proposer_did: ALICE,
                 body_text: 'A proposal.',
@@ -147,6 +160,7 @@ describe('POST /api/v1/governance/proposals', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals',
+            headers: { 'x-test-nous': ALICE },
             payload: {
                 proposer_did: ALICE,
                 body_text: '',
@@ -162,6 +176,7 @@ describe('POST /api/v1/governance/proposals', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals',
+            headers: { 'x-test-nous': ALICE },
             payload: {
                 proposer_did: ALICE,
                 body_text: 'A proposal.',
@@ -179,6 +194,7 @@ describe('POST /api/v1/governance/proposals', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals',
+            headers: { 'x-test-nous': ALICE },
             payload: {
                 proposer_did: ALICE,
                 body_text: 'A proposal.',
@@ -196,6 +212,7 @@ describe('POST /api/v1/governance/proposals', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals',
+            headers: { 'x-test-nous': ALICE },
             payload: {
                 proposer_did: ALICE,
                 body_text: 'A governance proposal for collective decision.',

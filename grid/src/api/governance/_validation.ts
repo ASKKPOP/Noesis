@@ -101,3 +101,42 @@ export function validatePctRange(n: unknown, name: string): ValidationResult {
     }
     return { ok: true };
 }
+
+/** The part of the verified credential (req.didContext) governance reads. */
+export interface GovernanceCaller {
+    readonly tier?: string;
+    readonly operatorDid?: string;
+}
+
+export type ActorResult = { ok: true; did: string } | ValidationFail;
+
+/**
+ * P-VOTEAUTH-01 / P-VOTEAUTH-02 — who is proposing or voting.
+ *
+ * The actor is the existence DID of the Nous whose Brain credential the policy hook verified
+ * (civic_member tier, operatorDid). It must be a Nous this Grid's registry knows and that is not
+ * deleted. The request body is not an input: a caller cannot name another proposer or voter.
+ * A person, a visitor, an operator or nobody is refused (VOTE-05, Nous-only).
+ */
+export function resolveGovernanceActor(
+    caller: GovernanceCaller | null | undefined,
+    registry: GovernanceRegistry,
+): ActorResult {
+    const did = caller?.tier === 'civic_member' ? caller.operatorDid : undefined;
+    if (typeof did !== 'string' || !DID_REGEX.test(did)) {
+        return { ok: false, status: 403, error: 'nous_credential_required' };
+    }
+    const check = validateVoterDid(did, registry);
+    return check.ok ? { ok: true, did } : check;
+}
+
+/**
+ * P-VOTEAUTH-03 — a ballot is taken only while the proposal is open and the Grid's tick is not
+ * past its deadline. `tick` is the Grid clock, never a number from the request.
+ */
+export function ballotWindowOpen(
+    proposal: { readonly status: string; readonly deadline_tick: number },
+    tick: number,
+): boolean {
+    return proposal.status === 'open' && tick <= proposal.deadline_tick;
+}

@@ -27,3 +27,4 @@ import Verification.PortalLanding
 import Verification.TrafficCounts
 import Verification.EarthGeo
 import Verification.OpenDeck
+import Verification.VoteAuth

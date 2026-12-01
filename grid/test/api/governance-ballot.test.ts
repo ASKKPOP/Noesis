@@ -5,7 +5,7 @@
  * Phase 12 Wave 3 — VOTE-02 / VOTE-03 / VOTE-05 / D-12-02 / D-12-05 / D-12-06.
  *
  * Commit cases:
- *   - 400 bad DID
+ *   - 403 the verified caller is not a Nous DID
  *   - 400 bad commit_hash length (not 64 hex)
  *   - 404 unknown proposal
  *   - 409 duplicate (proposal_id, voter_did)
@@ -52,6 +52,9 @@ function makeRegistry(opts: { hasDid?: boolean; tombstoned?: string } = {}) {
     };
 }
 
+/** The Grid clock the routes read (P-VOTEAUTH-03). */
+let gridTick = 5;
+
 function makeLogos() {
     return { addLaw: () => {}, activeLaws: () => [] };
 }
@@ -68,7 +71,12 @@ async function buildApp(opts: {
     const registry = makeRegistry({ hasDid: opts.hasDid, tombstoned: opts.tombstoned });
     const logos = makeLogos();
 
-    await registerGovernanceRoutes(app, { audit, store, registry, logos });
+    // Stands in for the server's policy hook: the verified Brain credential (P-VOTEAUTH-01).
+    app.addHook('onRequest', async (req) => {
+        const did = req.headers['x-test-nous'];
+        req.didContext = typeof did === 'string' ? { did: 'did:civic:noesis:test', tier: 'civic_member', operatorDid: did } : null;
+    });
+    await registerGovernanceRoutes(app, { audit, store, registry, logos, currentTick: () => gridTick });
     await app.ready();
     return { app, audit, store };
 }
@@ -92,19 +100,21 @@ describe('POST /api/v1/governance/proposals/:id/ballots/commit', () => {
     let app: FastifyInstance;
 
     afterEach(async () => {
+        gridTick = 5;
         await app?.close();
     });
 
-    it('400 bad DID — fails DID regex', async () => {
+    it('403 the verified caller is not a Nous DID', async () => {
         const { app: a, audit, store } = await buildApp();
         app = a;
         const proposalId = await openTestProposal(audit, store);
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/commit`,
+            headers: { 'x-test-nous': 'not-a-did' },
             payload: { voter_did: 'not-a-did', commit_hash: VALID_COMMIT_HASH, committed_at_tick: 5 },
         });
-        expect(res.statusCode).toBe(400);
+        expect(res.statusCode).toBe(403);
     });
 
     it('400 bad commit_hash — not 64 hex chars', async () => {
@@ -114,6 +124,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/commit', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/commit`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, commit_hash: 'tooshort', committed_at_tick: 5 },
         });
         expect(res.statusCode).toBe(400);
@@ -125,6 +136,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/commit', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/v1/governance/proposals/nonexistent-id/ballots/commit',
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, commit_hash: VALID_COMMIT_HASH, committed_at_tick: 5 },
         });
         expect(res.statusCode).toBe(404);
@@ -139,6 +151,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/commit', () => {
         await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/commit`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, commit_hash: VALID_COMMIT_HASH, committed_at_tick: 5 },
         });
 
@@ -146,6 +159,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/commit', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/commit`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, commit_hash: VALID_COMMIT_HASH, committed_at_tick: 6 },
         });
         expect(res.statusCode).toBe(409);
@@ -160,18 +174,21 @@ describe('POST /api/v1/governance/proposals/:id/ballots/commit', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/commit`,
+            headers: { 'x-test-nous': BOB },
             payload: { voter_did: BOB, commit_hash: VALID_COMMIT_HASH, committed_at_tick: 5 },
         });
         expect(res.statusCode).toBe(410);
     });
 
-    it('422 deadline passed — committed_at_tick > deadline_tick', async () => {
+    it('422 deadline passed — the Grid tick is past deadline_tick', async () => {
         const { app: a, audit, store } = await buildApp();
         app = a;
         const proposalId = await openTestProposal(audit, store, { deadline_tick: 5, opened_at_tick: 1 });
+        gridTick = 10;
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/commit`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, commit_hash: VALID_COMMIT_HASH, committed_at_tick: 10 },
         });
         expect(res.statusCode).toBe(422);
@@ -184,6 +201,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/commit', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/commit`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, commit_hash: VALID_COMMIT_HASH, committed_at_tick: 5 },
         });
         expect(res.statusCode).toBe(201);
@@ -197,6 +215,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
     let app: FastifyInstance;
 
     afterEach(async () => {
+        gridTick = 5;
         await app?.close();
     });
 
@@ -214,6 +233,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, choice: 'maybe', nonce: VALID_NONCE, revealed_at_tick: 6 },
         });
         expect(res.statusCode).toBe(400);
@@ -226,6 +246,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, choice: 'yes', nonce: 'tooshort', revealed_at_tick: 6 },
         });
         expect(res.statusCode).toBe(400);
@@ -239,6 +260,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, choice: 'yes', nonce: VALID_NONCE, revealed_at_tick: 6 },
         });
         expect(res.statusCode).toBe(404);
@@ -251,6 +273,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
+            headers: { 'x-test-nous': BOB },
             payload: { voter_did: BOB, choice: 'yes', nonce: VALID_NONCE, revealed_at_tick: 6 },
         });
         expect(res.statusCode).toBe(410);
@@ -275,6 +298,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, choice: 'no', nonce: VALID_NONCE, revealed_at_tick: 6 },
         });
         expect(res.statusCode).toBe(422);
@@ -300,6 +324,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
+            headers: { 'x-test-nous': ALICE },
             payload: { voter_did: ALICE, choice: 'yes', nonce: VALID_NONCE, revealed_at_tick: 6 },
         });
         expect(res.statusCode).toBe(201);
