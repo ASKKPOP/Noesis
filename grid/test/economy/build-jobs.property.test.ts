@@ -51,6 +51,7 @@ async function run(steps: Step[]): Promise<void> {
     const lastAmount = new Map<string, bigint>();
     let tick = 1;
     let iouSeq = 0;
+    let order = 0;
     const total = () => {
         let t = db.accts.treasuryOf();
         for (const d of NOUS) t += db.accts.balanceOf(d);
@@ -73,6 +74,7 @@ async function run(steps: Step[]): Promise<void> {
                 const cid = `contract-${contractIds.length}`;
                 await store.takeAtBudget({ gridName: G, noticeId: n, takerDid: NOUS[s.nous]!, bidId: `bid-${cid}`, contractId: cid, escrowId: `esc-${cid}`, currentTick: tick, nowS: tick * SECS_PER_STEP });
                 contractIds.push(cid);
+                db.contracts.get(cid)!.take_order = ++order;
             } else if (s.k === 'built') {
                 if (contractIds.length === 0) continue;
                 const c = contractIds[s.contract % contractIds.length]!;
@@ -97,11 +99,12 @@ async function run(steps: Step[]): Promise<void> {
                 expect(r.payments.reduce((t, x) => t + x.amountWei, 0n) + r.toWorkerWei).toBe(r.paidWei);
                 if (r.verdict === 'fail') {
                     cov.fail++;
+                    db.contracts.get(c)!.fired_order = ++order;
                     // Fired: the job opens again, and this Nous can never take it.
                     expect(db.contracts.get(c)!.status).toBe('fired');
                     // reopened while it can still be taken (deadline not passed), else cancelled
                     expect(notice.status).toBe(tick <= Number(notice.deadline_tick) ? 'open' : 'cancelled');
-                    await expect(store.takeAtBudget({ gridName: G, noticeId: String(row.notice_id), takerDid: winner, bidId: 'x', contractId: `retake-${c}`, escrowId: 'y', currentTick: tick, nowS: tick * SECS_PER_STEP })).rejects.toThrow(/fired_from_job|already_has_job|insufficient_treasury_wei|notice_expired/);
+                    await expect(store.takeAtBudget({ gridName: G, noticeId: String(row.notice_id), takerDid: winner, bidId: 'x', contractId: `retake-${c}`, escrowId: 'y', currentTick: tick, nowS: tick * SECS_PER_STEP })).rejects.toThrow(/barred_after_firing|already_has_job|insufficient_treasury_wei|notice_expired/);
                 }
                 {
                     cov.pass++;
@@ -121,7 +124,7 @@ async function run(steps: Step[]): Promise<void> {
             }
         } catch (e) {
             const msg = (e as Error).message;
-            expect(msg).toMatch(/^(parcel_has_job|notice_not_open|notice_expired|already_has_job|insufficient_treasury_wei|contract_not_found|not_winner|contract_not_active|contract_not_built|parcel_not_buildable|fired_from_job)/);
+            expect(msg).toMatch(/^(parcel_has_job|notice_not_open|notice_expired|already_has_job|insufficient_treasury_wei|contract_not_found|not_winner|contract_not_active|contract_not_built|parcel_not_buildable|barred_after_firing)/);
         }
         // P-DEBTWORK-02: conservation after every step.
         expect(total()).toBe(start);
@@ -133,11 +136,11 @@ async function run(steps: Step[]): Promise<void> {
             const live = [...db.contracts.values()].filter((c) => c.winner_did === d && (c.status === 'active' || c.status === 'built'));
             expect(live.length).toBeLessThanOrEqual(1);
         }
-        // P-DEBTWORK-04: a Nous fired from a job never holds it again.
+        // P-DEBTWORK-04: a Nous fired once never holds another build job (taken after the firing).
         for (const c of db.contracts.values()) {
             if (c.status !== 'active' && c.status !== 'built') continue;
-            const firedHere = [...db.contracts.values()].some((f) => f.status === 'fired' && f.notice_id === c.notice_id && f.winner_did === c.winner_did);
-            expect(firedHere).toBe(false);
+            const firedBefore = [...db.contracts.values()].some((f) => f.status === 'fired' && f.winner_did === c.winner_did && Number(f.fired_order ?? -1) < Number(c.take_order));
+            expect(firedBefore).toBe(false);
         }
         // P-DEBTWORK-05: a debt never grows, and an outstanding one stays ≥ 1.
         for (const i of db.ious.values()) {
@@ -212,9 +215,13 @@ describe('build jobs pay debts — stateful', () => {
         expect(db.accts.treasuryOf()).toBe(940n);                      // 1000 − 200 + 140 back
         expect(db.contracts.get('c')!.status).toBe('fired');
         expect(db.parcels.get(PARCELS[0]!)!.structure_type).toBeNull(); // no hall on a fail
-        await expect(store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b2', contractId: 'c2', escrowId: 'e2', currentTick: 5, nowS: 20_000 })).rejects.toThrow('fired_from_job');
+        await expect(store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b2', contractId: 'c2', escrowId: 'e2', currentTick: 5, nowS: 20_000 })).rejects.toThrow('barred_after_firing');
         await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[1]!, bidId: 'b3', contractId: 'c3', escrowId: 'e3', currentTick: 5, nowS: 20_000 });
         expect(db.contracts.get('c3')!.status).toBe('active');
+        // barred from every other build job too
+        db.seedParcel(PARCELS[1]!);
+        await store.issueNotice({ gridName: G, noticeId: 'n2', polisAuthorizationRef: 'pps:2', title: 'Hall 2', spec: 's', budgetWei: 100n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 99, currentTick: 5, parcelId: PARCELS[1]!, structureName: 'Hall 2', rateWeiPerHour: 20n });
+        await expect(store.takeAtBudget({ gridName: G, noticeId: 'n2', takerDid: NOUS[0]!, bidId: 'b4', contractId: 'c4', escrowId: 'e4', currentTick: 6, nowS: 21_000 })).rejects.toThrow('barred_after_firing');
     });
 
     it('more debt than wage: every wei goes to creditors, the last debt is paid in part', async () => {

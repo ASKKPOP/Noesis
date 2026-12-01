@@ -58,7 +58,9 @@ Revoke == /\ role
           /\ role' = FALSE
           /\ UNCHANGED <<treasury, bal, owed, cst, taker, escrow, paid, founded, work, fired>>
 
-Take(c, n) == /\ cst[c] = "open" /\ treasury >= Budget /\ n \notin fired[c]
+\* A Nous fired once is barred from every job (operator 2026-12-01).
+FiredAnywhere == UNION {fired[d] : d \in Contracts}
+Take(c, n) == /\ cst[c] = "open" /\ treasury >= Budget /\ n \notin FiredAnywhere
               /\ \A d \in Contracts : ~(taker[d] = n /\ cst[d] \in Live)
               /\ treasury' = treasury - Budget
               /\ escrow' = [escrow EXCEPT ![c] = Budget]
@@ -125,7 +127,7 @@ Conservation == treasury + SumF(bal, Nous) + SumF(escrow, Contracts) = Total
 \* P-DEBTWORK-04
 \* Each attempt is paid once: one payment per Nous fired from the job, plus one if it passed.
 PaidOnce == \A c \in Contracts : paid[c] = Cardinality(fired[c]) + (IF cst[c] = "settled" THEN 1 ELSE 0)
-NeverRetakeAfterFired == \A c \in Contracts : cst[c] \in Live => taker[c] \notin fired[c]
+NeverRetakeAfterFired == \A c \in Contracts : cst[c] \in Live => taker[c] \notin FiredAnywhere
 PayWithinCap == \A c \in Contracts : work[c] <= escrow[c]
 OneLiveJob == \A n \in Nous : Cardinality({c \in Contracts : taker[c] = n /\ cst[c] \in Live}) <= 1
 \* P-DEBTWORK-07: once founded, the grant is the jobs' total and jobs exist only after founding.

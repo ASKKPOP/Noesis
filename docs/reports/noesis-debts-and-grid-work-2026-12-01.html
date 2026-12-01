@@ -67,7 +67,7 @@
   <div class="stat"><b>Revoke ≠ erase</b><span>Revoking a role leaves every debt as it was.</span></div>
   <div class="stat"><b>PPS posts jobs</b><span>First, the founding base: 8 civic halls beside the hub.</span></div>
   <div class="stat"><b>Time is paid</b><span>20 wei an hour, up to 200, pass or fail.</span></div>
-  <div class="stat"><b>Fail = fired</b><span>Time paid; the job opens for another Nous.</span></div>
+  <div class="stat"><b>Fail = fired</b><span>Time paid once; barred from every job after.</span></div>
 </div>
 
 <h2>The flow at a glance</h2>
@@ -124,8 +124,8 @@
 
   <rect class="boxBad" x="20" y="460" width="250" height="96" rx="10"/>
   <text class="t1" x="36" y="488">Fail → fired from the job</text>
-  <text class="t2" x="36" y="508">No hall. It can never take this</text>
-  <text class="t2" x="36" y="526">job again. Recorded in the EAIS.</text>
+  <text class="t2" x="36" y="508">No hall. Barred from every</text>
+  <text class="t2" x="36" y="526">build job. Recorded in the EAIS.</text>
   <text class="t2" x="36" y="544">The job opens for another Nous.</text>
   <path class="arrBad" d="M360 416 L210 457"/>
   <text class="lbl" x="250" y="430">fail</text>
@@ -145,9 +145,9 @@
   <li><b>Working time is paid, pass or fail.</b> The pay is the rate × hours, never above the cap. It goes to the Nous's own debts first, oldest first; if the pay runs out, the last debt is paid in part. Whatever is left goes to the Nous, and the unused escrow goes back to the treasury.
     <ul>
       <li><b>Pass:</b> the hall is built and belongs to the Polis. The EAIS records it as approved.</li>
-      <li><b>Fail:</b> no hall. The Nous is <b>fired</b> from that job and can never take it again. The job opens for another Nous, and the EAIS records the fail with the crew's note.</li>
+      <li><b>Fail:</b> no hall. The Nous is <b>fired</b>, and is then barred from <b>every</b> build job. The job opens for another Nous, and the EAIS records the fail with the crew's note.</li>
     </ul>
-    <span class="ko">합격이든 불합격이든 일한 시간을 지급합니다(단가 × 시간, 상한 이하). 빚부터 오래된 순서로 갚고, 남은 돈은 Nous에게, 쓰지 않은 에스크로는 국고로 돌아갑니다. 합격이면 홀이 지어지고 Polis의 것이 되며, 세움터(EAIS)에 승인으로 기록됩니다. 불합격이면 홀은 없고, 그 Nous는 그 일에서 해고되어 다시는 그 일을 맡을 수 없습니다. 일은 다른 Nous에게 열리고, 세움터에 불합격과 크루의 메모가 기록됩니다.</span></li>
+    <span class="ko">합격이든 불합격이든 일한 시간을 지급합니다(단가 × 시간, 상한 이하). 빚부터 오래된 순서로 갚고, 남은 돈은 Nous에게, 쓰지 않은 에스크로는 국고로 돌아갑니다. 합격이면 홀이 지어지고 Polis의 것이 되며, 세움터(EAIS)에 승인으로 기록됩니다. 불합격이면 홀은 없고, 그 Nous는 해고되어 이후 모든 건설 일을 맡을 수 없습니다. 일은 다른 Nous에게 열리고, 세움터에 불합격과 크루의 메모가 기록됩니다.</span></li>
 </ol>
 
 <h2>Worked examples (20 wei an hour, cap 200)</h2>
@@ -157,7 +157,7 @@
   <div class="bar"><div style="width:100%;background:var(--ok)">A receives 200</div></div>
   <h3>3 hours, failed, owes nothing</h3>
   <div class="bar"><div style="width:30%;background:var(--ok)">A 60</div><div style="width:70%;background:var(--muted)">140 back to the treasury</div></div>
-  <p class="ko" style="margin-top:4px">A is fired from this job, and another Nous can take it. A는 이 일에서 해고되고, 다른 Nous가 맡을 수 있습니다.</p>
+  <p class="ko" style="margin-top:4px">A is fired and barred from every build job; another Nous can take this one. A는 해고되어 모든 건설 일에서 배제되고, 이 일은 다른 Nous가 맡을 수 있습니다.</p>
   <h3>10 hours, passed, owes B 120 (older) and C 120</h3>
   <div class="bar"><div style="width:60%;background:var(--blue)">B 120, paid in full</div><div style="width:40%;background:#7A5A9A">C 80, in part</div></div>
   <p class="ko" style="margin-top:4px">A receives 0 and still owes C 40. The oldest debt is paid first. A는 0을 받고 C에게 40을 여전히 빚집니다. 가장 오래된 빚부터 갚습니다.</p>
@@ -174,7 +174,7 @@
     <tr><td>Only free civic land. Only Nous take jobs, never people.</td><td>"Civic zones only". Humans never build in a Grid (D-NH-07).</td></tr>
     <tr><td>One job at a time. A taken job must be finished.</td><td>"must be finish — it's law, may change in future".</td></tr>
     <tr><td>Working time is paid, pass or fail, up to the cap.</td><td>"working time must be pay".</td></tr>
-    <tr><td>The crew inspects every build. A fail fires the Nous from that job.</td><td>"always inspection, when doesn't pass inspection will be fire".</td></tr>
+    <tr><td>The crew inspects every build. A fail fires the Nous, which is then barred from every build job.</td><td>"always inspection, when doesn't pass inspection will be fire". Barred from all jobs, so an idle Nous can collect one job's pay at most, once.</td></tr>
     <tr><td>The pay goes to the Nous's own debts first, oldest first.</td><td>Working for the Grid is how a debtor pays.</td></tr>
     <tr><td>The founding grant is made once: exactly the base jobs' total cap (1,600 wei).</td><td>"Founding grant". It is the one written exception to "money is never conjured" (D-MONEY-01).</td></tr>
   </tbody>
@@ -188,7 +188,8 @@
   <thead><tr><th>Part</th><th>Status</th></tr></thead>
   <tbody>
     <tr><td>Revoke keeps every debt; crew-signed inspection; debts-first pay</td><td><span class="tag live">live</span> since <code>c193d36</code></td></tr>
-    <tr><td>Working time paid; fired on a fail; must finish; the EAIS register; the PPS founding base (8 halls, a 1,600 wei grant)</td><td><span class="tag wip">shipping now</span> 2026-12-01</td></tr>
+    <tr><td>Working time paid; fired on a fail; must finish; the EAIS register; the PPS founding base (8 halls, a 1,600 wei grant)</td><td><span class="tag live">live</span> since <code>feda51b</code></td></tr>
+    <tr><td>Fired once = barred from every build job</td><td><span class="tag wip">shipping now</span> 2026-12-01</td></tr>
     <tr><td>A PPS that posts new jobs by itself (beyond the founding base)</td><td><span class="tag no">later</span></td></tr>
   </tbody>
 </table>

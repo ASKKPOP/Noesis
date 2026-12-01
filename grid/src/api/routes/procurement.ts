@@ -222,7 +222,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 return reply.code(201).send({ ok: true, contract_id: contractId, wage_wei: awardWei.toString() });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job' || msg === 'notice_expired' || msg === 'fired_from_job' || msg === 'parcel_not_buildable') return reply.code(409).send({ error: msg });
+                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job' || msg === 'notice_expired' || msg === 'barred_after_firing' || msg === 'parcel_not_buildable') return reply.code(409).send({ error: msg });
                 if (msg === 'insufficient_treasury_wei') return reply.code(402).send({ error: msg });
                 throw err;
             }

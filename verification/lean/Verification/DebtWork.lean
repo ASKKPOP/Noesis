@@ -123,6 +123,17 @@ theorem work_pay_mono (rate cap a b : Nat) (h : a ≤ b) : workPay rate cap a �
 
 theorem genesis_three_hours : workPay 20 200 (3 * 3600) = 60 := by decide
 
+/-- P-DEBTWORK-04 (2026-12-01): a Nous fired from any build job may take no build job again,
+    so an idle Nous collects at most one job's pay. Fired Nous are a list; taking checks it. -/
+def mayTake (firedAnywhere : List Nat) (n : Nat) : Prop := n ∉ firedAnywhere
+
+theorem fired_never_takes (fs : List Nat) (n : Nat) (h : n ∈ fs) : ¬ mayTake fs n := by
+  intro hm; exact hm h
+
+/-- Being fired later from one job bars every job: adding n anywhere in the list bars n. -/
+theorem fired_bars_everywhere (fs gs : List Nat) (n : Nat) : ¬ mayTake (fs ++ n :: gs) n := by
+  intro hm; exact hm (List.mem_append_right fs (List.mem_cons_self n gs))
+
 theorem no_key_no_pay (g p : Bool) (s : Status) : inspect false g p s = s := by
   cases s <;> simp [inspect]
 
@@ -155,6 +166,8 @@ end DebtWork
 #print axioms DebtWork.revoke_keeps_debts
 #print axioms DebtWork.settles_only_signed_pass
 #print axioms DebtWork.no_key_no_pay
+#print axioms DebtWork.fired_never_takes
+#print axioms DebtWork.fired_bars_everywhere
 #print axioms DebtWork.fail_fires
 #print axioms DebtWork.work_pay_le_cap
 #print axioms DebtWork.work_pay_mono

@@ -71,8 +71,10 @@ export function makeProcurementDb(): ProcurementDb {
         if (q.startsWith("SELECT contract_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built')")) {
             return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && c.winner_did === p[1] && (c.status === 'active' || c.status === 'built')));
         }
-        if (q.startsWith("SELECT contract_id FROM procurement_contracts WHERE notice_id = ? AND grid_name = ? AND winner_did = ? AND status = 'fired'")) {
-            return rows([...contracts.values()].filter((c) => c.notice_id === p[0] && c.grid_name === p[1] && c.winner_did === p[2] && c.status === 'fired'));
+        // Matched exactly: the bar is "fired from ANY build job" — a narrowed statement must fail here.
+        if (q === "SELECT c.contract_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.grid_name = ? AND c.winner_did = ? AND c.status = 'fired' AND n.parcel_id IS NOT NULL LIMIT 1") {
+            return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && c.winner_did === p[1] && c.status === 'fired'
+                && notices.get(String(c.notice_id))?.parcel_id != null).slice(0, 1));
         }
         if (q.startsWith('INSERT INTO procurement_bids')) {
             bids.set(String(p[0]), { bid_id: p[0], notice_id: p[1], bidder_did: p[3], price_wei: p[4] });
