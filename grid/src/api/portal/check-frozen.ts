@@ -8,15 +8,36 @@
  * frozen humans can still authenticate to see their read-only frozen status.
  *
  * Hook registration order MATTERS: registerFrozenCheck must be called AFTER
- * registerPortalAuthRoutes so that session.humanDid is populated by the SIWE
- * auth flow before this hook reads it.
+ * registerPortalAuthRoutes. The person is read from the verified Portal session cookie
+ * (2026-12-01: it used to read session.humanDid, which nothing set).
  *
  * Forward-compat: PORTAL_ACTION_PATTERNS will be extended when phases 26 (chat, tip)
  * and 27 (spawn) land their portal routes.
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { jwtVerify } from 'jose';
 import type { GridServices } from '../server.js';
+import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { HUMAN_DID_RE } from '../../util/id-patterns.js';
+
+/**
+ * The signed-in person, from their verified Portal session cookie (2026-12-01: this hook used to read
+ * `req.session.humanDid`, which nothing sets, so no freeze or ban was ever applied). Null when there
+ * is no valid person session.
+ */
+async function sessionHumanDid(req: FastifyRequest): Promise<string | null> {
+    const token = (req.cookies as Record<string, string | undefined> | undefined)?.[COOKIE_NAME];
+    if (!token) return null;
+    try {
+        const { publicKey } = await keyPairPromise;
+        const { payload } = await jwtVerify(token, publicKey);
+        const did = payload['did'];
+        return typeof did === 'string' && HUMAN_DID_RE.test(did) ? did : null;
+    } catch {
+        return null;
+    }
+}
 
 // Routes that constitute portal "actions" (write-side). Auth-only routes excluded.
 const PORTAL_ACTION_PATTERNS: RegExp[] = [
@@ -45,8 +66,9 @@ export function registerFrozenCheck(app: FastifyInstance, services: GridServices
         // No humanSanctionStore wired (test/dev stub missing) → pass through
         if (!services.humanSanctionStore) return;
 
-        // Read humanDid from session — populated by SIWE auth preHandler
-        const humanDid = (req as FastifyRequest & { session?: { humanDid?: string } }).session?.humanDid;
+        // The person signed in (their verified session cookie); a test may still inject session.humanDid
+        const humanDid = (await sessionHumanDid(req))
+            ?? (req as FastifyRequest & { session?: { humanDid?: string } }).session?.humanDid;
         if (!humanDid) return;  // unauthenticated — auth middleware handles this
 
         const flags = await services.humanSanctionStore.getFlags(humanDid);

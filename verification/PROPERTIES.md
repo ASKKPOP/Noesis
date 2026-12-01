@@ -119,6 +119,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-BIND-01 | A proposal or ballot acts only as the calling Nous the Grid verified (a Brain token's own Nous, or a Nous's Civic-DID bearer), at the Grid's own clock; a person or anonymous caller is refused, a DID named in the request that is not the caller is refused, a tick named in the request changes nothing, and a proposal never asks for less agreement than the Polis default. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/security/vote-binding.property.test.ts |
 | P-BIND-02 | A Brain key is registered for a Nous only under that Nous's own citizenship (the Civic-DID's existence DID is the Brain's); under anyone else's, nothing is stored. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/api/brain-token.test.ts |
 | P-GOOGLE-05 | Once Google proves an email, a password set without that proof no longer opens the account (dropped before anyone is signed in); a refused Google token changes nothing. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/portal/google-signin.route.test.ts |
+| P-SANCTION-01 | A person the operator froze or banned is refused on every Portal action route (banned first), found from their verified Portal session; anyone not signed in, an invalid session, or a read route goes on to the route's own checks. | verification/tla/Sanctions.tla | verification/lean/Verification/Sanctions.lean | grid/test/portal/check-frozen-cookie.property.test.ts |
 
 ## Stated limits
 
@@ -405,3 +406,5 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   them). TLA+ bounds: 3 rooms (one a home), 2 buyers, up to two enactments.
 - **P-BIND-\*, P-GOOGLE-05** (2026-12-01): a portal session issued before the fix stays valid until it expires
   (24 h). TLA+ bounds: 2 Nous, 1 person, deadline 2, clock 0..3. The Lean model abstracts DIDs as numbers.
+- **P-SANCTION-01** (2026-12-01): TLA+ bounds 2 people; the Lean model abstracts a DID as a number. Only the
+  Portal action routes listed in check-frozen.ts are covered; a frozen person's Brain or civic routes are other gates.
