@@ -25,6 +25,11 @@ const crew = JSON.parse(readFileSync(new URL('../fixtures/crew-genesis-parcels.j
 };
 const seed = buildGenesisCoreParcels('genesis');
 const seedIds = seed.map(p => p.id);
+const deck2Ids = seed.filter(p => p.zoneId !== 'government_quarter').map(p => {
+    const [g, z, n] = p.id.split(':');
+    const perZone = seed.filter(q => q.zoneId === z).length;
+    return `${g}:${z}:${String(Number(n) + perZone).padStart(4, '0')}`;
+});
 const crewIds = [...crew.parcels.map(p => p.id), 'hub'];
 const zoneOfCrew = new Map<string, string>([...crew.parcels.map(p => [p.id, p.zone] as const), ['hub', 'government_quarter']]);
 
@@ -88,7 +93,7 @@ describe('P-CREWPARCEL-03: the table covers exactly the founding plan and the cr
 });
 
 describe('P-CREWPARCEL-04: anything else maps to nothing and never throws', () => {
-    it('other Grids, unknown zones, seq past the table, malformed ids → null', () => {
+    it('other Grids, unknown zones, seq past deck 2, malformed ids → null', () => {
         const id = fc.oneof(
             fc.string(),
             fc.tuple(fc.stringMatching(/^[a-z0-9_-]{1,10}$/), fc.stringMatching(/^[a-z_]{1,20}$/), fc.integer({ min: 0, max: 9999 }))
@@ -98,7 +103,8 @@ describe('P-CREWPARCEL-04: anything else maps to nothing and never throws', () =
         fc.assert(
             fc.property(id, s => {
                 const c = crewParcelOf(s);
-                if (!seedIds.includes(s)) expect(c).toBeNull();
+                // deck 2 (opened 2026-12-01) is part of the table: genesis:<zone>:<n+k> is room k on deck 2
+                if (!seedIds.includes(s) && !deck2Ids.includes(s)) expect(c).toBeNull();
                 else expect(c).not.toBeNull();
             }),
             opts,

@@ -22,6 +22,11 @@
  *      The founding-law read-through indirection (getUpkeepRateBps / getZoneTaxBps) picks it
  *      up; the constants remain the DEFAULT FALLBACK (single patch point preserved).
  *
+ *   3. {action:'open_deck', deck:N}  (2026-12-01, operator: "Genesis Polis law")
+ *      Open deck N of the crew's wings as land: one parcel per crew room of that deck
+ *      (founding-law.ts deckParcels). IDEMPOTENT: a room already in the registry is skipped.
+ *      Emits NO audit event (world-creation, as seed_ring).
+ *
  *   Any other body shape is IGNORED — the template only fires on its own shapes.
  *
  * VOTE-05 Nous-only invariant + tamper-evident audit (R-31-01) are preserved: this module
@@ -45,6 +50,8 @@ export interface RingExpansionDeps {
     seedZone?: (ring: number, zoneId?: string) => void;
     /** Idempotency guard: true when ring N is already seeded (INSERT IGNORE semantics). */
     alreadySeeded?: (ring: number) => boolean;
+    /** Open deck N of the crew's wings as land (founding-law.ts deckParcels); idempotent. */
+    openDeck?: (deck: number) => void;
     /** Record a Polis override of a founding-law constant (read-through indirection). */
     amendConstant?: (key: string, value: number) => void;
     /**
@@ -58,6 +65,7 @@ export interface RingExpansionDeps {
 interface EnactedBillBody {
     action?: unknown;
     ring?: unknown;
+    deck?: unknown;
     zone_id?: unknown;
     key?: unknown;
     value?: unknown;
@@ -95,6 +103,13 @@ export function onLawEnacted(billBody: unknown, deps: RingExpansionDeps): void {
         if (body.zone_id !== undefined && (typeof body.zone_id !== 'string' || !ZONE_ID_RE.test(body.zone_id))) return;
         deps.seedZone?.(ring, body.zone_id as string | undefined);
         // NO audit emit — ring seeding is world-creation (Phase 58). NO allowlist member added.
+        return;
+    }
+
+    if (body.action === 'open_deck') {
+        const deck = body.deck;
+        if (typeof deck !== 'number' || !Number.isInteger(deck) || deck < 2) return;
+        deps.openDeck?.(deck);
         return;
     }
 
