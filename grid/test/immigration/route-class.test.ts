@@ -101,6 +101,8 @@ describe('route classes (B3)', () => {
             'GET /api/v1/portal/support/tickets', 'POST /api/v1/portal/support/tickets',
             'POST /api/v1/portal/civic/apply', 'GET /api/v1/portal/civic/application',
             'GET /api/v1/portal/traffic',
+            // Operator 2026-12-01: the crew inspects build jobs from outside, signed.
+            'GET /api/v1/procurement/jobs/built', 'POST /api/v1/procurement/contracts/:contractId/inspect',
         ].sort());
     });
 });

@@ -284,6 +284,11 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/procurement/notices/:noticeId': 'inside', // public
     'POST /api/v1/procurement/notices/:noticeId/award': 'inside', // government_only
     'POST /api/v1/procurement/notices/:noticeId/bids': 'inside', // civic_did_required
+    'POST /api/v1/procurement/notices/:noticeId/take': 'inside', // civic_did_required
+    'POST /api/v1/procurement/contracts/:contractId/built': 'inside', // civic_did_required
+    'GET /api/v1/procurement/jobs/built': 'outside', // public — the crew's inspection queue
+    'POST /api/v1/procurement/contracts/:contractId/release': 'inside', // civic_did_required
+    'POST /api/v1/procurement/contracts/:contractId/inspect': 'outside', // public — crew-signed
     'GET /api/v1/registry/business-did/:did': 'inside', // public
     'POST /api/v1/registry/business-did/:did/dissolve': 'inside', // government_only
     'POST /api/v1/registry/business-did/register': 'inside', // civic_did_required

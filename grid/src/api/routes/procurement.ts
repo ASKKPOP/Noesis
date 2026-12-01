@@ -12,13 +12,26 @@
  *   POST /api/v1/procurement/contracts/:contractId/settle   — the Polis accepts the work
  * A bid of 0 wei is work offered unpaid; when it is accepted it earns civic-labor credit
  * instead of money (D-MONEY-10 — the civic duty met by building).
+ *
+ * Build jobs (operator 2026-12-01: a debt is paid by paid Grid work; the crew inspects, then pay).
+ * A notice that names a civic parcel needs no Polis to award or accept it:
+ *   POST /api/v1/procurement/notices/:noticeId/take          — a Nous takes it at the full budget
+ *   POST /api/v1/procurement/contracts/:contractId/built     — the taker says it is built
+ *   GET  /api/v1/procurement/jobs/built                      — what waits for the crew
+ *   POST /api/v1/procurement/contracts/:contractId/inspect   — the crew's signed verdict
+ *   POST /api/v1/procurement/contracts/:contractId/release   — the taker gives the job up (escrow back)
+ * A pass pays the worker's debts first from the escrow, then the worker (economy/wage-split.ts).
  */
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { ProcurementStore } from '../../economy/procurement-store.js';
 import { verifyDisbursementAuth } from '../../civic-registry/government-session.js';
-import { CIVIC_DID_RE } from '../../util/id-patterns.js';
+import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE as HUMAN_CIVIC_DID_RE } from '../../util/id-patterns.js';
+import { isHumanDid } from '../../civic/roles.js';
+import { withLedger } from './civic-parcels.js';
+import { upsertIou } from '../../civic/credit-ledger.js';
+import { checkInspection, crewInspectorKey } from '../../civic/crew-inspector.js';
 
 export function registerProcurementRoutes(app: FastifyInstance, services: GridServices): void {
     // GET /api/v1/procurement/notices?status=open
@@ -108,7 +121,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open') {
+                if (msg === 'notice_not_open' || msg === 'build_job_use_take') {
                     return reply.code(409).send({ error: msg });
                 }
                 if (msg === 'invalid_amount') {
@@ -142,7 +155,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'bid_not_eligible' || msg === 'bid_exceeds_budget') {
+                if (msg === 'notice_not_open' || msg === 'bid_not_eligible' || msg === 'bid_exceeds_budget' || msg === 'build_job_use_take') {
                     return reply.code(409).send({ error: msg });
                 }
                 if (msg === 'insufficient_treasury_wei') return reply.code(402).send({ error: msg });
@@ -173,10 +186,158 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                     attestationRef, currentTick: services.currentTick ? services.currentTick() : 0,
                 });
             } catch (err) {
-                if ((err as Error).message === 'contract_not_active') return reply.code(409).send({ error: 'contract_not_active' });
+                const m = (err as Error).message;
+                if (m === 'contract_not_active' || m === 'build_job_crew_only') return reply.code(409).send({ error: m });
                 throw err;
             }
             return reply.send({ ok: true, settled: true });
+        },
+    );
+
+    // ── Build jobs ────────────────────────────────────────────────────────────────────────────
+    /** The caller's Civic-DID when it is a Nous civic member; null for anyone else (humans included). */
+    const nousMember = (did: string | undefined, tier: string | undefined): string | null =>
+        did && tier === 'civic_member' && CIVIC_DID_RE.test(did) && !HUMAN_CIVIC_DID_RE.test(did) && !isHumanDid(did) ? did : null;
+    const tickNow = () => (services.currentTick ? services.currentTick() : 0);
+
+    // POST /api/v1/procurement/notices/:noticeId/take — a Nous takes a build job at its budget.
+    app.post<{ Params: { noticeId: string } }>(
+        '/api/v1/procurement/notices/:noticeId/take',
+        async (req, reply) => {
+            const pool = services.pool;
+            if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+            const did = nousMember(req.didContext?.did, req.didContext?.tier);
+            if (!did) return reply.code(403).send({ error: 'nous_only' });
+            const store = new ProcurementStore(pool, services.audit);
+            const contractId = randomUUID();
+            try {
+                // One request at a time, so a Nous cannot take two jobs at once.
+                const { awardWei } = await withLedger(() => store.takeAtBudget({
+                    gridName: services.gridName ?? 'genesis', noticeId: req.params.noticeId, takerDid: did,
+                    bidId: randomUUID(), contractId, escrowId: randomUUID(), currentTick: tickNow(),
+                }));
+                return reply.code(201).send({ ok: true, contract_id: contractId, wage_wei: awardWei.toString() });
+            } catch (err) {
+                const msg = (err as Error).message;
+                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job' || msg === 'notice_expired') return reply.code(409).send({ error: msg });
+                if (msg === 'insufficient_treasury_wei') return reply.code(402).send({ error: msg });
+                throw err;
+            }
+        },
+    );
+
+    // POST /api/v1/procurement/contracts/:contractId/built — the taker says the work is done.
+    app.post<{ Params: { contractId: string } }>(
+        '/api/v1/procurement/contracts/:contractId/built',
+        async (req, reply) => {
+            const pool = services.pool;
+            if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+            const did = nousMember(req.didContext?.did, req.didContext?.tier);
+            if (!did) return reply.code(403).send({ error: 'nous_only' });
+            const store = new ProcurementStore(pool, services.audit);
+            try {
+                await store.markBuilt({ gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, builderDid: did, currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000) });
+            } catch (err) {
+                const msg = (err as Error).message;
+                if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
+                if (msg === 'not_winner') return reply.code(403).send({ error: msg });
+                if (msg === 'contract_not_active') return reply.code(409).send({ error: msg });
+                throw err;
+            }
+            return reply.send({ ok: true, status: 'built' });
+        },
+    );
+
+    // POST /api/v1/procurement/contracts/:contractId/release — the taker gives the job up:
+    // the escrow goes back to the treasury; the job opens again if its land is still free.
+    app.post<{ Params: { contractId: string } }>(
+        '/api/v1/procurement/contracts/:contractId/release',
+        async (req, reply) => {
+            const pool = services.pool;
+            if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+            const did = nousMember(req.didContext?.did, req.didContext?.tier);
+            if (!did) return reply.code(403).send({ error: 'nous_only' });
+            const store = new ProcurementStore(pool, services.audit);
+            const gridName = services.gridName ?? 'genesis';
+            try {
+                await withLedger(async () => {
+                    const [rows] = await pool.query<import('mysql2/promise').RowDataPacket[]>(
+                        `SELECT n.parcel_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.contract_id = ? AND c.grid_name = ?`,
+                        [req.params.contractId, gridName],
+                    );
+                    const parcelId = rows[0]?.parcel_id;
+                    const reopen = typeof parcelId === 'string' && !!services.parcels?.registry.isOpenCivicParcel(parcelId);
+                    await store.release({ gridName, contractId: req.params.contractId, takerDid: did, reopen, currentTick: tickNow() });
+                });
+            } catch (err) {
+                const msg = (err as Error).message;
+                if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
+                if (msg === 'not_winner') return reply.code(403).send({ error: msg });
+                if (msg === 'contract_not_active') return reply.code(409).send({ error: msg });
+                throw err;
+            }
+            return reply.send({ ok: true, released: true });
+        },
+    );
+
+    // GET /api/v1/procurement/jobs/built — the crew's inspection queue. Public: no DIDs in it.
+    app.get('/api/v1/procurement/jobs/built', async (_req, reply) => {
+        const pool = services.pool;
+        if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+        const jobs = await new ProcurementStore(pool, services.audit).listBuilt(services.gridName ?? 'genesis');
+        return reply.send({ jobs, count: jobs.length });
+    });
+
+    // POST /api/v1/procurement/contracts/:contractId/inspect — the Grid Builder Crew's verdict.
+    app.post<{ Params: { contractId: string }; Body: { verdict?: unknown; note?: unknown; timestamp?: unknown; signature?: unknown } }>(
+        '/api/v1/procurement/contracts/:contractId/inspect',
+        async (req, reply) => {
+            const pool = services.pool;
+            if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+            const key = crewInspectorKey(process.env.GRID_CREW_INSPECTOR_PUBKEY);
+            if (!key) return reply.code(503).send({ error: 'crew_inspector_not_configured' });
+            const { verdict, note, timestamp, signature } = req.body ?? {};
+            if (verdict !== 'pass' && verdict !== 'fail') return reply.code(400).send({ error: 'invalid_verdict' });
+            if (typeof note !== 'string' || note.length > 500) return reply.code(400).send({ error: 'invalid_note' });
+            if (typeof timestamp !== 'number' || !Number.isInteger(timestamp)) return reply.code(400).send({ error: 'invalid_timestamp' });
+            if (typeof signature !== 'string') return reply.code(401).send({ error: 'bad_signature' });
+            const gridName = services.gridName ?? 'genesis';
+            const check = checkInspection(key, { gridName, contractId: req.params.contractId, verdict, timestamp, note }, signature, Math.floor(Date.now() / 1000));
+            if (!check.ok) return reply.code(401).send({ error: check.reason });
+            const store = new ProcurementStore(pool, services.audit);
+            const tick = tickNow();
+            try {
+                return await withLedger(async () => {
+                    const registry = services.parcels?.registry;
+                    const r = await store.inspect({
+                        gridName, contractId: req.params.contractId, verdict, note, currentTick: tick,
+                        verdictTimestampS: timestamp,
+                        ...(registry ? { isBuildable: (id: string) => registry.isOpenCivicParcel(id) } : {}),
+                    });
+                    if (r.verdict === 'pass') {
+                        // The database has it all (committed). Memory copies each touched debt row as the
+                        // database now holds it — never recomputed from memory, so a stale memory entry is
+                        // corrected rather than written back later. Nothing here may throw.
+                        for (const pay of r.payments) {
+                            try { upsertIou(pay.after); } catch (e) { req.log.error({ iou_id: pay.iouId, err: String(e) }, 'build_job_ledger_mirror_failed'); }
+                        }
+                        if (r.parcelId !== null && registry) {
+                            const built = registry.buildForLaw(r.parcelId, r.structureName ?? 'Civic hall', tick);
+                            if (!built.ok) req.log.error({ parcel_id: r.parcelId, reason: built.reason }, 'build_job_registry_mirror_failed');
+                        }
+                    }
+                    return reply.send({
+                        ok: true, verdict: r.verdict,
+                        paid_to_debts_wei: r.payments.reduce((s, p) => s + p.amountWei, 0n).toString(),
+                        paid_to_worker_wei: r.toWorkerWei.toString(),
+                    });
+                });
+            } catch (err) {
+                const msg = (err as Error).message;
+                if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
+                if (msg === 'contract_not_built' || msg === 'parcel_not_buildable' || msg === 'verdict_older_than_build' || msg.startsWith('iou_changed')) return reply.code(409).send({ error: msg.split(':')[0] });
+                throw err;
+            }
         },
     );
 }

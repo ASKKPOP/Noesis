@@ -32,6 +32,11 @@ export interface ProcurementBridgeDeps {
     pool: Pool;
     /** Optional audit chain — forwarded to ProcurementStore for procurement.notice_issued. */
     audit?: AuditChain;
+    /**
+     * Build jobs (operator 2026-12-01): true when a parcel is free civic land a law may name
+     * (civic zone kind, unowned, unbuilt). Absent → every bill that names a parcel is skipped.
+     */
+    isOpenCivicParcel?: (parcelId: string) => boolean;
 }
 
 export class GovernanceEngine {
@@ -79,6 +84,11 @@ export class GovernanceEngine {
      */
     attachProcurementBridge(deps: ProcurementBridgeDeps): void {
         this.procurementDeps = deps;
+    }
+
+    /** Late-wire the civic-land check for build-job bills (the parcel registry exists later). */
+    attachProcurementParcelCheck(check: (parcelId: string) => boolean): void {
+        if (this.procurementDeps) this.procurementDeps.isOpenCivicParcel = check;
     }
 
     /**

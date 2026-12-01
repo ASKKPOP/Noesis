@@ -223,13 +223,13 @@ describe('a debtor can pay a debt', () => {
         expect(h.db.accts.balanceOf(CAROL)).toBe(0n);
     });
 
-    it('a debt closed by removing a role is not a paid debt, and cannot be paid afterwards', async () => {
+    it('removing a role keeps the debt, and it can still be paid afterwards (operator 2026-12-01)', async () => {
         const id = await aliceOwesBob(50);
         h.db.accts.seedAccount(ALICE, 80);
         await h.post(ALICE, `/api/v1/civic/parcels/${SHOP}/roles/revoke`, { holder_civic_did: BOB });
-        expect(h.db.iou(id)).toMatchObject({ settled_tick: TICK, paid_tick: null });
-        expect((await h.post(ALICE, `/api/v1/civic/ious/${id}/pay`)).statusCode).toBe(409);
-        expect(h.db.accts.balanceOf(ALICE)).toBe(80n);
+        expect(h.db.iou(id)).toMatchObject({ settled_tick: null, paid_tick: null });
+        expect((await h.post(ALICE, `/api/v1/civic/ious/${id}/pay`)).statusCode).toBe(200);
+        expect(h.db.accts.balanceOf(ALICE)).toBe(30n);
     });
 
     it('paying emits nothing on the chain: a debt is bookkeeping between two', async () => {

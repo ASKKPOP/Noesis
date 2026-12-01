@@ -452,6 +452,13 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // D-MONEY-10 — award and acceptance of public work are Polis-only acts.
     'POST /api/v1/procurement/notices/:noticeId/award':         'government_only',
     'POST /api/v1/procurement/contracts/:contractId/settle':    'government_only',
+    // Build jobs (operator 2026-12-01): a Nous takes and builds; the crew's signed verdict pays.
+    'POST /api/v1/procurement/notices/:noticeId/take':          'civic_did_required',
+    'POST /api/v1/procurement/contracts/:contractId/built':     'civic_did_required',
+    'GET /api/v1/procurement/jobs/built':                       'public',
+    'POST /api/v1/procurement/contracts/:contractId/release':   'civic_did_required',
+    // Signed by the Grid Builder Crew's inspector key (checked in the handler, crew-inspector.ts).
+    'POST /api/v1/procurement/contracts/:contractId/inspect':   'public',
 
     // Phase 41 Sleep Cycle (SLEEP-01..05) — presence + inbox + queue-aware send.
     // All 6 routes registered explicitly per OBS-36-01.

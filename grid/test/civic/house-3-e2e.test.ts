@@ -23,8 +23,8 @@
  *   4. UNIQUENESS — a duplicate place name → 409 place_name_taken.
  *   5. RING — a ring-expansion bill enacted via gov.law_enacted ({action:'seed_ring', ring:N})
  *      seeds a new ring at frontier prices (idempotent, NO audit emit).
- *   6. SEVERANCE — revoking the staff role drains the IOU ledger (outstandingFor → 0) then
- *      traverses the severance FSM to ARCHIVED → zoning.role_revoked.
+ *   6. SEVERANCE — revoking the staff role KEEPS the IOU (operator 2026-12-01: revoke never
+ *      erases a debt) and traverses the severance FSM to ARCHIVED → zoning.role_revoked.
  *   7. HUMAN — a human attempting any role grant is rejected (D-NH-07).
  *   8. PRIVACY — no raw DID, no board/task/scope/place content on any payload; all DIDs HEX64.
  */
@@ -138,7 +138,7 @@ beforeEach(() => {
 });
 
 describe('HOUSE-3 Definition of Done — roles → co-work → shop/place → revenue → severance end-to-end', () => {
-    it('grants a staff role, runs a funded AND an IOU co-work session, binds+names a shop, collects structure revenue, expands a ring, then severs the role draining the IOU', async () => {
+    it('grants a staff role, runs a funded AND an IOU co-work session, binds+names a shop, collects structure revenue, expands a ring, then severs the role keeping the IOU', async () => {
         const env = buildGenesisApp();
         await env.ready;
         const { app, audit, parcelRegistry, nousRegistry, accts, shops } = env;
@@ -216,7 +216,7 @@ describe('HOUSE-3 Definition of Done — roles → co-work → shop/place → re
         //        (cowork.completeTask with funded:false). It records an IOU instead of moving
         //        Ousia (never free), then the cowork_session is appended via the SAME sole
         //        producer the route uses. The IOU makes OWNER (host=debtor) owe STAFF
-        //        (worker=creditor) — the very obligation the later severance drain settles. ──
+        //        (worker=creditor) — the obligation that outlives the later revoke. ──
         const post2 = await postUnfundedCowork(env, SHOP, OWNER, STAFF, 40);
         // The IOU is now outstanding: host (OWNER) owes the worker (STAFF) 40 Bios.
         expect(outstandingFor(OWNER)).toBe(40);
@@ -297,15 +297,15 @@ describe('HOUSE-3 Definition of Done — roles → co-work → shop/place → re
         // Ring seeding is world-creation — it emits NOTHING on the audit chain.
         expect(audit.all().length).toBe(auditLenBeforeRing);
 
-        // ── 6. SEVERANCE — revoking the staff role drains the IOU ledger (outstandingFor → 0)
-        //        THEN traverses the severance FSM to ARCHIVED → zoning.role_revoked. ──
+        // ── 6. SEVERANCE — revoking the staff role keeps the IOU (operator 2026-12-01) and
+        //        traverses the severance FSM to ARCHIVED → zoning.role_revoked. ──
         expect(outstandingFor(OWNER)).toBe(40); // the unfunded IOU is still open going in.
         env.setCtx({ did: OWNER, tier: 'civic_member' });
         const revoke = await POST(app, `/api/v1/civic/parcels/${SHOP}/roles/revoke`, { holder_civic_did: STAFF });
         expect(revoke.statusCode).toBe(200);
 
-        // SETTLEMENT drained the open IOU between the pair BEFORE REVOKE (D-NH-06).
-        expect(outstandingFor(OWNER)).toBe(0);
+        // Revoke never erases a debt: the host still owes the worker (D-NH-06 amended).
+        expect(outstandingFor(OWNER)).toBe(40);
         // The edge was downgraded to retained history (FSM ARCHIVED) → roleOf resolves to null.
         expect(parcelRegistry.roleOf(SHOP, STAFF)).toBeNull();
 

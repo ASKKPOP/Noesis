@@ -30,7 +30,7 @@ import { TEMPLATE_ZONE_META, type ZoneKind } from '../zoning/zone-types.js';
 import { FURNITURE_CATALOG, isValidFurniture } from './furniture.js';
 import { RECLAIM_GRACE_PERIODS, foundingStructureOf } from './founding-law.js';
 import { type Role, type GrantableRole, type RoleEdge, isHumanDid } from './roles.js';
-import { advanceSeverance, makeIouDrain, type SeveranceState } from './severance.js';
+import { advanceSeverance, type SeveranceState } from './severance.js';
 import { registerPlace } from './place-registry.js';
 import type { ShopRegistry } from '../economy/shop-registry.js';
 
@@ -270,6 +270,27 @@ export class ParcelRegistry {
         };
         p.structure = structure;
         return { ok: true, parcel: this.clone(p) };
+    }
+
+    /**
+     * A law's build job finished and passed the crew's inspection (operator 2026-12-01): the
+     * parcel gets an open civic hall (`venue`, the type every civic structure has). It stays
+     * ownerless — the building is the Polis's, not the worker's. Only free civic land.
+     */
+    buildForLaw(address: string, name: string, tick: number): ParcelResult<BuildReason> {
+        const p = this.parcels.get(address);
+        if (!p) return { ok: false, reason: 'parcel_not_found' };
+        if (p.ownerDid !== null) return { ok: false, reason: 'not_owner' };
+        if (p.structure !== null) return { ok: false, reason: 'already_built' };
+        if (this.zones.get(p.zoneId)?.kind !== 'civic') return { ok: false, reason: 'type_zone_mismatch' };
+        p.structure = { name, type: 'venue', visibility: 'open', builtAtTick: tick, namedAddress: null };
+        return { ok: true, parcel: this.clone(p) };
+    }
+
+    /** True when the parcel is free civic land a build-job law may name: civic kind, unowned, unbuilt. */
+    isOpenCivicParcel(address: string): boolean {
+        const p = this.parcels.get(address);
+        return !!p && p.ownerDid === null && p.structure === null && this.zones.get(p.zoneId)?.kind === 'civic';
     }
 
     /**
@@ -515,14 +536,13 @@ export class ParcelRegistry {
         if (!edge) return 'ARCHIVED';
         const forCause = reason === 'for_cause';
         let state: SeveranceState = 'ACTIVE';
-        // SETTLEMENT drains every outstanding IOU between the pair BEFORE REVOKE (D-NH-06):
-        // makeIouDrain settles them via credit-ledger.settleIou. owner↔holder is the pair.
+        // Revoke never touches a debt (operator 2026-12-01, D-NH-06 amended): what either side owes
+        // the other stays owed, to be paid with money or by paid Grid work. SETTLEMENT moves nothing.
         const host = this.parcels.get(address)?.ownerDid ?? edge.granted_by_civic_did;
-        const drainIous = makeIouDrain(host, holderDid, tick);
         // Step the FSM to completion (request-driven; no clock.onTick — D-60-11).
         for (let i = 0; i < 8 && state !== 'ARCHIVED'; i++) {
             state = advanceSeverance({
-                state, parcel_id: address, host, holder: holderDid, forCause, drainIous,
+                state, parcel_id: address, host, holder: holderDid, forCause,
             });
         }
         // Downgrade the edge to retained history — keep the row (trust continuity), never delete.

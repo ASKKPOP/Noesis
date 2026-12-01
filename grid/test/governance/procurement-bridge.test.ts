@@ -264,3 +264,43 @@ describe('Governance → RFP bridge (procurement bill enactment)', () => {
         expect(tallied[0].payload.outcome).toBe('passed');
     });
 });
+
+describe('Build-job bills (operator 2026-12-01: civic zones only)', () => {
+    async function enactBuildJob(check: ((id: string) => boolean) | undefined, parcel: unknown) {
+        const { audit, store, engine } = freshDeps();
+        const { pool, insertCalls } = makeMockPool();
+        engine.attachProcurementBridge({ pool, audit });
+        if (check) engine.attachProcurementParcelCheck(check);
+        await appendProposalOpened(audit, {
+            proposer_did: 'did:noesis:eng-0',
+            body_text: procurementBill({
+                title: 'Ring hall', spec: 'An open civic hall', budget_wei: '300', zone: 'infrastructure',
+                function_type: 'hall', deadline_offset_ticks: 50, parcel_id: parcel, structure_name: 'Ring hall',
+            }),
+            deadline_tick: 100, currentTick: 1, store, _proposalIdOverride: 'prop-build-job',
+        });
+        await enactYes(store, 'prop-build-job', 4);
+        await engine.onTickClosed(100);
+        await new Promise((r) => setTimeout(r, 20));
+        return insertCalls().filter((q) => q.includes('INSERT INTO procurement_notices'));
+    }
+
+    it('a bill naming free civic land issues a build job with the parcel', async () => {
+        const inserts = await enactBuildJob((id) => id === 'genesis:infrastructure:0005', 'genesis:infrastructure:0005');
+        expect(inserts).toHaveLength(1);
+        expect(inserts[0]).toContain('parcel_id, structure_name');
+    });
+
+    it('a bill naming land that is not free civic land issues nothing', async () => {
+        expect(await enactBuildJob(() => false, 'genesis:residential:0001')).toHaveLength(0);
+    });
+
+    it('with no civic-land check wired, a bill naming a parcel issues nothing', async () => {
+        expect(await enactBuildJob(undefined, 'genesis:infrastructure:0005')).toHaveLength(0);
+    });
+
+    it('a malformed parcel id issues nothing', async () => {
+        expect(await enactBuildJob(() => true, 'Robert"); DROP TABLE')).toHaveLength(0);
+        expect(await enactBuildJob(() => true, 42)).toHaveLength(0);
+    });
+});

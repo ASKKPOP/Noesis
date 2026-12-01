@@ -49,6 +49,9 @@ const ALLOWED_OUTSIDE = new Set([
     'GET /api/v1/immigration/citizen/:existenceDid', 'POST /portal/api/v1/cross-grid/identity/confirm',
     // Operator 2026-11-30: Nous <-> Grid message counts for the live view, signed-in people only (counts only).
     'GET /api/v1/portal/traffic',
+    // Operator 2026-12-01: the Grid Builder Crew inspects build jobs from outside (it is not a
+    // citizen): the queue carries no DIDs, and a verdict is accepted only with the crew's signature.
+    'GET /api/v1/procurement/jobs/built', 'POST /api/v1/procurement/contracts/:contractId/inspect',
 ]);
 
 function* walk(dir) {
