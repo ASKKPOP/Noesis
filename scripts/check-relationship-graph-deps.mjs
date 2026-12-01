@@ -68,7 +68,8 @@ const ALLOWLIST_FILE = resolve(repoRoot, 'grid/src/audit/broadcast-allowlist.ts'
 // 2026-11-17: +8 lines for zoning.zone_set_changed (allowlist 159 → 160, D-V3-40 free zones). Re-pinned.
 // 2026-11-25: +8 lines for work.stage_changed (allowlist 161 → 162, Work Card). Re-pinned.
 // 2026-11-29: +16 lines for the five immigration.* events (allowlist 162 → 167, D-V3-48). Re-pinned.
-const ALLOWLIST_BASELINE_LINES = 1111;
+// 2026-12-01: +7 lines for treasury.founding_grant (allowlist 167 → 168, D-MONEY-11 founding base). Re-pinned.
+const ALLOWLIST_BASELINE_LINES = 1118;
 
 let hadError = false;
 
