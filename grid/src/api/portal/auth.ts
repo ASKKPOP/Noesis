@@ -126,13 +126,32 @@ export async function issuePortalSession(reply: FastifyReply, human: HumanRecord
     });
 }
 
+/**
+ * The sites a wallet sign-in message may be signed for (SECURITY 2026-12-01, D-SEC-11): GRID_SIWE_DOMAINS,
+ * comma-separated (prod: the DOMAIN, portal. and system.). Without the check, a message signed for any
+ * other site with one of our nonces signed its holder in here. Unset (tests, local dev): no list, so
+ * any domain is accepted, as before.
+ */
+export function siweDomains(env: NodeJS.ProcessEnv = process.env): string[] | null {
+    const raw = (env['GRID_SIWE_DOMAINS'] ?? '').split(',').map((d) => d.trim().toLowerCase()).filter((d) => d.length > 0);
+    return raw.length > 0 ? raw : null;
+}
+
+/** P-SIWE-01: a message is accepted only when its domain is on the list (exact host, case-insensitive). */
+export function siweDomainAllowed(domain: unknown, allowed: readonly string[] | null): boolean {
+    if (allowed === null) return true;
+    return typeof domain === 'string' && allowed.includes(domain.trim().toLowerCase());
+}
+
 export function registerPortalAuthRoutes(
     app: FastifyInstance,
     services: GridServices,
 ): void {
     // GET /api/v1/portal/auth/nonce
     app.get('/api/v1/portal/auth/nonce', async (_req, reply) => {
-        const nonce = randomUUID();
+        // SIWE nonces are letters and digits only (EIP-4361): a UUID's hyphens made every wallet
+        // message fail to parse, so no wallet sign-in could succeed (fixed 2026-12-01).
+        const nonce = randomUUID().replace(/-/g, '');
         // Prune expired entries before adding a new one (CR-01: prevent unbounded growth).
         const now = Date.now();
         for (const [k, ts] of nonceMap) {
@@ -163,6 +182,12 @@ export function registerPortalAuthRoutes(
             return reply.status(400).send({ error: 'invalid_siwe_message' });
         }
 
+        // D-SEC-11: the message must have been signed for this site, not another one holding our nonce
+        const allowedDomains = siweDomains();
+        if (!siweDomainAllowed(siweMessage.domain, allowedDomains)) {
+            return reply.status(401).send({ error: 'siwe_domain_mismatch' });
+        }
+
         const nonce = siweMessage.nonce;
         const nonceCreatedAt = nonceMap.get(nonce);
         if (nonceCreatedAt === undefined) {
@@ -176,7 +201,7 @@ export function registerPortalAuthRoutes(
 
         let verifyResult: Awaited<ReturnType<typeof siweMessage.verify>>;
         try {
-            verifyResult = await siweMessage.verify({ signature, nonce });
+            verifyResult = await siweMessage.verify({ signature, nonce, ...(allowedDomains ? { domain: siweMessage.domain } : {}) });
         } catch {
             return reply.status(401).send({ error: 'invalid_signature' });
         }

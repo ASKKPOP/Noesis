@@ -1,7 +1,10 @@
 """AAU Fetcher — async HTTP fetch with backoff, robots.txt, SSRF guard (Phase 15).
 
 Safety:
-  - SSRF: blocks loopback (127.x, ::1) and private RFC-1918 ranges.
+  - SSRF: blocks every address that is not public (loopback, private, link-local, carrier NAT,
+    unspecified, reserved, multicast, IPv4-mapped forms of those), and a host that does not resolve.
+    Redirects are followed by hand, at most MAX_REDIRECTS, each hop checked again (2026-12-01:
+    they used to be followed blindly, so a public page could send the Brain to a private address).
   - robots.txt: cached per domain for the lifetime of the fetcher instance.
   - Exponential backoff + jitter on 429 / 5xx / timeout.
   - Content-type check before returning — rejects binary content.
@@ -34,6 +37,21 @@ _PRIVATE_NETS = [
     ipaddress.ip_network("::1/128"),
     ipaddress.ip_network("fc00::/7"),
 ]
+
+
+MAX_REDIRECTS = 5
+
+
+def is_public_address(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """True only for a globally routable unicast address (an IPv4-mapped IPv6 is judged as its IPv4)."""
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    if any(addr in net for net in _PRIVATE_NETS):
+        return False
+    return not (
+        addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_multicast
+        or addr.is_reserved or addr.is_unspecified or not addr.is_global
+    )
 
 
 class AAUFetcher:
@@ -78,10 +96,12 @@ class AAUFetcher:
         headers = {"User-Agent": self._config.user_agent}
         timeout = self._config.fetch_timeout_seconds
 
-        async with httpx.AsyncClient(http2=True, follow_redirects=True, timeout=timeout) as client:
+        async with httpx.AsyncClient(http2=True, follow_redirects=False, timeout=timeout) as client:
             for attempt in range(self._config.fetch_max_retries):
                 try:
-                    resp = await client.get(url, headers=headers)
+                    resp = await self._get_following(client, url, headers)
+                    if resp is None:
+                        return None
                 except (httpx.TimeoutException, httpx.ConnectError) as exc:
                     wait = (2 ** attempt) + random.uniform(0, 0.5)
                     logger.debug("Fetcher: %s on attempt %d — retry in %.1fs", exc, attempt, wait)
@@ -117,6 +137,32 @@ class AAUFetcher:
 
         return None
 
+    async def _get_following(self, client, url: str, headers: dict):
+        """GET url, following up to MAX_REDIRECTS redirects by hand; every hop must be http(s) and,
+        when private addresses are blocked, public. Returns the final response, or None (refused)."""
+        current = url
+        for _ in range(MAX_REDIRECTS + 1):
+            resp = await client.get(current, headers=headers)
+            if resp.status_code not in (301, 302, 303, 307, 308):
+                return resp
+            location = resp.headers.get("location")
+            if not location:
+                return resp
+            nxt = urllib.parse.urljoin(current, location)
+            if not self.allowed_target(nxt):
+                logger.warning("Fetcher: redirect refused %s -> %s", current, nxt)
+                return None
+            current = nxt
+        logger.warning("Fetcher: too many redirects from %s", url)
+        return None
+
+    def allowed_target(self, url: str) -> bool:
+        """A URL the fetcher may request: http(s), and a public host when private addresses are blocked."""
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https"):
+            return False
+        return not (self._config.block_private_ips and self._is_private(parsed.hostname or ""))
+
     # ── robots.txt ───────────────────────────────────────────────────────────
 
     async def _allows_crawl(self, url: str) -> bool:
@@ -149,24 +195,25 @@ class AAUFetcher:
 
     @staticmethod
     def _is_private(hostname: str) -> bool:
+        """True unless every address the host is or resolves to is public. Fails closed: an empty host,
+        a host that does not resolve, or an address that cannot be read counts as private."""
         if not hostname:
             return True
+        host = hostname.strip("[]")
         try:
-            addr = ipaddress.ip_address(hostname)
-            return any(addr in net for net in _PRIVATE_NETS)
+            return not is_public_address(ipaddress.ip_address(host))
         except ValueError:
             pass
-        # Resolve hostname and check resolved IPs
         try:
-            infos = socket.getaddrinfo(hostname, None)
-            for info in infos:
-                addr_str = info[4][0]
-                try:
-                    addr = ipaddress.ip_address(addr_str)
-                    if any(addr in net for net in _PRIVATE_NETS):
-                        return True
-                except ValueError:
-                    pass
+            infos = socket.getaddrinfo(host, None)
         except Exception:
-            pass
+            return True
+        if not infos:
+            return True
+        for info in infos:
+            try:
+                if not is_public_address(ipaddress.ip_address(str(info[4][0]).split("%")[0])):
+                    return True
+            except ValueError:
+                return True
         return False

@@ -13,7 +13,7 @@ final class BrainProcess: ObservableObject {
     var onExit: (() -> Void)?
 
     /// Launch `python -m noesis_brain`. Returns why it could not start, or nil.
-    func start(settings: AppSettings, secret: String, nousName: String) -> String? {
+    func start(settings: AppSettings, secret: String, nousName: String, anthropicKey: String? = nil) -> String? {
         if isRunning { return "The Brain is already running." }
         guard !settings.brainDir.isEmpty else { return "Set the Brain directory in Settings first." }
         guard FileManager.default.isExecutableFile(atPath: settings.python) else {
@@ -36,9 +36,11 @@ final class BrainProcess: ObservableObject {
         // The Brain takes its name, and from it its Nous ID, from here, not from the file.
         env["NOUS_NAME"] = nousName.lowercased()
         if settings.joinGrid, let grid = settings.grid { env["GRID_URL"] = grid.absoluteString }
-        env["LLM_PROVIDER"] = "ollama"
-        env["OLLAMA_HOST"] = settings.ollamaHost
-        if !settings.model.isEmpty { env["LLM_MODEL"] = settings.model }
+        // what the Nous thinks with (Settings → Brain): Ollama here, or Claude with the owner's own key
+        switch BrainEnv.llm(settings, anthropicKey: anthropicKey) {
+        case .failure(let why): return why.message
+        case .success(let llm): env.merge(llm) { _, chosen in chosen }
+        }
         env.merge(settings.environment) { _, extra in extra }
         process.environment = env
 

@@ -198,7 +198,8 @@ final class AppModel: ObservableObject {
     }
 
     private func launchBrain() -> String? {
-        let problem = brain.start(settings: settings, secret: secret, nousName: nousName)
+        let key = settings.brainProvider == .claude ? AnthropicKey.read() : nil
+        let problem = brain.start(settings: settings, secret: secret, nousName: nousName, anthropicKey: key)
         if problem == nil { brainStartedAt = Date() }
         return problem
     }
@@ -234,6 +235,8 @@ final class AppModel: ObservableObject {
     /// The Brain asks the model server afresh for every thought, so it reconnects by
     /// itself the moment the server answers again; this keeps checking and reports.
     private func checkLocalAI() async {
+        // a Nous thinking with Claude needs no model server on this Mac
+        guard settings.brainProvider == .ollama else { localAINotice = nil; return }
         do {
             _ = try await LocalModels.installed(host: settings.ollamaHost)
             if localAIWatch.recovered() {
