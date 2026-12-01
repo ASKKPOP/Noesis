@@ -89,6 +89,8 @@ services:
       # People's Google sign-in (POST /portal/auth/oauth/google): the Grid checks the ID token
       # was issued for this client ID. Same value the Portal page uses; empty = 503 unconfigured.
       GRID_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_ID:-}
+      # D-SEC-11: wallet sign-in messages must be signed for one of these sites
+      GRID_SIWE_DOMAINS: "${DOMAIN:-localhost},portal.${DOMAIN:-localhost},system.${DOMAIN:-localhost}"
     volumes:
       - grid_secrets:/var/lib/noesis-grid
 
