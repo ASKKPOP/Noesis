@@ -52,3 +52,12 @@ describe('P-DEBTWORK-06 crew-signed verdicts', () => {
         expect(crewInspectorKey(rsa)).toBeNull();
     });
 });
+
+describe('cross-repo vector (noesis-grid-builder packages/crewd/test/inspect.test.ts has the same one)', () => {
+    it('the crew tool and the Grid sign and check the identical text', () => {
+        const pub = 'MCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=';
+        const sig = 'Y/S5or19qe241Bs0CnU75BE/wLPby4wmjFE4r3m335dk2SGiIbodDbBpYUO20FxVtRhfT0GUbtQfvl41DVzJAA==';
+        const c: InspectionClaim = { gridName: 'genesis', contractId: '11111111-1111-4111-8111-111111111111', verdict: 'pass', timestamp: 1_800_000_000, note: 'door and hall as tasked' };
+        expect(checkInspection(crewInspectorKey(pub)!, c, sig, 1_800_000_000)).toEqual({ ok: true });
+    });
+});

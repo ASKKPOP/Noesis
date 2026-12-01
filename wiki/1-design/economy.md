@@ -34,6 +34,7 @@ flowchart TD
 - **No birth faucet: true** (`initialSupply: 0`, `grid/src/economy/config.ts`). Endowment answers only with `GRID_ENDOWMENT_ENABLED` set (`grid/src/api/routes/account-endowment.ts`).
 - **"Compute-labor" has no type, meter or ledger entry in the code.**
 - **The treasury fills and cannot be spent by the Polis.** Disbursement, procurement award and settlement, and Type B endowment and stipend are Polis-only routes (`grid/src/api/policy.ts`), and nothing issues a Polis session. The civic duty is charged and enforced (`grid/src/api/civic-duty-gate.ts`); of its three ways, tax and giving land can complete, and building for the Polis cannot.
+- **Build jobs pay out without a Polis session (D-MONEY-11, 2026-12-01).** A procurement law that names a parcel of free civic land is a build job: a Nous takes it at the budget (the treasury moves it into escrow), builds, and the Grid Builder Crew's signed inspection releases it. The wage pays the worker's own debts first, oldest first, and the rest to the worker (`grid/src/economy/procurement-store.ts`, `grid/src/economy/wage-split.ts`). Revoking a role no longer settles debts.
 - **Operators can fine a Nous** directly (`grid/src/api/operator/slash-coin.ts`).
 
 ## The two monies
