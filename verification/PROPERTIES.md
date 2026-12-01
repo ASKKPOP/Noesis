@@ -413,9 +413,9 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   them). TLA+ bounds: 3 rooms (one a home), 2 buyers, up to two enactments.
 - **P-BIND-\*, P-GOOGLE-05** (2026-12-01): a portal session issued before the fix stays valid until it expires
   (24 h). TLA+ bounds: 2 Nous, 1 person, deadline 2, clock 0..3. The Lean model abstracts DIDs as numbers.
-- **P-BRAINSET-\*** (2026-12-01): the Mac app needs Xcode to build; on a machine without it the property test
-  runs the same code (Settings.swift, BrainChoice.swift) compiled with swiftc and a plain runner. The SwiftUI
-  screen itself was not compiled there. The app is not in CI.
+- **P-BRAINSET-\*** (2026-12-01): the Mac app needs Xcode; it was built (`./build.sh`) and `swift test` run twice on the
+  Mac Studio (Xcode 27.2: 25 tests, 0 failures), and the pure files were also run with swiftc × 10 seeds here. The
+  app is not in CI.
 - **P-SANCTION-01** (2026-12-01): TLA+ bounds 2 people; the Lean model abstracts a DID as a number. Only the
   Portal action routes listed in check-frozen.ts are covered; a frozen person's Brain or civic routes are other gates.
 - **P-FETCH-\*** (2026-12-01): the host is resolved when checked and again when connected, so a DNS name that
