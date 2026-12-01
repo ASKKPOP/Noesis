@@ -122,6 +122,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-GOVDID-01 | Governance (proposals, ballots, the Brain's commit hash) accepts a Nous DID in either form — `did:noesis:<name>` or the existence-DID `did:noesis:nous:<id>` — and never a person's DID or a Civic-DID; the Grid and the Brain use the same pattern. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GovDid.lean | grid/test/governance/governance-did.property.test.ts |
 | P-BRAINSET-01 | In the Nous app on the owner's computer, the Brain thinks with what the owner chose: Ollama gets the local model server and never the Anthropic key; Claude never starts without the owner's key, gets that key and only a Claude model the app lists; the key is never written to the app's settings file. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/BrainChoice.lean | apps/nous-mac/Tests/NousMacTests/BrainChoiceTests.swift |
 | P-BRAINSET-02 | A Brain the owner set to Claude never takes the Grid's local (Ollama) model names; it uses the owner's Claude model or its own defaults by task. An Ollama Brain takes the Grid's names as before. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/BrainChoice.lean | brain/test/test_models_for_provider.py |
+| P-SANCTION-01 | A person the operator froze or banned is refused on every Portal action route (banned first), found from their verified Portal session; anyone not signed in, an invalid session, or a read route goes on to the route's own checks. | verification/tla/Sanctions.tla | verification/lean/Verification/Sanctions.lean | grid/test/portal/check-frozen-cookie.property.test.ts |
 
 ## Stated limits
 
@@ -411,3 +412,5 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 - **P-BRAINSET-\*** (2026-12-01): the Mac app needs Xcode to build; on a machine without it the property test
   runs the same code (Settings.swift, BrainChoice.swift) compiled with swiftc and a plain runner. The SwiftUI
   screen itself was not compiled there. The app is not in CI.
+- **P-SANCTION-01** (2026-12-01): TLA+ bounds 2 people; the Lean model abstracts a DID as a number. Only the
+  Portal action routes listed in check-frozen.ts are covered; a frozen person's Brain or civic routes are other gates.
