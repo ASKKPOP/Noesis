@@ -65,6 +65,16 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 56 — 2026‑11‑30/12‑01 · deck 2 opened; the crew keeps building</h2>
+  <p class="sub">Class C in this repo (wiki, this log). The skeleton upgrade is builder PR 42 (class B, tests only; TLA+ N/A, Lean NOT VERIFIED).</p>
+  <ul>
+    <li><b>Operator: “open deck 2, keep building”, then “deck2 ok, merge and upgrade now”.</b> The crew may not change a Grid's skeleton, and the only built-in way to change it (a fresh run) wipes crew work. Builder PR 42 adds <code>crew skeleton-upgrade &lt;grid&gt;</code>: it adds skeleton files a Grid lacks and changes only fields the reference owns, never removes a file, never touches crew files, refuses while a run is live, and runs the checker before it commits. Dry run on Genesis: 52 to add, 7 to change, nothing removed. Run: Genesis <code>8de6b0e</code>, 104 parcels, deck 2 open on all six wings, 1,311 checks, 0 failed; the first Mac was told before and after.</li>
+    <li><b>Deck 2 fitted out</b> (each room after a different deck-1 room of its kind, so the deck varies): offices (<code>f13326c</code>), market halls (<code>8fb216e</code>), workshops (<code>082b4e3</code>), plant rooms (<code>44552d5</code>); the 24 homes on deck 2 are sold empty and got only a reception lobby (<code>254156f</code>); window rows along deck 2 on wings A and B (<code>9ab4281</code>). 1,951 checks, 0 failed. Draw 10.74 MW of 24.00 MW; reserve 33.4 h.</li>
+    <li><b>Earlier rounds the same night:</b> more signs in market halls (<code>97f7a97</code>), workbenches and desks in the other workshops and offices (<code>0e32b5b</code>, <code>3248831</code>), plant room F-04 (<code>0d09868</code>), access hatches on wings D and E (<code>392e4fb</code>), a second light ring and a records sheet in the Wing A homes (<code>f34a131</code>). The rounded, clad exterior buildings went live (main <code>252b274</code>).</li>
+    <li><b>Operator: zoom “very fast, make slow”; “scroll left right up down by mouse”; “click any object, then show full detail”.</b> Builder PR 43, viewer page regenerated: one wheel notch now about 5% and eased; right-drag, middle-drag, shift-drag, arrow keys and two-finger trackpad scroll pan; a click on a room, building, hull part, section, spoke or craft opens a panel with everything the model knows about it (and Look inside for rooms). Not tried on a real mouse wheel, trackpad or phone.</li>
+    <li><span class="q">Claude's choices: deck-2 layouts copied from other deck-1 rooms of the same kind (varied, not invented); deck-2 window rows dimmer than deck 1. Found full and left alone: the Civic Center, the hub's outside, the wings' outer city.</span></li>
+  </ul>
+
   <h2>Session 55 — 2026‑11‑30 · the crew builds without stopping; finished exteriors</h2>
   <p class="sub">Class C in this repo (viewer page, this log). Builder PRs 39, 40; crew rounds land in Genesis.</p>
   <ul>
