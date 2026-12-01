@@ -44,7 +44,9 @@ import { CatalogStore } from './civic/catalog-store.js';
 import { catalogEnvironment } from './civic/genesis-catalog.js';
 import { getEnvironment } from './registry/grid-environments.js';
 import { gridRecordFromConfig } from './registry/grid-record-from-config.js';
-import { deckParcels, gravityPrice, recordPolisOverride } from './civic/founding-law.js';
+import { deckParcels, gravityPrice, recordPolisOverride, genesisBaseParcels, genesisBaseParcelIds, GENESIS_BASE } from './civic/founding-law.js';
+import { ProcurementStore } from './economy/procurement-store.js';
+import { randomUUID } from 'node:crypto';
 import { TREASURY_DID } from './api/routes/registry.js';
 import type { GenesisConfig } from './genesis/types.js';
 import { createImmigration } from './immigration/service.js';
@@ -302,6 +304,30 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // D-V3-40: land rules key on each zone's kind — load this Grid's legislated zone set.
         parcelRegistry.setZones(await new ZoneRegistry(presencePool, chain!).listZones(config.genesisConfig.gridName));
         console.log(`[civic] parcels loaded: ${parcelCount}`);
+        // D-MONEY-11 founding base (operator 2026-12-01, "make base", "Founding grant"): open the
+        // base civic land beside the hub and, once per Grid, fund the treasury with exactly the wage
+        // of a build job on each free base parcel. Idempotent; a failure is logged, never fatal.
+        try {
+            const gridName = config.genesisConfig.gridName;
+            const fresh = genesisBaseParcels(gridName, new Map(parcelRegistry.list().map((p) => [p.id, p])));
+            for (const p of fresh) parcelRegistry.upsert(p);
+            if (fresh.length > 0) await parcelStore.insertParcels(fresh);
+            const free = genesisBaseParcelIds(gridName).filter((id) => parcelRegistry.isOpenCivicParcel(id));
+            if (free.length > 0) {
+                const tick = launcher.clock.currentTick;
+                const founded = await new ProcurementStore(presencePool, chain ?? undefined).foundBase({
+                    gridName, lawRef: GENESIS_BASE.lawRef, currentTick: tick, deadlineTick: tick + 5_256_000,
+                    jobs: free.map((id, i) => ({
+                        noticeId: randomUUID(), parcelId: id, structureName: `Base hall ${i + 1}`,
+                        title: `Build base hall ${i + 1}`, wageWei: GENESIS_BASE.wageWei,
+                        spec: 'An open civic hall on free civic land beside the hub (founding base, D-MONEY-11).',
+                    })),
+                });
+                console.log(`[civic] founding base: ${fresh.length} parcels opened; ${founded ? `${free.length} build jobs posted, treasury granted ${GENESIS_BASE.wageWei * BigInt(free.length)} wei` : 'already founded'}`);
+            }
+        } catch (e) {
+            console.error('[civic] founding base failed', e instanceof Error ? e.message : e);
+        }
         parcels = { registry: parcelRegistry, store: parcelStore };
         // Groups & Holdings · Phase 1 (D-GROUP-04): seed the five founding Businesses as
         // orbital anchors in the business sector (idempotent). Each freshly-inserted row

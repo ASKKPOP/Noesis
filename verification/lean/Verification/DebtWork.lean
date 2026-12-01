@@ -108,6 +108,26 @@ theorem only_built_moves (k g p : Bool) : inspect k g p .active = .active := by
 theorem no_key_no_pay (g p : Bool) (s : Status) : inspect false g p s = s := by
   cases s <;> simp [inspect]
 
+/-- P-DEBTWORK-07: the founding base. `found` funds the treasury with exactly the sum of the base
+    wages, and only when the Grid has not been founded; founding again changes nothing. -/
+structure Treasury where
+  balance : Nat
+  founded : Bool
+
+def found (wages : List Nat) (t : Treasury) : Treasury :=
+  if t.founded then t else { balance := t.balance + wages.sum, founded := true }
+
+theorem grant_is_jobs_total (wages : List Nat) (b : Nat) :
+    (found wages { balance := b, founded := false }).balance = b + wages.sum := by
+  simp [found]
+
+theorem found_once (wages : List Nat) (t : Treasury) : found wages (found wages t) = found wages t := by
+  cases t with
+  | mk b f => cases f <;> simp [found]
+
+/-- The Genesis base: 8 jobs of 200 wei, a grant of 1,600 wei. -/
+theorem genesis_grant : (List.replicate 8 200).sum = 1600 := by decide
+
 end DebtWork
 
 #print axioms DebtWork.conserves
@@ -119,3 +139,6 @@ end DebtWork
 #print axioms DebtWork.no_key_no_pay
 #print axioms DebtWork.paid_at_most_once
 #print axioms DebtWork.only_built_moves
+#print axioms DebtWork.grant_is_jobs_total
+#print axioms DebtWork.found_once
+#print axioms DebtWork.genesis_grant

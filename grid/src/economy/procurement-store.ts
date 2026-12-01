@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { debitTreasuryWeiOnConn, creditAccountOnConn, creditTreasuryWeiOnConn } from './wei-ops.js';
+import { appendTreasuryFoundingGrant } from '../audit/append-treasury-founding-grant.js';
 import { earnCreditOnConn } from './credit-ops.js';
 import { splitWage } from './wage-split.js';
 import type { IouEntry } from '../civic/credit-ledger.js';
@@ -492,33 +493,36 @@ export class ProcurementStore {
     }
 
     /**
-     * The taker gives a build job up (active or built, never once paid): the escrow goes back to
-     * the treasury and the job is cancelled. The notice opens again when its land is still free
-     * civic land (`reopen`), else it is cancelled too. The way out of a job stuck for any reason.
+     * The founding base (D-MONEY-11, operator 2026-12-01 "Founding grant"): in ONE transaction the
+     * treasury receives exactly the jobs' total wage and every base job is posted. Once per Grid:
+     * if any notice already carries `lawRef`, nothing happens and false is returned.
      */
-    async release(p: { gridName: string; contractId: string; takerDid: string; reopen: boolean; currentTick: number }): Promise<void> {
+    async foundBase(p: {
+        gridName: string; lawRef: string; deadlineTick: number; currentTick: number;
+        jobs: readonly { noticeId: string; parcelId: string; structureName: string; title: string; spec: string; wageWei: bigint }[];
+    }): Promise<boolean> {
+        if (p.jobs.length === 0 || p.jobs.some((j) => j.wageWei <= 0n)) throw new Error('invalid_amount');
+        const grant = p.jobs.reduce((t, j) => t + j.wageWei, 0n);
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
-            const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, winner_did, award_wei, escrow_id, notice_id FROM procurement_contracts WHERE contract_id = ? AND grid_name = ? FOR UPDATE`,
-                [p.contractId, p.gridName],
+            const [done] = await conn.query<RowDataPacket[]>(
+                `SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND polis_authorization_ref = ? LIMIT 1 FOR UPDATE`,
+                [p.gridName, p.lawRef],
             );
-            const c = rows[0];
-            if (!c) throw new Error('contract_not_found');
-            if (String(c.winner_did) !== p.takerDid) throw new Error('not_winner');
-            if (c.status !== 'active' && c.status !== 'built') throw new Error('contract_not_active');
-            const award = BigInt(c.award_wei);
-            // Reopen only a job that can still be taken (before its deadline); otherwise it ends here.
-            const [nrows] = await conn.query<RowDataPacket[]>(
-                `SELECT deadline_tick FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
-                [String(c.notice_id), p.gridName],
-            );
-            const reopen = p.reopen && nrows[0] !== undefined && p.currentTick <= Number(nrows[0].deadline_tick);
-            if (award > 0n) await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: award, currentTick: p.currentTick });
-            await conn.query(`UPDATE labor_escrow SET status = 'reclaimed', updated_at = ? WHERE escrow_id = ? AND status = 'funded'`, [p.currentTick, String(c.escrow_id)]);
-            await conn.query(`UPDATE procurement_contracts SET status = 'cancelled', updated_at = ? WHERE contract_id = ? AND grid_name = ?`, [p.currentTick, p.contractId, p.gridName]);
-            await conn.query(`UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ? AND grid_name = ?`, [reopen ? 'open' : 'cancelled', p.currentTick, String(c.notice_id), p.gridName]);
+            if (done.length > 0) {
+                await conn.rollback();
+                return false;
+            }
+            await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: grant, currentTick: p.currentTick });
+            for (const j of p.jobs) {
+                await conn.query(
+                    `INSERT INTO procurement_notices
+                       (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, zone, function_type, parcel_id, structure_name, status, deadline_tick, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+                    [j.noticeId, p.gridName, p.lawRef, j.title, j.spec, j.wageWei.toString(), j.parcelId.split(':')[1], 'civic_hall', j.parcelId, j.structureName, p.deadlineTick, p.currentTick, p.currentTick],
+                );
+            }
             await conn.commit();
         } catch (err) {
             try { await conn.rollback(); } catch { /* the first error is the one to report */ }
@@ -526,6 +530,23 @@ export class ProcurementStore {
         } finally {
             conn.release();
         }
+        if (this.audit) {
+            try {
+                appendTreasuryFoundingGrant(this.audit, {
+                    amount_wei: grant.toString(), grid_name: p.gridName,
+                    law_ref_hash: sha256Hex(p.lawRef), tick: p.currentTick,
+                });
+                for (const j of p.jobs) {
+                    appendProcurementNoticeIssued(this.audit, {
+                        budget_wei: j.wageWei.toString(), function_type: 'civic_hall', notice_id: j.noticeId,
+                        polis_authorization_ref_hash: sha256Hex(p.lawRef), tick: p.currentTick, zone: j.parcelId.split(':')[1]!,
+                    });
+                }
+            } catch (err) {
+                console.error('[procurement] founding base committed; audit append failed', err);
+            }
+        }
+        return true;
     }
 
     /** Build jobs waiting for the crew (no DIDs: the crew judges the work, not the worker). */

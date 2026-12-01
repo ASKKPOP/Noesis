@@ -155,15 +155,10 @@ describe('build jobs', () => {
         expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).statusCode).toBe(409);
     });
 
-    it('the taker can give a job up: the escrow goes back and the job opens again', async () => {
+    it('a taken job must be finished: there is no way to give it up', async () => {
         const id = await takeAndBuild();
-        expect(h.db.accts.treasuryOf()).toBe(700n);
-        expect((await h.post(CREDITOR, `/api/v1/procurement/contracts/${id}/release`)).statusCode).toBe(403);
-        expect((await h.post(NOUS, `/api/v1/procurement/contracts/${id}/release`)).json()).toEqual({ ok: true, released: true });
-        expect(h.db.accts.treasuryOf()).toBe(1_000n);
-        expect(h.db.notices.get(N1)!.status).toBe('open');
-        // and it can be taken again (one live job: the released one no longer counts)
-        expect((await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).statusCode).toBe(201);
+        expect((await h.post(NOUS, `/api/v1/procurement/contracts/${id}/release`)).statusCode).toBe(404);
+        expect(h.db.contracts.get(id)!.status).toBe('built');
     });
 
     it('land that stopped being free civic land: the pass is refused before any money moves', async () => {
@@ -171,10 +166,7 @@ describe('build jobs', () => {
         expect(h.registry.buildForLaw(PARCEL, 'Something else', 1).ok).toBe(true);   // built some other way
         expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).json()).toEqual({ error: 'parcel_not_buildable' });
         expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
-        // the way out: the taker releases it, and since the land is not free, the job is cancelled
-        await h.post(NOUS, `/api/v1/procurement/contracts/${id}/release`);
-        expect(h.db.accts.treasuryOf()).toBe(1_000n);
-        expect(h.db.notices.get(N1)!.status).toBe('cancelled');
+        expect(h.db.contracts.get(id)!.status).toBe('built');
     });
 
     it('a verdict signed before the work was last said to be built is refused', async () => {
@@ -196,15 +188,6 @@ describe('build jobs', () => {
 });
 
 describe('a job past its deadline never holds its parcel', () => {
-    it('released after the deadline: cancelled, not reopened; and a new law for the parcel is accepted', async () => {
-        const id = (await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).json().contract_id;   // deadline 99, tick 9
-        const store = new ProcurementStore(h.db.pool);
-        await store.release({ gridName: 'genesis', contractId: id, takerDid: NOUS, reopen: true, currentTick: 150 });
-        expect(h.db.notices.get(N1)!.status).toBe('cancelled');
-        await store.issueNotice({ gridName: 'genesis', noticeId: N2, polisAuthorizationRef: 'law:2', title: 'Hall again', spec: 's', budgetWei: 100n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 300, currentTick: 151, parcelId: PARCEL, structureName: 'Hall' });
-        expect(h.db.notices.get(N2)!.status).toBe('open');
-    });
-
     it('an open job nobody took by its deadline is closed when a new law names the parcel', async () => {
         const store = new ProcurementStore(h.db.pool);
         await store.issueNotice({ gridName: 'genesis', noticeId: N2, polisAuthorizationRef: 'law:2', title: 'Hall again', spec: 's', budgetWei: 100n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 300, currentTick: 120, parcelId: PARCEL, structureName: 'Hall' });

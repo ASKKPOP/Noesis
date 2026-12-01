@@ -26,10 +26,9 @@ type Step =
     | { k: 'take'; nous: number; notice: number }
     | { k: 'built'; nous: number; contract: number; byWinner: boolean }
     | { k: 'inspect'; contract: number; pass: boolean }
-    | { k: 'debt'; debtor: number; creditor: number; amount: bigint }
-    | { k: 'release'; contract: number; reopen: boolean };
+    | { k: 'debt'; debtor: number; creditor: number; amount: bigint };
 
-const cov = { pass: 0, withDebt: 0, partial: 0, debtAndRest: 0, release: 0 };
+const cov = { pass: 0, withDebt: 0, partial: 0, debtAndRest: 0 };
 
 const step: fc.Arbitrary<Step> = fc.oneof(
     { weight: 2, arbitrary: fc.record({ k: fc.constant('post' as const), parcel: fc.nat(2), budget: fc.bigInt({ min: 1n, max: 500n }) }) },
@@ -37,7 +36,6 @@ const step: fc.Arbitrary<Step> = fc.oneof(
     { weight: 4, arbitrary: fc.record({ k: fc.constant('built' as const), nous: fc.nat(2), contract: fc.nat(1000), byWinner: fc.integer({ min: 0, max: 4 }).map((n) => n > 0) }) },
     { weight: 4, arbitrary: fc.record({ k: fc.constant('inspect' as const), contract: fc.nat(1000), pass: fc.boolean() }) },
     { weight: 4, arbitrary: fc.record({ k: fc.constant('debt' as const), debtor: fc.nat(2), creditor: fc.nat(2), amount: fc.bigInt({ min: 1n, max: 300n }) }) },
-    { weight: 1, arbitrary: fc.record({ k: fc.constant('release' as const), contract: fc.nat(1000), reopen: fc.boolean() }) },
 );
 
 async function run(steps: Step[]): Promise<void> {
@@ -96,14 +94,6 @@ async function run(steps: Step[]): Promise<void> {
                     const left = [...db.ious.values()].filter((i) => i.debtor_civic_did === winner && i.settled_tick === null);
                     expect(left).toEqual([]);
                 }
-            } else if (s.k === 'release') {
-                if (contractIds.length === 0) continue;
-                const c = contractIds[s.contract % contractIds.length]!;
-                const before = String(db.contracts.get(c)!.status);
-                await store.release({ gridName: G, contractId: c, takerDid: String(db.contracts.get(c)!.winner_did), reopen: s.reopen, currentTick: tick });
-                // Released only from a live job, never once paid.
-                expect(['active', 'built']).toContain(before);
-                cov.release++;
             } else {
                 if (s.debtor === s.creditor) continue;
                 const id = `iou:${++iouSeq}`;
@@ -143,7 +133,6 @@ describe('build jobs pay debts — stateful', () => {
         expect(cov.withDebt).toBeGreaterThan(RUNS / 20);
         expect(cov.partial).toBeGreaterThan(0);
         expect(cov.debtAndRest).toBeGreaterThan(0);
-        expect(cov.release).toBeGreaterThan(0);
     }, 120_000);
 
     it('a worker with debts: the crew pass pays the oldest creditor first, the rest to the worker', async () => {

@@ -47,9 +47,8 @@ export function makeProcurementDb(): ProcurementDb {
             }
             return done(n);
         }
-        if (q.startsWith('SELECT deadline_tick FROM procurement_notices WHERE notice_id = ?')) {
-            const n = notices.get(String(p[0]));
-            return rows(n && n.grid_name === p[1] ? [n] : []);
+        if (q.startsWith('SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND polis_authorization_ref = ?')) {
+            return rows([...notices.values()].filter((n) => n.grid_name === p[0] && n.polis_authorization_ref === p[1]).slice(0, 1));
         }
         if (q.startsWith('SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND parcel_id = ?')) {
             return rows([...notices.values()].filter((n) => n.grid_name === p[0] && n.parcel_id === p[1] && (n.status === 'open' || n.status === 'awarded')));
@@ -132,27 +131,6 @@ export function makeProcurementDb(): ProcurementDb {
             const c = contracts.get(String(p[3]));
             if (!c || c.status !== 'built') return done(0);
             c.status = 'settled'; c.settled_count = Number(c.settled_count) + 1; return done(1);
-        }
-        if (q.startsWith('SELECT status, winner_did, award_wei, escrow_id, notice_id FROM procurement_contracts WHERE contract_id = ?')) {
-            const c = contracts.get(String(p[0]));
-            return rows(c && c.grid_name === p[1] ? [c] : []);
-        }
-        if (q.startsWith("UPDATE labor_escrow SET status = 'reclaimed'")) {
-            const e = escrow.get(String(p[1]));
-            if (!e || e.status !== 'funded') return done(0);
-            e.status = 'reclaimed'; return done(1);
-        }
-        if (q.startsWith("UPDATE procurement_contracts SET status = 'cancelled'")) {
-            const c = contracts.get(String(p[1])); if (c) c.status = 'cancelled';
-            return done(c ? 1 : 0);
-        }
-        if (q.startsWith('UPDATE procurement_notices SET status = ?, updated_at = ? WHERE notice_id = ?')) {
-            const n = notices.get(String(p[2])); if (n) n.status = p[0];
-            return done(n ? 1 : 0);
-        }
-        if (q.startsWith('SELECT n.parcel_id FROM procurement_contracts c JOIN procurement_notices n')) {
-            const c = contracts.get(String(p[0]));
-            return rows(c ? [{ parcel_id: notices.get(String(c.notice_id))!.parcel_id }] : []);
         }
         // The Polis paths (bid, award, settle) read these rows; for build jobs they must refuse.
         if (q.startsWith('SELECT status, deadline_tick, parcel_id FROM procurement_notices WHERE notice_id = ?')

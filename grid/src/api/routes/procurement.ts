@@ -19,8 +19,8 @@
  *   POST /api/v1/procurement/contracts/:contractId/built     — the taker says it is built
  *   GET  /api/v1/procurement/jobs/built                      — what waits for the crew
  *   POST /api/v1/procurement/contracts/:contractId/inspect   — the crew's signed verdict
- *   POST /api/v1/procurement/contracts/:contractId/release   — the taker gives the job up (escrow back)
  * A pass pays the worker's debts first from the escrow, then the worker (economy/wage-split.ts).
+ * A job a Nous takes, it must finish: there is no giving up (operator 2026-12-01, "it's law, may change").
  */
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -245,38 +245,6 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 throw err;
             }
             return reply.send({ ok: true, status: 'built' });
-        },
-    );
-
-    // POST /api/v1/procurement/contracts/:contractId/release — the taker gives the job up:
-    // the escrow goes back to the treasury; the job opens again if its land is still free.
-    app.post<{ Params: { contractId: string } }>(
-        '/api/v1/procurement/contracts/:contractId/release',
-        async (req, reply) => {
-            const pool = services.pool;
-            if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
-            const did = nousMember(req.didContext?.did, req.didContext?.tier);
-            if (!did) return reply.code(403).send({ error: 'nous_only' });
-            const store = new ProcurementStore(pool, services.audit);
-            const gridName = services.gridName ?? 'genesis';
-            try {
-                await withLedger(async () => {
-                    const [rows] = await pool.query<import('mysql2/promise').RowDataPacket[]>(
-                        `SELECT n.parcel_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.contract_id = ? AND c.grid_name = ?`,
-                        [req.params.contractId, gridName],
-                    );
-                    const parcelId = rows[0]?.parcel_id;
-                    const reopen = typeof parcelId === 'string' && !!services.parcels?.registry.isOpenCivicParcel(parcelId);
-                    await store.release({ gridName, contractId: req.params.contractId, takerDid: did, reopen, currentTick: tickNow() });
-                });
-            } catch (err) {
-                const msg = (err as Error).message;
-                if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
-                if (msg === 'not_winner') return reply.code(403).send({ error: msg });
-                if (msg === 'contract_not_active') return reply.code(409).send({ error: msg });
-                throw err;
-            }
-            return reply.send({ ok: true, released: true });
         },
     );
 
