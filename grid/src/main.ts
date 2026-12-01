@@ -44,7 +44,7 @@ import { CatalogStore } from './civic/catalog-store.js';
 import { catalogEnvironment } from './civic/genesis-catalog.js';
 import { getEnvironment } from './registry/grid-environments.js';
 import { gridRecordFromConfig } from './registry/grid-record-from-config.js';
-import { gravityPrice, recordPolisOverride } from './civic/founding-law.js';
+import { deckParcels, gravityPrice, recordPolisOverride } from './civic/founding-law.js';
 import { TREASURY_DID } from './api/routes/registry.js';
 import type { GenesisConfig } from './genesis/types.js';
 import { createImmigration } from './immigration/service.js';
@@ -359,6 +359,15 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
                 });
             },
             alreadySeeded: (ring) => parcelRegistry.list().some(p => p.ring === ring),
+            // {action:'open_deck', deck} (2026-12-01): the crew's deck-N rooms become land, as built.
+            openDeck: (deck) => {
+                const opened = deckParcels(config.genesisConfig.gridName, deck, new Map(parcelRegistry.list().map(p => [p.id, p])));
+                for (const p of opened) parcelRegistry.upsert(p);
+                console.log(`[grid] open_deck ${deck}: ${opened.length} parcels opened`);
+                void parcelStore.insertParcels(opened).catch((e) => {
+                    console.error('[grid] open_deck: persisting opened land failed', e instanceof Error ? e.message : e);
+                });
+            },
             amendConstant: (key, value) => recordPolisOverride(key, value),
         });
         presenceService = new PresenceService({
