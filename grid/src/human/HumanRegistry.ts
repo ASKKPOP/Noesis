@@ -79,6 +79,14 @@ export class HumanRegistry {
         return this.passwordHashes.get(`${gridName}:${email.toLowerCase()}`);
     }
 
+    /**
+     * Drop an email user's password (SECURITY 2026-12-01: Google proved the email; a password set at
+     * an unverified sign-up must not keep a way in). Returns whether one was set.
+     */
+    clearPassword(gridName: string, email: string): boolean {
+        return this.passwordHashes.delete(`${gridName}:${email.toLowerCase()}`);
+    }
+
     /** Find by Ethereum address (case-insensitive). */
     findByAddress(gridName: string, eth_address: string): HumanRecord | undefined {
         return this.byAddress.get(`${gridName}:${eth_address.toLowerCase()}`);

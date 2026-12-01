@@ -129,3 +129,25 @@ describe('Google sign-in route', () => {
         }), { seed: SEED, numRuns: RUNS });
     });
 });
+
+describe('P-GOOGLE-05: Google drops a password set without proof of the email (SECURITY 2026-12-01)', () => {
+    it('whoever signed up first with the email, after Google proves it the old password no longer opens the account', async () => {
+        await fc.assert(fc.asyncProperty(fc.emailAddress(), fc.boolean(), fc.boolean(), async (email, preexisting, withPassword) => {
+            const { app, signIn, humanRegistry } = await build();
+            const pre = preexisting ? humanRegistry.createHuman({ email, ...(withPassword ? { password_hash: 'salt:hash' } : {}), grid_name: GRID }) : undefined;
+            const res = await signIn(`good:${email}`);
+            expect([200, 201]).toContain(res.statusCode);
+            if (pre) expect(JSON.parse(res.body).did).toBe(pre.did);
+            expect(humanRegistry.getPasswordHash(GRID, email)).toBeUndefined();
+            await app.close();
+        }), { seed: SEED, numRuns: RUNS });
+    });
+
+    it('a refused token leaves the password as it was', async () => {
+        const { app, signIn, humanRegistry } = await build();
+        humanRegistry.createHuman({ email: 'a@b.co', password_hash: 'salt:hash', grid_name: GRID });
+        expect((await signIn('unverified:a@b.co')).statusCode).toBe(401);
+        expect(humanRegistry.getPasswordHash(GRID, 'a@b.co')).toBe('salt:hash');
+        await app.close();
+    });
+});

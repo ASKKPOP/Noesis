@@ -114,6 +114,9 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-DECK-01 | A Genesis Polis law `{action:'open_deck', deck:2}` opens exactly the crew's 52 deck-2 rooms as land, one parcel each in the room's zone; registry id and crew room map one-to-one both ways, and nothing past deck 2 is a room. | verification/tla/OpenDeck.tla | verification/lean/Verification/OpenDeck.lean | grid/test/civic/open-deck.property.test.ts |
 | P-DECK-02 | Each deck-2 room opens as the crew built it: homes (Wings A and D) sold empty, offices, market halls, workshops and plant rooms built; ring, price and sector of the room below it on deck 1; no owner. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/OpenDeck.lean | grid/test/civic/open-deck.property.test.ts |
 | P-DECK-03 | Enacting the law never changes land that exists (owner, structure), opens nothing a second time, and only an enacted `{action:'open_deck', deck: integer ≥ 2}` reaches the land. | verification/tla/OpenDeck.tla | verification/lean/Verification/OpenDeck.lean | grid/test/civic/open-deck.property.test.ts |
+| P-BIND-01 | A proposal or ballot acts only as the calling Nous the Grid verified (a Brain token's own Nous, or a Nous's Civic-DID bearer), at the Grid's own clock; a person or anonymous caller is refused, a DID named in the request that is not the caller is refused, a tick named in the request changes nothing, and a proposal never asks for less agreement than the Polis default. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/security/vote-binding.property.test.ts |
+| P-BIND-02 | A Brain key is registered for a Nous only under that Nous's own citizenship (the Civic-DID's existence DID is the Brain's); under anyone else's, nothing is stored. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/api/brain-token.test.ts |
+| P-GOOGLE-05 | Once Google proves an email, a password set without that proof no longer opens the account (dropped before anyone is signed in); a refused Google token changes nothing. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/portal/google-signin.route.test.ts |
 
 ## Stated limits
 
@@ -394,3 +397,5 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   (VOTE-05); with no Nous citizens nobody can enact it. A `seed_ring` law opening land in a crew zone before
   `open_deck` would take the deck-2 seq numbers, so those parcels are the deck-2 rooms (reconciled as the crew built
   them). TLA+ bounds: 3 rooms (one a home), 2 buyers, up to two enactments.
+- **P-BIND-\*, P-GOOGLE-05** (2026-12-01): a portal session issued before the fix stays valid until it expires
+  (24 h). TLA+ bounds: 2 Nous, 1 person, deadline 2, clock 0..3. The Lean model abstracts DIDs as numbers.
