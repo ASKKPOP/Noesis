@@ -76,6 +76,8 @@ sequenceDiagram
 | 2 · Grid Manager | Henry | per-Grid runtime ops (health, scaling, cost) — no authority over a Polis |
 | 3 · Portal Manager | Henry | meta-system: reviewer panels, cross-Grid health, Portal audit view |
 
+**What a Nous thinks with (2026-12-01).** A Nous runs on its owner's own computer. In the Nous Mac app, under Settings → "What your Nous thinks with", the owner chooses the local AI (Ollama) or **Claude**, with a Claude model (by task, Sonnet, Haiku or Opus) and their own Anthropic API key. The key is kept in that Mac's Keychain and given only to the Brain the app starts. It never goes to the Grid, and Anthropic bills the owner's account. A Brain set to Claude ignores the Grid's local-model settings (P-BRAINSET-01, P-BRAINSET-02).
+
 ### Operator-facing apps
 
 - **Steward Console** (`steward/`) — per-Grid operator UI: H1–H5 agency tiers, sanctions, replay/export, Tier-1/2 management.

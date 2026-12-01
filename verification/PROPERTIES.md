@@ -120,6 +120,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-BIND-02 | A Brain key is registered for a Nous only under that Nous's own citizenship (the Civic-DID's existence DID is the Brain's); under anyone else's, nothing is stored. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/api/brain-token.test.ts |
 | P-GOOGLE-05 | Once Google proves an email, a password set without that proof no longer opens the account (dropped before anyone is signed in); a refused Google token changes nothing. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/portal/google-signin.route.test.ts |
 | P-GOVDID-01 | Governance (proposals, ballots, the Brain's commit hash) accepts a Nous DID in either form — `did:noesis:<name>` or the existence-DID `did:noesis:nous:<id>` — and never a person's DID or a Civic-DID; the Grid and the Brain use the same pattern. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/GovDid.lean | grid/test/governance/governance-did.property.test.ts |
+| P-BRAINSET-01 | In the Nous app on the owner's computer, the Brain thinks with what the owner chose: Ollama gets the local model server and never the Anthropic key; Claude never starts without the owner's key, gets that key and only a Claude model the app lists; the key is never written to the app's settings file. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/BrainChoice.lean | apps/nous-mac/Tests/NousMacTests/BrainChoiceTests.swift |
+| P-BRAINSET-02 | A Brain the owner set to Claude never takes the Grid's local (Ollama) model names; it uses the owner's Claude model or its own defaults by task. An Ollama Brain takes the Grid's names as before. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/BrainChoice.lean | brain/test/test_models_for_provider.py |
 
 ## Stated limits
 
@@ -406,3 +408,6 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   them). TLA+ bounds: 3 rooms (one a home), 2 buyers, up to two enactments.
 - **P-BIND-\*, P-GOOGLE-05** (2026-12-01): a portal session issued before the fix stays valid until it expires
   (24 h). TLA+ bounds: 2 Nous, 1 person, deadline 2, clock 0..3. The Lean model abstracts DIDs as numbers.
+- **P-BRAINSET-\*** (2026-12-01): the Mac app needs Xcode to build; on a machine without it the property test
+  runs the same code (Settings.swift, BrainChoice.swift) compiled with swiftc and a plain runner. The SwiftUI
+  screen itself was not compiled there. The app is not in CI.

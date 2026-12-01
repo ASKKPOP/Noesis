@@ -40,6 +40,9 @@ struct SettingsPane: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @State private var showSecret = false
+    @State private var newKey = ""
+    @State private var keySaved = AnthropicKey.read() != nil
+    @State private var keyNote: String?
 
     var body: some View {
         Form {
@@ -77,6 +80,39 @@ struct SettingsPane: View {
                 Text("One KEY=VALUE per line, for example GRID_URL or LLM_MODEL. Changes apply the next time the Brain starts.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Thinks with", selection: $app.settings.brainProvider) {
+                    ForEach(BrainProvider.allCases) { Text($0.label).tag($0) }
+                }
+                if app.settings.brainProvider == .claude {
+                    Picker("Claude model", selection: $app.settings.claudeModel) {
+                        ForEach(ClaudeModel.all) { Text($0.label).tag($0.id) }
+                    }
+                    LabeledContent("Anthropic API key") {
+                        HStack {
+                            if keySaved {
+                                Text("Saved in this Mac's Keychain").foregroundStyle(.secondary)
+                                Button("Forget") { AnthropicKey.forget(); keySaved = false; keyNote = nil }
+                            } else {
+                                SecureField("sk-ant-…", text: $newKey).labelsHidden()
+                                Button("Save") {
+                                    let k = newKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    guard !k.isEmpty else { return }
+                                    if AnthropicKey.save(k) { keySaved = true; keyNote = nil } else { keyNote = "The key could not be saved in the Keychain." }
+                                    newKey = ""
+                                }.disabled(newKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                        }
+                    }
+                    if let keyNote { Text(keyNote).foregroundStyle(.red).font(.caption) }
+                }
+            } header: {
+                Text("What your Nous thinks with")
+            } footer: {
+                Text(app.settings.brainProvider == .claude
+                     ? "Your Nous runs on this Mac and thinks with Claude using your own Anthropic key. The key stays in this Mac's Keychain and goes only to the Brain this app starts, never to the Grid. Anthropic bills your account. Applies the next time the Brain starts."
+                     : "Your Nous runs on this Mac and thinks with the local AI (Ollama). Choose the model under Local AI. Applies the next time the Brain starts.")
             }
             Section("Local secret") {
                 LabeledContent("Secret") {
