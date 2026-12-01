@@ -14,6 +14,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { ProcurementStore } from '../../src/economy/procurement-store.js';
 import { makeProcurementDb } from '../helpers/procurement-db.js';
+import { workingTimePay } from '../../src/economy/working-time.js';
 
 const SEED = Number(process.env.FC_SEED ?? Date.now() % 2 ** 31);
 const RUNS = Number(process.env.FC_RUNS ?? 1_000);
@@ -22,22 +23,22 @@ const NOUS = ['did:civic:noesis:n-a', 'did:civic:noesis:n-b', 'did:civic:noesis:
 const PARCELS = ['genesis:infrastructure:0101', 'genesis:infrastructure:0102', 'genesis:infrastructure:0103'];
 
 type Step =
-    | { k: 'post'; parcel: number; budget: bigint }
+    | { k: 'post'; parcel: number; budget: bigint; rate: bigint | null }
     | { k: 'take'; nous: number; notice: number }
     | { k: 'built'; nous: number; contract: number; byWinner: boolean }
     | { k: 'inspect'; contract: number; pass: boolean }
-    | { k: 'debt'; debtor: number; creditor: number; amount: bigint }
-    | { k: 'release'; contract: number; reopen: boolean };
+    | { k: 'debt'; debtor: number; creditor: number; amount: bigint };
 
-const cov = { pass: 0, withDebt: 0, partial: 0, debtAndRest: 0, release: 0 };
+const cov = { pass: 0, fail: 0, withDebt: 0, partial: 0, debtAndRest: 0 };
+/** Each step is ten minutes of real time, so working time spans minutes to hours. */
+const SECS_PER_STEP = 600;
 
 const step: fc.Arbitrary<Step> = fc.oneof(
-    { weight: 2, arbitrary: fc.record({ k: fc.constant('post' as const), parcel: fc.nat(2), budget: fc.bigInt({ min: 1n, max: 500n }) }) },
+    { weight: 2, arbitrary: fc.record({ k: fc.constant('post' as const), parcel: fc.nat(2), budget: fc.bigInt({ min: 1n, max: 500n }), rate: fc.option(fc.bigInt({ min: 1n, max: 400n }), { nil: null }) }) },
     { weight: 3, arbitrary: fc.record({ k: fc.constant('take' as const), nous: fc.nat(2), notice: fc.nat(1000) }) },
     { weight: 4, arbitrary: fc.record({ k: fc.constant('built' as const), nous: fc.nat(2), contract: fc.nat(1000), byWinner: fc.integer({ min: 0, max: 4 }).map((n) => n > 0) }) },
     { weight: 4, arbitrary: fc.record({ k: fc.constant('inspect' as const), contract: fc.nat(1000), pass: fc.boolean() }) },
     { weight: 4, arbitrary: fc.record({ k: fc.constant('debt' as const), debtor: fc.nat(2), creditor: fc.nat(2), amount: fc.bigInt({ min: 1n, max: 300n }) }) },
-    { weight: 1, arbitrary: fc.record({ k: fc.constant('release' as const), contract: fc.nat(1000), reopen: fc.boolean() }) },
 );
 
 async function run(steps: Step[]): Promise<void> {
@@ -64,46 +65,55 @@ async function run(steps: Step[]): Promise<void> {
         try {
             if (s.k === 'post') {
                 const id = `notice-${noticeIds.length}`;
-                await store.issueNotice({ gridName: G, noticeId: id, polisAuthorizationRef: `law:${id}`, title: 'Civic hall', spec: 's', budgetWei: s.budget, zone: 'infrastructure', functionType: 'hall', deadlineTick: tick + 100, currentTick: tick, parcelId: PARCELS[s.parcel]!, structureName: 'Hall' });
+                await store.issueNotice({ gridName: G, noticeId: id, polisAuthorizationRef: `law:${id}`, title: 'Civic hall', spec: 's', budgetWei: s.budget, zone: 'infrastructure', functionType: 'hall', deadlineTick: tick + 100, currentTick: tick, parcelId: PARCELS[s.parcel]!, structureName: 'Hall', ...(s.rate === null ? {} : { rateWeiPerHour: s.rate }) });
                 noticeIds.push(id);
             } else if (s.k === 'take') {
                 if (noticeIds.length === 0) continue;
                 const n = noticeIds[s.notice % noticeIds.length]!;
                 const cid = `contract-${contractIds.length}`;
-                await store.takeAtBudget({ gridName: G, noticeId: n, takerDid: NOUS[s.nous]!, bidId: `bid-${cid}`, contractId: cid, escrowId: `esc-${cid}`, currentTick: tick });
+                await store.takeAtBudget({ gridName: G, noticeId: n, takerDid: NOUS[s.nous]!, bidId: `bid-${cid}`, contractId: cid, escrowId: `esc-${cid}`, currentTick: tick, nowS: tick * SECS_PER_STEP });
                 contractIds.push(cid);
             } else if (s.k === 'built') {
                 if (contractIds.length === 0) continue;
                 const c = contractIds[s.contract % contractIds.length]!;
                 const builder = s.byWinner ? String(db.contracts.get(c)!.winner_did) : NOUS[s.nous]!;
-                await store.markBuilt({ gridName: G, contractId: c, builderDid: builder, currentTick: tick, nowS: tick });
+                await store.markBuilt({ gridName: G, contractId: c, builderDid: builder, currentTick: tick, nowS: tick * SECS_PER_STEP });
             } else if (s.k === 'inspect') {
                 if (contractIds.length === 0) continue;
                 const c = contractIds[s.contract % contractIds.length]!;
                 const statusBefore = settledBefore.get(c);
                 const winner = String(db.contracts.get(c)!.winner_did);
-                const r = await store.inspect({ gridName: G, contractId: c, verdict: s.pass ? 'pass' : 'fail', note: 'n', currentTick: tick, verdictTimestampS: tick });
+                const row = { ...db.contracts.get(c)! };
+                const notice = db.notices.get(String(row.notice_id))!;
+                const r = await store.inspect({ gridName: G, contractId: c, verdict: s.pass ? 'pass' : 'fail', note: 'n', currentTick: tick, verdictTimestampS: tick * SECS_PER_STEP });
                 // P-DEBTWORK-04: only a `built` contract is judged.
                 expect(statusBefore).toBe('built');
-                if (r.verdict === 'pass') {
+                // P-DEBTWORK-08: pass or fail, the working time is paid, never above the cap.
+                expect(r.paidWei).toBe(workingTimePay({
+                    rateWeiPerHour: notice.rate_wei_per_hour === null ? null : BigInt(String(notice.rate_wei_per_hour)),
+                    capWei: BigInt(String(row.award_wei)), takenAtS: Number(row.taken_at_s), builtAtS: Number(row.built_at_s),
+                }));
+                expect(r.paidWei <= BigInt(String(row.award_wei))).toBe(true);
+                expect(r.payments.reduce((t, x) => t + x.amountWei, 0n) + r.toWorkerWei).toBe(r.paidWei);
+                if (r.verdict === 'fail') {
+                    cov.fail++;
+                    // Fired: the job opens again, and this Nous can never take it.
+                    expect(db.contracts.get(c)!.status).toBe('fired');
+                    // reopened while it can still be taken (deadline not passed), else cancelled
+                    expect(notice.status).toBe(tick <= Number(notice.deadline_tick) ? 'open' : 'cancelled');
+                    await expect(store.takeAtBudget({ gridName: G, noticeId: String(row.notice_id), takerDid: winner, bidId: 'x', contractId: `retake-${c}`, escrowId: 'y', currentTick: tick, nowS: tick * SECS_PER_STEP })).rejects.toThrow(/fired_from_job|already_has_job|insufficient_treasury_wei|notice_expired/);
+                }
+                {
                     cov.pass++;
                     if (r.payments.length > 0) cov.withDebt++;
                     if (r.payments.some((p) => !p.full)) cov.partial++;
                     if (r.toWorkerWei > 0n && r.payments.length > 0) cov.debtAndRest++;
                 }
-                if (r.verdict === 'pass' && r.toWorkerWei > 0n) {
+                if (r.toWorkerWei > 0n) {
                     // P-DEBTWORK-03: the worker is paid only when it owes nothing any more.
                     const left = [...db.ious.values()].filter((i) => i.debtor_civic_did === winner && i.settled_tick === null);
                     expect(left).toEqual([]);
                 }
-            } else if (s.k === 'release') {
-                if (contractIds.length === 0) continue;
-                const c = contractIds[s.contract % contractIds.length]!;
-                const before = String(db.contracts.get(c)!.status);
-                await store.release({ gridName: G, contractId: c, takerDid: String(db.contracts.get(c)!.winner_did), reopen: s.reopen, currentTick: tick });
-                // Released only from a live job, never once paid.
-                expect(['active', 'built']).toContain(before);
-                cov.release++;
             } else {
                 if (s.debtor === s.creditor) continue;
                 const id = `iou:${++iouSeq}`;
@@ -111,7 +121,7 @@ async function run(steps: Step[]): Promise<void> {
             }
         } catch (e) {
             const msg = (e as Error).message;
-            expect(msg).toMatch(/^(parcel_has_job|notice_not_open|notice_expired|already_has_job|insufficient_treasury_wei|contract_not_found|not_winner|contract_not_active|contract_not_built|parcel_not_buildable)/);
+            expect(msg).toMatch(/^(parcel_has_job|notice_not_open|notice_expired|already_has_job|insufficient_treasury_wei|contract_not_found|not_winner|contract_not_active|contract_not_built|parcel_not_buildable|fired_from_job)/);
         }
         // P-DEBTWORK-02: conservation after every step.
         expect(total()).toBe(start);
@@ -122,6 +132,12 @@ async function run(steps: Step[]): Promise<void> {
         for (const d of NOUS) {
             const live = [...db.contracts.values()].filter((c) => c.winner_did === d && (c.status === 'active' || c.status === 'built'));
             expect(live.length).toBeLessThanOrEqual(1);
+        }
+        // P-DEBTWORK-04: a Nous fired from a job never holds it again.
+        for (const c of db.contracts.values()) {
+            if (c.status !== 'active' && c.status !== 'built') continue;
+            const firedHere = [...db.contracts.values()].some((f) => f.status === 'fired' && f.notice_id === c.notice_id && f.winner_did === c.winner_did);
+            expect(firedHere).toBe(false);
         }
         // P-DEBTWORK-05: a debt never grows, and an outstanding one stays ≥ 1.
         for (const i of db.ious.values()) {
@@ -143,7 +159,7 @@ describe('build jobs pay debts — stateful', () => {
         expect(cov.withDebt).toBeGreaterThan(RUNS / 20);
         expect(cov.partial).toBeGreaterThan(0);
         expect(cov.debtAndRest).toBeGreaterThan(0);
-        expect(cov.release).toBeGreaterThan(0);
+        expect(cov.fail).toBeGreaterThan(0);
     }, 120_000);
 
     it('a worker with debts: the crew pass pays the oldest creditor first, the rest to the worker', async () => {
@@ -151,16 +167,12 @@ describe('build jobs pay debts — stateful', () => {
         db.seedParcel(PARCELS[0]!);
         db.accts.seedTreasury(1_000n);
         const store = new ProcurementStore(db.pool);
-        await store.issueNotice({ gridName: G, noticeId: 'n1', polisAuthorizationRef: 'law:1', title: 'Hall', spec: 's', budgetWei: 300n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 99, currentTick: 1, parcelId: PARCELS[0]!, structureName: 'Hall' });
+        await store.issueNotice({ gridName: G, noticeId: 'n1', polisAuthorizationRef: 'pps:1', title: 'Hall', spec: 's', budgetWei: 300n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 99, currentTick: 1, parcelId: PARCELS[0]!, structureName: 'Hall' });
         db.seedIou({ iou_id: 'iou:2', creditor: NOUS[2]!, debtor: NOUS[0]!, amount: 120n, created_tick: 5 });
         db.seedIou({ iou_id: 'iou:1', creditor: NOUS[1]!, debtor: NOUS[0]!, amount: 100n, created_tick: 2 });
-        await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 6 });
+        await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 6, nowS: 0 });
         expect(db.accts.treasuryOf()).toBe(700n);
         await expect(store.inspect({ gridName: G, contractId: 'c', verdict: 'pass', note: '', currentTick: 7, verdictTimestampS: 7 })).rejects.toThrow('contract_not_built');
-        await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 7, nowS: 7 });
-        const fail = await store.inspect({ gridName: G, contractId: 'c', verdict: 'fail', note: 'wrong wall', currentTick: 8, verdictTimestampS: 8 });
-        expect(fail.payments).toEqual([]);
-        expect(db.contracts.get('c')!.status).toBe('active');
         await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 9, nowS: 9 });
         const r = await store.inspect({ gridName: G, contractId: 'c', verdict: 'pass', note: 'ok', currentTick: 10, verdictTimestampS: 10 });
         expect(r.payments.map((p) => [p.iouId, p.amountWei, p.full])).toEqual([['iou:1', 100n, true], ['iou:2', 120n, true]]);
@@ -174,6 +186,37 @@ describe('build jobs pay debts — stateful', () => {
         expect(db.accts.balanceOf(NOUS[0]!)).toBe(80n);
     });
 
+    it('a fail after the deadline pays the time and cancels the job instead of reopening it', async () => {
+        const db = makeProcurementDb();
+        db.seedParcel(PARCELS[0]!);
+        db.accts.seedTreasury(1_000n);
+        const store = new ProcurementStore(db.pool);
+        await store.issueNotice({ gridName: G, noticeId: 'n1', polisAuthorizationRef: 'pps:1', title: 'Hall', spec: 's', budgetWei: 200n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 5, currentTick: 1, parcelId: PARCELS[0]!, structureName: 'Hall' });
+        await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 2, nowS: 0 });
+        await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 9, nowS: 10 });
+        await store.inspect({ gridName: G, contractId: 'c', verdict: 'fail', note: 'x', currentTick: 9, verdictTimestampS: 10 });
+        expect(db.notices.get('n1')!.status).toBe('cancelled');
+    });
+
+    it('working time: 20 wei an hour, 3 hours worked, failed: 60 paid, the rest back, the Nous fired', async () => {
+        const db = makeProcurementDb();
+        db.seedParcel(PARCELS[0]!);
+        db.accts.seedTreasury(1_000n);
+        const store = new ProcurementStore(db.pool);
+        await store.issueNotice({ gridName: G, noticeId: 'n1', polisAuthorizationRef: 'pps:1', title: 'Hall', spec: 's', budgetWei: 200n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 99, currentTick: 1, parcelId: PARCELS[0]!, structureName: 'Hall', rateWeiPerHour: 20n });
+        await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 2, nowS: 1_000 });
+        await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 3, nowS: 1_000 + 3 * 3600 });
+        const r = await store.inspect({ gridName: G, contractId: 'c', verdict: 'fail', note: 'wall missing', currentTick: 4, verdictTimestampS: 1_000 + 3 * 3600 });
+        expect(r.paidWei).toBe(60n);
+        expect(db.accts.balanceOf(NOUS[0]!)).toBe(60n);
+        expect(db.accts.treasuryOf()).toBe(940n);                      // 1000 − 200 + 140 back
+        expect(db.contracts.get('c')!.status).toBe('fired');
+        expect(db.parcels.get(PARCELS[0]!)!.structure_type).toBeNull(); // no hall on a fail
+        await expect(store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b2', contractId: 'c2', escrowId: 'e2', currentTick: 5, nowS: 20_000 })).rejects.toThrow('fired_from_job');
+        await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[1]!, bidId: 'b3', contractId: 'c3', escrowId: 'e3', currentTick: 5, nowS: 20_000 });
+        expect(db.contracts.get('c3')!.status).toBe('active');
+    });
+
     it('more debt than wage: every wei goes to creditors, the last debt is paid in part', async () => {
         const db = makeProcurementDb();
         db.seedParcel(PARCELS[0]!);
@@ -182,7 +225,7 @@ describe('build jobs pay debts — stateful', () => {
         await store.issueNotice({ gridName: G, noticeId: 'n1', polisAuthorizationRef: 'law:1', title: 'Hall', spec: 's', budgetWei: 150n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 99, currentTick: 1, parcelId: PARCELS[0]!, structureName: 'Hall' });
         db.seedIou({ iou_id: 'iou:1', creditor: NOUS[1]!, debtor: NOUS[0]!, amount: 100n, created_tick: 1 });
         db.seedIou({ iou_id: 'iou:2', creditor: NOUS[2]!, debtor: NOUS[0]!, amount: 100n, created_tick: 2 });
-        await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 3 });
+        await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 3, nowS: 0 });
         await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 4, nowS: 4 });
         const r = await store.inspect({ gridName: G, contractId: 'c', verdict: 'pass', note: '', currentTick: 5, verdictTimestampS: 5 });
         expect(r.toWorkerWei).toBe(0n);

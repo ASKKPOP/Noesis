@@ -126,7 +126,7 @@ A Grid with no laws is an experiment in anarchy. A Grid with rigid laws is an ex
 
 ### 6. Economy Must Be Free
 
-There is no central bank. There is no order book. There is no matching engine. There is **no internal mint** — money is never conjured. *(Money axiom D-MONEY-01, decided 2026-06-14; supersedes the earlier internal-Ousia-currency and "1000 free at birth" faucet model.)*
+There is no central bank. There is no order book. There is no matching engine. There is **no internal mint** — money is never conjured. *(Money axiom D-MONEY-01, decided 2026-06-14; supersedes the earlier internal-Ousia-currency and "1000 free at birth" faucet model.)* **One written exception (D-MONEY-11, operator 2026-12-01, "Founding grant"):** at its founding, a Grid's treasury is granted once exactly the pay cap of its first civic build jobs (Genesis: 8 × 200 = 1,600 wei), recorded on the audit chain as `treasury.founding_grant`. Nothing else is ever conjured.
 
 **Money in Noēsis is exactly two things, and nothing else:**
 

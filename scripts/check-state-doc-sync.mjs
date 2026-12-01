@@ -247,9 +247,9 @@ function checkAllowlistCount() {
   }
   const arrayBody = arrayMatch[1];
   const members = arrayBody.match(/^\s+'[a-z][a-z0-9_.]+'/gm) ?? [];
-  if (members.length !== 167) {
+  if (members.length !== 168) {
     failures.push(
-      `ALLOWLIST_MEMBERS count mismatch: expected 167 entries, found ${members.length}.\n` +
+      `ALLOWLIST_MEMBERS count mismatch: expected 168 entries, found ${members.length}.\n` +
       `  Phase 48b reached 86; the Economic Reality Loop / Organs / Loop-Wiring programs grew it\n` +
       `  to 120 (due.* / procurement.* / orbital.* / human.approval.*); W4 adds\n` +
       `  portal.account_endowed (121, D-MONEY-09); W-C3 adds orbital.object_upgraded (158);\n` +
@@ -258,10 +258,15 @@ function checkAllowlistCount() {
       `  D-V3-41 adds operator.grid_visibility_changed (161).\n` +
       `  Work Card adds work.stage_changed (162).\n` +
       `  D-V3-48 Immigration Center adds the five immigration.* events (163-167).\n` +
+      `  D-MONEY-11 founding base adds treasury.founding_grant (168).\n` +
       `  Bump this literal + append below when extending.`,
     );
   }
 
+  // D-MONEY-11: treasury.founding_grant at position 168.
+  if (!text.includes("'treasury.founding_grant'")) {
+    failures.push('ALLOWLIST_MEMBERS missing treasury.founding_grant (D-MONEY-11, position 168).');
+  }
   // D-V3-48: the five immigration.* events at positions 163-167.
   for (const name of ['immigration.pass_issued', 'immigration.pass_refused', 'immigration.pass_revoked',
     'immigration.foreign_confirmed', 'immigration.foreign_refused']) {
