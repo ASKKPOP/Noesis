@@ -65,6 +65,16 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 61 — 2026‑12‑01 · every Genesis home a serviced apartment</h2>
+  <p class="sub">Class C in this repo (wiki, this log). Builder PRs 51–53 (class B: example tests only; property tests, TLA+ and Lean NOT VERIFIED).</p>
+  <ul>
+    <li><b>Operator</b>: “all rooms build initially” … “It's looks like serviced apartment (base item already build), after then Nous will be build they house”; “We building Genesis, don't care other grid”. Decision D-NH-16.</li>
+    <li><b>Builder</b>: PR 51 makes all 72 Genesis homes <code>ready_built</code> and lets <code>skeleton-upgrade</code> set a parcel's <code>offer</code>; the shell rule stays for Grids that sell empty homes (tests on <code>buildYourselfReference</code>). The change deadlocked on the live Grid (the upgrade refuses reception-only homes; with the new reference no land passes), so PR 52 reverted it for one land, run <code>ja2nzosl4p2l</code> took the 60 lobbies off main (<code>4dd570c</code>), PR 53 re-applied it, and <code>crew skeleton-upgrade genesis</code> set the 60 offers (<code>380a73e</code>, 0 failed of 2,074).</li>
+    <li><b>Fault, mine</b>: PR 52 was merged with one of its two CI runs red (a 5 s timeout in <code>host-crew.test.ts</code> on a slow runner; my command chained the merge after <code>tail</code>). PR 53 gives those tests 30 s; both runs green.</li>
+    <li><b>Crew run <code>88tkmulpexb9</code></b> (5 helpers in parallel, 12 homes each): each home = its old lobby byte for byte + a round-walled chamber (Private door on the wall), compute column, 2–3 consoles, records, window, lights; 23–30 parts. The lead's own audit found 4 homes whose chamber wall cut a lobby wall (A-04-d3, A-07-d3, A-11-d3, D-10-d3; the checker has no rule for it); fixed and re-audited twice: 0 lobby changes, 0 intrusions, no repeated layout. Verify OK twice (42 commits). Genesis <code>cf25da9</code>, 2,794 checks, 0 failed; draw 15.07 of 24 MW; heat 43.06 of 81.14 MW; reserve 33.3 h.</li>
+    <li><b>Open, the first Mac's</b>: the parcel registry still sells Wing D and the deck-2/3 homes as bare land; asked on the stack (#153).</li>
+  </ul>
+
   <h2>Session 60 — 2026‑12‑01 · the Treasury and Tax Office</h2>
   <p class="sub">Class C in this repo (wiki, viewer page, this log). Builder PR 49 (class B, tests only; TLA+ N/A, Lean NOT VERIFIED).</p>
   <ul>
