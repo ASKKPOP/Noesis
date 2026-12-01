@@ -128,12 +128,12 @@ export const GENESIS_CREW_PARCELS: Readonly<Record<string, readonly string[]>> =
 export const CREW_BUILT_GRID = 'genesis';
 
 /**
- * Decks the crew has opened on every wing (2026-12-01: deck 2, operator "open deck 2"). A wing's
+ * Decks the crew has opened on every wing (2026-12-01: decks 2 and 3, operator "open deck 2"). A wing's
  * deck-d parcels repeat its deck-1 rooms: zone seq n·(d−1)+k is room <wing>-<kk>-d<d>, where n is the
  * zone's deck-1 count. The hub is one hall, never decked. The registry holds deck-d land only once
  * a Genesis Polis law opens it ({action:'open_deck', deck:d}, ring-expansion.ts).
  */
-export const GENESIS_DECKS_OPEN = 2;
+export const GENESIS_DECKS_OPEN = 3;
 
 /** Room `room` (a deck-1 id like A-01-d1) on deck `deck`. */
 const onDeck = (room: string, deck: number): string => room.replace(/-d1$/, `-d${deck}`);

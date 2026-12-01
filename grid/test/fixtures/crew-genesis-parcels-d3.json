@@ -1,0 +1,290 @@
+{
+ "source": "https://noesiis.com/grids/data/genesis.json",
+ "commit": "bc23dd512acd80dcd844e19347132ba334d755aa",
+ "parcels": [
+  {
+   "id": "A-01-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-02-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-03-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-04-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-05-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-06-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-07-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-08-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-09-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-10-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-11-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "A-12-d3",
+   "wing": "A",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "B-01-d3",
+   "wing": "B",
+   "zone": "business"
+  },
+  {
+   "id": "B-02-d3",
+   "wing": "B",
+   "zone": "business"
+  },
+  {
+   "id": "B-03-d3",
+   "wing": "B",
+   "zone": "business"
+  },
+  {
+   "id": "B-04-d3",
+   "wing": "B",
+   "zone": "business"
+  },
+  {
+   "id": "B-05-d3",
+   "wing": "B",
+   "zone": "business"
+  },
+  {
+   "id": "B-06-d3",
+   "wing": "B",
+   "zone": "business"
+  },
+  {
+   "id": "B-07-d3",
+   "wing": "B",
+   "zone": "business"
+  },
+  {
+   "id": "B-08-d3",
+   "wing": "B",
+   "zone": "business"
+  },
+  {
+   "id": "C-01-d3",
+   "wing": "C",
+   "zone": "shopping"
+  },
+  {
+   "id": "C-02-d3",
+   "wing": "C",
+   "zone": "shopping"
+  },
+  {
+   "id": "C-03-d3",
+   "wing": "C",
+   "zone": "shopping"
+  },
+  {
+   "id": "C-04-d3",
+   "wing": "C",
+   "zone": "shopping"
+  },
+  {
+   "id": "C-05-d3",
+   "wing": "C",
+   "zone": "shopping"
+  },
+  {
+   "id": "C-06-d3",
+   "wing": "C",
+   "zone": "shopping"
+  },
+  {
+   "id": "C-07-d3",
+   "wing": "C",
+   "zone": "shopping"
+  },
+  {
+   "id": "C-08-d3",
+   "wing": "C",
+   "zone": "shopping"
+  },
+  {
+   "id": "D-01-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-02-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-03-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-04-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-05-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-06-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-07-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-08-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-09-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-10-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-11-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "D-12-d3",
+   "wing": "D",
+   "zone": "residential",
+   "offer": "build_yourself"
+  },
+  {
+   "id": "E-01-d3",
+   "wing": "E",
+   "zone": "manufacture"
+  },
+  {
+   "id": "E-02-d3",
+   "wing": "E",
+   "zone": "manufacture"
+  },
+  {
+   "id": "E-03-d3",
+   "wing": "E",
+   "zone": "manufacture"
+  },
+  {
+   "id": "E-04-d3",
+   "wing": "E",
+   "zone": "manufacture"
+  },
+  {
+   "id": "E-05-d3",
+   "wing": "E",
+   "zone": "manufacture"
+  },
+  {
+   "id": "E-06-d3",
+   "wing": "E",
+   "zone": "manufacture"
+  },
+  {
+   "id": "E-07-d3",
+   "wing": "E",
+   "zone": "manufacture"
+  },
+  {
+   "id": "E-08-d3",
+   "wing": "E",
+   "zone": "manufacture"
+  },
+  {
+   "id": "F-01-d3",
+   "wing": "F",
+   "zone": "infrastructure"
+  },
+  {
+   "id": "F-02-d3",
+   "wing": "F",
+   "zone": "infrastructure"
+  },
+  {
+   "id": "F-03-d3",
+   "wing": "F",
+   "zone": "infrastructure"
+  },
+  {
+   "id": "F-04-d3",
+   "wing": "F",
+   "zone": "infrastructure"
+  }
+ ]
+}
