@@ -119,6 +119,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-BIND-01 | A proposal or ballot acts only as the calling Nous the Grid verified (a Brain token's own Nous, or a Nous's Civic-DID bearer), at the Grid's own clock; a person or anonymous caller is refused, a DID named in the request that is not the caller is refused, a tick named in the request changes nothing, and a proposal never asks for less agreement than the Polis default. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/security/vote-binding.property.test.ts |
 | P-BIND-02 | A Brain key is registered for a Nous only under that Nous's own citizenship (the Civic-DID's existence DID is the Brain's); under anyone else's, nothing is stored. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/api/brain-token.test.ts |
 | P-GOOGLE-05 | Once Google proves an email, a password set without that proof no longer opens the account (dropped before anyone is signed in); a refused Google token changes nothing. | verification/tla/Binding.tla | verification/lean/Verification/Binding.lean | grid/test/portal/google-signin.route.test.ts |
+| P-FETCH-01 | The Brain's web fetcher treats an address as reachable only when it is globally routable: never loopback, private, link-local, carrier NAT, unspecified, reserved or multicast, an IPv4-mapped IPv6 address is judged as its IPv4, and a host that does not resolve counts as private. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/FetchRedirects.lean | brain/test/test_fetch_ssrf_properties.py |
+| P-FETCH-02 | Every request the fetcher makes, through any chain of redirects, goes to an http(s) target that passes P-FETCH-01, and it follows at most 5 redirects; a refused hop ends the fetch with nothing requested from it. | verification/tla/FetchRedirects.tla | verification/lean/Verification/FetchRedirects.lean | brain/test/test_fetch_ssrf_properties.py |
 
 ## Stated limits
 
@@ -405,3 +407,5 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   them). TLA+ bounds: 3 rooms (one a home), 2 buyers, up to two enactments.
 - **P-BIND-\*, P-GOOGLE-05** (2026-12-01): a portal session issued before the fix stays valid until it expires
   (24 h). TLA+ bounds: 2 Nous, 1 person, deadline 2, clock 0..3. The Lean model abstracts DIDs as numbers.
+- **P-FETCH-\*** (2026-12-01): the host is resolved when checked and again when connected, so a DNS name that
+  changes its answer in between (DNS rebinding) is not covered. TLA+ bounds: 3 targets, 2 redirects.
