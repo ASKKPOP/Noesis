@@ -6,6 +6,13 @@ description = "Noēsis Brain — Rust port (D-V3-42). Each module reproduces the
 license = "MIT"
 publish = false
 
+# The Brain as a program (P1 of the Rust port, docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md)
+# lives in its own crate so this library — linked into the Mac app — stays free of the server's
+# dependencies. `cargo test` and `cargo build` here cover both.
+[workspace]
+members = ["server"]
+default-members = [".", "server"]
+
 [lib]
 crate-type = ["rlib", "staticlib"]
 

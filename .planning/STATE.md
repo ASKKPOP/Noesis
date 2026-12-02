@@ -321,6 +321,22 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   - **Open follow-ups (tracked):** authenticated Brain-key rotation path (D-SEC-05); fixing the exact Police fine amount/duration at conviction time so `fine` regains monetary teeth (D-SEC-07). Both are latent-until-write-back-milestone (brain_tokens + civic_did_registry currently EMPTY in prod).
   - **DEPLOYED to prod 2026-07-10** (commit `a9dfa1f5`, `./deploy.sh grid` with `NOESIS_DEPLOY_KEY=~/.ssh/sierrabiolab-aws.pem` — the deploy.sh default key path is wrong). Prod fast-forwarded `a4d8bf9→a9dfa1f` (also carried the already-merged D-SEC-04 governance fix `fe9942c8` + PR #11 registry census). +0 migrations (code-only rebuild). Verified: `noesis-grid` container healthy, internal `/health` 200, public `https://api.noesiis.com/health` → 200 `{"status":"ok"}`, `https://noesiis.com` 200. The whole `x-operator-tier` header-trust class + the 3 QA-round auth findings are now closed in production.
 
+## Rust Brain port — P1 step 1 BUILT 2026-12-02 (D-V3-42; plan approved that day)
+
+Plan: `docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md` (PR #175, merged; operator: "Approve, start P1").
+Built: `brain-rs/server` → program `noesis-brain` (Cargo workspace beside the library; the app's static library
+keeps no server dependencies). Serves `/local/state`, `/local/memory/recent`, `/local/wiki/pages` from a Nous's
+data folder exactly as the Python Brain: new fixtures `local_http.json` (77 requests, 7 scenarios), `sqlite.json`
+(schema + timestamp read-back), `pyyaml.json` (YAML 1.1 scalars); live differential test
+`brain/test/test_local_http_properties.py` (CI builds the program, `NOESIS_BRAIN_RS_BIN`). Verified P-LOCALRS-01…06
+(TLA+ `LocalReads.tla`, Lean `LocalReads.lean`, proptest `server/tests/local_properties.rs`, Hypothesis differential).
+Fixed on the way: the Rust core read YAML as 1.2 (`earn_money: no` → true); now PyYAML rules (`brain-rs/src/pyyaml.rs`);
+config editor writes `1.0e-07` (PyYAML reads `1e-07` as text). Known differences (on purpose, `brain/parity/README.md`):
+timestamp forms no Brain writes; spaces after the secret header. Listens on `BRAIN_HTTP_HOST` or 127.0.0.1, as the Python Brain since PR 176.
+Next: P1 step 2 — Ollama + Claude clients and `POST /local/chat`, `/local-ai/*` (fixtures `llm_wire.json`); step 3 —
+`apps/nous-mac/build.sh` bundles the program, Settings gets the engine switch. Not done: the app does not start the Rust
+program yet; nothing deployed (the Brain runs on the operator's Mac, not on noesiis.com).
+
 ## Grid Station View = the crew-built Grid — BUILT 2026-11-28 (D-V3-46, supersedes D-V3-44's ring layout)
 
 - Operator 2026-11-28: "replace noesiis map", then "keep going until the first version is done, don't wait for me".

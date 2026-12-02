@@ -1,6 +1,6 @@
 # Rust Brain port — plan (D-V3-42)
 
-**Status:** proposal, waiting for the operator's approval. No code is written until it is approved.
+**Status:** approved by the operator 2026-12-02 ("Approve, start P1"). P1 step 1 built the same day (see §5).
 **Date:** 2026-12-02 · **Author:** Claude (Opus 5.5) · **Supersedes:** nothing. This plan refines the R0–R5
 outline in `docs/noesis-surfaces-replan-2026-11-17.html`.
 
@@ -150,6 +150,23 @@ Each piece:
 
 Step 1 is small (about 600 Rust lines). It proves the binary, the data compatibility and the fixture method
 for HTTP before any model call is involved.
+
+**Built 2026-12-02.** `brain-rs/server` (crate `noesis-brain-server`, program `noesis-brain`), in a
+Cargo workspace beside the library so the library the app links stays free of the server's
+dependencies. What changed from the step as planned:
+
+- The `/local-ai/*` fixtures move to step 2: those routes ask Ollama, so they belong with the model
+  clients. Until then the Rust program answers them, and `/local/chat`, with 501 after the same
+  routing and secret checks.
+- The core's YAML reader now reads the configuration as PyYAML does (new fixture `pyyaml.json`).
+  Before, `earn_money: no` or a bridge `enabled: no` read as true in Rust.
+- Two differences are kept on purpose and documented in `brain/parity/README.md`: stored
+  timestamp forms no Brain writes (Python's `fromisoformat` reads more, and differently between
+  versions), and spaces after the secret header (RFC 9110; hyper drops them, aiohttp does not).
+  Like the Python Brain since PR 176, it listens on 127.0.0.1 unless `BRAIN_HTTP_HOST` says otherwise.
+- Besides the recorded fixtures, `brain/test/test_local_http_properties.py` runs both Brains live on
+  generated requests, rows and configurations and compares every answer byte for byte (CI builds
+  the program for it).
 
 ## 6. Decisions for the operator
 

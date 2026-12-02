@@ -1,0 +1,331 @@
+//! The Brain's data folder, read the way the Python stores read it.
+//!
+//! Every query is the Python store's own SQL, so rows come back in the same order (ties
+//! included). Values keep the type SQLite stored, as Python's `sqlite3` does. A row the
+//! Python store could not turn into its record (an unknown memory type, a timestamp it
+//! cannot read) is a [`Fault`], where Python raises.
+
+use std::path::{Path, PathBuf};
+
+use noesis_brain::isotime::read_back;
+use noesis_brain::json::{self, Object, Value};
+use noesis_brain::pyint::parse_int;
+use rusqlite::types::ValueRef;
+use rusqlite::{params, Connection};
+
+use crate::schema::{BRIDGE_SCHEMA, MEMORY_COLUMN_MIGRATIONS, MEMORY_SCHEMA, SCHEDULER_SCHEMA, SYNOPSIS_SCHEMA};
+
+/// What Python would raise: the request fails (500), or the state section is left out.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fault(pub String);
+
+impl From<rusqlite::Error> for Fault {
+    fn from(e: rusqlite::Error) -> Self {
+        Fault(e.to_string())
+    }
+}
+
+pub type Result<T> = std::result::Result<T, Fault>;
+
+pub const MEMORY_TYPES: [&str; 4] = ["observation", "conversation", "reflection", "event"];
+pub const WIKI_CATEGORIES: [&str; 7] = ["nous", "concept", "place", "skill", "belief", "self_model", "learned"];
+const TASK_STATUSES: [&str; 4] = ["pending", "started", "done", "failed"];
+
+/// `did.replace(":", "_")`, or `unknown` for an empty DID.
+pub fn did_safe(did: &str) -> String {
+    if did.is_empty() {
+        "unknown".to_string()
+    } else {
+        did.replace(':', "_")
+    }
+}
+
+/// The four databases of one Nous's data folder, open for the life of the Brain.
+pub struct Databases {
+    pub nous: Connection,
+    pub synopsis: Connection,
+    pub scheduler: Connection,
+    pub bridge: Connection,
+}
+
+/// The files of one Nous's data folder.
+pub fn paths(dir: &Path, did: &str) -> [PathBuf; 4] {
+    let safe = did_safe(did);
+    [
+        dir.join("nous.db"),
+        dir.join(format!("synopsis_{safe}.db")),
+        dir.join(format!("scheduler_{safe}.db")),
+        dir.join(format!("bridge_{safe}.db")),
+    ]
+}
+
+impl Databases {
+    /// Create the folder and any database or table not there yet, exactly as the Python
+    /// Brain does when it starts, then hold each database open for reading only
+    /// (`query_only`): this piece of the Rust Brain never changes a row.
+    pub fn open(dir: &Path, did: &str) -> Result<Databases> {
+        std::fs::create_dir_all(dir).map_err(|e| Fault(format!("cannot create {}: {e}", dir.display())))?;
+        let [nous_path, synopsis_path, scheduler_path, bridge_path] = paths(dir, did);
+        let nous = open_wal(&nous_path)?;
+        nous.execute_batch(MEMORY_SCHEMA)?;
+        for statement in MEMORY_COLUMN_MIGRATIONS {
+            let _ = nous.execute(statement, []); // the column exists already
+        }
+        let synopsis = open_wal(&synopsis_path)?;
+        synopsis.execute_batch(SYNOPSIS_SCHEMA)?;
+        let scheduler = open_wal(&scheduler_path)?;
+        scheduler.execute_batch(SCHEDULER_SCHEMA)?;
+        let bridge = open_wal(&bridge_path)?;
+        bridge.execute_batch(BRIDGE_SCHEMA)?;
+        for conn in [&nous, &synopsis, &scheduler, &bridge] {
+            conn.execute_batch("PRAGMA query_only = ON")?;
+        }
+        Ok(Databases { nous, synopsis, scheduler, bridge })
+    }
+}
+
+fn open_wal(path: &Path) -> Result<Connection> {
+    let conn = Connection::open(path)?;
+    // Python sets WAL on every connection; the mode is stored in the file.
+    let _mode: String = conn.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
+    Ok(conn)
+}
+
+/// A stored value, typed as Python's `sqlite3` returns it.
+fn value(v: ValueRef<'_>) -> Result<Value> {
+    Ok(match v {
+        ValueRef::Null => Value::Null,
+        ValueRef::Integer(n) => Value::Int(n),
+        ValueRef::Real(x) => Value::Float(x),
+        ValueRef::Text(bytes) => {
+            Value::Str(std::str::from_utf8(bytes).map_err(|_| Fault("text is not UTF-8".into()))?.to_string())
+        }
+        ValueRef::Blob(_) => return Err(Fault("a blob cannot be written as JSON".into())),
+    })
+}
+
+fn text<'a>(v: &'a Value, what: &str) -> Result<&'a str> {
+    match v {
+        Value::Str(s) => Ok(s),
+        _ => Err(Fault(format!("{what} is not text"))),
+    }
+}
+
+/// `datetime.fromisoformat(v).isoformat()`.
+fn timestamp(v: &Value) -> Result<String> {
+    let s = text(v, "timestamp")?;
+    read_back(s).ok_or_else(|| Fault(format!("Invalid isoformat string: {s:?}")))
+}
+
+/// `int(v)` of a value SQLite returned.
+fn py_int(v: &Value) -> Result<Value> {
+    match v {
+        Value::Int(_) => Ok(v.clone()),
+        Value::Float(x) if x.is_finite() => Ok(Value::Int(x.trunc() as i64)),
+        Value::Str(s) => parse_int(s).map(Value::Int).ok_or_else(|| Fault(format!("int({s:?})"))),
+        _ => Err(Fault("int() of a value that is not a number".into())),
+    }
+}
+
+/// One row as (column, value) pairs.
+fn rows(conn: &Connection, sql: &str, args: impl rusqlite::Params) -> Result<Vec<Object>> {
+    let mut stmt = conn.prepare(sql)?;
+    let names: Vec<String> = stmt.column_names().into_iter().map(str::to_string).collect();
+    let mut out = Vec::new();
+    let mut cursor = stmt.query(args)?;
+    while let Some(row) = cursor.next()? {
+        let mut object = Object::new();
+        for (i, name) in names.iter().enumerate() {
+            object.push((name.clone(), value(row.get_ref(i)?)?));
+        }
+        out.push(object);
+    }
+    Ok(out)
+}
+
+fn col<'a>(row: &'a Object, name: &str) -> &'a Value {
+    json::get(row, name).unwrap_or(&Value::Null)
+}
+
+/// A memory as `local_inspect` writes it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Memory {
+    pub memory_type: String,
+    pub content: Value,
+    pub importance: Value,
+    pub source_did: Value,
+    pub location: Value,
+    pub tick: Value,
+    pub created_at: String,
+}
+
+/// `MemoryStore.recent_memories(limit)` — newest first by `created_at` text.
+pub fn recent_memories(conn: &Connection, limit: i64) -> Result<Vec<Memory>> {
+    rows(conn, "SELECT * FROM memories ORDER BY created_at DESC LIMIT ?", params![limit])?
+        .iter()
+        .map(|row| {
+            let memory_type = col(row, "memory_type");
+            let memory_type = match memory_type {
+                Value::Str(s) if MEMORY_TYPES.contains(&s.as_str()) => s.clone(),
+                _ => return Err(Fault("not a valid MemoryType".into())),
+            };
+            Ok(Memory {
+                memory_type,
+                content: col(row, "content").clone(),
+                importance: col(row, "importance").clone(),
+                source_did: col(row, "source_did").clone(),
+                location: col(row, "location").clone(),
+                tick: col(row, "tick").clone(),
+                created_at: timestamp(col(row, "created_at"))?,
+            })
+        })
+        .collect()
+}
+
+/// A wiki page as `local_inspect` writes it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WikiPage {
+    pub title: Value,
+    pub category: String,
+    pub content: Value,
+    pub confidence: Value,
+    pub source: Value,
+    pub version: Value,
+    pub updated_at: String,
+}
+
+fn wiki_page(row: &Object) -> Result<WikiPage> {
+    let category = match col(row, "category") {
+        Value::Str(s) if WIKI_CATEGORIES.contains(&s.as_str()) => s.clone(),
+        _ => return Err(Fault("not a valid WikiCategory".into())),
+    };
+    let updated_at = timestamp(col(row, "updated_at"))?;
+    timestamp(col(row, "created_at"))?; // read (and refused) by Python too
+    Ok(WikiPage {
+        title: col(row, "title").clone(),
+        category,
+        content: col(row, "content").clone(),
+        confidence: col(row, "confidence").clone(),
+        source: col(row, "source").clone(),
+        version: col(row, "version").clone(),
+        updated_at,
+    })
+}
+
+/// `all_wiki_pages()` — by `updated_at` text, newest first.
+pub fn all_wiki_pages(conn: &Connection) -> Result<Vec<WikiPage>> {
+    rows(conn, "SELECT * FROM wiki_pages ORDER BY updated_at DESC", [])?.iter().map(wiki_page).collect()
+}
+
+/// `wiki_pages_by_category(category)` — by title.
+pub fn wiki_pages_by_category(conn: &Connection, category: &str) -> Result<Vec<WikiPage>> {
+    rows(conn, "SELECT * FROM wiki_pages WHERE category = ? ORDER BY title", params![category])?
+        .iter()
+        .map(wiki_page)
+        .collect()
+}
+
+/// `tuple(json.loads(text))`, as a list.
+fn loads_tuple(v: &Value) -> Result<Vec<Value>> {
+    let parsed = json::parse(text(v, "JSON column")?).ok_or_else(|| Fault("not JSON".into()))?;
+    match parsed {
+        Value::List(items) => Ok(items),
+        Value::Object(object) => Ok(object.into_iter().map(|(k, _)| Value::Str(k)).collect()),
+        Value::Str(s) => Ok(s.chars().map(|c| Value::Str(c.to_string())).collect()),
+        _ => Err(Fault("not iterable".into())),
+    }
+}
+
+/// The handler's synopsis snapshot: the count and the latest digest.
+pub fn synopsis_snapshot(conn: &Connection) -> Result<Value> {
+    let latest = rows(
+        conn,
+        "SELECT topic, key_points, source_titles, outline, created_tick FROM synopses ORDER BY id DESC LIMIT ?",
+        params![1],
+    )?;
+    let latest = match latest.first() {
+        None => Value::Null,
+        Some(row) => {
+            let key_points = loads_tuple(col(row, "key_points"))?;
+            let source_count = loads_tuple(col(row, "source_titles"))?.len() as i64;
+            Value::Object(vec![
+                ("topic".into(), col(row, "topic").clone()),
+                ("key_points".into(), Value::List(key_points)),
+                ("source_count".into(), Value::Int(source_count)),
+                ("created_tick".into(), col(row, "created_tick").clone()),
+            ])
+        }
+    };
+    let count = rows(conn, "SELECT COUNT(*) FROM synopses", [])?;
+    Ok(Value::Object(vec![("count".into(), py_int(&count[0][0].1)?), ("latest".into(), latest)]))
+}
+
+/// A status, or another key, as Python's `json.dumps` writes a dict key.
+fn key(v: &Value) -> Result<String> {
+    match v {
+        Value::Str(s) => Ok(s.clone()),
+        Value::Int(n) => Ok(n.to_string()),
+        Value::Null => Ok("null".to_string()),
+        _ => Err(Fault("unsupported key".into())),
+    }
+}
+
+/// The handler's scheduler snapshot: tasks per status, and the next pending tick.
+pub fn scheduler_snapshot(conn: &Connection) -> Result<Value> {
+    let mut counts: Object = TASK_STATUSES.iter().map(|s| (s.to_string(), Value::Int(0))).collect();
+    for row in rows(conn, "SELECT status, COUNT(*) AS n FROM scheduled_tasks GROUP BY status", [])? {
+        let status = key(col(&row, "status"))?;
+        let n = py_int(col(&row, "n"))?;
+        match counts.iter_mut().find(|(k, _)| *k == status) {
+            Some(entry) => entry.1 = n,
+            None => counts.push((status, n)),
+        }
+    }
+    let next = rows(conn, "SELECT MIN(due_tick) FROM scheduled_tasks WHERE status = 'pending'", [])?;
+    let next = match &next[0][0].1 {
+        Value::Null => Value::Null,
+        other => py_int(other)?,
+    };
+    Ok(Value::Object(vec![("counts".into(), Value::Object(counts)), ("next_due_tick".into(), next)]))
+}
+
+/// The operator bridge's journal: the count, the count per capability, the last ten deeds.
+pub struct Journal {
+    pub count: Value,
+    pub by_capability: Object,
+    pub recent: Vec<Value>,
+}
+
+pub fn bridge_journal(conn: Option<&Connection>) -> Result<Journal> {
+    let Some(conn) = conn else {
+        return Ok(Journal { count: Value::Int(0), by_capability: Vec::new(), recent: Vec::new() });
+    };
+    let count = py_int(&rows(conn, "SELECT COUNT(*) FROM bridge_deeds", [])?[0][0].1)?;
+    let mut by_capability = Object::new();
+    for row in rows(conn, "SELECT capability, COUNT(*) AS n FROM bridge_deeds GROUP BY capability", [])? {
+        let capability = key(col(&row, "capability"))?;
+        let n = py_int(col(&row, "n"))?;
+        match by_capability.iter_mut().find(|(k, _)| *k == capability) {
+            Some(entry) => entry.1 = n,
+            None => by_capability.push((capability, n)),
+        }
+    }
+    let recent = rows(
+        conn,
+        "SELECT capability, verb, tick, ok, digest, reason FROM bridge_deeds ORDER BY id DESC LIMIT ?",
+        params![10],
+    )?
+    .iter()
+    .map(|row| {
+        Value::Object(vec![
+            ("capability".into(), col(row, "capability").clone()),
+            ("verb".into(), col(row, "verb").clone()),
+            ("tick".into(), col(row, "tick").clone()),
+            ("ok".into(), Value::Bool(noesis_brain::pytext::truthy(Some(col(row, "ok"))))),
+            ("digest".into(), col(row, "digest").clone()),
+            ("reason".into(), col(row, "reason").clone()),
+        ])
+    })
+    .collect();
+    Ok(Journal { count, by_capability, recent })
+}

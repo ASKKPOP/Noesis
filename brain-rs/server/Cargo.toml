@@ -1,0 +1,25 @@
+[package]
+name = "noesis-brain-server"
+version = "0.1.0"
+edition = "2021"
+description = "Noēsis Brain as a program (D-V3-42, port piece P1): the Mac app's local routes over the Brain's data folder."
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "noesis-brain"
+path = "src/main.rs"
+
+[dependencies]
+noesis-brain = { path = ".." }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+proptest = "1.12.0"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+tempfile = "3"

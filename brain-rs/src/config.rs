@@ -1,7 +1,5 @@
 //! A Nous built from its YAML configuration, as the Brain does at spawn.
 
-use yaml_rust2::{Yaml, YamlLoader};
-
 use crate::json::{Object, Value};
 use crate::psyche::{Dimension, Psyche, COMMUNICATION_STYLES};
 use crate::pytext::py_str;
@@ -16,22 +14,10 @@ pub struct Nous {
     pub telos: TelosManager,
 }
 
-fn to_value(yaml: &Yaml) -> Value {
-    match yaml {
-        Yaml::Real(text) => text.parse().map(Value::Float).unwrap_or_else(|_| Value::Str(text.clone())),
-        Yaml::Integer(n) => Value::Int(*n),
-        Yaml::String(s) => Value::Str(s.clone()),
-        Yaml::Boolean(b) => Value::Bool(*b),
-        Yaml::Array(items) => Value::List(items.iter().map(to_value).collect()),
-        Yaml::Hash(map) => Value::Object(map.iter().map(|(k, v)| (py_str(Some(&to_value(k))), to_value(v))).collect()),
-        Yaml::Alias(_) | Yaml::Null | Yaml::BadValue => Value::Null,
-    }
-}
-
-/// Read a YAML document whose top level is a mapping. An empty document is an empty mapping.
+/// Read a YAML document whose top level is a mapping, as the Python Brain's
+/// `yaml.safe_load` reads it (`crate::pyyaml`). An empty document is an empty mapping.
 pub fn parse_yaml(text: &str) -> Result<Object, String> {
-    let docs = YamlLoader::load_from_str(text).map_err(|e| format!("not valid YAML: {e}"))?;
-    match docs.first().map(to_value) {
+    match crate::pyyaml::safe_load(text)? {
         None | Some(Value::Null) => Ok(Vec::new()),
         Some(Value::Object(object)) => Ok(object),
         Some(_) => Err("a Nous configuration must be a mapping at the top level".to_string()),
