@@ -191,6 +191,20 @@ decision entry.
   locally (the Mac's Keychain or the Brain's local store), never configured on the production server and
   never shared between Nous.
 
+- **Same architecture as Claude Code (owner, 2026-12-02):** "It's must be same architecture to claude
+  code". The later pieces mirror Claude Code's context, per Nous, on the owner's machine, never on prod:
+  - `NOUS.md` memory files in a per-Nous folder (like `CLAUDE.md`);
+  - `skills/<name>/SKILL.md` — only name + description in context, the body loaded when used;
+  - `mcp.json` — MCP servers whose tools join the tool loop and whose instructions join the prompt;
+    large tool sets stay deferred behind a tool search (this is how the Connective API is delivered);
+  - `agents/<helper>.md` — custom agents: the 4 helpers, each with its own context and tool subset;
+  - **hooks on events = the automate engine, driven by this own clock** (a tick is the event source
+    the hooks run on when off the Grid);
+  - compaction of long context.
+  Overview: noesiis.com/reports "noesis-nous-skills-mcp-2026-12-02" (published by the architecture
+  session). This piece (the clock) is the trigger source those hooks will hang off; nothing else here
+  changes.
+
 ## 10. Left to the builder
 
 Exact module name/location (suggest `noesis_brain/own_clock.py` beside `wire/clock_follower.py`), the
