@@ -72,7 +72,7 @@ impl Model {
             return false;
         }
         match kind {
-            Kind::Announce => helper.map_or(true, |h| !self.announced.iter().any(|a| a == h)),
+            Kind::Announce => helper.is_none_or(|h| !self.announced.iter().any(|a| a == h)),
             Kind::Assign { helper: to } => helper.is_none() && HELPERS.contains(&to.as_str()),
             Kind::Note | Kind::Subtask => true,
             Kind::Take { subtask } => helper.is_some() && self.subtasks.contains(subtask) && !self.owner.contains_key(subtask),
@@ -167,8 +167,8 @@ fn p_agents_01_valid_whole_or_skipped() {
         if let Some(t) = &tools { text += &format!("tools: {t}\n"); }
         text += &format!("---\n{body}");
         let got = agents::parse_agent(&text, &stem);
-        let d = desc.as_deref().map(|d| noesis_brain::pytext::strip(d)).unwrap_or("");
-        let tools_ok = tools.as_deref().map_or(true, |t| t.split(',').any(|x| !noesis_brain::pytext::strip(x).is_empty()));
+        let d = desc.as_deref().map(noesis_brain::pytext::strip).unwrap_or("");
+        let tools_ok = tools.as_deref().is_none_or(|t| t.split(',').any(|x| !noesis_brain::pytext::strip(x).is_empty()));
         let want = name == stem && agents::valid_name(&name) && !d.is_empty() && tools_ok && !noesis_brain::pytext::strip(&body).is_empty();
         prop_assert_eq!(got.is_some(), want);
         Ok(())
