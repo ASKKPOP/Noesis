@@ -1,0 +1,52 @@
+//! Reading the Brain's settings from its environment, as `create_brain_app_from_env` does,
+//! with the same names the Mac app sets (`apps/nous-mac/Sources/NousMac/BrainProcess.swift`).
+
+use std::path::PathBuf;
+
+use noesis_brain::identity::nous_did;
+use noesis_brain::pytext::strip;
+
+use crate::brain::Settings;
+
+/// Everything the program needs before it can serve.
+#[derive(Debug, Clone)]
+pub struct Launch {
+    pub settings: Settings,
+    pub secret: String,
+    pub port: u16,
+}
+
+/// Read the launch settings through `get` (the process environment in `main`).
+pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
+    if get("GRID_URL").is_some_and(|v| !v.trim().is_empty()) {
+        return Err("Joining a Grid is not in the Rust Brain yet: start this Nous on the Python Brain, \
+                    or turn joining off (GRID_URL)."
+            .into());
+    }
+    let secret = get("BRAIN_HTTP_SECRET").map(|s| strip(&s).to_string()).unwrap_or_default();
+    if secret.is_empty() {
+        return Err("BRAIN_HTTP_SECRET environment variable is required to start the Brain HTTP server. \
+                    Generate one with: openssl rand -hex 32"
+            .into());
+    }
+    let port = match get("BRAIN_HTTP_PORT") {
+        None => 8090,
+        Some(text) => text.trim().parse().map_err(|_| format!("BRAIN_HTTP_PORT is not a port: {text:?}"))?,
+    };
+    let config_path = get("NOUS_CONFIG").ok_or("NOUS_CONFIG (the Nous's YAML file) is required")?;
+    let yaml = std::fs::read_to_string(&config_path).map_err(|e| format!("cannot read {config_path}: {e}"))?;
+    let name = get("NOUS_NAME").unwrap_or_else(|| "sophia".to_string());
+    let did = nous_did(&name, get("NOUS_DID").as_deref())
+        .ok_or_else(|| format!("NOUS_NAME {name:?} has no letters or digits to make a Nous ID from"))?;
+    Ok(Launch {
+        settings: Settings {
+            yaml,
+            did,
+            grid_name: get("GRID_NAME").unwrap_or_else(|| "genesis".to_string()),
+            location: get("NOUS_REGION").unwrap_or_else(|| "Agora Central".to_string()),
+            data_dir: get("BRAIN_DATA_DIR").filter(|d| !d.is_empty()).map(PathBuf::from),
+        },
+        secret,
+        port,
+    })
+}

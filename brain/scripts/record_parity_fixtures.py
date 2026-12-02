@@ -48,6 +48,8 @@ from noesis_brain.thymos.tracker import ThymosTracker
 from noesis_brain.thymos.types import Emotion
 from types import SimpleNamespace
 
+from scripts.parity_local import local_http_fixture, pyyaml_fixture, sqlite_fixture
+
 FIXTURE_DIR = Path(__file__).resolve().parent.parent / "parity" / "fixtures"
 FIXTURE_VERSION = 1
 
@@ -741,6 +743,7 @@ INLINE_NOUS_CONFIGS: list[tuple[str, str]] = [
     ("empty_document", "{}\n"),
     ("identity_only", "identity:\n  name: Solo\n"),
     ("opted_out_of_earning", "identity: {name: Monk, archetype: The Hermit}\ntelos:\n  earn_money: false\n  long_term: [\"sit still\"]\n"),
+    ("yaml_1_1_scalars", "identity: {name: Ok, archetype: Sage}\npsyche:\n  values: [\"on\", 1e3]\ntelos:\n  earn_money: no\n"),
     ("unknown_style_and_levels", "identity:\n  name: \"Odd — 이상\"\n  archetype: 'Trickster'\npsyche:\n  personality: {openness: extreme, ambition: low, not_a_dimension: high}\n  values: [mischief]\n  communication_style: sarcastic\nthymos:\n  emotional_intensity: high\n  triggers:\n    fear: [\"being ignored\"]\ntelos:\n  short_term:\n    - \"make someone laugh\"\n"),
 ]
 
@@ -830,6 +833,9 @@ FIXTURES = {
     "system_prompt": system_prompt_fixture,
     "spawn": spawn_fixture,
     "body": body_fixture,
+    "local_http": local_http_fixture,
+    "sqlite": sqlite_fixture,
+    "pyyaml": pyyaml_fixture,
 }
 
 

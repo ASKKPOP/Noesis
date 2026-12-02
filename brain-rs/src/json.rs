@@ -327,6 +327,42 @@ fn write_value(value: &Value, ensure_ascii: bool, out: &mut String) {
     }
 }
 
+/// `json.dumps(value)` with its defaults, as aiohttp's `json_response` writes a body:
+/// keys in insertion order, `", "` and `": "` between items, non-ASCII escaped.
+pub fn dumps_python(value: &Value) -> String {
+    let mut out = String::new();
+    write_python(value, &mut out);
+    out
+}
+
+fn write_python(value: &Value, out: &mut String) {
+    match value {
+        Value::List(items) => {
+            out.push('[');
+            for (n, item) in items.iter().enumerate() {
+                if n > 0 {
+                    out.push_str(", ");
+                }
+                write_python(item, out);
+            }
+            out.push(']');
+        }
+        Value::Object(object) => {
+            out.push('{');
+            for (n, (key, item)) in object.iter().enumerate() {
+                if n > 0 {
+                    out.push_str(", ");
+                }
+                write_string(key, true, out);
+                out.push_str(": ");
+                write_python(item, out);
+            }
+            out.push('}');
+        }
+        other => write_value(other, true, out),
+    }
+}
+
 pub(crate) fn write_string(s: &str, ensure_ascii: bool, out: &mut String) {
     out.push('"');
     for c in s.chars() {

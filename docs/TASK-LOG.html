@@ -64,6 +64,31 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 67 — 2026‑12‑02 · the Rust Brain as a program, piece P1 step 1 (D-V3-42)</h2>
+  <p class="sub">Class A (behaviour over time: a server over a data folder other programs write; restarts). Plan <code>docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md</code>, approved by the operator (“Approve, start P1”).</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server</code>, program <code>noesis-brain</code>. It serves <code>/local/state</code>, <code>/local/memory/recent</code> and <code>/local/wiki/pages</code> from a Nous's data folder exactly as the Python Brain does. New fixtures: <code>local_http.json</code> (77 requests, 7 scenarios, every byte of every answer), <code>sqlite.json</code> (schema and timestamp read-back) and <code>pyyaml.json</code> (106 YAML scalars, 5 documents).</li>
+    <li><b>Found and fixed</b>: the Rust core read YAML as 1.2, so <code>earn_money: no</code> and a bridge <code>enabled: no</code> came out true. It now follows PyYAML (<code>brain-rs/src/pyyaml.rs</code>). The config editor wrote <code>1e-07</code>, which PyYAML reads as text; it now writes <code>1.0e-07</code>.</li>
+    <li><b>Found by the live test</b>: the 501 routes answered before checking the secret (fixed). Trailing spaces after the secret are dropped by hyper (RFC 9110) but kept by aiohttp; this is kept as a documented difference, as are timestamp forms no Brain writes (<code>brain/parity/README.md</code>).</li>
+    <li><b>Open</b>: step 2 (Ollama and Claude clients, <code>/local/chat</code>, <code>/local-ai/*</code>) and step 3 (bundle the program in Nous.app, engine switch). The app does not run the Rust program yet. Nothing is deployed: the Brain runs on the operator's Mac.</li>
+  </ul>
+<pre>Class: A
+Property      TLA+ (Times {1,2,3}, 3 memories, 4 requests, 2 queued, restarts; 1,009,478 st)   Lean (no bound)                                  PBT (cases x seeds)                    Mutation caught
+P-LOCALRS-01  LocalReads.tla AnswersAreRight                                                 ok_needs_secret, routing_before_secret,          1,000 x 2 (Rust) + diff 1,000 x 6     TLC (secret check removed), PBT (prefix compare)
+                                                                                             wrong_secret_is_401
+P-LOCALRS-02  LocalReads.tla AnswersAreRight                                                 limit_in_range, limit_monotone, page_length,     1,000 x 2 stateful + diff 1,000 x 6    Lean (hypothesis dropped), PBT (cap 199)
+                                                                                             page_nests, page_sorted
+P-LOCALRS-03  LocalReads.tla AnswersAreRight                                                 by_category_only, by_category_all,               1,000 x 2 stateful + diff 1,000 x 6    TLC
+                                                                                             unknown_category_refused
+P-LOCALRS-04  N/A (V-9.2)                                                                    split_round_trip                                 3 x 1,000 x 2 + diff 1,000 x 6         diff (microseconds dropped), fixture + diff (YAML "no" as text)
+P-LOCALRS-05  LocalReads.tla StartKeepsRows                                                  N/A (V-9.3)                                      1,000 x 2 stateful (restarts)          TLC
+P-LOCALRS-06  N/A (V-9.3)                                                                    N/A (V-9.3)                                      Python vs Rust live: 4 properties,     the three breaks above
+                                                                                                                                              1,000 x 6 seeds (configs 250)
+TLC and lake build: 2 clean runs each; verification/run.sh: every spec OK, 318 headline theorems.
+Suites: brain 1,613 passed (2 seeds, CI flags); brain-rs workspace 32 test targets, clippy clean; nous-mac swift test 36 passed; 33 repo gates OK.
+Not verified: HEAD answers and dot segments in paths (not generated); config keys that are numbers (Rust keeps them as text);
+the CI job that builds the program had not run on GitHub when this was written.</pre>
+
   <!-- ============================ SESSION 32 ============================ -->
   <h2>Session 66 — 2026‑12‑02 · the crew's automatic pass for routine build jobs (D-MONEY-12)</h2>
   <p class="sub">Class C in this repo (wiki, this log). Builder PR 58 (class A, money: TLA+, Lean and property tests, 10 seeds).</p>

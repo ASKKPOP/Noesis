@@ -48,8 +48,8 @@ flowchart TD
 | `grid` | 20 | protocol build, grid `tsc` build, full `vitest run`. Node 20 is the production image (`docker/Dockerfile.grid`) |
 | `web` | 22 | dashboard unit tests, steward type-check + tests |
 | `dashboard-e2e` | 22 | Playwright on Chromium, pinned to `ubuntu-24.04` (Playwright 1.50 has no Chromium for 26.04) |
-| `brain` | — | `uv sync --frozen` + `ruff check src` + `pytest` (includes the parity fixtures, `test/test_parity_fixtures.py`) |
-| `brain-rs` | — | `cargo test --locked` (includes `tests/parity.rs`) |
+| `brain` | — | `uv sync --frozen` + `ruff check src` + `cargo build --release --bin noesis-brain` + `pytest` (includes the parity fixtures, `test/test_parity_fixtures.py`, and the live Python-vs-Rust test `test/test_local_http_properties.py`, which runs the Rust program named by `NOESIS_BRAIN_RS_BIN`) |
+| `brain-rs` | — | `cargo test --locked` — the library and `server/` (the Brain as a program): `tests/parity.rs`, `tests/local_parity.rs`, `server/tests/local_http.rs`, `server/tests/local_properties.rs` |
 
 **Quarantine.** One Playwright test is skipped with `--grep-invert` in the `dashboard-e2e` job: `replay.spec.ts` — "tier auto-downgrade on /grid/replay route exit". The test is right and the product is wrong: `dashboard/src/app/grid/replay/page.tsx` passes `operatorTier="H1"` as a constant, so `/grid/replay` never leaves the tier gate at any tier (since Phase 13, 2026-04-27). Fix the page, then delete the `--grep-invert`.
 
