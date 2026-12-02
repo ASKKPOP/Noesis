@@ -215,7 +215,7 @@ class Reply:
 @pbt
 @given(reply=st.one_of(
     st.builds(lambda ok, r: json.dumps({"ok": ok, "reason": r}), st.one_of(st.booleans(), st.none(), st.just(0)),
-              st.text(max_size=8)),
+              st.one_of(st.text(max_size=8), st.integers(), st.none(), st.lists(st.integers(), max_size=2))),
     st.text(max_size=30),
 ))
 def test_p_hooks_04_pre_tool_prompt(reply: str) -> None:
@@ -227,8 +227,11 @@ def test_p_hooks_04_pre_tool_prompt(reply: str) -> None:
         d = json.loads(reply[reply.index("{"): reply.rindex("}") + 1])
         blocks = isinstance(d, dict) and d.get("ok") is False
     except ValueError:
-        blocks = False
+        d, blocks = None, False
     assert (reason is not None) == blocks
+    if blocks:
+        given = d.get("reason")
+        assert reason == (given if isinstance(given, str) and given else "blocked by a PreToolUse hook")
 
 
 class ToolModel:

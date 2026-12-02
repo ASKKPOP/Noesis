@@ -237,5 +237,6 @@ class HookEngine:
         except ValueError:
             return None
         if isinstance(decision, dict) and decision.get("ok") is False:
-            return str(decision.get("reason") or "blocked by a PreToolUse hook")
+            reason = decision.get("reason")
+            return reason if isinstance(reason, str) and reason else "blocked by a PreToolUse hook"
         return None
