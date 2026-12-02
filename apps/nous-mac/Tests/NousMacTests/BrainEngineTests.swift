@@ -29,7 +29,8 @@ final class BrainEngineTests: XCTestCase {
         return s
     }
 
-    /// The Python launch as the app did it before the engine switch (BrainProcess.start, 2026-12-01).
+    /// The Python launch as the app did it before the engine switch (BrainProcess.start, 2026-12-01), plus the
+    /// own-clock switch added since (D-MIND-10).
     static func oldPython(_ s: AppSettings, secret: String, name: String, key: String?, base: [String: String],
                           exists: (String) -> Bool) -> Result<BrainCommand, LaunchProblem> {
         guard !s.brainDir.isEmpty else { return .failure(LaunchProblem(BrainLaunch.notInstalled)) }
@@ -43,7 +44,8 @@ final class BrainEngineTests: XCTestCase {
         env["PYTHONUNBUFFERED"] = "1"
         env["BRAIN_DATA_DIR"] = s.brainDataDir.path
         env["NOUS_NAME"] = name.lowercased()
-        if s.joinGrid, let grid = s.grid { env["GRID_URL"] = grid.absoluteString }
+        // Since 2026-12-02 (D-MIND-10): a Nous not joining a Grid keeps its own clock.
+        if s.joinGrid, let grid = s.grid { env["GRID_URL"] = grid.absoluteString } else { env["BRAIN_OWN_CLOCK"] = "on" }
         switch BrainEnv.llm(s, anthropicKey: key) {
         case .failure(let why): return .failure(LaunchProblem(why.message))
         case .success(let llm): env.merge(llm) { _, chosen in chosen }

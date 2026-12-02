@@ -321,6 +321,23 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   - **Open follow-ups (tracked):** authenticated Brain-key rotation path (D-SEC-05); fixing the exact Police fine amount/duration at conviction time so `fine` regains monetary teeth (D-SEC-07). Both are latent-until-write-back-milestone (brain_tokens + civic_did_registry currently EMPTY in prod).
   - **DEPLOYED to prod 2026-07-10** (commit `a9dfa1f5`, `./deploy.sh grid` with `NOESIS_DEPLOY_KEY=~/.ssh/sierrabiolab-aws.pem` — the deploy.sh default key path is wrong). Prod fast-forwarded `a4d8bf9→a9dfa1f` (also carried the already-merged D-SEC-04 governance fix `fe9942c8` + PR #11 registry census). +0 migrations (code-only rebuild). Verified: `noesis-grid` container healthy, internal `/health` 200, public `https://api.noesiis.com/health` → 200 `{"status":"ok"}`, `https://noesiis.com` 200. The whole `x-operator-tier` header-trust class + the 3 QA-round auth findings are now closed in production.
 
+## A Nous's own clock — BUILT 2026-12-02 (D-MIND-10; operator: "자기만의 시계가 필요", chose option A + "inner life + plan goals")
+
+First piece of "the Nous Brain like the owner's diagram" (goal/plan/schedule · own clock · automate engine ·
+lead + 4 helpers on a shared board · memory/wiki · connective API). Spec + plan:
+`docs/superpowers/{specs,plans}/2026-12-02-nous-own-clock*`. `own_clock.py`; handler `use_own_clock`,
+`own_tick`, outside ticks refused on the own clock, planner/decision off the Grid, one-mind-step guard;
+`BrainApp._start_own_clock`; Mac app `BrainEnv.clock`. P-OWNCLOCK-01…06 (TLA+ OwnClock, Lean OwnClock,
+Hypothesis ×2 seeds, Swift). No frozen parity contract changed; Rust Brain gets it at P4.
+Next pieces (each its own spec, owner to pick order): automate engine triggers; lead + 4 helpers + shared
+board (Announce/Assign/Notes/Subtasks/Landed); Chat reading memory + wiki (touches the frozen chat prompt —
+both Brains); connective API through the bridge — constraint (owner 2026-12-02): connectors are set per
+Nous by its owner on their own machine, own accounts/keys kept locally (Keychain / Brain local store), never
+on the production server, never shared between Nous.
+All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md memory files,
+skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
+4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
+
 ## Rust Brain port — P1 step 3 BUILT 2026-12-02 (D-V3-42; operator: "Start step 3") — P1 done
 
 Nous.app now carries `noesis-brain` (`build.sh` copies it into `Contents/MacOS/`, signs it before the app,
