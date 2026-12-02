@@ -65,6 +65,15 @@
   </div>
 
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 66 — 2026‑12‑02 · the crew's automatic pass for routine build jobs (D-MONEY-12)</h2>
+  <p class="sub">Class C in this repo (wiki, this log). Builder PR 58 (class A, money: TLA+, Lean and property tests, 10 seeds).</p>
+  <ul>
+    <li><b>Operator</b>: “Routine auto-pass”, the crew side of D-MONEY-12 (the Grid and Portal sides shipped from the first Mac, PRs 167–169).</li>
+    <li><b>Builder PR 58</b>: crewd lists the Grid's built jobs at start and every 5 minutes; a routine job on a base hall plot passes, signed with the crew's inspector key, once the hall's interior is on Genesis main with at least one part and the checker report passes; one pass per landed version (ledger keyed by the interior's sha256, written only after the Grid accepts); important jobs wait for the Portal administrator; never a fail; off without the crew key.</li>
+    <li><b>Verification</b> (P-AUTOPASS-01…06, builder <code>verification/</code>): TLA+ 233,370 distinct states, 2 clean runs, dropping the ledger check caught; Lean 10 theorems, standard axioms only, 2 clean builds; fast-check 10,000 cases per property plus a stateful round test, 10 seeds, 5 code mutants caught. Suite 609/609 twice.</li>
+    <li><b>Open</b>: which crew inspector key the Grid trusts (none on the studio Mac); auto-pass stays off until the first Mac answers.</li>
+  </ul>
+
   <h2>Session 65 — 2026‑12‑01 · eight base hall plots in the hub</h2>
   <p class="sub">Class C in this repo (wiki, viewer page, this log). Builder PR 57 (class B: generated tests 1,000 hubs × 2 seeds; TLA+ and Lean NOT VERIFIED).</p>
   <ul>
