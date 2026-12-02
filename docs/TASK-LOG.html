@@ -81,7 +81,7 @@ P-MACGOOGLE-03  TokenFromCurrent                                                
 P-MACGOOGLE-04  SessionFromCurrent (GridAnswer)                                    grid_ok_iff                                           10,000 x 10               PBT (any did:noesis: accepted)
 P-MACGOOGLE-05  SessionFromCurrent, SignedOutForgets                               inv_step, inv_run, session_from_current               2,500 sequences x 10      TLC (Grid answer for any attempt), PBT (flow takes another attempt's redirect)
 P-GOOGLE-01     N/A (V-9.2)                                                        no_ids_refuse, only_blank_ids_refuse, listed_accepted 10,000 x 10 (fast-check)  PBT (empty audience accepted)
-TLC 2 clean runs + one at 7 attempts; lake build 2 clean; verification/run.sh twice: VRUN_RESULT.
+TLC 2 clean runs + one at 7 attempts; lake build 2 clean; verification/run.sh twice: all 26 specs OK, 331 headline theorems, standard axioms only.
 Suites: grid 561 files / 4,857 tests; nous-mac swift test 46 (2 skipped) twice; check-verification, check-wiki, no-DID count, route classes OK.
 Not verified: the real Google sign-in page and token endpoint (no native client exists yet — owner blocker); the ASWebAuthenticationSession
 sheet itself (Apple's); a Google account whose consent screen is in testing mode.</pre>
