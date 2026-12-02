@@ -321,6 +321,22 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   - **Open follow-ups (tracked):** authenticated Brain-key rotation path (D-SEC-05); fixing the exact Police fine amount/duration at conviction time so `fine` regains monetary teeth (D-SEC-07). Both are latent-until-write-back-milestone (brain_tokens + civic_did_registry currently EMPTY in prod).
   - **DEPLOYED to prod 2026-07-10** (commit `a9dfa1f5`, `./deploy.sh grid` with `NOESIS_DEPLOY_KEY=~/.ssh/sierrabiolab-aws.pem` — the deploy.sh default key path is wrong). Prod fast-forwarded `a4d8bf9→a9dfa1f` (also carried the already-merged D-SEC-04 governance fix `fe9942c8` + PR #11 registry census). +0 migrations (code-only rebuild). Verified: `noesis-grid` container healthy, internal `/health` 200, public `https://api.noesiis.com/health` → 200 `{"status":"ok"}`, `https://noesiis.com` 200. The whole `x-operator-tier` header-trust class + the 3 QA-round auth findings are now closed in production.
 
+## Rust Brain port — P1 step 2 BUILT 2026-12-02 (D-V3-42; operator: "Start step 2")
+
+Built on top of step 1 (below): the model clients `brain-rs/server/src/llm.rs` (Ollama over HTTP, Claude over the
+Messages API with the SDK's retries, `x-should-retry` and the `temperature` refusal, the router: primary then large,
+"is it up" first), `POST /local/chat` (`chat.rs`, `Brain::chat`: triggers → model → settle → one `event` memory) and
+`GET /local-ai/models` / `status`. Fixtures recorded from the real Python clients and server: `llm_wire.json` (45 Ollama,
+60 Claude incl. 39 unvalidated 2xx body shapes, 6 router cases), `local_chat.json` (69 requests, 6 scenarios, model
+requests and memories). The live differential test now runs chat turns on both Brains against one scripted model
+server. Verified P-LOCALCHAT-01…06 (TLA+ `LocalChat.tla` 682,570 states; Lean `LocalChat.lean` 15 theorems; proptest
+`server/tests/chat_properties.rs` incl. a stateful turn sequence; Hypothesis differential) and P-CLAUDETEMP-01 for the
+Rust client. Found by the mutation check: the first TLA+ invariant did not catch a refused request moving the mood
+(added `MoodOnlyFromAcceptedTurns`). Known differences added to `brain/parity/README.md` (lone surrogates in a chat
+text, other request charsets, the 413 size figure, transport-failure wording, telemetry headers, hermes).
+Next: P1 step 3 — `apps/nous-mac/build.sh` bundles and signs the program; Settings gets the engine switch. Not done:
+the app still starts the Python Brain; nothing deployed (the Brain runs on the operator's Mac).
+
 ## Rust Brain port — P1 step 1 BUILT 2026-12-02 (D-V3-42; plan approved that day)
 
 Plan: `docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md` (PR #175, merged; operator: "Approve, start P1").

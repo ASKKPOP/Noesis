@@ -1,0 +1,108 @@
+//! `POST /local/chat`: the owner talking to their own Nous (`http/local_chat.py` and
+//! `BrainHandler.local_chat` in the Python Brain).
+//!
+//! The request is checked before the model is asked; the texts of the 400 answers are
+//! Python's. The prompt and the memory a turn leaves are written character for character
+//! as Python writes them (`brain/parity/fixtures/local_chat.json`).
+
+use noesis_brain::json::{self, Value};
+use noesis_brain::pytext::strip;
+
+/// One chat message, in characters.
+pub const CHAT_TEXT_MAX: usize = 4000;
+/// Earlier messages shown to the Nous.
+pub const CHAT_HISTORY_MAX: usize = 20;
+/// aiohttp's `client_max_size`: a larger body is refused with 413 before it is read.
+pub const BODY_MAX: usize = 1024 * 1024;
+/// The mood a chat message stirs: `ThymosTracker.apply_triggers`' default intensity.
+pub const TRIGGER_INTENSITY: f64 = 0.4;
+/// What the model is given for a reply (`GenerateOptions` in `local_chat`).
+pub const CHAT_TEMPERATURE: f64 = 0.7;
+pub const CHAT_MAX_TOKENS: i64 = 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Human,
+    Nous,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChatRequest {
+    /// The message, stripped of surrounding whitespace.
+    pub text: String,
+    /// The conversation so far, oldest first, at most [`CHAT_HISTORY_MAX`] (the most recent).
+    pub history: Vec<(Role, String)>,
+}
+
+pub const NOT_JSON: &str = "body must be JSON";
+pub const TEXT_REQUIRED: &str = "text is required";
+pub const PROTOCOL_PREFIX: &str = "__";
+pub const HISTORY_NOT_LIST: &str = "history must be a list";
+pub const HISTORY_ITEM: &str = "each history item needs role 'human' or 'nous' and text";
+
+pub fn text_too_long() -> String {
+    format!("text is longer than {CHAT_TEXT_MAX} characters")
+}
+
+/// Read a request body as `handle_local_chat` does. `Err` is the text of the 400 answer.
+pub fn read_request(body: &[u8]) -> Result<ChatRequest, String> {
+    let text = std::str::from_utf8(body).map_err(|_| NOT_JSON.to_string())?;
+    let value = json::parse(text).ok_or_else(|| NOT_JSON.to_string())?;
+    let Value::Object(object) = value else { return Err(TEXT_REQUIRED.into()) };
+    let text = match json::get(&object, "text") {
+        Some(Value::Str(t)) if !strip(t).is_empty() => strip(t).to_string(),
+        _ => return Err(TEXT_REQUIRED.into()),
+    };
+    if text.chars().count() > CHAT_TEXT_MAX {
+        return Err(text_too_long());
+    }
+    if text.starts_with(PROTOCOL_PREFIX) {
+        return Err(format!("text may not start with '{PROTOCOL_PREFIX}'"));
+    }
+    let history = read_history(json::get(&object, "history"))?;
+    Ok(ChatRequest { text, history })
+}
+
+/// `_history(body.get("history"))`.
+pub fn read_history(raw: Option<&Value>) -> Result<Vec<(Role, String)>, String> {
+    let items = match raw {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::List(items)) => items,
+        Some(_) => return Err(HISTORY_NOT_LIST.into()),
+    };
+    let mut turns = Vec::with_capacity(items.len());
+    for item in items {
+        let Value::Object(item) = item else { return Err(HISTORY_ITEM.into()) };
+        let role = match json::get(item, "role") {
+            Some(Value::Str(r)) if r == "human" => Role::Human,
+            Some(Value::Str(r)) if r == "nous" => Role::Nous,
+            _ => return Err(HISTORY_ITEM.into()),
+        };
+        match json::get(item, "text") {
+            Some(Value::Str(t)) if t.chars().count() <= CHAT_TEXT_MAX => turns.push((role, t.clone())),
+            _ => return Err(HISTORY_ITEM.into()),
+        }
+    }
+    let keep = turns.len().saturating_sub(CHAT_HISTORY_MAX);
+    Ok(turns.split_off(keep))
+}
+
+/// The prompt `local_chat` gives the model: the conversation so far, then what to do.
+pub fn prompt(name: &str, history: &[(Role, String)], text: &str) -> String {
+    let transcript: Vec<String> = history
+        .iter()
+        .map(|(role, said)| (*role, said.as_str()))
+        .chain(std::iter::once((Role::Human, text)))
+        .map(|(role, said)| format!("{}: {said}", if role == Role::Human { "Your human" } else { name }))
+        .collect();
+    format!(
+        "Your human is talking with you privately, on their own machine. The conversation so far:\n\n{}\n\n\
+         Reply to their last message in character as {name}. Plain prose, 1-4 sentences. Give only your reply.",
+        transcript.join("\n")
+    )
+}
+
+/// The memory a turn leaves when the Nous answered.
+pub fn memory_content(text: &str, reply: &str) -> String {
+    format!("My human told me: \"{text}\" \u{2014} I answered: \"{reply}\"")
+}

@@ -61,8 +61,8 @@ pub fn paths(dir: &Path, did: &str) -> [PathBuf; 4] {
 
 impl Databases {
     /// Create the folder and any database or table not there yet, exactly as the Python
-    /// Brain does when it starts, then hold each database open for reading only
-    /// (`query_only`): this piece of the Rust Brain never changes a row.
+    /// Brain does when it starts. `nous.db` is written to (the one memory a chat keeps,
+    /// [`record_event`]); the other three are held open for reading only (`query_only`).
     pub fn open(dir: &Path, did: &str) -> Result<Databases> {
         std::fs::create_dir_all(dir).map_err(|e| Fault(format!("cannot create {}: {e}", dir.display())))?;
         let [nous_path, synopsis_path, scheduler_path, bridge_path] = paths(dir, did);
@@ -77,11 +77,33 @@ impl Databases {
         scheduler.execute_batch(SCHEDULER_SCHEMA)?;
         let bridge = open_wal(&bridge_path)?;
         bridge.execute_batch(BRIDGE_SCHEMA)?;
-        for conn in [&nous, &synopsis, &scheduler, &bridge] {
+        for conn in [&synopsis, &scheduler, &bridge] {
             conn.execute_batch("PRAGMA query_only = ON")?;
         }
         Ok(Databases { nous, synopsis, scheduler, bridge })
     }
+}
+
+/// `MemoryStore(":memory:")`: where a Brain started without a data folder keeps memories
+/// until it stops.
+pub fn memory_only() -> Result<Connection> {
+    let conn = Connection::open_in_memory()?;
+    conn.execute_batch(MEMORY_SCHEMA)?;
+    for statement in MEMORY_COLUMN_MIGRATIONS {
+        let _ = conn.execute(statement, []);
+    }
+    Ok(conn)
+}
+
+/// `MemoryStream.record_event(content, source_did=…, tick=0)`: an `event` memory of
+/// importance 7.0, stamped with `created_at`.
+pub fn record_event(conn: &Connection, content: &str, source_did: &str, created_at: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO memories (memory_type, content, importance, source_did, location, tick, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)",
+        params!["event", content, 7.0_f64, source_did, "", 0_i64, created_at],
+    )?;
+    Ok(())
 }
 
 fn open_wal(path: &Path) -> Result<Connection> {

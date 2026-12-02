@@ -49,6 +49,7 @@ from noesis_brain.thymos.types import Emotion
 from types import SimpleNamespace
 
 from scripts.parity_local import local_http_fixture, pyyaml_fixture, sqlite_fixture
+from scripts.parity_chat import llm_wire_fixture, local_chat_fixture
 
 FIXTURE_DIR = Path(__file__).resolve().parent.parent / "parity" / "fixtures"
 FIXTURE_VERSION = 1
@@ -836,6 +837,8 @@ FIXTURES = {
     "local_http": local_http_fixture,
     "sqlite": sqlite_fixture,
     "pyyaml": pyyaml_fixture,
+    "llm_wire": llm_wire_fixture,
+    "local_chat": local_chat_fixture,
 }
 
 

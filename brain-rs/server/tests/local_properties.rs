@@ -51,6 +51,7 @@ fn open(dir: &Path, yaml: &str) -> Brain {
         grid_name: "genesis".into(),
         location: "Agora Central".into(),
         data_dir: Some(dir.to_path_buf()),
+        llm: Default::default(),
     })
     .unwrap()
 }

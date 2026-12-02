@@ -384,3 +384,41 @@ pub(crate) fn write_string(s: &str, ensure_ascii: bool, out: &mut String) {
     }
     out.push('"');
 }
+
+/// `json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)` — how
+/// httpx and the Anthropic SDK write a request body: keys in insertion order, no spaces,
+/// non-ASCII as itself. `None` where Python raises (`NaN` or an infinity).
+pub fn dumps_compact(value: &Value) -> Option<String> {
+    fn write(value: &Value, out: &mut String) -> Option<()> {
+        match value {
+            Value::Float(x) if !x.is_finite() => return None,
+            Value::List(items) => {
+                out.push('[');
+                for (n, item) in items.iter().enumerate() {
+                    if n > 0 {
+                        out.push(',');
+                    }
+                    write(item, out)?;
+                }
+                out.push(']');
+            }
+            Value::Object(object) => {
+                out.push('{');
+                for (n, (key, item)) in object.iter().enumerate() {
+                    if n > 0 {
+                        out.push(',');
+                    }
+                    write_string(key, false, out);
+                    out.push(':');
+                    write(item, out)?;
+                }
+                out.push('}');
+            }
+            other => write_value(other, false, out),
+        }
+        Some(())
+    }
+    let mut out = String::new();
+    write(value, &mut out)?;
+    Some(out)
+}
