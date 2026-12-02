@@ -47,3 +47,4 @@ import Verification.ChatContext
 import Verification.PaneLogic
 import Verification.MacGoogle
 import Verification.OwnClock
+import Verification.Hooks

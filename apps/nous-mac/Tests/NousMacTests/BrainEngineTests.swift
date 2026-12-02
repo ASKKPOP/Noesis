@@ -41,6 +41,7 @@ final class BrainEngineTests: XCTestCase {
         env["BRAIN_HTTP_PORT"] = String(s.httpPort)
         env["BRAIN_HTTP_HOST"] = "127.0.0.1"
         env["NOUS_CONFIG"] = s.configPath
+        env["NOUS_HOME"] = BrainEnv.home(configPath: s.configPath).path  // since D-MIND-11
         env["PYTHONUNBUFFERED"] = "1"
         env["BRAIN_DATA_DIR"] = s.brainDataDir.path
         env["NOUS_NAME"] = name.lowercased()

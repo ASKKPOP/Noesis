@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Awaitable, Callable
 
 from noesis_brain.llm.base import LLMAdapter
 from noesis_brain.llm.types import GenerateOptions
@@ -40,10 +40,16 @@ class ToolRunner:
         adapter: LLMAdapter,
         registry: "ToolRegistry",
         max_iterations: int = 8,
+        *,
+        pre_tool: "Callable[[str, dict], Awaitable[str | None]] | None" = None,
+        post_tool: "Callable[[str, dict, str, bool], None] | None" = None,
     ) -> None:
         self._adapter = adapter
         self._registry = registry
         self._max_iterations = max_iterations
+        # Hooks (noesis_brain/hooks): a reason from pre_tool blocks the call; post_tool sees each result.
+        self._pre_tool = pre_tool
+        self._post_tool = post_tool
 
     async def run(self, *, system: str, user: str) -> RunResult:
         messages: list[dict] = [{"role": "user", "content": user}]
@@ -69,12 +75,18 @@ class ToolRunner:
             )
             tool_results = []
             for call in resp.tool_calls:
-                try:
-                    output = await self._registry.execute(call.name, call.input)
-                    is_error = False
-                except Exception as e:  # tool failures are reported, not fatal
-                    output = f"tool error: {e}"
-                    is_error = True
+                blocked = await self._pre_tool(call.name, call.input) if self._pre_tool else None
+                if blocked is not None:
+                    output, is_error = f"blocked: {blocked}", True
+                else:
+                    try:
+                        output = await self._registry.execute(call.name, call.input)
+                        is_error = False
+                    except Exception as e:  # tool failures are reported, not fatal
+                        output = f"tool error: {e}"
+                        is_error = True
+                    if self._post_tool:
+                        self._post_tool(call.name, call.input, output, is_error)
                 trace.append(
                     ToolTrace(
                         tool_name=call.name,

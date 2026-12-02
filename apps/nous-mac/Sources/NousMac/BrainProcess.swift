@@ -32,6 +32,10 @@ final class BrainProcess: ObservableObject {
         process.arguments = command.arguments
         process.currentDirectoryURL = URL(fileURLWithPath: command.directory)
         process.environment = command.environment
+        // The Nous's home folder exists before the Brain looks in it (an empty one turns nothing on).
+        if let home = command.environment["NOUS_HOME"] {
+            try? FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
+        }
 
         let pipe = Pipe()
         process.standardOutput = pipe
