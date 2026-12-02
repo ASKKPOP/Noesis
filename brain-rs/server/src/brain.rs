@@ -11,6 +11,7 @@ use noesis_brain::psyche::Dimension;
 use noesis_brain::pyint::{parse_float, parse_int};
 use noesis_brain::pytext::{py_str, strip, truthy};
 use noesis_brain::system_prompt::{build_system_prompt, SystemPromptInput};
+use noesis_brain::telos::TelosManager;
 use noesis_brain::thymos::{Emotion, ThymosTracker};
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
@@ -18,9 +19,8 @@ use sha2::{Digest, Sha256};
 use crate::chat::{self, ChatRequest, CHAT_MAX_TOKENS, CHAT_TEMPERATURE, TRIGGER_INTENSITY};
 use crate::llm::{Adapter, Claude, Failure, Ollama, Options, Router, OLLAMA_DEFAULT_HOST};
 use crate::store::{self, Databases, Fault};
+use crate::tick::{Mind, TickGuard};
 
-/// The praxis repertoire: `len(praxis.OUTWARD_VERBS)` in the Python Brain.
-pub const OUTWARD_VERB_COUNT: i64 = 31;
 
 const BRIDGE_CAPABILITIES: [&str; 3] = ["notebook", "supervision", "sim_use"];
 
@@ -234,6 +234,11 @@ pub struct Brain {
     /// The mood: chat moves it, `/local/state` reports it.
     pub thymos: Mutex<ThymosTracker>,
     pub llm: Router,
+    /// The goals: the tick evolves them, chat and `/local/state` read them.
+    pub telos: Mutex<TelosManager>,
+    /// What the tick keeps between ticks (`tick.rs`).
+    pub mind: Mutex<Mind>,
+    pub tick_guard: TickGuard,
 }
 
 impl Brain {
@@ -248,6 +253,9 @@ impl Brain {
         };
         Ok(Brain {
             thymos: Mutex::new(nous.thymos.clone()),
+            telos: Mutex::new(nous.telos.clone()),
+            mind: Mutex::new(Mind::default()),
+            tick_guard: TickGuard::default(),
             nous,
             did: settings.did.clone(),
             grid_name: settings.grid_name.clone(),
@@ -257,6 +265,22 @@ impl Brain {
             scratch,
             llm,
         })
+    }
+
+    pub fn lock_thymos(&self) -> MutexGuard<'_, ThymosTracker> {
+        lock(&self.thymos)
+    }
+
+    pub fn lock_telos(&self) -> MutexGuard<'_, TelosManager> {
+        lock(&self.telos)
+    }
+
+    pub fn lock_mind(&self) -> MutexGuard<'_, Mind> {
+        lock(&self.mind)
+    }
+
+    pub fn lock_db<'a>(&self, db: &'a Mutex<Databases>) -> MutexGuard<'a, Databases> {
+        lock(db)
     }
 
     /// Run `f` on the memory database: `nous.db`, or the in-memory one.
@@ -273,9 +297,10 @@ impl Brain {
     /// Nothing reaches the Grid. A model failure leaves the mood unsettled and no memory.
     pub async fn chat(&self, request: &ChatRequest) -> ChatAnswer {
         let system = {
+            let telos = self.lock_telos().clone();
             let mut thymos = lock(&self.thymos);
             thymos.apply_triggers(&request.text, TRIGGER_INTENSITY);
-            let mut input = SystemPromptInput::new(&self.nous.psyche, &thymos, &self.nous.telos);
+            let mut input = SystemPromptInput::new(&self.nous.psyche, &thymos, &telos);
             input.grid_name = &self.grid_name;
             input.location = &self.location;
             build_system_prompt(&input)
@@ -298,7 +323,7 @@ impl Brain {
         lock(&self.thymos).decay();
         if !reply_text.is_empty() {
             let content = chat::memory_content(&request.text, &reply_text);
-            if self.with_memory(|conn| store::record_event(conn, &content, &self.did, &now_isoformat())).is_err() {
+            if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
                 return ChatAnswer::Crash;
             }
         }
@@ -309,11 +334,11 @@ impl Brain {
     /// as in Python; any other unreadable row fails the request.
     pub fn state(&self) -> Result<Value, Fault> {
         let psyche = &self.nous.psyche;
-        let thymos_guard = lock(&self.thymos);
-        let thymos = &*thymos_guard;
-        let goals: Vec<Value> = self
-            .nous
-            .telos
+        // Each part is copied under its own lock, never two at once (the tick takes them one by one).
+        let thymos = &self.lock_thymos().clone();
+        let telos = &self.lock_telos().clone();
+        let praxis = self.lock_mind().praxis.snapshot();
+        let goals: Vec<Value> = telos
             .active_goals()
             .into_iter()
             .map(|g| {
@@ -404,7 +429,7 @@ impl Brain {
             ("archetype", s(&psyche.archetype)),
             ("mood", s(thymos.current_mood())),
             ("emotions", s(&thymos.describe())),
-            ("active_goals", Value::List(self.nous.telos.active_goals().iter().map(|g| s(&g.description)).collect())),
+            ("active_goals", Value::List(telos.active_goals().iter().map(|g| s(&g.description)).collect())),
             ("location", s(&self.location)),
             ("did", s(&self.did)),
             ("grid_name", s(&self.grid_name)),
@@ -413,15 +438,7 @@ impl Brain {
             ("telos", obj(vec![("active_goals", Value::List(goals))])),
             ("memory_highlights", Value::List(highlights)),
             ("aisthesis", obj(vec![("percept_count", Value::Int(0)), ("percepts", Value::List(Vec::new())), ("world_size", Value::Int(0))])),
-            (
-                "praxis",
-                obj(vec![
-                    ("total_deeds", Value::Int(0)),
-                    ("verb_counts", Value::Object(Vec::new())),
-                    ("recent", Value::List(Vec::new())),
-                    ("repertoire_size", Value::Int(OUTWARD_VERB_COUNT)),
-                ]),
-            ),
+            ("praxis", praxis),
             ("synopsis", synopsis),
             ("scheduler", scheduler),
             ("bridge", bridge),

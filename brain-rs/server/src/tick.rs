@@ -1,0 +1,268 @@
+//! A local Nous's tick without the model (port piece P4L step 1): what `BrainHandler._on_tick`
+//! does for a Nous that is not on a Grid while its mind rests, in the same order:
+//!
+//! 1. the mood decays;
+//! 2. one due scheduled task runs (`remember` writes a memory, `reminder` sets a reminder);
+//! 3. due reminders fire (each writes a memory);
+//! 4. goals evolve (stale after 500 ticks, priority floor 0.1);
+//! 5. a synopsis of recent memories is written, every 120 ticks;
+//! 6. the reflection counter advances;
+//! 7. drives, then needs, step;
+//! 8. lore is searched for the goal list; each hit is a `lore_cited` deed;
+//! 9. praxis journals the tick's deeds.
+//!
+//! The cycles that need the model (planner, decision, reflection, tools) are step 2 of P4L.
+//! Every effect stays inside the Brain: off the Grid the tick's actions go nowhere.
+//! Fixed by `brain/parity/fixtures/ticks_quiet.json`.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use noesis_brain::body::Body;
+use noesis_brain::json::{self, Value};
+use noesis_brain::praxis::{ActionSeen, PraxisTracker};
+use noesis_brain::pyint::parse_int;
+use noesis_brain::pytext::{py_repr, py_str, strip, truthy};
+use noesis_brain::reminders::ReminderStore;
+use noesis_brain::synopsis::synthesize;
+
+use crate::brain::{now_isoformat, Brain};
+use crate::store;
+
+/// `_SYNOPSIS_COOLDOWN_TICKS`.
+pub const SYNOPSIS_EVERY: i64 = 120;
+/// `TelosManager.evolve` defaults.
+pub const GOAL_STALE_TICKS: i64 = 500;
+pub const GOAL_PRIORITY_FLOOR: f64 = 0.1;
+/// Lore entries cited per tick.
+pub const LORE_K: i64 = 3;
+
+/// What the tick keeps between ticks (all of it in memory, as in Python: a restart begins anew).
+pub struct Mind {
+    pub body: Body,
+    pub reminders: ReminderStore,
+    /// `ReflectionEngine._cycles_since_reflection`.
+    pub reflection_counter: i64,
+    pub praxis: PraxisTracker,
+    pub last_synopsis_tick: i64,
+    pub lore_ready: bool,
+    pub last_tick_seen: Option<i64>,
+}
+
+impl Default for Mind {
+    fn default() -> Self {
+        Mind {
+            body: Body::new(0, false),
+            reminders: ReminderStore::default(),
+            reflection_counter: 0,
+            praxis: PraxisTracker::default(),
+            last_synopsis_tick: -10_000,
+            lore_ready: false,
+            last_tick_seen: None,
+        }
+    }
+}
+
+/// `str(value)` of a JSON value.
+fn py_text(v: Option<&Value>) -> String {
+    match v {
+        Some(v @ (Value::List(_) | Value::Object(_))) => py_repr(v),
+        other => py_str(other),
+    }
+}
+
+/// `int(value)`: the value, or the name of the exception Python raises.
+fn py_int(v: &Value) -> Result<i64, &'static str> {
+    match v {
+        Value::Int(n) => Ok(*n),
+        Value::Bool(b) => Ok(i64::from(*b)),
+        Value::BigInt(t) => Ok(if t.starts_with('-') { i64::MIN } else { i64::MAX }),
+        Value::Float(x) if x.is_nan() => Err("ValueError"),
+        Value::Float(x) if x.is_infinite() => Err("OverflowError"),
+        Value::Float(x) => Ok(x.trunc() as i64),
+        Value::Str(s) => parse_int(s).ok_or("ValueError"),
+        _ => Err("TypeError"),
+    }
+}
+
+/// The guard that keeps ticks one at a time (`_guarded_tick`): a tick that arrives while one
+/// runs is skipped, never queued.
+#[derive(Default)]
+pub struct TickGuard(AtomicBool);
+
+impl TickGuard {
+    /// Take the guard; false when a tick already holds it.
+    pub fn begin(&self) -> bool {
+        !self.0.swap(true, Ordering::SeqCst)
+    }
+
+    pub fn end(&self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+impl Brain {
+    /// One tick. Returns false when it was skipped because another was still running.
+    pub fn tick(&self, tick: i64) -> bool {
+        if !self.tick_guard.begin() {
+            return false;
+        }
+        self.quiet_tick(tick);
+        self.tick_guard.end();
+        true
+    }
+
+    fn quiet_tick(&self, tick: i64) {
+        self.lock_mind().last_tick_seen = Some(tick);
+        self.lock_thymos().decay();
+        self.run_due_task(tick);
+        self.fire_due_reminders(tick);
+        self.lock_telos().evolve(tick, GOAL_STALE_TICKS, GOAL_PRIORITY_FLOOR);
+        let synopsis_due = {
+            let mut mind = self.lock_mind();
+            let due = self.db.is_some() && tick - mind.last_synopsis_tick >= SYNOPSIS_EVERY;
+            if due {
+                mind.last_synopsis_tick = tick;
+            }
+            due
+        };
+        let mut actions: Vec<ActionSeen> = Vec::new();
+        {
+            let mut mind = self.lock_mind();
+            mind.reflection_counter += 1;
+            let events = mind.body.on_tick(tick);
+            actions.extend(events.drive_crossings.iter().map(|_| ActionSeen { verb: "drive_crossed".into(), metadata_keys: vec![] }));
+            if events.starved {
+                actions.push(ActionSeen { verb: "bios_death".into(), metadata_keys: vec!["cause".into()] });
+            }
+        }
+        let query = self.lock_telos().describe();
+        let first_lore = !self.lock_mind().lore_ready;
+        let cited = self.with_memory(|conn| {
+            if first_lore && store::ensure_lore(conn).is_err() {
+                return Vec::new();
+            }
+            store::lore_retrieve(conn, &query, LORE_K)
+        });
+        {
+            let mut mind = self.lock_mind();
+            mind.lore_ready = true;
+            actions.extend(cited.into_iter().map(|_| ActionSeen { verb: "lore_cited".into(), metadata_keys: vec!["content_hash".into()] }));
+            if actions.is_empty() {
+                actions.push(ActionSeen { verb: "noop".into(), metadata_keys: vec![] });
+            }
+            mind.praxis.observe(&actions, tick);
+        }
+        // Python runs the synopsis as a background task that starts once the tick returns;
+        // nothing after it in the tick reads or writes what it reads.
+        if synopsis_due {
+            self.run_synopsis(tick);
+        }
+    }
+
+    /// `_run_due_task`: at most one due task; a failure is written on the task, never raised.
+    fn run_due_task(&self, tick: i64) {
+        let Some(db) = &self.db else { return };
+        let task = match store::first_due_task(&self.lock_db(db).scheduler, tick) {
+            Ok(Some(task)) => task,
+            _ => return,
+        };
+        if store::set_task_status(&self.lock_db(db).scheduler, task.id, "started", "").is_err() {
+            return;
+        }
+        let reason: Option<String> = match &task.kind {
+            Value::Str(kind) if kind == "remember" || kind == "reminder" => match &task.payload {
+                Value::Object(payload) => {
+                    let note = strip(&py_text(Some(json::get(payload, "note").unwrap_or(&Value::Str(String::new()))))).to_string();
+                    if note.is_empty() {
+                        Some("empty_note".into())
+                    } else if kind == "remember" {
+                        let content = format!("Scheduled task: {note}");
+                        match self.with_memory(|conn| store::record_event(conn, &content, &self.did, tick, &now_isoformat())) {
+                            Ok(()) => None,
+                            Err(_) => Some("error:OperationalError".into()),
+                        }
+                    } else {
+                        match json::get(payload, "due_tick").map_or(Ok(tick), py_int) {
+                            Ok(due) => {
+                                self.lock_mind().reminders.schedule(&note, Some(due));
+                                None
+                            }
+                            Err(exception) => Some(format!("error:{exception}")),
+                        }
+                    }
+                }
+                // `task.payload.get(...)` on a list, a string or a number
+                _ => Some("error:AttributeError".into()),
+            },
+            other => Some(format!("unknown_kind:{}", py_text(Some(other)))),
+        };
+        let db = self.lock_db(db);
+        let _ = match reason {
+            None => store::set_task_status(&db.scheduler, task.id, "done", ""),
+            Some(why) => store::set_task_status(&db.scheduler, task.id, "failed", &why),
+        };
+    }
+
+    /// `_fire_due_reminders`: each one due is written as a memory.
+    fn fire_due_reminders(&self, tick: i64) {
+        let fired = self.lock_mind().reminders.fire_due(tick);
+        for note in fired {
+            let content = format!("Reminder: {note}");
+            let _ = self.with_memory(|conn| store::record_event(conn, &content, &self.did, tick, &now_isoformat()));
+        }
+    }
+
+    /// `_run_synopsis_cycle`: the last 12 memories seen together, under the top goal's name.
+    fn run_synopsis(&self, tick: i64) {
+        let Some(db) = &self.db else { return };
+        let topic: String = self
+            .lock_telos()
+            .top_priority(1)
+            .first()
+            .map_or_else(|| "recent experience".to_string(), |g| g.description.chars().take(120).collect());
+        let memories = match store::recent_memories(&self.lock_db(db).nous, 12) {
+            Ok(m) => m,
+            Err(_) => return, // a memory Python cannot read stops the cycle
+        };
+        if memories.len() < 2 {
+            return;
+        }
+        let mut sources = Vec::with_capacity(memories.len());
+        for (i, m) in memories.iter().enumerate() {
+            let content = match &m.content {
+                Value::Str(s) => s.clone(),
+                v if !truthy(Some(v)) => String::new(),
+                _ => return, // the sentence split of a number fails in Python
+            };
+            sources.push((format!("mem-{i}"), content));
+        }
+        let synopsis = synthesize(&topic, &sources, tick);
+        if !synopsis.key_points.is_empty() {
+            let _ = store::save_synopsis(&self.lock_db(db).synopsis, &self.did, &synopsis);
+        }
+    }
+}
+
+impl Brain {
+    /// `compute_pre_deletion_state_hash`: psyche, mood, goals and the memory stream (the last
+    /// 1,000 memories, oldest first, as id and content digest; an unreadable stream hashes empty).
+    pub fn state_hashes(&self) -> [String; 4] {
+        use noesis_brain::state_hash::{hash_memory_stream, hash_psyche, hash_telos, hash_thymos};
+        let thymos = self.lock_thymos().clone();
+        let telos = self.lock_telos().clone();
+        let goals: Vec<(&str, f64)> = telos.active_goals().iter().map(|g| (g.description.as_str(), g.priority)).collect();
+        let memories = self.with_memory(|conn| store::recent_memories(conn, 1000)).unwrap_or_default();
+        let entries: Vec<(Option<i64>, String)> = memories
+            .iter()
+            .rev()
+            .map(|m| (if let Value::Int(n) = m.id { Some(n) } else { None }, py_text(Some(&m.content))))
+            .collect();
+        let refs: Vec<(Option<i64>, &str)> = entries.iter().map(|(i, c)| (*i, c.as_str())).collect();
+        [
+            hash_psyche(&self.nous.psyche),
+            hash_thymos(&thymos.baseline_mood, &thymos.intensities),
+            hash_telos(&goals),
+            hash_memory_stream(Some(&refs)),
+        ]
+    }
+}

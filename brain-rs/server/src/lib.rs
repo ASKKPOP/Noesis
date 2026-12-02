@@ -9,6 +9,7 @@
 
 pub mod brain;
 pub mod chat;
+pub mod clock;
 pub mod env;
 pub mod home;
 pub mod hooks;
@@ -16,3 +17,4 @@ pub mod http;
 pub mod llm;
 pub mod schema;
 pub mod store;
+pub mod tick;

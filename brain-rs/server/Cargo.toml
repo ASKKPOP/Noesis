@@ -10,6 +10,11 @@ publish = false
 name = "noesis-brain"
 path = "src/main.rs"
 
+# Development only: the live Python-vs-Rust tick test runs it. Not bundled in Nous.app.
+[[bin]]
+name = "noesis-brain-replay"
+path = "src/bin/replay.rs"
+
 [dependencies]
 noesis-brain = { path = ".." }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
@@ -20,6 +25,7 @@ sha2 = "0.10"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 url = "2"
 hyper = "1"
+unicode-general-category = "1.1.0"
 
 [dev-dependencies]
 proptest = "1.12.0"

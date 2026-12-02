@@ -26,6 +26,8 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 | `hooks.json` | a Nous's hooks (D-MIND-11): 600 `hooks.json` texts → valid or not and what they hold, 224 matcher × subject results, 300 Tick schedules with gaps and busy hooks, PreToolUse decisions for command outcomes and prompt replies, the JSON a command reads on stdin, the memory a hook leaves |
 | `pyyaml.json` | how the Brain's configuration reader (PyYAML `safe_load`, YAML 1.1) resolves 106 plain scalars and five documents (quoting, repeated keys, anchors, non-text keys) |
 | `llm_wire.json` | the model clients on the wire (port piece P1 step 2): for 45 Ollama, 60 Claude and 6 router cases, what is sent to the model server (method, path, `content-type` / `accept` / `x-api-key` / `anthropic-version`, the exact body bytes) and how each scripted reply or failure is read — a text, the `LLMError` message, or the exception that escapes. Claude cases include the SDK's retries and `x-should-retry`, the `temperature` refusal, error bodies as `repr()`, and 39 shapes of a 2xx body the SDK does not validate |
+| `ticks_quiet.json` | a local Nous's tick with the model unreachable (port piece P4L step 1), for four Nous and data folders over 23 ticks with gaps: after every tick the `/local/state` answer, the four state hashes, the drive and need values, the pending reminders and every row of the memory, task-queue, synopsis and lore tables |
+| `own_clock.json` | the own clock (`own_clock.py`, D-MIND-10): the switch, `BRAIN_OWN_CLOCK_SECONDS`, when a tick is due, how `clock.json` is read (21 files, damaged ones included) and written, the wait between looks, and four whole runs with an injected wall clock |
 | `local_chat.json` | `POST /local/chat` and `/local-ai/*` through the real HTTP server with a scripted model server behind it, for six Nous (Ollama and Claude, with and without a data folder, a base path, models from `LLM_MODEL` or the configuration): every answer (69 requests), every request the Brain sent the model, and the memories kept. A memory's wall-clock time is written `<now>` |
 
 ## Rules
@@ -37,7 +39,10 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   --release --bin noesis-brain`), then `NOESIS_BRAIN_RS_BIN=../brain-rs/target/release/noesis-brain
   .venv/bin/pytest test/test_local_http_properties.py` (generated requests, rows,
   configurations and chat turns against one scripted model server; byte-identical answers,
-  model requests, mood and memories — P-LOCALRS-06, P-LOCALCHAT-06).
+  model requests, mood and memories — P-LOCALRS-06, P-LOCALCHAT-06); and with
+  `NOESIS_BRAIN_RS_REPLAY_BIN=../brain-rs/target/release/noesis-brain-replay`,
+  `test/test_quiet_tick_properties.py` (generated Nous, data folders and tick sequences; the same
+  state and hashes after every tick and the same rows after the last — P-QUIETTICK-03).
 - Re-record: `.venv/bin/python -m scripts.record_parity_fixtures`. This is a contract
   change — only when the Python behaviour changed on purpose; review the diff.
 - Numbers are IEEE-754 doubles written in shortest round-trip decimal form. Compare
@@ -68,6 +73,13 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   Rust core read `earn_money: no` as true.
 - An offset's fields are not range-checked by `fromisoformat` (`+05:60` is `+06:00`), and an
   offset of zero seconds is UTC even with microseconds (`+00:00:00.5` reads back as `+00:00`).
+- The quiet tick's lore search keeps a word only when Python's `str.isalnum()` does: letters and
+  numbers by Unicode general category. Rust's `char::is_alphanumeric` also takes combining vowel
+  signs and circled letters, so "सितारे" would be searched differently (found by the differential
+  test, seed 5). Most goal lists hold a word like `[short_term]`-style text that FTS5 cannot read,
+  and then the search finds nothing, in both.
+- A scheduled task whose payload is not JSON stops every due task while it waits (Python reads all
+  due rows first); a `reminder` task with no `due_tick` fires in the same tick.
 - The model clients' error texts reach the app (the chat's 503 answer), so they are Python's:
   httpx's `Client error '404 Not Found' for url '…'\nFor more information check: …` with the
   reason phrase the server itself sent (aiohttp says `I'm a Teapot`, hyper `I'm a teapot`), and
@@ -121,17 +133,27 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   `user-agent` / `accept-encoding`. The model servers do not read them.
 - **Not read:** a `Retry-After` given as an HTTP date (the Rust Brain falls back to the SDK's
   backoff); the retry delays carry jitter in both and are never compared.
+- **The mind does not run yet in the Rust Brain (P4L step 1).** With the model up, the Python
+  Brain also plans, decides, reflects and uses tools on its tick; the Rust Brain runs only the
+  quiet tick until step 2 (and the tool cycle stays Python, as MCP connectors, by the owner's
+  hybrid decision). The quiet tick itself is the same whether the model is up or not.
+- **The notebook bridge in the synopsis** (an operator-granted folder of documents) is not read
+  by the Rust Brain (the bridge is piece P7); condition reminders, set only through the Grid-side
+  RPC, do not exist in it.
+- **Unicode version of the lore search:** the Rust Brain reads Unicode 16.0, as Python 3.14 (what
+  the app installs); Python 3.12 (CI) reads 15.0, so only letters added in 16.0 differ.
 - **`LLM_PROVIDER=hermes`** stops the Rust Brain at start (that provider stays on Python);
   `ANTHROPIC_BASE_URL` set to an empty value is used as given by Python and refused by Rust.
 
 ## Not covered yet
 
-The own clock (`own_clock.py`, `clock.json`, `BRAIN_OWN_CLOCK`, the one-mind-step guard; D-MIND-10)
-belongs to port piece P4 with the tick loop. It changed no recorded contract. So do hooks
-(`hooks/`, `NOUS_HOME/hooks.json`, the ToolRunner's pre/post callbacks; D-MIND-11). The Rust hooks are
-already built (`brain-rs/src/hooks.rs`, `brain-rs/server/src/hooks.rs`, replaying `hooks.json`); P4 wires them
-into the tick loop and the chat turn. NOUS.md and skill files (D-MIND-12) exist only in Rust
-(`brain-rs/src/skills.rs`, `server/src/home.rs`); their spec is the contract, so there is no fixture.
+The own clock and the quiet tick are covered (`own_clock.json`, `ticks_quiet.json`); the
+one-mind-step guard comes with the mind (P4L step 2). Hooks (`hooks/`, `NOUS_HOME/hooks.json`, the
+ToolRunner's pre/post callbacks; D-MIND-11) changed no recorded contract either. The Rust hooks are
+already built (`brain-rs/src/hooks.rs`, `brain-rs/server/src/hooks.rs`, replaying `hooks.json`); the
+tick loop and the chat turn wire them in (P4L step 2 onward). NOUS.md and skill files (D-MIND-12)
+exist only in Rust (`brain-rs/src/skills.rs`, `server/src/home.rs`); their spec is the contract, so
+there is no fixture.
 
 The goal ledger, the LLM loops (planner, decision, reflection), the model clients' tool-use
 calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the
