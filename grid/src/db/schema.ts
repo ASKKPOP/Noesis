@@ -2061,4 +2061,21 @@ export const MIGRATIONS: Migration[] = [
                 DROP COLUMN rate_wei_per_hour
         `,
     },
+    // D-MONEY-12 (operator 2026-12-01): a build job is routine or important, decided when it is
+    // posted; an important job is paid only on a verdict signed by the Portal administrator.
+    {
+        version: 87,
+        name: 'procurement_job_importance',
+        up: `
+            ALTER TABLE procurement_notices
+                ADD COLUMN importance ENUM('routine','important') NOT NULL DEFAULT 'routine' AFTER structure_name,
+                ADD COLUMN important_reason VARCHAR(32) NULL AFTER importance;
+            ALTER TABLE procurement_contracts
+                ADD COLUMN verdict_by ENUM('crew','portal') NULL AFTER paid_wei
+        `,
+        down: `
+            ALTER TABLE procurement_contracts DROP COLUMN verdict_by;
+            ALTER TABLE procurement_notices DROP COLUMN important_reason, DROP COLUMN importance
+        `,
+    },
 ];

@@ -33,6 +33,7 @@ import type { NousRegistry } from '../registry/registry.js';
 import { onLawEnacted as ringExpansionOnLawEnacted, type RingExpansionDeps } from '../civic/ring-expansion.js';
 import type { ProcurementBridgeDeps } from './engine.js';
 import { ProcurementStore } from '../economy/procurement-store.js';
+import { getImportantJobBudgetWei } from '../civic/founding-law.js';
 
 export interface AppendProposalTalliedInput {
     proposal_id: string;
@@ -241,7 +242,9 @@ async function onProcurementBillEnacted(
             deadlineTick: currentTick + deadline_offset_ticks,
             currentTick,
             ...(typeof parcelId === 'string'
-                ? { parcelId, structureName: typeof structureName === 'string' ? structureName.trim() : title.trim() }
+                ? { parcelId, structureName: typeof structureName === 'string' ? structureName.trim() : title.trim(),
+                    // D-MONEY-12 (3): the budget threshold only a Genesis Polis law sets (null = none).
+                    importantThresholdWei: getImportantJobBudgetWei() }
                 : {}),
         });
     } catch (err) {

@@ -93,6 +93,8 @@ services:
       GRID_SIWE_DOMAINS: "${DOMAIN:-localhost},portal.${DOMAIN:-localhost},system.${DOMAIN:-localhost}"
       # Public key (base64 SPKI DER) of the Grid Builder Crew's inspector; unset = no build job can be paid.
       GRID_CREW_INSPECTOR_PUBKEY: "${GRID_CREW_INSPECTOR_PUBKEY:-}"
+      # D-MONEY-12: public key of the Portal administrator (the inspector of important build jobs); unset = important jobs wait.
+      GRID_PORTAL_INSPECTOR_PUBKEY: "${GRID_PORTAL_INSPECTOR_PUBKEY:-}"
     volumes:
       - grid_secrets:/var/lib/noesis-grid
 

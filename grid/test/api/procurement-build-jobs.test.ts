@@ -225,3 +225,52 @@ describe('build jobs cannot be paid the Polis way', () => {
     });
 });
 
+describe('D-MONEY-12: important jobs are judged by the Portal administrator', () => {
+    const portal = generateKeyPairSync('ed25519');
+    const PORTAL_PUB = portal.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+    const N3 = '33333333-3333-4333-8333-333333333333';
+    const PLANT = 'genesis:infrastructure:0002';
+    function portalVerdict(contractId: string, v: 'pass' | 'fail', ts = Math.floor(Date.now() / 1000)) {
+        const signature = sign(null, Buffer.from(inspectionMessage({ gridName: 'genesis', contractId, verdict: v, timestamp: ts, note: 'ok' }, 'portal')), portal.privateKey).toString('base64');
+        return { verdict: v, note: 'ok', timestamp: ts, signature };
+    }
+    async function importantJob(): Promise<string> {
+        h.db.seedParcel(PLANT);
+        await new ProcurementStore(h.db.pool).issueNotice({
+            gridName: 'genesis', noticeId: N3, polisAuthorizationRef: 'pps:plant', title: 'Power plant', spec: 's',
+            budgetWei: 300n, zone: 'infrastructure', functionType: 'power_plant', deadlineTick: 99, currentTick: 1,
+            parcelId: PLANT, structureName: 'Plant',
+        });
+        expect(h.db.notices.get(N3)!.importance).toBe('important');
+        const id = (await h.post(NOUS, `/api/v1/procurement/notices/${N3}/take`)).json().contract_id;
+        await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`);
+        return id;
+    }
+    afterEach(() => { delete process.env.GRID_PORTAL_INSPECTOR_PUBKEY; });
+
+    it('the crew cannot pass an important job; with no Portal key nothing is paid', async () => {
+        const id = await importantJob();
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).json()).toEqual({ error: 'portal_inspector_not_configured' });
+        process.env.GRID_PORTAL_INSPECTOR_PUBKEY = PORTAL_PUB;
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).statusCode).toBe(401);  // crew-signed
+        expect(h.db.contracts.get(id)!.status).toBe('built');
+        expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
+    });
+
+    it('the Portal administrator\'s signed pass pays, recorded as judged by the Portal', async () => {
+        const id = await importantJob();
+        process.env.GRID_PORTAL_INSPECTOR_PUBKEY = PORTAL_PUB;
+        const r = await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, portalVerdict(id, 'pass'));
+        expect(r.json()).toMatchObject({ verdict: 'pass', paid_wei: '300' });
+        expect(h.db.contracts.get(id)!.verdict_by).toBe('portal');
+        expect(h.db.accts.balanceOf(NOUS)).toBe(300n);
+    });
+
+    it('a Portal signature cannot pass a routine job', async () => {
+        const id = await takeAndBuild();
+        process.env.GRID_PORTAL_INSPECTOR_PUBKEY = PORTAL_PUB;
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, portalVerdict(id, 'pass'))).statusCode).toBe(401);
+        expect(h.db.contracts.get(id)!.status).toBe('built');
+    });
+});
+
