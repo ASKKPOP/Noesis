@@ -1,12 +1,14 @@
 //! The Brain's HTTP surface for the Mac app, answering as the Python Brain's aiohttp
 //! server does: same routes, same status codes, same bodies.
 //!
-//! Served so far: `GET /local/state`, `GET /local/memory/recent`, `GET /local/wiki/pages`.
-//! The Python Brain's other routes answer 501 until their piece of the port lands.
+//! Served: the read routes (`GET /local/state`, `/local/memory/recent`, `/local/wiki/pages`),
+//! the chat (`POST /local/chat`) and the local-AI routes (`GET /local-ai/models`,
+//! `/local-ai/status`). The Python Brain's Grid-facing routes answer 501 until their piece of
+//! the port lands.
 
 use std::sync::Arc;
 
-use axum::body::Body;
+use axum::body::{Body, HttpBody};
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderValue, Method, StatusCode};
 use axum::response::Response;
@@ -14,7 +16,9 @@ use axum::Router;
 use noesis_brain::json::{dumps_python, Value};
 use noesis_brain::pyint::parse_int;
 
-use crate::brain::Brain;
+use crate::brain::{Brain, ChatAnswer};
+use crate::chat::{read_request, BODY_MAX};
+use crate::llm::Failure;
 use crate::store::{self, Fault, WIKI_CATEGORIES};
 
 /// One page of memories at most; the inspector pages, it never dumps.
@@ -24,15 +28,14 @@ pub const MEMORY_LIMIT_DEFAULT: i64 = 50;
 /// The routes this Brain serves (GET and HEAD).
 pub const READ_ROUTES: [&str; 3] = ["/local/state", "/local/memory/recent", "/local/wiki/pages"];
 
-/// The Python Brain's other routes, not in the Rust Brain yet: (path, or prefix of a path
-/// with one more segment; whether it is exact; the method aiohttp registered).
-const LATER_ROUTES: [(&str, bool, &str); 5] = [
-    ("/local/chat", true, "POST"),
-    ("/local-ai/models", true, "GET"),
-    ("/local-ai/status", true, "GET"),
-    ("/cognitive-snapshot/", false, "GET"),
-    ("/skills/", false, "GET"),
-];
+/// The local-AI routes (GET and HEAD).
+pub const LOCAL_AI_ROUTES: [&str; 2] = ["/local-ai/models", "/local-ai/status"];
+
+pub const CHAT_ROUTE: &str = "/local/chat";
+
+/// The Python Brain's other routes, not in the Rust Brain yet: (prefix of a path with one
+/// more segment, the method aiohttp registered). Both serve a Nous on a Grid.
+const LATER_ROUTES: [(&str, &str); 2] = [("/cognitive-snapshot/", "GET"), ("/skills/", "GET")];
 
 pub struct App {
     pub brain: Brain,
@@ -160,34 +163,118 @@ fn secret_matches(given: Option<&HeaderValue>, secret: &str) -> bool {
     diff == 0
 }
 
+fn unauthorized() -> Response {
+    text(StatusCode::UNAUTHORIZED, "401: Unauthorized".to_string())
+}
+
+/// The body, read the way aiohttp reads it: at most [`BODY_MAX`] bytes. `Err` is the 413
+/// answer. aiohttp reports how much it had read when it stopped; that figure depends on how
+/// the body arrived, so the declared length (or what was read) is reported here.
+async fn read_body(request: Request) -> Result<Vec<u8>, Response> {
+    let declared = request.headers().get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<usize>().ok());
+    let too_large = |size: usize| {
+        text(StatusCode::PAYLOAD_TOO_LARGE, format!("Maximum request body size {BODY_MAX} exceeded, actual body size {size}"))
+    };
+    if let Some(size) = declared.filter(|n| *n > BODY_MAX) {
+        return Err(too_large(size));
+    }
+    let mut body = request.into_body();
+    let mut out = Vec::new();
+    while let Some(frame) = std::future::poll_fn(|cx| std::pin::Pin::new(&mut body).poll_frame(cx)).await {
+        let Ok(frame) = frame else { return Err(internal_error()) };
+        if let Ok(data) = frame.into_data() {
+            out.extend_from_slice(&data);
+            if out.len() > BODY_MAX {
+                return Err(too_large(out.len()));
+            }
+        }
+    }
+    Ok(out)
+}
+
+async fn chat(app: &App, request: Request) -> Response {
+    let body = match read_body(request).await {
+        Ok(body) => body,
+        Err(answer) => return answer,
+    };
+    let chat = match read_request(&body) {
+        Ok(chat) => chat,
+        Err(why) => return text(StatusCode::BAD_REQUEST, why),
+    };
+    match app.brain.chat(&chat).await {
+        ChatAnswer::Reply(reply) => json(&obj(vec![("reply", Value::Str(reply))])),
+        ChatAnswer::ModelFailed(why) => {
+            let mut answer = json(&obj(vec![("error", Value::Str(format!("The model could not answer: {why}")))]));
+            *answer.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+            answer
+        }
+        ChatAnswer::Crash => internal_error(),
+    }
+}
+
+/// `GET /local-ai/models` and `GET /local-ai/status`.
+async fn local_ai(app: &App, path: &str) -> Response {
+    let llm = &app.brain.llm;
+    if path == "/local-ai/models" {
+        return match llm.list_models().await {
+            Ok(models) => json(&obj(vec![("models", Value::List(models)), ("ollama_available", Value::Bool(true))])),
+            Err(Failure::Llm(_)) => json(&obj(vec![("models", Value::List(Vec::new())), ("ollama_available", Value::Bool(false))])),
+            Err(Failure::Crash(_)) => internal_error(),
+        };
+    }
+    let available = llm.is_available().await;
+    json(&obj(vec![
+        ("status", Value::Str(if available { "ok" } else { "degraded" }.to_string())),
+        ("provider", Value::Str("ollama".to_string())),
+        ("fallback_provider", Value::Null), // a Nous off the Grid has no cloud fallback
+    ]))
+}
+
 async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
+    let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
+    if path == CHAT_ROUTE {
+        if method != Method::POST {
+            return method_not_allowed("POST");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        return chat(&app, request).await;
+    }
+    if LOCAL_AI_ROUTES.contains(&path.as_str()) {
+        if method != Method::GET && method != Method::HEAD {
+            return method_not_allowed("GET,HEAD");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        return local_ai(&app, &path).await;
+    }
     if READ_ROUTES.contains(&path.as_str()) {
         if method != Method::GET && method != Method::HEAD {
             return method_not_allowed("GET,HEAD");
         }
     } else {
-        for (prefix, exact, allowed) in LATER_ROUTES {
-            let matches = if exact { path == prefix } else { path.len() > prefix.len() && path.starts_with(prefix) && !path[prefix.len()..].contains('/') };
-            if !matches {
+        for (prefix, allowed) in LATER_ROUTES {
+            if !(path.len() > prefix.len() && path.starts_with(prefix) && !path[prefix.len()..].contains('/')) {
                 continue;
             }
-            let allowed_here = method.as_str() == allowed || (allowed == "GET" && method == Method::HEAD);
-            if !allowed_here {
-                return method_not_allowed(if allowed == "GET" { "GET,HEAD" } else { "POST" });
+            if method.as_str() != allowed && method != Method::HEAD {
+                return method_not_allowed("GET,HEAD");
             }
             // The secret first, as on every Python route; then say what is missing.
-            if !secret_matches(request.headers().get("X-Brain-Secret"), &app.secret) {
-                return text(StatusCode::UNAUTHORIZED, "401: Unauthorized".to_string());
+            if !secret_ok {
+                return unauthorized();
             }
             return text(StatusCode::NOT_IMPLEMENTED, format!("501: {path} is not in the Rust Brain yet"));
         }
         return not_found();
     }
 
-    if !secret_matches(request.headers().get("X-Brain-Secret"), &app.secret) {
-        return text(StatusCode::UNAUTHORIZED, "401: Unauthorized".to_string());
+    if !secret_ok {
+        return unauthorized();
     }
     let query = request.uri().query();
     let answer = match path.as_str() {
@@ -212,10 +299,7 @@ fn obj(entries: Vec<(&str, Value)>) -> Value {
 }
 
 fn memory_recent(brain: &Brain, limit: i64) -> Result<Value, Fault> {
-    let memories = match &brain.db {
-        None => Vec::new(),
-        Some(db) => store::recent_memories(&db.lock().unwrap_or_else(|p| p.into_inner()).nous, limit)?,
-    };
+    let memories = brain.with_memory(|conn| store::recent_memories(conn, limit))?;
     let out: Vec<Value> = memories
         .into_iter()
         .map(|m| {

@@ -24,6 +24,8 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 | `local_http.json` | the Mac app's read routes (`/local/state`, `/local/memory/recent`, `/local/wiki/pages`) for seven Nous and data folders: every request's status, Content-Type, `Allow` and exact body text, and each data folder as the raw rows the Python stores wrote (port piece P1) |
 | `sqlite.json` | the schema (`sqlite_master` text) and journal mode of the four databases the read routes open, as the Python Brain creates them; how a stored timestamp reads back (`fromisoformat(t).isoformat()`) |
 | `pyyaml.json` | how the Brain's configuration reader (PyYAML `safe_load`, YAML 1.1) resolves 106 plain scalars and five documents (quoting, repeated keys, anchors, non-text keys) |
+| `llm_wire.json` | the model clients on the wire (port piece P1 step 2): for 45 Ollama, 60 Claude and 6 router cases, what is sent to the model server (method, path, `content-type` / `accept` / `x-api-key` / `anthropic-version`, the exact body bytes) and how each scripted reply or failure is read — a text, the `LLMError` message, or the exception that escapes. Claude cases include the SDK's retries and `x-should-retry`, the `temperature` refusal, error bodies as `repr()`, and 39 shapes of a 2xx body the SDK does not validate |
+| `local_chat.json` | `POST /local/chat` and `/local-ai/*` through the real HTTP server with a scripted model server behind it, for six Nous (Ollama and Claude, with and without a data folder, a base path, models from `LLM_MODEL` or the configuration): every answer (69 requests), every request the Brain sent the model, and the memories kept. A memory's wall-clock time is written `<now>` |
 
 ## Rules
 
@@ -32,8 +34,9 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   `server/`, the Brain as a program).
 - The Rust program against the Python Brain, live: build it (`cd ../brain-rs && cargo build
   --release --bin noesis-brain`), then `NOESIS_BRAIN_RS_BIN=../brain-rs/target/release/noesis-brain
-  .venv/bin/pytest test/test_local_http_properties.py` (generated requests, rows and
-  configurations; byte-identical answers, P-LOCALRS-06).
+  .venv/bin/pytest test/test_local_http_properties.py` (generated requests, rows,
+  configurations and chat turns against one scripted model server; byte-identical answers,
+  model requests, mood and memories — P-LOCALRS-06, P-LOCALCHAT-06).
 - Re-record: `.venv/bin/python -m scripts.record_parity_fixtures`. This is a contract
   change — only when the Python behaviour changed on purpose; review the diff.
 - Numbers are IEEE-754 doubles written in shortest round-trip decimal form. Compare
@@ -64,6 +67,21 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   Rust core read `earn_money: no` as true.
 - An offset's fields are not range-checked by `fromisoformat` (`+05:60` is `+06:00`), and an
   offset of zero seconds is UTC even with microseconds (`+00:00:00.5` reads back as `+00:00`).
+- The model clients' error texts reach the app (the chat's 503 answer), so they are Python's:
+  httpx's `Client error '404 Not Found' for url '…'\nFor more information check: …` with the
+  reason phrase the server itself sent (aiohttp says `I'm a Teapot`, hyper `I'm a teapot`), and
+  the SDK's `Error code: 400 - {repr of the parsed body}` (`True`, `None`, `inf`, quotes chosen
+  as `repr` chooses them), or the body text alone when it is not JSON.
+- The router asks a model whether it is up before asking it to answer: for Ollama `GET
+  /api/tags` (only 200 counts), for Claude a one-token Messages call. So a chat with no model up
+  ends `Last error: None`, and a Claude chat costs an extra small call per tier tried.
+- The SDK does not validate a 2xx body: `content[0].text` is whatever is there (a number, `null`
+  for a text block without text), a known non-text block first (`thinking`, `tool_use`, …) fails
+  the request (500), a falsy `content` gives an empty reply. `llm_wire.json` records 39 shapes.
+- The Anthropic SDK writes the body keys in its own order (`max_tokens`, `messages`, `model`,
+  `stop_sequences`, `system`, `temperature`), compact and with non-ASCII as itself; httpx writes
+  Ollama's in insertion order the same way. A failed chat does not settle the mood (Python's
+  `decay()` comes after the model call), and an empty reply settles it but keeps no memory.
 
 ## Known differences (the Rust Brain, on purpose)
 
@@ -78,11 +96,32 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 - **Non-text identity values** (`archetype: 010`) are kept as text by the Rust Brain; Python keeps
   the number and writes it into `/local/state` as one.
 - **The camera** (bridge `supervision`) is never available on the Rust Brain: it has no OpenCV.
-- The routes of later pieces (`/local/chat`, `/local-ai/*`, `/cognitive-snapshot/…`, `/skills/…`)
+- The routes of later pieces (`/cognitive-snapshot/…`, `/skills/…`, both for a Nous on a Grid)
   answer `501` after the same routing and secret checks.
+- **A chat text with a lone UTF-16 surrogate** (`"\ud800"` in the JSON): Python keeps it and
+  then fails at the model call (500 on Ollama, a 503 naming the encoding error on Claude); the
+  Rust Brain reads it as U+FFFD and answers. No app can send one (Swift strings are Unicode).
+- **A chat body in another charset** (`Content-Type: …; charset=latin-1`): aiohttp decodes with
+  it, the Rust Brain reads UTF-8 only. The Mac app sends UTF-8 JSON with no charset.
+- **The size in a 413 answer.** aiohttp reports how much it had read when the body passed 1 MiB,
+  which depends on how the body arrived; the Rust Brain reports the declared length. The status
+  and the rest of the text are the same.
+- **Transport failures other than a refused connection** (a timeout, a name that does not
+  resolve, a dropped connection) keep their meaning but not httpx's exact words; a refused
+  connection reads `All connection attempts failed`, as in Python, and is recorded.
+- **Characters Python does not print in a Claude error body** are escaped by the Rust `repr`
+  from a fixed list (controls, separators, format and private-use characters); Python reads
+  unassigned code points from its Unicode database and escapes those too.
+- **Not sent:** the SDK's telemetry headers (`x-stainless-*`, its `user-agent`) and httpx's
+  `user-agent` / `accept-encoding`. The model servers do not read them.
+- **Not read:** a `Retry-After` given as an HTTP date (the Rust Brain falls back to the SDK's
+  backoff); the retry delays carry jitter in both and are never compared.
+- **`LLM_PROVIDER=hermes`** stops the Rust Brain at start (that provider stays on Python);
+  `ANTHROPIC_BASE_URL` set to an empty value is used as given by Python and refused by Rust.
 
 ## Not covered yet
 
-The goal ledger, the LLM loops (planner, decision, reflection), chat and the model clients,
-memory writes, the RPC and wire surface, and P2P. Those need recorded request/response fixtures;
+The goal ledger, the LLM loops (planner, decision, reflection), the model clients' tool-use
+calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the
+chat's one event, the RPC and wire surface, and P2P. Those need recorded request/response fixtures;
 the order they are ported in is `docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md`.

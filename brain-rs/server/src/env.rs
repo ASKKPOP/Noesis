@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use noesis_brain::identity::nous_did;
 use noesis_brain::pytext::strip;
 
-use crate::brain::Settings;
+use crate::brain::{LlmSettings, Provider, Settings, DEFAULT_MODEL};
+use crate::llm::OLLAMA_DEFAULT_HOST;
 
 /// Everything the program needs before it can serve.
 #[derive(Debug, Clone)]
@@ -38,6 +39,7 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
         None => 8090,
         Some(text) => text.trim().parse().map_err(|_| format!("BRAIN_HTTP_PORT is not a port: {text:?}"))?,
     };
+    let llm = llm_settings(&get)?;
     let config_path = get("NOUS_CONFIG").ok_or("NOUS_CONFIG (the Nous's YAML file) is required")?;
     let yaml = std::fs::read_to_string(&config_path).map_err(|e| format!("cannot read {config_path}: {e}"))?;
     let name = get("NOUS_NAME").unwrap_or_else(|| "sophia".to_string());
@@ -50,9 +52,33 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
             grid_name: get("GRID_NAME").unwrap_or_else(|| "genesis".to_string()),
             location: get("NOUS_REGION").unwrap_or_else(|| "Agora Central".to_string()),
             data_dir: get("BRAIN_DATA_DIR").filter(|d| !d.is_empty()).map(PathBuf::from),
+            llm,
         },
         secret,
         host: get("BRAIN_HTTP_HOST").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).unwrap_or_else(|| LOCAL_ONLY_HOST.to_string()),
         port,
     })
+}
+
+/// The model settings: `LLM_PROVIDER` (`ollama`, or `claude` / `anthropic`), `LLM_MODEL`,
+/// `OLLAMA_HOST`, `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL`, refused where the Python
+/// Brain refuses to start.
+pub fn llm_settings(get: &impl Fn(&str) -> Option<String>) -> Result<LlmSettings, String> {
+    if get("NOESIS_FIXTURE_MODE").as_deref() == Some("1") {
+        return Err("network LLM calls forbidden — NOESIS_FIXTURE_MODE=1 is set".into());
+    }
+    let provider = get("LLM_PROVIDER").unwrap_or_else(|| "ollama".to_string());
+    let provider = match provider.as_str() {
+        "ollama" => Provider::Ollama { host: get("OLLAMA_HOST").unwrap_or_else(|| OLLAMA_DEFAULT_HOST.to_string()) },
+        "claude" | "anthropic" => {
+            let key = get("ANTHROPIC_API_KEY").unwrap_or_default();
+            if key.is_empty() {
+                return Err("[claude] No API key: set ANTHROPIC_API_KEY or pass api_key".into());
+            }
+            Provider::Claude { key, base_url: get("ANTHROPIC_BASE_URL") }
+        }
+        "hermes" => return Err("The Hermes provider is not in the Rust Brain: start this Nous on the Python Brain.".into()),
+        other => return Err(format!("Unknown LLM provider: '{other}'. Use 'ollama' or 'claude'.")),
+    };
+    Ok(LlmSettings { provider, model: get("LLM_MODEL").unwrap_or_else(|| DEFAULT_MODEL.to_string()) })
 }

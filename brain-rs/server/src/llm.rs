@@ -1,0 +1,640 @@
+//! The model clients, as the Python Brain's `llm/` package calls them: the Ollama client
+//! (`OllamaAdapter`, over httpx), the Claude client (`ClaudeAdapter`, over the Anthropic SDK)
+//! and the router that tries one model after another (`ModelRouter`).
+//!
+//! What a model server is sent, and how each reply or failure is read, is fixed by
+//! `brain/parity/fixtures/llm_wire.json`. The error texts are Python's: httpx's status
+//! messages and the SDK's `Error code: N - {repr of the body}`, because the chat route hands
+//! them to the app.
+//!
+//! Each client is split into pure parts (the body it writes, how it reads a reply) and the
+//! I/O around them, so the parts can be checked without a server.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use noesis_brain::json::{self, dumps_compact, Object, Value};
+use noesis_brain::pytext::{py_repr, strip, truthy};
+use reqwest::header::{HeaderMap, ACCEPT, CONTENT_TYPE, LOCATION};
+
+/// `GenerateOptions`. `purpose` only names the call in Python's logs, so it is not kept.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Options {
+    pub temperature: f64,
+    pub max_tokens: i64,
+    pub system_prompt: Option<String>,
+    pub stop_sequences: Vec<String>,
+    pub json_mode: bool,
+    pub think: Option<bool>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { temperature: 0.7, max_tokens: 2048, system_prompt: None, stop_sequences: Vec::new(), json_mode: false, think: None }
+    }
+}
+
+/// `LLMResponse`, less the timing. `text` is whatever the reply held there: Python does not
+/// check that it is a string, and the chat route fails (500) when it is not.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reply {
+    pub text: Value,
+    pub model: Value,
+    pub provider: &'static str,
+    pub usage: Object,
+}
+
+/// How a call fails.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Failure {
+    /// An `LLMError`, as `str(error)`: `[ollama] HTTP error: …`.
+    Llm(String),
+    /// Any other exception: it escapes the route and the server answers 500.
+    Crash(&'static str),
+}
+
+pub type Outcome<T> = Result<T, Failure>;
+
+/// `str(httpx.URL(base).join(path))` for the clients' fixed paths: the base keeps its own
+/// path, and the client's path is added after it.
+pub fn join_url(base: &url::Url, path: &str) -> url::Url {
+    let mut url = base.clone();
+    let mut joined = base.path().trim_end_matches('/').to_string();
+    joined.push('/');
+    joined.push_str(path.trim_start_matches('/'));
+    url.set_path(&joined);
+    url
+}
+
+/// `response.raise_for_status()`'s message for a status outside 2xx.
+pub fn httpx_status_message(status: u16, reason: &str, url: &str, location: Option<&str>) -> String {
+    let kind = match status / 100 {
+        1 => "Informational response",
+        3 => "Redirect response",
+        4 => "Client error",
+        5 => "Server error",
+        _ => "Invalid status code",
+    };
+    let redirect = match location {
+        Some(location) if matches!(status, 301 | 302 | 303 | 307 | 308) => format!("\nRedirect location: '{location}'"),
+        _ => String::new(),
+    };
+    format!(
+        "{kind} '{status} {reason}' for url '{url}'{redirect}\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/{status}"
+    )
+}
+
+/// `json.loads(response.content)`: the bytes are read as UTF-8 (a leading byte-order mark is
+/// dropped, as Python's encoding detection does). `None` where Python raises.
+pub fn loads_bytes(body: &[u8]) -> Option<Value> {
+    let body = body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(body);
+    json::parse(std::str::from_utf8(body).ok()?)
+}
+
+fn obj(entries: Vec<(&str, Value)>) -> Value {
+    Value::Object(entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn s(text: &str) -> Value {
+    Value::Str(text.to_string())
+}
+
+/// What a transport-level failure reads as in Python, without a status line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Transport {
+    /// Nothing answered at the address (httpx: `All connection attempts failed`).
+    Refused,
+    /// The server did not answer in time (httpx: an empty message).
+    Timeout,
+    /// Anything else (a name that does not resolve, a dropped connection).
+    Other,
+}
+
+fn transport(e: &reqwest::Error) -> Transport {
+    if e.is_timeout() {
+        Transport::Timeout
+    } else if e.is_connect() {
+        Transport::Refused
+    } else {
+        Transport::Other
+    }
+}
+
+/// httpx's text for a transport failure. Only a refused connection is recorded in the
+/// fixtures; the other two are best effort (`brain/parity/README.md`).
+fn httpx_transport_message(t: Transport, e: &str) -> String {
+    match t {
+        Transport::Refused => "All connection attempts failed".to_string(),
+        Transport::Timeout => String::new(),
+        Transport::Other => e.to_string(),
+    }
+}
+
+/// What came back over HTTP: status, the reason phrase the server sent, headers, body.
+#[derive(Debug, Clone)]
+pub struct Answer {
+    pub status: u16,
+    pub reason: String,
+    pub headers: HeaderMap,
+    pub body: Vec<u8>,
+}
+
+async fn receive(response: reqwest::Response) -> Result<Answer, reqwest::Error> {
+    let status = response.status();
+    // httpx repeats the server's own reason phrase; hyper keeps it when it is not the usual one.
+    let reason = response
+        .extensions()
+        .get::<hyper::ext::ReasonPhrase>()
+        .map(|r| String::from_utf8_lossy(r.as_bytes()).into_owned())
+        .unwrap_or_else(|| status.canonical_reason().unwrap_or("").to_string());
+    let headers = response.headers().clone();
+    let body = response.bytes().await?.to_vec();
+    Ok(Answer { status: status.as_u16(), reason, headers, body })
+}
+
+fn client(timeout: Duration, connect: Duration) -> reqwest::Client {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none()) // neither httpx nor the SDK follows redirects
+        .connect_timeout(connect)
+        .read_timeout(timeout)
+        .build()
+        .expect("a client with no TLS settings of its own always builds")
+}
+
+// ── Ollama ────────────────────────────────────────────────────────────────────
+
+/// `OllamaAdapter`.
+pub struct Ollama {
+    pub model: Value,
+    pub base: url::Url,
+    http: reqwest::Client,
+}
+
+pub const OLLAMA_DEFAULT_HOST: &str = "http://localhost:11434";
+
+impl Ollama {
+    /// `OllamaAdapter(model, base_url)`: the base loses trailing slashes, as Python strips them.
+    pub fn new(model: Value, base_url: &str) -> Result<Ollama, String> {
+        let base = url::Url::parse(base_url.trim_end_matches('/')).map_err(|e| format!("OLLAMA_HOST {base_url:?}: {e}"))?;
+        Ok(Ollama { model, base, http: client(Duration::from_secs(120), Duration::from_secs(120)) })
+    }
+
+    pub fn url(&self, path: &str) -> url::Url {
+        join_url(&self.base, path)
+    }
+
+    pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
+        let body = ollama_chat_body(&self.model, prompt, options)?;
+        let url = self.url("api/chat");
+        let sent = self.http.post(url.clone()).header(CONTENT_TYPE, "application/json").header(ACCEPT, "*/*").body(body).send().await;
+        let answer = match sent {
+            Ok(response) => receive(response).await,
+            Err(e) => Err(e),
+        };
+        match answer {
+            Ok(answer) => read_ollama_chat(&answer, url.as_str(), &self.model),
+            Err(e) => Err(Failure::Llm(format!("[ollama] HTTP error: {}", httpx_transport_message(transport(&e), &e.to_string())))),
+        }
+    }
+
+    async fn tags(&self) -> Result<Answer, reqwest::Error> {
+        let response = self.http.get(self.url("api/tags")).header(ACCEPT, "*/*").send().await?;
+        receive(response).await
+    }
+
+    pub async fn list_models(&self) -> Outcome<Vec<Value>> {
+        match self.tags().await {
+            Ok(answer) => read_ollama_tags(&answer, self.url("api/tags").as_str()),
+            Err(e) => Err(Failure::Llm(format!(
+                "[ollama] Cannot list models: {}",
+                httpx_transport_message(transport(&e), &e.to_string())
+            ))),
+        }
+    }
+
+    pub async fn is_available(&self) -> bool {
+        matches!(self.tags().await, Ok(answer) if answer.status == 200)
+    }
+}
+
+/// The `/api/chat` request body `OllamaAdapter.generate` sends.
+pub fn ollama_chat_body(model: &Value, prompt: &str, options: &Options) -> Outcome<String> {
+    let mut messages = Vec::new();
+    if let Some(system) = options.system_prompt.as_deref().filter(|p| !p.is_empty()) {
+        messages.push(obj(vec![("role", s("system")), ("content", s(system))]));
+    }
+    messages.push(obj(vec![("role", s("user")), ("content", s(prompt))]));
+    let mut model_options = vec![("temperature", Value::Float(options.temperature)), ("num_predict", Value::Int(options.max_tokens))];
+    if !options.stop_sequences.is_empty() {
+        model_options.push(("stop", Value::List(options.stop_sequences.iter().map(|x| s(x)).collect())));
+    }
+    let think = options.think.unwrap_or(false);
+    // gpt-oss cannot switch reasoning off; "low" is its floor.
+    let think = if think {
+        Value::Bool(true)
+    } else {
+        match model {
+            Value::Str(name) if name.starts_with("gpt-oss") => s("low"),
+            Value::Str(_) => Value::Bool(false),
+            _ => return Err(Failure::Crash("AttributeError")), // `model.startswith` on a non-string
+        }
+    };
+    let mut payload = vec![
+        ("model", model.clone()),
+        ("messages", Value::List(messages)),
+        ("stream", Value::Bool(false)),
+        ("options", obj(model_options)),
+        ("think", think),
+    ];
+    if options.json_mode {
+        payload.push(("format", s("json")));
+    }
+    dumps_compact(&obj(payload)).ok_or(Failure::Crash("ValueError"))
+}
+
+fn ollama_status_error(answer: &Answer, url: &str) -> Option<String> {
+    if (200..300).contains(&answer.status) {
+        return None;
+    }
+    let location = answer.headers.get(LOCATION).map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned());
+    Some(httpx_status_message(answer.status, &answer.reason, url, location.as_deref()))
+}
+
+/// How `OllamaAdapter.generate` reads what `/api/chat` answered.
+pub fn read_ollama_chat(answer: &Answer, url: &str, model: &Value) -> Outcome<Reply> {
+    if let Some(message) = ollama_status_error(answer, url) {
+        return Err(Failure::Llm(format!("[ollama] HTTP error: {message}")));
+    }
+    let Some(data) = loads_bytes(&answer.body) else { return Err(Failure::Crash("JSONDecodeError")) };
+    let Value::Object(data) = data else { return Err(Failure::Crash("AttributeError")) };
+    let text = match json::get(&data, "message") {
+        None => s(""),
+        Some(Value::Object(message)) => json::get(message, "content").cloned().unwrap_or_else(|| s("")),
+        Some(_) => return Err(Failure::Crash("AttributeError")),
+    };
+    let mut usage = Object::new();
+    for (from, to) in [("prompt_eval_count", "prompt_tokens"), ("eval_count", "completion_tokens")] {
+        if let Some(v) = json::get(&data, from) {
+            usage.push((to.to_string(), v.clone()));
+        }
+    }
+    Ok(Reply { text, model: model.clone(), provider: "ollama", usage })
+}
+
+/// How `OllamaAdapter.list_models` reads what `/api/tags` answered:
+/// `[m["name"] for m in data.get("models", [])]`.
+pub fn read_ollama_tags(answer: &Answer, url: &str) -> Outcome<Vec<Value>> {
+    if let Some(message) = ollama_status_error(answer, url) {
+        return Err(Failure::Llm(format!("[ollama] Cannot list models: {message}")));
+    }
+    let Some(data) = loads_bytes(&answer.body) else { return Err(Failure::Crash("JSONDecodeError")) };
+    let Value::Object(data) = data else { return Err(Failure::Crash("AttributeError")) };
+    match json::get(&data, "models") {
+        None => Ok(Vec::new()),
+        Some(Value::List(models)) => models
+            .iter()
+            .map(|m| match m {
+                Value::Object(m) => json::get(m, "name").cloned().ok_or(Failure::Crash("KeyError")),
+                _ => Err(Failure::Crash("TypeError")),
+            })
+            .collect(),
+        // Iterating an empty dict or string gives nothing; anything else cannot be indexed by "name".
+        Some(Value::Object(o)) if o.is_empty() => Ok(Vec::new()),
+        Some(Value::Str(t)) if t.is_empty() => Ok(Vec::new()),
+        Some(_) => Err(Failure::Crash("TypeError")),
+    }
+}
+
+// ── Claude ────────────────────────────────────────────────────────────────────
+
+pub const ANTHROPIC_DEFAULT_BASE: &str = "https://api.anthropic.com";
+pub const ANTHROPIC_VERSION: &str = "2023-06-01";
+/// The SDK's `DEFAULT_MAX_RETRIES`.
+pub const CLAUDE_MAX_RETRIES: u32 = 2;
+/// What `ClaudeAdapter.list_models` returns: a fixed list.
+pub const CLAUDE_MODELS: [&str; 3] = ["claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5-20251001"];
+
+/// `ClaudeAdapter`.
+pub struct Claude {
+    pub model: Value,
+    key: String,
+    pub base: url::Url,
+    http: reqwest::Client,
+    /// Set once the model has refused `temperature`; from then on it is not sent (P-CLAUDETEMP-01).
+    omit_temperature: AtomicBool,
+}
+
+/// A failed call to the Messages API, as the SDK raises it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ApiError {
+    pub status: Option<u16>,
+    pub message: String,
+}
+
+/// The fields of a Messages API request, in the order the SDK writes them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MessagesRequest {
+    pub max_tokens: i64,
+    pub messages: Value,
+    pub model: Value,
+    pub stop_sequences: Vec<String>,
+    pub system: Option<String>,
+    pub temperature: Option<f64>,
+}
+
+impl MessagesRequest {
+    pub fn body(&self) -> Outcome<String> {
+        let mut fields = vec![("max_tokens", Value::Int(self.max_tokens)), ("messages", self.messages.clone()), ("model", self.model.clone())];
+        if !self.stop_sequences.is_empty() {
+            fields.push(("stop_sequences", Value::List(self.stop_sequences.iter().map(|x| s(x)).collect())));
+        }
+        if let Some(system) = &self.system {
+            fields.push(("system", s(system)));
+        }
+        if let Some(t) = self.temperature {
+            fields.push(("temperature", Value::Float(t)));
+        }
+        // Python's SDK refuses NaN here too, inside `messages.create`, so it becomes an API error.
+        dumps_compact(&obj(fields)).ok_or_else(|| Failure::Llm("[claude] API error: Out of range float values are not JSON compliant".into()))
+    }
+}
+
+/// The SDK's `_make_status_error_from_response` message.
+pub fn sdk_status_message(status: u16, body: &[u8]) -> String {
+    let text = String::from_utf8_lossy(body);
+    let text = strip(&text);
+    match json::parse(text) {
+        Some(value) => format!("Error code: {status} - {}", py_repr(&value)),
+        None if !text.is_empty() => text.to_string(),
+        None => format!("Error code: {status}"),
+    }
+}
+
+/// The SDK's `_should_retry` for a status outside 2xx.
+pub fn sdk_should_retry(status: u16, headers: &HeaderMap) -> bool {
+    match headers.get("x-should-retry").map(|v| v.as_bytes()) {
+        Some(b"true") => return true,
+        Some(b"false") => return false,
+        _ => {}
+    }
+    matches!(status, 408 | 409 | 429) || status >= 500
+}
+
+/// `float(text)` for a header value: surrounding whitespace allowed, as Python allows it.
+fn py_float(text: &str) -> Option<f64> {
+    let t = strip(text);
+    if t.is_empty() || t.contains("__") || t.starts_with('_') || t.ends_with('_') {
+        return None;
+    }
+    t.replace('_', "").parse().ok()
+}
+
+/// The SDK's `_calculate_retry_timeout`: what the server asks for when it is 0–60 s, else
+/// 0.5 s doubling per retry (at most 8 s), less up to a quarter.
+pub fn sdk_retry_delay(retries_taken: u32, headers: Option<&HeaderMap>, jitter: f64) -> Duration {
+    let asked = headers.and_then(|h| {
+        let get = |name: &str| h.get(name).and_then(|v| v.to_str().ok()).and_then(py_float);
+        get("retry-after-ms").map(|ms| ms / 1000.0).or_else(|| get("retry-after"))
+    });
+    if let Some(secs) = asked.filter(|s| *s > 0.0 && *s <= 60.0) {
+        return Duration::from_secs_f64(secs);
+    }
+    let backoff = (0.5 * 2f64.powi(retries_taken.min(1000) as i32)).min(8.0);
+    Duration::from_secs_f64((backoff * (1.0 - 0.25 * jitter)).max(0.0))
+}
+
+/// A number in [0, 1) from the clock, for the retry jitter (no random source is needed here).
+fn jitter() -> f64 {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
+    f64::from(nanos % 1_000_000) / 1_000_000.0
+}
+
+/// How the SDK reads a 2xx body and `ClaudeAdapter.generate` takes its text:
+/// `response.content[0].text if response.content else ""`. The SDK builds the message without
+/// validating it, so only what is touched decides the outcome.
+pub fn read_claude_message(body: &[u8], model: &Value) -> Outcome<Reply> {
+    // Block types the SDK knows that have no `text` field.
+    const NOT_TEXT: [&str; 11] = [
+        "thinking",
+        "redacted_thinking",
+        "tool_use",
+        "server_tool_use",
+        "web_search_tool_result",
+        "web_fetch_tool_result",
+        "code_execution_tool_result",
+        "bash_code_execution_tool_result",
+        "text_editor_code_execution_tool_result",
+        "tool_search_tool_result",
+        "container_upload",
+    ];
+    let Some(Value::Object(message)) = loads_bytes(body) else { return Err(Failure::Crash("AttributeError")) };
+    let content = json::get(&message, "content");
+    let text = if !truthy(content) {
+        s("")
+    } else {
+        match content {
+            Some(Value::List(blocks)) => match &blocks[0] {
+                Value::Object(block) => match json::get(block, "text") {
+                    Some(text) => text.clone(),
+                    None => match json::get(block, "type") {
+                        Some(Value::Str(kind)) if NOT_TEXT.contains(&kind.as_str()) => return Err(Failure::Crash("AttributeError")),
+                        _ => Value::Null,
+                    },
+                },
+                _ => return Err(Failure::Crash("AttributeError")),
+            },
+            Some(Value::Object(_)) => return Err(Failure::Crash("KeyError")),
+            Some(Value::Str(_)) => return Err(Failure::Crash("AttributeError")),
+            _ => return Err(Failure::Crash("TypeError")),
+        }
+    };
+    let usage = match json::get(&message, "usage") {
+        Some(Value::Object(u)) => vec![
+            ("prompt_tokens".to_string(), json::get(u, "input_tokens").cloned().unwrap_or(Value::Null)),
+            ("completion_tokens".to_string(), json::get(u, "output_tokens").cloned().unwrap_or(Value::Null)),
+        ],
+        u if !truthy(u) => Object::new(),
+        _ => return Err(Failure::Crash("AttributeError")),
+    };
+    Ok(Reply { text, model: model.clone(), provider: "claude", usage })
+}
+
+/// `rejects_temperature`: a 400 whose message names `temperature`.
+pub fn rejects_temperature(error: &ApiError) -> bool {
+    error.status == Some(400) && error.message.to_lowercase().contains("temperature")
+}
+
+impl Claude {
+    /// `ClaudeAdapter(model, api_key)`. `base_url` is `ANTHROPIC_BASE_URL`, read by the SDK.
+    pub fn new(model: Value, key: &str, base_url: Option<&str>) -> Result<Claude, String> {
+        if key.is_empty() {
+            return Err("[claude] No API key: set ANTHROPIC_API_KEY or pass api_key".into());
+        }
+        let base_url = base_url.unwrap_or(ANTHROPIC_DEFAULT_BASE);
+        let base = url::Url::parse(base_url).map_err(|e| format!("ANTHROPIC_BASE_URL {base_url:?}: {e}"))?;
+        Ok(Claude {
+            model,
+            key: key.to_string(),
+            base,
+            http: client(Duration::from_secs(600), Duration::from_secs(5)),
+            omit_temperature: AtomicBool::new(false),
+        })
+    }
+
+    /// `client.messages.create(...)`: the SDK's request with its retries.
+    pub async fn create(&self, request: &MessagesRequest) -> Outcome<Result<Vec<u8>, ApiError>> {
+        let body = request.body()?;
+        let url = join_url(&self.base, "v1/messages");
+        let mut retries_taken = 0;
+        loop {
+            let remaining = CLAUDE_MAX_RETRIES - retries_taken;
+            let sent = self
+                .http
+                .post(url.clone())
+                .header(CONTENT_TYPE, "application/json")
+                .header(ACCEPT, "application/json")
+                .header("anthropic-version", ANTHROPIC_VERSION)
+                .header("x-api-key", &self.key)
+                .body(body.clone())
+                .send()
+                .await;
+            let answer = match sent {
+                Ok(response) => receive(response).await,
+                Err(e) => Err(e),
+            };
+            match answer {
+                Err(e) => {
+                    if remaining > 0 {
+                        tokio::time::sleep(sdk_retry_delay(retries_taken, None, jitter())).await;
+                        retries_taken += 1;
+                        continue;
+                    }
+                    let message = if e.is_timeout() { "Request timed out." } else { "Connection error." };
+                    return Ok(Err(ApiError { status: None, message: message.into() }));
+                }
+                Ok(answer) if (200..300).contains(&answer.status) => return Ok(Ok(answer.body)),
+                Ok(answer) => {
+                    if remaining > 0 && sdk_should_retry(answer.status, &answer.headers) {
+                        tokio::time::sleep(sdk_retry_delay(retries_taken, Some(&answer.headers), jitter())).await;
+                        retries_taken += 1;
+                        continue;
+                    }
+                    return Ok(Err(ApiError { status: Some(answer.status), message: sdk_status_message(answer.status, &answer.body) }));
+                }
+            }
+        }
+    }
+
+    /// `ClaudeAdapter._create`: without `temperature` for a model that refuses it — the first
+    /// refusal is retried once without it and remembered.
+    async fn create_once_more_without_temperature(&self, mut request: MessagesRequest) -> Outcome<Vec<u8>> {
+        if self.omit_temperature.load(Ordering::SeqCst) {
+            request.temperature = None;
+        }
+        match self.create(&request).await? {
+            Ok(body) => return Ok(body),
+            Err(e) if request.temperature.is_none() || !rejects_temperature(&e) => {
+                return Err(Failure::Llm(format!("[claude] API error: {}", e.message)))
+            }
+            Err(_) => {}
+        }
+        self.omit_temperature.store(true, Ordering::SeqCst);
+        request.temperature = None;
+        self.create(&request).await?.map_err(|e| Failure::Llm(format!("[claude] API error: {}", e.message)))
+    }
+
+    pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
+        let request = MessagesRequest {
+            max_tokens: options.max_tokens,
+            messages: Value::List(vec![obj(vec![("role", s("user")), ("content", s(prompt))])]),
+            model: self.model.clone(),
+            stop_sequences: options.stop_sequences.clone(),
+            system: options.system_prompt.clone().filter(|p| !p.is_empty()),
+            temperature: Some(options.temperature),
+        };
+        let body = self.create_once_more_without_temperature(request).await?;
+        read_claude_message(&body, &self.model)
+    }
+
+    /// A one-token call; any failure means "not available".
+    pub async fn is_available(&self) -> bool {
+        let request = MessagesRequest {
+            max_tokens: 1,
+            messages: Value::List(vec![obj(vec![("role", s("user")), ("content", s("hi"))])]),
+            model: self.model.clone(),
+            stop_sequences: Vec::new(),
+            system: None,
+            temperature: None,
+        };
+        matches!(self.create(&request).await, Ok(Ok(_)))
+    }
+}
+
+// ── The router ────────────────────────────────────────────────────────────────
+
+/// One model, on either server.
+pub enum Adapter {
+    Ollama(Ollama),
+    Claude(Claude),
+}
+
+impl Adapter {
+    pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
+        match self {
+            Adapter::Ollama(a) => a.generate(prompt, options).await,
+            Adapter::Claude(a) => a.generate(prompt, options).await,
+        }
+    }
+
+    pub async fn is_available(&self) -> bool {
+        match self {
+            Adapter::Ollama(a) => a.is_available().await,
+            Adapter::Claude(a) => a.is_available().await,
+        }
+    }
+
+    pub async fn list_models(&self) -> Outcome<Vec<Value>> {
+        match self {
+            Adapter::Ollama(a) => a.list_models().await,
+            Adapter::Claude(_) => Ok(CLAUDE_MODELS.iter().map(|m| s(m)).collect()),
+        }
+    }
+}
+
+/// `ModelRouter` with its three tiers and no cloud fallback, as a Nous off the Grid has it.
+pub struct Router {
+    pub small: Adapter,
+    pub primary: Adapter,
+    pub large: Adapter,
+}
+
+impl Router {
+    /// `generate(prompt, options)` on the PRIMARY tier: the primary model, then the large
+    /// one. A model that is not up is passed over; one that fails with an `LLMError` is
+    /// passed over and remembered; any other failure ends the call.
+    pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
+        let mut last_error: Option<String> = None;
+        for adapter in [&self.primary, &self.large] {
+            if !adapter.is_available().await {
+                continue;
+            }
+            match adapter.generate(prompt, options).await {
+                Ok(reply) => return Ok(reply),
+                Err(Failure::Llm(e)) => last_error = Some(e),
+                Err(crash) => return Err(crash),
+            }
+        }
+        Err(Failure::Llm(format!(
+            "[router] All providers exhausted for tier=primary. Last error: {}",
+            last_error.as_deref().unwrap_or("None")
+        )))
+    }
+
+    pub async fn list_models(&self) -> Outcome<Vec<Value>> {
+        self.primary.list_models().await
+    }
+
+    pub async fn is_available(&self) -> bool {
+        self.primary.is_available().await
+    }
+}

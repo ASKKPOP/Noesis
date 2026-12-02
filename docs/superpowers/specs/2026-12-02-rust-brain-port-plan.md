@@ -1,6 +1,6 @@
 # Rust Brain port — plan (D-V3-42)
 
-**Status:** approved by the operator 2026-12-02 ("Approve, start P1"). P1 step 1 built the same day (see §5).
+**Status:** approved by the operator 2026-12-02 ("Approve, start P1"). P1 steps 1 and 2 built the same day (see §5); step 3 (the app bundles the program) is next.
 **Date:** 2026-12-02 · **Author:** Claude (Opus 5.5) · **Supersedes:** nothing. This plan refines the R0–R5
 outline in `docs/noesis-surfaces-replan-2026-11-17.html`.
 
@@ -167,6 +167,24 @@ dependencies. What changed from the step as planned:
 - Besides the recorded fixtures, `brain/test/test_local_http_properties.py` runs both Brains live on
   generated requests, rows and configurations and compares every answer byte for byte (CI builds
   the program for it).
+
+**Step 2 built 2026-12-02.** The model clients (`brain-rs/server/src/llm.rs`: Ollama over HTTP, Claude
+over the Messages API with the SDK's retries and the `temperature` refusal, the router), `POST
+/local/chat` (`chat.rs`, `Brain::chat`) and `GET /local-ai/models` / `status`, against two new fixtures
+recorded from the Python clients and server: `llm_wire.json` (111 client cases) and `local_chat.json`
+(69 requests in six scenarios). What changed from the step as planned:
+
+- The OpenAI-compatible client and tool-use calls are not ported: nothing a Nous off the Grid runs
+  uses them (the Brain starts Ollama or Claude only). They move to the pieces that use them (P4, P6).
+- The fixtures hold Python's exact error texts (httpx's status messages with the server's own reason
+  phrase, the SDK's `Error code: N - {repr}`), because the chat's 503 answer shows them to the owner.
+- A Brain without a data folder keeps chat memories in memory until it stops, as Python's
+  `:memory:` store does; with one, `nous.db` is now written (one `event` per answered turn).
+- The differences kept on purpose are listed in `brain/parity/README.md` (a lone surrogate in a chat
+  text, another request charset, the size figure in a 413, transport-failure wording, headers the
+  SDK sends for its own telemetry, `LLM_PROVIDER=hermes`).
+- The live differential test now also runs chat turns on both Brains against one scripted model
+  server and compares answers, what each sent the model, the mood and the memories (P-LOCALCHAT-06).
 
 ## 6. Decisions for the operator
 

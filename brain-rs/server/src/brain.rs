@@ -1,16 +1,22 @@
 //! One Nous as the Rust Brain holds it: who it is (from its configuration), where its data
-//! lives, and what `GET /local/state` reports about it.
+//! lives, its mood, its models, what `GET /local/state` reports about it, and a chat turn.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use noesis_brain::config::{parse_yaml, spawn, Nous};
+use noesis_brain::isotime::utc_isoformat;
 use noesis_brain::json::{self, Object, Value};
 use noesis_brain::psyche::Dimension;
-use noesis_brain::pytext::{py_str, truthy};
-use noesis_brain::thymos::Emotion;
+use noesis_brain::pyint::{parse_float, parse_int};
+use noesis_brain::pytext::{py_str, strip, truthy};
+use noesis_brain::system_prompt::{build_system_prompt, SystemPromptInput};
+use noesis_brain::thymos::{Emotion, ThymosTracker};
+use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
+use crate::chat::{self, ChatRequest, CHAT_MAX_TOKENS, CHAT_TEMPERATURE, TRIGGER_INTENSITY};
+use crate::llm::{Adapter, Claude, Failure, Ollama, Options, Router, OLLAMA_DEFAULT_HOST};
 use crate::store::{self, Databases, Fault};
 
 /// The praxis repertoire: `len(praxis.OUTWARD_VERBS)` in the Python Brain.
@@ -88,6 +94,31 @@ fn expand_user(text: &str) -> PathBuf {
     }
 }
 
+/// Which model server the Brain asks (`LLM_PROVIDER`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Provider {
+    /// `OLLAMA_HOST`.
+    Ollama { host: String },
+    /// `ANTHROPIC_API_KEY`, and `ANTHROPIC_BASE_URL` when set.
+    Claude { key: String, base_url: Option<String> },
+}
+
+/// The model settings from the environment.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LlmSettings {
+    pub provider: Provider,
+    /// `LLM_MODEL` as given, `qwen3:4b` when unset (the Python Brain's default).
+    pub model: String,
+}
+
+pub const DEFAULT_MODEL: &str = "qwen3:4b";
+
+impl Default for LlmSettings {
+    fn default() -> Self {
+        LlmSettings { provider: Provider::Ollama { host: OLLAMA_DEFAULT_HOST.to_string() }, model: DEFAULT_MODEL.to_string() }
+    }
+}
+
 /// Everything the Brain is started with.
 #[derive(Debug, Clone)]
 pub struct Settings {
@@ -96,6 +127,98 @@ pub struct Settings {
     pub grid_name: String,
     pub location: String,
     pub data_dir: Option<PathBuf>,
+    pub llm: LlmSettings,
+}
+
+/// The models for the small, primary and large tiers, as `create_brain_app` picks them for a
+/// Nous that is not on a Grid: `LLM_MODEL` for every tier, else the configuration's
+/// `llm.models`, else the provider's defaults. For Claude, `qwen3:4b` means "not chosen".
+pub fn tier_models(llm: &LlmSettings, section: &Object) -> Result<[Value; 3], String> {
+    let models = || match json::get(section, "models") {
+        None => Ok(None),
+        Some(Value::Object(m)) => Ok(Some(m)),
+        Some(_) => Err("llm.models must be a mapping".to_string()),
+    };
+    let chosen = match llm.provider {
+        Provider::Ollama { .. } => !llm.model.is_empty(),
+        Provider::Claude { .. } => !llm.model.is_empty() && llm.model != DEFAULT_MODEL,
+    };
+    let defaults = match llm.provider {
+        Provider::Ollama { .. } => [DEFAULT_MODEL; 3],
+        Provider::Claude { .. } => ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"],
+    };
+    let mut out = [Value::Null, Value::Null, Value::Null];
+    for (i, tier) in ["small", "primary", "large"].into_iter().enumerate() {
+        out[i] = if chosen {
+            Value::Str(llm.model.clone())
+        } else {
+            models()?.and_then(|m| json::get(m, tier)).cloned().unwrap_or_else(|| Value::Str(defaults[i].to_string()))
+        };
+    }
+    Ok(out)
+}
+
+/// `float(v)` / `int(v)` of a configuration value: whether Python could read it.
+fn py_float_ok(v: &Value) -> bool {
+    match v {
+        Value::Int(_) | Value::BigInt(_) | Value::Float(_) | Value::Bool(_) => true,
+        Value::Str(text) => parse_float(text).is_some(),
+        _ => false,
+    }
+}
+
+fn py_int_ok(v: &Value) -> bool {
+    match v {
+        Value::Int(_) | Value::BigInt(_) | Value::Bool(_) => true,
+        Value::Float(x) => x.is_finite(),
+        Value::Str(text) => parse_int(text).is_some(),
+        _ => false,
+    }
+}
+
+/// The router `create_brain_app` builds: one model per tier on one server.
+pub fn build_router(llm: &LlmSettings, config: &Object) -> Result<Router, String> {
+    let empty = Object::new();
+    let section = match json::get(config, "llm") {
+        None => &empty,
+        Some(Value::Object(section)) => section,
+        Some(_) => return Err("the llm section must be a mapping".into()),
+    };
+    let [small, primary, large] = tier_models(llm, section)?;
+    if json::get(section, "temperature").is_some_and(|t| !py_float_ok(t)) {
+        return Err("llm.temperature is not a number".into());
+    }
+    if json::get(section, "max_tokens").is_some_and(|t| !py_int_ok(t)) {
+        return Err("llm.max_tokens is not a whole number".into());
+    }
+    let make = |model: Value| -> Result<Adapter, String> {
+        match &llm.provider {
+            Provider::Ollama { host } => Ollama::new(model, host).map(Adapter::Ollama),
+            Provider::Claude { key, base_url } => Claude::new(model, key, base_url.as_deref()).map(Adapter::Claude),
+        }
+    };
+    Ok(Router { small: make(small)?, primary: make(primary)?, large: make(large)? })
+}
+
+/// What a chat turn comes to.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChatAnswer {
+    /// The Nous's reply (empty when the model said nothing).
+    Reply(String),
+    /// The model could not answer: the `LLMError` text.
+    ModelFailed(String),
+    /// Something Python does not catch: the server answers 500.
+    Crash,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// The wall clock as the Python Brain stamps a memory.
+pub fn now_isoformat() -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    utc_isoformat(now.as_secs() as i64, now.subsec_micros())
 }
 
 pub struct Brain {
@@ -106,6 +229,11 @@ pub struct Brain {
     pub bridge: BridgeGate,
     /// `None` when the Brain was started without a data folder (nothing persists).
     pub db: Option<Mutex<Databases>>,
+    /// Without a data folder, memories live here until the Brain stops (`:memory:`).
+    pub scratch: Option<Mutex<Connection>>,
+    /// The mood: chat moves it, `/local/state` reports it.
+    pub thymos: Mutex<ThymosTracker>,
+    pub llm: Router,
 }
 
 impl Brain {
@@ -113,25 +241,76 @@ impl Brain {
         let nous = spawn(&settings.yaml)?;
         let config = parse_yaml(&settings.yaml)?;
         let bridge = BridgeGate::from_config(json::get(&config, "bridge"))?;
-        let db = match &settings.data_dir {
-            Some(dir) => Some(Mutex::new(Databases::open(dir, &settings.did).map_err(|Fault(e)| e)?)),
-            None => None,
+        let llm = build_router(&settings.llm, &config)?;
+        let (db, scratch) = match &settings.data_dir {
+            Some(dir) => (Some(Mutex::new(Databases::open(dir, &settings.did).map_err(|Fault(e)| e)?)), None),
+            None => (None, Some(Mutex::new(store::memory_only().map_err(|Fault(e)| e)?))),
         };
         Ok(Brain {
+            thymos: Mutex::new(nous.thymos.clone()),
             nous,
             did: settings.did.clone(),
             grid_name: settings.grid_name.clone(),
             location: settings.location.clone(),
             bridge,
             db,
+            scratch,
+            llm,
         })
+    }
+
+    /// Run `f` on the memory database: `nous.db`, or the in-memory one.
+    pub fn with_memory<T>(&self, f: impl FnOnce(&Connection) -> T) -> T {
+        match (&self.db, &self.scratch) {
+            (Some(db), _) => f(&lock(db).nous),
+            (None, Some(scratch)) => f(&lock(scratch)),
+            (None, None) => unreachable!("a Brain has a data folder or an in-memory store"),
+        }
+    }
+
+    /// `BrainHandler.local_chat`: the message stirs the mood, the model answers with the
+    /// Nous's system prompt, the mood settles, and an answered turn is kept as a memory.
+    /// Nothing reaches the Grid. A model failure leaves the mood unsettled and no memory.
+    pub async fn chat(&self, request: &ChatRequest) -> ChatAnswer {
+        let system = {
+            let mut thymos = lock(&self.thymos);
+            thymos.apply_triggers(&request.text, TRIGGER_INTENSITY);
+            let mut input = SystemPromptInput::new(&self.nous.psyche, &thymos, &self.nous.telos);
+            input.grid_name = &self.grid_name;
+            input.location = &self.location;
+            build_system_prompt(&input)
+        };
+        let prompt = chat::prompt(&self.nous.psyche.name, &request.history, &request.text);
+        let options = Options {
+            system_prompt: Some(system),
+            temperature: CHAT_TEMPERATURE,
+            max_tokens: CHAT_MAX_TOKENS,
+            think: Some(true),
+            ..Options::default()
+        };
+        let reply = match self.llm.generate(&prompt, &options).await {
+            Ok(reply) => reply,
+            Err(Failure::Llm(why)) => return ChatAnswer::ModelFailed(why),
+            Err(Failure::Crash(_)) => return ChatAnswer::Crash,
+        };
+        let Value::Str(text) = &reply.text else { return ChatAnswer::Crash }; // `.strip()` of a non-string
+        let reply_text = strip(text).to_string();
+        lock(&self.thymos).decay();
+        if !reply_text.is_empty() {
+            let content = chat::memory_content(&request.text, &reply_text);
+            if self.with_memory(|conn| store::record_event(conn, &content, &self.did, &now_isoformat())).is_err() {
+                return ChatAnswer::Crash;
+            }
+        }
+        ChatAnswer::Reply(reply_text)
     }
 
     /// `BrainHandler.get_state()`. Only the memory part may fail quietly (an empty list),
     /// as in Python; any other unreadable row fails the request.
     pub fn state(&self) -> Result<Value, Fault> {
         let psyche = &self.nous.psyche;
-        let thymos = &self.nous.thymos;
+        let thymos_guard = lock(&self.thymos);
+        let thymos = &*thymos_guard;
         let goals: Vec<Value> = self
             .nous
             .telos
@@ -159,12 +338,14 @@ impl Brain {
             .map(|e| (e.as_str().to_string(), Value::Float(0.0_f64.max(1.0_f64.min(thymos.intensities[*e as usize])))))
             .collect();
 
-        let guard = self.db.as_ref().map(|m| m.lock().unwrap_or_else(|p| p.into_inner()));
+        let guard = self.db.as_ref().map(|m| lock(m));
         let db = guard.as_deref();
-        let highlights = match db {
+        let scratch = self.scratch.as_ref().map(|m| lock(m));
+        let memory_conn = db.map(|d| &d.nous).or(scratch.as_deref());
+        let highlights = match memory_conn {
             None => Vec::new(),
             // Python logs and shows no highlights when the memories cannot be read.
-            Some(db) => store::recent_memories(&db.nous, 5).map_or_else(|_| Vec::new(), |memories| {
+            Some(conn) => store::recent_memories(conn, 5).map_or_else(|_| Vec::new(), |memories| {
                 memories
                     .into_iter()
                     .map(|m| {

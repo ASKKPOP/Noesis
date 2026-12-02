@@ -33,7 +33,7 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    eprintln!("[Brain:{name}] Rust Brain listening on {}:{} (read routes only)", launch.host, launch.port);
+    eprintln!("[Brain:{name}] Rust Brain listening on {}:{}", launch.host, launch.port);
     let shutdown = async {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM handler");
         tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
