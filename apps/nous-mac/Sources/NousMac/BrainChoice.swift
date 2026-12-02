@@ -34,6 +34,13 @@ enum AnthropicKey {
 /// The Brain's model environment for a choice (P-BRAINSET-01). Pure: the settings and the key in,
 /// the variables (or why the Brain cannot start) out.
 enum BrainEnv {
+    /// Which clock the Brain runs (P-OWNCLOCK-01): the Grid's when the Nous joins a Grid,
+    /// otherwise its own (`BRAIN_OWN_CLOCK=on`, brain/src/noesis_brain/own_clock.py). Never both.
+    static func clock(joinGrid: Bool, grid: URL?) -> [String: String] {
+        if joinGrid, let grid { return ["GRID_URL": grid.absoluteString] }
+        return ["BRAIN_OWN_CLOCK": "on"]
+    }
+
     static func llm(_ s: AppSettings, anthropicKey: String?) -> Result<[String: String], BrainEnvError> {
         switch s.brainProvider {
         case .ollama:

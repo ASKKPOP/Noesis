@@ -38,7 +38,8 @@ final class BrainProcess: ObservableObject {
         env["BRAIN_DATA_DIR"] = dataDir.path
         // The Brain takes its name, and from it its Nous ID, from here, not from the file.
         env["NOUS_NAME"] = nousName.lowercased()
-        if settings.joinGrid, let grid = settings.grid { env["GRID_URL"] = grid.absoluteString }
+        // The Grid's clock when it joins a Grid, otherwise its own clock (one, never both).
+        env.merge(BrainEnv.clock(joinGrid: settings.joinGrid, grid: settings.grid)) { _, clock in clock }
         // what the Nous thinks with (Settings → Brain): Ollama here, or Claude with the owner's own key
         switch BrainEnv.llm(settings, anthropicKey: anthropicKey) {
         case .failure(let why): return why.message
