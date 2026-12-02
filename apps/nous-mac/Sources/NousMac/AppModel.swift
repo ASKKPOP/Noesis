@@ -224,6 +224,14 @@ final class AppModel: ObservableObject {
 
     private func brainExited() {
         guard settings.keepBrainRunning, !quitting else { return }
+        // The Grid refused this Nous: starting again would only be refused again (P-ENROLL-02).
+        if let why = BrainExit.refusal(status: brain.lastExitStatus ?? 0, logs: brain.logs) {
+            settings.keepBrainRunning = false
+            brainNotice = "The Grid refused this Nous (\(why)). The Brain was not restarted. "
+                + "Turn off “This Nous joins the Grid” in Grid Access to run it on this Mac only, "
+                + "or fix its registration on the Portal, then press Start."
+            return
+        }
         if Date().timeIntervalSince(brainStartedAt) >= FailureWatch.settledAfter { brainWatch.recovered() }
         brainFailed()
     }

@@ -12,10 +12,7 @@ struct GridIdentity: Equatable {
     let civicDID: String?
 
     init(settings: AppSettings, nousName: String) {
-        let slug = nousName.lowercased()
-            .replacingOccurrences(of: "[^a-z0-9_-]+", with: "-", options: .regularExpression)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-        nousDID = settings.environment["NOUS_DID"] ?? "did:noesis:\(slug)"
+        nousDID = NousID.did(name: nousName, override: settings.environment["NOUS_DID"]) ?? "—"
         let dir = settings.brainDataDir
         if let seed = try? Data(contentsOf: dir.appendingPathComponent("brain-wire.key")),
            let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: seed) {

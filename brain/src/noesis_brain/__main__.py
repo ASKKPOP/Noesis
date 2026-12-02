@@ -32,7 +32,6 @@ import argparse
 import asyncio
 import logging
 import os
-import re
 import signal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -56,9 +55,11 @@ if TYPE_CHECKING:
     from noesis_brain.wire.client import GridWireClient
 
 
-def _slugify_nous_name(name: str) -> str:
-    """Lowercase + collapse non-[a-z0-9_-] chars to '-'; strip leading/trailing dashes."""
-    return re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-")
+from noesis_brain.identity import nous_did_from_env, slugify_nous_name as _slugify_nous_name
+
+# Exit code when the Grid refuses this Nous for a reason waiting will not fix. The Mac app
+# reads it (and the GRID_REFUSED line) and does not restart the Brain. P-ENROLL-02.
+EXIT_GRID_REFUSED = 78
 
 log = logging.getLogger(__name__)
 
@@ -375,11 +376,8 @@ def create_brain_app(
         _nous_db_path = ":memory:"
     memory_store = MemoryStream(MemoryStore(_nous_db_path))
 
-    # Resolve the Nous DID: honour NOUS_DID env override; otherwise derive
-    # did:noesis:<slug(nous_name)> inline (no existing slug helper in the codebase).
-    did = os.environ.get("NOUS_DID", "").strip()
-    if not did:
-        did = f"did:noesis:{_slugify_nous_name(nous_name)}"
+    # The Nous DID: NOUS_DID when set, else did:noesis:nous:<slug> (noesis_brain.identity).
+    did = nous_did_from_env(nous_name)
 
     # Phase 76 — operator bridge from the optional `bridge` section. Off-by-default:
     # with no section, nothing is granted and the registry is an inert shell. The
@@ -537,7 +535,7 @@ async def create_brain_app_from_env() -> BrainApp:
 
     if grid_url:
         civic_did = os.environ.get("CIVIC_DID")
-        nous_did = os.environ.get("NOUS_DID", "").strip() or f"did:noesis:{_slugify_nous_name(nous_name)}"
+        nous_did = nous_did_from_env(nous_name)
         # D-V3-39: a Brain with a data dir holds its OWN key. With no CIVIC_DID given it
         # enrols — waits for the Portal registration to be approved, then is issued the
         # Civic-DID and registers its token key.
@@ -547,9 +545,13 @@ async def create_brain_app_from_env() -> BrainApp:
             from noesis_brain.wire import enrollment  # noqa: PLC0415
             if not civic_did:
                 enrolled_key = enrollment.load_or_create_brain_key(enroll_dir)
-                civic_did = await enrollment.enroll(
-                    grid_url=grid_url, nous_did=nous_did, data_dir=enroll_dir, key=enrolled_key,
-                )
+                try:
+                    civic_did = await enrollment.enroll(
+                        grid_url=grid_url, nous_did=nous_did, data_dir=enroll_dir, key=enrolled_key,
+                    )
+                except enrollment.EnrollmentError as refused:
+                    log.error("GRID_REFUSED: %s", refused)
+                    raise SystemExit(EXIT_GRID_REFUSED) from None
                 os.environ["CIVIC_DID"] = civic_did  # read again by the wire-client block below
             elif enrollment.key_path(enroll_dir).exists():
                 enrolled_key = enrollment.load_or_create_brain_key(enroll_dir)
@@ -620,7 +622,7 @@ async def create_brain_app_from_env() -> BrainApp:
 
     # Phase 38 WIRE-01 (D-38-A2): wire GridWireClient when GRID_URL + DID env vars are set.
     if grid_url and token_manager is not None:
-        nous_did_for_wire = os.environ.get("NOUS_DID", "").strip() or f"did:noesis:{_slugify_nous_name(nous_name)}"
+        nous_did_for_wire = nous_did_from_env(nous_name)
         civic_did = os.environ.get("CIVIC_DID")
         from noesis_brain.wire.client import GridWireClient  # noqa: PLC0415
         from noesis_brain.wire.queue import WireQueue  # noqa: PLC0415
