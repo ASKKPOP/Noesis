@@ -160,6 +160,6 @@ async def run_own_clock(
                 await deliver({"tick": due, "epoch": 0})
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # noqa: BLE001 — the mind must keep its clock
+        except Exception as exc:  # the mind must keep its clock
             log.warning("[Brain] own clock tick failed: %s", exc)
         await sleep(look_wait(period))

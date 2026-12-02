@@ -50,6 +50,7 @@ from noesis_brain.telos.types import GoalType
 from noesis_brain.llm.ollama import OllamaAdapter
 from noesis_brain.memory.sqlite_store import MemoryStore
 from noesis_brain.memory.stream import MemoryStream
+from noesis_brain.own_clock import own_clock_enabled, parse_period, run_own_clock
 from noesis_brain.rpc.server import RPCServer
 from noesis_brain.rpc.handler import BrainHandler
 from noesis_brain.http.server import BrainHttpServer, http_host_from_env
@@ -112,7 +113,7 @@ class BrainApp:
         # Clock follower: ticks for a Brain that is not on the Grid's host (wire/clock_follower.py)
         self._clock_follower_task: asyncio.Task | None = None  # type: ignore[type-arg]
         # Own clock: ticks for a Brain that does not join a Grid (own_clock.py)
-        self._own_clock_task: asyncio.Task | None = None  # type: ignore[type-arg]
+        self._own_clock_task: asyncio.Task[None] | None = None
 
     async def _p2p_announce_loop(self) -> None:
         """Phase 42 — 300s P2P announce heartbeat, separate from 60s presence (Pitfall 6)."""
@@ -164,8 +165,6 @@ class BrainApp:
     def _start_own_clock(self) -> None:
         """Own clock: only when switched on, and only if the Brain is not joined to a
         Grid. Chosen once, here; never two clocks (P-OWNCLOCK-01)."""
-        from noesis_brain.own_clock import own_clock_enabled, parse_period, run_own_clock  # noqa: PLC0415
-
         if self._own_clock_task is not None or not own_clock_enabled(os.environ.get("BRAIN_OWN_CLOCK")):
             return
         use_own_clock = getattr(self.handler, "use_own_clock", None)
