@@ -205,6 +205,22 @@ decision entry.
   session). This piece (the clock) is the trigger source those hooks will hang off; nothing else here
   changes.
 
+- **Architecture split: hybrid, Rust core + Python connectors (owner, 2026-12-02).** Owner: "Rust first",
+  then "deep core engin use Rust, integration, API, any connective use Python, I think we can implement
+  hybrid", and "there are many python software or open source, so we thinking connective to python".
+  - **Rust core (`brain-rs`):** the mind loop — clock, decision cycle, prompts, memory/wiki, skills index,
+    helpers + board, hooks dispatch, compaction — plus model calls and the consent gate + journal.
+  - **Python layer:** integrations, APIs and connectors (Google, Slack, GitHub, image models, any Python open
+    source), each as its own **MCP server process** (e.g. FastMCP), launched per Nous by the Nous Mac app's
+    managed `uv` (`uvx <server>`, isolated environment) only when the owner adds that connector. Python is also
+    reachable through the `run_code` sandbox, which skill scripts use.
+  - **Boundary = MCP over a process** (stdio or local HTTP). Python is never embedded in the Brain (no PyO3).
+  - The Brain runs with no Python at all (just fewer connections); a crashing connector cannot take the core
+    down; every connector call passes the Rust consent gate and is journalled.
+  - Consequence for the build order: the Claude Code–shaped pieces after the clock are built in the Rust
+    Brain, coordinated with the port (which owns `brain-rs`). This own clock, already built in Python and off
+    by default, is the Python reference the Rust tick loop ports (P4).
+
 ## 10. Left to the builder
 
 Exact module name/location (suggest `noesis_brain/own_clock.py` beside `wire/clock_follower.py`), the

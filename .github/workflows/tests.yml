@@ -164,6 +164,10 @@ jobs:
         working-directory: brain-rs
         run: cargo test --locked
 
+      - name: Brain-rs lint (clippy, warnings are errors)
+        working-directory: brain-rs
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
   viz-rs:
     name: viz-rs (Bevy world map — cargo test + WASM build)
     runs-on: ubuntu-latest

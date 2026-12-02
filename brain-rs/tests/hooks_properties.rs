@@ -105,7 +105,7 @@ fn p_hooks_02_03_schedule() {
             let before: Vec<Option<i64>> = (0..everies.len()).map(|g| sched.last((g, 0))).collect();
             let starts = sched.on_tick(&cfg, tick, |(g, _)| busy[g]);
             for g in 0..everies.len() {
-                let due = before[g].map_or(true, |l| tick - l >= everies[g]);
+                let due = before[g].is_none_or(|l| tick - l >= everies[g]);
                 let started = starts.contains(&(g, 0));
                 // P-HOOKS-02: runs exactly when due and free; P-HOOKS-03: never while busy
                 prop_assert_eq!(started, due && !busy[g]);

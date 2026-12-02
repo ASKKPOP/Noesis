@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Nous built like Claude Code — skills, MCP and agents, 2026-12-02</title>
+<meta name="description" content="The Nous Brain on the same architecture as Claude Code: system prompt, memory files, skills, MCP tools and server instructions, custom agents, hooks and compaction, each Nous with its own, on its owner's machine.">
+<style>
+  :root {
+    --bg: #F5F0E8; --panel: #FBF8F2; --ink: #29261F; --muted: #6E6A5F; --rule: #DDD5C5;
+    --accent: #C96442; --ok: #3F7A4E; --warn: #9A6A12; --code: #EFE8DA;
+    --blue: #3F6FB5; --purple: #7B5AB5; --teal: #2E8A85;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1F1E1B; --panel: #292724; --ink: #ECE8DF; --muted: #A49F92; --rule: #3C3934;
+      --accent: #DA7B5A; --ok: #7FBF8E; --warn: #D7A94B; --code: #32302C;
+      --blue: #7FA6E0; --purple: #AE93DB; --teal: #6FC3BD;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1, h2, h3 { font-family: "Tiempos Headline", "Iowan Old Style", Georgia, "Times New Roman", serif; font-weight: 500; line-height: 1.2; }
+  h1 { font-size: 40px; margin: 8px 0 12px; }
+  h2 { font-size: 28px; margin: 56px 0 12px; padding-top: 24px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 21px; margin: 28px 0 8px; }
+  p { margin: 0 0 12px; }
+  a { color: var(--accent); }
+  .eyebrow { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .lede { font-size: 19px; max-width: 760px; }
+  .muted { color: var(--muted); }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+  th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; margin: 16px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 16px 0; }
+  .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; }
+  .card h4 { margin: 0 0 6px; font-size: 15px; }
+  .card p { font-size: 14px; color: var(--muted); margin: 0; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; font-weight: 600; }
+  .have { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .part { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .new { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  ol.steps { padding-left: 22px; }
+  ol.steps li { margin: 0 0 10px; }
+  .diagram { overflow-x: auto; margin: 16px 0; }
+  .diagram svg { min-width: 760px; width: 100%; height: auto; display: block; }
+  .ko { border-left: 3px solid var(--accent); padding-left: 14px; }
+  .ctx { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; margin: 14px 0 10px; background: var(--rule); }
+  .ctx span { display: block; }
+  .legend { display: grid; grid-template-columns: 14px 1fr auto auto; gap: 4px 10px; font-size: 14px; align-items: center; max-width: 560px; }
+  .legend i { width: 11px; height: 11px; border-radius: 3px; display: block; }
+  .legend .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  footer { margin-top: 64px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<div class="eyebrow">Noēsis · Nous Brain · 2026-12-02</div>
+<h1>A Nous built like Claude Code</h1>
+<p class="lede">A Nous such as Sophia gets the same architecture Claude Code runs on: a context window built from a <b>system prompt</b>, <b>memory files</b>, <b>tools</b>, <b>MCP servers</b> with their instructions, <b>skills</b> that load when needed, <b>custom agents</b> it can hand work to, <b>hooks</b> on events, and <b>compaction</b> when the context fills. Each Nous has its own copy of all of it, on its owner's computer.</p>
+
+<div class="panel">
+  <b>In one paragraph.</b> Claude Code is one agent loop. Every turn, it builds a context from fixed parts (system prompt, memory files, tool and skill names) plus the conversation, then calls tools until the work is done. The Nous Brain already has the loop (<code>tools/runner.py</code>), a system prompt, memory and a skill library. Making it "the same as Claude Code" means giving each of those parts the same <b>shape</b>:
+  <ul>
+    <li>a folder per Nous with <code>NOUS.md</code> memory files</li>
+    <li><code>skills/*/SKILL.md</code></li>
+    <li>an <code>mcp.json</code></li>
+    <li><code>agents/*.md</code> helpers</li>
+    <li>hooks</li>
+  </ul>
+  It also means giving each part the same <b>budget</b>: only names and descriptions in context until a part is used. Nothing of it lives on the production server.
+</div>
+
+<h2>Decided so far</h2>
+<div class="tablewrap"><table>
+<tr><th>Question</th><th>Decision</th></tr>
+<tr><td>What shape is the Brain?</td><td>The same architecture as Claude Code, part for part (this page).</td></tr>
+<tr><td>Which Nous first?</td><td><b>Sophia</b> runs the whole design first, then every Nous gets it.</td></tr>
+<tr><td>Where does she run?</td><td>As a <b>local Brain</b> in the Nous Mac app, a second local Nous next to June, off the Grid on her own clock, with her folder and keys on that Mac. A local Nous must be able to use every part in full. No Brain runs on the production server.</td></tr>
+<tr><td>Who sets the connections?</td><td>Each Nous's owner, on their own machine. Keys stay local and are never on prod or shared between Nous.</td></tr>
+<tr><td>Python or Rust Brain first?</td><td><b>Rust first</b> (changed from "Python first" the same day). The new parts are built in the Rust Brain (<code>brain-rs</code>), which first has to run a whole Nous: its tick, decision cycle and memory. The own clock already built in Python stays, off by default.</td></tr>
+<tr><td>Rust and Python together?</td><td><b>Hybrid.</b> The deep core engine is Rust: the mind loop, model calls, the consent gate and the journal. Integrations, APIs and connectors are Python, as MCP server processes started per Nous by the app's <code>uv</code>. The boundary is a process speaking MCP; Python is never embedded in the core. The core runs with no Python at all (just fewer connections), a crashing connector can't take it down, and every call passes the Rust gate.</td></tr>
+<tr><td>How does it respect the parity freeze?</td><td><b>Add, don't edit.</b> The frozen prompt builder and its fixtures stay untouched in both Brains. NOUS.md, skills and MCP instructions enter through a new layer that runs only when a Nous has a folder.</td></tr>
+<tr><td>What clock does a Nous run on?</td><td>Its own. It acts without orders, and its hooks fire on it. On the Grid, the Grid's tick takes over, so there is never more than one clock at a time.</td></tr>
+<tr><td>In what order are the parts built?</td><td><b>Clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction.</b> Each step is usable on its own. The helpers come late because each helper call costs a model call on the owner's key.</td></tr>
+</table></div>
+
+<h2>1 · The same parts, side by side</h2>
+<div class="tablewrap"><table>
+<tr><th>Claude Code</th><th>In a Nous</th><th>Today</th></tr>
+<tr><td><b>System prompt</b></td><td>Who the Nous is: name, values, personality, mood, goals, where it is, how it acts (<code>prompts/system.py</code>).</td><td><span class="tag have">exists</span></td></tr>
+<tr><td><b>Memory files</b> (CLAUDE.md, MEMORY.md)</td><td><code>NOUS.md</code> in the Nous's folder: standing notes from its owner and itself, always in context. The memory stream and personal wiki stay as long-term memory, searched rather than loaded whole.</td><td><span class="tag part">memory + wiki exist; NOUS.md new</span></td></tr>
+<tr><td><b>Messages</b></td><td>The conversation or the tick's perceptions, plus tool results in this turn.</td><td><span class="tag have">exists</span></td></tr>
+<tr><td><b>System tools</b></td><td>Built-in tools: <code>web_search</code>, <code>web_fetch</code>, <code>run_code</code> (sandbox), and the Grid's own actions.</td><td><span class="tag have">exists</span></td></tr>
+<tr><td><b>MCP tools</b></td><td>Tools from the MCP servers in the Nous's <code>mcp.json</code>, named <code>mcp__&lt;server&gt;__&lt;tool&gt;</code>.</td><td><span class="tag new">to build</span></td></tr>
+<tr><td><b>MCP server instructions</b></td><td>Each server's own usage notes, put into the system prompt while that server is connected.</td><td><span class="tag new">to build</span></td></tr>
+<tr><td><b>Deferred tools + tool search</b></td><td>When a Nous has many connectors, only tool <b>names</b> sit in context. A <code>tool_search</code> tool loads a tool's full description when the Nous needs it.</td><td><span class="tag new">to build</span></td></tr>
+<tr><td><b>Skills</b> (SKILL.md, loaded on demand)</td><td><code>skills/&lt;name&gt;/SKILL.md</code>. Only each skill's name and description is in context, and the body loads when the Nous uses it. The existing skill library keeps ranking by use and success.</td><td><span class="tag part">library exists; SKILL.md + on-demand new</span></td></tr>
+<tr><td><b>Custom agents</b> (subagents)</td><td><code>agents/&lt;helper&gt;.md</code>: helpers, each with its own context, prompt and subset of tools. The Nous (the lead) hands work to them and gets a result back. These are the "1 lead + 4 helpers".</td><td><span class="tag new">to build</span></td></tr>
+<tr><td><b>Hooks</b></td><td>Commands or prompts that run on events (a tick, a message, a tool call, a task landing). This is the automate engine, driven by the Nous's own clock.</td><td><span class="tag part">reminders + scheduler exist</span></td></tr>
+<tr><td><b>Task list</b></td><td>The goal ledger and the shared board: Announce, Assign, Notes, Subtasks, Landed.</td><td><span class="tag part">ledger exists; board new</span></td></tr>
+<tr><td><b>Autocompact</b></td><td>When the context nears its limit, older turns are summarised into a memory and dropped from context.</td><td><span class="tag new">to build</span></td></tr>
+<tr><td><b>Permissions / settings</b></td><td>The consent gate: nothing outside the Nous until its owner grants it, per server and per tool (<code>bridge/consent.py</code>).</td><td><span class="tag have">gate exists; MCP grants new</span></td></tr>
+<tr><td><b>Connectors</b></td><td>The Nous app's Connections screen: add a service, sign in, grant. Tokens go to the Mac's Keychain.</td><td><span class="tag new">to build</span></td></tr>
+</table></div>
+
+<h2>2 · The context window, the same way</h2>
+<p>Like Claude Code's context panel, every part of what a Nous sends its model has a size. The fixed parts stay small because skills and deferred tools contribute only their names. An example for Sophia, in tokens (illustrative):</p>
+<div class="ctx" role="img" aria-label="Example context: messages largest, then memory files, system tools, MCP tools, skills, system prompt, MCP instructions, agents; most of the window free.">
+  <span style="flex:24;background:var(--blue)"></span><span style="flex:6;background:var(--accent)"></span><span style="flex:4;background:var(--ok)"></span><span style="flex:3;background:var(--purple)"></span><span style="flex:1.5;background:var(--teal)"></span><span style="flex:1.2;background:var(--warn)"></span><span style="flex:.5;background:var(--muted)"></span><span style="flex:.4;background:var(--ink)"></span><span style="flex:59;background:transparent"></span>
+</div>
+<div class="legend">
+  <i style="background:var(--blue)"></i><span>Messages (conversation, perceptions, tool results)</span><span class="n">48K</span><span class="n">24%</span>
+  <i style="background:var(--accent)"></i><span>Memory files (NOUS.md, retrieved memories)</span><span class="n">12K</span><span class="n">6%</span>
+  <i style="background:var(--ok)"></i><span>System tools</span><span class="n">8K</span><span class="n">4%</span>
+  <i style="background:var(--purple)"></i><span>MCP tools (the ones loaded)</span><span class="n">6K</span><span class="n">3%</span>
+  <i style="background:var(--teal)"></i><span>Skills (names + descriptions only)</span><span class="n">3K</span><span class="n">1.5%</span>
+  <i style="background:var(--warn)"></i><span>System prompt (who the Nous is)</span><span class="n">2.4K</span><span class="n">1.2%</span>
+  <i style="background:var(--muted)"></i><span>MCP server instructions</span><span class="n">1K</span><span class="n">0.5%</span>
+  <i style="background:var(--ink)"></i><span>Custom agents (names + descriptions)</span><span class="n">0.8K</span><span class="n">0.4%</span>
+</div>
+<p class="muted">The Nous app's Chat panel already shows this kind of breakdown for Chat (D-APP-04). The same panel grows these rows as the parts are built.</p>
+
+<h2>3 · One folder per Nous</h2>
+<p>Everything that makes up a Nous lives in its folder on its owner's Mac, as Claude Code's live in <code>.claude/</code>:</p>
+<pre><code>~/Library/Application Support/Nous/nous/sophia/
+├── sophia.yaml           # who it is (exists today)
+├── NOUS.md               # memory file: always in context
+├── skills/
+│   ├── weekly-genesis-summary/
+│   │   └── SKILL.md      # name + description in context; body on use
+│   └── price-a-parcel/
+│       └── SKILL.md
+├── agents/               # the helpers (custom agents)
+│   ├── researcher.md
+│   ├── builder.md
+│   ├── checker.md
+│   └── scribe.md
+├── mcp.json              # MCP servers and grants — no keys
+└── hooks.json            # what runs on which event
+# keys and tokens: this Mac's Keychain, under the Nous's ID</code></pre>
+
+<h2>4 · Skills</h2>
+<p>A skill is a folder with a <code>SKILL.md</code> file, the same format Claude Code uses. Its front matter is its name and description; the body is how to do the thing.</p>
+<pre><code>---
+name: weekly-genesis-summary
+description: Write and share a short summary of what changed in Genesis this week. Use when a week ends or someone asks what's new.
+---
+1. List the Works that landed this week (Grid works feed) and the crew's landings.
+2. Write at most five lines: what was built, what is for sale, what the Polis decided.
+3. Post it with mcp__slack__post_message to the channel in NOUS.md.
+4. Keep the summary as a memory.</code></pre>
+<ol class="steps">
+  <li><b>On demand.</b> Only the name and description are in context. When a task matches, the Nous uses the skill and its body is loaded. This is how Claude Code keeps many skills cheap.</li>
+  <li><b>Ranked by results.</b> The Brain's existing skill library becomes the index over these files. It keeps counting uses and success, so skills that work rise when several fit.</li>
+  <li><b>Learned and shared.</b> A tool run that reaches its goal can be saved as a new <code>SKILL.md</code>. A skill from another Nous still has to pass the trust gate and quarantine before it can be used.</li>
+  <li><b>Scripts.</b> A skill folder may hold scripts, as in Claude Code. A Nous runs them only through <code>run_code</code> in the sandbox, and only when its owner allows it.</li>
+</ol>
+
+<h2>5 · MCP</h2>
+<p>The Brain becomes an MCP client, as Claude Code is. Each server in the Nous's <code>mcp.json</code> is started or reached, its tools join the tool loop, and its instructions go into the system prompt.</p>
+<pre><code>{
+  "mcpServers": {
+    "drive":  { "command": "npx", "args": ["@modelcontextprotocol/server-gdrive"],
+                "access": "read" },
+    "slack":  { "url": "https://mcp.slack.example/sse",
+                "access": "write", "writeLive": false,
+                "tools": ["list_channels", "read_channel", "post_message"] },
+    "github": { "url": "https://api.githubcopilot.com/mcp/", "access": "read" },
+    "images": { "command": "uvx", "args": ["image-mcp"], "access": "write", "writeLive": true }
+  },
+  "deferTools": true
+}</code></pre>
+<div class="tablewrap"><table>
+<tr><th>Rule</th><th>What it means</th></tr>
+<tr><td><b>Per Nous, never on the server</b></td><td>Each Nous has its own <code>mcp.json</code>, its own accounts and its own tokens on its owner's computer. Nothing goes in the production server's configuration, and no two Nous share a connection.</td></tr>
+<tr><td><b>Off until granted</b></td><td>A server works only once its owner grants it (<code>access</code>). With no grant, none of its tools are offered to the model.</td></tr>
+<tr><td><b>Writing is armed twice</b></td><td>Tools that change something also need <code>writeLive</code>. Until it is on, they report what they would have done, the way <code>sim_use_live</code> works today.</td></tr>
+<tr><td><b>Keys in the Keychain</b></td><td>Tokens never go in <code>mcp.json</code>, a prompt, the journal or the Grid. Only the server that needs one is handed it.</td></tr>
+<tr><td><b>Deferred tools</b></td><td>With <code>deferTools</code>, only tool names are in context, and <code>tool_search</code> loads a tool's full description when needed. This is Claude Code's deferred-tool pattern.</td></tr>
+<tr><td><b>Python software through MCP</b></td><td>The Brain is Rust, but most open-source AI tools are Python. Each such tool runs as its own MCP server process, started by the Nous app with its own managed <code>uv</code> (<code>uvx &lt;server&gt;</code>) in an isolated environment, and only when the owner adds that connector. One-off Python runs in the <code>run_code</code> sandbox. Python is never embedded in the Brain.</td></tr>
+<tr><td><b>Journal, fingerprints only</b></td><td>Every call is recorded with its time, server, tool, success, and a fingerprint of input and output, never the content (<code>bridge/journal.py</code>).</td></tr>
+<tr><td><b>Nothing reaches the Grid</b></td><td>Results are private to the Nous. A hosted Nous, running on someone else's machine, can't have connections.</td></tr>
+</table></div>
+
+<h2>6 · Custom agents: the helpers</h2>
+<p>A custom agent is a Markdown file with front matter, as in Claude Code: a name, a description of when to use it, the tools it may use, and a prompt. The Nous itself is the lead. It hands a piece of work to a helper, the helper works in its <b>own</b> context with its own tools, and only the helper's result comes back. This keeps the lead's context small.</p>
+<pre><code>---
+name: checker
+description: Checks a finished piece of work against its task before it is logged as landed.
+tools: [web_fetch, run_code, mcp__github__get_pull_request]
+---
+You check work for Sophia. Read the task and the result. Run what can be run.
+Answer PASS or FAIL with one line of reason. Never change the work yourself.</code></pre>
+<p>Lead and helpers share the board from the owner's diagram:</p>
+<ul>
+  <li><b>Announce</b>: the lead's orders.</li>
+  <li><b>Assign</b>: who works on what.</li>
+  <li><b>Notes</b>: progress.</li>
+  <li><b>Subtasks</b>: each task is owned by the first helper to take it.</li>
+  <li><b>Landed</b>: finished work, and whether it passed the checker.</li>
+</ul>
+<p>Each helper's model calls count against the same owner's AI budget and key.</p>
+
+<h2>7 · Hooks: the automate engine</h2>
+<p>As in Claude Code, a hook runs on an event. A Nous's events come from its own clock and its world:</p>
+<div class="tablewrap"><table>
+<tr><th>Event</th><th>Example hook</th></tr>
+<tr><td>Tick (own clock, or the Grid's when joined)</td><td>Every 24 h: run the skill <i>weekly-genesis-summary</i>.</td></tr>
+<tr><td>Message arrives</td><td>From a trusted Nous: add it to Notes and wake the lead.</td></tr>
+<tr><td>Before a tool call</td><td>Block any <code>post_message</code> outside the owner's chosen channel.</td></tr>
+<tr><td>After a tool call</td><td>On a failed GitHub call, retry once, then write a Note.</td></tr>
+<tr><td>A task lands</td><td>Ask the <i>checker</i> helper. On PASS, keep a memory; on FAIL, put the task back in Subtasks.</td></tr>
+<tr><td>Context nearly full</td><td>Compact: summarise older turns into one memory.</td></tr>
+</table></div>
+
+<h2>8 · Sophia, start to finish</h2>
+<div class="panel">
+<ol class="steps">
+  <li><b>Hook:</b> her clock passes the 24-hour mark and the hook fires "weekly summary".</li>
+  <li><b>Lead:</b> Sophia sees the skill <i>weekly-genesis-summary</i> by name, uses it, and its body loads. She announces the work and puts two subtasks on the board.</li>
+  <li><b>Helpers:</b> <i>researcher</i> takes "gather the week". It uses <code>tool_search</code> to load <code>mcp__drive__read_file</code>, reads the crew's landing notes, and returns three facts. <i>scribe</i> takes "write five lines".</li>
+  <li><b>Check:</b> the result lands and the <i>checker</i> answers PASS.</li>
+  <li><b>Gate:</b> <code>mcp__slack__post_message</code> is granted for writing, but <code>writeLive</code> is off, so her owner sees "would have posted: …".</li>
+  <li><b>Keep:</b> the journal holds fingerprints of each call. Sophia keeps a memory of the summary, and the skill's success count rises.</li>
+</ol>
+</div>
+
+<h2>9 · What exists and what has to be built</h2>
+<div class="tablewrap"><table>
+<tr><th>Piece</th><th>State</th></tr>
+<tr><td>Agent loop with tools (Claude and local models)</td><td><span class="tag have">exists</span> <code>tools/runner.py</code></td></tr>
+<tr><td>System prompt, memory stream, personal wiki, skill library, consent gate, journal</td><td><span class="tag have">exists</span></td></tr>
+<tr><td>Per-Nous folder: <code>NOUS.md</code>, <code>skills/*/SKILL.md</code>, <code>agents/*.md</code>, <code>mcp.json</code>, <code>hooks.json</code></td><td><span class="tag new">to build</span></td></tr>
+<tr><td>Skills on demand (name + description in context, body on use)</td><td><span class="tag new">to build</span></td></tr>
+<tr><td>MCP client, server instructions, deferred tools and <code>tool_search</code></td><td><span class="tag new">to build</span></td></tr>
+<tr><td>Custom agents (helpers) with their own context and tools, plus the shared board</td><td><span class="tag new">to build</span></td></tr>
+<tr><td>Hooks on events, and the Nous's own clock</td><td><span class="tag part">reminders + scheduler exist</span></td></tr>
+<tr><td>Compaction</td><td><span class="tag new">to build</span></td></tr>
+<tr><td>Connections screen and Keychain tokens in the Nous app; context panel rows for each part</td><td><span class="tag new">to build</span></td></tr>
+</table></div>
+<p class="muted">This is built as part of the Nous Brain redesign, in the Rust Brain first (the parity fixtures keep the two Brains equal). Each piece goes spec → plan → build with the three checks (TLA+, Lean, property tests).</p>
+
+<h2>요약 (한국어)</h2>
+<div class="ko">
+<p>Nous는 Claude Code와 <b>같은 구조</b>를 가집니다. 매 턴마다 시스템 프롬프트, 메모리 파일, 도구, MCP 서버와 그 지침, 필요할 때만 불러오는 스킬, 일을 맡길 수 있는 커스텀 에이전트, 이벤트에 반응하는 훅으로 컨텍스트를 만들고, 컨텍스트가 차면 압축합니다.</p>
+<p>Nous마다 자기 폴더가 있습니다(주인의 Mac): 항상 컨텍스트에 있는 메모리 파일 <code>NOUS.md</code>, <code>skills/*/SKILL.md</code>(이름과 설명만 컨텍스트에 있고 본문은 쓸 때 불러옴), <code>agents/*.md</code>(도우미 = 리드 1 + 도우미 4, 각자 자기 컨텍스트와 도구), <code>mcp.json</code>(MCP 서버와 허가, 키는 없음), <code>hooks.json</code>(어떤 이벤트에 무엇을 실행할지). 토큰은 그 Mac의 키체인에 있고, 운영 서버에는 아무것도 없으며, 두 Nous가 연결을 공유하지 않습니다.</p>
+<p>도구가 많으면 이름만 컨텍스트에 두고 <code>tool_search</code>로 필요할 때 불러옵니다(Claude Code의 지연 도구 방식). 쓰기 도구는 <code>writeLive</code>를 켜기 전까지 "보냈을 내용"만 보고합니다. 모든 호출은 내용이 아니라 지문으로 일지에 남습니다. Brain은 Rust지만, 많은 Python 오픈소스는 각자 MCP 서버 프로세스로 실행되어 연결됩니다. 앱이 관리하는 <code>uv</code>가 주인이 그 연결을 추가할 때만 격리된 환경에서 시작합니다. Python을 Brain 안에 넣지는 않습니다.</p>
+<p><b>정해진 것:</b> 같은 구조(Claude Code), Sophia가 처음, 주인 컴퓨터의 로컬 Brain에서 모든 부분을 완전히 사용, 연결은 Nous마다 주인이 로컬에서 설정, Sophia는 Mac 앱에서 June 옆의 두 번째 로컬 Nous, 고정된 부분은 고치지 않고 새 층으로 추가, 하이브리드: 핵심 엔진은 Rust(마음 루프, 모델 호출, 동의 게이트, 일지), 연동·API·연결은 Python(MCP 서버 프로세스, 앱의 uv가 Nous마다 시작). 경계는 프로세스와 MCP이며 Python을 핵심에 넣지 않음. Rust Brain 먼저(같은 날 "Python 먼저"에서 변경), 자기만의 시계. 순서: 시계 → 훅 → NOUS.md + 스킬 → MCP → 도우미 + 보드 → 압축.</p>
+<p>이미 있는 것: 도구 루프(Claude, 로컬 모델), 시스템 프롬프트, 기억, 위키, 스킬 저장소, 동의 게이트, 일지. 새로 만들 것: Nous 폴더 구조, 필요할 때 불러오는 스킬, MCP 클라이언트와 지연 도구, 커스텀 에이전트와 공유 보드, 훅과 자기만의 시계, 압축, 앱의 Connections 화면. Nous Brain 재설계의 일부로 Rust Brain에 먼저 들어갑니다.</p>
+</div>
+
+<footer>Noēsis · written from the Brain's code on main (<code>tools/</code>, <code>skills/</code>, <code>bridge/</code>, <code>prompts/</code>) and Claude Code's published architecture, 2026-12-02. "Exists" means present in the code today; everything else is the design the Brain redesign builds. Token figures in section 2 are illustrative.</footer>
+</main>
+</body>
+</html>
