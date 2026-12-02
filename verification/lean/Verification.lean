@@ -41,5 +41,6 @@ import Verification.BrainInstall
 import Verification.LocalReads
 import Verification.LocalChat
 import Verification.LocalBrain
+import Verification.MapBar
 import Verification.ChatContext
 import Verification.PaneLogic
