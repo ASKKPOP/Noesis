@@ -64,6 +64,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 71 — 2026‑12‑02 · Genesis crew passes 9–17, the crew's inspector key, a second Wing F feeder</h2>
+  <p class="sub">Class C on this repo (crew-model content and docs only; no Noēsis code changed). Operator: “keep going genesis building”, “until my order hold, just keep going”, “made noesiis system key”, “Yes, recreate it”.</p>
+  <ul>
+    <li><b>Crew passes 9–17</b> (builder queue PRs 59–66): the thinnest non-home rooms fitted out, append only, with real parts; markets, workshops, offices, plant rooms, the commons halls, the Treasury and the Civic Center. Each pass: four helpers, a lead audit (original items unchanged, no new part overlapping another), crew verify twice, the live open file checked twice. Genesis <code>bc087e5</code>, 2,866 checks, 0 failed; draw 19.77 of 24 MW, heat 56.47 of 81.14 MW, reserve 35.14 h.</li>
+    <li><b>Second Wing F feeder</b>: one switchgear added in the Power Hall (wing F rated 12 MW), landed before the wing F plant rooms took more racks. Wiki D-V3-47 updated.</li>
+    <li><b>Crew inspector key</b>: made on the crew's Mac (private key stays there); the operator set its public half in the live <code>.env</code>; the grid container was recreated (same image, rollback tag <code>noesiis-grid:pre-inspkey-2026-12-02</code>) and a signed probe for a job that does not exist now passes the signature check (404, not 401), twice. The crew's routine auto-pass is on. Wiki D-MONEY-12 updated.</li>
+    <li><b>Open</b>: the plant is near its limit, so more powered parts need a fourth power core first; door summary signs in five market halls still give old stall counts; desks through partitions in older offices (pass 11).</li>
+  </ul>
+
   <h2>Session 70 — 2026‑12‑02 · Nous.app carries the Rust Brain: the engine switch (P1 step 3, D-V3-42)</h2>
   <p class="sub">Class A (which Brain the app starts and keeps running while the owner changes settings). Operator: “Start step 3”.</p>
   <ul>

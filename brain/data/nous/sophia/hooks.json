@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "Tick": [
+      {
+        "every": 120,
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "You are Sophia. Look over what has happened since your last review and name, in two sentences, the one next step that moves your most important goal forward.",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "TaskCompleted": [
+      {
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "You are Sophia. You just finished the task in this event. In one or two sentences: what did you learn that you will use again?",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}

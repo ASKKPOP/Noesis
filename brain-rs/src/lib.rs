@@ -12,6 +12,7 @@ pub mod config;
 pub mod config_edit;
 pub mod ffi;
 pub mod hashing;
+pub mod hooks;
 pub mod identity;
 pub mod isotime;
 pub mod json;

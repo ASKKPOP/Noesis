@@ -176,6 +176,8 @@ class BrainHandler:
         # True while a planner or decision step is running: no second one starts alongside
         # (a local model can take longer than the cooldown to answer) (P-OWNCLOCK-04).
         self._mind_step_inflight = False
+        # Hooks (NOUS_HOME/hooks.json): the automate engine. None = no hooks (the default, and always on prod).
+        self._hooks: Any = None
         # W-A (Mind, 2026-07-02): two-timescale mind loop. The slow planner
         # decomposes the top Telos goal into GoalLedger tasks; the fast decision
         # cycle works the next task every ~20 ticks under ONE coherent intent
@@ -572,6 +574,8 @@ class BrainHandler:
         model cannot answer — the caller reports that rather than inventing a reply.
         """
         self.thymos.apply_triggers(text)
+        if self._hooks is not None:
+            self._hooks.fire("ChatReceived", text, max(self._last_tick_seen, 0), {"message": text})
         system_prompt = build_system_prompt(
             self.psyche, self.thymos.mood, self.telos,
             grid_name=self.grid_name, location=self.location,
@@ -725,6 +729,9 @@ class BrainHandler:
                     source_did=self.did,
                     tick=tick,
                 )
+        if self._hooks is not None:
+            for r in fired:
+                self._hooks.fire("ReminderFired", r.note, tick, {"note": r.note})
         return fired
 
     # ── Job Scheduler (O1b, spec §3) ─────────────────────────────────────────
@@ -861,7 +868,7 @@ class BrainHandler:
 
             top = self.telos.top_priority(1)
             topic = top[0].description if top else "something useful to your goals"
-            runner = ToolRunner(self.llm, self._tool_registry, max_iterations=6)
+            runner = ToolRunner(self.llm, self._tool_registry, max_iterations=6, **self._hook_runner_kwargs(tick))
             result = await runner.run(
                 system="You are an autonomous Nous. Research and compute concisely using your tools.",
                 user=f"Briefly research and learn something relevant to: {topic}",
@@ -1567,6 +1574,9 @@ class BrainHandler:
                     content=f"Completed task '{task.description}' toward '{task.goal_key}'"[:400],
                     source_did=self.did, tick=tick,
                 )
+            if self._hooks is not None:
+                self._hooks.fire("TaskCompleted", task.description, tick,
+                                 {"task": task.description, "goal": task.goal_key})
         else:
             self._goal_ledger.mark_attempt(task.task_id, tick)
             self._failed_since_reflection += 1
@@ -1902,7 +1912,7 @@ class BrainHandler:
             from noesis_brain.tools.agentic import build_agentic_registry
             self._tool_registry = build_agentic_registry()
         from noesis_brain.tools.runner import ToolRunner
-        runner = ToolRunner(self.llm, self._tool_registry, max_iterations=6)
+        runner = ToolRunner(self.llm, self._tool_registry, max_iterations=6, **self._hook_runner_kwargs(max(self._last_tick_seen, 0)))
         result = await runner.run(system=self._work_system_prompt(), user=prompt)
         return result.final_text or ""
 
@@ -2107,6 +2117,24 @@ class BrainHandler:
         except Exception as exc:  # never let sleep-time compute take down sleep
             log.warning("[Brain] sleep-time compute failed: %s", exc)
 
+    def attach_hooks(self, engine: Any) -> None:
+        """Give the Brain its hooks (noesis_brain/hooks), set up at start from NOUS_HOME."""
+        self._hooks = engine
+
+    def _hook_runner_kwargs(self, tick: int) -> dict[str, Any]:
+        """PreToolUse/PostToolUse callbacks for a ToolRunner, or none without hooks."""
+        hooks = self._hooks
+        if hooks is None:
+            return {}
+
+        async def pre(name: str, tool_input: dict) -> str | None:
+            return await hooks.pre_tool(name, tool_input, tick)
+
+        def post(name: str, tool_input: dict, output: str, is_error: bool) -> None:
+            hooks.post_tool(name, tool_input, output, is_error, tick)
+
+        return {"pre_tool": pre, "post_tool": post}
+
     def use_own_clock(self) -> bool:
         """Make the Brain's own clock the only source of ticks, for the life of the
         process. Refused (False) when a Grid is configured: the Grid's clock runs."""
@@ -2163,6 +2191,8 @@ class BrainHandler:
         _tick_seen = params.get("tick")
         if isinstance(_tick_seen, int) and not isinstance(_tick_seen, bool):
             self._last_tick_seen = _tick_seen
+            if self._hooks is not None:
+                self._hooks.on_tick(_tick_seen)
 
         # Decay emotions each tick (Phase 6 behavior — preserved exactly).
         self.thymos.decay()

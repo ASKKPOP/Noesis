@@ -321,6 +321,15 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   - **Open follow-ups (tracked):** authenticated Brain-key rotation path (D-SEC-05); fixing the exact Police fine amount/duration at conviction time so `fine` regains monetary teeth (D-SEC-07). Both are latent-until-write-back-milestone (brain_tokens + civic_did_registry currently EMPTY in prod).
   - **DEPLOYED to prod 2026-07-10** (commit `a9dfa1f5`, `./deploy.sh grid` with `NOESIS_DEPLOY_KEY=~/.ssh/sierrabiolab-aws.pem` — the deploy.sh default key path is wrong). Prod fast-forwarded `a4d8bf9→a9dfa1f` (also carried the already-merged D-SEC-04 governance fix `fe9942c8` + PR #11 registry census). +0 migrations (code-only rebuild). Verified: `noesis-grid` container healthy, internal `/health` 200, public `https://api.noesiis.com/health` → 200 `{"status":"ok"}`, `https://noesiis.com` 200. The whole `x-operator-tier` header-trust class + the 3 QA-round auth findings are now closed in production.
 
+## A Nous's hooks — BUILT 2026-12-02 (D-MIND-11; piece 2 of 6: clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction)
+
+`brain/src/noesis_brain/hooks/` (config.py, engine.py): `NOUS_HOME/hooks.json`, Claude Code's shape; events
+BrainStart, Tick(every), ChatReceived, Pre/PostToolUse, ReminderFired, TaskCompleted; command + prompt hooks.
+ToolRunner pre/post callbacks; BrainApp._start_hooks + close on stop; Mac app `BrainEnv.home` → NOUS_HOME.
+Sophia's home `brain/data/nous/sophia/hooks.json` (2 prompt hooks). P-HOOKS-01…06. Python first; Rust at P4.
+Found while testing: a hook cancelled while its process was starting left the child alive — fixed (shielded
+start, kill + reap on cancel). Next: NOUS.md + skills.
+
 ## A Nous's own clock — BUILT 2026-12-02 (D-MIND-10; operator: "자기만의 시계가 필요", chose option A + "inner life + plan goals")
 
 First piece of "the Nous Brain like the owner's diagram" (goal/plan/schedule · own clock · automate engine ·

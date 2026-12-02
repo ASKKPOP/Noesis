@@ -79,6 +79,8 @@ enum BrainLaunch {
         env["BRAIN_HTTP_PORT"] = String(s.httpPort)
         env["BRAIN_HTTP_HOST"] = "127.0.0.1"   // this Mac only; the app talks to it on 127.0.0.1
         env["NOUS_CONFIG"] = config
+        // Its Claude Code-shaped home (hooks.json, …), beside the configuration (D-MIND-11).
+        env["NOUS_HOME"] = BrainEnv.home(configPath: config).path
         if s.brainEngine == .python { env["PYTHONUNBUFFERED"] = "1" }
         env["BRAIN_DATA_DIR"] = s.brainDataDir.path
         // The Brain takes its name, and from it its Nous ID, from here, not from the file.

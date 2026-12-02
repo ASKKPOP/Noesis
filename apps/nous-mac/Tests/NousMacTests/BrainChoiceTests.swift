@@ -88,4 +88,11 @@ final class BrainChoiceTests: XCTestCase {
             }
         }
     }
+
+    /// P-HOOKS-01 (app half): the home folder is the configuration's own folder, beside it, never shared.
+    func testP_HOOKS_01_homeIsBesideTheConfiguration() {
+        XCTAssertEqual(BrainEnv.home(configPath: "/A/Nous/nous/sophia.yaml").path, "/A/Nous/nous/sophia")
+        XCTAssertEqual(BrainEnv.home(configPath: "/A/Nous/nous/june.yml").path, "/A/Nous/nous/june")
+        XCTAssertNotEqual(BrainEnv.home(configPath: "/x/june.yaml"), BrainEnv.home(configPath: "/x/sophia.yaml"))
+    }
 }
