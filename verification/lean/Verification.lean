@@ -51,3 +51,4 @@ import Verification.Hooks
 import Verification.NousHome
 import Verification.Mcp
 import Verification.Board
+import Verification.Compact

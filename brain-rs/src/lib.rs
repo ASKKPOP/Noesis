@@ -10,6 +10,7 @@ pub mod bios;
 pub mod board;
 pub mod body;
 pub mod chronos;
+pub mod compact;
 pub mod config;
 pub mod config_edit;
 pub mod ffi;

@@ -132,7 +132,8 @@ belongs to port piece P4 with the tick loop. It changed no recorded contract. So
 already built (`brain-rs/src/hooks.rs`, `brain-rs/server/src/hooks.rs`, replaying `hooks.json`); P4 wires them
 into the tick loop and the chat turn. NOUS.md and skill files (D-MIND-12) exist only in Rust
 (`brain-rs/src/skills.rs`, `server/src/home.rs`); their spec is the contract, so there is no fixture. MCP connectors (D-MIND-13) and the team board (D-MIND-14) likewise exist only in Rust
-(`brain-rs/src/mcp.rs`, `server/src/mcp.rs`; `src/board.rs`, `src/agents.rs`, `server/src/board.rs`).
+(`brain-rs/src/mcp.rs`, `server/src/mcp.rs`; `src/board.rs`, `src/agents.rs`, `server/src/board.rs`), and so does compaction (D-MIND-15, `src/compact.rs`,
+`server/src/compact.rs`).
 
 The goal ledger, the LLM loops (planner, decision, reflection), the model clients' tool-use
 calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the
