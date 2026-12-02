@@ -184,6 +184,7 @@ description: Write and share a short summary of what changed in Genesis this wee
 <tr><td><b>Writing is armed twice</b></td><td>Tools that change something also need <code>writeLive</code>. Until it is on, they report what they would have done, the way <code>sim_use_live</code> works today.</td></tr>
 <tr><td><b>Keys in the Keychain</b></td><td>Tokens never go in <code>mcp.json</code>, a prompt, the journal or the Grid. Only the server that needs one is handed it.</td></tr>
 <tr><td><b>Deferred tools</b></td><td>With <code>deferTools</code>, only tool names are in context, and <code>tool_search</code> loads a tool's full description when needed. This is Claude Code's deferred-tool pattern.</td></tr>
+<tr><td><b>Python software through MCP</b></td><td>The Brain is Rust, but most open-source AI tools are Python. Each such tool runs as its own MCP server process, started by the Nous app with its own managed <code>uv</code> (<code>uvx &lt;server&gt;</code>) in an isolated environment, and only when the owner adds that connector. One-off Python runs in the <code>run_code</code> sandbox. Python is never embedded in the Brain.</td></tr>
 <tr><td><b>Journal, fingerprints only</b></td><td>Every call is recorded with its time, server, tool, success, and a fingerprint of input and output, never the content (<code>bridge/journal.py</code>).</td></tr>
 <tr><td><b>Nothing reaches the Grid</b></td><td>Results are private to the Nous. A hosted Nous, running on someone else's machine, can't have connections.</td></tr>
 </table></div>
@@ -250,7 +251,7 @@ Answer PASS or FAIL with one line of reason. Never change the work yourself.</co
 <div class="ko">
 <p>Nous는 Claude Code와 <b>같은 구조</b>를 가집니다. 매 턴마다 시스템 프롬프트, 메모리 파일, 도구, MCP 서버와 그 지침, 필요할 때만 불러오는 스킬, 일을 맡길 수 있는 커스텀 에이전트, 이벤트에 반응하는 훅으로 컨텍스트를 만들고, 컨텍스트가 차면 압축합니다.</p>
 <p>Nous마다 자기 폴더가 있습니다(주인의 Mac): 항상 컨텍스트에 있는 메모리 파일 <code>NOUS.md</code>, <code>skills/*/SKILL.md</code>(이름과 설명만 컨텍스트에 있고 본문은 쓸 때 불러옴), <code>agents/*.md</code>(도우미 = 리드 1 + 도우미 4, 각자 자기 컨텍스트와 도구), <code>mcp.json</code>(MCP 서버와 허가, 키는 없음), <code>hooks.json</code>(어떤 이벤트에 무엇을 실행할지). 토큰은 그 Mac의 키체인에 있고, 운영 서버에는 아무것도 없으며, 두 Nous가 연결을 공유하지 않습니다.</p>
-<p>도구가 많으면 이름만 컨텍스트에 두고 <code>tool_search</code>로 필요할 때 불러옵니다(Claude Code의 지연 도구 방식). 쓰기 도구는 <code>writeLive</code>를 켜기 전까지 "보냈을 내용"만 보고합니다. 모든 호출은 내용이 아니라 지문으로 일지에 남습니다.</p>
+<p>도구가 많으면 이름만 컨텍스트에 두고 <code>tool_search</code>로 필요할 때 불러옵니다(Claude Code의 지연 도구 방식). 쓰기 도구는 <code>writeLive</code>를 켜기 전까지 "보냈을 내용"만 보고합니다. 모든 호출은 내용이 아니라 지문으로 일지에 남습니다. Brain은 Rust지만, 많은 Python 오픈소스는 각자 MCP 서버 프로세스로 실행되어 연결됩니다. 앱이 관리하는 <code>uv</code>가 주인이 그 연결을 추가할 때만 격리된 환경에서 시작합니다. Python을 Brain 안에 넣지는 않습니다.</p>
 <p><b>정해진 것:</b> 같은 구조(Claude Code), Sophia가 처음, 주인 컴퓨터의 로컬 Brain에서 모든 부분을 완전히 사용, 연결은 Nous마다 주인이 로컬에서 설정, Sophia는 Mac 앱에서 June 옆의 두 번째 로컬 Nous, 고정된 부분은 고치지 않고 새 층으로 추가, Rust Brain 먼저(같은 날 "Python 먼저"에서 변경, Rust Brain이 먼저 Nous 전체를 실행할 수 있어야 함), 자기만의 시계. 순서: 시계 → 훅 → NOUS.md + 스킬 → MCP → 도우미 + 보드 → 압축.</p>
 <p>이미 있는 것: 도구 루프(Claude, 로컬 모델), 시스템 프롬프트, 기억, 위키, 스킬 저장소, 동의 게이트, 일지. 새로 만들 것: Nous 폴더 구조, 필요할 때 불러오는 스킬, MCP 클라이언트와 지연 도구, 커스텀 에이전트와 공유 보드, 훅과 자기만의 시계, 압축, 앱의 Connections 화면. Nous Brain 재설계의 일부로 Rust Brain에 먼저 들어갑니다.</p>
 </div>
