@@ -23,6 +23,7 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 | `parsing.json` | tolerant parsing of model replies: 37 raw replies × the five parsers (decision, social, task list, skill, economic) |
 | `local_http.json` | the Mac app's read routes (`/local/state`, `/local/memory/recent`, `/local/wiki/pages`) for seven Nous and data folders: every request's status, Content-Type, `Allow` and exact body text, and each data folder as the raw rows the Python stores wrote (port piece P1) |
 | `sqlite.json` | the schema (`sqlite_master` text) and journal mode of the four databases the read routes open, as the Python Brain creates them; how a stored timestamp reads back (`fromisoformat(t).isoformat()`) |
+| `hooks.json` | a Nous's hooks (D-MIND-11): 600 `hooks.json` texts → valid or not and what they hold, 224 matcher × subject results, 300 Tick schedules with gaps and busy hooks, PreToolUse decisions for command outcomes and prompt replies, the JSON a command reads on stdin, the memory a hook leaves |
 | `pyyaml.json` | how the Brain's configuration reader (PyYAML `safe_load`, YAML 1.1) resolves 106 plain scalars and five documents (quoting, repeated keys, anchors, non-text keys) |
 | `llm_wire.json` | the model clients on the wire (port piece P1 step 2): for 45 Ollama, 60 Claude and 6 router cases, what is sent to the model server (method, path, `content-type` / `accept` / `x-api-key` / `anthropic-version`, the exact body bytes) and how each scripted reply or failure is read — a text, the `LLMError` message, or the exception that escapes. Claude cases include the SDK's retries and `x-should-retry`, the `temperature` refusal, error bodies as `repr()`, and 39 shapes of a 2xx body the SDK does not validate |
 | `local_chat.json` | `POST /local/chat` and `/local-ai/*` through the real HTTP server with a scripted model server behind it, for six Nous (Ollama and Claude, with and without a data folder, a base path, models from `LLM_MODEL` or the configuration): every answer (69 requests), every request the Brain sent the model, and the memories kept. A memory's wall-clock time is written `<now>` |
@@ -85,6 +86,10 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 
 ## Known differences (the Rust Brain, on purpose)
 
+- **Hook matchers** are Rust `regex` patterns. A pattern only Python's `re` accepts (look-around,
+  back-references) makes the Rust Brain refuse the whole `hooks.json`, as any bad matcher does; `$` matches
+  only at the very end (Python's also matches before a final newline). The fixture keeps to the shared part.
+
 - **Stored timestamps in forms no Brain writes.** The Rust Brain reads what `isoformat()` and
   SQLite's `datetime('now')` write, a bare date and `Z`. Python's `fromisoformat` also reads
   `T09:30`, `+0530`, any separator character, week dates and 7+ fraction digits, and since 3.14
@@ -123,7 +128,9 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 
 The own clock (`own_clock.py`, `clock.json`, `BRAIN_OWN_CLOCK`, the one-mind-step guard; D-MIND-10)
 belongs to port piece P4 with the tick loop. It changed no recorded contract. So do hooks
-(`hooks/`, `NOUS_HOME/hooks.json`, the ToolRunner's pre/post callbacks; D-MIND-11).
+(`hooks/`, `NOUS_HOME/hooks.json`, the ToolRunner's pre/post callbacks; D-MIND-11). The Rust hooks are
+already built (`brain-rs/src/hooks.rs`, `brain-rs/server/src/hooks.rs`, replaying `hooks.json`); P4 wires them
+into the tick loop and the chat turn.
 
 The goal ledger, the LLM loops (planner, decision, reflection), the model clients' tool-use
 calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the

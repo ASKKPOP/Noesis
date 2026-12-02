@@ -19,6 +19,7 @@ crate-type = ["rlib", "staticlib"]
 [dependencies]
 sha2 = "0.10"
 yaml-rust2 = "0.13.0"
+regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
 
 [dev-dependencies]
 proptest = "1.12.0"
