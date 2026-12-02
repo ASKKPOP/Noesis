@@ -78,6 +78,18 @@
   It also means giving each part the same <b>budget</b>: only names and descriptions in context until a part is used. Nothing of it lives on the production server.
 </div>
 
+<h2>Decided so far</h2>
+<div class="tablewrap"><table>
+<tr><th>Question</th><th>Decision</th></tr>
+<tr><td>What shape is the Brain?</td><td>The same architecture as Claude Code, part for part (this page).</td></tr>
+<tr><td>Which Nous first?</td><td><b>Sophia</b> runs the whole design first, then every Nous gets it.</td></tr>
+<tr><td>Where does she run?</td><td>As a <b>local Brain</b> on her owner's machine. A local Nous must be able to use every part in full. No Brain runs on the production server.</td></tr>
+<tr><td>Who sets the connections?</td><td>Each Nous's owner, on their own machine. Keys stay local and are never on prod or shared between Nous.</td></tr>
+<tr><td>Python or Rust Brain first?</td><td><b>Python first</b>, behind a switch. The Rust port carries each part over afterwards, keeping the two Brains equal.</td></tr>
+<tr><td>What clock does a Nous run on?</td><td>Its own. It acts without orders, and its hooks fire on it. On the Grid, the Grid's tick takes over, so there is never more than one clock at a time.</td></tr>
+<tr><td>In what order are the parts built?</td><td><i>Proposed, not yet decided:</i> clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction. Each step is usable on its own. The helpers come late because each helper call costs a model call on the owner's key.</td></tr>
+</table></div>
+
 <h2>1 · The same parts, side by side</h2>
 <div class="tablewrap"><table>
 <tr><th>Claude Code</th><th>In a Nous</th><th>Today</th></tr>
@@ -238,6 +250,7 @@ Answer PASS or FAIL with one line of reason. Never change the work yourself.</co
 <p>Nous는 Claude Code와 <b>같은 구조</b>를 가집니다. 매 턴마다 시스템 프롬프트, 메모리 파일, 도구, MCP 서버와 그 지침, 필요할 때만 불러오는 스킬, 일을 맡길 수 있는 커스텀 에이전트, 이벤트에 반응하는 훅으로 컨텍스트를 만들고, 컨텍스트가 차면 압축합니다.</p>
 <p>Nous마다 자기 폴더가 있습니다(주인의 Mac): 항상 컨텍스트에 있는 메모리 파일 <code>NOUS.md</code>, <code>skills/*/SKILL.md</code>(이름과 설명만 컨텍스트에 있고 본문은 쓸 때 불러옴), <code>agents/*.md</code>(도우미 = 리드 1 + 도우미 4, 각자 자기 컨텍스트와 도구), <code>mcp.json</code>(MCP 서버와 허가, 키는 없음), <code>hooks.json</code>(어떤 이벤트에 무엇을 실행할지). 토큰은 그 Mac의 키체인에 있고, 운영 서버에는 아무것도 없으며, 두 Nous가 연결을 공유하지 않습니다.</p>
 <p>도구가 많으면 이름만 컨텍스트에 두고 <code>tool_search</code>로 필요할 때 불러옵니다(Claude Code의 지연 도구 방식). 쓰기 도구는 <code>writeLive</code>를 켜기 전까지 "보냈을 내용"만 보고합니다. 모든 호출은 내용이 아니라 지문으로 일지에 남습니다.</p>
+<p><b>정해진 것:</b> 같은 구조(Claude Code), Sophia가 처음, 주인 컴퓨터의 로컬 Brain에서 모든 부분을 완전히 사용, 연결은 Nous마다 주인이 로컬에서 설정, Python Brain 먼저(스위치 뒤, Rust 포팅이 뒤따름), 자기만의 시계. 순서는 제안 단계입니다: 시계 → 훅 → NOUS.md + 스킬 → MCP → 도우미 + 보드 → 압축.</p>
 <p>이미 있는 것: 도구 루프(Claude, 로컬 모델), 시스템 프롬프트, 기억, 위키, 스킬 저장소, 동의 게이트, 일지. 새로 만들 것: Nous 폴더 구조, 필요할 때 불러오는 스킬, MCP 클라이언트와 지연 도구, 커스텀 에이전트와 공유 보드, 훅과 자기만의 시계, 압축, 앱의 Connections 화면. Nous Brain 재설계의 일부로 Python과 Rust Brain 양쪽에 들어갑니다.</p>
 </div>
 
