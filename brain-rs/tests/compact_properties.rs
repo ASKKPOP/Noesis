@@ -59,7 +59,7 @@ fn p_compact_01_to_04() {
     let window = prop::sample::select(vec![200usize, 500, 1000, 4000]);
     runner("p_compact").run(&(conversation(), window, prop::option::of("[a-z ]{0,30}")), |(turns, window, summary)| {
         // P-COMPACT-01, stated independently: characters ÷ 4 (rounded up) + 4 per turn, over 80 % of the window
-        let estimate: usize = turns.iter().map(|t| (t.text.chars().count() + 3) / 4 + 4).sum();
+        let estimate: usize = turns.iter().map(|t| t.text.chars().count().div_ceil(4) + 4).sum();
         prop_assert_eq!(compact::due(&turns, window), estimate * 100 > window * 80);
         if !compact::due(&turns, window) {
             return Ok(());
