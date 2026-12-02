@@ -37,3 +37,4 @@ import Verification.SiweDomain
 import Verification.CommunityPrivacy
 import Verification.DebtWork
 import Verification.Enroll
+import Verification.BrainInstall

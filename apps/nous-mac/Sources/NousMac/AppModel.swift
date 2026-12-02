@@ -73,6 +73,7 @@ final class AppModel: ObservableObject {
     let map = MapBrowser()
     let account = GridAccount()
     let localAI = LocalAIMonitor()
+    let installer = BrainInstaller()
 
     init() {
         settings = AppFiles.loadSettings()
@@ -81,6 +82,23 @@ final class AppModel: ObservableObject {
         messages = loadMessages()
         stopBrainWhenKilled()
         brain.onExit = { [weak self] in self?.brainExited() }
+        // No Brain yet: get the latest one by itself. A Brain this app installed: look for a newer one.
+        Task { [weak self] in
+            guard let self else { return }
+            if self.settings.brainDir.isEmpty { await self.installBrain() }
+            else if !self.settings.managedBrainVersion.isEmpty { await self.installer.check(installedTag: self.settings.managedBrainVersion) }
+        }
+    }
+
+    /// Download, check and install the latest Brain, then use it. A running Brain is restarted on
+    /// the new one; on any failure nothing changes (the installer says why).
+    func installBrain() async {
+        guard let done = await installer.installLatest() else { return }
+        settings = BrainRelease.settings(settings, after: (done.tag, done.brainDir))
+        if brain.isRunning {
+            brain.stop()
+            startProblem = launchBrain()
+        }
     }
 
     private var termination: DispatchSourceSignal?

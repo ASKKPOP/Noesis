@@ -13,6 +13,7 @@ struct NousMacApp: App {
                 .environmentObject(app.brain)
                 .environmentObject(app.account)
                 .environmentObject(app.localAI)
+                .environmentObject(app.installer)
                 .task { await app.restoreAccount() }
                 .task { await app.keepAlive() }
                 .task { await app.localAI.watch { app.settings.ollamaHost } }

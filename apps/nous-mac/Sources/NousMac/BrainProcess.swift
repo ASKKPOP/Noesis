@@ -17,7 +17,7 @@ final class BrainProcess: ObservableObject {
     /// Launch `python -m noesis_brain`. Returns why it could not start, or nil.
     func start(settings: AppSettings, secret: String, nousName: String, anthropicKey: String? = nil) -> String? {
         if isRunning { return "The Brain is already running." }
-        guard !settings.brainDir.isEmpty else { return "Set the Brain directory in Settings first." }
+        guard !settings.brainDir.isEmpty else { return "The Brain is not installed yet: Settings → Brain → Install the Brain." }
         guard FileManager.default.isExecutableFile(atPath: settings.python) else {
             return "Python was not found at \(settings.python). Check Settings."
         }
