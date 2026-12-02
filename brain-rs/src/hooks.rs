@@ -60,7 +60,7 @@ impl PartialEq for Group {
 impl Group {
     /// P-HOOKS-06: no matcher matches everything; otherwise the pattern is searched in the subject.
     pub fn matches(&self, subject: &str) -> bool {
-        self.regex.as_ref().map_or(true, |r| r.is_match(subject))
+        self.regex.as_ref().is_none_or(|r| r.is_match(subject))
     }
 }
 
