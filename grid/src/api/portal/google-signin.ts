@@ -6,7 +6,9 @@
  *   POST /portal/auth/oauth/google  { id_token }  → the same Portal session as email sign-in
  *
  * The Grid checks Google's proof itself: the ID token's signature against Google's published
- * keys, then `judgeGoogleClaims` (issuer, our client ID, not expired, a verified email). The
+ * keys, then `judgeGoogleClaims` (issuer, one of our client IDs, not expired, a verified email).
+ * Our client IDs: the website's (GRID_GOOGLE_CLIENT_ID) and the Nous Mac app's native client
+ * (GRID_GOOGLE_NATIVE_CLIENT_IDS, comma-separated) — the app gets its ID token itself, with PKCE. The
  * account with that email is linked, or one is created (did:noesis:human:email:<uuid>).
  * Design: docs/superpowers/specs/2026-11-30-google-portal-bridge-design.md (P-GOOGLE-01…04).
  * The route path is one of the five counted no-DID auth exceptions (D-36-21) — unchanged.
@@ -26,18 +28,22 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type GoogleVerdict = { ok: true; email: string } | { ok: false };
 
+/** The client IDs a token may be issued for: every non-empty, trimmed ID in the two settings. */
+export function googleClientIds(web: string | undefined, native: string | undefined): string[] {
+    return [web ?? '', ...(native ?? '').split(',')].map((id) => id.trim()).filter((id) => id.length > 0);
+}
+
 /**
- * P-GOOGLE-01: a session only for a token from Google's issuer, for our client ID, not expired,
+ * P-GOOGLE-01: a session only for a token from Google's issuer, for one of our client IDs, not expired,
  * whose email Google marked verified (boolean true — the string "true" does not count).
  * The email is returned lowercased and trimmed. Pure: no I/O, no clock of its own.
  */
-export function judgeGoogleClaims(claims: Record<string, unknown>, cfg: { clientId: string }, nowSec: number): GoogleVerdict {
-    if (cfg.clientId.length === 0) return { ok: false };
+export function judgeGoogleClaims(claims: Record<string, unknown>, cfg: { clientIds: readonly string[] }, nowSec: number): GoogleVerdict {
+    const ours = (a: unknown): boolean => typeof a === 'string' && a.length > 0 && cfg.clientIds.includes(a);
     const iss = claims['iss'];
     if (typeof iss !== 'string' || !(GOOGLE_ISSUERS as readonly string[]).includes(iss)) return { ok: false };
     const aud = claims['aud'];
-    const audOk = typeof aud === 'string' ? aud === cfg.clientId
-        : Array.isArray(aud) && aud.some((a) => a === cfg.clientId);
+    const audOk = typeof aud === 'string' ? ours(aud) : Array.isArray(aud) && aud.some(ours);
     if (!audOk) return { ok: false };
     const exp = claims['exp'];
     if (typeof exp !== 'number' || !Number.isFinite(exp) || exp <= nowSec) return { ok: false };
@@ -62,14 +68,15 @@ const defaultVerifier: GoogleTokenVerifier = async (idToken) => {
 export function registerGoogleSignInRoute(
     app: FastifyInstance,
     services: GridServices,
-    opts: { verifier?: GoogleTokenVerifier; clientId?: string; nowSec?: () => number } = {},
+    opts: { verifier?: GoogleTokenVerifier; clientIds?: readonly string[]; nowSec?: () => number } = {},
 ): void {
     const verify = opts.verifier ?? defaultVerifier;
     const nowSec = opts.nowSec ?? (() => Math.floor(Date.now() / 1000));
 
     app.post<{ Body: { id_token?: unknown } }>('/portal/auth/oauth/google', async (req, reply) => {
-        const clientId = opts.clientId ?? process.env['GRID_GOOGLE_CLIENT_ID'] ?? '';
-        if (clientId.length === 0) return reply.status(503).send({ error: 'google_signin_unconfigured' });
+        const clientIds = opts.clientIds
+            ?? googleClientIds(process.env['GRID_GOOGLE_CLIENT_ID'], process.env['GRID_GOOGLE_NATIVE_CLIENT_IDS']);
+        if (clientIds.length === 0) return reply.status(503).send({ error: 'google_signin_unconfigured' });
         if (!services.humanRegistry) return reply.status(503).send({ error: 'human_registry_unavailable' });
 
         const idToken = req.body?.id_token;
@@ -82,7 +89,7 @@ export function registerGoogleSignInRoute(
         } catch {
             return reply.status(401).send({ error: 'invalid_google_token' });
         }
-        const verdict = judgeGoogleClaims(claims, { clientId }, nowSec());
+        const verdict = judgeGoogleClaims(claims, { clientIds }, nowSec());
         if (!verdict.ok) return reply.status(401).send({ error: 'invalid_google_token' });
 
         const gridName = services.gridName;
