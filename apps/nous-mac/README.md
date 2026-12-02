@@ -31,6 +31,9 @@ D-APP-04) shows where the Nous runs, the model it thinks with, the parts of the 
 estimated tokens (its character, mood and goals, the Brain's instructions, the conversation,
 your message), what it keeps, and its connections. Memories and wiki pages are kept, but not
 read when it answers in chat.
+Profile, Live State, Memory and Personal Wiki share that look (D-APP-05): Memory shows its
+memories by kind, filters by kind and words, and orders by time (grouped by day) or importance;
+the Personal Wiki lists its pages beside the chosen page, with each page's confidence.
 
 **The app installs the Brain by itself** (D-APP-01). On first start it downloads the newest
 signed Brain release of this repository (`brain-vX.Y.Z`), checks its Ed25519 signature against
