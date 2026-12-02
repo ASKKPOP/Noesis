@@ -85,7 +85,7 @@ final class AppModel: ObservableObject {
         // No Brain yet: get the latest one by itself. A Brain this app installed: look for a newer one.
         Task { [weak self] in
             guard let self else { return }
-            if self.settings.brainDir.isEmpty { await self.installBrain() }
+            if BrainLaunch.needsPythonInstall(self.settings) { await self.installBrain() }
             else if !self.settings.managedBrainVersion.isEmpty { await self.installer.check(installedTag: self.settings.managedBrainVersion) }
         }
     }
@@ -208,7 +208,10 @@ final class AppModel: ObservableObject {
     func keepAlive() async {
         guard !watching else { return }
         watching = true
-        if settings.keepBrainRunning, !brain.isRunning, launchBrain() != nil { brainFailed() }
+        if settings.keepBrainRunning, !brain.isRunning, let problem = launchBrain() {
+            startProblem = problem
+            brainFailed()
+        }
         while !Task.isCancelled {
             if settings.keepBrainRunning { await checkLocalAI() }
             try? await Task.sleep(for: .seconds(15))
@@ -248,7 +251,9 @@ final class AppModel: ObservableObject {
         Task {
             try? await Task.sleep(for: .seconds(wait))
             guard settings.keepBrainRunning, !quitting, !brain.isRunning else { return }
-            if launchBrain() == nil { brainNotice = nil } else { brainFailed() }
+            // a start the settings refuse is shown, not only retried
+            startProblem = launchBrain()
+            if startProblem == nil { brainNotice = nil } else { brainFailed() }
         }
     }
 

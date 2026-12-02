@@ -1,6 +1,6 @@
 # Rust Brain port — plan (D-V3-42)
 
-**Status:** approved by the operator 2026-12-02 ("Approve, start P1"). P1 steps 1 and 2 built the same day (see §5); step 3 (the app bundles the program) is next.
+**Status:** approved by the operator 2026-12-02 ("Approve, start P1"). P1 built the same day, steps 1–3 (see §5).
 **Date:** 2026-12-02 · **Author:** Claude (Opus 5.5) · **Supersedes:** nothing. This plan refines the R0–R5
 outline in `docs/noesis-surfaces-replan-2026-11-17.html`.
 
@@ -185,6 +185,15 @@ recorded from the Python clients and server: `llm_wire.json` (111 client cases) 
   SDK sends for its own telemetry, `LLM_PROVIDER=hermes`).
 - The live differential test now also runs chat turns on both Brains against one scripted model
   server and compares answers, what each sent the model, the mood and the memories (P-LOCALCHAT-06).
+
+**Step 3 built 2026-12-02.** `apps/nous-mac/build.sh` copies `noesis-brain` into
+`Nous.app/Contents/MacOS/` and signs it before the app. Settings → Brain has the engine switch
+(Python default, Rust preview); the launch decision is one pure function (`BrainLaunch.swift`,
+P-BRAINENG-01…03): the Python launch is byte-for-byte what it was; the Rust engine needs no Python,
+no installed Brain and no download, gets the same data folder, Nous ID, secret, port and model
+settings, and is never started for a Nous set to join a Grid (it would refuse `GRID_URL`, exit, and
+be restarted without end). Not changed: the Python Brain stays the default and is still downloaded
+when chosen; removing it is P7.
 
 ## 6. Decisions for the operator
 

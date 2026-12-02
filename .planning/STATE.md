@@ -338,6 +338,17 @@ All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md m
 skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
 4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
 
+## Rust Brain port — P1 step 3 BUILT 2026-12-02 (D-V3-42; operator: "Start step 3") — P1 done
+
+Nous.app now carries `noesis-brain` (`build.sh` copies it into `Contents/MacOS/`, signs it before the app,
+verifies `--strict --deep`). Settings → Brain → engine: Python (default) / Rust (preview). `BrainLaunch.swift`
+decides the launch (pure): Python unchanged (checked against the old code on 5,000 generated settings), Rust needs no
+Python/brainDir/download, same data folder + Nous ID + secret + port + model env, refused for a Nous joining a Grid
+(GRID_URL switch or extra env) or when the program is missing. Verified P-BRAINENG-01…03: TLA+ `BrainEngine.tla`
+(806 states), Lean `BrainEngine.lean` (6 theorems), Swift `BrainEngineTests` (5,000 generated × seeds, plus the real
+program started with the app's launch command answering `/local/state`). Next: P2 (identity and enrolment), so a Rust
+Nous can join a Grid. Not done: the Rust engine is a preview and not the default; nothing deployed (Mac app only).
+
 ## Rust Brain port — P1 step 2 BUILT 2026-12-02 (D-V3-42; operator: "Start step 2")
 
 Built on top of step 1 (below): the model clients `brain-rs/server/src/llm.rs` (Ollama over HTTP, Claude over the
