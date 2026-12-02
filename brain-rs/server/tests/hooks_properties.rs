@@ -37,16 +37,20 @@ fn rt() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
 }
 
-fn kept() -> (Remember, Arc<Mutex<Vec<(String, i64)>>>) {
+type Kept = Arc<Mutex<Vec<(String, i64)>>>;
+
+fn kept() -> (Remember, Kept) {
     let store = Arc::new(Mutex::new(Vec::new()));
     let s = store.clone();
     (Arc::new(move |t: String, k: i64| s.lock().unwrap().push((t, k))), store)
 }
 
+type Open = Mutex<Vec<(String, Arc<tokio::sync::Notify>)>>;
+
 /// A stand-in runner whose runs finish only when released; it records how many are open per command.
 #[derive(Default)]
 struct Gate {
-    open: Mutex<Vec<(String, Arc<tokio::sync::Notify>)>>,
+    open: Open,
     started: Mutex<Vec<(String, i64)>>,
     max_open: Mutex<std::collections::HashMap<String, usize>>,
 }
@@ -114,7 +118,7 @@ fn p_hooks_02_03_engine_schedule() {
                 settle().await;
                 let ran: Vec<String> = gate.started.lock().unwrap()[before..].iter().map(|(c, _)| c.clone()).collect();
                 for (i, e) in everies.iter().enumerate() {
-                    let due = last[i].map_or(true, |l| tick - l >= *e);
+                    let due = last[i].is_none_or(|l| tick - l >= *e);
                     let started = ran.contains(&format!("h{i}"));
                     prop_assert_eq!(started, due && !busy[i], "h{} tick {}", i, tick);
                     if started {
