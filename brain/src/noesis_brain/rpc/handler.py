@@ -168,6 +168,14 @@ class BrainHandler:
         self._last_tick_seen = -1
         # True while a decision is running: a tick that arrives then is skipped (see on_tick).
         self._tick_in_flight = False
+        # Where ticks come from, fixed once when the Brain starts (own clock spec, option A):
+        # "external" (the Grid: socket bridge, firehose, clock follower) or "own" (own_clock.py).
+        # While "own", on_tick refuses every outside tick: never two clocks (P-OWNCLOCK-01).
+        self._tick_source = "external"
+        self._refused_outside_tick = False
+        # True while a planner or decision step is running: no second one starts alongside
+        # (a local model can take longer than the cooldown to answer) (P-OWNCLOCK-04).
+        self._mind_step_inflight = False
         # W-A (Mind, 2026-07-02): two-timescale mind loop. The slow planner
         # decomposes the top Telos goal into GoalLedger tasks; the fast decision
         # cycle works the next task every ~20 ticks under ONE coherent intent
@@ -1352,8 +1360,8 @@ class BrainHandler:
 
     def _should_run_planner_cycle(self, tick: int) -> bool:
         """Slow timescale: decompose the top goal ONLY when its ledger is dry.
-        Live-wired minds only (mirrors the W3b economic gate) + cooldown."""
-        if self._grid_wire_client is None or self.llm is None:
+        Live-wired minds or the Brain's own clock + cooldown + one mind step at a time."""
+        if not self._mind_can_step():
             return False
         if (tick - self._last_plan_tick) < self._PLAN_COOLDOWN_TICKS:
             return False
@@ -1361,6 +1369,13 @@ class BrainHandler:
         if goal is None:
             return False
         return self._goal_ledger.pending_count(goal.description) == 0
+
+    def _mind_can_step(self) -> bool:
+        """Planner and decision steps: a model, a clock that drives them (the Grid's, or
+        the Brain's own off the Grid), and no other planner/decision step still running."""
+        if self.llm is None or self._mind_step_inflight:
+            return False
+        return self._grid_wire_client is not None or self._tick_source == "own"
 
     async def _run_planner_cycle(self, tick: int) -> None:
         """Decompose the top-priority goal into 2-4 concrete ledger tasks,
@@ -1397,11 +1412,13 @@ class BrainHandler:
                 )
         except Exception as exc:  # never let a planner cycle take down the tick
             log.warning("[Brain] planner cycle failed: %s", exc)
+        finally:
+            self._mind_step_inflight = False
 
     def _should_run_decision_cycle(self, tick: int) -> bool:
         """Fast timescale: work the ledger. Live-wired minds only + cooldown +
         a goal to pursue (no goal → nothing to decide → no LLM spend)."""
-        if self._grid_wire_client is None or self.llm is None:
+        if not self._mind_can_step():
             return False
         if (tick - self._last_decision_tick) < self._DECISION_COOLDOWN_TICKS:
             return False
@@ -1497,6 +1514,13 @@ class BrainHandler:
                         text=text.strip()[:500],
                     )
                     await self._grid_wire_client.post_actions([action.to_dict()], tick=tick)
+                elif isinstance(text, str) and text.strip() and self.memory is not None \
+                        and hasattr(self.memory, "record_event"):
+                    # Off the Grid nobody can hear it: kept as a private memory (P-OWNCLOCK-05).
+                    self.memory.record_event(
+                        content=f'Wanted to say: "{text.strip()[:500]}"',
+                        source_did=self.did, tick=tick,
+                    )
             elif act == "move":
                 # Only a place the Grid says is reachable from here (Brain-side guardrail).
                 to = decision.get("to")
@@ -1517,6 +1541,8 @@ class BrainHandler:
                     )
         except Exception as exc:  # never let a decision cycle take down the tick
             log.warning("[Brain] decision cycle failed: %s", exc)
+        finally:
+            self._mind_step_inflight = False
 
     def record_task_outcome(
         self, task: LedgerTask, success: bool, note: str = "", tick: int = 0
@@ -2081,7 +2107,34 @@ class BrainHandler:
         except Exception as exc:  # never let sleep-time compute take down sleep
             log.warning("[Brain] sleep-time compute failed: %s", exc)
 
+    def use_own_clock(self) -> bool:
+        """Make the Brain's own clock the only source of ticks, for the life of the
+        process. Refused (False) when a Grid is configured: the Grid's clock runs."""
+        if self._grid_wire_client is not None:
+            return False
+        self._tick_source = "own"
+        return True
+
+    async def own_tick(self, params: dict[str, Any]) -> list[dict[str, Any]]:
+        """The own clock's entry (own_clock.py). There is no Grid to receive what the
+        tick returns; its effects inside the Brain have already happened."""
+        actions = await self._guarded_tick(params)
+        if actions:
+            log.debug("[Brain] own clock tick %s: %d action(s) kept inside the Brain",
+                      params.get("tick"), len(actions))
+        return actions
+
     async def on_tick(self, params: dict[str, Any]) -> list[dict[str, Any]]:
+        """A tick from outside the Brain: the Grid's socket bridge, the firehose
+        TickDriver or the clock follower. Refused while the Brain keeps its own clock."""
+        if self._tick_source == "own":
+            if not self._refused_outside_tick:
+                self._refused_outside_tick = True
+                log.warning("[Brain] a tick came from outside while the Brain keeps its own clock; refused")
+            return []
+        return await self._guarded_tick(params)
+
+    async def _guarded_tick(self, params: dict[str, Any]) -> list[dict[str, Any]]:
         """One decision at a time. A tick that arrives while the Nous is still
         deciding is skipped, never queued and never run alongside: the firehose
         TickDriver and the clock follower can both deliver a tick, and a local
@@ -2232,10 +2285,12 @@ class BrainHandler:
         # exclusive per tick (max one mind-LLM call). Background; never fatal.
         if self._should_run_planner_cycle(tick) and await self._mind_awake(tick):
             self._last_plan_tick = tick
+            self._mind_step_inflight = True  # reset by the step itself, in its finally
             import asyncio as _asyncio
             _asyncio.create_task(self._run_planner_cycle(tick))
         elif self._should_run_decision_cycle(tick) and await self._mind_awake(tick):
             self._last_decision_tick = tick
+            self._mind_step_inflight = True
             import asyncio as _asyncio
             _asyncio.create_task(self._run_decision_cycle(tick))
         # W-B: the social/civic cycle — outreach, teaching, lore, voting. Its own

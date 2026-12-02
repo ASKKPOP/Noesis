@@ -83,7 +83,8 @@ enum BrainLaunch {
         env["BRAIN_DATA_DIR"] = s.brainDataDir.path
         // The Brain takes its name, and from it its Nous ID, from here, not from the file.
         env["NOUS_NAME"] = nousName.lowercased()
-        if s.joinGrid, let grid = s.grid { env["GRID_URL"] = grid.absoluteString }
+        // The Grid's clock when it joins a Grid, otherwise its own clock (one, never both; D-MIND-10).
+        env.merge(BrainEnv.clock(joinGrid: s.joinGrid, grid: s.grid)) { _, clock in clock }
         // what the Nous thinks with (Settings → Brain): Ollama here, or Claude with the owner's own key
         switch BrainEnv.llm(s, anthropicKey: anthropicKey) {
         case .failure(let why): return .failure(LaunchProblem(why.message))

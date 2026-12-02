@@ -121,6 +121,9 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 
 ## Not covered yet
 
+The own clock (`own_clock.py`, `clock.json`, `BRAIN_OWN_CLOCK`, the one-mind-step guard; D-MIND-10)
+belongs to port piece P4 with the tick loop. It changed no recorded contract.
+
 The goal ledger, the LLM loops (planner, decision, reflection), the model clients' tool-use
 calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the
 chat's one event, the RPC and wire surface, and P2P. Those need recorded request/response fixtures;
