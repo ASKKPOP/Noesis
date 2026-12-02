@@ -15,6 +15,9 @@ Environment variables:
     SOCKET_DIR      - Directory for Unix socket (default: /tmp)
     BRAIN_DATA_DIR  - Directory for SQLite DB files (default: in-memory; Phase 43 D-43-06)
     BRAIN_STANDALONE - When "1", skip Grid wire init (standalone mode; Phase 43 D-43-05)
+    BRAIN_OWN_CLOCK - When "on" and no Grid is configured, the Brain keeps its own clock
+                      (own_clock.py; the Mac app sets it when the Nous does not join a Grid)
+    BRAIN_OWN_CLOCK_SECONDS - Seconds per tick of the own clock, 5-3600 (default 30)
 
     Hermes-specific (only used when LLM_PROVIDER=hermes):
     HERMES_PROVIDER - LLM provider key passed to Hermes (default: anthropic)
@@ -108,6 +111,8 @@ class BrainApp:
         self.p2p_client: Any | None = None  # BrainP2PClient set by create_brain_app_from_env
         # Clock follower: ticks for a Brain that is not on the Grid's host (wire/clock_follower.py)
         self._clock_follower_task: asyncio.Task | None = None  # type: ignore[type-arg]
+        # Own clock: ticks for a Brain that does not join a Grid (own_clock.py)
+        self._own_clock_task: asyncio.Task | None = None  # type: ignore[type-arg]
 
     async def _p2p_announce_loop(self) -> None:
         """Phase 42 — 300s P2P announce heartbeat, separate from 60s presence (Pitfall 6)."""
@@ -152,8 +157,29 @@ class BrainApp:
                 follow_grid_clock(self.handler._grid_wire_client, self.handler)
             )
             log.info("[Brain:%s] clock follower started (following the Grid's clock)", self.nous_name)
+        self._start_own_clock()
         self._running = True
         log.info("[Brain:%s] RPC server started", self.nous_name)
+
+    def _start_own_clock(self) -> None:
+        """Own clock: only when switched on, and only if the Brain is not joined to a
+        Grid. Chosen once, here; never two clocks (P-OWNCLOCK-01)."""
+        from noesis_brain.own_clock import own_clock_enabled, parse_period, run_own_clock  # noqa: PLC0415
+
+        if self._own_clock_task is not None or not own_clock_enabled(os.environ.get("BRAIN_OWN_CLOCK")):
+            return
+        use_own_clock = getattr(self.handler, "use_own_clock", None)
+        if use_own_clock is None:
+            log.warning("[Brain:%s] BRAIN_OWN_CLOCK=on, but this Brain cannot keep its own clock", self.nous_name)
+            return
+        if not use_own_clock():
+            log.warning("[Brain:%s] BRAIN_OWN_CLOCK=on ignored: joined to a Grid, the Grid's clock runs", self.nous_name)
+            return
+        period = parse_period(os.environ.get("BRAIN_OWN_CLOCK_SECONDS"))
+        data_dir = os.environ.get(BRAIN_DATA_DIR_ENV)
+        path = Path(data_dir) / "clock.json" if data_dir else None
+        self._own_clock_task = asyncio.create_task(run_own_clock(self.handler.own_tick, path, period))
+        log.info("[Brain:%s] own clock started (a tick every %ss)", self.nous_name, period)
 
     async def stop(self) -> None:
         """Graceful shutdown."""
@@ -173,6 +199,14 @@ class BrainApp:
             except Exception as exc:
                 log.warning("[Brain:%s] p2p_client.close error: %s", self.nous_name, exc)
             self.p2p_client = None
+        if self._own_clock_task is not None:
+            self._own_clock_task.cancel()
+            try:
+                await self._own_clock_task
+            except (asyncio.CancelledError, Exception):
+                pass
+            self._own_clock_task = None
+            log.info("[Brain:%s] own clock stopped", self.nous_name)
         if self._clock_follower_task is not None:
             self._clock_follower_task.cancel()
             try:
