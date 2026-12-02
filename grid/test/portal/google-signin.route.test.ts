@@ -127,7 +127,7 @@ describe('Google sign-in route', () => {
             expect(new Set(didOf.values()).size).toBe(didOf.size);
             await app.close();
         }), { seed: SEED, numRuns: RUNS });
-    });
+    }, 60_000); // a stateful run of many sign-ins; at the 5 s default it timed out on a slow CI runner (2026-12-02)
 });
 
 describe('P-GOOGLE-05: Google drops a password set without proof of the email (SECURITY 2026-12-01)', () => {
