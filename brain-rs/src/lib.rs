@@ -24,6 +24,7 @@ pub mod psyche;
 pub mod pyint;
 pub mod pyyaml;
 pub mod pytext;
+pub mod skills;
 pub mod state_hash;
 pub mod system_prompt;
 pub mod telos;

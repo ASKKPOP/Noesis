@@ -151,7 +151,9 @@ The own clock and the quiet tick are covered (`own_clock.json`, `ticks_quiet.jso
 one-mind-step guard comes with the mind (P4L step 2). Hooks (`hooks/`, `NOUS_HOME/hooks.json`, the
 ToolRunner's pre/post callbacks; D-MIND-11) changed no recorded contract either. The Rust hooks are
 already built (`brain-rs/src/hooks.rs`, `brain-rs/server/src/hooks.rs`, replaying `hooks.json`); the
-tick loop and the chat turn wire them in (P4L step 2 onward).
+tick loop and the chat turn wire them in (P4L step 2 onward). NOUS.md and skill files (D-MIND-12)
+exist only in Rust (`brain-rs/src/skills.rs`, `server/src/home.rs`); their spec is the contract, so
+there is no fixture.
 
 The goal ledger, the LLM loops (planner, decision, reflection), the model clients' tool-use
 calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the
