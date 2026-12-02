@@ -131,6 +131,28 @@ theorem finished_switches_only_brain (s : Settings) (tag dir : String) :
     (after s (some (tag, dir))).configPath = s.configPath ∧ (after s (some (tag, dir))).other = s.other :=
   ⟨rfl, rfl, rfl, rfl⟩
 
+/-- `installLatest`'s order of checks: the signature (`sigOk`, CryptoKit's Ed25519 check), the tar
+entries, extraction, uv sync. It yields the new (tag, folder) only when every check passed. -/
+def install (tag dir : String) (sigOk : Bool) (entries : List (List String)) (extractOk setupOk : Bool) :
+    Option (String × String) :=
+  if !sigOk then none
+  else if !entriesSafe entries then none
+  else if !extractOk then none
+  else if !setupOk then none
+  else some (tag, dir)
+
+/-- P-BRAININST-01: a Brain is ever switched to only when its signature verified and its archive
+passed the entry check; otherwise the settings stay as they were (P-BRAININST-04). -/
+theorem install_needs_signature (tag dir : String) (sigOk : Bool) (es : List (List String)) (x u : Bool)
+    (r : String × String) (h : install tag dir sigOk es x u = some r) :
+    sigOk = true ∧ entriesSafe es = true := by
+  unfold install at h
+  cases sigOk <;> cases he : entriesSafe es <;> cases x <;> cases u <;> simp_all
+
+theorem unsigned_changes_nothing (s : Settings) (tag dir : String) (es : List (List String)) (x u : Bool) :
+    after s (install tag dir false es x u) = s := by
+  simp [install, after]
+
 end BrainInstall
 
 #print axioms BrainInstall.newest_sound
@@ -138,3 +160,5 @@ end BrainInstall
 #print axioms BrainInstall.absolute_refused
 #print axioms BrainInstall.failed_changes_nothing
 #print axioms BrainInstall.finished_switches_only_brain
+#print axioms BrainInstall.install_needs_signature
+#print axioms BrainInstall.unsigned_changes_nothing
