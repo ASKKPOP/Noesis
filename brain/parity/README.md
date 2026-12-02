@@ -130,7 +130,8 @@ The own clock (`own_clock.py`, `clock.json`, `BRAIN_OWN_CLOCK`, the one-mind-ste
 belongs to port piece P4 with the tick loop. It changed no recorded contract. So do hooks
 (`hooks/`, `NOUS_HOME/hooks.json`, the ToolRunner's pre/post callbacks; D-MIND-11). The Rust hooks are
 already built (`brain-rs/src/hooks.rs`, `brain-rs/server/src/hooks.rs`, replaying `hooks.json`); P4 wires them
-into the tick loop and the chat turn.
+into the tick loop and the chat turn. NOUS.md and skill files (D-MIND-12) exist only in Rust
+(`brain-rs/src/skills.rs`, `server/src/home.rs`); their spec is the contract, so there is no fixture.
 
 The goal ledger, the LLM loops (planner, decision, reflection), the model clients' tool-use
 calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the
