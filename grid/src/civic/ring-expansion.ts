@@ -37,7 +37,7 @@
 import { ZONE_ID_RE } from '../zoning/zone-types.js';
 
 /** The closed set of constants a Polis amendment bill may override (D-NH-03 amendability). */
-export type AmendableConstantKey = 'UPKEEP_RATE_BPS' | 'ZONE_TAX_BPS';
+export type AmendableConstantKey = 'UPKEEP_RATE_BPS' | 'ZONE_TAX_BPS' | 'IMPORTANT_JOB_BUDGET_WEI';
 
 /**
  * Dependencies the governance dispatch injects (and tests stub with pure spies).

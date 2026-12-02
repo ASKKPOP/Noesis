@@ -309,9 +309,19 @@ const polisOverrides = new Map<string, number>();
  */
 export function recordPolisOverride(key: string, value: number): void {
     if (!Number.isInteger(value) || value < 0) return;
-    if (key === 'UPKEEP_RATE_BPS' || /^ZONE_TAX_BPS\.[a-z][a-z0-9_]{1,30}$/.test(key)) {
+    if (key === 'UPKEEP_RATE_BPS' || key === 'IMPORTANT_JOB_BUDGET_WEI' || /^ZONE_TAX_BPS\.[a-z][a-z0-9_]{1,30}$/.test(key)) {
         polisOverrides.set(key, value);
     }
+}
+
+/**
+ * D-MONEY-12 (3): a build job whose budget is above this is important (needs the Portal
+ * administrator's verdict). Only a Genesis Polis law sets it (`amend_law` key
+ * IMPORTANT_JOB_BUDGET_WEI); with no such law there is no threshold — null, never a default.
+ */
+export function getImportantJobBudgetWei(): bigint | null {
+    const v = polisOverrides.get('IMPORTANT_JOB_BUDGET_WEI');
+    return v === undefined ? null : BigInt(v);
 }
 
 /** Test/replay isolation helper — clears all Polis overrides (production never calls this). */

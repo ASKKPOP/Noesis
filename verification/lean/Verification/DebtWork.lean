@@ -134,6 +134,40 @@ theorem fired_never_takes (fs : List Nat) (n : Nat) (h : n ∈ fs) : ¬ mayTake 
 theorem fired_bars_everywhere (fs gs : List Nat) (n : Nat) : ¬ mayTake (fs ++ n :: gs) n := by
   intro hm; exact hm (List.mem_append_right fs (List.mem_cons_self n gs))
 
+/-- P-DEBTWORK-09 (D-MONEY-12): a job is important when it is energy/safety work, a government
+    hall, or its budget is above a threshold a Polis law set (`none` = no law, no budget rule). -/
+inductive Kind | energySafety | governmentHall | other
+  deriving DecidableEq
+
+def important (k : Kind) (budget : Nat) (threshold : Option Nat) : Bool :=
+  match k with
+  | .energySafety => true
+  | .governmentHall => true
+  | .other => match threshold with
+    | none => false
+    | some t => decide (budget > t)
+
+theorem no_law_no_budget_rule (budget : Nat) : important .other budget none = false := rfl
+
+theorem budget_rule (budget t : Nat) (h : budget > t) : important .other budget (some t) = true := by
+  simp [important, h]
+
+theorem energy_always_important (b : Nat) (t : Option Nat) : important .energySafety b t = true := rfl
+
+/-- P-DEBTWORK-10: only the required inspector's verdict moves a built job. -/
+inductive Signer | crew | portal
+  deriving DecidableEq
+
+def judge (isImportant : Bool) (signer : Signer) (s : Status) (pass : Bool) : Status :=
+  let required := if isImportant then Signer.portal else Signer.crew
+  if s = .built ∧ signer = required then (if pass then .settled else .fired) else s
+
+theorem crew_cannot_judge_important (s : Status) (p : Bool) : judge true .crew s p = s := by
+  simp [judge]
+
+theorem portal_cannot_judge_routine (s : Status) (p : Bool) : judge false .portal s p = s := by
+  simp [judge]
+
 theorem no_key_no_pay (g p : Bool) (s : Status) : inspect false g p s = s := by
   cases s <;> simp [inspect]
 
@@ -166,6 +200,11 @@ end DebtWork
 #print axioms DebtWork.revoke_keeps_debts
 #print axioms DebtWork.settles_only_signed_pass
 #print axioms DebtWork.no_key_no_pay
+#print axioms DebtWork.no_law_no_budget_rule
+#print axioms DebtWork.budget_rule
+#print axioms DebtWork.energy_always_important
+#print axioms DebtWork.crew_cannot_judge_important
+#print axioms DebtWork.portal_cannot_judge_routine
 #print axioms DebtWork.fired_never_takes
 #print axioms DebtWork.fired_bars_everywhere
 #print axioms DebtWork.fail_fires

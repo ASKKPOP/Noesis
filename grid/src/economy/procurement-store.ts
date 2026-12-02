@@ -25,6 +25,7 @@ import { appendTreasuryFoundingGrant } from '../audit/append-treasury-founding-g
 import { earnCreditOnConn } from './credit-ops.js';
 import { splitWage } from './wage-split.js';
 import { workingTimePay } from './working-time.js';
+import { classifyJob } from './job-importance.js';
 import type { IouEntry } from '../civic/credit-ledger.js';
 import { CIVIC_WORK_CREDIT } from '../civic/founding-law.js';
 import { appendProcurementNoticeIssued } from '../audit/append-procurement-notice-issued.js';
@@ -60,7 +61,9 @@ export class ProcurementStore {
         private readonly audit?: AuditChain,
     ) {}
 
-    async issueNotice(p: { gridName: string; noticeId: string; polisAuthorizationRef: string; title: string; spec: string; budgetWei: bigint; zone: string; functionType: string; deadlineTick: number; currentTick: number; parcelId?: string; structureName?: string; rateWeiPerHour?: bigint }): Promise<void> {
+    async issueNotice(p: { gridName: string; noticeId: string; polisAuthorizationRef: string; title: string; spec: string; budgetWei: bigint; zone: string; functionType: string; deadlineTick: number; currentTick: number; parcelId?: string; structureName?: string; rateWeiPerHour?: bigint;
+        /** D-MONEY-12 (3): the Polis-law budget threshold, or null when no law sets one. */
+        importantThresholdWei?: bigint | null }): Promise<void> {
         if (p.budgetWei <= 0n) throw new Error('invalid_amount');
         if (p.parcelId === undefined) {
             await this.pool.query(
@@ -85,11 +88,12 @@ export class ProcurementStore {
                     [p.gridName, p.parcelId],
                 );
                 if (live.length > 0) throw new Error('parcel_has_job');
+                const cls = classifyJob({ kind: p.functionType, budgetWei: p.budgetWei, thresholdWei: p.importantThresholdWei ?? null });
                 await conn.query(
                     `INSERT INTO procurement_notices
-                       (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, rate_wei_per_hour, zone, function_type, parcel_id, structure_name, status, deadline_tick, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
-                    [p.noticeId, p.gridName, p.polisAuthorizationRef, p.title, p.spec, p.budgetWei.toString(), p.rateWeiPerHour === undefined ? null : p.rateWeiPerHour.toString(), p.zone, p.functionType, p.parcelId, p.structureName ?? p.title, p.deadlineTick, p.currentTick, p.currentTick],
+                       (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, rate_wei_per_hour, zone, function_type, parcel_id, structure_name, importance, important_reason, status, deadline_tick, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+                    [p.noticeId, p.gridName, p.polisAuthorizationRef, p.title, p.spec, p.budgetWei.toString(), p.rateWeiPerHour === undefined ? null : p.rateWeiPerHour.toString(), p.zone, p.functionType, p.parcelId, p.structureName ?? p.title, cls.importance, cls.reason, p.deadlineTick, p.currentTick, p.currentTick],
                 );
                 await conn.commit();
             } catch (err) {
@@ -395,6 +399,9 @@ export class ProcurementStore {
         verdictTimestampS: number;
         /** Still free civic land? Checked before any money moves on a pass; absent = trust the row checks. */
         isBuildable?: (parcelId: string) => boolean;
+        /** Whose key signed the verdict (checked by the caller). D-MONEY-12: an important job needs
+         *  'portal' (the Portal administrator), a routine one 'crew'. */
+        signedBy: 'crew' | 'portal';
     }): Promise<InspectResult> {
         const conn = await this.pool.getConnection();
         let out: InspectResult;
@@ -402,7 +409,7 @@ export class ProcurementStore {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
                 `SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, c.taken_at_s, c.notice_id,
-                        n.parcel_id, n.structure_name, n.rate_wei_per_hour
+                        n.parcel_id, n.structure_name, n.rate_wei_per_hour, n.importance
                    FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
                   WHERE c.contract_id = ? AND c.grid_name = ? FOR UPDATE`,
                 [p.contractId, p.gridName],
@@ -410,6 +417,10 @@ export class ProcurementStore {
             const c = rows[0];
             if (!c) throw new Error('contract_not_found');
             if (c.status !== 'built') throw new Error('contract_not_built');
+            // D-MONEY-12: the right inspector for the job, or nothing moves.
+            const important = c.importance === 'important';
+            if (important && p.signedBy !== 'portal') throw new Error('needs_portal_inspector');
+            if (!important && p.signedBy !== 'crew') throw new Error('routine_job_crew_inspects');
             if (c.built_at_s !== null && c.built_at_s !== undefined && p.verdictTimestampS < Number(c.built_at_s)) {
                 throw new Error('verdict_older_than_build');
             }
@@ -478,8 +489,8 @@ export class ProcurementStore {
             }
             await conn.query(`UPDATE labor_escrow SET status = 'released', attestation_ref = ?, updated_at = ? WHERE escrow_id = ?`, [`crew:${p.contractId}`, p.currentTick, String(c.escrow_id)]);
             await conn.query(
-                `UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
-                [p.verdict === 'pass' ? 'settled' : 'fired', p.currentTick, p.note, payWei.toString(), p.currentTick, p.contractId, p.gridName],
+                `UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, verdict_by = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
+                [p.verdict === 'pass' ? 'settled' : 'fired', p.currentTick, p.note, payWei.toString(), p.signedBy, p.currentTick, p.contractId, p.gridName],
             );
             // Fired: the job opens for another Nous (the fired one is barred at take) — only while it can
             // still be taken (before its deadline, on land still free); otherwise it is cancelled.
@@ -546,8 +557,8 @@ export class ProcurementStore {
             for (const j of p.jobs) {
                 await conn.query(
                     `INSERT INTO procurement_notices
-                       (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, rate_wei_per_hour, zone, function_type, parcel_id, structure_name, status, deadline_tick, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+                       (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, rate_wei_per_hour, zone, function_type, parcel_id, structure_name, importance, important_reason, status, deadline_tick, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'routine', NULL, 'open', ?, ?, ?)`,
                     [j.noticeId, p.gridName, p.lawRef, j.title, j.spec, j.wageWei.toString(), j.rateWeiPerHour === undefined ? null : j.rateWeiPerHour.toString(), j.parcelId.split(':')[1], 'civic_hall', j.parcelId, j.structureName, p.deadlineTick, p.currentTick, p.currentTick],
                 );
             }
@@ -577,12 +588,22 @@ export class ProcurementStore {
         return true;
     }
 
+    /** D-MONEY-12: is this contract's job important (Portal administrator) or routine (crew)? null if unknown. */
+    async jobImportanceOf(gridName: string, contractId: string): Promise<'routine' | 'important' | null> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT n.importance FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.contract_id = ? AND c.grid_name = ?`,
+            [contractId, gridName],
+        );
+        const v = rows[0]?.importance;
+        return v === 'important' ? 'important' : v === 'routine' ? 'routine' : null;
+    }
+
     /** The EAIS building register: every inspected build job (no DIDs), newest first. */
     async eaisRecords(gridName: string): Promise<RowDataPacket[]> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
             `SELECT c.contract_id, n.parcel_id, n.structure_name,
                     CASE c.status WHEN 'settled' THEN 'pass' ELSE 'fail' END AS verdict,
-                    c.inspection_note, c.paid_wei, c.attested_tick
+                    c.inspection_note, c.paid_wei, c.attested_tick, n.importance, c.verdict_by
                FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
               WHERE c.grid_name = ? AND c.status IN ('settled','fired') AND n.parcel_id IS NOT NULL
               ORDER BY c.attested_tick DESC LIMIT 500`,
@@ -594,7 +615,7 @@ export class ProcurementStore {
     /** Build jobs waiting for the crew (no DIDs: the crew judges the work, not the worker). */
     async listBuilt(gridName: string): Promise<RowDataPacket[]> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-            `SELECT c.contract_id, c.notice_id, n.parcel_id, n.structure_name, n.title, n.spec, c.updated_at
+            `SELECT c.contract_id, c.notice_id, n.parcel_id, n.structure_name, n.title, n.spec, n.importance, n.important_reason, c.updated_at
                FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
               WHERE c.grid_name = ? AND c.status = 'built' ORDER BY c.updated_at ASC LIMIT 200`,
             [gridName],

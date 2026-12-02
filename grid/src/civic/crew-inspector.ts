@@ -12,6 +12,11 @@
  *   <note>
  * The timestamp must be within ±300 s of the Grid's clock. A verdict only applies to a contract
  * waiting for inspection, so replaying one later does nothing. Property P-DEBTWORK-06.
+ *
+ * D-MONEY-12: an IMPORTANT job is judged by the inspector, the Portal administrator, whose verdict
+ * is signed the same way under its own key (env GRID_PORTAL_INSPECTOR_PUBKEY) and its own first
+ * line, `noesis-portal-inspection-v1` — so a crew signature can never stand for the Portal's, nor
+ * the reverse. P-DEBTWORK-10.
  */
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 
@@ -25,8 +30,11 @@ export interface InspectionClaim {
     note: string;
 }
 
-export function inspectionMessage(c: InspectionClaim): string {
-    return ['noesis-crew-inspection-v1', c.gridName, c.contractId, c.verdict, String(c.timestamp), c.note].join('\n');
+export type Inspector = 'crew' | 'portal';
+
+export function inspectionMessage(c: InspectionClaim, inspector: Inspector = 'crew'): string {
+    const head = inspector === 'portal' ? 'noesis-portal-inspection-v1' : 'noesis-crew-inspection-v1';
+    return [head, c.gridName, c.contractId, c.verdict, String(c.timestamp), c.note].join('\n');
 }
 
 /** Parse the configured public key; null when unset or not a valid Ed25519 key. */
@@ -42,7 +50,7 @@ export function crewInspectorKey(raw: string | undefined): KeyObject | null {
 
 export type InspectionCheck = { ok: true } | { ok: false; reason: 'stale_timestamp' | 'bad_signature' };
 
-export function checkInspection(key: KeyObject, c: InspectionClaim, signatureB64: string, nowS: number): InspectionCheck {
+export function checkInspection(key: KeyObject, c: InspectionClaim, signatureB64: string, nowS: number, inspector: Inspector = 'crew'): InspectionCheck {
     if (!Number.isInteger(c.timestamp) || Math.abs(nowS - c.timestamp) > INSPECTION_MAX_SKEW_S) {
         return { ok: false, reason: 'stale_timestamp' };
     }
@@ -53,5 +61,5 @@ export function checkInspection(key: KeyObject, c: InspectionClaim, signatureB64
         return { ok: false, reason: 'bad_signature' };
     }
     if (sig.length !== 64) return { ok: false, reason: 'bad_signature' };
-    return verify(null, Buffer.from(inspectionMessage(c), 'utf8'), key, sig) ? { ok: true } : { ok: false, reason: 'bad_signature' };
+    return verify(null, Buffer.from(inspectionMessage(c, inspector), 'utf8'), key, sig) ? { ok: true } : { ok: false, reason: 'bad_signature' };
 }

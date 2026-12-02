@@ -61,3 +61,16 @@ describe('cross-repo vector (noesis-grid-builder packages/crewd/test/inspect.tes
         expect(checkInspection(crewInspectorKey(pub)!, c, sig, 1_800_000_000)).toEqual({ ok: true });
     });
 });
+
+describe('P-DEBTWORK-10: a crew signature never stands for the Portal administrator\'s, nor the reverse', () => {
+    it('the same key signing the crew text does not verify as the Portal text, and vice versa', () => {
+        fc.assert(fc.property(claim, (c) => {
+            const crewSig = sign(null, Buffer.from(inspectionMessage(c, 'crew')), crew.privateKey).toString('base64');
+            expect(checkInspection(KEY, c, crewSig, NOW, 'portal').ok).toBe(false);
+            const portalSig = sign(null, Buffer.from(inspectionMessage(c, 'portal')), crew.privateKey).toString('base64');
+            expect(checkInspection(KEY, c, portalSig, NOW, 'crew').ok).toBe(false);
+            expect(checkInspection(KEY, c, portalSig, NOW, 'portal')).toEqual({ ok: true });
+        }), { seed: SEED, numRuns: RUNS });
+    });
+});
+

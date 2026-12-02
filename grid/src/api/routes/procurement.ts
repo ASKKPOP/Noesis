@@ -275,24 +275,30 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
         async (req, reply) => {
             const pool = services.pool;
             if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
-            const key = crewInspectorKey(process.env.GRID_CREW_INSPECTOR_PUBKEY);
-            if (!key) return reply.code(503).send({ error: 'crew_inspector_not_configured' });
             const { verdict, note, timestamp, signature } = req.body ?? {};
             if (verdict !== 'pass' && verdict !== 'fail') return reply.code(400).send({ error: 'invalid_verdict' });
             if (typeof note !== 'string' || note.length > 500) return reply.code(400).send({ error: 'invalid_note' });
             if (typeof timestamp !== 'number' || !Number.isInteger(timestamp)) return reply.code(400).send({ error: 'invalid_timestamp' });
             if (typeof signature !== 'string') return reply.code(401).send({ error: 'bad_signature' });
             const gridName = services.gridName ?? 'genesis';
-            const check = checkInspection(key, { gridName, contractId: req.params.contractId, verdict, timestamp, note }, signature, Math.floor(Date.now() / 1000));
-            if (!check.ok) return reply.code(401).send({ error: check.reason });
             const store = new ProcurementStore(pool, services.audit);
+            // D-MONEY-12: a routine job is judged by the crew, an important one by the Portal
+            // administrator — each under its own key. The store checks the same rule again in its
+            // transaction, so a job that changed in between moves nothing.
+            const importance = await store.jobImportanceOf(gridName, req.params.contractId);
+            if (importance === null) return reply.code(404).send({ error: 'contract_not_found' });
+            const inspector = importance === 'important' ? 'portal' as const : 'crew' as const;
+            const key = crewInspectorKey(inspector === 'portal' ? process.env.GRID_PORTAL_INSPECTOR_PUBKEY : process.env.GRID_CREW_INSPECTOR_PUBKEY);
+            if (!key) return reply.code(503).send({ error: inspector === 'portal' ? 'portal_inspector_not_configured' : 'crew_inspector_not_configured' });
+            const check = checkInspection(key, { gridName, contractId: req.params.contractId, verdict, timestamp, note }, signature, Math.floor(Date.now() / 1000), inspector);
+            if (!check.ok) return reply.code(401).send({ error: check.reason });
             const tick = tickNow();
             try {
                 return await withLedger(async () => {
                     const registry = services.parcels?.registry;
                     const r = await store.inspect({
                         gridName, contractId: req.params.contractId, verdict, note, currentTick: tick,
-                        verdictTimestampS: timestamp,
+                        verdictTimestampS: timestamp, signedBy: inspector,
                         ...(registry ? { isBuildable: (id: string) => registry.isOpenCivicParcel(id) } : {}),
                     });
                     // Pass or fail, the working time was paid (committed); memory copies the debts.
@@ -318,7 +324,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             } catch (err) {
                 const msg = (err as Error).message;
                 if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
-                if (msg === 'contract_not_built' || msg === 'parcel_not_buildable' || msg === 'verdict_older_than_build' || msg.startsWith('iou_changed')) return reply.code(409).send({ error: msg.split(':')[0] });
+                if (msg === 'contract_not_built' || msg === 'parcel_not_buildable' || msg === 'verdict_older_than_build' || msg === 'needs_portal_inspector' || msg === 'routine_job_crew_inspects' || msg.startsWith('iou_changed')) return reply.code(409).send({ error: msg.split(':')[0] });
                 throw err;
             }
         },

@@ -55,9 +55,12 @@ export function makeProcurementDb(): ProcurementDb {
         }
         if (q.startsWith('INSERT INTO procurement_notices')) {
             const withParcel = q.includes('parcel_id, structure_name');
-            if (withParcel) {
+            if (withParcel && q.includes("'routine', NULL, 'open'")) {   // the founding base: routine by its kind
                 const [id, grid, ref, title, spec, budget, rate, zone, fn, parcel, sname, deadline] = p;
-                notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), rate_wei_per_hour: rate === null ? null : String(rate), zone, function_type: fn, parcel_id: parcel, structure_name: sname, status: 'open', deadline_tick: deadline });
+                notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), rate_wei_per_hour: rate === null ? null : String(rate), zone, function_type: fn, parcel_id: parcel, structure_name: sname, importance: 'routine', important_reason: null, status: 'open', deadline_tick: deadline });
+            } else if (withParcel) {
+                const [id, grid, ref, title, spec, budget, rate, zone, fn, parcel, sname, importance, reason, deadline] = p;
+                notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), rate_wei_per_hour: rate === null ? null : String(rate), zone, function_type: fn, parcel_id: parcel, structure_name: sname, importance, important_reason: reason, status: 'open', deadline_tick: deadline });
             } else {
                 const [id, grid, ref, title, spec, budget, zone, fn, deadline] = p;
                 notices.set(String(id), { notice_id: id, grid_name: grid, polis_authorization_ref: ref, title, spec, budget_wei: String(budget), rate_wei_per_hour: null, zone, function_type: fn, parcel_id: null, structure_name: null, status: 'open', deadline_tick: deadline });
@@ -101,11 +104,16 @@ export function makeProcurementDb(): ProcurementDb {
             if (!c || c.grid_name !== p[3] || c.winner_did !== p[4] || c.status !== 'active') return done(0);
             c.status = 'built'; c.built_at_s = p[0]; return done(1);
         }
-        if (q.startsWith('SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, c.taken_at_s, c.notice_id, n.parcel_id, n.structure_name, n.rate_wei_per_hour')) {
+        if (q.startsWith('SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, c.taken_at_s, c.notice_id, n.parcel_id, n.structure_name, n.rate_wei_per_hour, n.importance')) {
             const c = contracts.get(String(p[0]));
             if (!c || c.grid_name !== p[1]) return rows([]);
             const n = notices.get(String(c.notice_id))!;
-            return rows([{ ...c, parcel_id: n.parcel_id, structure_name: n.structure_name, rate_wei_per_hour: n.rate_wei_per_hour }]);
+            return rows([{ ...c, parcel_id: n.parcel_id, structure_name: n.structure_name, rate_wei_per_hour: n.rate_wei_per_hour, importance: n.importance ?? 'routine' }]);
+        }
+        if (q.startsWith('SELECT n.importance FROM procurement_contracts c JOIN procurement_notices n')) {
+            const c = contracts.get(String(p[0]));
+            if (!c || c.grid_name !== p[1]) return rows([]);
+            return rows([{ importance: notices.get(String(c.notice_id))!.importance ?? 'routine' }]);
         }
         if (q.startsWith('SELECT iou_id, creditor_civic_did, amount_wei, created_tick, reason_ref FROM civic_credit_ledger')) {
             return rows([...ious.values()].filter((i) => i.grid_name === p[0] && i.debtor_civic_did === p[1] && i.settled_tick === null)
@@ -131,10 +139,10 @@ export function makeProcurementDb(): ProcurementDb {
             const e = escrow.get(String(p[2])); if (e) e.status = 'released';
             return done(e ? 1 : 0);
         }
-        if (q.startsWith('UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?')) {
-            const c = contracts.get(String(p[5]));
+        if (q.startsWith('UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, verdict_by = ?')) {
+            const c = contracts.get(String(p[6]));
             if (!c || c.status !== 'built') return done(0);
-            c.status = p[0]; c.inspection_note = p[2]; c.paid_wei = String(p[3]); c.settled_count = Number(c.settled_count) + 1; return done(1);
+            c.status = p[0]; c.inspection_note = p[2]; c.paid_wei = String(p[3]); c.verdict_by = p[4]; c.settled_count = Number(c.settled_count) + 1; return done(1);
         }
         if (q.startsWith('SELECT deadline_tick FROM procurement_notices WHERE notice_id = ?')) {
             const n = notices.get(String(p[0]));
