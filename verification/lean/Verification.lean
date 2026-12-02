@@ -49,3 +49,4 @@ import Verification.MacGoogle
 import Verification.OwnClock
 import Verification.Hooks
 import Verification.Connectors
+import Verification.NousHome
