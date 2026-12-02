@@ -153,6 +153,25 @@ theorem unsigned_changes_nothing (s : Settings) (tag dir : String) (es : List (L
     after s (install tag dir false es x u) = s := by
   simp [install, after]
 
+/-- `BrainInstaller.place`: what is at the target folder afterwards. `old` is what was there
+(none = nothing), `new` the unpacked Brain, `works` whether it starts from the target folder. -/
+def place (old : Option String) (new : String) (works : Bool) : Option String :=
+  if works then some new else old
+
+/-- P-BRAININST-04 (2026-12-02): a Brain that does not start from its final folder is never
+kept — the folder holds exactly what it held before. -/
+theorem place_failed_keeps_old (old : Option String) (new : String) :
+    place old new false = old := rfl
+
+/-- A Brain that starts from its final folder replaces whatever was there. -/
+theorem place_works_installs (old : Option String) (new : String) :
+    place old new true = some new := rfl
+
+/-- The settings switch only after a successful place: a failed check never reaches `after`. -/
+theorem switch_needs_place (s : Settings) (tag dir : String) (works : Bool) :
+    after s (if works then some (tag, dir) else none) = s ∨ works = true := by
+  cases works <;> simp [after]
+
 end BrainInstall
 
 #print axioms BrainInstall.newest_sound
@@ -162,3 +181,6 @@ end BrainInstall
 #print axioms BrainInstall.finished_switches_only_brain
 #print axioms BrainInstall.install_needs_signature
 #print axioms BrainInstall.unsigned_changes_nothing
+#print axioms BrainInstall.place_failed_keeps_old
+#print axioms BrainInstall.place_works_installs
+#print axioms BrainInstall.switch_needs_place
