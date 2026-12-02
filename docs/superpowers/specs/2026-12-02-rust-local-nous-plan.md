@@ -1,6 +1,6 @@
 # A whole local Nous in the Rust Brain — the next piece (P4L)
 
-**Status:** proposed 2026-12-02, awaiting the operator's approval. No code before that.
+**Status:** approved by the operator 2026-12-02 ("Approve, start step 1": the tool cycle stays Python, as MCP connectors). Step 1 in progress.
 **Why now:** the owner chose "Rust first" and a hybrid design: the core mind in `brain-rs`, and
 integrations, APIs and connectors in Python as MCP server processes, with no PyO3. The new
 Claude-Code-shaped parts (clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction;
