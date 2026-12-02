@@ -1,5 +1,7 @@
 #!/bin/sh
-# Build the Rust Brain core, then the Mac app, and wrap it as build/Nous.app.
+# Build the Rust Brain (its core library and the program noesis-brain), then the Mac app, and
+# wrap them as build/Nous.app: the program goes in beside the app's own (Contents/MacOS), so the
+# Rust engine needs no Python and nothing downloaded (D-V3-42, port piece P1 step 3).
 set -eu
 cd "$(dirname "$0")"
 CARGO="${CARGO:-$HOME/.cargo/bin/cargo}"
@@ -11,6 +13,7 @@ APP=build/Nous.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp .build/release/NousMac "$APP/Contents/MacOS/Nous"
+cp ../../brain-rs/target/release/noesis-brain "$APP/Contents/MacOS/noesis-brain"
 cp Info.plist "$APP/Contents/Info.plist"
 
 # App icon: icon/AppIcon.png (drawn by icon/make_icon.py) at every size macOS asks for
@@ -23,5 +26,10 @@ for n in 16 32 128 256 512; do
 done
 iconutil -c icns "$SET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$SET"
-codesign --force --sign - "$APP" >/dev/null   # ad-hoc: runs on this Mac only, not distributable
+# ad-hoc: runs on this Mac only, not distributable. The Brain program first: the app's signature
+# covers it, so it is signed before the app.
+codesign --force --sign - "$APP/Contents/MacOS/noesis-brain" >/dev/null
+codesign --force --sign - "$APP" >/dev/null
+codesign --verify --strict "$APP/Contents/MacOS/noesis-brain"
+codesign --verify --strict --deep "$APP"
 echo "Built $APP"
