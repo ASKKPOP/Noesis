@@ -13,6 +13,9 @@ import { _resetLedger, recordIou, allIous, outstandingFor } from '../../src/civi
 import { inspectionMessage } from '../../src/civic/crew-inspector.js';
 import { ProcurementStore } from '../../src/economy/procurement-store.js';
 import { makeProcurementDb } from '../helpers/procurement-db.js';
+import { registerPortalInspectionRoutes } from '../../src/api/portal/inspections.js';
+import { ephemeralPortalInspector } from '../../src/civic/portal-inspector-key.js';
+import { crewInspectorKey, checkInspection } from '../../src/civic/crew-inspector.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
 import '../../src/api/preHandlers/types.js';
@@ -225,15 +228,32 @@ describe('build jobs cannot be paid the Polis way', () => {
     });
 });
 
-describe('D-MONEY-12: important jobs are judged by the Portal administrator', () => {
-    const portal = generateKeyPairSync('ed25519');
-    const PORTAL_PUB = portal.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+describe('D-MONEY-12: important jobs are judged by the Portal administrator (the Portal holds the key)', () => {
     const N3 = '33333333-3333-4333-8333-333333333333';
     const PLANT = 'genesis:infrastructure:0002';
-    function portalVerdict(contractId: string, v: 'pass' | 'fail', ts = Math.floor(Date.now() / 1000)) {
-        const signature = sign(null, Buffer.from(inspectionMessage({ gridName: 'genesis', contractId, verdict: v, timestamp: ts, note: 'ok' }, 'portal')), portal.privateKey).toString('base64');
-        return { verdict: v, note: 'ok', timestamp: ts, signature };
-    }
+    const ADMIN = 'did:noesis:human:admin-1';
+    const LOW = 'did:noesis:human:operator-3';
+    let pm: { app: ReturnType<typeof Fastify>; inspector: ReturnType<typeof ephemeralPortalInspector> };
+    beforeEach(() => {
+        process.env.GRID_PORTAL_MANAGER_ENABLED = 'true';
+        const inspector = ephemeralPortalInspector();
+        const app = Fastify({ logger: false });
+        app.addHook('onRequest', async (req) => {
+            const op = req.headers['x-test-operator'];
+            (req as never as { didContext: DIDContext | null }).didContext =
+                typeof op === 'string' ? { did: op, tier: 'human_visitor', operatorDid: op } as DIDContext : null;
+        });
+        const services = {
+            parcels: { registry: h.registry, store: {} }, audit: new AuditChain(), pool: h.db.pool,
+            gridName: 'genesis', currentTick: () => 9, portalInspector: inspector,
+            operatorAllowlist: new Map([[ADMIN, { operatorId: 'op:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', tier: 5 }], [LOW, { operatorId: 'op:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', tier: 3 }]]),
+        } as unknown as GridServices;
+        registerPortalInspectionRoutes(app, services);
+        pm = { app, inspector };
+    });
+    afterEach(() => { delete process.env.GRID_PORTAL_MANAGER_ENABLED; });
+    const decide = (who: string | null, id: string, verdict: string, note = 'checked the plant') =>
+        pm.app.inject({ method: 'POST', url: `/api/v1/portal-manager/inspections/${id}`, payload: { verdict, note }, headers: who ? { 'x-test-operator': who } : {} });
     async function importantJob(): Promise<string> {
         h.db.seedParcel(PLANT);
         await new ProcurementStore(h.db.pool).issueNotice({
@@ -246,31 +266,52 @@ describe('D-MONEY-12: important jobs are judged by the Portal administrator', ()
         await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`);
         return id;
     }
-    afterEach(() => { delete process.env.GRID_PORTAL_INSPECTOR_PUBKEY; });
 
-    it('the crew cannot pass an important job; with no Portal key nothing is paid', async () => {
+    it('the crew cannot judge an important job: its signed verdict is refused and nothing moves', async () => {
         const id = await importantJob();
-        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).json()).toEqual({ error: 'portal_inspector_not_configured' });
-        process.env.GRID_PORTAL_INSPECTOR_PUBKEY = PORTAL_PUB;
-        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).statusCode).toBe(401);  // crew-signed
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).json()).toEqual({ error: 'needs_portal_inspector' });
         expect(h.db.contracts.get(id)!.status).toBe('built');
         expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
     });
 
-    it('the Portal administrator\'s signed pass pays, recorded as judged by the Portal', async () => {
+    it('nobody but a tier-5 administrator can decide: no session, a non-operator, a tier-3 operator are refused', async () => {
         const id = await importantJob();
-        process.env.GRID_PORTAL_INSPECTOR_PUBKEY = PORTAL_PUB;
-        const r = await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, portalVerdict(id, 'pass'));
+        expect((await decide(null, id, 'pass')).statusCode).toBe(403);
+        expect((await decide('did:noesis:human:stranger', id, 'pass')).json()).toEqual({ error: 'not_operator' });
+        expect((await decide(LOW, id, 'pass')).json()).toEqual({ error: 'not_operator' });
+        expect(h.db.contracts.get(id)!.status).toBe('built');
+        expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
+    });
+
+    it('the administrator decides, the Portal signs: paid, recorded with who decided, and the signature checks out', async () => {
+        const id = await importantJob();
+        const list = await pm.app.inject({ method: 'GET', url: '/api/v1/portal-manager/inspections', headers: { 'x-test-operator': ADMIN } });
+        expect(list.json().jobs).toEqual([expect.objectContaining({ contract_id: id, important_reason: 'energy_safety' })]);
+        const r = await decide(ADMIN, id, 'pass');
         expect(r.json()).toMatchObject({ verdict: 'pass', paid_wei: '300' });
-        expect(h.db.contracts.get(id)!.verdict_by).toBe('portal');
+        const c = h.db.contracts.get(id)!;
+        expect(c.verdict_by).toBe('portal');
+        expect(c.inspector_ref).toBe('portal:op:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+        // anyone can check the stored signature with the published key
+        const pub = (await pm.app.inject({ method: 'GET', url: '/api/v1/portal/inspector-key' })).json().public_key as string;
+        const key = crewInspectorKey(pub)!;
+        const stored = { gridName: 'genesis', contractId: id, verdict: 'pass' as const, timestamp: Number(c.inspection_ts), note: String(c.inspection_note) };
+        expect(checkInspection(key, stored, String(c.inspection_sig), stored.timestamp, 'portal')).toEqual({ ok: true });
+        // and it is not a crew-text signature
+        expect(checkInspection(key, stored, String(c.inspection_sig), stored.timestamp, 'crew').ok).toBe(false);
         expect(h.db.accts.balanceOf(NOUS)).toBe(300n);
     });
 
-    it('a Portal signature cannot pass a routine job', async () => {
+    it('the Portal cannot judge a routine job, and a note is required', async () => {
         const id = await takeAndBuild();
-        process.env.GRID_PORTAL_INSPECTOR_PUBKEY = PORTAL_PUB;
-        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, portalVerdict(id, 'pass'))).statusCode).toBe(401);
+        expect((await decide(ADMIN, id, 'pass', '')).json()).toEqual({ error: 'invalid_note' });
+        expect((await decide(ADMIN, id, 'pass')).json()).toEqual({ error: 'routine_job_crew_inspects' });
         expect(h.db.contracts.get(id)!.status).toBe('built');
     });
-});
 
+    it('the public key is published and the private key is never in any answer', async () => {
+        const res = await pm.app.inject({ method: 'GET', url: '/api/v1/portal/inspector-key' });
+        expect(res.json().public_key).toBe(pm.inspector.publicKeyB64);
+        expect(res.body).not.toMatch(/PRIVATE|"d":/);
+    });
+});

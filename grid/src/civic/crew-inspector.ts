@@ -14,7 +14,7 @@
  * waiting for inspection, so replaying one later does nothing. Property P-DEBTWORK-06.
  *
  * D-MONEY-12: an IMPORTANT job is judged by the inspector, the Portal administrator, whose verdict
- * is signed the same way under its own key (env GRID_PORTAL_INSPECTOR_PUBKEY) and its own first
+ * is signed the same way under the Portal's own server-held key (civic/portal-inspector-key.ts) and its own first
  * line, `noesis-portal-inspection-v1` — so a crew signature can never stand for the Portal's, nor
  * the reverse. P-DEBTWORK-10.
  */

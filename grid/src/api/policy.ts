@@ -305,6 +305,10 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // in the hook and populates req.didContext.operatorDid that operatorScope reads.
     'GET /api/v1/portal-manager/did-issuance': 'portal_session_required',
     'GET /api/v1/portal-manager/audit-chain': 'portal_session_required',
+    // D-MONEY-12: the Portal administrator (tier 5) judges important build jobs; the Portal signs.
+    'GET /api/v1/portal-manager/inspections': 'portal_session_required',
+    'POST /api/v1/portal-manager/inspections/:contractId': 'portal_session_required',
+    'GET /api/v1/portal/inspector-key': 'public',
 
     // Admin routes — gated by GRID_ADMIN_ENABLED env, use their own mechanism
     'GET /api/v1/admin/config': 'public',

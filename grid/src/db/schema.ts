@@ -2078,4 +2078,18 @@ export const MIGRATIONS: Migration[] = [
             ALTER TABLE procurement_notices DROP COLUMN important_reason, DROP COLUMN importance
         `,
     },
+    // D-MONEY-12 (operator 2026-12-01, "Portal holds the key"): who decided a build job's verdict
+    // ('crew' or 'portal:<operator id>'), the verdict's signature and its signed time — enough for anyone
+    // to check it later against the published key.
+    {
+        version: 88,
+        name: 'procurement_inspector_ref',
+        up: `
+            ALTER TABLE procurement_contracts
+                ADD COLUMN inspector_ref  VARCHAR(80)  NULL AFTER verdict_by,
+                ADD COLUMN inspection_sig VARCHAR(100) NULL AFTER inspector_ref,
+                ADD COLUMN inspection_ts  BIGINT       NULL AFTER inspection_sig
+        `,
+        down: `ALTER TABLE procurement_contracts DROP COLUMN inspection_ts, DROP COLUMN inspection_sig, DROP COLUMN inspector_ref`,
+    },
 ];

@@ -402,6 +402,9 @@ export class ProcurementStore {
         /** Whose key signed the verdict (checked by the caller). D-MONEY-12: an important job needs
          *  'portal' (the Portal administrator), a routine one 'crew'. */
         signedBy: 'crew' | 'portal';
+        /** Who decided ('crew', or 'portal:<operator id>') and the verdict's signature, kept on the contract. */
+        inspectorRef?: string;
+        signature?: string;
     }): Promise<InspectResult> {
         const conn = await this.pool.getConnection();
         let out: InspectResult;
@@ -489,8 +492,8 @@ export class ProcurementStore {
             }
             await conn.query(`UPDATE labor_escrow SET status = 'released', attestation_ref = ?, updated_at = ? WHERE escrow_id = ?`, [`crew:${p.contractId}`, p.currentTick, String(c.escrow_id)]);
             await conn.query(
-                `UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, verdict_by = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
-                [p.verdict === 'pass' ? 'settled' : 'fired', p.currentTick, p.note, payWei.toString(), p.signedBy, p.currentTick, p.contractId, p.gridName],
+                `UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, verdict_by = ?, inspector_ref = ?, inspection_sig = ?, inspection_ts = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
+                [p.verdict === 'pass' ? 'settled' : 'fired', p.currentTick, p.note, payWei.toString(), p.signedBy, p.inspectorRef ?? p.signedBy, p.signature ?? null, p.verdictTimestampS, p.currentTick, p.contractId, p.gridName],
             );
             // Fired: the job opens for another Nous (the fired one is barred at take) — only while it can
             // still be taken (before its deadline, on land still free); otherwise it is cancelled.
@@ -518,7 +521,7 @@ export class ProcurementStore {
         if (this.audit) {
             try {
                 appendProcurementAttested(this.audit, {
-                    attestation_ref_hash: sha256Hex(`crew:${p.contractId}:${p.verdict}`), contract_id: p.contractId, tick: p.currentTick,
+                    attestation_ref_hash: sha256Hex(`${p.inspectorRef ?? p.signedBy}:${p.contractId}:${p.verdict}`), contract_id: p.contractId, tick: p.currentTick,
                 });
                 appendProcurementSettled(this.audit, {
                     award_wei: out.paidWei.toString(), contract_id: p.contractId, tick: p.currentTick,
@@ -586,6 +589,17 @@ export class ProcurementStore {
             }
         }
         return true;
+    }
+
+    /** D-MONEY-12: important build jobs waiting for the Portal administrator (no DIDs). */
+    async listImportantBuilt(gridName: string): Promise<RowDataPacket[]> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT c.contract_id, n.parcel_id, n.structure_name, n.title, n.spec, n.function_type, n.important_reason, n.budget_wei, c.updated_at
+               FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
+              WHERE c.grid_name = ? AND c.status = 'built' AND n.importance = 'important' ORDER BY c.updated_at ASC LIMIT 200`,
+            [gridName],
+        );
+        return rows;
     }
 
     /** D-MONEY-12: is this contract's job important (Portal administrator) or routine (crew)? null if unknown. */

@@ -52,6 +52,8 @@ const ALLOWED_OUTSIDE = new Set([
     // Operator 2026-12-01: the Grid Builder Crew inspects build jobs from outside (it is not a
     // citizen): the queue carries no DIDs, and a verdict is accepted only with the crew's signature.
     'GET /api/v1/procurement/jobs/built', 'POST /api/v1/procurement/contracts/:contractId/inspect',
+    // D-MONEY-12: anyone can read the Portal's public inspector key to check a verdict.
+    'GET /api/v1/portal/inspector-key',
 ]);
 
 function* walk(dir) {

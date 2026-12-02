@@ -269,64 +269,79 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
         return reply.send({ jobs, count: jobs.length });
     });
 
-    // POST /api/v1/procurement/contracts/:contractId/inspect — the Grid Builder Crew's verdict.
+    // POST /api/v1/procurement/contracts/:contractId/inspect — the Grid Builder Crew's verdict on a
+    // ROUTINE job (D-MONEY-12). An important job is judged by the Portal administrator through the
+    // Portal Manager (portal/inspections.ts); the store refuses a crew verdict on it.
     app.post<{ Params: { contractId: string }; Body: { verdict?: unknown; note?: unknown; timestamp?: unknown; signature?: unknown } }>(
         '/api/v1/procurement/contracts/:contractId/inspect',
         async (req, reply) => {
-            const pool = services.pool;
-            if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+            if (!services.pool) return reply.code(503).send({ error: 'db_unavailable' });
+            const key = crewInspectorKey(process.env.GRID_CREW_INSPECTOR_PUBKEY);
+            if (!key) return reply.code(503).send({ error: 'crew_inspector_not_configured' });
             const { verdict, note, timestamp, signature } = req.body ?? {};
             if (verdict !== 'pass' && verdict !== 'fail') return reply.code(400).send({ error: 'invalid_verdict' });
             if (typeof note !== 'string' || note.length > 500) return reply.code(400).send({ error: 'invalid_note' });
             if (typeof timestamp !== 'number' || !Number.isInteger(timestamp)) return reply.code(400).send({ error: 'invalid_timestamp' });
             if (typeof signature !== 'string') return reply.code(401).send({ error: 'bad_signature' });
             const gridName = services.gridName ?? 'genesis';
-            const store = new ProcurementStore(pool, services.audit);
-            // D-MONEY-12: a routine job is judged by the crew, an important one by the Portal
-            // administrator — each under its own key. The store checks the same rule again in its
-            // transaction, so a job that changed in between moves nothing.
-            const importance = await store.jobImportanceOf(gridName, req.params.contractId);
-            if (importance === null) return reply.code(404).send({ error: 'contract_not_found' });
-            const inspector = importance === 'important' ? 'portal' as const : 'crew' as const;
-            const key = crewInspectorKey(inspector === 'portal' ? process.env.GRID_PORTAL_INSPECTOR_PUBKEY : process.env.GRID_CREW_INSPECTOR_PUBKEY);
-            if (!key) return reply.code(503).send({ error: inspector === 'portal' ? 'portal_inspector_not_configured' : 'crew_inspector_not_configured' });
-            const check = checkInspection(key, { gridName, contractId: req.params.contractId, verdict, timestamp, note }, signature, Math.floor(Date.now() / 1000), inspector);
+            const check = checkInspection(key, { gridName, contractId: req.params.contractId, verdict, timestamp, note }, signature, Math.floor(Date.now() / 1000), 'crew');
             if (!check.ok) return reply.code(401).send({ error: check.reason });
-            const tick = tickNow();
-            try {
-                return await withLedger(async () => {
-                    const registry = services.parcels?.registry;
-                    const r = await store.inspect({
-                        gridName, contractId: req.params.contractId, verdict, note, currentTick: tick,
-                        verdictTimestampS: timestamp, signedBy: inspector,
-                        ...(registry ? { isBuildable: (id: string) => registry.isOpenCivicParcel(id) } : {}),
-                    });
-                    // Pass or fail, the working time was paid (committed); memory copies the debts.
-                    {
-                        // The database has it all (committed). Memory copies each touched debt row as the
-                        // database now holds it — never recomputed from memory, so a stale memory entry is
-                        // corrected rather than written back later. Nothing here may throw.
-                        for (const pay of r.payments) {
-                            try { upsertIou(pay.after); } catch (e) { req.log.error({ iou_id: pay.iouId, err: String(e) }, 'build_job_ledger_mirror_failed'); }
-                        }
-                        if (r.hallBuilt && r.parcelId !== null && registry) {
-                            const built = registry.buildForLaw(r.parcelId, r.structureName ?? 'Civic hall', tick);
-                            if (!built.ok) req.log.error({ parcel_id: r.parcelId, reason: built.reason }, 'build_job_registry_mirror_failed');
-                        }
-                    }
-                    return reply.send({
-                        ok: true, verdict: r.verdict, fired: r.verdict === 'fail', hall_built: r.hallBuilt,
-                        paid_wei: r.paidWei.toString(),
-                        paid_to_debts_wei: r.payments.reduce((s, p) => s + p.amountWei, 0n).toString(),
-                        paid_to_worker_wei: r.toWorkerWei.toString(),
-                    });
-                });
-            } catch (err) {
-                const msg = (err as Error).message;
-                if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
-                if (msg === 'contract_not_built' || msg === 'parcel_not_buildable' || msg === 'verdict_older_than_build' || msg === 'needs_portal_inspector' || msg === 'routine_job_crew_inspects' || msg.startsWith('iou_changed')) return reply.code(409).send({ error: msg.split(':')[0] });
-                throw err;
-            }
+            const out = await applyVerdict(services, {
+                contractId: req.params.contractId, verdict, note, timestamp, inspector: 'crew', inspectorRef: 'crew', signature,
+            }, req.log);
+            return reply.code(out.status).send(out.body);
         },
     );
 }
+
+/**
+ * Apply a verdict whose signature the caller has checked: the store pays the working time (debts
+ * first), fires on a fail, builds the hall on a pass, all in one transaction under the ledger lock;
+ * then memory copies the touched debt rows and the hall. Shared by the crew's route and the Portal
+ * administrator's (D-MONEY-12). Never throws for a refusal: it returns the HTTP answer.
+ */
+export async function applyVerdict(
+    services: GridServices,
+    v: { contractId: string; verdict: 'pass' | 'fail'; note: string; timestamp: number; inspector: 'crew' | 'portal'; inspectorRef: string; signature: string },
+    log: { error: (o: object, m: string) => void },
+): Promise<{ status: number; body: Record<string, unknown> }> {
+    const pool = services.pool;
+    if (!pool) return { status: 503, body: { error: 'db_unavailable' } };
+    const gridName = services.gridName ?? 'genesis';
+    const store = new ProcurementStore(pool, services.audit);
+    const tick = services.currentTick ? services.currentTick() : 0;
+    try {
+        return await withLedger(async () => {
+            const registry = services.parcels?.registry;
+            const r = await store.inspect({
+                gridName, contractId: v.contractId, verdict: v.verdict, note: v.note, currentTick: tick,
+                verdictTimestampS: v.timestamp, signedBy: v.inspector, inspectorRef: v.inspectorRef, signature: v.signature,
+                ...(registry ? { isBuildable: (id: string) => registry.isOpenCivicParcel(id) } : {}),
+            });
+            // The database has it all (committed). Memory copies each touched debt row as the database
+            // now holds it — never recomputed from memory. Nothing here may throw.
+            for (const pay of r.payments) {
+                try { upsertIou(pay.after); } catch (e) { log.error({ iou_id: pay.iouId, err: String(e) }, 'build_job_ledger_mirror_failed'); }
+            }
+            if (r.hallBuilt && r.parcelId !== null && registry) {
+                const built = registry.buildForLaw(r.parcelId, r.structureName ?? 'Civic hall', tick);
+                if (!built.ok) log.error({ parcel_id: r.parcelId, reason: built.reason }, 'build_job_registry_mirror_failed');
+            }
+            return { status: 200, body: {
+                ok: true, verdict: r.verdict, fired: r.verdict === 'fail', hall_built: r.hallBuilt,
+                paid_wei: r.paidWei.toString(),
+                paid_to_debts_wei: r.payments.reduce((s, p) => s + p.amountWei, 0n).toString(),
+                paid_to_worker_wei: r.toWorkerWei.toString(),
+            } };
+        });
+    } catch (err) {
+        const msg = (err as Error).message;
+        if (msg === 'contract_not_found') return { status: 404, body: { error: msg } };
+        if (msg === 'contract_not_built' || msg === 'parcel_not_buildable' || msg === 'verdict_older_than_build'
+            || msg === 'needs_portal_inspector' || msg === 'routine_job_crew_inspects' || msg.startsWith('iou_changed')) {
+            return { status: 409, body: { error: msg.split(':')[0] } };
+        }
+        throw err;
+    }
+}
+

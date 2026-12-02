@@ -245,6 +245,9 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/polis/bills/:id': 'inside', // public
     'POST /api/v1/polis/bills/:id/watch': 'inside', // portal_session_required
     'GET /api/v1/portal-manager/audit-chain': 'inside', // portal_session_required
+    'GET /api/v1/portal-manager/inspections': 'inside', // portal_session_required (tier 5)
+    'POST /api/v1/portal-manager/inspections/:contractId': 'inside', // portal_session_required (tier 5)
+    'GET /api/v1/portal/inspector-key': 'outside', // public — the Portal's public inspector key
     'GET /api/v1/portal-manager/did-issuance': 'inside', // portal_session_required
     'GET /api/v1/portal-manager/registrations': 'inside', // portal_session_required
     'GET /api/v1/portal-reviewer/nous-registrations': 'inside', // operator_only

@@ -98,7 +98,7 @@ interface CivicCountRow {
  * membership + tier come from GRID_OPERATOR_DIDS, keyed on the authenticated session DID.
  * Returns true when every gate passed, false when a response has already been sent.
  */
-async function passOperatorLadder(
+export async function passOperatorLadder(
     req: import('fastify').FastifyRequest,
     reply: import('fastify').FastifyReply,
     allowlist: Map<string, OperatorGrant>,

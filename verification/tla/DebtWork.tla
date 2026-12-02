@@ -9,7 +9,10 @@
    P-DEBTWORK-01..05; P-DEBTWORK-06's boundary: only a crew verdict moves a built job. *)
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS a, b, Contracts, Budget, Treasury0, Balance0, MaxOwed, Important
+CONSTANTS a, b, Contracts, Budget, Treasury0, Balance0, MaxOwed, Important, admin, other
+\* People who might ask the Portal to sign: only `admin` is a tier-5 Portal administrator.
+Admins == {admin}
+People == {admin, other}
 \* D-MONEY-12: an important job (a subset of Contracts) is judged by the Portal administrator, a
 \* routine one by the crew.
 Need(c) == IF c \in Important THEN "portal" ELSE "crew"
@@ -23,8 +26,8 @@ Creditor == [i \in {"i1", "i2", "i3"} |-> IF i = "i3" THEN a ELSE b]
 Ious == {Order[k] : k \in 1..Len(Order)}
 Live == {"active", "built"}
 
-VARIABLES treasury, bal, owed, cst, taker, escrow, paid, role, founded, work, fired, judgedBy
-vars == <<treasury, bal, owed, cst, taker, escrow, paid, role, founded, work, fired, judgedBy>>
+VARIABLES treasury, bal, owed, cst, taker, escrow, paid, role, founded, work, fired, judgedBy, portalDeciders
+vars == <<treasury, bal, owed, cst, taker, escrow, paid, role, founded, work, fired, judgedBy, portalDeciders>>
 
 RECURSIVE SumF(_, _)
 SumF(f, S) == IF S = {} THEN 0 ELSE LET x == CHOOSE y \in S : TRUE IN f[x] + SumF(f, S \ {x})
@@ -45,22 +48,23 @@ Init == /\ treasury = Treasury0
         /\ work = [c \in Contracts |-> 0]
         /\ fired = [c \in Contracts |-> {}]
         /\ judgedBy = [c \in Contracts |-> {}]
+        /\ portalDeciders = {}
 
 \* A debt is recorded (co-work not paid): bookkeeping only, no money moves.
 Lend(i) == /\ owed[i] < MaxOwed
            /\ owed' = [owed EXCEPT ![i] = @ + 1]
-           /\ UNCHANGED <<treasury, bal, cst, taker, escrow, paid, role, founded, work, fired, judgedBy>>
+           /\ UNCHANGED <<treasury, bal, cst, taker, escrow, paid, role, founded, work, fired, judgedBy, portalDeciders>>
 
 \* The debtor pays one debt in full with its own money (/civic/ious/:id/pay).
 PayDebt(i) == /\ owed[i] > 0 /\ bal[Debtor[i]] >= owed[i]
               /\ bal' = [bal EXCEPT ![Debtor[i]] = @ - owed[i], ![Creditor[i]] = @ + owed[i]]
               /\ owed' = [owed EXCEPT ![i] = 0]
-              /\ UNCHANGED <<treasury, cst, taker, escrow, paid, role, founded, work, fired, judgedBy>>
+              /\ UNCHANGED <<treasury, cst, taker, escrow, paid, role, founded, work, fired, judgedBy, portalDeciders>>
 
 \* The owner revokes the role: severance, never touching a debt.
 Revoke == /\ role
           /\ role' = FALSE
-          /\ UNCHANGED <<treasury, bal, owed, cst, taker, escrow, paid, founded, work, fired, judgedBy>>
+          /\ UNCHANGED <<treasury, bal, owed, cst, taker, escrow, paid, founded, work, fired, judgedBy, portalDeciders>>
 
 \* A Nous fired once is barred from every job (operator 2026-12-01).
 FiredAnywhere == UNION {fired[d] : d \in Contracts}
@@ -70,13 +74,13 @@ Take(c, n) == /\ cst[c] = "open" /\ treasury >= Budget /\ n \notin FiredAnywhere
               /\ escrow' = [escrow EXCEPT ![c] = Budget]
               /\ cst' = [cst EXCEPT ![c] = "active"]
               /\ taker' = [taker EXCEPT ![c] = n]
-              /\ UNCHANGED <<bal, owed, paid, role, founded, work, fired, judgedBy>>
+              /\ UNCHANGED <<bal, owed, paid, role, founded, work, fired, judgedBy, portalDeciders>>
 
 \* Says built after working time worth w wei (0 .. the cap): what that time earns.
 Built(c, n, w) == /\ cst[c] = "active" /\ taker[c] = n
                   /\ cst' = [cst EXCEPT ![c] = "built"]
                   /\ work' = [work EXCEPT ![c] = w]
-                  /\ UNCHANGED <<treasury, bal, owed, taker, escrow, paid, role, founded, fired, judgedBy>>
+                  /\ UNCHANGED <<treasury, bal, owed, taker, escrow, paid, role, founded, fired, judgedBy, portalDeciders>>
 
 (* (the old fail-back-to-active is gone: a fail fires — see Inspect) *)
 
@@ -91,9 +95,12 @@ Split(n, k, left, o) ==
 \* The crew's verdict. Pass or fail, the working time is paid from the escrow, debts first; the rest
 \* of the escrow goes back to the treasury. Pass settles the job; fail fires the taker from it and
 \* opens it again.
-Inspect(c, pass, signer) ==
+Inspect(c, pass, signer, who) ==
     /\ cst[c] = "built"
     /\ signer = Need(c)   \* the wrong inspector moves nothing
+    \* P-DEBTWORK-11: the Portal signs only for a tier-5 Portal administrator.
+    /\ signer = "portal" => who \in Admins
+    /\ portalDeciders' = IF signer = "portal" THEN portalDeciders \cup {who} ELSE portalDeciders
     /\ judgedBy' = [judgedBy EXCEPT ![c] = @ \cup {signer}]
     /\ LET n == taker[c]
            r == Split(n, 1, work[c], owed)
@@ -114,7 +121,7 @@ Found == /\ ~founded
          /\ founded' = TRUE
          /\ treasury' = treasury + Grant
          /\ cst' = [c \in Contracts |-> "open"]
-         /\ UNCHANGED <<bal, owed, taker, escrow, paid, role, work, fired, judgedBy>>
+         /\ UNCHANGED <<bal, owed, taker, escrow, paid, role, work, fired, judgedBy, portalDeciders>>
 
 \* Rest.
 Done == UNCHANGED vars   \* the world may rest at any time (only safety is claimed)
@@ -123,7 +130,7 @@ Next == \/ Done
         \/ Found
         \/ \E i \in Ious : Lend(i) \/ PayDebt(i)
         \/ Revoke
-        \/ \E c \in Contracts : (\E pass \in BOOLEAN, signer \in {"crew", "portal"} : Inspect(c, pass, signer))
+        \/ \E c \in Contracts : (\E pass \in BOOLEAN, signer \in {"crew", "portal"}, who \in People : Inspect(c, pass, signer, who))
                                  \/ \E n \in Nous : Take(c, n) \/ \E w \in 0..Budget : Built(c, n, w)
 
 Spec == Init /\ [][Next]_vars
@@ -149,6 +156,8 @@ MustFinish == [][\A c \in Contracts : cst[c] = "active" => cst'[c] \in {"active"
 \* P-DEBTWORK-08: pass or fail, exactly the work's pay leaves the escrow for the worker's side.
 WorkIsPaid == [][\A c \in Contracts : paid'[c] > paid[c] => treasury' = treasury + escrow[c] - work[c]]_vars
 \* P-DEBTWORK-10: every verdict on a job came from its required inspector.
+\* P-DEBTWORK-11: every Portal verdict was asked for by a Portal administrator.
+OnlyAdminsDecide == portalDeciders \subseteq Admins
 RightInspector == \A c \in Contracts : judgedBy[c] \subseteq {Need(c)}
 \* P-DEBTWORK-05: no payment makes a debt grow (only Lend adds to a debt, and Lend pays nothing).
 PayNeverGrows == [][(\E c \in Contracts : paid'[c] > paid[c]) => \A i \in Ious : owed'[i] <= owed[i]]_vars
