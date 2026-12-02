@@ -132,3 +132,9 @@ theorem finished_switches_only_brain (s : Settings) (tag dir : String) :
   ⟨rfl, rfl, rfl, rfl⟩
 
 end BrainInstall
+
+#print axioms BrainInstall.newest_sound
+#print axioms BrainInstall.entries_safe_sound
+#print axioms BrainInstall.absolute_refused
+#print axioms BrainInstall.failed_changes_nothing
+#print axioms BrainInstall.finished_switches_only_brain
