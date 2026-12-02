@@ -297,4 +297,4 @@ class TestHandlerMemoryAndDidWiring:
         monkeypatch.delenv("NOUS_DID", raising=False)
         app = create_brain_app(nous_name="Sophia Alpha!", config_data=SOPHIA_CONFIG)
         # Slug: lowercase + non-[a-z0-9_-] collapsed to '-', trimmed.
-        assert app.handler.did == "did:noesis:sophia-alpha"
+        assert app.handler.did == "did:noesis:nous:sophia-alpha"  # not a system agent: the Grid's Nous form

@@ -7,6 +7,8 @@ final class BrainProcess: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var pid: Int32?
     @Published private(set) var logs: [String] = []
+    /// How the last Brain process ended (its exit code); nil before the first exit.
+    private(set) var lastExitStatus: Int32?
 
     private var process: Process?
     /// Called on the main queue each time the Brain process ends, however it ended.
@@ -56,6 +58,7 @@ final class BrainProcess: ObservableObject {
             DispatchQueue.main.async {
                 pipe.fileHandleForReading.readabilityHandler = nil
                 self?.append("[app] Brain exited with code \(finished.terminationStatus)")
+                self?.lastExitStatus = finished.terminationStatus
                 self?.isRunning = false
                 self?.pid = nil
                 self?.process = nil
