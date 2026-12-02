@@ -327,8 +327,10 @@ Owner switched to a hybrid: Rust core (brain-rs: mind loop, hooks, NOUS.md/skill
 gate) + Python only as MCP connector processes launched by the Mac app's uv. Agreed with the port session
 (owns brain-rs): new modules only, pure library, record Python first. Built: Rust hooks (PR 188, pinned to
 the Python hooks by parity/fixtures/hooks.json) and NOUS.md + skills (Rust-only, D-MIND-12, P-NOUSMD/P-SKILLFILE).
-Both wait for port piece P4 to be called. Next: MCP (Rust client + uv-launched Python servers), then helpers +
-board, then compaction.
+MCP connectors also built (D-MIND-13, P-MCP-01…06: own minimal stdio client, ToolSearch, gate, journal,
+empty child environment + named secrets, Python connectors via the app's uv). All wait for port piece P4.
+Next: the Mac app's connectors/secrets screen (Keychain → NOUS_SECRET_*, NOUS_UV), then helpers + board, then
+compaction.
 
 ## A Nous's hooks — BUILT 2026-12-02 (D-MIND-11; piece 2 of 6: clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction)
 

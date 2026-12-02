@@ -14,5 +14,6 @@ pub mod home;
 pub mod hooks;
 pub mod http;
 pub mod llm;
+pub mod mcp;
 pub mod schema;
 pub mod store;
