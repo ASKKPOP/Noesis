@@ -331,7 +331,9 @@ lead + 4 helpers on a shared board · memory/wiki · connective API). Spec + pla
 Hypothesis ×2 seeds, Swift). No frozen parity contract changed; Rust Brain gets it at P4.
 Next pieces (each its own spec, owner to pick order): automate engine triggers; lead + 4 helpers + shared
 board (Announce/Assign/Notes/Subtasks/Landed); Chat reading memory + wiki (touches the frozen chat prompt —
-both Brains); connective API through the bridge.
+both Brains); connective API through the bridge — constraint (owner 2026-12-02): connectors are set per
+Nous by its owner on their own machine, own accounts/keys kept locally (Keychain / Brain local store), never
+on the production server, never shared between Nous.
 
 ## Rust Brain port — P1 step 2 BUILT 2026-12-02 (D-V3-42; operator: "Start step 2")
 

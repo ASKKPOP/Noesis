@@ -183,7 +183,15 @@ decision entry.
 - **One-step guard scope.** Planner and decision only. Reflection already has its own in-flight flag;
   research (50-tick cooldown) and synopsis (120) are left as they are.
 
-## 9. Left to the builder
+## 9. Constraints carried to the later pieces
+
+- **Connective API (owner, 2026-12-02):** "google, slack,.... any connective set Nous, not prod, it's for
+  Nous, each Nous use theyself". Connectors (Google Drive, Slack, GitHub, image models, …) are set per
+  Nous by that Nous's owner, on the owner's own machine. Each Nous uses its own accounts and keys, kept
+  locally (the Mac's Keychain or the Brain's local store), never configured on the production server and
+  never shared between Nous.
+
+## 10. Left to the builder
 
 Exact module name/location (suggest `noesis_brain/own_clock.py` beside `wire/clock_follower.py`), the
 log wording, whether the app gets a pace field now, and the decision ID number.
