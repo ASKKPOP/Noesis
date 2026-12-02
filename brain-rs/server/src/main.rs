@@ -26,6 +26,12 @@ async fn main() {
     };
     let name = brain.nous.psyche.name.clone();
     let app = Arc::new(App { brain, secret: launch.secret });
+    // The Nous's own clock (D-MIND-10): the only clock a Rust Brain has, since it never joins a Grid.
+    if launch.own_clock {
+        let period = launch.clock_period;
+        eprintln!("[Brain:{name}] own clock on: a tick every {period} s");
+        tokio::spawn(noesis_brain_server::clock::run(app.clone(), launch.settings.data_dir.clone(), period));
+    }
     let listener = match tokio::net::TcpListener::bind((launch.host.as_str(), launch.port)).await {
         Ok(listener) => listener,
         Err(e) => {

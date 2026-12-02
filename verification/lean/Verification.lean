@@ -41,6 +41,7 @@ import Verification.BrainInstall
 import Verification.LocalReads
 import Verification.LocalChat
 import Verification.BrainEngine
+import Verification.QuietTick
 import Verification.LocalBrain
 import Verification.MapBar
 import Verification.ChatContext

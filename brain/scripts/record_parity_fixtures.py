@@ -50,6 +50,7 @@ from types import SimpleNamespace
 
 from scripts.parity_local import local_http_fixture, pyyaml_fixture, sqlite_fixture
 from scripts.parity_chat import llm_wire_fixture, local_chat_fixture
+from scripts.parity_ticks import ticks_quiet_fixture
 
 FIXTURE_DIR = Path(__file__).resolve().parent.parent / "parity" / "fixtures"
 FIXTURE_VERSION = 1
@@ -839,6 +840,7 @@ FIXTURES = {
     "pyyaml": pyyaml_fixture,
     "llm_wire": llm_wire_fixture,
     "local_chat": local_chat_fixture,
+    "ticks_quiet": ticks_quiet_fixture,
 }
 
 
