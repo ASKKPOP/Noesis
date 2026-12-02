@@ -14,43 +14,28 @@ final class BrainProcess: ObservableObject {
     /// Called on the main queue each time the Brain process ends, however it ended.
     var onExit: (() -> Void)?
 
-    /// Launch `python -m noesis_brain`. Returns why it could not start, or nil.
-    func start(settings: AppSettings, secret: String, nousName: String, anthropicKey: String? = nil) -> String? {
+    /// Launch the Brain the settings choose (`BrainLaunch`). Returns why it could not start, or nil.
+    func start(settings: AppSettings, secret: String, nousName: String, anthropicKey: String? = nil,
+               rustProgram: String? = BrainLaunch.bundledRustProgram()) -> String? {
         if isRunning { return "The Brain is already running." }
-        guard !settings.brainDir.isEmpty else { return "The Brain is not installed yet: Settings → Brain → Install the Brain." }
-        guard FileManager.default.isExecutableFile(atPath: settings.python) else {
-            return "Python was not found at \(settings.python). Check Settings."
+        let command: BrainCommand
+        switch BrainLaunch.command(settings, secret: secret, nousName: nousName, anthropicKey: anthropicKey,
+                                   rustProgram: rustProgram, base: ProcessInfo.processInfo.environment,
+                                   isExecutable: { FileManager.default.isExecutableFile(atPath: $0) }) {
+        case .failure(let why): return why.message
+        case .success(let c): command = c
         }
-        guard !settings.configPath.isEmpty else { return "Choose a Nous configuration first." }
+        try? FileManager.default.createDirectory(at: settings.brainDataDir, withIntermediateDirectories: true)
 
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: settings.python)
-        process.arguments = ["-m", "noesis_brain"]
-        process.currentDirectoryURL = URL(fileURLWithPath: settings.brainDir)
-        var env = ProcessInfo.processInfo.environment
-        env["BRAIN_HTTP_SECRET"] = secret
-        env["BRAIN_HTTP_PORT"] = String(settings.httpPort)
-        env["BRAIN_HTTP_HOST"] = "127.0.0.1"   // this Mac only; the app talks to it on 127.0.0.1
-        env["NOUS_CONFIG"] = settings.configPath
-        // Its Claude Code-shaped home (hooks.json, …): created empty if missing; an empty folder turns nothing on.
-        let home = BrainEnv.home(configPath: settings.configPath)
-        try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
-        env["NOUS_HOME"] = home.path
-        env["PYTHONUNBUFFERED"] = "1"
-        let dataDir = settings.brainDataDir
-        try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
-        env["BRAIN_DATA_DIR"] = dataDir.path
-        // The Brain takes its name, and from it its Nous ID, from here, not from the file.
-        env["NOUS_NAME"] = nousName.lowercased()
-        // The Grid's clock when it joins a Grid, otherwise its own clock (one, never both).
-        env.merge(BrainEnv.clock(joinGrid: settings.joinGrid, grid: settings.grid)) { _, clock in clock }
-        // what the Nous thinks with (Settings → Brain): Ollama here, or Claude with the owner's own key
-        switch BrainEnv.llm(settings, anthropicKey: anthropicKey) {
-        case .failure(let why): return why.message
-        case .success(let llm): env.merge(llm) { _, chosen in chosen }
+        process.executableURL = URL(fileURLWithPath: command.executable)
+        process.arguments = command.arguments
+        process.currentDirectoryURL = URL(fileURLWithPath: command.directory)
+        process.environment = command.environment
+        // The Nous's home folder exists before the Brain looks in it (an empty one turns nothing on).
+        if let home = command.environment["NOUS_HOME"] {
+            try? FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
         }
-        env.merge(settings.environment) { _, extra in extra }
-        process.environment = env
 
         let pipe = Pipe()
         process.standardOutput = pipe
@@ -72,7 +57,7 @@ final class BrainProcess: ObservableObject {
             }
         }
 
-        append("[app] starting \(settings.python) -m noesis_brain in \(settings.brainDir)")
+        append("[app] starting the \(settings.brainEngine.label) Brain: \(([command.executable] + command.arguments).joined(separator: " ")) in \(command.directory)")
         do {
             try process.run()
         } catch {
