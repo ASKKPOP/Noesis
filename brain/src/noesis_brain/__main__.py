@@ -18,6 +18,7 @@ Environment variables:
     BRAIN_OWN_CLOCK - When "on" and no Grid is configured, the Brain keeps its own clock
                       (own_clock.py; the Mac app sets it when the Nous does not join a Grid)
     BRAIN_OWN_CLOCK_SECONDS - Seconds per tick of the own clock, 5-3600 (default 30)
+    NOUS_HOME       - The Nous's home folder (hooks.json, …); unset = off. Set by the Nous Mac app only
 
     Hermes-specific (only used when LLM_PROVIDER=hermes):
     HERMES_PROVIDER - LLM provider key passed to Hermes (default: anthropic)
@@ -50,6 +51,7 @@ from noesis_brain.telos.types import GoalType
 from noesis_brain.llm.ollama import OllamaAdapter
 from noesis_brain.memory.sqlite_store import MemoryStore
 from noesis_brain.memory.stream import MemoryStream
+from noesis_brain.hooks import HookEngine, load_hooks
 from noesis_brain.own_clock import own_clock_enabled, parse_period, run_own_clock
 from noesis_brain.rpc.server import RPCServer
 from noesis_brain.rpc.handler import BrainHandler
@@ -71,6 +73,9 @@ log = logging.getLogger(__name__)
 # When unset, falls back to in-memory ":memory:" (dev / walltime-test default).
 # Set to e.g. ~/.noesis/brain/data/ for production persistence.
 BRAIN_DATA_DIR_ENV = "BRAIN_DATA_DIR"
+# The Nous's Claude Code-shaped home folder (hooks.json, later NOUS.md, skills/, mcp.json, agents/).
+# Unset = all of it off; never set on a server Brain.
+NOUS_HOME_ENV = "NOUS_HOME"
 
 # Phase 43 D-43-05: BRAIN_STANDALONE — when "1", skip Grid wire initialization.
 # Set by the `standalone --import` subcommand or directly in env.
@@ -158,9 +163,32 @@ class BrainApp:
                 follow_grid_clock(self.handler._grid_wire_client, self.handler)
             )
             log.info("[Brain:%s] clock follower started (following the Grid's clock)", self.nous_name)
+        self._start_hooks()
         self._start_own_clock()
         self._running = True
         log.info("[Brain:%s] RPC server started", self.nous_name)
+
+    def _start_hooks(self) -> None:
+        """Hooks from NOUS_HOME/hooks.json (the automate engine). No NOUS_HOME, no hooks (P-HOOKS-01)."""
+        raw = os.environ.get(NOUS_HOME_ENV, "").strip()
+        attach = getattr(self.handler, "attach_hooks", None)
+        if not raw or attach is None:
+            return
+        home = Path(raw)
+        config = load_hooks(home)
+        if config.empty:
+            return
+        handler = self.handler
+
+        def remember(text: str, tick: int) -> None:
+            memory = getattr(handler, "memory", None)
+            if memory is not None and hasattr(memory, "record_event"):
+                memory.record_event(content=text, source_did=handler.did, tick=tick)
+
+        engine = HookEngine(config, home, nous=handler.did, model=lambda: handler.llm, remember=remember)
+        attach(engine)
+        engine.fire("BrainStart", "", max(getattr(handler, "_last_tick_seen", 0), 0), {})
+        log.info("[Brain:%s] hooks loaded from %s", self.nous_name, home / "hooks.json")
 
     def _start_own_clock(self) -> None:
         """Own clock: only when switched on, and only if the Brain is not joined to a
@@ -198,6 +226,9 @@ class BrainApp:
             except Exception as exc:
                 log.warning("[Brain:%s] p2p_client.close error: %s", self.nous_name, exc)
             self.p2p_client = None
+        hooks = getattr(self.handler, "_hooks", None)
+        if hooks is not None:
+            await hooks.close()
         if self._own_clock_task is not None:
             self._own_clock_task.cancel()
             try:

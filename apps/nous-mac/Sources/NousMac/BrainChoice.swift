@@ -36,6 +36,12 @@ enum AnthropicKey {
 enum BrainEnv {
     /// Which clock the Brain runs (P-OWNCLOCK-01): the Grid's when the Nous joins a Grid,
     /// otherwise its own (`BRAIN_OWN_CLOCK=on`, brain/src/noesis_brain/own_clock.py). Never both.
+    /// The Nous's home folder (`NOUS_HOME`: hooks.json, NOUS.md, skills/, mcp.json, agents/): beside its
+    /// configuration, named after it — `…/nous/sophia.yaml` → `…/nous/sophia/`. On this Mac only (D-MIND-11).
+    static func home(configPath: String) -> URL {
+        URL(fileURLWithPath: configPath).deletingPathExtension()
+    }
+
     static func clock(joinGrid: Bool, grid: URL?) -> [String: String] {
         if joinGrid, let grid { return ["GRID_URL": grid.absoluteString] }
         return ["BRAIN_OWN_CLOCK": "on"]

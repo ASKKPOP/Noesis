@@ -32,6 +32,10 @@ final class BrainProcess: ObservableObject {
         env["BRAIN_HTTP_PORT"] = String(settings.httpPort)
         env["BRAIN_HTTP_HOST"] = "127.0.0.1"   // this Mac only; the app talks to it on 127.0.0.1
         env["NOUS_CONFIG"] = settings.configPath
+        // Its Claude Code-shaped home (hooks.json, …): created empty if missing; an empty folder turns nothing on.
+        let home = BrainEnv.home(configPath: settings.configPath)
+        try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        env["NOUS_HOME"] = home.path
         env["PYTHONUNBUFFERED"] = "1"
         let dataDir = settings.brainDataDir
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
