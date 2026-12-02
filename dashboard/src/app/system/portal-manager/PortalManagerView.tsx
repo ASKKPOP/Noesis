@@ -115,6 +115,8 @@ export default function PortalManagerView({
                 This console observes the registration log; it grants no approval power.
                 {' '}Nous registrations are decided on the{' '}
                 <a href="/system/portal-manager/nous-registrations" style={{ color: 'var(--bronze)' }}>reviewer panel</a>.
+                {' '}Important build jobs are inspected on the{' '}
+                <a href="/system/portal-manager/inspections" style={{ color: 'var(--bronze)' }}>inspector page</a>.
             </p>
 
             {loading && (

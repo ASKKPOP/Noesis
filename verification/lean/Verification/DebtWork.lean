@@ -168,6 +168,18 @@ theorem crew_cannot_judge_important (s : Status) (p : Bool) : judge true .crew s
 theorem portal_cannot_judge_routine (s : Status) (p : Bool) : judge false .portal s p = s := by
   simp [judge]
 
+/-- P-DEBTWORK-11 ("Portal holds the key"): the Portal signs a verdict only for a signed-in
+    operator of tier 5 or more; anyone else gets nothing signed. -/
+def portalSigns (isOperator : Bool) (tier : Nat) : Bool := isOperator && decide (tier ≥ 5)
+
+theorem only_tier5_admin (op : Bool) (t : Nat) (h : portalSigns op t = true) : op = true ∧ t ≥ 5 := by
+  simp [portalSigns] at h
+  exact h
+
+theorem non_operator_never (t : Nat) : portalSigns false t = false := rfl
+
+theorem tier3_never : portalSigns true 3 = false := by decide
+
 theorem no_key_no_pay (g p : Bool) (s : Status) : inspect false g p s = s := by
   cases s <;> simp [inspect]
 
@@ -200,6 +212,9 @@ end DebtWork
 #print axioms DebtWork.revoke_keeps_debts
 #print axioms DebtWork.settles_only_signed_pass
 #print axioms DebtWork.no_key_no_pay
+#print axioms DebtWork.only_tier5_admin
+#print axioms DebtWork.non_operator_never
+#print axioms DebtWork.tier3_never
 #print axioms DebtWork.no_law_no_budget_rule
 #print axioms DebtWork.budget_rule
 #print axioms DebtWork.energy_always_important

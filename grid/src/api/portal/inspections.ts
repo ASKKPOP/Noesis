@@ -1,0 +1,75 @@
+/**
+ * D-MONEY-12 (operator 2026-12-01): the inspector of IMPORTANT build jobs is the Portal
+ * administrator — a tier-5 operator (GRID_OPERATOR_DIDS) signed in to the Portal. "Portal holds the
+ * key": the administrator decides here, the Portal signs the verdict with its own server-held key
+ * (civic/portal-inspector-key.ts) and applies it through the same checked path as the crew's
+ * (pay the working time, debts first; fire on a fail; build the hall on a pass). The contract keeps
+ * who decided (`portal:<operator id>`) and the signature; anyone can check it against the published
+ * public key.
+ *
+ *   GET  /api/v1/portal-manager/inspections               — important jobs waiting (tier 5)
+ *   POST /api/v1/portal-manager/inspections/:contractId   — {verdict: pass|fail, note} (tier 5)
+ *   GET  /api/v1/portal/inspector-key                     — the Portal's public inspector key (public)
+ *
+ * The Portal Manager flag (GRID_PORTAL_MANAGER_ENABLED) gates the two manager routes like the rest
+ * of the console. P-DEBTWORK-11.
+ */
+import type { FastifyInstance } from 'fastify';
+import type { GridServices } from '../server.js';
+import { ProcurementStore } from '../../economy/procurement-store.js';
+import { inspectionMessage, checkInspection, type InspectionClaim } from '../../civic/crew-inspector.js';
+import { portalInspector, type PortalInspector } from '../../civic/portal-inspector-key.js';
+import { applyVerdict } from '../routes/procurement.js';
+import { operatorScope } from '../preHandlers/operatorScope.js';
+import { resolveOperator } from '../preHandlers/operatorAuth.js';
+import { passOperatorLadder } from './portal-manager.js';
+
+const keyOf = (services: GridServices): Promise<PortalInspector> =>
+    services.portalInspector ? Promise.resolve(services.portalInspector) : portalInspector();
+
+export function registerPortalInspectionRoutes(app: FastifyInstance, services: GridServices): void {
+    app.get('/api/v1/portal/inspector-key', async (_req, reply) => {
+        const k = await keyOf(services).catch(() => null);
+        if (!k) return reply.code(503).send({ error: 'portal_inspector_unavailable' });
+        return reply.send({ public_key: k.publicKeyB64, algorithm: 'Ed25519', format: 'spki-der-base64', signed_text_first_line: 'noesis-portal-inspection-v1' });
+    });
+
+    const enabled = process.env.GRID_PORTAL_MANAGER_ENABLED === 'true';
+
+    app.get('/api/v1/portal-manager/inspections', async (req, reply) => {
+        if (!enabled) return reply.code(503).send({ error: 'portal_manager_disabled' });
+        if (!(await passOperatorLadder(req, reply, services.operatorAllowlist ?? new Map()))) return reply;
+        if (!services.pool) return reply.code(503).send({ error: 'db_unavailable' });
+        const jobs = await new ProcurementStore(services.pool, services.audit).listImportantBuilt(services.gridName ?? 'genesis');
+        return reply.send({ jobs, count: jobs.length });
+    });
+
+    app.post<{ Params: { contractId: string }; Body: { verdict?: unknown; note?: unknown } }>(
+        '/api/v1/portal-manager/inspections/:contractId',
+        async (req, reply) => {
+            if (!enabled) return reply.code(503).send({ error: 'portal_manager_disabled' });
+            if (!(await passOperatorLadder(req, reply, services.operatorAllowlist ?? new Map()))) return reply;
+            const { verdict, note } = req.body ?? {};
+            if (verdict !== 'pass' && verdict !== 'fail') return reply.code(400).send({ error: 'invalid_verdict' });
+            if (typeof note !== 'string' || note.trim().length === 0 || note.length > 500) return reply.code(400).send({ error: 'invalid_note' });
+            // The ladder passed, so the session DID is an allowlisted tier-5 operator.
+            const operatorDid = await operatorScope(req, reply);
+            const grant = operatorDid ? resolveOperator(operatorDid, services.operatorAllowlist ?? new Map()) : undefined;
+            if (!grant) return reply.code(403).send({ error: 'not_operator' });
+            const k = await keyOf(services).catch(() => null);
+            if (!k) return reply.code(503).send({ error: 'portal_inspector_unavailable' });
+            const gridName = services.gridName ?? 'genesis';
+            const claim: InspectionClaim = { gridName, contractId: req.params.contractId, verdict, timestamp: Math.floor(Date.now() / 1000), note };
+            const signature = k.sign(inspectionMessage(claim, 'portal'));
+            // Checked as anyone would check it, before anything moves.
+            if (!checkInspection(k.publicKey, claim, signature, claim.timestamp, 'portal').ok) {
+                return reply.code(500).send({ error: 'portal_signature_failed' });
+            }
+            const out = await applyVerdict(services, {
+                contractId: req.params.contractId, verdict, note, timestamp: claim.timestamp,
+                inspector: 'portal', inspectorRef: `portal:${grant.operatorId}`, signature,
+            }, req.log);
+            return reply.code(out.status).send(out.body);
+        },
+    );
+}
