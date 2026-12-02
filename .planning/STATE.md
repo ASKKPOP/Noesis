@@ -334,6 +334,9 @@ board (Announce/Assign/Notes/Subtasks/Landed); Chat reading memory + wiki (touch
 both Brains); connective API through the bridge — constraint (owner 2026-12-02): connectors are set per
 Nous by its owner on their own machine, own accounts/keys kept locally (Keychain / Brain local store), never
 on the production server, never shared between Nous.
+All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md memory files,
+skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
+4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
 
 ## Rust Brain port — P1 step 2 BUILT 2026-12-02 (D-V3-42; operator: "Start step 2")
 
