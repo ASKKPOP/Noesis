@@ -71,12 +71,19 @@ final class PaneLogicTests: XCTestCase {
         }
     }
 
+    /// Regression: values near the float limit once added up to infinity and every share was 0.
+    func testSharesNearTheFloatLimit() {
+        let s = PaneLogic.shares([.greatestFiniteMagnitude, .greatestFiniteMagnitude, 1])
+        XCTAssertEqual(s.reduce(0, +), 1, accuracy: 1e-9)
+        XCTAssertEqual(s[0], 0.5, accuracy: 1e-9)
+    }
+
     // P-PANES-03
     func testP03SharesAndCounts() {
         print("[P-PANES-03] seed=\(seed) runs=\(runs)")
         var g = Gen(state: seed &+ 2)
         for _ in 0..<runs {
-            let vs = (0..<g.int(10)).map { _ in g.pick([0, 1, 2.5, 7, 100, -3, .nan, .infinity, -.infinity]) }
+            let vs = (0..<g.int(10)).map { _ in g.pick([0, 1, 2.5, 7, 100, -3, .nan, .infinity, -.infinity, .greatestFiniteMagnitude, 1.7e308]) }
             let s = PaneLogic.shares(vs)
             XCTAssertEqual(s.count, vs.count)
             for (v, x) in zip(vs, s) {

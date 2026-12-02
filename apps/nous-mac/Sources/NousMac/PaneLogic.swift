@@ -6,8 +6,11 @@ enum PaneLogic {
     /// when nothing is above 0 every share is 0, otherwise the shares add up to 1.
     static func shares(_ values: [Double]) -> [Double] {
         let clean = values.map { $0.isFinite && $0 > 0 ? $0 : 0 }
-        let total = clean.reduce(0, +)
-        return clean.map { total > 0 ? $0 / total : 0 }
+        // Scaled to the largest first, so values near the float limit cannot add up to infinity.
+        guard let top = clean.max(), top > 0 else { return clean.map { _ in 0 } }
+        let scaled = clean.map { $0 / top }
+        let total = scaled.reduce(0, +)
+        return scaled.map { $0 / total }
     }
 
     /// One item a list screen can filter: its kind (memory type, wiki category), the text searched,
