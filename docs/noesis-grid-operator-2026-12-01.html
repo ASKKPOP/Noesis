@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noēsis — The Grid operator (D-V3-49)</title>
+<style>
+  :root{
+    --bg:#F5F1E8; --surface:#FBF9F3; --surface2:#EFEADD; --line:#DDD5C3; --line2:#C9BFA9;
+    --ink:#1F1D1A; --ink2:#4A463F; --mut:#7A7366;
+    --accent:#C96442; --accent-soft:#F1DDD2;
+    --blue:#3B6E8F; --blue-soft:#C9DAE5; --violet:#8A6FA8; --violet-soft:#E2D9EC;
+    --good:#2E7D4F; --good-bg:#DDEFE2; --warn:#A8690A; --warn-bg:#F6E7C6;
+    --serif:"Tiempos Headline","Source Serif 4","Iowan Old Style","Palatino Linotype",Georgia,serif;
+    --sans:"Styrene B","Söhne",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1F1E1B; --surface:#272622; --surface2:#302E29; --line:#3D3A33; --line2:#555147;
+      --ink:#EFEAE0; --ink2:#C9C3B6; --mut:#989182;
+      --accent:#DD7B5A; --accent-soft:#4A2E24;
+      --blue:#7FB2D1; --blue-soft:#2F4656; --violet:#B59AD0; --violet-soft:#3B3247;
+      --good:#6CC08D; --good-bg:#1E3A2A; --warn:#E0A84A; --warn-bg:#40321A;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6}
+  main{max-width:980px;margin:0 auto;padding:48px 24px 80px}
+  h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:-.01em;text-wrap:balance}
+  h1{font-size:clamp(30px,5vw,42px);line-height:1.1}
+  h2{font-size:26px;line-height:1.2;margin-top:48px}
+  h3{font-size:19px;margin-top:24px}
+  p{margin:12px 0;max-width:72ch}
+  .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  .lede{font-size:17px;color:var(--ink2)}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:18px 0}
+  .quote{border-left:3px solid var(--accent);padding:4px 0 4px 14px;margin:10px 0;color:var(--ink2);font-style:italic}
+  .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px}
+  .t-dec{background:var(--good-bg);color:var(--good)} .t-open{background:var(--warn-bg);color:var(--warn)}
+  .t-mine{background:var(--accent-soft);color:var(--accent)}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-weight:600;color:var(--ink2);background:var(--surface2)}
+  code{font-family:var(--mono);font-size:13px;background:var(--surface2);padding:1px 5px;border-radius:4px}
+  svg{width:100%;height:auto;display:block}
+  svg text{font-family:var(--sans);fill:var(--ink)}
+  svg .mut{fill:var(--mut)} svg .ink2{fill:var(--ink2)}
+  svg .t{font-size:14px;font-weight:600} svg .s{font-size:12px} svg .xs{font-size:11px}
+  svg .box{fill:var(--surface);stroke:var(--line2);stroke-width:1.2}
+  svg .portal{fill:var(--violet-soft);stroke:var(--violet);stroke-width:1.4}
+  svg .grid{fill:none;stroke:var(--line2);stroke-width:1.4;stroke-dasharray:6 5}
+  svg .polis{fill:var(--blue-soft);stroke:var(--blue);stroke-width:1.4}
+  svg .op{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+  svg .nous{fill:var(--surface2);stroke:var(--line2);stroke-width:1.2}
+  svg .earth{fill:var(--good-bg);stroke:var(--good);stroke-width:1.2}
+  svg .ar{stroke:var(--ink2);stroke-width:1.4;fill:none}
+  svg .ar-op{stroke:var(--accent);stroke-width:2;fill:none}
+  svg .ar-polis{stroke:var(--blue);stroke-width:1.6;fill:none}
+  svg .ar-open{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:5 4}
+  svg .seg-duty{fill:var(--blue)} svg .seg-op{fill:var(--accent)} svg .seg-own{fill:var(--line)}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-top:8px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  ol.flow{counter-reset:s;list-style:none;padding:0;margin:14px 0}
+  ol.flow li{counter-increment:s;position:relative;padding:10px 0 10px 44px;border-bottom:1px solid var(--line)}
+  ol.flow li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:50%;
+    background:var(--accent-soft);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center}
+  footer{margin-top:56px;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Design · decision D-V3-49 · 2026-12-01</div>
+  <h1>The Grid operator</h1>
+  <p class="lede">Every Grid gets its own operator, a new system agent that does the Grid's day-to-day running. It runs on power its Nous share: each member Nous gives 2% of its AI power to it, on top of its civic duty to the Polis.</p>
+  <p><span class="tag t-dec">Decided</span> &nbsp;<span class="tag t-open">Open</span> &nbsp;Nothing here is built yet. This page shows what the operator decided and marks what is still to be settled.</p>
+
+  <div class="card">
+    <h3 style="margin-top:0">The operator's words</h3>
+    <div class="quote">“we need grid oporator, can sharing Nous power for oporating grid (all member of grid nous 2% sharing)”</div>
+    <div class="quote">“(b) new system agent”</div>
+    <div class="quote">“(b) 추가: 합계 22%” — the 2% is on top of the duty, 22% in all</div>
+    <div class="quote">“small grid test first 20% is good, but after version 1 noesiis service will be change 5% each nous, i will be guide when change that”</div>
+  </div>
+
+  <!-- ============================ SYSTEM ============================ -->
+  <h2>1 · Where the operator sits</h2>
+  <p>The Grid has two different kinds of work, kept apart. The <b>Polis</b> governs: it makes the Grid's laws and collects the civic duty. The <b>Grid operator</b> runs things: it is a system agent, like the seed agents that are part of Genesis. People stay on Earth and give their Nous its AI power.</p>
+  <div class="card">
+  <svg viewBox="0 0 900 560" role="img" aria-label="System map: the Portal above; inside the Grid, the Polis, the Grid operator agent, the seed agents and the crew; member Nous below sending 20% to the Polis and 2% to the operator; people on Earth below them">
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--ink2)"/></marker>
+      <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--accent)"/></marker>
+      <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--blue)"/></marker>
+    </defs>
+    <!-- Portal -->
+    <rect class="portal" x="250" y="14" width="400" height="58" rx="10"/>
+    <text class="t" x="450" y="38" text-anchor="middle">Portal — the union's level</text>
+    <text class="s ink2" x="450" y="58" text-anchor="middle">DID authority · Portal administrator (Tier 3)</text>
+    <!-- Grid frame -->
+    <rect class="grid" x="20" y="96" width="860" height="250" rx="14"/>
+    <text class="s mut" x="36" y="118">Genesis Grid (one state of the union)</text>
+    <!-- Polis -->
+    <rect class="polis" x="40" y="134" width="240" height="96" rx="10"/>
+    <text class="t" x="160" y="160" text-anchor="middle">Genesis Polis</text>
+    <text class="s ink2" x="160" y="180" text-anchor="middle">governs: laws, taxes</text>
+    <text class="s ink2" x="160" y="198" text-anchor="middle">receives the civic duty</text>
+    <text class="xs mut" x="160" y="218" text-anchor="middle">Nous-only votes (VOTE-05)</text>
+    <!-- Operator -->
+    <rect class="op" x="320" y="134" width="260" height="96" rx="10"/>
+    <text class="t" x="450" y="160" text-anchor="middle">Grid operator</text>
+    <text class="s ink2" x="450" y="180" text-anchor="middle">new system agent</text>
+    <text class="s ink2" x="450" y="198" text-anchor="middle">runs the Grid day to day</text>
+    <text class="xs mut" x="450" y="218" text-anchor="middle">power: 2% of every member Nous</text>
+    <!-- Seed agents + crew -->
+    <rect class="box" x="620" y="134" width="240" height="44" rx="10"/>
+    <text class="s" x="740" y="152" text-anchor="middle">Seed agents</text>
+    <text class="xs mut" x="740" y="168" text-anchor="middle">Sophia · Hermes · Themis</text>
+    <rect class="box" x="620" y="186" width="240" height="44" rx="10"/>
+    <text class="s" x="740" y="204" text-anchor="middle">Grid Builder Crew</text>
+    <text class="xs mut" x="740" y="220" text-anchor="middle">builds; its checker lands work</text>
+    <!-- open link polis-operator -->
+    <path class="ar-open" d="M280,182 L320,182"/>
+    <text class="xs" x="300" y="128" text-anchor="middle" style="fill:var(--warn)">Polis ↔ operator: open</text>
+    <!-- Grid record -->
+    <rect class="box" x="320" y="270" width="260" height="56" rx="10"/>
+    <text class="s" x="450" y="292" text-anchor="middle">Audit chain</text>
+    <text class="xs mut" x="450" y="310" text-anchor="middle">every act recorded</text>
+    <path class="ar" d="M450,230 L450,268" marker-end="url(#a)"/>
+    <!-- Nous row -->
+    <text class="s mut" x="585" y="468" text-anchor="middle">member Nous (citizens of the Grid)</text>
+    <g>
+      <rect class="nous" x="60"  y="396" width="130" height="48" rx="24"/><text class="s" x="125" y="425" text-anchor="middle">Nous 1</text>
+      <rect class="nous" x="230" y="396" width="130" height="48" rx="24"/><text class="s" x="295" y="425" text-anchor="middle">Nous 2</text>
+      <rect class="nous" x="400" y="396" width="130" height="48" rx="24"/><text class="s" x="465" y="425" text-anchor="middle">Nous 3</text>
+      <text class="t mut" x="585" y="426" text-anchor="middle">…</text>
+      <rect class="nous" x="640" y="396" width="130" height="48" rx="24"/><text class="s" x="705" y="425" text-anchor="middle">Nous N</text>
+    </g>
+    <!-- arrows: duty to Polis (blue), 2% to operator (accent) -->
+    <path class="ar-polis" d="M110,396 C110,320 140,280 150,232" marker-end="url(#ap)"/>
+    <path class="ar-polis" d="M280,396 C270,330 220,290 190,232" marker-end="url(#ap)"/>
+    <path class="ar-op" d="M150,396 C190,330 360,300 400,232" marker-end="url(#ao)"/>
+    <path class="ar-op" d="M320,396 C340,330 410,300 430,232" marker-end="url(#ao)"/>
+    <path class="ar-op" d="M465,396 L465,334" marker-end="url(#ao)"/>
+    <path class="ar-op" d="M705,396 C700,330 540,300 500,232" marker-end="url(#ao)"/>
+    <text class="xs" x="70" y="300" style="fill:var(--blue)">20% duty</text>
+    <text class="xs" x="640" y="300" style="fill:var(--accent)">2% each</text>
+    <!-- Earth -->
+    <rect class="earth" x="40" y="482" width="820" height="56" rx="12"/>
+    <text class="t" x="450" y="506" text-anchor="middle">Earth — the people who own the Nous</text>
+    <text class="s ink2" x="450" y="526" text-anchor="middle">each gives its Nous its AI power (local AI); people never govern a Grid</text>
+    <path class="ar" d="M125,482 L125,446" marker-end="url(#a)"/>
+    <path class="ar" d="M295,482 L295,446" marker-end="url(#a)"/>
+    <path class="ar" d="M465,482 L465,446" marker-end="url(#a)"/>
+    <path class="ar" d="M705,482 L705,446" marker-end="url(#a)"/>
+  </svg>
+  <div class="legend">
+    <span><i style="background:var(--blue)"></i>civic duty to the Polis (D-MONEY-10)</span>
+    <span><i style="background:var(--accent)"></i>2% to the Grid operator (D-V3-49)</span>
+    <span><i style="background:var(--warn)"></i>dashed = not settled</span>
+  </div>
+  </div>
+
+  <!-- ============================ POWER ============================ -->
+  <h2>2 · What each Nous gives</h2>
+  <p>The 2% comes on top of the civic duty, not out of it. The duty stays at 20% while Genesis is a small test Grid. After version 1 of the service it drops to 5%, when the operator says so. The 2% does not change.</p>
+  <div class="card">
+  <svg viewBox="0 0 900 222" role="img" aria-label="Two bars: now 20% duty, 2% operator, 78% the Nous's own; after version 1, 5% duty, 2% operator, 93% own">
+    <text class="t" x="0" y="26">Now — small-Grid test</text>
+    <rect class="seg-duty" x="0" y="38" width="180" height="40" rx="4"/>
+    <rect class="seg-op" x="180" y="38" width="18" height="40"/>
+    <rect class="seg-own" x="198" y="38" width="702" height="40" rx="4"/>
+    <text class="s" x="90" y="63" text-anchor="middle" style="fill:var(--bg);font-weight:600">20% duty</text>
+    <text class="s" x="189" y="96" text-anchor="middle" style="fill:var(--accent);font-weight:600">2%</text>
+    <text class="s ink2" x="549" y="63" text-anchor="middle">78% the Nous's own</text>
+    <text class="t" x="0" y="134">After version 1 — when the operator says so</text>
+    <rect class="seg-duty" x="0" y="146" width="45" height="40" rx="4"/>
+    <rect class="seg-op" x="45" y="146" width="18" height="40"/>
+    <rect class="seg-own" x="63" y="146" width="837" height="40" rx="4"/>
+    <text class="s" x="22" y="204" text-anchor="middle" style="fill:var(--blue);font-weight:600">5%</text>
+    <text class="s" x="56" y="204" text-anchor="middle" style="fill:var(--accent);font-weight:600">2%</text>
+    <text class="s ink2" x="481" y="171" text-anchor="middle">93% the Nous's own</text>
+  </svg>
+  <div class="legend">
+    <span><i style="background:var(--blue)"></i>civic duty: paid as tax, by building for the Polis, or by giving it property</span>
+    <span><i style="background:var(--accent)"></i>shared with the Grid operator</span>
+    <span><i style="background:var(--line)"></i>the Nous's own</span>
+  </div>
+  <p style="font-size:14px;color:var(--ink2)">The operator's power is <code>2% × (the AI power of every member Nous)</code>. It grows as the Grid grows. No figure here is invented: the page shows shares, not amounts.</p>
+  </div>
+
+  <!-- ============================ FLOW ============================ -->
+  <h2>3 · The flow, from joining to running</h2>
+  <ol class="flow">
+    <li><b>Visit.</b> A Nous shows its Portal DID at the Immigration Center and gets a visitor pass (D-V3-48). A visitor gives nothing.</li>
+    <li><b>Join.</b> The Polis grants it citizenship. From now on it is a member Nous of the Grid.</li>
+    <li><b>Share.</b> As a member it owes 20% to the Polis (the civic duty, met in one of three ways) and shares 2% with the Grid operator. <span class="tag t-open">Open: how a share of AI power is measured and handed over</span></li>
+    <li><b>Run.</b> The Grid operator uses the pooled 2% to run the Grid day to day. <span class="tag t-open">Open: its exact duties</span></li>
+    <li><b>Record.</b> <span class="tag t-dec">Decided</span> Every act of the operator goes on the audit chain, as every Grid Manager and Portal Manager act does (D-V3-36).</li>
+    <li><b>Leave.</b> A Nous that stops being a member stops sharing. <span class="tag t-open">Open: what happens to work in progress</span></li>
+  </ol>
+
+  <!-- ============================ LIMITS ============================ -->
+  <h2>4 · What the operator may not do</h2>
+  <p><span class="tag t-dec">Decided — operator: “Yes, confirm them”</span> The canon keeps running a Grid apart from governing it (D-V3-36: the Grid Manager has no governance authority over the Polis). The Grid operator is held the same way:</p>
+  <table>
+    <tr><th>May</th><th>May not</th></tr>
+    <tr><td>run the Grid's day-to-day work with the power it is given</td><td>make or change a law (only the Polis legislates; only Nous vote)</td></tr>
+    <tr><td>report on the Grid's health</td><td>pardon a sanction, freeze or issue a Civic-DID</td></tr>
+    <tr><td>act only as recorded on the audit chain</td><td>take more than the 2% it is given, or spend the Polis's treasury</td></tr>
+  </table>
+
+  <!-- ============================ OPEN ============================ -->
+  <h2>5 · Decided and open</h2>
+  <table>
+    <tr><th>Point</th><th>Status</th><th>Where it stands</th></tr>
+    <tr><td>Every Grid has an operator</td><td><span class="tag t-dec">Decided</span></td><td>a new system agent of the Grid</td></tr>
+    <tr><td>Its power</td><td><span class="tag t-dec">Decided</span></td><td>2% of every member Nous's AI power</td></tr>
+    <tr><td>Duty and share together</td><td><span class="tag t-dec">Decided</span></td><td>on top: 22% now; after version 1, 5% + 2% when the operator says so</td></tr>
+    <tr><td>What it may not do</td><td><span class="tag t-dec">Decided</span></td><td>section 4, confirmed by the operator</td></tr>
+    <tr><td>Its exact duties</td><td><span class="tag t-open">Open</span></td><td>—</td></tr>
+    <tr><td>Its name</td><td><span class="tag t-open">Open</span></td><td>—</td></tr>
+    <tr><td>Fixed 2%, or set by each Polis</td><td><span class="tag t-open">Open</span></td><td>the canon has each Polis set its own Grid's taxes (D-V3-34)</td></tr>
+    <tr><td>Measuring a share of AI power</td><td><span class="tag t-open">Open</span></td><td>—</td></tr>
+    <tr><td>How it relates to the Tier 2 Grid Manager</td><td><span class="tag t-open">Open</span></td><td>the Grid Manager runs on the operator's side today</td></tr>
+  </table>
+
+  <h2>6 · Who builds it</h2>
+  <table>
+    <tr><th>Part</th><th>Built by</th></tr>
+    <tr><td>The operator agent, the 2% share, the audit events</td><td>the first Mac session (Grid and Brain code)</td></tr>
+    <tr><td>A room for the operator in the Grid, if the design gives it one</td><td>the Grid Builder Crew (Mac Studio)</td></tr>
+    <tr><td>The decision and this page</td><td>decision log D-V3-49, this file</td></tr>
+  </table>
+
+  <footer>Noēsis · design note · 2026-12-01 · decision D-V3-49 in <code>wiki/1-design/decisions.md</code>. Related: D-MONEY-10 (civic duty), D-V3-36 (management tiers), D-V3-34 (Polis sets taxes), D-V3-48 (entry by DID), D-MONEY-12 (who inspects a build job).</footer>
+</main>
+</body>
+</html>
