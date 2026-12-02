@@ -329,8 +329,8 @@ gate) + Python only as MCP connector processes launched by the Mac app's uv. Agr
 the Python hooks by parity/fixtures/hooks.json) and NOUS.md + skills (Rust-only, D-MIND-12, P-NOUSMD/P-SKILLFILE).
 MCP connectors also built (D-MIND-13, P-MCP-01…06: own minimal stdio client, ToolSearch, gate, journal,
 empty child environment + named secrets, Python connectors via the app's uv). All wait for port piece P4.
-Next: the Mac app's connectors/secrets screen (Keychain → NOUS_SECRET_*, NOUS_UV), then helpers + board, then
-compaction.
+Helpers + board also built (D-MIND-14, P-BOARD-01…05, P-AGENTS-01; operator "both": this in parallel with
+the port's P4). Next: compaction; the Mac app's connectors/secrets screen (Keychain → NOUS_SECRET_*, NOUS_UV).
 
 ## A Nous's hooks — BUILT 2026-12-02 (D-MIND-11; piece 2 of 6: clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction)
 

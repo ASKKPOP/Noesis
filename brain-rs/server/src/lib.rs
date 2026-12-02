@@ -7,6 +7,7 @@
 //! `local_chat.json`). Joining a Grid is a later piece; until then a Nous on a Grid runs on
 //! the Python Brain.
 
+pub mod board;
 pub mod brain;
 pub mod chat;
 pub mod env;
