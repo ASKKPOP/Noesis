@@ -81,14 +81,38 @@ final class BrainInstaller: ObservableObject {
         env["UV_PYTHON_INSTALL_DIR"] = base.appendingPathComponent("python").path
         env["UV_CACHE_DIR"] = base.appendingPathComponent("uv-cache").path
         env["UV_PYTHON_PREFERENCE"] = "only-managed"
-        let sync = await Self.run(uv, ["sync", "--frozen", "--no-dev"], cwd: brainDir.path, env: env)
+        // Non-editable: the Brain's code is copied into its own .venv, so the folder can be moved
+        // into place afterwards (an editable install would point back at this staging folder).
+        let sync = await Self.run(uv, BrainRelease.syncArguments, cwd: brainDir.path, env: env)
         guard sync.status == 0 else { return fail("Setting up the Brain's Python failed: \(sync.output.suffix(300))") }
 
-        // Only now does the new Brain replace anything: move it into place in one step.
-        try? fm.removeItem(at: target)
-        do { try fm.moveItem(at: staging, to: target) } catch { return fail("Could not put the Brain in place.") }
+        // Only now does the new Brain replace anything, and only once it starts from its final folder.
+        let placed = await Self.place(staging: staging, target: target) { dir in
+            let python = dir.appendingPathComponent("brain/.venv/bin/python").path
+            return await Self.run(python, ["-I", "-c", "import noesis_brain"], cwd: dir.path).status == 0
+        }
+        guard placed else { return fail("The installed Brain did not start from its folder, so nothing was changed.") }
         phase = .installed(release.tag_name)
         return Installed(tag: release.tag_name, brainDir: target.appendingPathComponent("brain").path)
+    }
+
+    /// Move `staging` to `target` and keep it only if `works(target)` (P-BRAININST-04): a copy
+    /// already at `target` is set aside first and put back when anything fails, so on `false`
+    /// the folders are exactly as they were (minus `staging`, which the caller removes).
+    nonisolated static func place(staging: URL, target: URL, works: (URL) async -> Bool) async -> Bool {
+        let fm = FileManager.default
+        let aside = target.deletingLastPathComponent()
+            .appendingPathComponent(".old-\(target.lastPathComponent)-\(UUID().uuidString)", isDirectory: true)
+        let hadOld = fm.fileExists(atPath: target.path)
+        if hadOld { do { try fm.moveItem(at: target, to: aside) } catch { return false } }
+        func restore() {
+            try? fm.removeItem(at: target)
+            if hadOld { try? fm.moveItem(at: aside, to: target) }
+        }
+        do { try fm.moveItem(at: staging, to: target) } catch { restore(); return false }
+        guard await works(target) else { restore(); return false }
+        if hadOld { try? fm.removeItem(at: aside) }
+        return true
     }
 
     /// The pinned uv, downloaded once and checked against its SHA-256.

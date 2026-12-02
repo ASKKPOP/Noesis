@@ -84,6 +84,10 @@ enum BrainRelease {
         return next
     }
 
+    /// How the installer sets up the Brain's Python: the locked packages only, and the Brain itself
+    /// copied in (not linked to the folder it was unpacked in, which is then moved).
+    static let syncArguments = ["sync", "--frozen", "--no-dev", "--no-editable"]
+
     static func sha256Hex(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
