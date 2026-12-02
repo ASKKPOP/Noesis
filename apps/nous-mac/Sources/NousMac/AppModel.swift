@@ -304,8 +304,7 @@ final class AppModel: ObservableObject {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !waitingForReply else { return }
         // What the Nous is shown of the conversation so far (the Brain keeps the most recent part).
-        let history = messages.filter { $0.role != .problem }.suffix(20)
-            .map { (human: $0.role == .human, text: String($0.text.prefix(4000))) }
+        let history = ChatContext.history(messages)
         messages.append(ChatMessage(role: .human, text: text))
         saveMessages()
         waitingForReply = true
