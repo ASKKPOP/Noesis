@@ -49,7 +49,7 @@ from noesis_brain.memory.sqlite_store import MemoryStore
 from noesis_brain.memory.stream import MemoryStream
 from noesis_brain.rpc.server import RPCServer
 from noesis_brain.rpc.handler import BrainHandler
-from noesis_brain.http.server import BrainHttpServer
+from noesis_brain.http.server import BrainHttpServer, http_host_from_env
 
 if TYPE_CHECKING:
     from noesis_brain.wire.client import GridWireClient
@@ -434,7 +434,7 @@ def create_brain_app(
 
 
 def _build_http_server(handler: BrainHandler) -> BrainHttpServer:
-    """Read BRAIN_HTTP_SECRET and BRAIN_HTTP_PORT from env, return a BrainHttpServer.
+    """Read BRAIN_HTTP_SECRET, BRAIN_HTTP_PORT and BRAIN_HTTP_HOST from env, return a BrainHttpServer.
 
     Raises RuntimeError if BRAIN_HTTP_SECRET is not set.
     """
@@ -445,7 +445,8 @@ def _build_http_server(handler: BrainHandler) -> BrainHttpServer:
             "Generate one with: openssl rand -hex 32"
         )
     port = int(os.environ.get("BRAIN_HTTP_PORT", "8090"))
-    return BrainHttpServer(handler=handler, secret=secret, port=port)
+    host = http_host_from_env(os.environ.get("BRAIN_HTTP_HOST"))
+    return BrainHttpServer(handler=handler, secret=secret, port=port, host=host)
 
 
 # ── Environment-based factory ─────────────────────────────────────────────────
