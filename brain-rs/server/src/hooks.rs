@@ -198,7 +198,7 @@ impl HookEngine {
                         let r = (self.run)(hook.text.clone(), self.home.clone(), payload, secs(hook.timeout)).await;
                         hooks::decide_command(r.code, &r.stderr)
                     }
-                    Kind::Prompt => match self.ask(&hook, &payload).await {
+                    Kind::Prompt => match self.ask(hook, &payload).await {
                         Some(reply) => hooks::decide_prompt(&reply),
                         None => None,
                     },
