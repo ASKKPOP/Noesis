@@ -40,6 +40,9 @@ struct SettingsPane: View {
     @EnvironmentObject private var installer: BrainInstaller
     /// What the Brain section says: the installer's state, or which Brain is in use.
     private var brainStatus: String {
+        if app.settings.brainEngine == .rust {
+            return BrainLaunch.bundledRustProgram() == nil ? "Rust (preview): not in this copy of the app" : "Rust (preview), built into the app"
+        }
         switch installer.phase {
         case .working(let step): return step
         case .failed(let why): return why
@@ -76,6 +79,9 @@ struct SettingsPane: View {
                 Text("The Portal page the Map screen opens.")
             }
             Section {
+                Picker("Brain engine", selection: $app.settings.brainEngine) {
+                    ForEach(BrainEngine.allCases) { Text($0.label).tag($0) }
+                }
                 LabeledContent("Brain") {
                     HStack {
                         Text(brainStatus).foregroundStyle(.secondary)
@@ -97,7 +103,9 @@ struct SettingsPane: View {
             } header: {
                 Text("Brain")
             } footer: {
-                Text("The app downloads the latest Brain by itself, checks that Noēsis signed it, and sets up its Python. Your Nous's memory is kept apart and stays when the Brain is updated.")
+                Text(app.settings.brainEngine == .rust
+                     ? "The Rust Brain is built into this app: no Python, nothing to download. It runs chat, the dashboard, live state, memory, the wiki and local AI. Joining a Grid still needs the Python Brain. Your Nous's memory is the same for both engines. Applies the next time the Brain starts."
+                     : "The app downloads the latest Brain by itself, checks that Noēsis signed it, and sets up its Python. Your Nous's memory is kept apart and stays when the Brain is updated.")
             }
             Section("Advanced: your own Brain folder") {
                 LabeledContent("Brain directory") {

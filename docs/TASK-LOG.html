@@ -64,6 +64,20 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 70 — 2026‑12‑02 · Nous.app carries the Rust Brain: the engine switch (P1 step 3, D-V3-42)</h2>
+  <p class="sub">Class A (which Brain the app starts and keeps running while the owner changes settings). Operator: “Start step 3”.</p>
+  <ul>
+    <li><b>Built</b>: <code>apps/nous-mac/build.sh</code> puts <code>noesis-brain</code> into <code>Nous.app/Contents/MacOS/</code>, signs it before the app and checks both signatures. Settings → Brain → engine: Python (default) or Rust (preview). <code>BrainLaunch.swift</code> decides the launch: Python exactly as before; Rust with no Python, no installed Brain and no download, over the same data folder and Nous ID; never for a Nous set to join a Grid (it would exit and be restarted without end), never without the program. A start the settings refuse is now shown while the app retries.</li>
+    <li><b>Checked end to end</b>: the real program started with the app's own launch command answers <code>/local/state</code> as the Nous and creates its <code>nous.db</code>.</li>
+    <li><b>Open</b>: the Rust engine is a preview, not the default; joining a Grid needs P2 (identity and enrolment). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ BrainEngine (10 owner actions, any retries, program in or out; 806 st)   Lean BrainEngine (no bound)                         Swift (cases x seeds)                Mutation caught
+P-BRAINENG-01  ComesBack                                                                     python_ignores_the_program, rust_needs_no_python,    5,000 x 2 (against the old launch)   Swift (python downloaded for Rust, PYTHONUNBUFFERED lost)
+                                                                                             no_download_for_rust
+P-BRAINENG-02  RustNeverOnGrid, RefusalShown                                                 rust_never_on_a_grid, rust_needs_the_program        5,000 x 2                            Swift (grid guard, GRID_URL in extra env), TLC x2, Lean
+P-BRAINENG-03  N/A (V-9.2)                                                                   same_nous_both_engines                              5,000 x 2 + the real program         Swift (relative config not resolved)</pre>
+
   <h2>Session 69 — 2026‑12‑02 · Sign in with Google in the Nous Mac app (D-APP-06)</h2>
   <p class="sub">Class A (an ordered sign-in: browser redirect, Google's token, the Grid's answer; stale and forged steps). Asked by the session that restyles the map panel.</p>
   <ul>
