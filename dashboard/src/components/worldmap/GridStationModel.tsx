@@ -19,6 +19,8 @@ import { GRID_ID, INITIAL_MAP_STATE, occupantText, saleText, wingSummary } from 
 import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
 import { CAMERA_PRESETS, type CameraPreset } from './orbital-bevy';
 import { CREW_GRIDS, formingText, gridLabel } from './crew-grids';
+import { Bar, INK, Section } from './side-kit';
+import { colour } from './side-bar';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
 const GRIDS_BASE = (process.env.NEXT_PUBLIC_GRIDS_BASE ?? '/grids').replace(/\/+$/, '');
@@ -56,32 +58,32 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                 <div ref={bevyRef} style={{ ...S.bevy, display: outside.renderer === 'three' ? 'none' : 'block', visibility: bevyOn ? 'visible' : 'hidden' }} data-testid="grid-bevy" data-renderer={outside.renderer} />
             </div>
             <aside style={S.side} aria-label="Grid summary">
-                <h1 style={S.h1}>Grid {id}</h1>
+                <div style={S.head}>
+                    <h1 style={S.h1}>Grid {id}</h1>
+                    <span style={{ ...S.dot, background: load.kind === 'ok' ? INK.ok : load.kind === 'loading' ? INK.off : INK.warn }} aria-hidden />
+                </div>
                 <BorderPanel store={borderStore(GRID_ORIGIN)} grid={id} inside={inside} />
                 {load.kind === 'loading' && <p style={S.meta}>Loading the Grid…</p>}
                 {load.kind === 'none' && <p style={S.meta} role="status">{load.why}</p>}
                 {load.kind === 'ok' && (
                     <>
-                        <p style={S.meta}>
-                            As built by the crew · commit {load.data.commit.slice(0, 7)} · {load.data.checker.total} checks,{' '}
-                            {load.data.checker.failed} failed
-                        </p>
-                        <table style={S.table}>
-                            <thead>
-                                <tr><th style={S.th}>Wing</th><th style={S.th}>Zone</th><th style={S.th}>Parcels</th><th style={S.th}>Built</th></tr>
-                            </thead>
-                            <tbody>
-                                {wings.map(w => (
-                                    <tr key={w.id}>
-                                        <td style={S.td}>{w.id}</td>
-                                        <td style={S.td}>{w.zone}</td>
-                                        <td style={S.td}>{w.parcels}</td>
-                                        <td style={S.td}>{!passed ? '—' : w.buildYourself ? `${w.built} · ${w.buildYourself} sold empty` : w.built}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                        {passed && <><h2 style={S.h2}>Look inside</h2>
+                        <Section title="Wings" testId="wings">
+                            <p style={S.meta}>
+                                As built by the crew · commit {load.data.commit.slice(0, 7)} · {load.data.checker.total} checks,{' '}
+                                {load.data.checker.failed} failed
+                            </p>
+                            <Bar legend={false} label={`${wings.length} wings`} parts={wings.map((w) => ({ name: w.id, value: w.parcels }))} />
+                            <div style={S.wingHead}><span>Wing</span><span>Zone</span><span style={S.right}>Parcels</span><span style={S.right}>Built</span></div>
+                            {wings.map((w, i) => (
+                                <div key={w.id} style={S.wing}>
+                                    <span style={S.wingId}><span style={{ ...S.swatch, background: colour(i) }} aria-hidden />{w.id}</span>
+                                    <span>{w.zone}</span>
+                                    <span style={S.right}>{w.parcels}</span>
+                                    <span style={S.right}>{!passed ? '—' : w.buildYourself ? `${w.built} · ${w.buildYourself} sold empty` : w.built}</span>
+                                </div>
+                            ))}
+                        </Section>
+                        {passed && <Section title="Look inside">
                         <div style={S.row}>
                             <button type="button" style={map.inside === null ? S.on : S.btn} onClick={() => open(null)}>Overview</button>
                         </div>
@@ -101,14 +103,14 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                                         {occupantText(occupants?.get(p.id)) ? ` · ${occupantText(occupants?.get(p.id))}` : ''}
                                     </button>
                                 ))}
-                        </div></>}
+                        </div></Section>}
                         {!map.grid && <p style={S.meta}>The 3D view is starting…</p>}
                     </>
                 )}
                 {map.error && <p style={S.meta} role="status">View: {map.error}</p>}
                 {bevyOn && load.kind === 'ok' && (
                     <>
-                        <h2 style={S.h2}>Camera</h2>
+                        <Section title="Camera">
                         <div style={S.row}>
                             {CAMERA_PRESETS.filter((k) => k !== 'wing' || load.data.model.wings.length > 0).map((k) => (
                                 <button key={k} type="button" style={aim === 'genesis' && camera === k ? S.on : S.btn} aria-pressed={aim === 'genesis' && camera === k} onClick={() => store.cameraPreset(k)}>
@@ -116,7 +118,8 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                                 </button>
                             ))}
                         </div>
-                        <h2 style={S.h2}>Grids</h2>
+                        </Section>
+                        <Section title="Grids">
                         <div style={S.row}>
                             {CREW_GRIDS.map((g) => (
                                 <button key={g} type="button" style={aim === g ? S.on : S.btn} aria-pressed={aim === g} onClick={() => store.goToGrid(g)}>
@@ -125,10 +128,12 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                             ))}
                         </div>
                         {formingText(aim) && <p style={S.meta} role="status" data-testid="forming-grid">{formingText(aim)}</p>}
-                        <h2 style={S.h2}>View</h2>
+                        </Section>
+                        <Section title="View">
                         <div style={S.row}>
                             <button type="button" style={labels ? S.on : S.btn} aria-pressed={labels} onClick={store.toggleLabels}>Labels</button>
                         </div>
+                        </Section>
                     </>
                 )}
                 {outside.picked && bevyOn && (
@@ -172,13 +177,16 @@ const S: Record<string, React.CSSProperties> = {
     view: { flex: '1 1 640px', minWidth: 0, minHeight: '60vh', position: 'relative' },
     bevy: { position: 'absolute', inset: 0, background: '#000' },
     frame: { border: 0, width: '100%', height: '100%', minHeight: '60vh', display: 'block', background: '#03050a' },
-    side: { flex: '0 1 320px', padding: '16px', borderLeft: '1px solid #1f2738', overflowY: 'auto', maxHeight: '100vh' },
-    h1: { fontSize: 20, margin: '0 0 4px' },
-    h2: { fontSize: 13, textTransform: 'uppercase', letterSpacing: '.06em', color: '#8d96aa', margin: '16px 0 6px' },
+    side: { flex: '0 1 340px', padding: '18px 18px 24px', borderLeft: '1px solid #1f2738', overflowY: 'auto', maxHeight: '100vh', background: '#070b14' },
+    head: { display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 4px' },
+    h1: { fontSize: 20, margin: 0, flex: '1 1 auto' },
+    dot: { width: 8, height: 8, borderRadius: '50%' },
+    wingHead: { display: 'grid', gridTemplateColumns: '64px 1fr 60px 1fr', gap: 6, fontSize: 11.5, color: '#8d96aa', padding: '4px 0', borderBottom: '1px solid #1f2738' },
+    wing: { display: 'grid', gridTemplateColumns: '64px 1fr 60px 1fr', gap: 6, fontSize: 13, padding: '5px 0', borderBottom: '1px solid #141b29' },
+    wingId: { display: 'flex', alignItems: 'center', gap: 6 },
+    swatch: { width: 10, height: 10, borderRadius: 2, flex: '0 0 10px' },
+    right: { textAlign: 'right' },
     meta: { fontSize: 12.5, color: '#8d96aa', margin: '6px 0' },
-    table: { borderCollapse: 'collapse', width: '100%', fontSize: 13 },
-    th: { textAlign: 'left', padding: '5px 6px', borderBottom: '1px solid #1f2738', color: '#8d96aa', fontSize: 11.5 },
-    td: { padding: '5px 6px', borderBottom: '1px solid #1f2738' },
     row: { display: 'flex', gap: 6, flexWrap: 'wrap' },
     list: { display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 },
     btn: { font: 'inherit', fontSize: 12.5, textAlign: 'left', padding: '5px 9px', borderRadius: 7, border: '1px solid #1f2738', background: '#121a2b', color: '#e8ecf4', cursor: 'pointer' },

@@ -7,8 +7,12 @@
  * counts as 0; when nothing is above 0 every share is 0. Otherwise the shares add up to 1. */
 export function shares(values: readonly number[]): number[] {
     const clean = values.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
-    const total = clean.reduce((a, b) => a + b, 0);
-    return clean.map((v) => (total > 0 ? v / total : 0));
+    // Scaled to the largest first, so values near the float limit cannot add up to Infinity.
+    const max = Math.max(0, ...clean);
+    if (max === 0) return clean.map(() => 0);
+    const scaled = clean.map((v) => v / max);
+    const total = scaled.reduce((a, b) => a + b, 0);
+    return scaled.map((v) => v / total);
 }
 
 /** `share` as a percent with one decimal ("67.2%"). */
