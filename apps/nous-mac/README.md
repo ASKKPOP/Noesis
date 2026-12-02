@@ -28,7 +28,8 @@ the **Python Brain** (default), which this app downloads and starts, or **Rust (
 `noesis-brain` program built into the app, with no Python and nothing to download. The Rust Brain
 answers everything this app asks (chat, dashboard, live state, memory, wiki, local AI) exactly as
 the Python Brain does, over the same data folder, so switching keeps the Nous's memory and Nous ID.
-It cannot join a Grid yet: with the Rust engine chosen and the Nous set to join a Grid, the app
+It keeps the Nous's own clock (D-MIND-10) and runs everything a tick does without the model; its
+planning, decisions and reflection come next (port piece P4L step 2). It cannot join a Grid yet: with the Rust engine chosen and the Nous set to join a Grid, the app
 says so and does not start it (P-BRAINENG-02). A change of engine applies the next time the Brain
 starts. The Rust core also powers Profile, the dashboard header and the configuration check. In chat the Nous is shown the last 20 messages of the conversation, and
 keeps each exchange as one of its own memories. A panel beside the chat (toolbar: Details,

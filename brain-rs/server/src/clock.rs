@@ -39,22 +39,28 @@ pub fn write(path: Option<&Path>, state: &ClockState) -> std::io::Result<()> {
     })
 }
 
+/// One look at `wall`: the tick to deliver now, if any, with its number already saved (so a
+/// tick that then fails is not retried).
+pub fn look(state: &mut Option<ClockState>, path: Option<&Path>, wall: f64, period: f64) -> std::io::Result<Option<i64>> {
+    let Some(due) = next_due(state.as_ref(), wall, period) else { return Ok(None) };
+    let next = ClockState { tick: due, at: wall };
+    *state = Some(next);
+    write(path, &next)?;
+    Ok(Some(due))
+}
+
 /// Tick until the program stops. A tick that fails is logged and not retried.
 pub async fn run(app: Arc<App>, data_dir: Option<PathBuf>, period: f64) {
     let path = data_dir.map(|d| d.join(CLOCK_FILE));
     let mut state = read(path.as_deref(), now());
     loop {
-        let t = now();
-        if let Some(due) = next_due(state.as_ref(), t, period) {
-            let next = ClockState { tick: due, at: t };
-            state = Some(next);
-            match write(path.as_deref(), &next) {
-                Err(e) => eprintln!("[Brain] own clock tick failed: {e}"),
-                Ok(()) => {
-                    let app = app.clone();
-                    if let Err(e) = tokio::task::spawn_blocking(move || app.brain.tick(due)).await {
-                        eprintln!("[Brain] own clock tick failed: {e}");
-                    }
+        match look(&mut state, path.as_deref(), now(), period) {
+            Err(e) => eprintln!("[Brain] own clock tick failed: {e}"),
+            Ok(None) => {}
+            Ok(Some(due)) => {
+                let app = app.clone();
+                if let Err(e) = tokio::task::spawn_blocking(move || app.brain.tick(due)).await {
+                    eprintln!("[Brain] own clock tick failed: {e}");
                 }
             }
         }

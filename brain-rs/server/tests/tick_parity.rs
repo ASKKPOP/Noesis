@@ -194,3 +194,62 @@ fn the_lore_search_reads_words_as_python_does() {
     // a query FTS5 cannot read finds nothing, as in Python
     assert!(store::lore_retrieve(&conn, "x_y AND", 3).is_empty());
 }
+
+/// The own clock against `own_clock.py` (`brain/parity/fixtures/own_clock.json`): the switch,
+/// the period, when a tick is due, damaged files, the file's text, the wait, and whole runs.
+#[test]
+fn the_own_clock_keeps_time_as_python_does() {
+    use noesis_brain::clock::{look_wait, next_due, own_clock_enabled, parse_period, save_text, ClockState};
+    use noesis_brain_server::clock::{look, read, write};
+    let doc = fixture("own_clock");
+    for c in doc["enabled"].as_array().unwrap() {
+        assert_eq!(own_clock_enabled(c["raw"].as_str()), c["on"].as_bool().unwrap(), "{c}");
+    }
+    for c in doc["periods"].as_array().unwrap() {
+        assert_eq!(parse_period(c["raw"].as_str()), c["period"].as_f64().unwrap(), "{c}");
+    }
+    let state_of = |v: &J| v.as_array().map(|s| ClockState { tick: s[0].as_i64().unwrap(), at: s[1].as_f64().unwrap() });
+    for c in doc["next_due"].as_array().unwrap() {
+        let s = state_of(&c["state"]);
+        assert_eq!(next_due(s.as_ref(), c["now"].as_f64().unwrap(), c["period"].as_f64().unwrap()), c["due"].as_i64(), "{c}");
+    }
+    for c in doc["files"].as_array().unwrap() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("clock.json");
+        if let Some(text) = c["file"].as_str() {
+            std::fs::write(&path, text).unwrap();
+        }
+        assert_eq!(read(Some(&path), c["now"].as_f64().unwrap()), state_of(&c["state"]), "{c}");
+    }
+    for c in doc["saves"].as_array().unwrap() {
+        let s = ClockState { tick: c["tick"].as_i64().unwrap(), at: c["at"].as_f64().unwrap() };
+        assert_eq!(save_text(&s), c["text"].as_str().unwrap());
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("clock.json");
+        write(Some(&path), &s).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), c["text"].as_str().unwrap());
+    }
+    for c in doc["waits"].as_array().unwrap() {
+        assert_eq!(look_wait(c["period"].as_f64().unwrap()), c["wait"].as_f64().unwrap(), "{c}");
+    }
+    for run in doc["runs"].as_array().unwrap() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("clock.json");
+        if let Some(text) = run["file"].as_str() {
+            std::fs::write(&path, text).unwrap();
+        }
+        let period = run["period"].as_f64().unwrap();
+        let walls: Vec<f64> = run["walls"].as_array().unwrap().iter().map(|w| w.as_f64().unwrap()).collect();
+        let mut state = read(Some(&path), walls[0]);
+        let mut delivered: Vec<i64> = Vec::new();
+        for (wall, want) in walls.iter().zip(run["looks"].as_array().unwrap()) {
+            if let Some(tick) = look(&mut state, Some(&path), *wall, period).unwrap() {
+                delivered.push(tick);
+            }
+            assert_eq!(json!(delivered), want["delivered"], "{run}");
+            let file = std::fs::read_to_string(&path).ok();
+            assert_eq!(file.as_deref(), want["file"].as_str(), "{run}");
+            assert_eq!(look_wait(period), want["wait"].as_f64().unwrap());
+        }
+    }
+}
