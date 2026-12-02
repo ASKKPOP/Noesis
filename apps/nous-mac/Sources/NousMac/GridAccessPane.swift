@@ -39,6 +39,8 @@ struct GridAccessPane: View {
     @EnvironmentObject private var account: GridAccount
     @State private var email = ""
     @State private var password = ""
+    @State private var googleSheet = GoogleWebSheet()
+    private let googleClientID = GoogleOAuth.bundledClientID
 
     private var gridProblem: String? {
         app.settings.grid == nil ? "A Grid address must start with https://. The Brain refuses any other." : nil
@@ -130,11 +132,23 @@ struct GridAccessPane: View {
                     Spacer()
                     Button("Create an Account…") { show("/portal/auth") }.disabled(portal == nil)
                 }
+                HStack {
+                    Button(action: signInWithGoogle) {
+                        Label("Sign in with Google", systemImage: "g.circle.fill")
+                    }
+                    .disabled(googleClientID == nil || app.settings.grid == nil || account.state == .signingIn)
+                    .help(googleClientID == nil
+                          ? "Google sign-in is not set up in this copy of the app yet."
+                          : "Opens Google's sign-in page. The Grid checks Google's answer and opens your Portal account.")
+                    if googleClientID == nil {
+                        Text("Not set up in this copy of the app yet.").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
             }
         } header: {
             Text("Your account")
         } footer: {
-            Text("Sign in once. Your password is kept in this Mac's Keychain, and the app signs in again by itself, so the Map and the Portal always open signed in. Sign Out forgets it.")
+            Text("Sign in once, with your email and password or with Google. The password, or Google's sign-in, is kept in this Mac's Keychain and the app signs in again by itself, so the Map and the Portal always open signed in. Sign Out forgets it.")
         }
         .onAppear { if email.isEmpty { email = app.settings.accountEmail } }
     }
@@ -145,6 +159,18 @@ struct GridAccessPane: View {
         Task {
             if await account.signIn(email: address, password: secret, grid: grid) {
                 app.settings.accountEmail = address
+                password = ""
+            }
+        }
+    }
+
+    private func signInWithGoogle() {
+        guard let grid = app.settings.grid else { return }
+        Task {
+            if let address = await account.signInWithGoogle(grid: grid, clientID: googleClientID, replacing: app.settings.accountEmail,
+                                                             authorize: googleSheet.authorize) {
+                app.settings.accountEmail = address
+                email = address
                 password = ""
             }
         }

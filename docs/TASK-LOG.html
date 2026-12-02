@@ -64,6 +64,28 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 68 — 2026‑12‑02 · Sign in with Google in the Nous Mac app (D-APP-05)</h2>
+  <p class="sub">Class A (an ordered sign-in: browser redirect, Google's token, the Grid's answer; stale and forged steps). Asked by the session that restyles the map panel.</p>
+  <ul>
+    <li><b>Built</b>: Grid Access → “Sign in with Google”. The app opens Google's page in the system sign-in sheet (ASWebAuthenticationSession), takes the code on its own redirect scheme, swaps it with PKCE S256 for an ID token (native client, no secret), checks state, nonce and client ID, and posts the token to <code>POST /portal/auth/oauth/google</code>; the Grid's session cookie goes to the app's web view as with email sign-in. Google's refresh token is kept in the Keychain so the app signs in again by itself; Sign Out revokes it.</li>
+    <li><b>Grid</b>: accepts the website's client ID and the IDs in <code>GRID_GOOGLE_NATIVE_CLIENT_IDS</code> (compose: <code>NOUS_GOOGLE_CLIENT_ID</code> in the server's <code>.env</code>). Before this, only the website's client was accepted, so a token from any native client was refused.</li>
+    <li><b>Blocked on the owner</b>: no native Google client exists. It must be created in Google Cloud (project of the website's client, type iOS, bundle ID <code>com.noesiis.nous</code>), its ID put in the server's <code>.env</code> as <code>NOUS_GOOGLE_CLIENT_ID</code> and in the app (Info.plist <code>NousGoogleClientID</code>, or <code>NOUS_GOOGLE_CLIENT_ID=… ./build.sh</code>). Until then the button is shown disabled with “Not set up in this copy of the app yet.”</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ (MacGoogle.tla, 4 attempts, 136 st; 7 attempts, 1,144 st)  Lean (MacGoogle.lean, no bound)                       PBT (cases x seeds)       Mutation caught
+P-MACGOOGLE-01  N/A (V-9.2)                                                        verifier_length, verifier_alphabet,                   10,000 x 10 (Swift)       PBT (24-byte verifier)
+                                                                                   plain_base64_not_unreserved
+P-MACGOOGLE-02  CodeOnce                                                           code_iff, wrong_state_never_code, stale_callback_noop 10,000 x 10               TLC (attempt guard dropped: CodeOnce), Lean (same), PBT (state prefix match)
+P-MACGOOGLE-03  TokenFromCurrent                                                   token_ok_iff, sign_in_needs_our_nonce,                10,000 x 10               TLC (nonce check dropped), Lean (same), PBT (nonce check inverted)
+                                                                                   stale_token_noop
+P-MACGOOGLE-04  SessionFromCurrent (GridAnswer)                                    grid_ok_iff                                           10,000 x 10               PBT (any did:noesis: accepted)
+P-MACGOOGLE-05  SessionFromCurrent, SignedOutForgets                               inv_step, inv_run, session_from_current               2,500 sequences x 10      TLC (Grid answer for any attempt), PBT (flow takes another attempt's redirect)
+P-GOOGLE-01     N/A (V-9.2)                                                        no_ids_refuse, only_blank_ids_refuse, listed_accepted 10,000 x 10 (fast-check)  PBT (empty audience accepted)
+TLC 2 clean runs + one at 7 attempts; lake build 2 clean; verification/run.sh twice: VRUN_RESULT.
+Suites: grid 561 files / 4,857 tests; nous-mac swift test 46 (2 skipped) twice; check-verification, check-wiki, no-DID count, route classes OK.
+Not verified: the real Google sign-in page and token endpoint (no native client exists yet — owner blocker); the ASWebAuthenticationSession
+sheet itself (Apple's); a Google account whose consent screen is in testing mode.</pre>
+
   <h2>Session 67 — 2026‑12‑02 · the Rust Brain as a program, piece P1 step 1 (D-V3-42)</h2>
   <p class="sub">Class A (behaviour over time: a server over a data folder other programs write; restarts). Plan <code>docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md</code>, approved by the operator (“Approve, start P1”).</p>
   <ul>

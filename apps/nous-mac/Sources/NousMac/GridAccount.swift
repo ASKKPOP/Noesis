@@ -42,7 +42,7 @@ final class GridAccount: ObservableObject {
     }
 
     /// The Portal's session cookie (COOKIE_NAME in grid/src/api/portal/auth.ts).
-    static let cookieName = "noesis_portal_token"
+    nonisolated static let cookieName = "noesis_portal_token"
     /// Sign in again once a session is this old; the Portal ends it at 24 hours.
     static let renewAfter: TimeInterval = 20 * 60 * 60
 
@@ -101,17 +101,136 @@ final class GridAccount: ObservableObject {
         }
     }
 
-    /// Sign in with the stored password when there is no session, or it is about to run out.
+    /// Sign in again by itself when there is no session, or it is about to run out: with the
+    /// stored password, else with the Google refresh token kept from a Google sign-in.
     func restore(email: String, grid: URL) async {
         if case .signingIn = state { return }
         if case .signedIn = state, let signedInAt, Date().timeIntervalSince(signedInAt) < Self.renewAfter { return }
-        guard !email.isEmpty, let password = Keychain.read(account: Self.key(email, grid), service: service) else { return }
-        await signIn(email: email, password: password, grid: grid)
+        guard !email.isEmpty else { return }
+        if let password = Keychain.read(account: Self.key(email, grid), service: service) {
+            await signIn(email: email, password: password, grid: grid)
+        } else if let kept = keptGoogle(email, grid) {
+            await googleRefresh(kept, email: email, grid: grid)
+        }
     }
 
-    /// Forget the stored password and end the session.
+    // MARK: - Sign in with Google (GoogleSignIn.swift)
+
+    /// Shows Google's sign-in page for an attempt and returns the redirect it ended on (nil =
+    /// closed). The real one is an ASWebAuthenticationSession; tests pass their own.
+    typealias Authorize = @MainActor (GoogleAttempt) async -> URL?
+
+    private var googleFlow = GoogleFlow()
+
+    /// Sign in with Google. On success the account's email is returned (from Google's token), the
+    /// refresh token goes to the Keychain so the app can sign in again by itself, and the session
+    /// cookie to the app's web view, exactly as email sign-in does.
+    @discardableResult
+    func signInWithGoogle(grid: URL, clientID: String?, replacing previous: String = "", authorize: Authorize) async -> String? {
+        guard let clientID else { return failGoogle("Google sign-in is not set up in this copy of the app (it has no Google client ID).") }
+        var rng = SystemRandomNumberGenerator()
+        guard let attempt = GoogleAttempt.make(clientID: clientID, using: &rng) else {
+            return failGoogle("The app's Google client ID is not a native client's.")
+        }
+        state = .signingIn
+        googleFlow.start(attempt)
+        let redirect = await authorize(attempt)
+        switch googleFlow.callback(redirect, for: attempt) {
+        case .code(let code):
+            guard let (data, response) = try? await session.data(for: attempt.tokenRequest(code: code)),
+                  let http = response as? HTTPURLResponse else { return failGoogle("Google could not be reached.") }
+            let tokens: GoogleOAuth.Tokens
+            switch googleFlow.tokenAnswer(status: http.statusCode, body: data, nowSec: Date().timeIntervalSince1970, for: attempt) {
+            case .ok(let t): tokens = t
+            case .refused(let why): return failGoogle(why)
+            }
+            guard await postToGrid(tokens.idToken, grid: grid, attempt: attempt) != nil else { return nil }
+            // The Grid drops a password set without proof of the email (P-GOOGLE-05); so does the app.
+            // A different account signed in before is forgotten too: one account per Grid in the app.
+            for old in Set([tokens.email, previous]) where !old.isEmpty {
+                Keychain.delete(account: Self.key(old, grid), service: service)
+                if old != tokens.email { Keychain.delete(account: Self.googleKey(old, grid), service: service) }
+            }
+            if let refresh = tokens.refreshToken {
+                _ = Keychain.save(Self.keep(clientID, refresh), account: Self.googleKey(tokens.email, grid), service: service)
+            }
+            return tokens.email
+        case .cancelled:
+            state = .signedOut
+            return nil
+        case .denied(let why):
+            return failGoogle(why == "access_denied" ? "Google sign-in was not allowed." : "Google refused the sign-in (\(why)).")
+        case .wrongState, .malformed:
+            return failGoogle("Google's answer did not belong to this sign-in.")
+        }
+    }
+
+    /// Hand Google's ID token to the Grid; on success install its session. Returns the DID.
+    private func postToGrid(_ idToken: String, grid: URL, attempt: GoogleAttempt?) async -> String? {
+        var request = URLRequest(url: grid.appendingPathComponent(GoogleOAuth.gridPath))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["id_token": idToken])
+        guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse else {
+            return failGoogle("The Grid gave no answer.")
+        }
+        let headers = http.allHeaderFields.reduce(into: [String: String]()) { $0["\($1.key)"] = "\($1.value)" }
+        let verdict = attempt.map { googleFlow.gridAnswer(status: http.statusCode, headers: headers, body: data, grid: grid, for: $0) }
+            ?? GoogleOAuth.judgeGridAnswer(status: http.statusCode, headers: headers, body: data, grid: grid)
+        switch verdict {
+        case .signedIn(let did, let cookie):
+            await install(cookie)
+            sessionCookie = cookie
+            signedInAt = Date()
+            state = .signedIn(did: did)
+            return did
+        case .refused(let why):
+            return failGoogle(why)
+        }
+    }
+
+    /// Sign in again with the refresh token Google gave at sign-in (no nonce: Google sends none).
+    private func googleRefresh(_ kept: (clientID: String, refresh: String), email: String, grid: URL) async {
+        state = .signingIn
+        let request = GoogleOAuth.refreshRequest(clientID: kept.clientID, refreshToken: kept.refresh)
+        guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse else {
+            _ = failGoogle("Google could not be reached.")
+            return
+        }
+        switch GoogleOAuth.judgeTokenAnswer(status: http.statusCode, body: data, clientID: kept.clientID, nonce: nil, nowSec: Date().timeIntervalSince1970) {
+        case .ok(let tokens) where tokens.email == email.lowercased():
+            _ = await postToGrid(tokens.idToken, grid: grid, attempt: nil)
+        case .ok:
+            _ = failGoogle("Google answered for a different account. Sign in again.")
+        case .refused:
+            // A revoked or expired refresh token: forget it; the person signs in again.
+            if http.statusCode == 400 { Keychain.delete(account: Self.googleKey(email, grid), service: service) }
+            _ = failGoogle("Google sign-in has run out. Sign in with Google again.")
+        }
+    }
+
+    private func keptGoogle(_ email: String, _ grid: URL) -> (clientID: String, refresh: String)? {
+        guard let text = Keychain.read(account: Self.googleKey(email, grid), service: service) else { return nil }
+        let parts = text.split(separator: "\n", maxSplits: 1).map(String.init)
+        return parts.count == 2 ? (parts[0], parts[1]) : nil
+    }
+
+    private static func keep(_ clientID: String, _ refresh: String) -> String { clientID + "\n" + refresh }
+    private static func googleKey(_ email: String, _ grid: URL) -> String { "google:" + key(email, grid) }
+
+    private func failGoogle(_ message: String) -> String? {
+        state = .failed(message)
+        return nil
+    }
+
+    /// Forget the stored password or Google token and end the session.
     func signOut(email: String, grid: URL) async {
         Keychain.delete(account: Self.key(email, grid), service: service)
+        if let kept = keptGoogle(email, grid) {
+            _ = try? await session.data(for: GoogleOAuth.revokeRequest(token: kept.refresh))
+            Keychain.delete(account: Self.googleKey(email, grid), service: service)
+        }
+        googleFlow.signOut()
         var request = URLRequest(url: grid.appendingPathComponent("api/v1/portal/auth/logout"))
         request.httpMethod = "POST"
         _ = try? await session.data(for: request)
