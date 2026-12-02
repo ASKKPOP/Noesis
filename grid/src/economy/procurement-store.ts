@@ -285,7 +285,7 @@ export class ProcurementStore {
     /**
      * A Nous takes a build job (operator 2026-12-01): its bid and the award are one transaction, and
      * the treasury moves the job's cap into escrow now, so the pay for its working time is there
-     * when the crew inspects. A Nous fired from this job never takes it again. One live job (active or built) per Nous. Only notices that name a
+     * when the crew inspects. A Nous once fired from any build job never takes another. One live job (active or built) per Nous. Only notices that name a
      * parcel can be taken; bidding notices keep the Polis award.
      */
     async takeAtBudget(p: { gridName: string; noticeId: string; takerDid: string; bidId: string; contractId: string; escrowId: string; currentTick: number; nowS: number; isBuildable?: (parcelId: string) => boolean }): Promise<{ awardWei: bigint }> {
@@ -308,12 +308,14 @@ export class ProcurementStore {
                 [p.gridName, p.takerDid],
             );
             if (mine.length > 0) throw new Error('already_has_job');
-            // A Nous fired from this job (it failed inspection) never takes it again.
+            // A Nous fired once (it failed an inspection) is barred from every PPS build job
+            // (operator 2026-12-01: the fired are not hired again — caps an idle Nous at one job's pay).
             const [fired] = await conn.query<RowDataPacket[]>(
-                `SELECT contract_id FROM procurement_contracts WHERE notice_id = ? AND grid_name = ? AND winner_did = ? AND status = 'fired'`,
-                [p.noticeId, p.gridName, p.takerDid],
+                `SELECT c.contract_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
+                  WHERE c.grid_name = ? AND c.winner_did = ? AND c.status = 'fired' AND n.parcel_id IS NOT NULL LIMIT 1`,
+                [p.gridName, p.takerDid],
             );
-            if (fired.length > 0) throw new Error('fired_from_job');
+            if (fired.length > 0) throw new Error('barred_after_firing');
             award = BigInt(notice.budget_wei);
             await debitTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: award, currentTick: p.currentTick });
             await conn.query(

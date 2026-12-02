@@ -131,7 +131,7 @@ describe('build jobs', () => {
         expect(h.db.contracts.get(id)!.status).toBe('fired');
         expect(h.db.accts.balanceOf(NOUS)).toBe(300n);
         expect(h.registry.get(PARCEL)!.structure).toBeNull();
-        expect((await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).json()).toEqual({ error: 'fired_from_job' });
+        expect((await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).json()).toEqual({ error: 'barred_after_firing' });
         expect((await h.post(CREDITOR, `/api/v1/procurement/notices/${N1}/take`)).statusCode).toBe(201);
         // the EAIS keeps the verdict
         const eais = await h.app.inject({ method: 'GET', url: '/api/v1/eais/records' });
