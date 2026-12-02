@@ -63,6 +63,7 @@ fn settings(scenario: &J, dir: &std::path::Path) -> Settings {
         grid_name: get("GRID_NAME").unwrap_or_else(|| "genesis".into()),
         location: get("NOUS_REGION").unwrap_or_else(|| "Agora Central".into()),
         data_dir: scenario["data_dir"].as_bool().unwrap().then(|| dir.join("brain-data")),
+        llm: Default::default(),
     }
 }
 
@@ -115,7 +116,7 @@ fn a_fresh_data_folder_has_exactly_the_python_schema() {
     let did = doc["did"].as_str().unwrap();
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("brain-data");
-    let settings = Settings { yaml: "{}\n".into(), did: did.into(), grid_name: "genesis".into(), location: "x".into(), data_dir: Some(dir.clone()) };
+    let settings = Settings { yaml: "{}\n".into(), did: did.into(), grid_name: "genesis".into(), location: "x".into(), data_dir: Some(dir.clone()), llm: Default::default() };
     let _brain = Brain::open(&settings).unwrap();
     let files = paths(&dir, did);
     for (db, path) in doc["databases"].as_array().unwrap().iter().zip(files.iter()) {

@@ -30,12 +30,18 @@ private struct LiveScreen<Content: View>: View {
     @StateObject private var data = LiveData()
     let path: String
     let every: UInt64
+    /// false: the screen scrolls its own parts.
+    var scrolls = true
     @ViewBuilder let content: (JSON) -> Content
 
     var body: some View {
         Group {
             if let value = data.value {
-                ScrollView { content(value).padding(24).frame(maxWidth: .infinity, alignment: .leading) }
+                if scrolls {
+                    ScrollView { content(value).padding(24).frame(maxWidth: .infinity, alignment: .leading) }
+                } else {
+                    content(value)
+                }
             } else if let problem = data.problem {
                 Notice(symbol: brain.isRunning ? "exclamationmark.triangle" : "moon.zzz",
                        title: brain.isRunning ? "The Brain is not answering yet" : "The Brain is stopped",
@@ -50,105 +56,302 @@ private struct LiveScreen<Content: View>: View {
 
 /// What the running Nous is right now, straight from its Brain.
 struct OverviewPane: View {
-    private let columns = [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)]
+    private let tiles = [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 360), spacing: 16, alignment: .top)]
 
     var body: some View {
         LiveScreen(path: "/local/state", every: 2) { s in
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                Card(title: s["name"].text.isEmpty ? "Nous" : s["name"].text) {
-                    KeyValue(key: "Archetype", value: s["archetype"].text)
-                    KeyValue(key: "DID", value: s["did"].text)
-                    KeyValue(key: "Grid", value: s["grid_name"].text)
-                    KeyValue(key: "Location", value: s["location"].text)
-                    KeyValue(key: "Mood", value: s["mood"].text)
-                    KeyValue(key: "Emotions", value: s["emotions"].text)
-                }
-                Card(title: "Goals") {
-                    if s["active_goals"].items.isEmpty { Text("No active goals.").foregroundStyle(.secondary) }
-                    ForEach(Array(s["active_goals"].items.enumerated()), id: \.offset) { _, goal in
-                        Text("• " + goal.text).textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 20) {
+                PaneHeader(title: s["name"].text.isEmpty ? "Nous" : s["name"].text,
+                           subtitle: [s["archetype"].text, s["did"].text].filter { !$0.isEmpty }.joined(separator: " · ")) {
+                    HStack(spacing: 8) {
+                        Badge(text: s["mood"].text, tint: coral)
+                        Badge(text: s["location"].text, tint: .blue)
+                        Badge(text: s["grid_name"].text, tint: .green)
                     }
                 }
-                Card(title: "Perception") {
-                    KeyValue(key: "World size", value: s["aisthesis"]["world_size"].text)
-                    KeyValue(key: "Latest percepts", value: s["aisthesis"]["percept_count"].text)
-                    ForEach(Array(s["aisthesis"]["percepts"].items.prefix(6).enumerated()), id: \.offset) { _, p in
-                        Text("\(p["label"].text) · \(p["kind"].text)").foregroundStyle(.secondary)
-                    }
+                LazyVGrid(columns: tiles, alignment: .leading, spacing: 12) {
+                    StatTile(label: "Goals", value: String(s["telos"]["active_goals"].items.count))
+                    StatTile(label: "World size", value: s["aisthesis"]["world_size"].text, caption: "objects seen")
+                    StatTile(label: "Percepts", value: s["aisthesis"]["percept_count"].text)
+                    StatTile(label: "Deeds", value: s["praxis"]["total_deeds"].text)
+                    StatTile(label: "Repertoire", value: s["praxis"]["repertoire_size"].text, caption: "verbs it can use")
+                    StatTile(label: "Research", value: s["synopsis"]["count"].text, caption: "digests")
                 }
-                Card(title: "Action") {
-                    KeyValue(key: "Total deeds", value: s["praxis"]["total_deeds"].text)
-                    KeyValue(key: "Repertoire", value: s["praxis"]["repertoire_size"].text + " verbs")
-                    ForEach(Array(s["praxis"]["verb_counts"].fields.prefix(8)), id: \.key) { verb, count in
-                        Text("\(verb) × \(count.text)").foregroundStyle(.secondary)
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                    PaneSection(title: "How it feels") {
+                        Text(s["emotions"].text).foregroundStyle(.secondary)
+                        let emotions = s["thymos"]["emotions"].fields.map { ($0.key, Double($0.value.text) ?? 0) }.sorted { $0.1 > $1.1 }
+                        if emotions.isEmpty { Text("Calm — no strong emotions.").foregroundStyle(.secondary) }
+                        ForEach(emotions, id: \.0) { name, v in MeterRow(label: name.capitalized, value: v, tint: coral) }
                     }
-                }
-                Card(title: "Research") {
-                    KeyValue(key: "Digests", value: s["synopsis"]["count"].text)
-                    if !s["synopsis"]["latest"].isNull {
-                        KeyValue(key: "Latest topic", value: s["synopsis"]["latest"]["topic"].text)
-                        ForEach(Array(s["synopsis"]["latest"]["key_points"].items.prefix(3).enumerated()), id: \.offset) { _, point in
-                            Text("• " + point.text).foregroundStyle(.secondary)
+                    PaneSection(title: "Goals", trailing: { Text("priority").font(.caption).foregroundStyle(.secondary) }) {
+                        let goals = s["telos"]["active_goals"].items
+                        if goals.isEmpty { Text("No active goals.").foregroundStyle(.secondary) }
+                        ForEach(Array(goals.enumerated()), id: \.offset) { _, g in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(g["description"].text).textSelection(.enabled)
+                                HStack { Meter(value: Double(g["priority"].text) ?? 0, tint: .blue); Text(g["priority"].text).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 30, alignment: .trailing) }
+                            }
                         }
                     }
-                }
-                Card(title: "Memory highlights") {
-                    if s["memory_highlights"].items.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) }
-                    ForEach(Array(s["memory_highlights"].items.enumerated()), id: \.offset) { _, m in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(m["content"].text).textSelection(.enabled)
-                            Text("importance \(m["importance"].text)").font(.caption).foregroundStyle(.secondary)
+                    PaneSection(title: "Personality") {
+                        ForEach(["openness", "conscientiousness", "extraversion", "agreeableness", "resilience", "ambition"], id: \.self) { k in
+                            MeterRow(label: k.capitalized, value: Double(s["psyche"][k].text) ?? 0, tint: .purple)
+                        }
+                    }
+                    PaneSection(title: "Action") {
+                        InfoRow(label: "Total deeds", value: s["praxis"]["total_deeds"].text)
+                        InfoRow(label: "Repertoire", value: s["praxis"]["repertoire_size"].text + " verbs")
+                        let verbs = s["praxis"]["verb_counts"].fields.map { ($0.key, Double($0.value.text) ?? 0) }.sorted { $0.1 > $1.1 }
+                        let top = verbs.first?.1 ?? 1
+                        if verbs.isEmpty { Text("No deeds yet.").foregroundStyle(.secondary) }
+                        ForEach(verbs.prefix(8), id: \.0) { verb, n in MeterRow(label: verb, value: n / max(top, 1), tint: .green, figure: String(Int(n))) }
+                    }
+                    PaneSection(title: "Perception") {
+                        InfoRow(label: "World size", value: s["aisthesis"]["world_size"].text)
+                        InfoRow(label: "Latest percepts", value: s["aisthesis"]["percept_count"].text)
+                        let percepts = s["aisthesis"]["percepts"].items
+                        if percepts.isEmpty { Text("Nothing perceived yet. It perceives the Grid once it joins one.").font(.callout).foregroundStyle(.secondary) }
+                        ForEach(Array(percepts.prefix(6).enumerated()), id: \.offset) { _, p in
+                            HStack { Text(p["label"].text); Spacer(); Badge(text: p["kind"].text, tint: .teal) }.font(.callout)
+                        }
+                    }
+                    PaneSection(title: "Research") {
+                        InfoRow(label: "Digests", value: s["synopsis"]["count"].text)
+                        if !s["synopsis"]["latest"].isNull {
+                            InfoRow(label: "Latest topic", value: s["synopsis"]["latest"]["topic"].text)
+                            ForEach(Array(s["synopsis"]["latest"]["key_points"].items.prefix(3).enumerated()), id: \.offset) { _, point in
+                                Text("• " + point.text).font(.callout).foregroundStyle(.secondary)
+                            }
+                        } else {
+                            Text("No research yet.").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    PaneSection(title: "Memory highlights") {
+                        let rows = s["memory_highlights"].items
+                        if rows.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) }
+                        ForEach(Array(rows.enumerated()), id: \.offset) { _, m in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(m["summary"].text).textSelection(.enabled)
+                                HStack(spacing: 6) {
+                                    Badge(text: m["kind"].text, tint: Palette.kind(m["kind"].text))
+                                    Text(ago(m["timestamp"].text)).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+private struct MeterRow: View {
+    let label: String
+    let value: Double
+    var tint: Color = coral
+    var figure: String?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(label).frame(width: 140, alignment: .leading)
+            Meter(value: value, tint: tint)
+            Text(figure ?? String(format: "%.2f", value)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
+        }
+        .font(.callout)
     }
 }
 
 /// The Nous's recent memories, newest first, in full.
 struct MemoryPane: View {
+    @State private var kind: String?
+    @State private var query = ""
+    @State private var order = PaneLogic.Order.newest
+    private let tiles = [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)]
+
     var body: some View {
         LiveScreen(path: "/local/memory/recent?limit=100", every: 4) { data in
             let rows = data["memories"].items
-            VStack(alignment: .leading, spacing: 14) {
-                Text("\(rows.count) most recent memories").foregroundStyle(.secondary)
-                if rows.isEmpty { Text("No memories yet.").foregroundStyle(.secondary) }
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, m in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(m["content"].text).textSelection(.enabled)
-                        Text([m["memory_type"].text, "tick \(m["tick"].text)", "importance \(m["importance"].text)", m["source_did"].text]
-                            .filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+            let items = rows.map { PaneLogic.Item(kind: $0["memory_type"].text, text: $0["content"].text + " " + $0["location"].text, weight: Double($0["importance"].text) ?? 0) }
+            let shown = PaneLogic.select(items, kind: kind, query: query, order: order)
+            let counts = PaneLogic.counts(items.map(\.kind))
+            VStack(alignment: .leading, spacing: 20) {
+                PaneHeader(title: "Memory", subtitle: "What the Nous has kept, newest first. The \(rows.count) most recent are shown.")
+                LazyVGrid(columns: tiles, alignment: .leading, spacing: 12) {
+                    StatTile(label: "Memories", value: String(rows.count))
+                    StatTile(label: "Average importance", value: items.isEmpty ? "" : String(format: "%.1f", items.map(\.weight).reduce(0, +) / Double(items.count)), caption: "out of 10")
+                    StatTile(label: "Reflections", value: String(items.filter { $0.kind == "reflection" }.count), caption: "its own insights")
+                    StatTile(label: "Latest", value: rows.first.map { ago($0["created_at"].text) } ?? "", caption: rows.first?["location"].text ?? "")
+                }
+                if !counts.isEmpty {
+                    PaneSection(title: "By kind") {
+                        StackedBar(parts: counts.map { ($0.kind, Double($0.count), Palette.kind($0.kind)) })
                     }
-                    Divider()
+                }
+                HStack(spacing: 10) {
+                    Picker("Kind", selection: $kind) {
+                        Text("All").tag(String?.none)
+                        ForEach(counts, id: \.kind) { Text($0.kind.capitalized).tag(String?.some($0.kind)) }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 520)
+                    TextField("Search memories", text: $query).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                    Picker("Order", selection: $order) {
+                        Text("Newest").tag(PaneLogic.Order.newest)
+                        Text("Most important").tag(PaneLogic.Order.weightiest)
+                    }
+                    .labelsHidden().frame(width: 150)
+                }
+                if shown.isEmpty { Text(rows.isEmpty ? "No memories yet." : "No memory matches.").foregroundStyle(.secondary) }
+                let groups = order == .newest ? PaneLogic.runs(shown.map { dayHeading(rows[$0]["created_at"].text) })
+                    : [(key: "Most important first", positions: Array(shown.indices))]
+                ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(group.key).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        ForEach(group.positions, id: \.self) { p in MemoryRow(m: rows[shown[p]]) }
+                    }
                 }
             }
         }
+    }
+}
+
+private struct MemoryRow: View {
+    let m: JSON
+
+    var body: some View {
+        let importance = Double(m["importance"].text) ?? 0
+        HStack(alignment: .top, spacing: 14) {
+            RoundedRectangle(cornerRadius: 2).fill(Palette.kind(m["memory_type"].text)).frame(width: 4)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(m["content"].text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Badge(text: m["memory_type"].text, tint: Palette.kind(m["memory_type"].text))
+                    Text([m["location"].text, "tick \(m["tick"].text)", ago(m["created_at"].text)].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 12)
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(String(format: "%.1f", importance)).font(.callout.monospacedDigit().weight(.medium))
+                Meter(value: importance / 10, tint: Palette.kind(m["memory_type"].text), height: 4).frame(width: 60)
+                Text("importance").font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.12)))
     }
 }
 
 /// What the Nous has written down as knowledge.
 struct WikiPane: View {
+    @State private var kind: String?
+    @State private var query = ""
+    @State private var selected: String?
+
     var body: some View {
-        LiveScreen(path: "/local/wiki/pages", every: 6) { data in
+        LiveScreen(path: "/local/wiki/pages", every: 6, scrolls: false) { data in
             let pages = data["pages"].items
-            VStack(alignment: .leading, spacing: 16) {
-                if pages.isEmpty { Text("The personal wiki is empty.").foregroundStyle(.secondary) }
-                ForEach(Array(pages.enumerated()), id: \.offset) { _, p in
-                    Card(title: p["title"].text) {
-                        Text("\(p["category"].text) · confidence \(Int(((Double(p["confidence"].text) ?? 0) * 100).rounded()))%")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(p["content"].text).textSelection(.enabled)
-                        if !p["source"].text.isEmpty {
-                            Text("source: \(p["source"].text)").font(.caption).foregroundStyle(.secondary)
+            let items = pages.map { PaneLogic.Item(kind: $0["category"].text, text: $0["title"].text + " " + $0["content"].text, weight: Double($0["confidence"].text) ?? 0) }
+            let shown = PaneLogic.select(items, kind: kind, query: query, order: .newest)
+            let counts = PaneLogic.counts(items.map(\.kind))
+            let current = pages.first { $0["title"].text == selected } ?? shown.first.map { pages[$0] }
+            HSplitView {
+                VStack(alignment: .leading, spacing: 12) {
+                    PaneHeader(title: "Personal Wiki", subtitle: "\(pages.count) pages it has written")
+                    TextField("Search pages", text: $query).textFieldStyle(.roundedBorder)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            Chip(text: "All \(pages.count)", on: kind == nil, tint: .secondary) { kind = nil }
+                            ForEach(counts, id: \.kind) { c in
+                                Chip(text: "\(c.kind.replacingOccurrences(of: "_", with: " ").capitalized) \(c.count)", on: kind == c.kind, tint: Palette.kind(c.kind)) { kind = c.kind }
+                            }
+                        }
+                    }
+                    if pages.isEmpty { Text("The personal wiki is empty.").foregroundStyle(.secondary) }
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 4) {
+                            ForEach(shown, id: \.self) { i in
+                                let p = pages[i]
+                                Button { selected = p["title"].text } label: {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        HStack {
+                                            Text(p["title"].text).font(.body.weight(.medium))
+                                            Spacer()
+                                            Badge(text: p["category"].text, tint: Palette.kind(p["category"].text))
+                                        }
+                                        Text(p["content"].text).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                                        Meter(value: Double(p["confidence"].text) ?? 0, tint: Palette.kind(p["category"].text), height: 3)
+                                    }
+                                    .padding(10)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(current?["title"].text == p["title"].text ? Color.accentColor.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
                 }
+                .padding(20)
+                .frame(minWidth: 300, idealWidth: 360, maxWidth: 460)
+                Group {
+                    if let p = current { WikiDetail(page: p) } else { Notice(symbol: "book.closed", title: "No page", message: "Choose a page on the left.") }
+                }
+                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
 }
 
+private struct Chip: View {
+    let text: String
+    let on: Bool
+    let tint: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(text).font(.callout)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .foregroundStyle(on ? Color.white : Color.primary)
+                .background(on ? tint : Color.secondary.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct WikiDetail: View {
+    let page: JSON
+
+    var body: some View {
+        let confidence = Double(page["confidence"].text) ?? 0
+        let tint = Palette.kind(page["category"].text)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 8) {
+                    Badge(text: page["category"].text, tint: tint)
+                    Text("version \(page["version"].text)").font(.caption).foregroundStyle(.secondary)
+                }
+                Text(page["title"].text).font(.system(size: 28, weight: .semibold)).textSelection(.enabled)
+                Text(page["content"].text).font(.body).lineSpacing(4).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                PaneSection(title: "About this page") {
+                    HStack(spacing: 10) {
+                        Text("Confidence").foregroundStyle(.secondary)
+                        Meter(value: confidence, tint: tint)
+                        Text("\(Int((confidence * 100).rounded()))%").monospacedDigit()
+                    }
+                    .font(.callout)
+                    InfoRow(label: "Source", value: page["source"].text)
+                    InfoRow(label: "Updated", value: ago(page["updated_at"].text))
+                    InfoRow(label: "Version", value: page["version"].text)
+                }
+            }
+            .padding(28)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}

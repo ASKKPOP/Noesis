@@ -64,7 +64,7 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
-  <h2>Session 68 — 2026‑12‑02 · Sign in with Google in the Nous Mac app (D-APP-05)</h2>
+  <h2>Session 69 — 2026‑12‑02 · Sign in with Google in the Nous Mac app (D-APP-06)</h2>
   <p class="sub">Class A (an ordered sign-in: browser redirect, Google's token, the Grid's answer; stale and forged steps). Asked by the session that restyles the map panel.</p>
   <ul>
     <li><b>Built</b>: Grid Access → “Sign in with Google”. The app opens Google's page in the system sign-in sheet (ASWebAuthenticationSession), takes the code on its own redirect scheme, swaps it with PKCE S256 for an ID token (native client, no secret), checks state, nonce and client ID, and posts the token to <code>POST /portal/auth/oauth/google</code>; the Grid's session cookie goes to the app's web view as with email sign-in. Google's refresh token is kept in the Keychain so the app signs in again by itself; Sign Out revokes it.</li>
@@ -85,6 +85,27 @@ TLC 2 clean runs + one at 7 attempts; lake build 2 clean; verification/run.sh tw
 Suites: grid 561 files / 4,857 tests; nous-mac swift test 46 (2 skipped) twice; check-verification, check-wiki, no-DID count, route classes OK.
 Not verified: the real Google sign-in page and token endpoint (no native client exists yet — owner blocker); the ASWebAuthenticationSession
 sheet itself (Apple's); a Google account whose consent screen is in testing mode.</pre>
+  <h2>Session 68 — 2026‑12‑02 · the Rust Brain chats: model clients, <code>/local/chat</code>, <code>/local-ai/*</code> (P1 step 2, D-V3-42)</h2>
+  <p class="sub">Class A (turns in flight together; mood and memories change). Operator: “Start step 2”, then “Finish it and merge”.</p>
+  <ul>
+    <li><b>Built</b> in <code>brain-rs/server</code>: <code>llm.rs</code> (Ollama; Claude over the Messages API with the SDK's retries, <code>x-should-retry</code> and the <code>temperature</code> refusal; the router: primary then large, “is it up” first) and <code>chat.rs</code> + <code>Brain::chat</code> (triggers → model → settle → one <code>event</code> memory). <code>GET /local-ai/models</code> and <code>/status</code>. Without a data folder, memories live in memory, as Python's <code>:memory:</code>.</li>
+    <li><b>Fixtures</b> recorded from the real Python clients and server: <code>llm_wire.json</code> (45 Ollama, 60 Claude incl. 39 shapes of a 2xx body the SDK does not validate, 6 router cases; exact bytes sent, httpx's and the SDK's exact error texts) and <code>local_chat.json</code> (69 requests in 6 scenarios, the model requests, the memories kept). All replay in Rust.</li>
+    <li><b>Found by the mutation check</b>: my first TLA+ model did not catch a refused request moving the mood; added <code>MoodOnlyFromAcceptedTurns</code>. Found by a second seed: a test generator produced a blank text (the Brain was right to refuse it); kept as a regression case.</li>
+    <li><b>Open</b>: step 3 (bundle the program in Nous.app, engine switch). The app still starts the Python Brain. Nothing deployed (the Brain runs on the operator's Mac).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LocalChat (3 turns interleaved, mood 0..20, 2 triggers, 3 sends; 682,570 st)  Lean LocalChat (no bound)                         PBT (cases x seeds)                          Mutation caught
+P-LOCALCHAT-01  GateBeforeModel, MoodOnlyFromAcceptedTurns                                          accepted_text_in_bounds                           1,000 x 4 (Rust) + diff 1,000 x 3            PBT (local-AI secret skipped), TLC (triggers before the secret)
+P-LOCALCHAT-02  OneMemoryPerAnsweredTurn                                                            one_memory_iff_answered_with_text,                1,000 x 4 stateful + diff 1,000 x 3          PBT (memory for an empty reply), TLC, Lean
+                                                                                                    memories_counted
+P-LOCALCHAT-03  N/A (V-9.2)                                                                         kept_at_most_20, kept_is_the_end,                 1,000 x 4 + diff 1,000 x 3                   PBT (history 21), Lean (hypothesis dropped)
+                                                                                                    short_history_kept_whole, long_history_shows_20
+P-LOCALCHAT-04  RouterOrder                                                                         first_reply_wins, nobody_up, last_error_reported, 1,000 x 4 router + 1,000 x 4 Claude          PBT (crash not ending, 3 SDK retries, temperature not
+                                                                                                    crash_stops, at_most_three_sends                  (reference SDK model)                        remembered), TLC (503 without the large model)
+P-LOCALCHAT-05  MoodSettledOncePerReply                                                             feel/decay_in_range, decay_lowers_by_one,         1,000 x 4 stateful (exact intensities)       PBT (settled before the reply is read), TLC (settled twice),
+                                                                                                    turn_mood_in_range, failed_turn_not_settled                                                    Lean (hypothesis dropped)
+P-LOCALCHAT-06  N/A (V-9.3)                                                                         N/A (V-9.3)                                       Python vs Rust live, 1,000 x 3 seeds         diff (prompt wording), fixture (memory text)
+Suites, TLC and lake build: see the PR description (two full passes after the fixes).</pre>
 
   <h2>Session 67 — 2026‑12‑02 · the Rust Brain as a program, piece P1 step 1 (D-V3-42)</h2>
   <p class="sub">Class A (behaviour over time: a server over a data folder other programs write; restarts). Plan <code>docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md</code>, approved by the operator (“Approve, start P1”).</p>

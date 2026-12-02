@@ -77,3 +77,29 @@ fn digits(s: &[char], negative: bool) -> Option<i64> {
     }
     Some(if negative { -value } else { value })
 }
+
+/// `float(text)`: Unicode digits and whitespace read as Python reads them, single
+/// underscores between digits, `inf` / `infinity` / `nan` in any case. `None` where Python raises.
+pub fn parse_float(text: &str) -> Option<f64> {
+    let mapped: String = text
+        .chars()
+        .map(|c| if is_space(c) { ' ' } else { decimal_digit(c).map_or(c, |d| char::from(b'0' + d)) })
+        .collect();
+    let s = mapped.trim_matches(|c: char| c == ' ' || c.is_ascii_whitespace());
+    let chars: Vec<char> = s.chars().collect();
+    let mut cleaned = String::with_capacity(s.len());
+    for (i, &c) in chars.iter().enumerate() {
+        if c == '_' {
+            let between = i > 0 && chars[i - 1].is_ascii_digit() && chars.get(i + 1).is_some_and(char::is_ascii_digit);
+            if !between {
+                return None;
+            }
+            continue;
+        }
+        if !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')) {
+            return None;
+        }
+        cleaned.push(c);
+    }
+    cleaned.parse().ok()
+}

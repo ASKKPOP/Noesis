@@ -1,11 +1,14 @@
-"""Differential property test: the Rust Brain answers the Mac app's read routes exactly as
-the Python Brain does (P-LOCALRS-06; inputs also cover P-LOCALRS-01…04).
+"""Differential property test: the Rust Brain answers the Mac app's routes exactly as the
+Python Brain does — the read routes (P-LOCALRS-06; inputs also cover P-LOCALRS-01…04) and the
+chat and local-AI routes (P-LOCALCHAT-06; inputs also cover P-LOCALCHAT-01…05).
 
 Both Brains run for real on 127.0.0.1 over the same data folder: the Python Brain's aiohttp
 server in a thread, the Rust Brain as its program (`brain-rs/server`, binary `noesis-brain`).
 Hypothesis generates requests (method, path, query, secret header), stored rows (memories and
 wiki pages with every timestamp form the Brain writes) and whole configurations; status,
-Content-Type, Allow and the body text must be byte-identical.
+Content-Type, Allow and the body text must be byte-identical. For the chat, both Brains ask
+one scripted model server (each on its own path), and what each sent it, the mood and the
+memories kept must be identical too.
 
 Needs the Rust program: NOESIS_BRAIN_RS_BIN=<path to noesis-brain>, else the tests are
 skipped (CI builds it first, see .github/workflows/tests.yml).
@@ -90,9 +93,10 @@ def _wait(port: int, proc: subprocess.Popen | None = None) -> None:
     raise RuntimeError(f"nothing listens on {port}")
 
 
-def _start_rust(config_path: Path, port: int, data_dir: Path | None, name: str = "june") -> subprocess.Popen:
+def _start_rust(config_path: Path, port: int, data_dir: Path | None, name: str = "june",
+                extra: dict[str, str] | None = None) -> subprocess.Popen:
     env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""), "BRAIN_HTTP_SECRET": SECRET,
-           "BRAIN_HTTP_PORT": str(port), "NOUS_CONFIG": str(config_path), "NOUS_NAME": name}
+           "BRAIN_HTTP_PORT": str(port), "NOUS_CONFIG": str(config_path), "NOUS_NAME": name, **(extra or {})}
     if data_dir is not None:
         env["BRAIN_DATA_DIR"] = str(data_dir)
     proc = subprocess.Popen([RS_BIN], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -127,7 +131,7 @@ class _PythonServer:
 _CONNECTIONS: dict[int, http.client.HTTPConnection] = {}
 
 
-def _ask(port: int, method: str, target: str, secret: str | None) -> tuple[Any, ...]:
+def _ask(port: int, method: str, target: str, secret: str | None, body: bytes | None = None) -> tuple[Any, ...]:
     """One request on a kept-alive connection per server (thousands of requests would
     otherwise use up the local ports)."""
     for attempt in (1, 2):
@@ -138,7 +142,10 @@ def _ask(port: int, method: str, target: str, secret: str | None) -> tuple[Any, 
             conn.putrequest(method, target, skip_accept_encoding=True)
             if secret is not None:
                 conn.putheader("X-Brain-Secret", secret)
-            conn.endheaders()
+            if body is not None:
+                conn.putheader("Content-Type", "application/json")
+                conn.putheader("Content-Length", str(len(body)))
+            conn.endheaders(body)
             res = conn.getresponse()
             out = (res.status, res.getheader("Content-Type", ""), res.getheader("Allow"), res.read().decode("utf-8"))
             if res.will_close:
@@ -153,18 +160,88 @@ def _ask(port: int, method: str, target: str, secret: str | None) -> tuple[Any, 
     raise AssertionError("unreachable")
 
 
+class _ModelServer:
+    """A scripted Ollama for both Brains: the Python Brain asks it under /py, the Rust Brain
+    under /rs. Each case sets how it answers (`mode`); what each Brain sent is kept per path."""
+
+    def __init__(self) -> None:
+        self.loop = asyncio.new_event_loop()
+        threading.Thread(target=self.loop.run_forever, daemon=True).start()
+        self.mode: dict[str, Any] = {"kind": "reply", "text": "Hello."}
+        self.sent: dict[str, list[str]] = {"py": [], "rs": []}
+        self.calls: dict[str, int] = {"py": 0, "rs": 0}
+        self.port = _free_port()
+        asyncio.run_coroutine_threadsafe(self._start(), self.loop).result(30)
+        _wait(self.port)
+
+    def reset(self, mode: dict[str, Any]) -> None:
+        self.mode = mode
+        self.sent = {"py": [], "rs": []}
+        self.calls = {"py": 0, "rs": 0}
+
+    async def _start(self) -> None:
+        app = web.Application()
+        app.router.add_route("*", "/{who}/api/{what}", self._handle)
+        self.runner = web.AppRunner(app)
+        await self.runner.setup()
+        await web.TCPSite(self.runner, "127.0.0.1", self.port).start()
+
+    async def _handle(self, request: web.Request) -> web.Response:
+        who, what = request.match_info["who"], request.match_info["what"]
+        body = (await request.read()).decode("utf-8")
+        self.sent[who].append(f"{request.method} /api/{what} {body}")
+        kind = self.mode["kind"]
+        if what == "tags":
+            if kind == "down":
+                return web.Response(status=500)
+            if kind == "tags_odd":
+                return web.json_response({"models": [{"name": 7}, {"model": "nameless"}]})
+            return web.json_response({"models": [{"name": "qwen3:4b"}, {"name": "모델"}]})
+        self.calls[who] += 1
+        first = self.calls[who] == 1
+        if kind == "fail" or (kind == "fail_then_reply" and first):
+            return web.Response(status=500, text="boom")
+        if kind == "not_found":
+            return web.json_response({"error": "no such model"}, status=404)
+        if kind == "number":
+            return web.json_response({"message": {"content": 42}})
+        if kind == "garbage":
+            return web.Response(text="<html>")
+        return web.json_response({"message": {"role": "assistant", "content": self.mode["text"]}, "done": True})
+
+    def url(self, who: str) -> str:
+        return f"http://127.0.0.1:{self.port}/{who}"
+
+    def close(self) -> None:
+        asyncio.run_coroutine_threadsafe(self.runner.cleanup(), self.loop).result(10)
+        self.loop.call_soon_threadsafe(self.loop.stop)
+
+
 @pytest.fixture(scope="module")
-def pair():
+def model():
+    server = _ModelServer()
+    yield server
+    server.close()
+
+
+def _ollama_brain(nous: str, config: str, data_dir: Path | None, host: str) -> Any:
+    """`create_brain_app_from_env` for a Nous off the Grid on Ollama: LLM_MODEL on every tier."""
+    return create_brain_app(nous_name=nous, config_data=yaml.safe_load(config), data_dir=str(data_dir) if data_dir else None,
+                            llm_provider="ollama", ollama_host=host, small_model_override="qwen3:4b",
+                            primary_model_override="qwen3:4b", large_model_override="qwen3:4b").handler
+
+
+@pytest.fixture(scope="module")
+def pair(model):
     """Both Brains over one data folder, prefilled through the Python Brain's own stores."""
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         config = Path(tmp) / "june.yaml"
         config.write_text(CONFIG, encoding="utf-8")
         os.environ.pop("NOUS_DID", None)
-        py = _PythonServer(lambda: create_brain_app(nous_name="june", config_data=yaml.safe_load(CONFIG),
-                                                    data_dir=str(data)).handler, _free_port())
+        py = _PythonServer(lambda: _ollama_brain("june", CONFIG, data, model.url("py")), _free_port())
         rs_port = _free_port()
-        rs = _start_rust(config, rs_port, data)
+        rs = _start_rust(config, rs_port, data, extra={"OLLAMA_HOST": model.url("rs")})
         try:
             yield {"py": py.port, "rs": rs_port, "db": data / "nous.db"}
         finally:
@@ -175,7 +252,8 @@ def pair():
 
 # Python routes that are later pieces of the port: with the right secret the Rust Brain says
 # so (501) where the Python Brain answers; everything before that (routing, secret) is alike.
-LATER = ("/local/chat", "/local-ai/models", "/local-ai/status")
+# Since step 2 every route the Mac app uses is served, so none of the generated paths is here.
+LATER: tuple[str, ...] = ()
 
 
 def _same(pair: dict, method: str, target: str, secret: str | None) -> None:
@@ -445,3 +523,124 @@ def test_p_localrs_06_any_configuration_reports_alike(text, name) -> None:
             rs.wait(10)
     assert (status, ctype) == (200, "application/json; charset=utf-8")
     assert body == want, f"config:\n{text}\npython: {want}\nrust:   {body}"
+
+
+# ── the chat and the local-AI routes ─────────────────────────────────────────
+
+CHAT_CONFIG = (
+    "identity: {name: Kai, archetype: The Listener}\n"
+    "psyche:\n  personality: {openness: high}\n  values: [curiosity]\n"
+    "thymos:\n  baseline_mood: calm\n  emotional_intensity: high\n"
+    "  triggers:\n    joy: [garden, Sun]\n    fear: [storm]\n    anger: [unfair]\n    sadness: [loss]\n"
+    "telos:\n  short_term: [\"learn the names of the stars\"]\n"
+)
+
+NOW_FORM = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{6})?\+00:00")
+
+
+@pytest.fixture(scope="module")
+def chat_pair(model):
+    """Both Brains as one Nous, each with its own data folder (each keeps its own memories)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        config = Path(tmp) / "kai.yaml"
+        config.write_text(CHAT_CONFIG, encoding="utf-8")
+        os.environ.pop("NOUS_DID", None)
+        py = _PythonServer(lambda: _ollama_brain("kai", CHAT_CONFIG, Path(tmp) / "py", model.url("py")), _free_port())
+        rs_port = _free_port()
+        rs = _start_rust(config, rs_port, Path(tmp) / "rs", "kai", extra={"OLLAMA_HOST": model.url("rs")})
+        try:
+            yield {"py": py.port, "rs": rs_port, "model": model}
+        finally:
+            rs.terminate()
+            rs.wait(10)
+            py.close()
+
+
+# Text without lone surrogates: no app can send one (a documented difference, parity/README.md).
+CHAT_TEXT = st.text(alphabet=st.characters(blacklist_categories=("Cs",)), max_size=24)
+WORDS = st.sampled_from(["garden", "Sun", "SUN", "storm", "unfair", "loss", "  ", "\t", "\u3000", "__", "hello", "é", "🌱",
+                         "\"", "\\", "\n"])
+
+
+@st.composite
+def chat_text(draw) -> Any:
+    kind = draw(st.integers(0, 19))
+    if kind == 0:
+        return draw(st.sampled_from([None, 5, ["hi"], {"t": 1}, True, 1.5]))
+    if kind == 1:
+        return "x" * draw(st.sampled_from([3999, 4000, 4001]))
+    if kind == 2:
+        return draw(st.sampled_from(["", " ", "\t\n", "\u3000"]))
+    return draw(st.sampled_from(["Hi", "  Hello  ", "Say"])) + "".join(draw(st.lists(st.one_of(WORDS, CHAT_TEXT), max_size=5)))
+
+
+@st.composite
+def history(draw) -> Any:
+    kind = draw(st.integers(0, 29))
+    if kind == 0:
+        return draw(st.sampled_from(["nope", {"role": "human"}, 3]))
+    items = []
+    for _ in range(draw(st.integers(0, 24))):
+        if draw(st.integers(0, 299)) == 0:
+            items.append(draw(st.sampled_from([None, "human", {"role": "robot", "text": "x"}, {"role": "nous"},
+                                               {"role": "human", "text": 1}, {"role": "nous", "text": "y" * 4001}])))
+        else:
+            items.append({"role": draw(st.sampled_from(["human", "nous"])), "text": draw(CHAT_TEXT)})
+    return items
+
+
+@st.composite
+def chat_bodies(draw) -> bytes:
+    kind = draw(st.integers(0, 29))
+    if kind == 0:
+        return draw(st.sampled_from([b"", b"not json", b"[1]", b'"text"', b"{", b'{"text": NaN}', b"\xef\xbb\xbf{}",
+                                     b'{"text": "a\xff"}']))
+    body: dict[str, Any] = {}
+    if draw(st.integers(0, 29)):
+        body["text"] = draw(chat_text())
+    if draw(st.booleans()):
+        body["history"] = draw(history())
+    if draw(st.integers(0, 9)) == 0:
+        body["other"] = 1
+    return json.dumps(body, ensure_ascii=draw(st.booleans())).encode("utf-8")
+
+
+MODES = st.integers(0, 9).flatmap(lambda n: (
+    st.builds(lambda t: {"kind": "reply", "text": t}, st.one_of(CHAT_TEXT, st.sampled_from(["  padded  ", " ", "", "\n"])))
+    if n < 6 else
+    st.sampled_from([{"kind": k} for k in ("fail", "fail_then_reply", "not_found", "down", "number", "garbage", "tags_odd")])
+)).map(lambda m: {"text": "Fine.", **m})
+
+
+def _masked(answer: tuple[Any, ...], model: _ModelServer) -> tuple[Any, ...]:
+    status, ctype, allow, body = answer
+    for who in ("py", "rs"):
+        body = body.replace(model.url(who), "{model}")
+    return status, ctype, allow, NOW_FORM.sub("<now>", body)
+
+
+@seed(SEED)
+@pbt
+@given(action=st.sampled_from(["chat", "chat", "chat", "chat", "models", "status"]), body=chat_bodies(), mode=MODES,
+       secret=st.integers(0, 19).flatmap(lambda n: st.just(SECRET) if n else st.sampled_from([None, "wrong", ""])))
+def test_p_localchat_06_chat_and_local_ai_alike(chat_pair, action, body, mode, secret) -> None:
+    """P-LOCALCHAT-06 (and -01 the gate, -02 one memory per answered turn, -03 the request
+    checks and history, -04 the router's order, -05 the mood): the same request to both Brains
+    gets the same answer, the model server is sent the same requests, and afterwards both report
+    the same mood and keep the same memories. The cases run as one sequence, so mood and
+    memories carry over from case to case."""
+    model = chat_pair["model"]
+    model.reset(mode)
+    if action == "chat":
+        method, target, payload = "POST", "/local/chat", body
+    else:
+        method, target, payload = "GET", f"/local-ai/{action}", None
+    py = _masked(_ask(chat_pair["py"], method, target, secret, payload), model)
+    rs = _masked(_ask(chat_pair["rs"], method, target, secret, payload), model)
+    event(f"{action} → {py[0]}")
+    assert rs == py, f"{method} {target} {payload!r} mode={mode}\npython: {py!r}\nrust:   {rs!r}"
+    assert model.sent["rs"] == model.sent["py"], f"{payload!r} mode={mode}: the model server was sent different requests"
+    for check in ("/local/state", "/local/memory/recent?limit=5"):
+        py = _masked(_ask(chat_pair["py"], "GET", check, SECRET), model)
+        rs = _masked(_ask(chat_pair["rs"], "GET", check, SECRET), model)
+        assert rs == py, f"after {payload!r} mode={mode}: {check}\npython: {py!r}\nrust:   {rs!r}"

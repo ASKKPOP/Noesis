@@ -79,31 +79,27 @@ private struct TickControl: View {
 
 private struct NousDetail: View {
     let view: NousView
+    private let columns = [GridItem(.adaptive(minimum: 380), spacing: 16, alignment: .top)]
 
     var body: some View {
         HSplitView {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 16) {
                     Identity(view: view)
-                    BodyState(view: view)
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                        BodyState(view: view)
+                        Personality(traits: view.personality)
+                    }
                     Goals(goals: view.goals)
-                    Personality(traits: view.personality)
                     if !view.triggers.isEmpty { Triggers(triggers: view.triggers) }
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minWidth: 480)
+            .frame(minWidth: 520)
             PromptPane(prompt: view.systemPrompt)
-                .frame(minWidth: 360)
+                .frame(minWidth: 380)
         }
-    }
-}
-
-private struct SectionTitle: View {
-    let text: String
-    var body: some View {
-        Text(text).font(.headline)
     }
 }
 
@@ -111,30 +107,33 @@ private struct Identity: View {
     let view: NousView
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(view.name).font(.system(size: 34, weight: .semibold))
-            Text([view.archetype, view.birthDate.isEmpty ? "" : "born \(view.birthDate)"].filter { !$0.isEmpty }.joined(separator: " · "))
-                .foregroundStyle(.secondary)
-            HStack(spacing: 16) {
-                LabeledValue(label: "Mood", value: view.mood)
-                LabeledValue(label: "Feels", value: view.emotionalIntensity)
-                LabeledValue(label: "Speaks", value: view.communicationStyle)
+        HStack(alignment: .center, spacing: 20) {
+            ZStack {
+                Circle().fill(LinearGradient(colors: [coral, coral.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Text(String(view.name.prefix(1)).uppercased()).font(.system(size: 34, weight: .semibold)).foregroundStyle(.white)
             }
-            if !view.values.isEmpty {
-                Text("Values: " + view.values.joined(separator: ", ")).foregroundStyle(.secondary)
+            .frame(width: 76, height: 76)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(view.name).font(.system(size: 30, weight: .semibold))
+                Text([view.archetype, view.birthDate.isEmpty ? "" : "born \(view.birthDate)"].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Badge(text: "mood: \(view.mood)", tint: coral)
+                    Badge(text: "feels \(view.emotionalIntensity)", tint: .orange)
+                    Badge(text: "speaks \(view.communicationStyle)", tint: .blue)
+                }
+                if !view.values.isEmpty {
+                    HStack(spacing: 6) {
+                        Text("Values").font(.caption).foregroundStyle(.secondary)
+                        ForEach(view.values, id: \.self) { Badge(text: $0, tint: .green) }
+                    }
+                }
             }
+            Spacer()
         }
-    }
-}
-
-private struct LabeledValue: View {
-    let label: String
-    let value: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.body.weight(.medium))
-        }
+        .padding(20)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.secondary.opacity(0.15)))
     }
 }
 
@@ -142,20 +141,23 @@ private struct BodyState: View {
     let view: NousView
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(text: "Body at tick \(String(view.tick))")
+        PaneSection(title: "Body at tick \(String(view.tick))") {
             if let starved = view.starvedAt {
                 Label("Left alone, this Nous starves at tick \(String(starved)).", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(coral)
             }
-            HStack(alignment: .top, spacing: 36) {
+            HStack(alignment: .top, spacing: 28) {
                 GaugeList(title: "Needs", gauges: view.needs)
                 GaugeList(title: "Drives", gauges: view.drives)
             }
-            Text(String(format: "Sense of time: %.2f× (1.00 is neutral; curiosity stretches it, boredom shrinks it)", view.subjectiveMultiplier))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            HStack(spacing: 10) {
+                Text("Sense of time").foregroundStyle(.secondary)
+                Meter(value: min(view.subjectiveMultiplier / 2, 1), tint: .purple)
+                Text(String(format: "%.2f×", view.subjectiveMultiplier)).monospacedDigit()
+            }
+            .font(.callout)
+            Text("1.00 is neutral; curiosity stretches time, boredom shrinks it.").font(.caption).foregroundStyle(.secondary)
             if !view.events.isEmpty {
                 DisclosureGroup("Changes so far (\(view.events.count))") {
                     VStack(alignment: .leading, spacing: 3) {
@@ -179,20 +181,15 @@ private struct GaugeList: View {
     let gauges: [NousView.Gauge]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             ForEach(gauges) { gauge in
                 HStack(spacing: 8) {
                     Text(gauge.name).frame(width: 84, alignment: .leading)
-                    HStack(spacing: 3) {
-                        ForEach(0..<3, id: \.self) { step in
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(step < filled(gauge.level) ? coral : Color.secondary.opacity(0.2))
-                                .frame(width: 18, height: 8)
-                        }
-                    }
+                    Steps(filled: filled(gauge.level))
                     Text(gauge.level).foregroundStyle(.secondary).frame(width: 36, alignment: .leading)
                 }
+                .font(.callout)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(gauge.name): \(gauge.level)")
             }
@@ -202,8 +199,20 @@ private struct GaugeList: View {
     private func filled(_ level: String) -> Int {
         switch level {
         case "high": return 3
-        case "med": return 2
+        case "med", "medium": return 2
         default: return 1
+        }
+    }
+}
+
+private struct Steps: View {
+    let filled: Int
+    var tint: Color = coral
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<3, id: \.self) { step in
+                Capsule().fill(step < filled ? tint : Color.secondary.opacity(0.2)).frame(width: 16, height: 6)
+            }
         }
     }
 }
@@ -212,30 +221,31 @@ private struct Goals: View {
     let goals: [NousView.Goal]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Goals")
+        PaneSection(title: "Goals", trailing: { Text("\(goals.count) · priority").font(.caption).foregroundStyle(.secondary) }) {
             if goals.isEmpty {
                 Text("No goals.").foregroundStyle(.secondary)
             }
             ForEach(goals) { goal in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(goal.horizon.replacingOccurrences(of: "_", with: "-"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 84, alignment: .leading)
+                HStack(alignment: .center, spacing: 12) {
+                    Badge(text: goal.horizon.replacingOccurrences(of: "_", with: "-"), tint: horizonTint(goal.horizon))
+                        .frame(width: 104, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(goal.description)
                         if goal.domain == "economic" {
                             Text("standing economic target").font(.caption).foregroundStyle(coral)
                         }
                     }
-                    Spacer()
-                    Text(String(format: "priority %.1f", goal.priority))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 12)
+                    Meter(value: goal.priority, tint: horizonTint(goal.horizon)).frame(width: 90)
+                    Text(String(format: "%.1f", goal.priority)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 26, alignment: .trailing)
                 }
+                .padding(.vertical, 2)
             }
         }
+    }
+
+    private func horizonTint(_ h: String) -> Color {
+        h.hasPrefix("short") ? .green : h.hasPrefix("medium") ? .blue : .purple
     }
 }
 
@@ -243,14 +253,17 @@ private struct Personality: View {
     let traits: [NousView.Trait]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Personality")
+        PaneSection(title: "Personality") {
             ForEach(traits) { trait in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(trait.dimension.capitalized).frame(width: 150, alignment: .leading)
-                    Text(trait.level).font(.body.weight(.medium)).frame(width: 64, alignment: .leading)
-                    Text(trait.description).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 10) {
+                        Text(trait.dimension.capitalized).frame(width: 150, alignment: .leading)
+                        Steps(filled: trait.level == "high" ? 3 : trait.level == "medium" ? 2 : 1, tint: .purple)
+                        Text(trait.level).foregroundStyle(.secondary)
+                    }
+                    Text(trait.description).font(.caption).foregroundStyle(.secondary)
                 }
+                .font(.callout)
             }
         }
     }
@@ -260,13 +273,13 @@ private struct Triggers: View {
     let triggers: [NousView.Trigger]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "What moves it")
+        PaneSection(title: "What moves it") {
             ForEach(triggers) { trigger in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(trigger.emotion.capitalized).frame(width: 150, alignment: .leading)
-                    Text(trigger.words.joined(separator: " · ")).foregroundStyle(.secondary)
+                    Text(trigger.emotion.capitalized).frame(width: 110, alignment: .leading)
+                    HStack(spacing: 6) { ForEach(trigger.words, id: \.self) { Badge(text: $0, tint: Palette.kind(trigger.emotion)) } }
                 }
+                .font(.callout)
             }
         }
     }
@@ -277,25 +290,35 @@ private struct PromptPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("System prompt").font(.headline)
-                    Text("Sent with every model call at this tick").font(.caption).foregroundStyle(.secondary)
+                    Text("Who the Nous is, sent with every model call at this tick · ≈\(ChatContext.tokens(ChatContext.length(prompt))) tokens")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Copy") {
+                Button {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(prompt, forType: .string)
-                }
+                } label: { Label("Copy", systemImage: "doc.on.doc") }
             }
             .padding(16)
             Divider()
             ScrollView {
-                Text(prompt)
-                    .font(.system(.callout, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(prompt.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
+                        if line.hasPrefix("## ") {
+                            Text(String(line.dropFirst(3))).font(.system(.callout, design: .monospaced).weight(.semibold))
+                                .foregroundStyle(coral).padding(.top, 10)
+                        } else {
+                            Text(line.isEmpty ? " " : line).font(.system(.callout, design: .monospaced))
+                                .foregroundStyle(line.hasPrefix("- ") || line.hasPrefix("  - ") ? Color.primary : Color.primary.opacity(0.85))
+                        }
+                    }
+                }
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
             }
         }
         .background(Color(nsColor: .textBackgroundColor))

@@ -113,6 +113,11 @@ struct DashboardPane: View {
 
     private var modelCard: some View {
         Card(title: "Thinks with") {
+            if app.settings.brainProvider == .claude {
+                let label = ClaudeModel.all.first { $0.id == app.settings.claudeModel }?.label ?? app.settings.claudeModel
+                Text("Claude · \(label)").font(.title3.weight(.medium))
+                Text("Anthropic, with your key. Each reply goes to Anthropic.").font(.callout).foregroundStyle(.secondary)
+            } else {
             Text(model).font(.title3.weight(.medium))
             if let models {
                 if models.contains(where: { $0.name == model }) {
@@ -126,6 +131,7 @@ struct DashboardPane: View {
                 }
             } else {
                 Text("The local model server is not answering.").font(.callout).foregroundStyle(coral)
+            }
             }
             Button("Local AI") { app.pane = .localAI }.buttonStyle(.link)
         }

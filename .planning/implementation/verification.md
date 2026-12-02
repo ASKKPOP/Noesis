@@ -36,7 +36,8 @@ The toolchain was bootstrapped on 2026-11-23. **Six areas are verified under the
 `grid/src/work/work-logic.ts`, `grid/src/work/work-service.ts`; and a Nous's part in it, `P-NOUSWORK-01…03`,
 `brain/src/noesis_brain/work_logic.py`, `work_cycle.py`; 2026-11-25) and whom a Brain trusts to teach it
 a skill (`P-SKILLTRUST-01…03`, `brain/src/noesis_brain/social_logic.py`); since 2026-12-02 also the Rust Brain's
-read routes for the Mac app (`P-LOCALRS-01…06`, `brain-rs/server/`). Everything else written before
+read routes for the Mac app (`P-LOCALRS-01…06`, `brain-rs/server/`) and its chat, local-AI routes and model
+clients (`P-LOCALCHAT-01…06`, `brain-rs/server/src/{chat,llm}.rs`). Everything else written before
 2026-11-23 is unverified.
 
 | Piece | Where |

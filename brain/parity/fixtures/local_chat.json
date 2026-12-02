@@ -1,0 +1,1915 @@
+{
+ "fixture": "local_chat",
+ "version": 1,
+ "secret": "p1-local-secret",
+ "now_form": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{6})?\\+00:00",
+ "scenarios": [
+  {
+   "name": "ollama_kai",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high, resilience: medium}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\n  emotional_intensity: high\n  triggers:\n    joy: [garden, Sun]\n    fear: [storm]\n    anger: [unfair]\ntelos:\n  short_term: [\"learn the names of the stars\"]\n",
+   "nous_name": "kai",
+   "env": {
+    "LLM_PROVIDER": "ollama",
+    "LLM_MODEL": "qwen3:4b",
+    "OLLAMA_HOST": "{stub}"
+   },
+   "data_dir": true,
+   "did": "did:noesis:nous:kai",
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     },
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"model\": \"nameless\"}]}"
+     },
+     {
+      "status": 503,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     },
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"Padded, but read.\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"Any content type is read as JSON.\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"  Hello. I am Kai \\u2014 \\ubc18\\uac00\\uc6cc\\uc694.  \"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"How lovely! \\ud83c\\udf31\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"There is more: the stars have names.\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"I hear you.\\n\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"A storm? That frightens me.\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \" \\n \"}, \"done\": true}"
+     },
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "boom"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"Second time lucky.\"}, \"done\": true}"
+     },
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "boom"
+     },
+     {
+      "status": 404,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"error\": \"model not found\"}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"content\": 42}}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "<html>"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": null,
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\"}",
+     "status": 401,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "401: Unauthorized"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "wrong",
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\"}",
+     "status": 401,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "401: Unauthorized"
+    },
+    {
+     "method": "GET",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "status": 405,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "405: Method Not Allowed",
+     "allow": "POST"
+    },
+    {
+     "method": "PUT",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "status": 405,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "405: Method Not Allowed",
+     "allow": "POST"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "not json",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "body must be JSON"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "body must be JSON"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "  {\"text\": \"padded json\"}  \n",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"Padded, but read.\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "﻿{\"text\": \"bom\"}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "body must be JSON"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "[1]",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is required"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "",
+     "body_hex": "7b2274657874223a2022ff227d",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "body must be JSON"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "",
+     "body_repeat": [
+      "a",
+      1048577
+     ],
+     "status": 413,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "Maximum request body size 1048576 exceeded, actual body size 1048577"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "text/plain",
+     "body": "{\"text\": \"hi\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"Any content type is read as JSON.\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "\"text\"",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is required"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": NaN}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is required"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is required"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"\"}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is required"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \" \\t\\n　\"}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is required"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": 5}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is required"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": null}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is required"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": [\"hi\"]}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is required"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text is longer than 4000 characters"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"__skill_offer\"}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text may not start with '__'"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"  __padded\"}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "text may not start with '__'"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\", \"history\": \"nope\"}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "history must be a list"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\", \"history\": {\"role\": \"human\"}}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "history must be a list"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\", \"history\": [{\"role\": \"robot\", \"text\": \"x\"}]}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "each history item needs role 'human' or 'nous' and text"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\", \"history\": [{\"role\": \"human\"}]}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "each history item needs role 'human' or 'nous' and text"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\", \"history\": [{\"role\": \"human\", \"text\": 1}]}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "each history item needs role 'human' or 'nous' and text"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\", \"history\": [{\"role\": \"nous\", \"text\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}]}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "each history item needs role 'human' or 'nous' and text"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\", \"history\": [\"human\"]}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "each history item needs role 'human' or 'nous' and text"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"hi\", \"history\": [null]}",
+     "status": 400,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "each history item needs role 'human' or 'nous' and text"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Hello, Kai.\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"Hello. I am Kai \\u2014 \\ubc18\\uac00\\uc6cc\\uc694.\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"  The garden is in bloom and the Sun is out.  \", \"history\": null}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"How lovely! \\ud83c\\udf31\"}"
+    },
+    {
+     "method": "GET",
+     "path": "/local/state",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"joy\", \"emotions\": \"Mood: joy. Active emotions: joy(0.9)\", \"active_goals\": [\"learn the names of the stars\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"joy\", \"emotions\": {\"joy\": 0.95, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"The garden is in bloom and the Sun is out.\\\" \\u2014 I answered: \\\"How lovely! \\ud83c\\udf31\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"Hello, Kai.\\\" \\u2014 I answered: \\\"Hello. I am Kai \\u2014 \\ubc18\\uac00\\uc6cc\\uc694.\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"hi\\\" \\u2014 I answered: \\\"Any content type is read as JSON.\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"padded json\\\" \\u2014 I answered: \\\"Padded, but read.\\\"\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Tell me more.\", \"history\": [{\"role\": \"human\", \"text\": \"Hello, Kai.\"}, {\"role\": \"nous\", \"text\": \"Hello! — 안녕\"}, {\"role\": \"human\", \"text\": \"\"}]}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"There is more: the stars have names.\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"history\": [{\"role\": \"human\", \"text\": \"turn 0\"}, {\"role\": \"nous\", \"text\": \"turn 1\"}, {\"role\": \"human\", \"text\": \"turn 2\"}, {\"role\": \"nous\", \"text\": \"turn 3\"}, {\"role\": \"human\", \"text\": \"turn 4\"}, {\"role\": \"nous\", \"text\": \"turn 5\"}, {\"role\": \"human\", \"text\": \"turn 6\"}, {\"role\": \"nous\", \"text\": \"turn 7\"}, {\"role\": \"human\", \"text\": \"turn 8\"}, {\"role\": \"nous\", \"text\": \"turn 9\"}, {\"role\": \"human\", \"text\": \"turn 10\"}, {\"role\": \"nous\", \"text\": \"turn 11\"}, {\"role\": \"human\", \"text\": \"turn 12\"}, {\"role\": \"nous\", \"text\": \"turn 13\"}, {\"role\": \"human\", \"text\": \"turn 14\"}, {\"role\": \"nous\", \"text\": \"turn 15\"}, {\"role\": \"human\", \"text\": \"turn 16\"}, {\"role\": \"nous\", \"text\": \"turn 17\"}, {\"role\": \"human\", \"text\": \"turn 18\"}, {\"role\": \"nous\", \"text\": \"turn 19\"}, {\"role\": \"human\", \"text\": \"turn 20\"}, {\"role\": \"nous\", \"text\": \"turn 21\"}, {\"role\": \"human\", \"text\": \"turn 22\"}, {\"role\": \"nous\", \"text\": \"turn 23\"}, {\"role\": \"human\", \"text\": \"turn 24\"}]}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"I hear you.\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Is a storm coming? It's unfair!\", \"text2\": \"ignored\", \"history\": []}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"A storm? That frightens me.\"}"
+    },
+    {
+     "method": "GET",
+     "path": "/local/state",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"joy\", \"emotions\": \"Mood: joy. Active emotions: joy(0.8), anger(0.6), fear(0.6)\", \"active_goals\": [\"learn the names of the stars\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"joy\", \"emotions\": {\"joy\": 0.7999999999999998, \"sadness\": 0.0, \"anger\": 0.55, \"fear\": 0.55, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"Is a storm coming? It's unfair!\\\" \\u2014 I answered: \\\"A storm? That frightens me.\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\\" \\u2014 I answered: \\\"I hear you.\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"Tell me more.\\\" \\u2014 I answered: \\\"There is more: the stars have names.\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"The garden is in bloom and the Sun is out.\\\" \\u2014 I answered: \\\"How lovely! \\ud83c\\udf31\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"Hello, Kai.\\\" \\u2014 I answered: \\\"Hello. I am Kai \\u2014 \\ubc18\\uac00\\uc6cc\\uc694.\\\"\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Say nothing.\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Second chance.\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"Second time lucky.\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"No luck.\"}",
+     "status": 503,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"error\": \"The model could not answer: [router] All providers exhausted for tier=primary. Last error: [ollama] HTTP error: Client error '404 Not Found' for url '{stub}/api/chat'\\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Anyone there?\"}",
+     "status": 503,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"error\": \"The model could not answer: [router] All providers exhausted for tier=primary. Last error: None\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Speak in numbers.\"}",
+     "status": 500,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "500 Internal Server Error\n\nServer got itself in trouble"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Speak in garbage.\"}",
+     "status": 500,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "500 Internal Server Error\n\nServer got itself in trouble"
+    },
+    {
+     "method": "GET",
+     "path": "/local/state",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"joy\", \"emotions\": \"Mood: joy. Active emotions: joy(0.7), anger(0.5), fear(0.5)\", \"active_goals\": [\"learn the names of the stars\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"joy\", \"emotions\": {\"joy\": 0.6999999999999997, \"sadness\": 0.0, \"anger\": 0.45, \"fear\": 0.45, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"Second chance.\\\" \\u2014 I answered: \\\"Second time lucky.\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"Is a storm coming? It's unfair!\\\" \\u2014 I answered: \\\"A storm? That frightens me.\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\\" \\u2014 I answered: \\\"I hear you.\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"Tell me more.\\\" \\u2014 I answered: \\\"There is more: the stars have names.\\\"\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"The garden is in bloom and the Sun is out.\\\" \\u2014 I answered: \\\"How lovely! \\ud83c\\udf31\\\"\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}"
+    },
+    {
+     "method": "GET",
+     "path": "/local/memory/recent",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"count\": 8, \"memories\": [{\"memory_type\": \"event\", \"content\": \"My human told me: \\\"Second chance.\\\" \\u2014 I answered: \\\"Second time lucky.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:kai\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}, {\"memory_type\": \"event\", \"content\": \"My human told me: \\\"Is a storm coming? It's unfair!\\\" \\u2014 I answered: \\\"A storm? That frightens me.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:kai\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}, {\"memory_type\": \"event\", \"content\": \"My human told me: \\\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\\" \\u2014 I answered: \\\"I hear you.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:kai\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}, {\"memory_type\": \"event\", \"content\": \"My human told me: \\\"Tell me more.\\\" \\u2014 I answered: \\\"There is more: the stars have names.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:kai\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}, {\"memory_type\": \"event\", \"content\": \"My human told me: \\\"The garden is in bloom and the Sun is out.\\\" \\u2014 I answered: \\\"How lovely! \\ud83c\\udf31\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:kai\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}, {\"memory_type\": \"event\", \"content\": \"My human told me: \\\"Hello, Kai.\\\" \\u2014 I answered: \\\"Hello. I am Kai \\u2014 \\ubc18\\uac00\\uc6cc\\uc694.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:kai\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}, {\"memory_type\": \"event\", \"content\": \"My human told me: \\\"hi\\\" \\u2014 I answered: \\\"Any content type is read as JSON.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:kai\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}, {\"memory_type\": \"event\", \"content\": \"My human told me: \\\"padded json\\\" \\u2014 I answered: \\\"Padded, but read.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:kai\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}]}"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/models",
+     "secret": null,
+     "status": 401,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "401: Unauthorized"
+    },
+    {
+     "method": "POST",
+     "path": "/local-ai/models",
+     "secret": "p1-local-secret",
+     "status": 405,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "405: Method Not Allowed",
+     "allow": "GET,HEAD"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/models",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"models\": [\"qwen3:4b\", \"gpt-oss:20b\", \"\\ubaa8\\ub378:latest\"], \"ollama_available\": true}"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/models",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 500,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "500 Internal Server Error\n\nServer got itself in trouble"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/models",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"models\": [], \"ollama_available\": false}"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/status",
+     "secret": "wrong",
+     "status": 401,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "401: Unauthorized"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/status",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"status\": \"ok\", \"provider\": \"ollama\", \"fallback_provider\": null}"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/status",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"status\": \"degraded\", \"provider\": \"ollama\", \"fallback_provider\": null}"
+    }
+   ],
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: padded json\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: hi\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Hello, Kai.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(1.0)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: The garden is in bloom and the Sun is out.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.9)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Hello, Kai.\\nKai: Hello! — 안녕\\nYour human: \\nYour human: Tell me more.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.9)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nKai: turn 5\\nYour human: turn 6\\nKai: turn 7\\nYour human: turn 8\\nKai: turn 9\\nYour human: turn 10\\nKai: turn 11\\nYour human: turn 12\\nKai: turn 13\\nYour human: turn 14\\nKai: turn 15\\nYour human: turn 16\\nKai: turn 17\\nYour human: turn 18\\nKai: turn 19\\nYour human: turn 20\\nKai: turn 21\\nYour human: turn 22\\nKai: turn 23\\nYour human: turn 24\\nYour human: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.8), anger(0.6), fear(0.6)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Is a storm coming? It's unfair!\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.8), anger(0.6), fear(0.6)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Say nothing.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.7), anger(0.5), fear(0.5)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Second chance.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.7), anger(0.5), fear(0.5)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Second chance.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.7), anger(0.5), fear(0.5)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: No luck.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.7), anger(0.5), fear(0.5)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: No luck.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.7), anger(0.5), fear(0.5)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Speak in numbers.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: joy. Active emotions: joy(0.7), anger(0.5), fear(0.5)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Speak in garbage.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    }
+   ],
+   "data": {
+    "nous.db": {
+     "memories": {
+      "columns": [
+       "id",
+       "memory_type",
+       "content",
+       "importance",
+       "source_did",
+       "location",
+       "tick",
+       "created_at"
+      ],
+      "rows": [
+       [
+        1,
+        "event",
+        "My human told me: \"padded json\" — I answered: \"Padded, but read.\"",
+        7.0,
+        "did:noesis:nous:kai",
+        "",
+        0,
+        "<now>"
+       ],
+       [
+        2,
+        "event",
+        "My human told me: \"hi\" — I answered: \"Any content type is read as JSON.\"",
+        7.0,
+        "did:noesis:nous:kai",
+        "",
+        0,
+        "<now>"
+       ],
+       [
+        3,
+        "event",
+        "My human told me: \"Hello, Kai.\" — I answered: \"Hello. I am Kai — 반가워요.\"",
+        7.0,
+        "did:noesis:nous:kai",
+        "",
+        0,
+        "<now>"
+       ],
+       [
+        4,
+        "event",
+        "My human told me: \"The garden is in bloom and the Sun is out.\" — I answered: \"How lovely! 🌱\"",
+        7.0,
+        "did:noesis:nous:kai",
+        "",
+        0,
+        "<now>"
+       ],
+       [
+        5,
+        "event",
+        "My human told me: \"Tell me more.\" — I answered: \"There is more: the stars have names.\"",
+        7.0,
+        "did:noesis:nous:kai",
+        "",
+        0,
+        "<now>"
+       ],
+       [
+        6,
+        "event",
+        "My human told me: \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" — I answered: \"I hear you.\"",
+        7.0,
+        "did:noesis:nous:kai",
+        "",
+        0,
+        "<now>"
+       ],
+       [
+        7,
+        "event",
+        "My human told me: \"Is a storm coming? It's unfair!\" — I answered: \"A storm? That frightens me.\"",
+        7.0,
+        "did:noesis:nous:kai",
+        "",
+        0,
+        "<now>"
+       ],
+       [
+        8,
+        "event",
+        "My human told me: \"Second chance.\" — I answered: \"Second time lucky.\"",
+        7.0,
+        "did:noesis:nous:kai",
+        "",
+        0,
+        "<now>"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "ollama_no_data_dir",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high, resilience: medium}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\n  emotional_intensity: high\n  triggers:\n    joy: [garden, Sun]\n    fear: [storm]\n    anger: [unfair]\ntelos:\n  short_term: [\"learn the names of the stars\"]\n",
+   "nous_name": "kai",
+   "env": {
+    "LLM_PROVIDER": "ollama",
+    "LLM_MODEL": "gpt-oss:20b",
+    "OLLAMA_HOST": "{stub}"
+   },
+   "data_dir": false,
+   "did": "did:noesis:nous:kai",
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"Remembered in memory only.\"}, \"done\": true}"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Remember this.\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"Remembered in memory only.\"}"
+    },
+    {
+     "method": "GET",
+     "path": "/local/memory/recent",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"count\": 1, \"memories\": [{\"memory_type\": \"event\", \"content\": \"My human told me: \\\"Remember this.\\\" \\u2014 I answered: \\\"Remembered in memory only.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:kai\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}]}"
+    },
+    {
+     "method": "GET",
+     "path": "/local/state",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"My human told me: \\\"Remember this.\\\" \\u2014 I answered: \\\"Remembered in memory only.\\\"\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}"
+    }
+   ],
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"gpt-oss:20b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Remember this.\\n\\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    }
+   ],
+   "data": {}
+  },
+  {
+   "name": "ollama_base_path",
+   "yaml": "identity: {name: Pip}\n",
+   "nous_name": "pip",
+   "env": {
+    "LLM_PROVIDER": "ollama",
+    "OLLAMA_HOST": "{stub}/ollama/"
+   },
+   "data_dir": true,
+   "did": "did:noesis:nous:pip",
+   "script": {
+    "GET /ollama/api/tags": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "POST /ollama/api/chat": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"Found you.\"}, \"done\": true}"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Where are you?\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"Found you.\"}"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/models",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"models\": [\"qwen3:4b\", \"gpt-oss:20b\", \"\\ubaa8\\ub378:latest\"], \"ollama_available\": true}"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/status",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"status\": \"ok\", \"provider\": \"ollama\", \"fallback_provider\": null}"
+    }
+   ],
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/ollama/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/ollama/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Pip, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\n: a unique autonomous being in this world.\\nYour core values: No core values defined.\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: medium — balanced between tradition and exploration\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: neutral (calm, no strong emotions)\\n\\n## Your Goals\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Where are you?\\n\\nReply to their last message in character as Pip. Plain prose, 1-4 sentences. Give only your reply.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/ollama/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/ollama/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    }
+   ],
+   "data": {
+    "nous.db": {
+     "memories": {
+      "columns": [
+       "id",
+       "memory_type",
+       "content",
+       "importance",
+       "source_did",
+       "location",
+       "tick",
+       "created_at"
+      ],
+      "rows": [
+       [
+        1,
+        "event",
+        "My human told me: \"Where are you?\" — I answered: \"Found you.\"",
+        7.0,
+        "did:noesis:nous:pip",
+        "",
+        0,
+        "<now>"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "claude_sky",
+   "yaml": "identity: {name: Sky, archetype: The Navigator}\nthymos: {baseline_mood: curious}\n",
+   "nous_name": "sky",
+   "env": {
+    "LLM_PROVIDER": "claude",
+    "ANTHROPIC_API_KEY": "sk-ant-test-key",
+    "ANTHROPIC_BASE_URL": "{stub}"
+   },
+   "data_dir": true,
+   "did": "did:noesis:nous:sky",
+   "script": {
+    "POST /v1/messages": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"h\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"h\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     },
+     {
+      "status": 400,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"invalid_request_error\", \"message\": \"`temperature` is deprecated for this model.\"}, \"request_id\": \"req_011\"}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"Hello, human.\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"h\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"Again, hello.\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     },
+     {
+      "status": 401,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"authentication_error\", \"message\": \"invalid x-api-key\"}, \"request_id\": \"req_011\"}"
+     },
+     {
+      "status": 401,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"authentication_error\", \"message\": \"invalid x-api-key\"}, \"request_id\": \"req_011\"}"
+     },
+     {
+      "status": 401,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"authentication_error\", \"message\": \"invalid x-api-key\"}, \"request_id\": \"req_011\"}"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/local-ai/models",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"models\": [\"claude-opus-4-6\", \"claude-sonnet-4-6\", \"claude-haiku-4-5-20251001\"], \"ollama_available\": true}"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/status",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"status\": \"ok\", \"provider\": \"ollama\", \"fallback_provider\": null}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Hello from the app.\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"Hello, human.\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"And again.\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"Again, hello.\"}"
+    },
+    {
+     "method": "GET",
+     "path": "/local/memory/recent",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"count\": 2, \"memories\": [{\"memory_type\": \"event\", \"content\": \"My human told me: \\\"And again.\\\" \\u2014 I answered: \\\"Again, hello.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:sky\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}, {\"memory_type\": \"event\", \"content\": \"My human told me: \\\"Hello from the app.\\\" \\u2014 I answered: \\\"Hello, human.\\\"\", \"importance\": 7.0, \"source_did\": \"did:noesis:nous:sky\", \"location\": \"\", \"tick\": 0, \"created_at\": \"<now>\"}]}"
+    },
+    {
+     "method": "GET",
+     "path": "/local-ai/status",
+     "query": "",
+     "secret": "p1-local-secret",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"status\": \"degraded\", \"provider\": \"ollama\", \"fallback_provider\": null}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Are you there?\"}",
+     "status": 503,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"error\": \"The model could not answer: [router] All providers exhausted for tier=primary. Last error: None\"}"
+    }
+   ],
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-sonnet-4-6\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-sonnet-4-6\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Hello from the app.\\n\\nReply to their last message in character as Sky. Plain prose, 1-4 sentences. Give only your reply.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Sky, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Navigator: a unique autonomous being in this world.\\nYour core values: No core values defined.\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: medium — balanced between tradition and exploration\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: curious (calm, no strong emotions)\\n\\n## Your Goals\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\",\"temperature\":0.7}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Hello from the app.\\n\\nReply to their last message in character as Sky. Plain prose, 1-4 sentences. Give only your reply.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Sky, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Navigator: a unique autonomous being in this world.\\nYour core values: No core values defined.\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: medium — balanced between tradition and exploration\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: curious (calm, no strong emotions)\\n\\n## Your Goals\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-sonnet-4-6\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: And again.\\n\\nReply to their last message in character as Sky. Plain prose, 1-4 sentences. Give only your reply.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Sky, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Navigator: a unique autonomous being in this world.\\nYour core values: No core values defined.\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: medium — balanced between tradition and exploration\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: curious (calm, no strong emotions)\\n\\n## Your Goals\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-sonnet-4-6\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-sonnet-4-6\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-opus-4-8\"}"
+    }
+   ],
+   "data": {
+    "nous.db": {
+     "memories": {
+      "columns": [
+       "id",
+       "memory_type",
+       "content",
+       "importance",
+       "source_did",
+       "location",
+       "tick",
+       "created_at"
+      ],
+      "rows": [
+       [
+        1,
+        "event",
+        "My human told me: \"Hello from the app.\" — I answered: \"Hello, human.\"",
+        7.0,
+        "did:noesis:nous:sky",
+        "",
+        0,
+        "<now>"
+       ],
+       [
+        2,
+        "event",
+        "My human told me: \"And again.\" — I answered: \"Again, hello.\"",
+        7.0,
+        "did:noesis:nous:sky",
+        "",
+        0,
+        "<now>"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "claude_chosen_model",
+   "yaml": "identity: {name: Sky}\n",
+   "nous_name": "sky",
+   "env": {
+    "LLM_PROVIDER": "anthropic",
+    "LLM_MODEL": "claude-opus-4-8",
+    "ANTHROPIC_API_KEY": "sk-ant-test-key",
+    "ANTHROPIC_BASE_URL": "{stub}"
+   },
+   "data_dir": true,
+   "did": "did:noesis:nous:sky",
+   "script": {
+    "POST /v1/messages": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"h\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"Opus here.\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Which model?\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"Opus here.\"}"
+    }
+   ],
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-opus-4-8\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Which model?\\n\\nReply to their last message in character as Sky. Plain prose, 1-4 sentences. Give only your reply.\"}],\"model\":\"claude-opus-4-8\",\"system\":\"You are Sky, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\n: a unique autonomous being in this world.\\nYour core values: No core values defined.\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: medium — balanced between tradition and exploration\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: neutral (calm, no strong emotions)\\n\\n## Your Goals\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\",\"temperature\":0.7}"
+    }
+   ],
+   "data": {
+    "nous.db": {
+     "memories": {
+      "columns": [
+       "id",
+       "memory_type",
+       "content",
+       "importance",
+       "source_did",
+       "location",
+       "tick",
+       "created_at"
+      ],
+      "rows": [
+       [
+        1,
+        "event",
+        "My human told me: \"Which model?\" — I answered: \"Opus here.\"",
+        7.0,
+        "did:noesis:nous:sky",
+        "",
+        0,
+        "<now>"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "claude_yaml_models",
+   "yaml": "identity: {name: Sky}\nllm:\n  models: {primary: claude-haiku-4-5-20251001, large: claude-opus-4-8}\n",
+   "nous_name": "sky",
+   "env": {
+    "LLM_PROVIDER": "claude",
+    "LLM_MODEL": "qwen3:4b",
+    "ANTHROPIC_API_KEY": "sk-ant-test-key",
+    "ANTHROPIC_BASE_URL": "{stub}"
+   },
+   "data_dir": true,
+   "did": "did:noesis:nous:sky",
+   "script": {
+    "POST /v1/messages": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"h\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     },
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain",
+       "x-should-retry": "false"
+      },
+      "body": ""
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"h\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"From the large model.\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/local/chat",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "{\"text\": \"Which model?\"}",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"reply\": \"From the large model.\"}"
+    }
+   ],
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-haiku-4-5-20251001\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Which model?\\n\\nReply to their last message in character as Sky. Plain prose, 1-4 sentences. Give only your reply.\"}],\"model\":\"claude-haiku-4-5-20251001\",\"system\":\"You are Sky, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\n: a unique autonomous being in this world.\\nYour core values: No core values defined.\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: medium — balanced between tradition and exploration\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: neutral (calm, no strong emotions)\\n\\n## Your Goals\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\",\"temperature\":0.7}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-opus-4-8\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/messages",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "x-api-key": "sk-ant-test-key",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Your human is talking with you privately, on their own machine. The conversation so far:\\n\\nYour human: Which model?\\n\\nReply to their last message in character as Sky. Plain prose, 1-4 sentences. Give only your reply.\"}],\"model\":\"claude-opus-4-8\",\"system\":\"You are Sky, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\n: a unique autonomous being in this world.\\nYour core values: No core values defined.\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: medium — balanced between tradition and exploration\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: neutral (calm, no strong emotions)\\n\\n## Your Goals\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\",\"temperature\":0.7}"
+    }
+   ],
+   "data": {
+    "nous.db": {
+     "memories": {
+      "columns": [
+       "id",
+       "memory_type",
+       "content",
+       "importance",
+       "source_did",
+       "location",
+       "tick",
+       "created_at"
+      ],
+      "rows": [
+       [
+        1,
+        "event",
+        "My human told me: \"Which model?\" — I answered: \"From the large model.\"",
+        7.0,
+        "did:noesis:nous:sky",
+        "",
+        0,
+        "<now>"
+       ]
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

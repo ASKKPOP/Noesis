@@ -3,11 +3,14 @@
 //!
 //! Step 1: the Mac app's read routes over the Brain's data folder, answering exactly as
 //! the Python Brain does (`brain/parity/fixtures/local_http.json`, `sqlite.json`).
-//! Chat, the local-AI routes and joining a Grid are later steps; until then a Nous that
-//! needs them runs on the Python Brain.
+//! Step 2: the model clients, the chat and the local-AI routes (`llm_wire.json`,
+//! `local_chat.json`). Joining a Grid is a later piece; until then a Nous on a Grid runs on
+//! the Python Brain.
 
 pub mod brain;
+pub mod chat;
 pub mod env;
 pub mod http;
+pub mod llm;
 pub mod schema;
 pub mod store;
