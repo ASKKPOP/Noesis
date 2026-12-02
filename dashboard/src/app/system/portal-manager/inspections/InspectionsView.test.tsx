@@ -1,7 +1,7 @@
 /** The Portal administrator's inspection page (D-MONEY-12). */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import InspectionsPage from './page';
+import InspectionsPage from './InspectionsView';
 import { createInspectionsStore } from '@/lib/stores/inspections-store';
 
 function jsonResp(body: unknown, status = 200): Response {
