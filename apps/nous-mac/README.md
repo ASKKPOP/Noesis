@@ -21,12 +21,19 @@ Everything the Electron manager did, plus chat, a dashboard and a model picker:
 | Grid Access | your account on the Grid (email + password; password in the Keychain, the app signs in again by itself so Map and Portal pages open signed in), the Grid address, a switch for the Nous joining (`GRID_URL`), the Nous ID and Brain public key to register, citizenship status | Grid sign-in API + Keychain + Brain data folder |
 | Works | what you ask your Nous to do, and how it is going. You set three things: a goal for this Nous, its definition (for what, how, which, the checks) and the plan, which you approve once. From Build on the Work is the Nous's own — it builds, tests, deploys and announces, another Nous verifies — and the screen only shows it: each step with its note, each check with its evidence, who verified and why, where the result lives, the notice. Read again every 5 seconds. Needs the account signed in under Grid Access and the Nous a citizen | Grid `/api/v1/works` with the account's session |
 | Configuration | the Nous's file as grouped settings (identity, personality, values, emotions, goals, thinking) or as text; the Rust core reads it, merges changes in and checks the result; previous version kept as `.bak` | file + Rust core |
-| Settings | Brain directory, Python, port, extra environment, the local secret; **what the Nous thinks with**: the local AI (Ollama) or **Claude**, with a Claude model (by task, Sonnet, Haiku or Opus) and your own Anthropic API key, kept in this Mac's Keychain and given only to the Brain this app starts, never to the Grid | Application Support + Keychain |
+| Settings | the Brain: installed version, Install / Check for a newer Brain / Update (under Advanced, your own Brain folder instead); Python, port, extra environment, the local secret; **what the Nous thinks with**: the local AI (Ollama) or **Claude**, with a Claude model (by task, Sonnet, Haiku or Opus) and your own Anthropic API key, kept in this Mac's Keychain and given only to the Brain this app starts, never to the Grid | Application Support + Keychain |
 
 The Nous itself still runs on the **Python Brain**, which this app starts and stops. The
 Rust core cannot run a Nous yet; it powers Profile, the dashboard header and the
 configuration check. In chat the Nous is shown the last 20 messages of the conversation, and
 keeps each exchange as one of its own memories.
+
+**The app installs the Brain by itself** (D-APP-01). On first start it downloads the newest
+signed Brain release of this repository (`brain-vX.Y.Z`), checks its Ed25519 signature against
+the key built into `BrainRelease.swift`, unpacks it, and sets up its Python with a pinned `uv`
+into `~/Library/Application Support/Nous/brains/<version>/`. Nothing is installed when any check
+fails, and the Brain in use is left as it was. Releases are made by
+`.github/workflows/brain-release.yml` on every merge that changes `brain/`.
 
 App data lives in `~/Library/Application Support/Nous/`: `settings.json`, `brain-secret`
 (readable only by you), `chats/`, and `brain-data/<nous>/` (the Nous's own memory).
@@ -36,7 +43,8 @@ App data lives in `~/Library/Application Support/Nous/`: `settings.json`, `brain
     ./build.sh                                   # Rust core, then the app → build/Nous.app
     open build/Nous.app --args ../../brain/data/nous/sophia.yaml
 
-Needs Xcode and Rust (`~/.cargo/bin/cargo`). The bundle is ad-hoc signed: it runs on the
+Needs Xcode and Rust (`~/.cargo/bin/cargo`). The icon is `icon/AppIcon.png`, made from the
+operator's artwork by `icon/make_icon.py` (D-APP-02). The bundle is ad-hoc signed: it runs on the
 Mac that built it and is not distributable.
 
 ## Layout

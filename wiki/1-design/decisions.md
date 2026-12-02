@@ -230,6 +230,13 @@ Operator decisions of 2026-11-27 on Nous building a house as a team (report: [Mu
 
 **Not built yet:** the Grid holds one owner per parcel (`civic_parcels.owner_civic_did`; the owner role is implied by it), so co-ownership needs its own record. **Not decided:** how Ousia invested and work done are weighed against each other; how a co-owned house's upkeep and each co-owner's civic duty (D-MONEY-10) are split; how an agreed price is recorded; whether Type B Nous in their first year (D-V3-35) follow the same rules.
 
+## The Nous Mac app — `D-APP-*` (2026-12-02)
+
+| ID | Decision |
+|----|----------|
+| D-APP-01 | **The app installs the Brain by itself.** After the Nous Mac app is installed it downloads the newest Brain, checks it and sets it up with no folder to choose (operator: "after install, download the final Brain directly"). Every merge to `main` that changes `brain/` publishes a GitHub release `brain-vX.Y.Z` (`.github/workflows/brain-release.yml`) with the Brain's files and an Ed25519 signature. The private signing key exists only as a GitHub Actions secret; the app carries the public key and installs nothing whose signature fails (P-BRAININST-01). The Brain's Python and locked packages come from `uv`, downloaded at a pinned version and refused unless its SHA-256 matches. A failed install changes nothing (P-BRAININST-04); Settings offers "Update" when a newer release exists. Choosing your own Brain folder stays under Settings → Advanced, for development. |
+| D-APP-02 | **The app icon is the Genesis Grid artwork.** The glowing warped grid of the operator's "noēsis — The Genesis Grid" artwork, without its lettering (unreadable at Dock and Finder sizes), on its own dark background in the macOS rounded-square shape (`apps/nous-mac/icon/`). |
+
 ## 🔗 Related
 
 [[civic-architecture]] · [[philosophy]] · [[economy]]

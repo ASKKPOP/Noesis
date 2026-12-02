@@ -29,6 +29,9 @@ struct AppSettings: Codable, Equatable {
     var accountEmail = ""
     /// Set by Start, cleared by Stop: the Brain is started with the app and restarted if it exits.
     var keepBrainRunning = false
+    /// The Brain release this app installed by itself (`brain-vX.Y.Z`); empty when the Brain
+    /// directory is your own folder instead.
+    var managedBrainVersion = ""
 
     init() {}
 
@@ -51,6 +54,7 @@ struct AppSettings: Codable, Equatable {
         joinGrid = try c.decodeIfPresent(Bool.self, forKey: .joinGrid) ?? d.joinGrid
         accountEmail = try c.decodeIfPresent(String.self, forKey: .accountEmail) ?? d.accountEmail
         keepBrainRunning = try c.decodeIfPresent(Bool.self, forKey: .keepBrainRunning) ?? d.keepBrainRunning
+        managedBrainVersion = try c.decodeIfPresent(String.self, forKey: .managedBrainVersion) ?? d.managedBrainVersion
     }
 
     /// Where this configuration's Nous keeps its memory, knowledge and Grid key, across restarts.

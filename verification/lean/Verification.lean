@@ -36,3 +36,4 @@ import Verification.FetchRedirects
 import Verification.SiweDomain
 import Verification.CommunityPrivacy
 import Verification.DebtWork
+import Verification.BrainInstall
