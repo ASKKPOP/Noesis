@@ -104,6 +104,37 @@ final class ChatContextTests: XCTestCase {
         }
     }
 
+    // P-CHATCTX-04: the Rust core's prompt, as Chat sends it, is the Python Brain's prompt exactly.
+    // brain/test/fixtures/local-chat-prompt-<name>.txt are written by the Python Brain's
+    // build_system_prompt with no body state (as `local_chat` calls it); a Python test keeps them current.
+    func testP04RustPromptAsChatSendsItIsThePythonPrompt() throws {
+        for name in ["sophia", "hermes", "themis"] {
+            let yaml = try String(contentsOf: Self.repo.appendingPathComponent("brain/data/nous/\(name).yaml"), encoding: .utf8)
+            let python = try String(contentsOf: Self.repo.appendingPathComponent("brain/test/fixtures/local-chat-prompt-\(name).txt"), encoding: .utf8)
+            let rust = try BrainCore.view(yaml: yaml, tick: 0).systemPrompt
+            XCTAssertTrue(rust.contains("## Your body (Bios)"), name) // the core shows the body; Chat does not
+            XCTAssertEqual(ChatContext.asLocalChat(rust), python, name)
+        }
+    }
+
+    // P-CHATCTX-04: generated prompts: only the body section and the time lines go, nothing else.
+    func testP04BodyLeavesNothingElse() {
+        print("[P-CHATCTX-04] seed=\(seed) runs=\(runs)")
+        var g = Gen(state: seed &+ 3)
+        for _ in 0..<runs {
+            let (p, _) = prompt(&g)
+            let loc = "- Location: " + text(&g).replacingOccurrences(of: "\n", with: " ")
+            var body = ""
+            if g.int(2) == 0 { body += "\n\n## Your body (Bios)\n- energy: low\n- sustenance: " + g.pick(["low", "med", "high"]) }
+            if g.int(2) == 0 { body += "\n- ticks since your birth: \(g.int(10_000))" }
+            if g.int(2) == 0 { body += "\n- subjective time sense: 1.\(g.int(99))x (1.00 = neutral)" }
+            let plain = p.replacingOccurrences(of: "## Current Context\n- Location: here", with: "## Current Context\n" + loc)
+            let withBody = plain.replacingOccurrences(of: "## Current Context\n" + loc, with: "## Current Context\n" + loc + body)
+            XCTAssertEqual(ChatContext.asLocalChat(withBody), plain)
+            XCTAssertEqual(ChatContext.asLocalChat(plain), plain)
+        }
+    }
+
     /// The wording the app mirrors is the Brain's: a change there fails here.
     func testTheWordingIsTheBrains() throws {
         func source(_ path: String) throws -> String {

@@ -62,6 +62,22 @@ enum ChatContext {
         return String(prompt[..<head.upperBound]) + mood + String(prompt[end...])
     }
 
+    /// `prompt` (the Rust core's system prompt, which shows the Nous its body) as Chat sends it:
+    /// the Brain's `local_chat` gives the model no body state, so its "Your body (Bios)" section
+    /// and the time lines of the context section are left out.
+    static func asLocalChat(_ prompt: String) -> String {
+        let timeLines = ["- ticks since your birth:", "- subjective time sense:"]
+        var parts = prompt.components(separatedBy: "\n\n## ")
+        guard let head = parts.first else { return prompt }
+        parts = [head] + parts.dropFirst().compactMap { section in
+            if section.hasPrefix("Your body (Bios)\n") || section == "Your body (Bios)" { return nil }
+            guard section.hasPrefix("Current Context\n") else { return section }
+            return section.components(separatedBy: "\n").filter { line in !timeLines.contains { line.hasPrefix($0) } }
+                .joined(separator: "\n")
+        }
+        return parts.joined(separator: "\n\n## ")
+    }
+
     /// One part of what a reply carries.
     struct Part: Identifiable, Equatable {
         enum Kind: String, CaseIterable { case character, mood, goals, instructions, conversation, message }

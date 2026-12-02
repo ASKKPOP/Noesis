@@ -79,7 +79,7 @@ struct ChatInspector: View {
     }
 
     private var parts: [ChatContext.Part] {
-        var prompt = viewer.view?.systemPrompt ?? ""
+        var prompt = ChatContext.asLocalChat(viewer.view?.systemPrompt ?? "")
         let mood = state.value?["emotions"].text ?? ""
         if brain.isRunning, !mood.isEmpty { prompt = ChatContext.withMood(prompt, mood: mood) }
         return ChatContext.parts(systemPrompt: prompt, name: app.nousName, messages: app.messages, draft: draft)
