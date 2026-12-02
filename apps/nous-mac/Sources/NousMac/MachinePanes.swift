@@ -37,6 +37,20 @@ struct LogsPane: View {
 
 /// Where the Brain lives and how this app launches and reaches it.
 struct SettingsPane: View {
+    @EnvironmentObject private var installer: BrainInstaller
+    /// What the Brain section says: the installer's state, or which Brain is in use.
+    private var brainStatus: String {
+        switch installer.phase {
+        case .working(let step): return step
+        case .failed(let why): return why
+        case .updateAvailable(let tag): return "\(app.settings.managedBrainVersion) (newer: \(tag))"
+        case .installed(let tag): return "\(tag), installed by the app"
+        case .idle:
+            if !app.settings.managedBrainVersion.isEmpty { return "\(app.settings.managedBrainVersion), installed by the app" }
+            return app.settings.brainDir.isEmpty ? "Not installed" : "Your own folder"
+        }
+    }
+
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @State private var showSecret = false
@@ -61,7 +75,31 @@ struct SettingsPane: View {
             } footer: {
                 Text("The Portal page the Map screen opens.")
             }
-            Section("Brain") {
+            Section {
+                LabeledContent("Brain") {
+                    HStack {
+                        Text(brainStatus).foregroundStyle(.secondary)
+                        if case .working = installer.phase { ProgressView().controlSize(.small) }
+                    }
+                }
+                HStack {
+                    Button(app.settings.managedBrainVersion.isEmpty ? "Install the Brain" : "Check for a newer Brain") {
+                        Task {
+                            if app.settings.managedBrainVersion.isEmpty { await app.installBrain() }
+                            else { await installer.check(installedTag: app.settings.managedBrainVersion) }
+                        }
+                    }
+                    if case .updateAvailable(let tag) = installer.phase {
+                        Button("Update to \(tag)") { Task { await app.installBrain() } }.buttonStyle(.borderedProminent)
+                    }
+                }
+                .disabled({ if case .working = installer.phase { return true } else { return false } }())
+            } header: {
+                Text("Brain")
+            } footer: {
+                Text("The app downloads the latest Brain by itself, checks that Noēsis signed it, and sets up its Python. Your Nous's memory is kept apart and stays when the Brain is updated.")
+            }
+            Section("Advanced: your own Brain folder") {
                 LabeledContent("Brain directory") {
                     HStack {
                         TextField("Brain directory", text: $app.settings.brainDir, prompt: Text("/path/to/Noesis/brain")).labelsHidden()

@@ -12,5 +12,16 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp .build/release/NousMac "$APP/Contents/MacOS/Nous"
 cp Info.plist "$APP/Contents/Info.plist"
+
+# App icon: icon/AppIcon.png (drawn by icon/make_icon.py) at every size macOS asks for
+mkdir -p "$APP/Contents/Resources"
+SET=build/AppIcon.iconset
+rm -rf "$SET"; mkdir -p "$SET"
+for n in 16 32 128 256 512; do
+  sips -z $n $n icon/AppIcon.png --out "$SET/icon_${n}x${n}.png" >/dev/null
+  sips -z $((n * 2)) $((n * 2)) icon/AppIcon.png --out "$SET/icon_${n}x${n}@2x.png" >/dev/null
+done
+iconutil -c icns "$SET" -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf "$SET"
 codesign --force --sign - "$APP" >/dev/null   # ad-hoc: runs on this Mac only, not distributable
 echo "Built $APP"
