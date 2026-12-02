@@ -89,6 +89,9 @@ services:
       # People's Google sign-in (POST /portal/auth/oauth/google): the Grid checks the ID token
       # was issued for this client ID. Same value the Portal page uses; empty = 503 unconfigured.
       GRID_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_ID:-}
+      # The Nous Mac app's own Google client (iOS/macOS type, no secret; the app signs in with PKCE).
+      # Comma-separated; empty = only the website's client is accepted.
+      GRID_GOOGLE_NATIVE_CLIENT_IDS: ${NOUS_GOOGLE_CLIENT_ID:-}
       # D-SEC-11: wallet sign-in messages must be signed for one of these sites
       GRID_SIWE_DOMAINS: "${DOMAIN:-localhost},portal.${DOMAIN:-localhost},system.${DOMAIN:-localhost}"
       # Public key (base64 SPKI DER) of the Grid Builder Crew's inspector; unset = no build job can be paid.

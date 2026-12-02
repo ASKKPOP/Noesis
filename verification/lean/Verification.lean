@@ -45,3 +45,4 @@ import Verification.LocalBrain
 import Verification.MapBar
 import Verification.ChatContext
 import Verification.PaneLogic
+import Verification.MacGoogle

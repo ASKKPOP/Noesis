@@ -29,13 +29,13 @@ const fakeVerifier: GoogleTokenVerifier = async (t) => {
     throw new Error('bad signature');
 };
 
-async function build(opts: { clientId?: string } = {}) {
+async function build(opts: { clientIds?: string[] } = {}) {
     const app = Fastify();
     await app.register(fastifyCookie);
     const humanRegistry = new HumanRegistry();
     const audit = new AuditChain();
     const services = { gridName: GRID, humanRegistry, audit, clock: { state: { tick: 7 } }, humanPool: undefined } as never;
-    registerGoogleSignInRoute(app, services, { verifier: fakeVerifier, clientId: opts.clientId ?? CLIENT, nowSec: () => NOW });
+    registerGoogleSignInRoute(app, services, { verifier: fakeVerifier, clientIds: opts.clientIds ?? [CLIENT], nowSec: () => NOW });
     await app.ready();
     const signIn = (id_token: unknown) => app.inject({ method: 'POST', url: '/portal/auth/oauth/google', payload: { id_token } });
     return { app, humanRegistry, audit, signIn };
@@ -90,7 +90,7 @@ describe('Google sign-in route', () => {
     });
 
     it('a Grid with no Google client ID answers 503 and creates nothing', async () => {
-        const { app, signIn, humanRegistry } = await build({ clientId: '' });
+        const { app, signIn, humanRegistry } = await build({ clientIds: [] });
         const res = await signIn('good:alice@example.com');
         expect(res.statusCode).toBe(503);
         expect(JSON.parse(res.body).error).toBe('google_signin_unconfigured');
