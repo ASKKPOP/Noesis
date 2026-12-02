@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from noesis_brain.llm.base import LLMAdapter, LLMError
 from noesis_brain.llm.types import GenerateOptions, LLMResponse, ToolCall, ToolSpec
@@ -13,6 +13,13 @@ if TYPE_CHECKING:
     import anthropic
 
 _FIXTURE_MODE_VAR = "NOESIS_FIXTURE_MODE"
+
+
+def rejects_temperature(error: Exception) -> bool:
+    """Does this API error say the model does not take `temperature` (P-CLAUDETEMP-01)?
+    Newer Claude models answer 400 "`temperature` is deprecated for this model"."""
+    status = getattr(error, "status_code", None)
+    return status == 400 and "temperature" in str(error).lower()
 
 
 class ClaudeAdapter(LLMAdapter):
@@ -33,6 +40,8 @@ class ClaudeAdapter(LLMAdapter):
         if not self._api_key:
             raise LLMError("claude", "No API key: set ANTHROPIC_API_KEY or pass api_key")
         self._client: "anthropic.AsyncAnthropic | None" = None
+        # Set once the model has refused `temperature`; from then on it is not sent.
+        self._omit_temperature = False
 
     def _get_client(self) -> "anthropic.AsyncAnthropic":
         if self._client is None:
@@ -40,6 +49,22 @@ class ClaudeAdapter(LLMAdapter):
 
             self._client = anthropic.AsyncAnthropic(api_key=self._api_key)
         return self._client
+
+    async def _create(self, client: "anthropic.AsyncAnthropic", kwargs: dict[str, Any]) -> Any:
+        """messages.create, without `temperature` for a model that refuses it: the first such
+        refusal is retried once without it and remembered (P-CLAUDETEMP-01)."""
+        if self._omit_temperature:
+            kwargs = {k: v for k, v in kwargs.items() if k != "temperature"}
+        try:
+            return await client.messages.create(**kwargs)
+        except Exception as e:
+            if "temperature" not in kwargs or not rejects_temperature(e):
+                raise LLMError("claude", f"API error: {e}") from e
+        self._omit_temperature = True
+        try:
+            return await client.messages.create(**{k: v for k, v in kwargs.items() if k != "temperature"})
+        except Exception as e:
+            raise LLMError("claude", f"API error: {e}") from e
 
     @property
     def provider_name(self) -> str:
@@ -69,10 +94,7 @@ class ClaudeAdapter(LLMAdapter):
         if opts.stop_sequences:
             kwargs["stop_sequences"] = opts.stop_sequences
 
-        try:
-            response = await client.messages.create(**kwargs)
-        except Exception as e:
-            raise LLMError("claude", f"API error: {e}") from e
+        response = await self._create(client, kwargs)
 
         elapsed = (time.monotonic() - start) * 1000
         text = response.content[0].text if response.content else ""
@@ -109,10 +131,7 @@ class ClaudeAdapter(LLMAdapter):
         if opts.system_prompt:
             kwargs["system"] = opts.system_prompt
 
-        try:
-            response = await client.messages.create(**kwargs)
-        except Exception as e:
-            raise LLMError("claude", f"API error: {e}") from e
+        response = await self._create(client, kwargs)
 
         elapsed = (time.monotonic() - start) * 1000
         text_parts: list[str] = []

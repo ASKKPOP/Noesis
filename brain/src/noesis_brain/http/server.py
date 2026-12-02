@@ -60,20 +60,33 @@ async def civic_action_gate(request: web.Request, handler) -> web.StreamResponse
     return await handler(request)
 
 
+LOCAL_ONLY_HOST = "127.0.0.1"
+
+
+def http_host_from_env(value: str | None) -> str:
+    """The address the operator API listens on (P-BRAINHOST-01): BRAIN_HTTP_HOST when set,
+    otherwise this machine only. A Brain in a container sets 0.0.0.0 so the Grid can reach it
+    on the container network; its host publishes the port on 127.0.0.1 only
+    (docker-compose.brain.yml)."""
+    host = (value or "").strip()
+    return host or LOCAL_ONLY_HOST
+
+
 class BrainHttpServer:
     """aiohttp HTTP server exposing read-only observability endpoints.
 
     Lifecycle:
         server = BrainHttpServer(handler, secret="...", port=8090)
-        await server.start()   # binds 0.0.0.0:port
+        await server.start()   # binds host:port (127.0.0.1 unless BRAIN_HTTP_HOST says otherwise)
         ...
         await server.stop()    # graceful shutdown
     """
 
-    def __init__(self, handler: "BrainHandler", secret: str, port: int) -> None:
+    def __init__(self, handler: "BrainHandler", secret: str, port: int, host: str = LOCAL_ONLY_HOST) -> None:
         self._handler = handler
         self._secret = secret
         self._port = port
+        self._host = host
         self._app = web.Application(middlewares=[civic_action_gate])
 
         # Import handlers here to keep circular-import surface minimal.
@@ -131,12 +144,12 @@ class BrainHttpServer:
         self._site: web.TCPSite | None = None
 
     async def start(self) -> None:
-        """Start the HTTP server on 0.0.0.0:{port}."""
+        """Start the HTTP server on {host}:{port}."""
         self._runner = web.AppRunner(self._app)
         await self._runner.setup()
-        self._site = web.TCPSite(self._runner, "0.0.0.0", self._port)
+        self._site = web.TCPSite(self._runner, self._host, self._port)
         await self._site.start()
-        log.info("[BrainHttpServer] Listening on 0.0.0.0:%d", self._port)
+        log.info("[BrainHttpServer] Listening on %s:%d", self._host, self._port)
 
     async def stop(self) -> None:
         """Graceful shutdown — idempotent."""
