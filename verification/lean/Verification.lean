@@ -40,4 +40,5 @@ import Verification.Enroll
 import Verification.BrainInstall
 import Verification.LocalReads
 import Verification.LocalBrain
+import Verification.ChatContext
 import Verification.MacGoogle

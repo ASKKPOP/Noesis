@@ -26,7 +26,11 @@ Everything the Electron manager did, plus chat, a dashboard and a model picker:
 The Nous itself still runs on the **Python Brain**, which this app starts and stops. The
 Rust core cannot run a Nous yet; it powers Profile, the dashboard header and the
 configuration check. In chat the Nous is shown the last 20 messages of the conversation, and
-keeps each exchange as one of its own memories.
+keeps each exchange as one of its own memories. A panel beside the chat (toolbar: Details,
+D-APP-04) shows where the Nous runs, the model it thinks with, the parts of the next reply with
+estimated tokens (its character, mood and goals, the Brain's instructions, the conversation,
+your message), what it keeps, and its connections. Memories and wiki pages are kept, but not
+read when it answers in chat.
 
 **The app installs the Brain by itself** (D-APP-01). On first start it downloads the newest
 signed Brain release of this repository (`brain-vX.Y.Z`), checks its Ed25519 signature against

@@ -7,8 +7,31 @@ struct ChatPane: View {
     @EnvironmentObject private var brain: BrainProcess
     @State private var draft = ""
     @FocusState private var composing: Bool
+    @AppStorage("chatPanelShown") private var panelShown = true
 
     var body: some View {
+        HStack(spacing: 0) {
+            conversation
+            if panelShown {
+                Divider()
+                ChatInspector(draft: draft)
+            }
+        }
+        .toolbar {
+            ToolbarItem {
+                Button { app.clearChat() } label: { Label("Clear Conversation", systemImage: "trash") }
+                    .disabled(app.messages.isEmpty || app.waitingForReply)
+                    .help("Start a fresh conversation. The Nous keeps its memories of what was said.")
+            }
+            ToolbarItem {
+                Button { withAnimation { panelShown.toggle() } } label: { Label("Details", systemImage: "sidebar.right") }
+                    .help(panelShown ? "Hide the details panel" : "Show what each reply carries, and where the Nous runs")
+            }
+        }
+        .onAppear { composing = true }
+    }
+
+    private var conversation: some View {
         VStack(spacing: 0) {
             if app.messages.isEmpty {
                 VStack(spacing: 10) {
@@ -52,14 +75,6 @@ struct ChatPane: View {
             }
             composer
         }
-        .toolbar {
-            ToolbarItem {
-                Button { app.clearChat() } label: { Label("Clear Conversation", systemImage: "trash") }
-                    .disabled(app.messages.isEmpty || app.waitingForReply)
-                    .help("Start a fresh conversation. The Nous keeps its memories of what was said.")
-            }
-        }
-        .onAppear { composing = true }
     }
 
     private var composer: some View {
