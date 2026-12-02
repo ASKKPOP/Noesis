@@ -30,6 +30,7 @@ final class BrainProcess: ObservableObject {
         var env = ProcessInfo.processInfo.environment
         env["BRAIN_HTTP_SECRET"] = secret
         env["BRAIN_HTTP_PORT"] = String(settings.httpPort)
+        env["BRAIN_HTTP_HOST"] = "127.0.0.1"   // this Mac only; the app talks to it on 127.0.0.1
         env["NOUS_CONFIG"] = settings.configPath
         env["PYTHONUNBUFFERED"] = "1"
         let dataDir = settings.brainDataDir

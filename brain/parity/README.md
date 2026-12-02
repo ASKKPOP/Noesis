@@ -77,8 +77,6 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   (recorded in `local_http.json`) where the Rust Brain accepts it.
 - **Non-text identity values** (`archetype: 010`) are kept as text by the Rust Brain; Python keeps
   the number and writes it into `/local/state` as one.
-- **Where it listens.** The Rust program listens on 127.0.0.1 only; the Python Brain listens on
-  every interface (0.0.0.0). The Mac app talks to its Brain on this Mac.
 - **The camera** (bridge `supervision`) is never available on the Rust Brain: it has no OpenCV.
 - The routes of later pieces (`/local/chat`, `/local-ai/*`, `/cognitive-snapshot/…`, `/skills/…`)
   answer `501` after the same routing and secret checks.

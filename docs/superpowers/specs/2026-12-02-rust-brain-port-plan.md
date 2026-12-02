@@ -163,7 +163,7 @@ dependencies. What changed from the step as planned:
 - Two differences are kept on purpose and documented in `brain/parity/README.md`: stored
   timestamp forms no Brain writes (Python's `fromisoformat` reads more, and differently between
   versions), and spaces after the secret header (RFC 9110; hyper drops them, aiohttp does not).
-  The program listens on 127.0.0.1 only, where the Python Brain listens on every interface.
+  Like the Python Brain since PR 176, it listens on 127.0.0.1 unless `BRAIN_HTTP_HOST` says otherwise.
 - Besides the recorded fixtures, `brain/test/test_local_http_properties.py` runs both Brains live on
   generated requests, rows and configurations and compares every answer byte for byte (CI builds
   the program for it).

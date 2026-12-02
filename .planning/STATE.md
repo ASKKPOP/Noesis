@@ -332,7 +332,7 @@ data folder exactly as the Python Brain: new fixtures `local_http.json` (77 requ
 (TLA+ `LocalReads.tla`, Lean `LocalReads.lean`, proptest `server/tests/local_properties.rs`, Hypothesis differential).
 Fixed on the way: the Rust core read YAML as 1.2 (`earn_money: no` → true); now PyYAML rules (`brain-rs/src/pyyaml.rs`);
 config editor writes `1.0e-07` (PyYAML reads `1e-07` as text). Known differences (on purpose, `brain/parity/README.md`):
-timestamp forms no Brain writes; spaces after the secret header; 127.0.0.1 only.
+timestamp forms no Brain writes; spaces after the secret header. Listens on `BRAIN_HTTP_HOST` or 127.0.0.1, as the Python Brain since PR 176.
 Next: P1 step 2 — Ollama + Claude clients and `POST /local/chat`, `/local-ai/*` (fixtures `llm_wire.json`); step 3 —
 `apps/nous-mac/build.sh` bundles the program, Settings gets the engine switch. Not done: the app does not start the Rust
 program yet; nothing deployed (the Brain runs on the operator's Mac, not on noesiis.com).

@@ -13,8 +13,13 @@ use crate::brain::Settings;
 pub struct Launch {
     pub settings: Settings,
     pub secret: String,
+    /// `BRAIN_HTTP_HOST`, stripped, or this machine only (`http_host_from_env`, P-BRAINHOST-01).
+    pub host: String,
     pub port: u16,
 }
+
+/// The address the Brain listens on when `BRAIN_HTTP_HOST` is unset or blank.
+pub const LOCAL_ONLY_HOST: &str = "127.0.0.1";
 
 /// Read the launch settings through `get` (the process environment in `main`).
 pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
@@ -47,6 +52,7 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
             data_dir: get("BRAIN_DATA_DIR").filter(|d| !d.is_empty()).map(PathBuf::from),
         },
         secret,
+        host: get("BRAIN_HTTP_HOST").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).unwrap_or_else(|| LOCAL_ONLY_HOST.to_string()),
         port,
     })
 }

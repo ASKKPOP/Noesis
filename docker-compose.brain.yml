@@ -80,6 +80,10 @@ services:
       BRAIN_HTTP_SECRET: ${BRAIN_HTTP_SECRET:?set BRAIN_HTTP_SECRET in .env.brain (openssl rand -hex 32)}
       # BRAIN_HTTP_PORT — local operator API port inside the container.
       BRAIN_HTTP_PORT: ${BRAIN_HTTP_PORT:-8090}
+      # BRAIN_HTTP_HOST — inside the container the API listens on every interface so the
+      # Grid reaches it on the compose network; the host publishes it on 127.0.0.1 only (below).
+      # Outside a container the Brain listens on 127.0.0.1 unless this is set.
+      BRAIN_HTTP_HOST: 0.0.0.0
     ports:
       # Operator HTTP API — bound to localhost ONLY. Reach it over SSH tunnel
       # if the Brain box is headless; never expose 8090 to the open internet.

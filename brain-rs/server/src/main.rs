@@ -1,4 +1,4 @@
-//! `noesis-brain`: one Nous's Brain, serving the Mac app on 127.0.0.1.
+//! `noesis-brain`: one Nous's Brain, serving the Mac app (on 127.0.0.1 unless `BRAIN_HTTP_HOST` says otherwise).
 
 use std::sync::Arc;
 
@@ -26,14 +26,14 @@ async fn main() {
     };
     let name = brain.nous.psyche.name.clone();
     let app = Arc::new(App { brain, secret: launch.secret });
-    let listener = match tokio::net::TcpListener::bind(("127.0.0.1", launch.port)).await {
+    let listener = match tokio::net::TcpListener::bind((launch.host.as_str(), launch.port)).await {
         Ok(listener) => listener,
         Err(e) => {
-            eprintln!("[Brain] cannot listen on 127.0.0.1:{}: {e}", launch.port);
+            eprintln!("[Brain] cannot listen on {}:{}: {e}", launch.host, launch.port);
             std::process::exit(1);
         }
     };
-    eprintln!("[Brain:{name}] Rust Brain listening on 127.0.0.1:{} (read routes only)", launch.port);
+    eprintln!("[Brain:{name}] Rust Brain listening on {}:{} (read routes only)", launch.host, launch.port);
     let shutdown = async {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM handler");
         tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }

@@ -176,3 +176,33 @@ fn opening_a_folder_twice_changes_no_schema_and_no_row() {
     drop(brain);
     assert_eq!(dump(&dir), before);
 }
+
+/// The launch settings read the environment as `create_brain_app_from_env` does; the address is
+/// `BRAIN_HTTP_HOST` (stripped) or 127.0.0.1, as `http_host_from_env` (P-BRAINHOST-01).
+#[test]
+fn launch_reads_the_environment_like_the_python_brain() {
+    use noesis_brain_server::env::launch;
+    let tmp = tempfile::tempdir().unwrap();
+    let config = tmp.path().join("n.yaml");
+    std::fs::write(&config, "identity: {name: June}\n").unwrap();
+    let base = |extra: &[(&str, &str)]| {
+        // the extra settings come first, so they win over the defaults below
+        let mut vars: Vec<(String, String)> = extra.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        vars.extend([
+            ("BRAIN_HTTP_SECRET".to_string(), " s3cret ".to_string()),
+            ("NOUS_CONFIG".to_string(), config.display().to_string()),
+            ("NOUS_NAME".to_string(), "june".to_string()),
+        ]);
+        move |k: &str| vars.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone())
+    };
+    let l = launch(base(&[])).unwrap();
+    assert_eq!((l.host.as_str(), l.port, l.secret.as_str()), ("127.0.0.1", 8090, "s3cret"));
+    assert_eq!(l.settings.did, "did:noesis:nous:june");
+    assert_eq!((l.settings.grid_name.as_str(), l.settings.location.as_str()), ("genesis", "Agora Central"));
+    assert_eq!(launch(base(&[("BRAIN_HTTP_HOST", " 0.0.0.0 ")])).unwrap().host, "0.0.0.0");
+    assert_eq!(launch(base(&[("BRAIN_HTTP_HOST", "  ")])).unwrap().host, "127.0.0.1");
+    assert_eq!(launch(base(&[("NOUS_DID", "did:noesis:nous:x")])).unwrap().settings.did, "did:noesis:nous:x");
+    assert!(launch(base(&[("GRID_URL", "https://noesiis.com")])).is_err(), "joining a Grid is a later piece");
+    assert!(launch(base(&[("BRAIN_HTTP_SECRET", "  ")])).is_err());
+    assert!(launch(base(&[("BRAIN_HTTP_PORT", "http")])).is_err());
+}

@@ -85,7 +85,7 @@ P-LOCALRS-05  LocalReads.tla StartKeepsRows                                     
 P-LOCALRS-06  N/A (V-9.3)                                                                    N/A (V-9.3)                                      Python vs Rust live: 4 properties,     the three breaks above
                                                                                                                                               1,000 x 6 seeds (configs 250)
 TLC and lake build: 2 clean runs each; verification/run.sh: every spec OK, 318 headline theorems.
-Suites: brain 1,613 passed (2 seeds, CI flags); brain-rs workspace 32 test targets, clippy clean; nous-mac swift test 36 passed; 33 repo gates OK.
+Suites (after merging main with PR 176): brain 1,617 passed (2 seeds); brain-rs workspace 33 test targets, clippy clean; nous-mac swift test 36 passed; 33 repo gates OK; verification/run.sh 324 theorems.
 Not verified: HEAD answers and dot segments in paths (not generated); config keys that are numbers (Rust keeps them as text);
 the CI job that builds the program had not run on GitHub when this was written.</pre>
 
