@@ -243,7 +243,29 @@ fn crew_grid_opens_draws_picks_and_closes() {
     app.update();
     app.update();
     assert_eq!(noesis_viz::crew::labels_shown(app.world_mut()), shown, "on again: the same ones (a still camera does not flicker)");
-    assert_eq!(noesis_viz::crew::detail_meshes(app.world_mut()), 14, "the structure detail: one merged mesh per (primitive, finish) in use");
+    // P-MAPCTL-03 in the app: the map's arrows (crew_pan) end a preset's ease, move the view one step
+    // sideways (← looks left, ↑ looks up), and the opposite arrow comes back
+    scene::push(Cmd::CrewPan(0.0, 0.0));
+    app.update();
+    assert!(noesis_viz::crew::camera_goal(app.world_mut()).is_none(), "an arrow ends the preset's ease");
+    let (az, el, dist, t0) = noesis_viz::crew::camera_view(app.world_mut());
+    for (dx, dy, on_up, sign) in [(40.0, 0.0, false, -1.0f32), (-40.0, 0.0, false, 1.0), (0.0, 40.0, true, 1.0), (0.0, -40.0, true, -1.0)] {
+        scene::push(Cmd::CrewPan(dx, dy));
+        app.update();
+        let (az2, el2, dist2, t1) = noesis_viz::crew::camera_view(app.world_mut());
+        // only the viewer's slow idle drift turns it (0.02 rad/s)
+        assert!((el2, dist2) == (el, dist) && (az2 - az).abs() < 0.01, "an arrow neither turns nor zooms");
+        let (dir, right, up) = noesis_viz::camera_input::screen_axes(az2, el2);
+        let (dir, axis) = (Vec3::from(dir), Vec3::from(if on_up { up } else { right }));
+        let step = t1 - t0;
+        assert!(step.dot(dir).abs() < 1e-3 * step.length().max(1.0), "sideways only: {step:?}");
+        assert!(step.dot(axis) * sign > 0.0, "({dx}, {dy}) moves the view its way: {step:?}");
+        scene::push(Cmd::CrewPan(-dx, -dy));
+        app.update();
+        let back = noesis_viz::crew::camera_view(app.world_mut()).3;
+        assert!(back.distance(t0) < 1e-3 * dist, "the opposite arrow comes back: {back:?} vs {t0:?}");
+    }
+    assert_eq!(noesis_viz::crew::detail_meshes(app.world_mut()), 14,"the structure detail: one merged mesh per (primitive, finish) in use");
     assert_eq!(active_cameras(&mut app), 1, "one camera draws");
     assert!(noesis_viz::crew::camera_active(app.world_mut()), "and it is the crew view's");
     // Ready is reported only after the crew view was built and drew (not the ring scene's first frame).
