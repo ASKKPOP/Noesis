@@ -10,7 +10,7 @@ It explains where each one lives, what data it reads, the rules it keeps, how it
 
 | Feature | What it is | Builder PR |
 |---|---|---|
-| Guide map | A flat map of every hall and room, with search, a deck switch and zoom. It is a new page, `/grids/map.html`. | 81 |
+| Guide map | A flat map of every hall and room, with search, a deck switch and zoom. It is a new page, `/grids/map.html`. | 81, 84 |
 | Guide panel | A "Genesis · guide" bar at the top left of the 3D view. It opens a panel: purpose, law, population, power, crew, homes. | 83 |
 | Citizenship strip | A slim strip at the top centre, with a step card: sign in, visit, then apply. It can be dismissed. | 82 |
 
@@ -29,7 +29,7 @@ flowchart LR
 
 ## 2. Files and size
 
-All paths are in `noesis-grid-builder/packages/crewd/`. Line counts are at builder commit `556d61d`.
+All paths are in `noesis-grid-builder/packages/crewd/`. Line counts are at builder commit `556d61d`, before PR 84.
 
 | File | Role | Lines |
 |---|---|---:|
@@ -45,7 +45,7 @@ All paths are in `noesis-grid-builder/packages/crewd/`. Line counts are at build
 ## 3. Guide map (`/grids/map.html`)
 
 - **Command.** `npm run -s crew -- guide-map --out <file>` writes the page, or prints it to stdout without `--out`. The page is about 39 KB.
-- **Data.** It fetches `data/genesis.json`, the same public file the 3D viewer reads. It never reads the inside file.
+- **Data.** It fetches `data/genesis.json`, the same public file the 3D viewer reads, and never reads the inside file. Since builder PR 84 the file carries `model.rooms`. For each room that is not a home, it holds the sign and a count of parts by kind, with no positions and no other labels. The map names rooms and lists their contents from it (property P-PUBROOMS-01).
 - **Layout.** `guideLayout(model)` lays each wing out flat around the hub and spine. Room sizes are to scale, but the gaps between wings are not. The deck switch (d1–d3) is at the bottom right.
 - **Signs and search.** A room's name is its sign: the label of its `display_sheet` or `reception_desk`. `guideSearch` matches room ids, signs and part kinds.
 - **Privacy rule.** A home (a residential parcel) belongs to its Nous. `guide-core.js` never shows a home's sign or contents, whatever the file holds. A test checks this with generated models.
@@ -86,7 +86,7 @@ Then:
 3. Announce on the session stack.
 4. Run the guide deploy (the host pulls `main`).
 
-> The 3D viewer does not link to `map.html` yet. Visitors can reach the map only by typing its address until the guide panel or the viewer links to it. Adding that link is a small builder change.
+> The guide panel links to the map. A "Flat guide map" link under the Grid name opens `map.html?grid=genesis` (builder PR 84).
 
 ## 7. What was checked before shipping
 
