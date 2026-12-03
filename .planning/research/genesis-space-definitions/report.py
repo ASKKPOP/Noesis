@@ -6,6 +6,11 @@ found = json.load(open(f'{S}/wf_result.json'))['found']
 defs = json.load(open(f'{S}/defs/defs.json'))
 arch = {a['id']: a for a in syn['archetypes']}
 demo = open(f'{S}/defs/demo.js').read()
+def _rc(t):
+    t = re.sub(r'(?i)green-step', 'step', t); t = re.sub(r'(?i)yellow-black', 'white-black', t)
+    t = re.sub(r'(?i)safety[- ]yellow|yellow', 'accent-colour', t); return re.sub(r'(?i)status green|green LED', 'cyan LED', t)
+for _a in arch.values():
+    _a['shellModules'] = [_rc(x) for x in _a['shellModules']]; _a['interiorParts'] = [_rc(x) for x in _a['interiorParts']]
 e = lambda s: html.escape(str(s), quote=True)
 cnt = collections.Counter(d['archetype'] for d in defs)
 ZN = [('residential', 'Homes', 'Wings A and D · 72 homes, ready-built serviced apartments'), ('business', 'Business', 'Wing B · 24 parcels'),
@@ -23,9 +28,18 @@ def archcards(z):
 <p class="ids">{" ".join(f'<a href="#{i}" data-go="{i}">{i}</a>' for i in ids)}</p></div>''')
     return '\n'.join(out)
 
+def recolour(t):
+    t = re.sub(r'#f2c230\s*/\s*#2a2f34', 'white / black', t)
+    t = re.sub(r'safety[- ]yellow\s*#f2c230|#f2c230', 'accent-colour', t)
+    t = re.sub(r'(?i)yellow-black', 'white-black', t)
+    t = re.sub(r'(?i)safety[- ]yellow|yellow', 'accent-colour', t)
+    t = re.sub(r'(?i)signal-green', 'pewter', t)
+    t = re.sub(r'(?i)status green\s*#30ff60|green\s*#30ff60|#30ff60', 'dim cyan', t)
+    t = re.sub(r'(?i)\bgreen\b', 'cyan', t)
+    return t
 def kit(rows):
     return '<table><tr><th>Id</th><th>Module</th><th>Size</th><th>Look</th><th>New kind?</th></tr>' + ''.join(
-        f'<tr><td class="mono">{e(r["id"])}</td><td>{e(r["name"])}</td><td class="small">{e(r["size"])}</td><td class="small">{e(r["look"])}</td><td>{"<b>new</b>" if r["newKind"] else "existing"}</td></tr>' for r in rows) + '</table>'
+        f'<tr><td class="mono">{e(r["id"])}</td><td>{e(recolour(r["name"]))}</td><td class="small">{e(recolour(r["size"]))}</td><td class="small">{e(recolour(r["look"]))}</td><td>{"<b>new</b>" if r["newKind"] else "existing"}</td></tr>' for r in rows) + '</table>'
 
 def swatches(lst):
     out = []
@@ -54,6 +68,15 @@ def rel(x):
     if x.startswith('/'): return None
     return x
 SRC = sorted({r for f in found for s in f.get('sources', []) for r in [rel(s)] if r})
+ANS = [('Palette', 'No.', 'No safety yellow and no status green, anywhere. Hazard stripes are white and black; trims, fan rims and hatch rims use the parcel\'s accent; status pips are dim cyan. The deep armour grey is still open.'),
+       ('Homes: may the builder import', 'Yes, partly.', 'Home furniture kinds may be added, except kitchen, bathroom and restroom fixtures. Homes get no cooking, washing or toilet parts.'),
+       ('Wing B: should the three Firm HQs', 'More detail asked.', 'See section 10a below.'),
+       ('Circulation', 'No through-lane.', 'Each parcel is one space first. Circulation inside it is for its own Nous to decide, so no easement law is proposed.'),
+       ('May the crew thin packed rooms', 'Yes.', 'The crew thins the packed rooms (E-06-d2, E-07-d2, E-04-d2, E-03-d1, B-04-d1) back to clear aisles, in an itemised queue entry.')]
+def answer(q):
+    for k, short, long in ANS:
+        if q.startswith(k): return short, long
+    return None
 home_n = sum(1 for d in defs if d['zoneKind'] == 'home')
 # the five sample parcels shown under the gallery heading
 samples = ['A-01-d1', 'D-07-d2', 'B-02-d1', 'C-01-d1', 'E-06-d2', 'F-04-d1']
@@ -74,6 +97,7 @@ h2{{font-size:24px;margin:44px 0 10px;padding-top:12px;border-top:1px solid var(
 .muted{{color:var(--muted)}} .small{{font-size:13px}} .mono{{font-family:var(--mono);font-size:12.5px}}
 a{{color:var(--accent)}} code{{font:13px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}}
 .answer{{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 10px 10px 0;padding:14px 18px;margin:20px 0;font-size:16.5px}}
+      .ans{{margin:4px 0 8px;padding:6px 10px;border-radius:6px;background:var(--soft);font-size:14px}} .ans.open{{color:var(--muted)}}
 .note{{background:var(--soft);border-left:3px solid #B5851F;padding:10px 14px;border-radius:0 8px 8px 0;margin:16px 0}}
 .tiles{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0}}
 .tile{{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}} .tile b{{display:block;font:600 24px var(--serif)}} .tile span{{color:var(--muted);font-size:13px}}
@@ -136,28 +160,38 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 <div id="gallery"></div>
 <div id="detail"></div>
 
+<div class="note"><b>Colour rule (operator, 2026-12-03):</b> no safety yellow and no status green. Where a kit entry below mentions yellow or green, read it as: trims, rims and collars in the parcel's accent colour; hazard stripes in white and black; status pips in dim cyan.</div>
 <h2>4. The kit: outer shell</h2>
-<p class="muted">From the reference images: octagonal armour plates with lit hex vents (image 1), chamfered boxes with yellow trims, fans and status lights (image 2), and painted bay plates (image 4). New part kinds need a model change, which waits for the first Mac's ok.</p>
+<p class="muted">From the reference images: octagonal armour plates with lit hex vents (image 1), chamfered boxes with trims, fans and status lights (image 2; trims in the parcel's accent colour, since yellow is not used), and painted bay plates (image 4). New part kinds need a model change, which waits for the first Mac's ok.</p>
 {kit(syn['exteriorKit'])}
 <h2>5. The kit: interior</h2>
 <p class="muted">From image 3 (truss columns, beams with corner caps, guard rails, hazard markings, crates) and image 4 (bay lettering). Homes also get a marked development bay of at least 40% of the floor, left empty for the owner.</p>
 {kit(syn['interiorKit'])}
 <h2>6. Palette</h2>
-<div class="cards"><div class="card"><h4>Base</h4>{swatches(syn['palette']['base'])}</div><div class="card"><h4>Accents</h4>{swatches(syn['palette']['accents'])}</div><div class="card"><h4>Lights</h4>{swatches(syn['palette']['lights'])}</div></div>
+<div class="cards"><div class="card"><h4>Base</h4>{swatches(syn['palette']['base'])}</div><div class="card"><h4>Accents</h4>{swatches([a for a in syn['palette']['accents'] if '#f2c230' not in a and '#30ff60' not in a])}<p class="small muted">Operator, 2026-12-03: no safety yellow and no status green. Removed from the palette.</p></div><div class="card"><h4>Lights</h4>{swatches([a for a in syn['palette']['lights'] if '#30ff60' not in a])}</div></div>
 
 <h2>7. How the 156 are made different</h2>
-<p>{e(syn['variation'])}</p>
+<p>{e(recolour(syn['variation']))}</p>
 <div class="note"><b>Checked in this proposal:</b> the generator ran twice with the same result (same file hash). All 156 look signatures are unique. All 484 neighbour pairs (same deck next section, same section next deck) differ in at least 2 of shell mix, accent and vent pattern; 35 parcels needed a raised salt (at most 3) to get there. Signs are unique among the 84 non-homes.</div>
 
 <h2>8. Where definitions live</h2>
 <p>{e(syn['storage'])}</p>
 
 <h2>9. Build plan</h2>
-<ol class="steps">{"".join(f"<li>{e(s)}</li>" for s in syn['buildPlan'])}</ol>
+<ol class="steps">{"".join(f"<li>{e(recolour(s))}</li>" for s in syn['buildPlan'])}</ol>
 <div class="note"><b>Correction to step 8 and to the power question below:</b> the researchers budgeted against 24 MW because older build-queue lines say "of 24 MW". Those lines predate the fourth power core. The plant now makes <b>32 MW</b> (energy.ts, landed 2026-12-03). Without radiators, heat caps usable draw near <b>28.4 MW</b>, so the headroom over today's 20.32 MW is about 8 MW, not 1.3 MW.</div>
 
-<h2>10. Questions for you</h2>
-<ol class="steps">{"".join(f"<li>{e(q)}</li>" for q in syn['openQuestions'])}</ol>
+<h2>10. Questions for you, and your answers (2026-12-03)</h2>
+<ol class="steps">{"".join(f"<li>{e(q)}" + (f"<div class='ans'><b>Your answer: {e(answer(q)[0])}</b> {e(answer(q)[1])}</div>" if answer(q) else "<div class='ans open'>Still open.</div>") + "</li>" for q in syn['openQuestions'])}</ol>
+<h3 id="firm-hq">10a. The Firm HQ question in more detail</h3>
+<p><b>The three Firm HQs</b> are wing-B parcels whose current build is already a firm's headquarters: <b>B-01-d1</b> (Firm Board House: desk field, founders' table, Work-stage wall), <b>B-06-d1</b> (Pod House: desk pods and a pod status wall) and <b>B-06-d3</b> (Team Floor House: team tables and boards). Each is 53.8 × 40 m.</p>
+<p><b>The five founding Groups</b> (D-GROUP-04) are for-profit Businesses: Aegis (defense), Helix (biotech), Dynamo (energy), Soma (physical AI) and Qubit (quantum). They exist today as seed rows in the Grid (<code>grid/src/economy/genesis-groups.ts</code>). Each has a name, a domain, a crest and a one-line charter, and is placed at a sector angle on "ring 2".</p>
+<p><b>The conflict.</b> Canon says a Group is embodied as an orbital anchor structure built in space, seeded, <i>not a purchased parcel</i> (D-GROUP-03). That was written for the old ring layout. Genesis is now a hub with six wings, and there is no ring 2, so the anchors have no real place in the station today. There are also five Groups but only three HQ parcels.</p>
+<table><tr><th>Option</th><th>What happens</th><th>Changes needed</th></tr>
+<tr><td><b>A. Leave the HQs open</b></td><td>The three HQ parcels are starter offices that any Group, founding or new, can take. The founding Groups keep their own anchor structures in space.</td><td>None. The anchors still need a real place in the station layout later (a decision on D-GROUP-03).</td></tr>
+<tr><td><b>B. Offer them first to founding Groups</b></td><td>Three of the five founding Groups get a wing-B HQ first. The other two get two more wing-B offices made HQs, or keep space anchors.</td><td>A new decision amending D-GROUP-03 (a Group may hold a parcel), and a rule for which three come first. The Grid-side code belongs to the first Mac.</td></tr>
+<tr><td><b>C. Make wing B the founding Groups' home</b></td><td>All five founding Groups get a wing-B HQ (B-01-d1, B-06-d1, B-06-d3 plus two more), replacing the space anchors.</td><td>As B, plus retiring the ring-2 anchors in the Grid and the dashboard (the first Mac's code), and two more parcels changed to the Firm HQ type.</td></tr></table>
+<p class="muted">My recommendation is A. It needs no law change now, keeps "identity is never assigned", and leaves the HQs for whichever Group develops them. Where the anchors go can be decided on its own.</p>
 
 <h2>11. Where the researchers disagreed, and what was chosen</h2>
 <ul>{"".join(f"<li class='small'>{e(x)}</li>" for x in syn.get('disagreements', []))}</ul>

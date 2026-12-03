@@ -5,7 +5,7 @@
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
   const rnd = (d, k) => fnv('genesis:' + d.parcel + ':demo:' + k + ':' + d.seed.salt) / 4294967295;
-  const PAL = { light: '#c9cdd4', white: '#eceae4', frame: '#9aa1ab', mid: '#8a919c', dark: '#6d737c', deep: '#4a5058', mach: '#3a3f46', black: '#2a2f34', cyan: '#5fd4e6', edge: '#6fd8ff', yellow: '#f2c230', red: '#ff5040', green: '#30ff60' };
+  const PAL = { light: '#c9cdd4', white: '#eceae4', frame: '#9aa1ab', mid: '#8a919c', dark: '#6d737c', deep: '#4a5058', mach: '#3a3f46', black: '#2a2f34', cyan: '#5fd4e6', edge: '#6fd8ff', red: '#ff5040' };
   const TONE = { '3000K': '#ffcf8a', '4000K': '#ffe2b8', '5000K': '#f1f4ff' };
   const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return 'rgb(' + r + ',' + g + ',' + b + ')'; };
 
@@ -52,7 +52,7 @@
     for (let xx = pitch; xx < L; xx += pitch) line(ctx, P, [xx, 0, 0], [xx, W, 0], 'rgba(255,255,255,.07)', 0.6);
     for (let yy = 8; yy < W; yy += 8) line(ctx, P, [0, yy, 0], [L, yy, 0], 'rgba(255,255,255,.05)', 0.6);
     // hazard trim (E heavy, F medium), on the near edge
-    if (d.wing === 'E' || d.wing === 'F') for (let xx = 0; xx < L; xx += 1.2) poly(ctx, P, [[xx, W, -0.2], [Math.min(L, xx + 0.6), W, -0.2], [Math.min(L, xx + 0.6), W, -0.9], [xx, W, -0.9]], (Math.round(xx / 1.2) % 2) ? PAL.yellow : PAL.black);
+    if (d.wing === 'E' || d.wing === 'F') for (let xx = 0; xx < L; xx += 1.2) poly(ctx, P, [[xx, W, -0.2], [Math.min(L, xx + 0.6), W, -0.2], [Math.min(L, xx + 0.6), W, -0.9], [xx, W, -0.9]], (Math.round(xx / 1.2) % 2) ? PAL.white : PAL.black);
     // edge light by deck: d1 continuous, d2 dashed, d3 double
     const edge = (yy, z) => { if (v.edgeLight === 'dashed') for (let xx = 0; xx < L; xx += 3) line(ctx, P, [xx, yy, z], [Math.min(L, xx + 1.8), yy, z], PAL.edge, big ? 1.6 : 1); else line(ctx, P, [0, yy, z], [L, yy, z], PAL.edge, big ? 1.6 : 1); };
     edge(W, 0.02); if (v.edgeLight === 'double') edge(W - 0.8, 0.02);
@@ -65,7 +65,7 @@
     for (let k = 0; k < nb; k++) line(ctx, P, [0.5, 1.2 + k * 0.7, 0.35], [L - 0.5, 1.2 + k * 0.7, 0.35], PAL.white, big ? 2 : 1.1);
     for (let xx = 2; xx < L; xx += 3) line(ctx, P, [xx, 0.9, 0.5], [xx, 1.2 + nb * 0.7, 0.5], PAL.mach, big ? 2.4 : 1.4);
     // hatch at its seeded offset on the near side band, with hazard rim
-    const hx = L * v.hatchOffsetPct / 100; poly(ctx, P, [[hx - 1.6, W - 3.6, 0.05], [hx + 1.6, W - 3.6, 0.05], [hx + 1.6, W - 0.4, 0.05], [hx - 1.6, W - 0.4, 0.05]], PAL.mach, PAL.yellow);
+    const hx = L * v.hatchOffsetPct / 100; poly(ctx, P, [[hx - 1.6, W - 3.6, 0.05], [hx + 1.6, W - 3.6, 0.05], [hx + 1.6, W - 0.4, 0.05], [hx - 1.6, W - 0.4, 0.05]], PAL.mach, acc);
     // blocks, far to near
     parts.sort((a, b) => (a.x0 + a.y0) - (b.x0 + b.y0)).forEach(b => {
       const tone = b.i % 2 && v.shellMix === 'plate-octa' ? PAL.deep : (d.wing === 'D' || v.shellMix === 'box-inset' ? PAL.light : PAL.mid);
@@ -77,7 +77,7 @@
     for (let k = 0; k < v.antennas; k++) { const ax = L * (0.2 + 0.6 * rnd(d, 'ax' + k)), ay = 3 + 4 * k, h = 6 + 8 * rnd(d, 'ah' + k); line(ctx, P, [ax, ay, 0], [ax, ay, h], '#d7dadd', big ? 1.6 : 1); [0.55, 0.8].forEach(f => line(ctx, P, [ax - 1, ay, h * f], [ax + 1, ay, h * f], '#d7dadd', 0.8)); const t = P(ax, ay, h); ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(t[0], t[1], big ? 2.6 : 1.6, 0, 7); ctx.fill(); }
     if (v.beacon) { const t = P(L - 3, 3, 3); const rg = ctx.createRadialGradient(t[0], t[1], 0, t[0], t[1], big ? 14 : 8); rg.addColorStop(0, acc); rg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(t[0], t[1], big ? 14 : 8, 0, 7); ctx.fill(); }
     // address plate on the near edge (ref 4: painted bay code)
-    const pl = P(L * 0.08, W, -0.6); ctx.save(); ctx.fillStyle = PAL.deep; ctx.fillRect(pl[0] - 2, pl[1] - (big ? 11 : 7), big ? 70 : 42, big ? 14 : 9); ctx.fillStyle = PAL.white; ctx.font = (big ? 11 : 7) + 'px ui-monospace,monospace'; ctx.fillText(d.parcel, pl[0] + 1, pl[1] + (big ? 0 : -1)); ctx.fillStyle = PAL.yellow; ctx.fillRect(pl[0] - 2, pl[1] - (big ? 11 : 7), 3, 3); ctx.restore();
+    const pl = P(L * 0.08, W, -0.6); ctx.save(); ctx.fillStyle = PAL.deep; ctx.fillRect(pl[0] - 2, pl[1] - (big ? 11 : 7), big ? 70 : 42, big ? 14 : 9); ctx.fillStyle = PAL.white; ctx.font = (big ? 11 : 7) + 'px ui-monospace,monospace'; ctx.fillText(d.parcel, pl[0] + 1, pl[1] + (big ? 0 : -1)); ctx.fillStyle = acc; ctx.fillRect(pl[0] - 2, pl[1] - (big ? 11 : 7), 3, 3); ctx.restore();
   }
   // roof: equipment plinths (ref 1 greebles), and on workshops / plant rooms a round fan housing with a yellow rim (ref 2)
   function roofPlant(ctx, P, d, b, c, big) {
@@ -93,7 +93,7 @@
       const ring = (rr, col, w) => { ctx.beginPath(); for (let t = 0; t <= 32; t++) { const a = t / 32 * Math.PI * 2, q = P(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, z1 + 0.3); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); };
       ctx.beginPath(); for (let t = 0; t <= 32; t++) { const a = t / 32 * Math.PI * 2, q = P(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z1 + 0.3); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.fillStyle = '#15191f'; ctx.fill();
       for (let t = 0; t < 12; t++) { const a = t / 12 * Math.PI * 2; line(ctx, P, [cx, cy, z1 + 0.3], [cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92, z1 + 0.3], '#5b636d', big ? 1.2 : 0.7); }
-      ring(r, PAL.yellow, big ? 2.6 : 1.4); ring(r * 0.18, PAL.mach, big ? 3 : 1.6); ctx.restore(); }
+      ring(r, d.shell.accentHex, big ? 2.6 : 1.4); ring(r * 0.18, PAL.mach, big ? 3 : 1.6); ctx.restore(); }
   }
   // per-face detail: panel lines, accent trim band, windows at the definition's pitch, hex vents lit cyan, status pips
   function faceDetail(ctx, P, d, b, c, big) {
@@ -120,7 +120,7 @@
       for (let a = -1; a <= 1; a++) for (let bz = 0; bz < 2; bz++) { const q = P(x1 + 0.02, cy + a * 0.7 + (bz ? 0.35 : 0), cz - 0.35 + bz * 0.7); ctx.fillStyle = PAL.cyan; ctx.globalAlpha = 0.85; ctx.beginPath(); for (let t = 0; t < 6; t++) { const an = t * Math.PI / 3; ctx.lineTo(q[0] + Math.cos(an) * (big ? 2.2 : 1.2), q[1] + Math.sin(an) * (big ? 2.2 : 1.2)); } ctx.fill(); ctx.globalAlpha = 1; }
     }
     // status pips (dark while shell: drawn dim green)
-    if (big) for (let k = 0; k < 3; k++) { const q = P(x1 + 0.02, y1 - 1 - k * 0.5, z0 + 1); ctx.fillStyle = 'rgba(48,255,96,.35)'; ctx.fillRect(q[0], q[1], 2, 2); }
+    if (big) for (let k = 0; k < 3; k++) { const q = P(x1 + 0.02, y1 - 1 - k * 0.5, z0 + 1); ctx.fillStyle = 'rgba(95,212,230,.35)'; ctx.fillRect(q[0], q[1], 2, 2); }
   }
 
   // interior plan, top-down: door at x = 0 centre (never moves), zones by layout variant, mirrorZ flips across z
@@ -141,11 +141,11 @@
     else rest.forEach((z, i) => rects.push([entry, W * i / rest.length, rl, W / rest.length, z]));
     rects.forEach((r, i) => { ctx.fillStyle = cols[i % 5]; ctx.fillRect(X(r[0]) + 1, Math.min(Y(r[1]), Y(r[1] + r[3])) + 1, r[2] * s - 2, r[3] * s - 2); });
     // home development bay (>= 40% of floor), hazard outline + bay code
-    if (d.zoneKind === 'home') { const bw = L * 0.45, bx = L - bw - 1.5; ctx.setLineDash([6, 4]); ctx.strokeStyle = PAL.yellow; ctx.lineWidth = 2; ctx.strokeRect(X(bx), Math.min(Y(2), Y(38)), bw * s, 36 * s); ctx.setLineDash([]); ctx.fillStyle = '#7a6a20'; ctx.font = '600 11px ui-monospace,monospace'; ctx.fillText('Development bay ' + d.wing + d.section + '-' + d.deck + ' (yours to build)', X(bx) + 6, Math.min(Y(2), Y(38)) + 16); }
+    if (d.zoneKind === 'home') { const bw = L * 0.45, bx = L - bw - 1.5; ctx.setLineDash([6, 4]); ctx.strokeStyle = d.shell.accentHex === '#eceae4' ? '#7c838d' : d.shell.accentHex; ctx.lineWidth = 2; ctx.strokeRect(X(bx), Math.min(Y(2), Y(38)), bw * s, 36 * s); ctx.setLineDash([]); ctx.fillStyle = '#4a5058'; ctx.font = '600 11px ui-monospace,monospace'; ctx.fillText('Development bay ' + d.wing + d.section + '-' + d.deck + ' (yours to build)', X(bx) + 6, Math.min(Y(2), Y(38)) + 16); }
     // centre aisle (work zones) and truss column grid
     if (d.zoneKind !== 'home') { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(X(entry), Y(W / 2) - 0.75 * s, rl * s, 1.5 * s); ctx.strokeStyle = '#9aa1a8'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X(entry), Y(W / 2)); ctx.lineTo(X(L), Y(W / 2)); ctx.stroke(); ctx.setLineDash([]); }
     const nx = d.zoneKind === 'home' ? 4 : d.wing === 'F' ? 10 : 6;
-    for (let i = 1; i < nx; i++) for (const z of [10, 30]) { ctx.fillStyle = PAL.black; ctx.fillRect(X(L * i / nx) - 3, Y(z) - 3, 6, 6); ctx.fillStyle = PAL.yellow; ctx.fillRect(X(L * i / nx) - 3, Y(z) - 3, 2, 2); }
+    for (let i = 1; i < nx; i++) for (const z of [10, 30]) { ctx.fillStyle = PAL.black; ctx.fillRect(X(L * i / nx) - 3, Y(z) - 3, 6, 6); ctx.fillStyle = PAL.frame; ctx.fillRect(X(L * i / nx) - 3, Y(z) - 3, 2, 2); }
     // door (fixed at x = 0, z = W/2) and windows on the outer wall
     ctx.fillStyle = css('--accent') || '#C96442'; ctx.fillRect(X(0) - 3, Y(W / 2) - 0.9 * s, 6, 1.8 * s);
     ctx.strokeStyle = '#5f86c9'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(L * 0.3), Y(W)); ctx.lineTo(X(L * 0.7), Y(W)); ctx.stroke();

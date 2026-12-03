@@ -165,64 +165,64 @@ flowchart LR
 | C-08-d3 | Games Hall | Gathering Hall | plate-octa | plum | 4000K | 0 | 1 | 2 |
 | D-01-d1 | Lore Hearth D01-1 | Lore Hearth | box-inset | graphite | 4000K | 0 | 1 | 2 |
 | D-01-d2 | Civic Parlour D01-2 | Civic Parlour | plate-octa | white | 5000K | 1 | 0 | 1 mirrored |
-| D-01-d3 | Archive Den D01-3 | Archive Den | rib-heavy | signal-green | 3000K | 0 | 1 | 1 |
-| D-02-d1 | Observatory Pod D02-1 | Observatory Pod | box-inset | signal-green | 5000K | 1 | 0 | 1 mirrored |
+| D-01-d3 | Archive Den D01-3 | Archive Den | rib-heavy | pewter | 3000K | 0 | 1 | 1 |
+| D-02-d1 | Observatory Pod D02-1 | Observatory Pod | box-inset | pewter | 5000K | 1 | 0 | 1 mirrored |
 | D-02-d2 | Counting Room D02-2 | Counting Room | rib-heavy | graphite | 3000K | 4 | 1 | 0 |
 | D-02-d3 | Maker Loft D02-3 | Maker Loft | plate-octa | white | 5000K | 3 | 0 | 1 mirrored |
 | D-03-d1 | Telos Sanctum D03-1 | Telos Sanctum | rib-heavy | white | 3000K | 2 | 1 | 1 |
 | D-03-d2 | Scholar Study D03-2 | Scholar Study | box-inset | white | 4000K | 5 | 0 | 2 mirrored |
-| D-03-d3 | Work Card Atelier D03-3 | Work Card Atelier | box-inset | signal-green | 4000K | 4 | 1 | 0 |
+| D-03-d3 | Work Card Atelier D03-3 | Work Card Atelier | box-inset | pewter | 4000K | 4 | 1 | 0 |
 | D-04-d1 | Garden Pod D04-1 | Garden Pod | plate-octa | graphite | 5000K | 3 | 0 | 2 mirrored |
-| D-04-d2 | Synopsis Room D04-2 | Synopsis Room | box-inset | signal-green | 4000K | 0 | 1 | 0 |
+| D-04-d2 | Synopsis Room D04-2 | Synopsis Room | box-inset | pewter | 4000K | 0 | 1 | 0 |
 | D-04-d3 | Teaching Salon D04-3 | Teaching Salon | rib-heavy | graphite | 4000K | 2 | 1 | 1 |
-| D-05-d1 | Civic Parlour D05-1 | Civic Parlour | box-inset | signal-green | 5000K | 4 | 1 | 1 |
+| D-05-d1 | Civic Parlour D05-1 | Civic Parlour | box-inset | pewter | 5000K | 4 | 1 | 1 |
 | D-05-d2 | Archive Den D05-2 | Archive Den | plate-octa | graphite | 3000K | 3 | 0 | 0 mirrored |
-| D-05-d3 | Lore Hearth D05-3 | Lore Hearth | box-inset | signal-green | 3000K | 5 | 0 | 1 mirrored |
+| D-05-d3 | Lore Hearth D05-3 | Lore Hearth | box-inset | pewter | 3000K | 5 | 0 | 1 mirrored |
 | D-06-d1 | Counting Room D06-1 | Counting Room | box-inset | white | 4000K | 3 | 0 | 1 mirrored |
 | D-06-d2 | Maker Loft D06-2 | Maker Loft | rib-heavy | graphite | 3000K | 0 | 1 | 0 |
 | D-06-d3 | Observatory Pod D06-3 | Observatory Pod | box-inset | white | 5000K | 4 | 1 | 2 |
-| D-07-d1 | Scholar Study D07-1 | Scholar Study | rib-heavy | signal-green | 5000K | 0 | 1 | 0 |
+| D-07-d1 | Scholar Study D07-1 | Scholar Study | rib-heavy | pewter | 5000K | 0 | 1 | 0 |
 | D-07-d2 | Work Card Atelier D07-2 | Work Card Atelier | box-inset | white | 3000K | 5 | 0 | 2 mirrored |
 | D-07-d3 | Telos Sanctum D07-3 | Telos Sanctum | rib-heavy | white | 5000K | 0 | 1 | 1 |
 | D-08-d1 | Synopsis Room D08-1 | Synopsis Room | plate-octa | graphite | 5000K | 5 | 0 | 0 mirrored |
 | D-08-d2 | Teaching Salon D08-2 | Teaching Salon | rib-heavy | graphite | 4000K | 4 | 1 | 0 |
 | D-08-d3 | Garden Pod D08-3 | Garden Pod | box-inset | white | 5000K | 5 | 0 | 1 mirrored |
-| D-09-d1 | Archive Den D09-1 | Archive Den | box-inset | signal-green | 4000K | 0 | 1 | 1 |
-| D-09-d2 | Lore Hearth D09-2 | Lore Hearth | plate-octa | signal-green | 3000K | 1 | 0 | 2 mirrored |
+| D-09-d1 | Archive Den D09-1 | Archive Den | box-inset | pewter | 4000K | 0 | 1 | 1 |
+| D-09-d2 | Lore Hearth D09-2 | Lore Hearth | plate-octa | pewter | 3000K | 1 | 0 | 2 mirrored |
 | D-09-d3 | Civic Parlour D09-3 | Civic Parlour | rib-heavy | white | 3000K | 4 | 1 | 0 |
 | D-10-d1 | Maker Loft D10-1 | Maker Loft | rib-heavy | white | 5000K | 2 | 1 | 1 |
 | D-10-d2 | Observatory Pod D10-2 | Observatory Pod | rib-heavy | graphite | 5000K | 0 | 1 | 0 |
 | D-10-d3 | Counting Room D10-3 | Counting Room | box-inset | white | 4000K | 2 | 1 | 2 |
-| D-11-d1 | Work Card Atelier D11-1 | Work Card Atelier | rib-heavy | signal-green | 3000K | 4 | 1 | 0 |
-| D-11-d2 | Telos Sanctum D11-2 | Telos Sanctum | box-inset | signal-green | 4000K | 3 | 0 | 0 mirrored |
+| D-11-d1 | Work Card Atelier D11-1 | Work Card Atelier | rib-heavy | pewter | 3000K | 4 | 1 | 0 |
+| D-11-d2 | Telos Sanctum D11-2 | Telos Sanctum | box-inset | pewter | 4000K | 3 | 0 | 0 mirrored |
 | D-11-d3 | Scholar Study D11-3 | Scholar Study | rib-heavy | graphite | 3000K | 0 | 1 | 2 |
 | D-12-d1 | Teaching Salon D12-1 | Teaching Salon | box-inset | graphite | 4000K | 0 | 1 | 0 |
-| D-12-d2 | Garden Pod D12-2 | Garden Pod | rib-heavy | signal-green | 5000K | 0 | 1 | 1 |
+| D-12-d2 | Garden Pod D12-2 | Garden Pod | rib-heavy | pewter | 5000K | 0 | 1 | 1 |
 | D-12-d3 | Synopsis Room D12-3 | Synopsis Room | rib-heavy | white | 5000K | 4 | 1 | 0 |
-| E-01-d1 | Bay Hall | Fabrication Bay | truss-cage | safety-yellow | 5000K | 3 | 3 | 0 mirrored |
-| E-01-d2 | Frame Line | Assembly Line | box-inset | sand | 3000K | 4 | 1 | 1 |
-| E-01-d3 | Pump and Valve Rebuild | Repair and Rebuild Dock | box-inset | bronze | 3000K | 5 | 3 | 2 mirrored |
-| E-02-d1 | Housing Line | Assembly Line | box-inset | safety-yellow | 5000K | 0 | 2 | 1 |
-| E-02-d2 | Board Benches | Electronics and Pack Lab | rib-heavy | bronze | 5000K | 2 | 3 | 0 |
-| E-02-d3 | Suit Shop | Soft Goods and Fit-out | box-inset | safety-yellow | 5000K | 0 | 2 | 0 |
-| E-03-d1 | Kitting Store | Stores, Crib and Reclaim | truss-cage | bronze | 3000K | 3 | 2 | 2 mirrored |
-| E-03-d2 | Maintenance Bay | Repair and Rebuild Dock | rib-heavy | safety-yellow | 4000K | 0 | 2 | 1 |
-| E-03-d3 | Test House | Quality and Finish | box-inset | sand | 3000K | 1 | 2 | 0 mirrored |
-| E-04-d1 | Maker Sampler | Prototype and Apprentice Lab | truss-cage | sand | 5000K | 4 | 2 | 0 |
-| E-04-d2 | Deep Racks | Stores, Crib and Reclaim | box-inset | sand | 4000K | 3 | 1 | 1 mirrored |
-| E-04-d3 | Tool Crib | Repair and Rebuild Dock | rib-heavy | bronze | 5000K | 4 | 1 | 1 |
-| E-05-d1 | Open Bench Hall | Fabrication Bay | truss-cage | safety-yellow | 5000K | 1 | 1 | 2 mirrored |
-| E-05-d2 | Prototype Lab | Prototype and Apprentice Lab | rib-heavy | bronze | 5000K | 3 | 2 | 1 mirrored |
-| E-05-d3 | Pack Shop | Electronics and Pack Lab | box-inset | sand | 4000K | 1 | 3 | 0 mirrored |
-| E-06-d1 | Cell Hall | Robot Cell Hall | box-inset | bronze | 4000K | 0 | 3 | 0 |
-| E-06-d2 | Large Frame Hall | Assembly Line | box-inset | safety-yellow | 5000K | 1 | 1 | 2 mirrored |
-| E-06-d3 | Apprentice Shop | Prototype and Apprentice Lab | box-inset | bronze | 3000K | 2 | 2 | 1 |
-| E-07-d1 | Coating Line | Quality and Finish | rib-heavy | safety-yellow | 3000K | 5 | 2 | 0 mirrored |
-| E-07-d2 | Machine Floor | Fabrication Bay | box-inset | bronze | 5000K | 4 | 3 | 0 |
-| E-07-d3 | Spares Farm | Print Farm | box-inset | safety-yellow | 5000K | 3 | 2 | 0 mirrored |
-| E-08-d1 | Large Format Farm | Print Farm | box-inset | sand | 5000K | 0 | 1 | 2 |
-| E-08-d2 | Panel Shop | Soft Goods and Fit-out | rib-heavy | sand | 4000K | 2 | 2 | 2 |
-| E-08-d3 | Reclaim Shop | Stores, Crib and Reclaim | box-inset | bronze | 3000K | 0 | 3 | 0 |
+| E-01-d1 | Bay Hall | Fabrication Bay | truss-cage | bronze | 5000K | 3 | 3 | 0 mirrored |
+| E-01-d2 | Frame Line | Assembly Line | box-inset | copper | 3000K | 4 | 1 | 1 |
+| E-01-d3 | Pump and Valve Rebuild | Repair and Rebuild Dock | box-inset | rust | 3000K | 5 | 3 | 2 mirrored |
+| E-02-d1 | Housing Line | Assembly Line | box-inset | bronze | 5000K | 0 | 2 | 1 |
+| E-02-d2 | Board Benches | Electronics and Pack Lab | rib-heavy | rust | 5000K | 2 | 3 | 0 |
+| E-02-d3 | Suit Shop | Soft Goods and Fit-out | box-inset | bronze | 5000K | 0 | 2 | 0 |
+| E-03-d1 | Kitting Store | Stores, Crib and Reclaim | truss-cage | rust | 3000K | 3 | 2 | 2 mirrored |
+| E-03-d2 | Maintenance Bay | Repair and Rebuild Dock | rib-heavy | bronze | 4000K | 0 | 2 | 1 |
+| E-03-d3 | Test House | Quality and Finish | box-inset | copper | 3000K | 1 | 2 | 0 mirrored |
+| E-04-d1 | Maker Sampler | Prototype and Apprentice Lab | truss-cage | copper | 5000K | 4 | 2 | 0 |
+| E-04-d2 | Deep Racks | Stores, Crib and Reclaim | box-inset | copper | 4000K | 3 | 1 | 1 mirrored |
+| E-04-d3 | Tool Crib | Repair and Rebuild Dock | rib-heavy | rust | 5000K | 4 | 1 | 1 |
+| E-05-d1 | Open Bench Hall | Fabrication Bay | truss-cage | bronze | 5000K | 1 | 1 | 2 mirrored |
+| E-05-d2 | Prototype Lab | Prototype and Apprentice Lab | rib-heavy | rust | 5000K | 3 | 2 | 1 mirrored |
+| E-05-d3 | Pack Shop | Electronics and Pack Lab | box-inset | copper | 4000K | 1 | 3 | 0 mirrored |
+| E-06-d1 | Cell Hall | Robot Cell Hall | box-inset | rust | 4000K | 0 | 3 | 0 |
+| E-06-d2 | Large Frame Hall | Assembly Line | box-inset | bronze | 5000K | 1 | 1 | 2 mirrored |
+| E-06-d3 | Apprentice Shop | Prototype and Apprentice Lab | box-inset | rust | 3000K | 2 | 2 | 1 |
+| E-07-d1 | Coating Line | Quality and Finish | rib-heavy | bronze | 3000K | 5 | 2 | 0 mirrored |
+| E-07-d2 | Machine Floor | Fabrication Bay | box-inset | rust | 5000K | 4 | 3 | 0 |
+| E-07-d3 | Spares Farm | Print Farm | box-inset | bronze | 5000K | 3 | 2 | 0 mirrored |
+| E-08-d1 | Large Format Farm | Print Farm | box-inset | copper | 5000K | 0 | 1 | 2 |
+| E-08-d2 | Panel Shop | Soft Goods and Fit-out | rib-heavy | copper | 4000K | 2 | 2 | 2 |
+| E-08-d3 | Reclaim Shop | Stores, Crib and Reclaim | box-inset | rust | 3000K | 0 | 3 | 0 |
 | F-01-d1 | Atmosphere Reserve | Reserve Vault | box-inset | aqua | 4000K | 0 | 3 | 0 |
 | F-01-d2 | Air Handling Hall | Air Plant | rib-heavy | ice | 4000K | 3 | 2 | 0 mirrored |
 | F-01-d3 | Coolant Loop Hall | Fluid Loop Station | box-inset | ice | 3000K | 4 | 3 | 0 |
@@ -296,7 +296,41 @@ flowchart LR
 
 > **Correction to the power figure:** the researchers budgeted against 24 MW, taken from older build-queue lines. Since the fourth power core landed, the plant makes 32 MW. Without radiators, heat caps usable draw near 28.4 MW, so the headroom over today's 20.32 MW is about 8 MW, not 1.3 MW.
 
-## Questions for the operator
+## Your answers (2026-12-03)
+
+| Question | Answer |
+|---|---|
+| Safety yellow and status green | **No.** Neither is used anywhere. Hazard stripes are white and black; trims, fan rims and hatch rims use the parcel's accent colour; status pips are dim cyan. Wing E accents are now bronze, copper and rust, and wing D's signal-green is replaced by pewter. |
+| Home furniture kinds | **Yes, partly.** Home furniture kinds may be added, except kitchen, bathroom and restroom fixtures. |
+| Firm HQs for the founding Groups | **More detail asked.** See below. |
+| Walkway through every room | **No through-lane.** Each parcel is one space first, and circulation inside it is for its own Nous to decide. |
+| Crew thins packed rooms | **Yes.** E-06-d2, E-07-d2, E-04-d2, E-03-d1 and B-04-d1 are thinned back to clear aisles, as an itemised queue entry. |
+
+The other open questions are still open: power basis (answered by the correction above), Wing C retail themes, land/registry state, reclaim, Wing F operators, and home charter publishing.
+
+### The Firm HQ question in more detail
+
+**The three Firm HQs.** These wing-B parcels are already built as a firm's headquarters:
+
+- **B-01-d1**: Firm Board House (desk field, founders' table, Work-stage wall).
+- **B-06-d1**: Pod House (desk pods, pod status wall).
+- **B-06-d3**: Team Floor House (team tables, boards).
+
+Each is 53.8 × 40 m.
+
+**The five founding Groups** (D-GROUP-04) are for-profit Businesses: Aegis (defense), Helix (biotech), Dynamo (energy), Soma (physical AI) and Qubit (quantum). Today they exist as seed rows in the Grid (`grid/src/economy/genesis-groups.ts`). Each has a name, a domain, a crest and a one-line charter, and is placed at a sector angle on "ring 2".
+
+**The conflict.** Canon says a Group is an orbital anchor structure built in space: seeded, *not a purchased parcel* (D-GROUP-03). That rule was written for the old ring layout. Genesis is now a hub with six wings, so there is no ring 2. There are also five Groups but only three HQ parcels.
+
+| Option | What happens | Changes needed |
+|---|---|---|
+| **A. Leave the HQs open** | Any Group, founding or new, can take the three HQ parcels. The founding Groups keep their own anchors. | Nothing now. The anchors still need a real place in the station later (a decision on D-GROUP-03). |
+| **B. Offer them first to founding Groups** | Three of the five founding Groups get an HQ first. The other two get two more offices made into HQs, or keep their space anchors. | Amend D-GROUP-03 so a Group may hold a parcel, and decide which three go first. The Grid code belongs to the first Mac. |
+| **C. Make wing B the founding Groups' home** | All five founding Groups get a wing-B HQ (the three HQs plus two more), and the space anchors are retired. | As B, plus retire the ring-2 anchors in the Grid and dashboard (the first Mac's code). |
+
+**Recommendation: A.** It needs no law change now, keeps "identity is never assigned", and leaves the HQs for whichever Group develops them.
+
+## Questions for the operator (as asked)
 
 1. Palette: may the checker allow safety yellow #f2c230 and status green #30ff60 on the named safety/status kinds only, plus deep armour #4a5058? And where does the 2026-11-28 white starship atrium win over the new industrial look? Proposed: industrial in work zones, service strips and home Maker/work strips; lab-white in home chambers, lobbies and civic halls.
 2. Power basis: energy.ts computes 32 MW of supply, but the build-queue logs say 'of 24 MW'. Which is true? The plan budgets against 24 MW (about 1.28 MW headroom) until this is answered.

@@ -1,7 +1,7 @@
 """Deterministic space definitions for the 156 Genesis parcels, from the 10-agent synthesis.
 Seed: FNV-1a 32 over 'genesis:<id>:<param>:<salt>'. Checks: full signature unique; each neighbour
 (same deck +-1 section, same section +-1 deck) differs in >= 2 of shellMix, accent, ventPattern."""
-import json, sys, os, collections
+import json, sys, os, collections, re
 S = sys.argv[1]
 syn = json.load(open(f'{S}/wf_result.json'))['syn']
 parcels = {p['id']: p for p in json.load(open(f'{S}/parcels156.json'))}
@@ -19,10 +19,10 @@ def frac(pid, param, salt):
 
 ACCENT = {
     'A': [['cyan', '#5fd4e6'], ['ice-blue', '#9fd8ff'], ['teal', '#3fb8a8']],
-    'D': [['white', '#eceae4'], ['graphite', '#7c838d'], ['signal-green', '#7ed957']],
+    'D': [['white', '#eceae4'], ['graphite', '#7c838d'], ['pewter', '#a7adb6']],
     'B': [['blue', '#7aa7ff'], ['steel-blue', '#5f86c9'], ['sky', '#a9c8ff']],
     'C': [['rose', '#ff7aa8'], ['coral', '#ff8f7a'], ['plum', '#c98ad8']],
-    'E': [['safety-yellow', '#f2c230'], ['sand', '#d9b25a'], ['bronze', '#b98a4a']],
+    'E': [['bronze', '#b98a4a'], ['copper', '#c07a4a'], ['rust', '#a8603f']],
     'F': [['ice', '#bff4fb'], ['mint', '#8fe6c8'], ['aqua', '#6fd8ff']],
 }
 MIX = {'A': ['plate-octa', 'plate-octa', 'box-inset', 'rib-heavy'], 'D': ['box-inset', 'box-inset', 'plate-octa', 'rib-heavy'],
@@ -73,8 +73,8 @@ for pid in sorted(parcels):
         zoneKind='home' if home else ('civic' if w == 'F' else 'business'),
         landStatus='civic_not_for_sale' if w == 'F' else ('open' if p['deck'] == 1 else 'awaiting_open_deck_law'),
         offer=p['offer'], volume=p['volume'], archetype=a['archetype'], archetypeName=ar['name'],
-        charter=dict(title=a['name'], purpose=a['purpose'], kindOfSpace=ar['kindOfSpace'], sign=None if home else (p['sign'] if p.get('sign') and CUR[p['sign']] == 1 else a['name'])),
-        develop=ar['develop'], interiorZones=ar['interiorZones'], interiorParts=ar['interiorParts'], shellModules=ar['shellModules'],
+        charter=dict(title=a['name'], purpose=re.sub(r',?\s*accent [a-z-]+', '', a['purpose']), kindOfSpace=ar['kindOfSpace'], sign=None if home else (p['sign'] if p.get('sign') and CUR[p['sign']] == 1 else a['name'])),
+        develop=ar['develop'], interiorZones=ar['interiorZones'], interiorParts=ar['interiorParts'], shellModules=[re.sub(r'(?i)green-step', 'step', x) for x in ar['shellModules']],
         powerKW=ar.get('powerKW'), spokeFoot=spoke, shell=res[pid], seed=dict(hash='fnv1a32', key=f'genesis:{pid}', salt=salts[pid]),
         today=dict(parts=p['parts'], floorUsedPct=p['floorUsedPct'])))
 
