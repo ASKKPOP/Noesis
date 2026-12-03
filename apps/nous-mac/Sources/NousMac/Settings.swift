@@ -32,8 +32,9 @@ struct AppSettings: Codable, Equatable {
     /// The Brain release this app installed by itself (`brain-vX.Y.Z`); empty when the Brain
     /// directory is your own folder instead.
     var managedBrainVersion = ""
-    /// Which Brain runs the Nous: the Python Brain, or the Rust Brain built into the app.
-    var brainEngine: BrainEngine = .python
+    /// Which Brain runs the Nous: the Rust Brain built into the app (the default since 2026-12-02,
+    /// operator: "make Rust the default engine"), or the Python Brain.
+    var brainEngine: BrainEngine = .rust
 
     init() {}
 
@@ -57,7 +58,10 @@ struct AppSettings: Codable, Equatable {
         accountEmail = try c.decodeIfPresent(String.self, forKey: .accountEmail) ?? d.accountEmail
         keepBrainRunning = try c.decodeIfPresent(Bool.self, forKey: .keepBrainRunning) ?? d.keepBrainRunning
         managedBrainVersion = try c.decodeIfPresent(String.self, forKey: .managedBrainVersion) ?? d.managedBrainVersion
-        brainEngine = try c.decodeIfPresent(BrainEngine.self, forKey: .brainEngine) ?? d.brainEngine
+        // Saved before the engine switch existed: the default, except for a Nous that joins a Grid, which
+        // only the Python Brain can run (it keeps running as it did).
+        brainEngine = try c.decodeIfPresent(BrainEngine.self, forKey: .brainEngine)
+            ?? (BrainLaunch.joinsGrid(self) ? .python : d.brainEngine)
     }
 
     /// Where this configuration's Nous keeps its memory, knowledge and Grid key, across restarts.

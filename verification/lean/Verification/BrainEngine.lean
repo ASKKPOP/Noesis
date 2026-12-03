@@ -117,6 +117,24 @@ theorem same_nous_both_engines (s : Settings) (p : String) (sh : Shared)
 #print axioms rust_needs_the_program
 #print axioms python_ignores_the_program
 #print axioms rust_needs_no_python
+/-! ### P-BRAINENG-04 — the default engine (operator 2026-12-02: "make Rust the default engine") -/
+
+/-- The engine of settings that name none (new, or saved before the switch existed): Rust, except for a
+Nous that joins a Grid, which only the Python Brain runs; a saved choice is kept. -/
+def engineOf (saved : Option Engine) (joins : Bool) : Engine :=
+  match saved with
+  | some e => e
+  | none => if joins then .python else .rust
+
+theorem rust_is_the_default : engineOf none false = .rust := rfl
+
+theorem a_grid_nous_stays_on_python : engineOf none true = .python := rfl
+
+theorem a_choice_is_kept (e : Engine) (j : Bool) : engineOf (some e) j = e := rfl
+
+#print axioms rust_is_the_default
+#print axioms a_grid_nous_stays_on_python
+#print axioms a_choice_is_kept
 #print axioms install_when_missing
 #print axioms tools_only_from_an_installed_brain
 #print axioms same_nous_both_engines

@@ -175,3 +175,5 @@ counted progress.
    recommendation, per the hybrid decision), or port them into Rust now (≈ 1,560 lines)?
 3. **After step 2, make Rust the default engine** for a Nous off the Grid, or keep Python the
    default until more of the new parts land?
+
+*Decision 3, operator 2026-12-02:* "make Rust the default engine" — done after step 5c (P-BRAINENG-04): new settings and settings saved before the switch get Rust, a Nous that joins a Grid keeps Python, a chosen engine is kept.
