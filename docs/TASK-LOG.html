@@ -64,6 +64,26 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 73 — 2026‑12‑02 · the Rust Brain plans, decides and reflects (P4L step 2, D-V3-42, D-MIND-10)</h2>
+  <p class="sub">Class A (behaviour over time: steps overlapping later ticks, a model that goes down and comes back, a ledger counted toward goals). Operator: “Start step 2”, then “Finish step 2 and merge”. PR 199.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/mind.rs</code> and the goal ledger. The rest gate asks the model once, and only when a step is due. The planner refills a dry ledger every 200 ticks at most. The decision runs every 20 ticks: it works a task, finishes it, or fails it at the 3rd attempt; off the Grid, speaking becomes a private memory and moving does nothing. Reflection comes every 20 counted ticks. One planner-or-decision step and one reflection at a time; each step reads its memories when it starts, as Python's tasks do. The tick is now async.</li>
+    <li><b>Fixtures</b>: <code>ticks_mind.json</code> (5 Nous × 244 ticks, Ollama and Claude: every request byte for byte, state, hashes, memories, ledger) replays exactly. The live Python-vs-Rust test runs both Brains on generated Nous, model answers and tick runs.</li>
+    <li><b>Found</b>: the first fixture never checked the planner's 200-tick cooldown (scenario extended). The slow-model property was too short to catch a missing reflection guard (lengthened). Kept step handles grew without bound (now pruned). <b>Measured gap</b>: both Python model clients report tool support, and curiosity reaches 0.6 at about tick 500, so a Python Nous on its own clock starts its tool cycle there and a Rust Nous never does, until MCP is wired into the tick.</li>
+    <li><b>Open</b>: the tool cycle (MCP connectors), the TaskCompleted hook, step 3 (the app; whether Rust is the default). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LocalMind (ticks ≤12, 3 tasks, cooldowns 6/2/3; 4,061,882 st)   Lean LocalMind                                       PBT (cases x seeds)                    Mutation caught
+P-LOCALMIND-01  AtMostOneProbe, ProbeOnlyWhenDue                                     at_most_one_probe, probe_only_when_due,              1,000 x 2 (cadence model, outages)     TLC (probe every tick), Lean, PBT (M4), fixture
+                                                                                     idle_tick_no_probe
+P-LOCALMIND-02  OneStepAtATime, OneReflectionAtATime, NeverBoth, PlanOnlyWhenDry,    never_both, plan_only_when_dry, plan_spaced,         1,000 x 2 + slow model 1,000 x 2       TLC (T1-T3, T6, T7), Lean, PBT (M1, M2, M8), fixture (cooldown)
+                PlanSpacing, DecisionSpacing                                         decision_spaced, inflight_blocks, reflection_...
+P-LOCALMIND-03  AttemptsBounded, FailsAtTheLast, DoneStaysDone                       attempt_keeps_well_formed, fails_at_the_third,       1,000 x 10                             TLC (T5), Lean (L3), PBT (M5), fixture
+                                                                                     next_is_pending, total_pos
+P-LOCALMIND-04  N/A (V-9.2)                                                          spoken_bounded, spoken_keeps_short                   1,000 x 10                             Lean (L4), PBT (M3, M6, M7)
+P-LOCALMIND-05  N/A (V-9.3)                                                          N/A (V-9.3)                                          Python vs Rust live 1,000 x 2          diff (D1-D5)
+Two full passes (seeds 20261202, 58213): brain-rs clippy clean, workspace tests green; brain pytest 1,670 passed; all 34 TLA+ specs OK; lake build clean twice, 404 theorems, standard axioms; 33 gates.</pre>
+
   <h2>Session 72 — 2026‑12‑02 · the Rust Brain keeps its own clock and ticks (P4L step 1, D-V3-42, D-MIND-10)</h2>
   <p class="sub">Class A (a clock over restarts and set-back wall time; ticks change tasks, reminders, mood, goals, synopses). Operator: “Approve, start step 1”, then “Finish step 1 and merge”. Plan PR 187.</p>
   <ul>

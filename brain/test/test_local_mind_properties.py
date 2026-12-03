@@ -29,7 +29,6 @@ import logging
 import os
 import random
 import sqlite3
-import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
