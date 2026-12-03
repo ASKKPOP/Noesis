@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genesis is in space: no Earth buildings, outside or inside — 2026-12-03</title>
+<meta name="description" content="Five-agent analysis of the operator's references: why Genesis still reads as an Earth city (2,291 blocks drawn as buildings, 744 window rows, 66% of interior parts), a space-module grammar, an original module kit, and a phased plan.">
+<style>
+:root{--bg:#FAF9F5;--surface:#FFFFFF;--ink:#29261B;--muted:#6B6A64;--line:#E6E2D6;--accent:#C96442;--soft:#F3EFE6;--cyan:#2a9fb4;--red:#c0392b;
+  --serif:Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#262624;--surface:#2F2F2C;--ink:#F5F4EE;--muted:#B7B5A9;--line:#3E3D38;--accent:#D97757;--soft:#33322E;--cyan:#5fd4e6;--red:#ff6b5b;color-scheme:dark}}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 var(--sans)}
+.wrap{max-width:1040px;margin:0 auto;padding:44px 20px 80px}
+.k{font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.25} h1{font-size:33px;margin:8px 0 6px}
+h2{font-size:24px;margin:44px 0 10px;padding-top:12px;border-top:1px solid var(--line)} h3{font-size:18px;margin:22px 0 6px}
+.muted{color:var(--muted)} .small{font-size:13.5px} code{font:13px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}
+.answer{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 10px 10px 0;padding:14px 18px;margin:20px 0;font-size:16.5px}
+.fix{background:var(--soft);border-left:3px solid #B5851F;padding:10px 14px;border-radius:0 8px 8px 0;margin:16px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:20px 0}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px} .tile b{display:block;font:600 24px var(--serif)} .tile span{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;background:var(--surface);border:1px solid var(--line)}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top} th{font-weight:600;background:var(--soft)} td.n{text-align:right;font-family:var(--mono)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px} @media (max-width:760px){.two{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px} .card h3{margin-top:0}
+.tag{display:inline-block;font:11px var(--mono);padding:1px 7px;border-radius:999px;border:1px solid var(--line);margin-right:4px;white-space:nowrap}
+.t-r{background:rgba(42,159,180,.12)} .t-m{background:rgba(201,100,66,.12)} .t-c{background:rgba(120,120,120,.12)} .t-o{background:rgba(160,110,200,.14)}
+svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-size:11px;fill:var(--muted)}
+ol li,ul li{margin:4px 0}
+</style>
+</head>
+<body><div class="wrap">
+<div class="k">Noēsis · Genesis · design analysis · 2026-12-03 · five agents + the operator's references</div>
+<h1>Genesis is in space: no Earth buildings, outside or inside</h1>
+
+<div class="answer"><b>In one line:</b> Genesis still reads as an Earth city because of four things. It draws every exterior block as an office building with window bands and a roof. The hull and the rooms carry windows by rule. Its rooms are furnished like offices, shops and cafés. And the written canon still says "a city of buildings with roofs toward the centre". The fix is a space-module grammar: one block grid, armour and visible machinery, airlocks instead of doors, light strips instead of windows, and every module with a job. It should land in five phases, starting today with a redraw that touches no data.</div>
+
+<div class="tiles">
+<div class="tile"><b>2,291</b><span>exterior blocks, every one drawn as a "clad building": window band per floor, parapet roof, plinth, upper tier</span></div>
+<div class="tile"><b>744</b><span>window rows on the hull, 24% of all 3,156 hull parts, plus a lit window band painted on every wing side</span></div>
+<div class="tile"><b>~66%</b><span>of 20,729 interior parts are Earth-reading kinds: 6,651 chairs, 1,833 desks, 848 counters, 748 shelves, 280 windows, café tables</span></div>
+<div class="tile"><b>5 + 10</b><span>places where canon still says "city / buildings / roofs" (5) and "serviced apartment" (10)</span></div>
+</div>
+
+<div class="fix"><b>A correction I owe you.</b> My four furnishing rounds today added 1,356 parts: desk pods, office chairs, meeting tables, café tables and shop stalls. That is exactly the Earth office-and-shop look this analysis rejects. They are landed and live. Below, they're handled like everything else: the redraw turns desks into console stations and chairs into jump seats, and café tables get an itemised clean-up later.</div>
+
+<h2>1. What your references say</h2>
+<p class="muted">Sources:</p>
+<ul class="muted">
+<li>Your three images: a build plate floating in space, a stacked modular tower, and a space-building block-kit sheet.</li>
+<li>Your earlier ship and interior references.</li>
+<li>The "space cyber build" image search you linked. Almost every result there is Space Engineers: stations of blocky armoured modules on a spine, hangars with machines in rows, conveyor pipes, catwalks and landing pads.</li>
+</ul>
+<p class="muted">These are <b>style references only</b>. Genesis gets its own original kit in this genre: no copied blocks, names, textures or logos.</p>
+<svg viewBox="0 0 1000 300" width="100%" role="img" aria-label="An Earth building compared with a Genesis space module">
+  <text x="20" y="22" font-weight="600">Earth building (what Genesis draws today)</text>
+  <text x="520" y="22" font-weight="600">Space module (what Genesis should be)</text>
+  <g transform="translate(60,40)">
+    <rect x="40" y="200" width="320" height="16" fill="#8a919c"/><text x="40" y="236" class="sm">plinth on a "ground"</text>
+    <rect x="70" y="70" width="260" height="130" fill="#c9cdd4" stroke="#6d737c"/>
+    <rect x="120" y="30" width="160" height="40" fill="#d7dadd" stroke="#6d737c"/>
+    <rect x="62" y="62" width="276" height="10" fill="#9aa1ab"/><text x="250" y="24" class="sm">roof parapet + rooftop units</text>
+    <g fill="#ffd9a0">
+      <rect x="85" y="85" width="30" height="16"/><rect x="125" y="85" width="30" height="16"/><rect x="165" y="85" width="30" height="16"/><rect x="205" y="85" width="30" height="16"/><rect x="245" y="85" width="30" height="16"/><rect x="285" y="85" width="30" height="16"/>
+      <rect x="85" y="125" width="30" height="16"/><rect x="125" y="125" width="30" height="16"/><rect x="205" y="125" width="30" height="16"/><rect x="285" y="125" width="30" height="16"/>
+      <rect x="85" y="165" width="30" height="16"/><rect x="165" y="165" width="30" height="16"/><rect x="245" y="165" width="30" height="16"/>
+    </g>
+    <text x="340" y="130" class="sm">window band</text><text x="340" y="144" class="sm">per storey</text>
+    <rect x="190" y="178" width="20" height="22" fill="#6d737c"/><text x="215" y="196" class="sm">front door</text>
+  </g>
+  <g transform="translate(540,40)">
+    <rect x="0" y="210" width="430" height="14" fill="#4a5058"/><text x="0" y="246" class="sm">hull plate in orbit: no ground, no up</text>
+    <g stroke="#9aa1ab" stroke-width="2"><line x1="40" y1="210" x2="40" y2="60"/><line x1="140" y1="210" x2="140" y2="60"/><line x1="40" y1="60" x2="140" y2="60"/><line x1="40" y1="210" x2="140" y2="60"/></g>
+    <text x="30" y="50" class="sm">truss frame</text>
+    <path d="M170 210 L170 110 L185 95 L285 95 L300 110 L300 210 Z" fill="#3a3f46" stroke="#6fd8ff" stroke-width="1.5"/>
+    <g fill="#5fd4e6" opacity=".85"><rect x="190" y="125" width="90" height="4"/><rect x="190" y="135" width="90" height="4"/><rect x="190" y="145" width="90" height="4"/></g>
+    <text x="190" y="118" fill="#eceae4" style="fill:#eceae4;font:600 12px ui-monospace,monospace">A1</text>
+    <rect x="215" y="170" width="40" height="40" rx="4" fill="#2a2f34" stroke="#5fd4e6"/><text x="200" y="232" class="sm">airlock hatch</text>
+    <circle cx="235" cy="70" r="22" fill="none" stroke="#9aa1ab" stroke-width="3"/><line x1="235" y1="92" x2="235" y2="95" stroke="#9aa1ab" stroke-width="3"/><text x="262" y="66" class="sm">fan / radiator on top</text>
+    <rect x="320" y="150" width="34" height="60" rx="17" fill="#8a919c"/><rect x="358" y="150" width="34" height="60" rx="17" fill="#8a919c"/><text x="318" y="140" class="sm">tanks</text>
+    <line x1="410" y1="210" x2="410" y2="80" stroke="#d7dadd" stroke-width="2"/><circle cx="410" cy="80" r="4" fill="#ff4040"/><text x="372" y="72" class="sm">mast</text>
+    <g stroke="#d7dadd"><line x1="170" y1="205" x2="300" y2="205"/></g><text x="190" y="104" class="sm">lit grille, no windows</text>
+  </g>
+</svg>
+<table>
+<tr><th>Earth cue</th><th>Space-module replacement</th></tr>
+<tr><td>Rows of windows, storey bands</td><td>Sealed armour; lit vent grilles; occupancy shown as heat glow and a cyan hatch ring</td></tr>
+<tr><td>Pitched or flat roof, parapet, rooftop units</td><td>The top ends in equipment with a job: radiator, dish, antenna, fan housing, docking collar, or a 45° armour cap</td></tr>
+<tr><td>Plinth or skirt on a "ground"</td><td>Clamp feet, standoff struts and a conduit stub into the hull. Every face is detailed, because there's no ground side</td></tr>
+<tr><td>Streets between buildings</td><td>Catwalks, handrails, cargo rails, conduit trays; modules cluster on service trunks (≤ ~55% of a face)</td></tr>
+<tr><td>Front door, porch, steps</td><td>Airlock hatch with frame and status ring</td></tr>
+<tr><td>Chimney</td><td><b>None, ever.</b> Nothing burns in a sealed station, and there is no air outside to carry smoke. Heat leaves only by radiation, through radiator panels (D-V3-47).</td></tr>
+<tr><td>Checkerboard plaza</td><td>One-tone deck plate, seams, access panels, painted bay code ("A1")</td></tr>
+<tr><td>Warm tungsten window glow</td><td>Cool white work lights, cyan status, red beacons; warm light only deep inside a grille as heat</td></tr>
+<tr><td>Rounded "architectural" corners</td><td>45° chamfers (0.25 m light armour, 0.5 m heavy); curves only on tanks, collars and fan rings</td></tr>
+<tr><td>Interior window</td><td>A wall screen fed by a hull camera</td></tr>
+</table>
+
+<h2>2. What makes Genesis read as Earth today (ranked)</h2>
+<table>
+<tr><th>#</th><th>Cue</th><th>Where</th><th>Size</th><th>Fix type</th></tr>
+<tr><td>1</td><td>Every exterior block is drawn as a "clad building": window band each 3.5 m floor, mullions, warm glow, parapet, setback tier, plinth, roof plant "that claims no function"</td><td><code>builder scene.js:401-547</code></td><td class="n">2,291 blocks</td><td><span class="tag t-r">renderer</span></td></tr>
+<tr><td>2</td><td>Window rows on the hull, plus a lit window band texture on both sides of every wing</td><td><code>detail.ts:13</code>, <code>scene.js:116-136, 592-596</code></td><td class="n">744 parts</td><td><span class="tag t-r">renderer</span> now; <span class="tag t-m">model</span> to retire the kind</td></tr>
+<tr><td>3</td><td>Exterior blocks laid out like terraced houses: rows of ~13×6 m boxes with 1–2 m "streets", covering 74–79% of each face</td><td><code>exterior/*.json</code></td><td class="n">2,291 blocks</td><td><span class="tag t-m">model</span></td></tr>
+<tr><td>4</td><td>A window is a <b>required</b> part of every home and office; 151 of 280 windows look into the neighbouring room, not into space</td><td><code>catalog.ts:95-96</code></td><td class="n">280 parts</td><td><span class="tag t-r">renderer</span> + checker</td></tr>
+<tr><td>5</td><td>Offices: 6,651 burgundy upholstered chairs, 1,833 white desks in rows, 555 frosted-glass partitions (cubicles), 216 boardroom tables</td><td><code>scene.js:951-981</code></td><td class="n">~9,250 parts</td><td><span class="tag t-r">renderer</span> re-skin</td></tr>
+<tr><td>6</td><td>Shops and cafés: food, tea, coffee, bakery, "Kitchen shelf", garden tools, toys; 748 open shelves, 848 shop counters, café tables</td><td>wing C labels; <code>genesis-archetypes.json:796</code></td><td class="n">~350 labels, 1,836 parts</td><td><span class="tag t-r">renderer</span> + relabel</td></tr>
+<tr><td>7</td><td>Hotel lobbies: "Front desk", "Reception", "Lobby wall"; homes called "serviced apartments"</td><td><code>reception.ts</code>, D-NH-16</td><td class="n">136 desks, 213 walls</td><td><span class="tag t-r">renderer</span> + <span class="tag t-c">canon</span></td></tr>
+<tr><td>8</td><td>Office ceiling: white coffered ceiling, light panels on a grid, "chandelier" rings, brass deco lights; the top 1.35 m of every deck is empty</td><td><code>scene.js:829-849, 1325-1356</code></td><td class="n">1,966 lights</td><td><span class="tag t-r">renderer</span></td></tr>
+<tr><td>9</td><td>Canon: "a city inside its rings: streets and buildings… roofs toward the centre… extruded building, window lights when occupied"</td><td>D-V3-44; <code>SKILL.md:44-51, 74</code>; README; wiki portal page</td><td class="n">5 places</td><td><span class="tag t-c">canon</span></td></tr>
+<tr><td>10</td><td>The other team's views: the district view draws a box with a <b>pyramid roof</b> for a home and a <b>chimney</b> on a workshop; the public Bevy view puts a warm skylight on every block top</td><td><code>dashboard/…/district-scene.ts:60-94</code>; viz-rs</td><td class="n">all blocks</td><td><span class="tag t-o">first Mac</span></td></tr>
+<tr><td>11</td><td>Grid catalog still lists <code>kitchen</code>, <code>bathroom</code>, bed, sofa, hearth, curtain, aquarium for homes</td><td><code>grid/src/civic/genesis-catalog.ts:164-178</code></td><td class="n">—</td><td><span class="tag t-o">first Mac</span> + <span class="tag t-c">canon</span></td></tr>
+</table>
+<svg viewBox="0 0 900 250" width="100%" role="img" aria-label="Interior parts of kinds that read as Earth">
+  <text x="10" y="18" font-weight="600">Interior parts of Earth-reading kinds (Genesis now, 20,729 parts in all)</text>
+  <g id="bars"></g>
+</svg>
+<script>
+(function(){var d=[['seat (office chair)',6651],['light (ceiling grid)',1966],['work_desk',1833],['counter',848],['shelf',748],['partition',555],['window',280],['kiosk',240],['door',239],['meeting_table',216],['reception_desk',136]],g=document.getElementById('bars'),ns='http://www.w3.org/2000/svg',max=6651;
+d.forEach(function(r,i){var y=34+i*19,w=r[1]/max*560;var t=document.createElementNS(ns,'text');t.setAttribute('x',10);t.setAttribute('y',y+11);t.textContent=r[0];g.appendChild(t);
+var b=document.createElementNS(ns,'rect');b.setAttribute('x',190);b.setAttribute('y',y);b.setAttribute('width',w);b.setAttribute('height',13);b.setAttribute('rx',3);b.setAttribute('style','fill:var(--accent);opacity:.8');g.appendChild(b);
+var v=document.createElementNS(ns,'text');v.setAttribute('x',196+w);v.setAttribute('y',y+11);v.setAttribute('class','sm');v.textContent=r[1].toLocaleString();g.appendChild(v);});})();
+</script>
+<p class="muted small">Doors (239) are already drawn as round hatches, so they're nearly right. Plant rooms (server racks, battery banks, life support, pipes) and workshops (fabricators, robot arms) are already closest to space-native.</p>
+
+<h2>3. The grammar: outside</h2>
+<div class="two">
+<div class="card"><h3>Grid and shape</h3><ul>
+<li>One block grid. Along the wing: 430 m ÷ 168 = 2.56 m, so sections are exactly 14, 21 or 42 units. Across: 2.5 m (16 units over 40 m). Outward: 1.5 m steps (3 per 4.5 m deck).</li>
+<li>Edges are 45° chamfers. The slope family is cube, 1:1 slope, 1:2 slope, corner and inverted corner, in 1U and 2U.</li>
+<li>Modules stand on clamp feet or struts with a conduit into the hull. No plinth.</li>
+<li>Tops end in equipment. No roof, parapet or rooftop box.</li>
+<li>All faces are equally detailed, because in orbit there is no ground side.</li>
+</ul></div>
+<div class="card"><h3>Surface and light</h3><ul>
+<li>No glass anywhere outside. Light comes from edge strips on chamfers, lit grilles, white floodlights and red beacons.</li>
+<li>No repeated horizontal band at storey pitch. Panel seams vary in width, so nothing reads as floors.</li>
+<li>Bay and parcel codes are painted in white ("A1" scale). A home shows its code only, never a name.</li>
+<li>Hazard edges are white and black. No safety yellow, no status green (cyan replaces it).</li>
+<li>Palette: armour #c9cdd4 / #8a919c / #4a5058, machine #3a3f46, white armour #eceae4, frame #9aa1ab, plus the parcel accent.</li>
+</ul></div>
+</div>
+
+<h2>4. The grammar: inside</h2>
+<div class="two">
+<div class="card"><h3>A room is a pressure compartment</h3><ul>
+<li>End walls are bulkheads with visible frames. The entrance is a pressure hatch with sill, latch and status pip.</li>
+<li>Airlocks go only where a room meets vacuum (dock door, cargo or repair bay, EVA locker).</li>
+<li>An emergency locker (O₂ masks, suit, extinguisher, first aid) sits by every hatch, plus one per ~600 m².</li>
+<li>Floors are toward the outer hull. The deck should <b>curve</b>, so the far end of a long room rises out of view. Today rooms are flat boxes whose ends stick out up to 6.4 m in wing F.</li>
+</ul></div>
+<div class="card"><h3>No wasted volume, nothing loose</h3><ul>
+<li>The overhead band (3.2–4.35 m) carries cable trays, air ducts, fire suppression, crane rails and light strips. Every console gets a service drop.</li>
+<li>Floor plates with grated service trenches along the walls.</li>
+<li>Goods sit in latched lockers and containers, not open shelves.</li>
+<li>Workstations and storage are built into the walls; the room centre is for work, cargo and plot tables.</li>
+<li>No upholstery: hard-shell jump seats for visitors, because a Nous works through consoles and needs no chair.</li>
+</ul></div>
+</div>
+
+<h2>5. The Genesis module kit (original, our own)</h2>
+<div class="two">
+<div class="card"><h3>Outside</h3><ul class="small">
+<li><b>Armour skin</b>, light and heavy plates with slopes and corners. Drawn from the definition's shell mix, no records needed.</li>
+<li><b>Body radiator</b> (white, ribbed). Gives a home a real face with no window: a 42 kW home needs about 87 m², 27% of its side band.</li>
+<li><b>Airlock door</b> 1×2U · <b>address plate</b> · <b>view sensor</b> (feeds the room's wall screen) · <b>spotlight</b> · <b>control panel</b> · <b>EVA rail</b>.</li>
+<li><b>Coolant node</b>, one per section · <b>service trunk</b> (conduits and cable bundle) · <b>catwalk</b> with 1.1 m handrails · <b>cargo rail</b> (C, E).</li>
+<li><b>Shield tanks</b> · <b>keel truss</b> · <b>container stack</b> · <b>loading gantry</b> · <b>refinery</b> and <b>assembler frame</b> (E) · <b>gyro housing</b>.</li>
+<li><b>Left out</b>, because they have no job here: solar panels, window panes, weapons, drills, landing gear, cockpits, exterior stairs.</li>
+</ul></div>
+<div class="card"><h3>Inside</h3><ul class="small">
+<li><b>Keep every kind id</b> (20,729 landed parts stay valid) and change how each is drawn and shown:</li>
+<li>chair → jump seat · desk → console station · meeting table → plot table · partition → bulkhead panel · counter → transfer counter · shelf → stock lockers · kiosk → listing terminal · window → hull-camera screen · reception desk → entry console · light → linear strip · wall rib → structural frame.</li>
+<li><b>New kinds</b> (need the first Mac's ok): safety locker, frame column, overhead service run, conveyor, gantry crane, guard rail, floor marking, cargo container, fan housing. Under 1 MW for the whole kit, against ~8 MW of headroom.</li>
+</ul></div>
+</div>
+
+<h3>Per zone</h3>
+<table>
+<tr><th>Zone</th><th>Outside</th><th>Inside</th></tr>
+<tr><td>Homes (A, D)</td><td>Armour, body radiator, airlock, painted code; a home reveals nothing else</td><td>A <b>habitat module</b>:<ul><li>an entry lock (console, jump seats, locker);</li><li>a pressure-drum core with the compute column;</li><li>a mind ring (memory vault, study consoles, sensor screen);</li><li>a Development Bay (≥ 40% of the floor) with power and data drops.</li></ul>No bed, sofa, kitchen, bath or restroom.</td></tr>
+<tr><td>Business (B)</td><td>Antennas, dishes, equipment bays</td><td><b>Operations decks</b>: console banks facing a status wall, plot tables, bulkhead bays, overhead service runs</td></tr>
+<tr><td>Shopping (C)</td><td>Cargo pods, berth cradle, floodlights</td><td><b>Trade bays</b>: transfer counters with pass-through lockers, dispenser walls, listing terminals, a cargo hand-off conveyor. What minds trade: compute, skills, designs, data, parts, repair, contracts. No cafés.</td></tr>
+<tr><td>Manufacture (E)</td><td>Refinery, assembler frame, loading gantry, tanks, radiators</td><td>Fabrication bays with gantry cranes, conveyors, guard rails, extraction fans</td></tr>
+<tr><td>Infrastructure (F)</td><td>Tank clusters, air handlers, radiators, louvres</td><td>Plant, as now, plus rails, markings, fans and more overhead pipe</td></tr>
+</table>
+
+<h2>6. The plan, in phases</h2>
+<table>
+<tr><th>Phase</th><th>What</th><th>Data touched</th><th>Who / gate</th></tr>
+<tr><td><b>1. Redraw now</b></td><td>Builder viewer:<ul><li>every exterior block becomes an armour module (chamfers, seams, grilles, edge strips, equipment tops; no windows, roofs, plinths or tiers);</li><li>window rows and the wing window texture become louvre and grille panels;</li><li>the interior kinds above are re-skinned;</li><li>room shells get an overhead service band instead of a ceiling;</li><li>no checkerboards, no yellow or green.</li></ul>The report demo follows the same rules.</td><td>None; drawing only</td><td>Me (studio), now</td></tr>
+<tr><td>2. Checker</td><td>A window is no longer required. Add a rule that no <i>new</i> window may be added. Ban Earth goods words (food, kitchen, bath, café…) on new labels.</td><td>None</td><td>Me; verified three ways (TLA+, Lean, property tests)</td></tr>
+<tr><td>3. Canon</td><td>New decision <b>D-V3-50</b>: "Nothing in a Grid is an Earth building: a Grid is a station in orbit, built of space modules." It amends D-V3-44, D-V3-46, D-V3-48 and D-NH-16, the space-viz skill, the README and the wiki pages in the same commit.</td><td>Docs</td><td>Me, after your yes</td></tr>
+<tr><td>4. Model</td><td>A <code>modules/&lt;wing&gt;.json</code> file kind on the block grid, which replaces the 2,291 exterior blocks. Retire <code>window_row</code>. Add the new interior kinds.</td><td>Public file shape</td><td>First Mac's ok (their renderers read it)</td></tr>
+<tr><td>5. Crew rebuild</td><td>The crew re-plans each wing's exterior as modules per definition. Itemised relabels for ~350 food and café labels. Itemised thinning of café clusters and surplus chairs. Append passes: lockers, service runs, frames, bay codes.</td><td>Landed parts, itemised</td><td>Me, with queue entries; your ok for removals</td></tr>
+<tr><td>Other team</td><td>District view: houses → module bays. Bevy view: drop the roof skylight, follow the grammar. Grid catalog: drop kitchen and bathroom.</td><td>Their code</td><td>First Mac</td></tr>
+</table>
+
+<h2>7. Decisions I need from you (my recommendation first)</h2>
+<ol>
+<li><b>Record D-V3-50</b> as above, superseding "city / buildings / roofs toward the centre"? <i>Recommend yes.</i></li>
+<li><b>Windows:</b> none anywhere, inside or out. Rooms that exist to look out (the Observatory Pod home, traffic control) get a hull-camera screen. <i>Recommend yes, screens only.</i></li>
+<li><b>Corners:</b> on 2026-11-30 you asked to "soften these corners" (now 0.9 m rounded). Is a 45° chamfer acceptable instead? Every reference uses it. <i>Recommend chamfer.</i></li>
+<li><b>Exterior migration:</b><ul><li>(a) keep the 2,291 block positions and give each a module kind (cheap), or</li><li>(b) let the crew re-plan each wing around service trunks at ~55% coverage, with no "streets" (truer to the references, a bigger change)?</li></ul><i>Recommend (b), done wing by wing after phase 1.</i></li>
+<li><b>Gravity:</b> the model declares 1 g from a gravity generator (4 MW); the hub's spin alone gives almost nothing. Keep the generator, or switch to true spin (one turn per ~30 s)? Interiors work either way. <i>Recommend keeping the generator for now.</i></li>
+<li><b>Nous bodies:</b> do Nous have bodies in the space? If not, chairs exist only for visiting humans, and the offices' 3,000+ chairs can be thinned. <i>Recommend no bodies; jump seats for visitors only.</i></li>
+<li><b>Home furniture:</b> drop bed, sofa, hearth, curtain, aquarium, rug and wall mirror as well (no job for a mind), and ask the first Mac to retire kitchen and bathroom from the Grid catalog? <i>Recommend yes.</i></li>
+<li><b>Wing C goods:</b> replace food, tea, garden and clothing with what minds trade (compute, skills, designs, data, parts, repair, contracts)? <i>Recommend yes.</i></li>
+<li><b>Curved decks:</b> draw rooms following the deck's curve? <i>Recommend yes.</i></li>
+<li><b>Words:</b><ul><li>building → module (outside) or room/hall (inside);</li><li>house or serviced apartment → hab module;</li><li>roof → none;</li><li>window → screen or sensor.</li></ul>"Home" stays as the social word and zone key, and "city" stays only as a political word (Polis). <i>Recommend yes.</i></li>
+<li><b>Ownership outside:</b> do the inner- and outer-face modules belong to the Polis (wing services), or to the deck-1 / deck-3 parcels they sit over? <i>Recommend the Polis for trunks, tanks and radiators; the parcel for its own airlock, plate and radiator panel.</i></li>
+</ol>
+
+<h2>8. Method</h2>
+<p class="muted small">Five agents worked in parallel:</p>
+<ol class="muted small">
+<li><b>References.</b> Opened and cropped your images and wrote design rules from them.</li>
+<li><b>Code audit.</b> Covered the builder viewer, the model, the report demo and the other team's views, with file and line for each finding.</li>
+<li><b>Canon.</b> Covered the wiki, the decisions, the space-viz skill and the README.</li>
+<li><b>Module kit.</b> Fitted a block grid to the real wing geometry, sized the modules and costed their energy.</li>
+<li><b>Interiors.</b> Counted all 20,729 parts and wrote a space-native interior grammar.</li>
+</ol>
+<p class="muted small">I opened your "space cyber build" search link in the browser and studied the station, hangar and base results. Counts were rechecked against current Genesis (<code>cbab300</code>). Where the agents differed, I chose as follows:</p>
+<ul class="muted small">
+<li>The grid outward step is 1.5 m, so three steps make a deck exactly.</li>
+<li>Hazard stripes are white and black.</li>
+<li>Status is cyan.</li>
+</ul>
+</div></body></html>
