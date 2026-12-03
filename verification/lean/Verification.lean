@@ -52,5 +52,6 @@ import Verification.Hooks
 import Verification.Connectors
 import Verification.NousHome
 import Verification.Mcp
+import Verification.NousHomeApp
 import Verification.Board
 import Verification.Compact
