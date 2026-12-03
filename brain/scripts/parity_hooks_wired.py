@@ -76,18 +76,11 @@ SCENARIOS: list[dict[str, Any]] = [
 ]
 
 
-DRAIN_LIMIT = 60.0
-
-
 async def _drain(handler: Any) -> None:
     await _settle()
     hooks = getattr(handler, "_hooks", None)
     if hooks is not None:
-        try:
-            await asyncio.wait_for(hooks.drain(), DRAIN_LIMIT)
-        except asyncio.TimeoutError:
-            # every hook has its own timeout, so this is a hook whose process never ended: say which
-            raise RuntimeError(f"hooks still running after {DRAIN_LIMIT}s: {sorted(hooks.running)}") from None
+        await hooks.drain()
 
 
 async def _run(spec: dict[str, Any], tmp: Path) -> dict[str, Any]:
