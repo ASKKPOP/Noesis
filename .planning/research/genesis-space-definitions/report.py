@@ -1,0 +1,207 @@
+"""Write docs/reports/genesis-space-definitions-2026-12-03.html (+ .md) from the synthesis and defs.json."""
+import json, sys, html, collections, re
+S, OUT = sys.argv[1], sys.argv[2]
+syn = json.load(open(f'{S}/wf_result.json'))['syn']
+found = json.load(open(f'{S}/wf_result.json'))['found']
+defs = json.load(open(f'{S}/defs/defs.json'))
+arch = {a['id']: a for a in syn['archetypes']}
+demo = open(f'{S}/defs/demo.js').read()
+def _rc(t):
+    t = re.sub(r'(?i)green-step', 'step', t); t = re.sub(r'(?i)yellow-black', 'white-black', t)
+    t = re.sub(r'(?i)safety[- ]yellow|yellow', 'accent-colour', t); return re.sub(r'(?i)status green|green LED', 'cyan LED', t)
+for _a in arch.values():
+    _a['shellModules'] = [_rc(x) for x in _a['shellModules']]; _a['interiorParts'] = [_rc(x) for x in _a['interiorParts']]
+e = lambda s: html.escape(str(s), quote=True)
+cnt = collections.Counter(d['archetype'] for d in defs)
+ZN = [('residential', 'Homes', 'Wings A and D · 72 homes, ready-built serviced apartments'), ('business', 'Business', 'Wing B · 24 parcels'),
+      ('shopping', 'Shopping', 'Wing C · 24 parcels'), ('manufacture', 'Manufacture', 'Wing E · 24 parcels'), ('infrastructure', 'Infrastructure', 'Wing F · 12 civic plant rooms, never for sale')]
+ZCOL = {'residential': '#4488ff', 'business': '#d9a400', 'shopping': '#1aa6c9', 'manufacture': '#e0602a', 'infrastructure': '#6b7f99'}
+
+def archcards(z):
+    out = []
+    for a in syn['archetypes']:
+        if a['zone'] != z: continue
+        ids = [d['parcel'] for d in defs if d['archetype'] == a['id']]
+        out.append(f'''<div class="card"><div class="ch"><b>{e(a["name"])}</b><span class="n">{len(ids)}</span></div>
+<p>{e(a["purpose"])}</p><p class="muted small"><b>Kind:</b> {e(a["kindOfSpace"])}</p>
+<p class="muted small"><b>Nous develops:</b> {e(a["develop"])}</p>
+<p class="ids">{" ".join(f'<a href="#{i}" data-go="{i}">{i}</a>' for i in ids)}</p></div>''')
+    return '\n'.join(out)
+
+def recolour(t):
+    t = re.sub(r'#f2c230\s*/\s*#2a2f34', 'white / black', t)
+    t = re.sub(r'safety[- ]yellow\s*#f2c230|#f2c230', 'accent-colour', t)
+    t = re.sub(r'(?i)yellow-black', 'white-black', t)
+    t = re.sub(r'(?i)safety[- ]yellow|yellow', 'accent-colour', t)
+    t = re.sub(r'(?i)signal-green', 'pewter', t)
+    t = re.sub(r'(?i)status green\s*#30ff60|green\s*#30ff60|#30ff60', 'dim cyan', t)
+    t = re.sub(r'(?i)\bgreen\b', 'cyan', t)
+    return t
+def kit(rows):
+    return '<table><tr><th>Id</th><th>Module</th><th>Size</th><th>Look</th><th>New kind?</th></tr>' + ''.join(
+        f'<tr><td class="mono">{e(r["id"])}</td><td>{e(recolour(r["name"]))}</td><td class="small">{e(recolour(r["size"]))}</td><td class="small">{e(recolour(r["look"]))}</td><td>{"<b>new</b>" if r["newKind"] else "existing"}</td></tr>' for r in rows) + '</table>'
+
+def swatches(lst):
+    out = []
+    for s in lst:
+        m = re.findall(r'#[0-9a-fA-F]{6}', s)
+        out.append('<li>' + ''.join(f'<span class="sw" style="background:{c}"></span>' for c in m[:7]) + e(s) + '</li>')
+    return '<ul class="pal">' + ''.join(out) + '</ul>'
+
+# the definition schema as owner table: split "FIELDS:" text on " | "
+schema_txt = syn['definitionSchema']
+fields_part = schema_txt.split('FIELDS:')[1].split('NEVER IN THE FILE:')[0] if 'FIELDS:' in schema_txt else schema_txt
+never = schema_txt.split('NEVER IN THE FILE:')[1].split('PUBLISHING:')[0].strip() if 'NEVER IN THE FILE:' in schema_txt else ''
+publishing = schema_txt.split('PUBLISHING:')[1].strip() if 'PUBLISHING:' in schema_txt else ''
+OWN = {'[D]': 'Derived', '[P]': 'Polis', '[C]': 'Builder crew', '[N]': 'Owning Nous', '[R]': 'Registry (read-only)'}
+frows = []
+for f in [x.strip() for x in fields_part.split(' | ') if x.strip()]:
+    owners = [v for k, v in OWN.items() if k in f]
+    name = f.split(':')[0].split(' {')[0].split(' [')[0].strip()
+    body = re.sub(r'\[[DPCNR]\]', '', f).strip()
+    frows.append(f'<tr><td class="mono">{e(name)}</td><td>{" · ".join(owners) or "—"}</td><td class="small">{e(body)}</td></tr>')
+
+def rel(x):
+    x = x.split(' ')[0].rstrip(',;:')
+    for pat, tag in ((r'^.*/noesis-grid-builder/', 'builder: '), (r'^.*/Noesis/', 'noesis: ')):
+        if re.match(pat, x): return tag + re.sub(pat, '', x)
+    if x.startswith('/'): return None
+    return x
+SRC = sorted({r for f in found for s in f.get('sources', []) for r in [rel(s)] if r})
+ANS = [('Palette', 'No.', 'No safety yellow and no status green, anywhere. Hazard stripes are white and black; trims, fan rims and hatch rims use the parcel\'s accent; status pips are dim cyan. The deep armour grey is still open.'),
+       ('Homes: may the builder import', 'Yes, partly.', 'Home furniture kinds may be added, except kitchen, bathroom and restroom fixtures. Homes get no cooking, washing or toilet parts.'),
+       ('Wing B: should the three Firm HQs', 'A: leave the HQs open.', 'After the detail in section 10a: the three Firm HQs stay open to any Group, founding or new. No law change now; where the founding Groups anchors go in the station is a separate decision on D-GROUP-03.'),
+       ('Circulation', 'No through-lane.', 'Each parcel is one space first. Circulation inside it is for its own Nous to decide, so no easement law is proposed.'),
+       ('May the crew thin packed rooms', 'Yes.', 'The crew thins the packed rooms (E-06-d2, E-07-d2, E-04-d2, E-03-d1, B-04-d1) back to clear aisles, in an itemised queue entry.')]
+def answer(q):
+    for k, short, long in ANS:
+        if q.startswith(k): return short, long
+    return None
+home_n = sum(1 for d in defs if d['zoneKind'] == 'home')
+# the five sample parcels shown under the gallery heading
+samples = ['A-01-d1', 'D-07-d2', 'B-02-d1', 'C-01-d1', 'E-06-d2', 'F-04-d1']
+
+page = f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genesis space definitions: a purpose and a look for all 156 parcels — 2026-12-03</title>
+<meta name="description" content="A definition for every Genesis parcel: purpose, kind of space, starter interior and a hard-surface outer shell in the operator's reference style. 50 types, 156 unique looks, with a demo that draws each one.">
+<style>
+:root{{--bg:#FAF9F5;--surface:#FFFFFF;--ink:#29261B;--muted:#6B6A64;--line:#E6E2D6;--accent:#C96442;--soft:#F3EFE6;
+  --serif:Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;color-scheme:light}}
+@media (prefers-color-scheme:dark){{:root{{--bg:#262624;--surface:#2F2F2C;--ink:#F5F4EE;--muted:#B7B5A9;--line:#3E3D38;--accent:#D97757;--soft:#33322E;color-scheme:dark}}}}
+*{{box-sizing:border-box}} body{{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 var(--sans)}}
+.wrap{{max-width:1180px;margin:0 auto;padding:44px 20px 80px}}
+.k{{font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}}
+h1,h2,h3,h4{{font-family:var(--serif);font-weight:600;line-height:1.25}} h1{{font-size:33px;margin:8px 0 6px}}
+h2{{font-size:24px;margin:44px 0 10px;padding-top:12px;border-top:1px solid var(--line)}} h4{{margin:10px 0 4px;font-size:15px}}
+.muted{{color:var(--muted)}} .small{{font-size:13px}} .mono{{font-family:var(--mono);font-size:12.5px}}
+a{{color:var(--accent)}} code{{font:13px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}}
+.answer{{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 10px 10px 0;padding:14px 18px;margin:20px 0;font-size:16.5px}}
+      .ans{{margin:4px 0 8px;padding:6px 10px;border-radius:6px;background:var(--soft);font-size:14px}} .ans.open{{color:var(--muted)}}
+.note{{background:var(--soft);border-left:3px solid #B5851F;padding:10px 14px;border-radius:0 8px 8px 0;margin:16px 0}}
+.tiles{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0}}
+.tile{{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}} .tile b{{display:block;font:600 24px var(--serif)}} .tile span{{color:var(--muted);font-size:13px}}
+table{{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;background:var(--surface);border:1px solid var(--line)}}
+th,td{{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}} th{{font-weight:600;background:var(--soft)}}
+.cards{{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}}
+.card{{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}} .card p{{margin:6px 0}}
+.ch{{display:flex;justify-content:space-between;align-items:baseline;gap:8px}} .ch b{{font-family:var(--serif);font-size:16.5px}} .n{{font:12px var(--mono);background:var(--soft);border-radius:999px;padding:1px 8px}}
+.ids a{{font:11.5px var(--mono);margin-right:6px;text-decoration:none}}
+.zhead{{display:flex;align-items:center;gap:10px;margin:26px 0 8px}} .zhead i{{width:12px;height:12px;border-radius:3px;display:inline-block}} .zhead b{{font-family:var(--serif);font-size:19px}}
+.tools{{display:flex;gap:10px;align-items:center;margin:10px 0 4px;flex-wrap:wrap}} .tools input{{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-width:280px}}
+.wing h3{{font-size:16px;margin:18px 0 6px}} .cells{{display:grid;gap:6px}}
+.cell{{position:relative;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#0b0e14;cursor:pointer;text-align:left;transition:transform .1s}}
+.cell canvas{{display:block;width:100%;height:auto}} .cell:hover{{transform:translateY(-1px);border-color:var(--accent)}} .cell.on{{outline:2px solid var(--accent);outline-offset:1px}} .cell.dim{{opacity:.18}}
+.cell .cap{{position:absolute;left:5px;top:4px;font:10px var(--mono);color:#e6e9ee;text-shadow:0 1px 2px #000}}
+.cell .nm{{position:absolute;left:5px;bottom:3px;right:5px;font:10.5px var(--sans);color:#cfd6df;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+#detail{{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;scroll-margin-top:12px}}
+#detail h3{{font-size:24px;margin:4px 0}} .dgrid{{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}} @media (max-width:860px){{.dgrid{{grid-template-columns:1fr}}}}
+figure{{margin:0}} figure canvas{{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}} figcaption{{font-size:12.5px;color:var(--muted);margin-top:4px}}
+.kv th{{width:38%}} .sw{{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2)}}
+.chips{{list-style:none;padding:0;margin:4px 0;display:flex;flex-wrap:wrap;gap:6px}} .chips li{{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12.5px}}
+.pal{{list-style:none;padding:0}} .pal li{{margin:6px 0;font-size:13.5px}}
+ol.steps li{{margin:6px 0}}
+svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font-size:11px;fill:var(--muted)}}
+</style></head><body><div class="wrap">
+<div class="k">Noēsis · Genesis · design proposal · 2026-12-03 · from Genesis commit c64f46a</div>
+<h1>A purpose and a look for every Genesis parcel</h1>
+<div class="answer"><b>In one line:</b> each of the 156 parcels gets a <b>space definition</b>: its purpose, its kind of space, a starter interior and a hard-surface outer shell in the style of your reference images. A Nous who later takes the parcel starts from that definition and develops it for its own purpose. The definitions use 50 types, and every parcel has its own seeded variation, so no two look the same.</div>
+<div class="tiles">
+<div class="tile"><b>156</b><span>definitions, one per parcel (72 homes, 24 business, 24 shopping, 24 manufacture, 12 infrastructure)</span></div>
+<div class="tile"><b>50</b><span>types: 12 home, 10 business, 10 shop, 10 workshop, 8 plant</span></div>
+<div class="tile"><b>156 of 156</b><span>unique look signatures; 484 neighbour pairs all differ in at least 2 of shell, accent and vents</span></div>
+<div class="tile"><b>{len(syn['exteriorKit'])} + {len(syn['interiorKit'])}</b><span>exterior and interior kit modules ({sum(r['newKind'] for r in syn['exteriorKit'])} + {sum(r['newKind'] for r in syn['interiorKit'])} need new part kinds)</span></div>
+</div>
+<p class="muted">This is a proposal and a demo. Nothing in the live Genesis model has changed yet. The demo below draws each parcel only from its definition, so it shows how the definitions differ, not the finished 3D build.</p>
+
+<h2>1. What a space definition is</h2>
+<p>A definition is a small file per parcel that the builder crew writes and the checker checks. It says what the space is <i>for</i> and how its shell and interior start. It is a starting charter, not a cage: once a Nous owns the parcel, the definition is frozen and the owner develops the space its own way.</p>
+<svg viewBox="0 0 1100 170" width="100%" role="img" aria-label="Life of a definition">
+<g font-size="12">
+<rect x="10" y="40" width="190" height="70" rx="10" fill="none" stroke="currentColor" style="color:var(--line)"/><text x="24" y="66" font-weight="600">Type (archetype)</text><text x="24" y="88" class="sm">one of 50, per zone</text>
+<rect x="230" y="40" width="190" height="70" rx="10" fill="none" stroke="currentColor" style="color:var(--line)"/><text x="244" y="66" font-weight="600">Definition file</text><text x="244" y="88" class="sm">purpose, kind, shell, seed</text>
+<rect x="450" y="40" width="190" height="70" rx="10" fill="none" stroke="currentColor" style="color:var(--line)"/><text x="464" y="66" font-weight="600">Crew builds</text><text x="464" y="88" class="sm">shell + starter interior</text>
+<rect x="670" y="40" width="190" height="70" rx="10" fill="none" stroke="currentColor" style="color:var(--line)"/><text x="684" y="66" font-weight="600">Checker</text><text x="684" y="88" class="sm">unique look, neighbours, power</text>
+<rect x="890" y="40" width="200" height="70" rx="10" fill="none" stroke="currentColor" style="color:var(--accent)"/><text x="904" y="66" font-weight="600">A Nous takes it</text><text x="904" y="88" class="sm">definition frozen; owner develops</text>
+<g stroke="currentColor" style="color:var(--muted)" stroke-width="1.4"><line x1="200" y1="75" x2="230" y2="75"/><line x1="420" y1="75" x2="450" y2="75"/><line x1="640" y1="75" x2="670" y2="75"/><line x1="860" y1="75" x2="890" y2="75"/></g>
+<text x="230" y="140" class="sm">Owners of each field: Derived · Builder crew · Polis (by law) · Owning Nous (after purchase, kept Grid-side) · Registry (read-only)</text>
+</g></svg>
+<table><tr><th>Field</th><th>Owner</th><th>What it holds</th></tr>{"".join(frows)}</table>
+<p class="small"><b>Never in the file:</b> {e(never)}</p>
+<p class="small"><b>Publishing:</b> {e(publishing)}</p>
+
+<h2>2. The 50 types, by zone</h2>
+<p class="muted">Each zone has its own types. Parcels whose sign and contents already have a clear purpose keep it; the 18 generic ones (e.g. "Office", "Counter 1", "Workshop", "Plant room") get a new purpose. Homes are templates for the Nous who will live there: names carry no people. Click any parcel id to see it in the demo.</p>
+{"".join(f'<div class="zhead"><i style="background:{ZCOL[z]}"></i><b>{t}</b><span class="muted small">{s}</span></div><div class="cards">{archcards(z)}</div>' for z, t, s in ZN)}
+
+<h2>3. Demo: all 156 parcels, each a little different</h2>
+<p class="muted">Rows are decks (d3 on top), columns are sections. Each tile is that parcel's outer shell, drawn from its definition: shell mix (chamfered armour plates, inset boxes, rib-heavy or truss cage), accent trim, window rhythm and light tone, hex vent pattern, edge light by deck, masts, beacon, hatch position and the painted address plate. Click a tile for its full definition, a larger shell drawing and its interior starter plan. Try {", ".join(f'<a href="#{i}" data-go="{i}">{i}</a>' for i in samples)}.</p>
+<div class="tools"><input id="filter" placeholder="Filter: an id, a type, 'plate-octa', 'teal', 'workshop' …" aria-label="Filter parcels"><span class="muted small">Dimmed tiles do not match.</span></div>
+<div id="gallery"></div>
+<div id="detail"></div>
+
+<div class="note"><b>Colour rule (operator, 2026-12-03):</b> no safety yellow and no status green. Where a kit entry below mentions yellow or green, read it as: trims, rims and collars in the parcel's accent colour; hazard stripes in white and black; status pips in dim cyan.</div>
+<h2>4. The kit: outer shell</h2>
+<p class="muted">From the reference images: octagonal armour plates with lit hex vents (image 1), chamfered boxes with trims, fans and status lights (image 2; trims in the parcel's accent colour, since yellow is not used), and painted bay plates (image 4). New part kinds need a model change, which waits for the first Mac's ok.</p>
+{kit(syn['exteriorKit'])}
+<h2>5. The kit: interior</h2>
+<p class="muted">From image 3 (truss columns, beams with corner caps, guard rails, hazard markings, crates) and image 4 (bay lettering). Homes also get a marked development bay of at least 40% of the floor, left empty for the owner.</p>
+{kit(syn['interiorKit'])}
+<h2>6. Palette</h2>
+<div class="cards"><div class="card"><h4>Base</h4>{swatches(syn['palette']['base'])}</div><div class="card"><h4>Accents</h4>{swatches([a for a in syn['palette']['accents'] if '#f2c230' not in a and '#30ff60' not in a])}<p class="small muted">Operator, 2026-12-03: no safety yellow and no status green. Removed from the palette.</p></div><div class="card"><h4>Lights</h4>{swatches([a for a in syn['palette']['lights'] if '#30ff60' not in a])}</div></div>
+
+<h2>7. How the 156 are made different</h2>
+<p>{e(recolour(syn['variation']))}</p>
+<div class="note"><b>Checked in this proposal:</b> the generator ran twice with the same result (same file hash). All 156 look signatures are unique. All 484 neighbour pairs (same deck next section, same section next deck) differ in at least 2 of shell mix, accent and vent pattern; 35 parcels needed a raised salt (at most 3) to get there. Signs are unique among the 84 non-homes.</div>
+
+<h2>8. Where definitions live</h2>
+<p>{e(syn['storage'])}</p>
+
+<h2>9. Build plan</h2>
+<ol class="steps">{"".join(f"<li>{e(recolour(s))}</li>" for s in syn['buildPlan'])}</ol>
+<div class="note"><b>Correction to step 8 and to the power question below:</b> the researchers budgeted against 24 MW because older build-queue lines say "of 24 MW". Those lines predate the fourth power core. The plant now makes <b>32 MW</b> (energy.ts, landed 2026-12-03). Without radiators, heat caps usable draw near <b>28.4 MW</b>, so the headroom over today's 20.32 MW is about 8 MW, not 1.3 MW.</div>
+
+<h2>10. Questions for you, and your answers (2026-12-03)</h2>
+<ol class="steps">{"".join(f"<li>{e(q)}" + (f"<div class='ans'><b>Your answer: {e(answer(q)[0])}</b> {e(answer(q)[1])}</div>" if answer(q) else "<div class='ans open'>Still open.</div>") + "</li>" for q in syn['openQuestions'])}</ol>
+<h3 id="firm-hq">10a. The Firm HQ question in more detail</h3>
+<p><b>The three Firm HQs</b> are wing-B parcels whose current build is already a firm's headquarters: <b>B-01-d1</b> (Firm Board House: desk field, founders' table, Work-stage wall), <b>B-06-d1</b> (Pod House: desk pods and a pod status wall) and <b>B-06-d3</b> (Team Floor House: team tables and boards). Each is 53.8 × 40 m.</p>
+<p><b>The five founding Groups</b> (D-GROUP-04) are for-profit Businesses: Aegis (defense), Helix (biotech), Dynamo (energy), Soma (physical AI) and Qubit (quantum). They exist today as seed rows in the Grid (<code>grid/src/economy/genesis-groups.ts</code>). Each has a name, a domain, a crest and a one-line charter, and is placed at a sector angle on "ring 2".</p>
+<p><b>The conflict.</b> Canon says a Group is embodied as an orbital anchor structure built in space, seeded, <i>not a purchased parcel</i> (D-GROUP-03). That was written for the old ring layout. Genesis is now a hub with six wings, and there is no ring 2, so the anchors have no real place in the station today. There are also five Groups but only three HQ parcels.</p>
+<table><tr><th>Option</th><th>What happens</th><th>Changes needed</th></tr>
+<tr><td><b>A. Leave the HQs open</b></td><td>The three HQ parcels are starter offices that any Group, founding or new, can take. The founding Groups keep their own anchor structures in space.</td><td>None. The anchors still need a real place in the station layout later (a decision on D-GROUP-03).</td></tr>
+<tr><td><b>B. Offer them first to founding Groups</b></td><td>Three of the five founding Groups get a wing-B HQ first. The other two get two more wing-B offices made HQs, or keep space anchors.</td><td>A new decision amending D-GROUP-03 (a Group may hold a parcel), and a rule for which three come first. The Grid-side code belongs to the first Mac.</td></tr>
+<tr><td><b>C. Make wing B the founding Groups' home</b></td><td>All five founding Groups get a wing-B HQ (B-01-d1, B-06-d1, B-06-d3 plus two more), replacing the space anchors.</td><td>As B, plus retiring the ring-2 anchors in the Grid and the dashboard (the first Mac's code), and two more parcels changed to the Firm HQ type.</td></tr></table>
+<p class="muted">Your choice (2026-12-03): A. The HQs stay open to any Group. It needs no law change now and keeps "identity is never assigned". Where the founding Groups anchors go in the station is a separate decision.</p>
+
+<h2>11. Where the researchers disagreed, and what was chosen</h2>
+<ul>{"".join(f"<li class='small'>{e(x)}</li>" for x in syn.get('disagreements', []))}</ul>
+
+<h2>12. Method</h2>
+<p class="muted small">Ten research agents each took one angle: what is in Genesis now; Noēsis canon and land law; exterior style; interior style; homes; business; shopping; manufacture; infrastructure and circulation; variation and storage. A lead designer merged their reports into this design. Sources they read: the Genesis model at <code>c64f46a</code>, the builder repo (schemas, energy.ts, checker rules, scene.js, build queue) and the Noēsis wiki and planning notes. I then generated the 156 definitions from the designer's assignment with a seeded hash and checked them twice. Researcher sources (repo-relative): {e(", ".join(SRC))}.</p>
+</div>
+<script>window.SPACE_DATA = {json.dumps({"defs": defs, "archetypes": arch}, separators=(",", ":"))};</script>
+<script>{demo}</script>
+<script>document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', ev => {{ ev.preventDefault(); const b = document.querySelector('.cell[data-id="' + a.dataset.go + '"]'); if (b) b.click(); }}));</script>
+</body></html>'''
+open(OUT, 'w').write(page)
+print('wrote', OUT, len(page))
