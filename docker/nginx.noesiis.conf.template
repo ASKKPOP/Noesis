@@ -113,6 +113,12 @@ server {
     # Short shareable link → the 3-developer QA testing guide (served in place, no redirect).
     location = /qa    { alias /usr/share/nginx/spec/qa-testing-guide.html; default_type text/html; }
     location /console { proxy_pass http://noesis_steward; }
+    # Google Search Console ownership of https://noesiis.com/ (needed for the Google
+    # sign-in brand verification). Keep it: Google re-checks it.
+    location = /google5d5cb3a9c7bf3ae4.html {
+        default_type text/html;
+        return 200 "google-site-verification: google5d5cb3a9c7bf3ae4.html";
+    }
     # The Bevy world map (option C): a ~13 MB WebAssembly bundle + its JS glue. The
     # dashboard does not compress, so gzip just these (~4.6 MB on the wire). Scoped to
     # /viz/ so no HTML response changes.
