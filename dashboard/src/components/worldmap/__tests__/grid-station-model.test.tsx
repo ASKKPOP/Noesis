@@ -139,6 +139,7 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
             crew_camera: (n: string) => calls.push(`camera:${n}`),
             crew_labels: (on: boolean) => calls.push(`labels:${on}`),
             crew_grid: (n: string) => calls.push(`grid:${n}`),
+            crew_pan: (dx: number, dy: number) => calls.push(`pan:${dx},${dy}`),
             crew_close: () => calls.push('crew.close'),
             set_paused: (p: boolean) => calls.push(`paused:${p}`),
         };
@@ -226,6 +227,64 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         await waitFor(() => expect(frame().style.visibility).toBe('hidden'));
         cleanup();
         expect(calls.slice(-2)).toEqual(['crew.close', 'paused:true']);
+    });
+
+    it('the map arrows (buttons and arrow keys) pan whichever renderer draws, and only the map (P-MAPCTL-03)', async () => {
+        const { Model, genesis, calls, last } = await withBevy();
+        render(<Model />);
+        await screen.findByText(/checks/);
+        await waitFor(() => expect(calls).toContain('start'));
+        act(() => last().onReady());
+        act(() => last().onCrewReady(true));
+        await waitFor(() => expect(screen.getByTestId('grid-bevy').dataset.renderer).toBe('bevy'));
+        const pans = () => calls.filter((c) => c.startsWith('pan:'));
+        // the four buttons: one step each, the world following the drag (← drags right, ↑ drags down)
+        for (const [d, want] of [['left', 'pan:40,0'], ['right', 'pan:-40,0'], ['up', 'pan:0,40'], ['down', 'pan:0,-40']] as const) {
+            const b = screen.getByRole('button', { name: `Move the map ${d}` });
+            fireEvent.pointerDown(b, { button: 0, pointerId: 1 });
+            fireEvent.pointerUp(b, { button: 0, pointerId: 1 });
+            expect(pans().at(-1)).toBe(want);
+        }
+        expect(pans()).toHaveLength(4);
+        // Enter or Space on a focused button (a click with no pointer) is one step
+        fireEvent.click(screen.getByRole('button', { name: 'Move the map left' }), { detail: 0 });
+        expect(pans()).toHaveLength(5);
+        // the arrow keys, anywhere on the page; the page does not scroll
+        const ev = new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true, bubbles: true });
+        act(() => { window.dispatchEvent(ev); window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowUp' })); });
+        expect(ev.defaultPrevented).toBe(true);
+        expect(pans().at(-1)).toBe('pan:0,40');
+        // not while typing, not with a modifier, not another key
+        const input = document.createElement('input');
+        document.body.appendChild(input);
+        act(() => {
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', metaKey: true }));
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+        });
+        input.remove();
+        expect(pans()).toHaveLength(6);
+        // a room open in the viewer: no arrows
+        fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: genesis.commit, parcels: ['A-01-d1'] });
+        fromViewer({ source: 'noesis-grid-viewer', type: 'state', grid: 'genesis', commit: genesis.commit, inside: 'A-01-d1' });
+        await waitFor(() => expect(screen.queryByTestId('map-pan')).toBeNull());
+        fromViewer({ source: 'noesis-grid-viewer', type: 'state', grid: 'genesis', commit: genesis.commit, inside: null });
+        await screen.findByTestId('map-pan');
+        // Bevy stops: the same arrows drive the crew viewer's own pan (three.js, same origin)
+        const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+        act(() => last().onFatal('panicked'));
+        await waitFor(() => expect(screen.getByTestId('grid-bevy').dataset.renderer).toBe('three'));
+        info.mockRestore();
+        const panBy = vi.fn();
+        Object.assign(frame().contentWindow!, { __gridScene: { controls: { panBy } } });
+        const n = pans().length;
+        const right = screen.getByRole('button', { name: 'Move the map right' });
+        fireEvent.pointerDown(right, { button: 0, pointerId: 2 });
+        fireEvent.pointerUp(right, { button: 0, pointerId: 2 });
+        act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })); window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown' })); });
+        expect(panBy.mock.calls).toEqual([[-40, 0], [0, -40]]);
+        expect(pans()).toHaveLength(n); // Bevy is not told
+        expect(screen.getByTestId('map-controls').textContent).toMatch(/Arrows/);
     });
 
     it('keeps the three.js viewer when Bevy stops', async () => {

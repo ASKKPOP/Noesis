@@ -50,6 +50,8 @@ export interface VizModule {
     crew_labels?(on: boolean): void;
     /** Ease the crew view's camera to a Grid: genesis (the overview), moon or mars; others: no change. Missing in bundles before it existed. */
     crew_grid?(name: string): void;
+    /** Pan the crew view's camera as a pointer drag of (dx, dy) screen pixels (y down). Missing in bundles before it existed. */
+    crew_pan?(dx: number, dy: number): void;
     crew_close(): void;
     /** `{ open, wings, parcels, spokes, blocks }` as JSON — for checks. */
     crew_stats(): string;
@@ -293,6 +295,8 @@ export interface CrewHandle {
     labels(on: boolean): void;
     /** Ease the camera to a forming Grid (Moon, Mars; Genesis is the overview preset). */
     grid(name: CrewGrid): void;
+    /** Pan the camera as a pointer drag of (dx, dy) screen pixels (y down): the map's arrows (map-pan.ts). */
+    pan(dx: number, dy: number): void;
     dispose(): void;
 }
 
@@ -383,6 +387,7 @@ export async function mountCrewBevy(host: HTMLElement, modelJson: string, onPick
         camera: (name: CameraPreset) => guard(() => { mod.crew_camera(name); }),
         labels: (on: boolean) => guard(() => { mod.crew_labels?.(on); }),
         grid: (name: CrewGrid) => guard(() => { mod.crew_grid?.(name); }),
+        pan: (dx: number, dy: number) => guard(() => { mod.crew_pan?.(dx, dy); }),
         show: (on: boolean) => guard(() => {
             box.hidden = !on;
             // set_paused(true) also drops the callbacks; start() puts them back and resumes
