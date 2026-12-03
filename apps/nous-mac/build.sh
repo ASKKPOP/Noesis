@@ -30,10 +30,21 @@ for n in 16 32 128 256 512; do
 done
 iconutil -c icns "$SET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$SET"
-# ad-hoc: runs on this Mac only, not distributable. The Brain program first: the app's signature
-# covers it, so it is signed before the app.
-codesign --force --sign - "$APP/Contents/MacOS/noesis-brain" >/dev/null
-codesign --force --sign - "$APP" >/dev/null
+# Signed with this Mac's "Nous Local Signing" certificate when it is in the keychain (or the identity in
+# NOUS_SIGN_IDENTITY), else ad hoc. Either way it runs on this Mac only, not distributable. A certificate
+# keeps the app's identity the same across rebuilds, so the Keychain's "Always Allow" for its secrets
+# (Anthropic key, Grid password, connector secrets) holds; an ad-hoc app is a new identity on every
+# build and asks again. The Brain program first: the app's signature covers it.
+SIGN="${NOUS_SIGN_IDENTITY:-}"
+if [ -z "$SIGN" ]; then
+  if security find-identity -p codesigning 2>/dev/null | grep -q '"Nous Local Signing"'; then
+    SIGN="Nous Local Signing"
+  else
+    SIGN=-
+  fi
+fi
+codesign --force --sign "$SIGN" "$APP/Contents/MacOS/noesis-brain" >/dev/null
+codesign --force --sign "$SIGN" "$APP" >/dev/null
 codesign --verify --strict "$APP/Contents/MacOS/noesis-brain"
 codesign --verify --strict --deep "$APP"
 echo "Built $APP"
