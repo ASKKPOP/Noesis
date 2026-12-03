@@ -1,6 +1,6 @@
 # A whole local Nous in the Rust Brain — the next piece (P4L)
 
-**Status:** approved by the operator 2026-12-02 ("Approve, start step 1": the tool cycle stays Python, as MCP connectors). Step 1 built the same day (§2).
+**Status:** approved by the operator 2026-12-02 ("Approve, start step 1": the tool cycle stays Python, as MCP connectors). Steps 1 and 2 built the same day (§2).
 **Why now:** the owner chose "Rust first" and a hybrid design: the core mind in `brain-rs`, and
 integrations, APIs and connectors in Python as MCP server processes, with no PyO3. The new
 Claude-Code-shaped parts (clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction;
@@ -104,6 +104,18 @@ Not in step 1, as planned: the mind cycles (step 2), the notebook bridge (P7).
   by tick (the clock injected so both see the same tick numbers).
 - Properties: a task is marked done at most once; a goal advances only through its tasks; at most
   one model call per mind step; no Grid action ever leaves the Brain.
+
+*Built 2026-12-02.* `brain-rs/server/src/mind.rs`: the rest gate (one probe, only when a step is
+due), the planner with the goal ledger (`ledger_<did>.db`, `store.rs`), the decision with its
+off-the-Grid outcomes and `record_task_outcome`, and reflection. The tick is now async: the body
+runs, then the due steps start in the background, one planner-or-decision step and one reflection
+at a time. As in Python, each step reads its memories and builds its prompt when it starts, before
+anything else that tick writes. Fixture `ticks_mind.json` (5 Nous × 244 ticks, Ollama and Claude).
+The live differential test (`brain/test/test_local_mind_properties.py`) runs both Brains on
+generated Nous, model answers and tick runs (P-LOCALMIND-01…05). Not in step 2: the tool cycle
+(§3). Measured since: a Python Nous on its own clock reaches the tool cycle's curiosity (0.6) at
+about its 500th tick, so from there the two engines part until the Rust Brain asks MCP connectors.
+That bears on decision 3.
 
 **Step 3: the Mac app.**
 - The engine switch stops calling the Rust Brain a preview for a Nous off the Grid. Whether Rust

@@ -58,10 +58,7 @@ pub async fn run(app: Arc<App>, data_dir: Option<PathBuf>, period: f64) {
             Err(e) => eprintln!("[Brain] own clock tick failed: {e}"),
             Ok(None) => {}
             Ok(Some(due)) => {
-                let app = app.clone();
-                if let Err(e) = tokio::task::spawn_blocking(move || app.brain.tick(due)).await {
-                    eprintln!("[Brain] own clock tick failed: {e}");
-                }
+                app.brain.tick(due).await;
             }
         }
         tokio::time::sleep(Duration::from_secs_f64(look_wait(period))).await;

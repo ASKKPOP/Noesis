@@ -28,6 +28,7 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 | `llm_wire.json` | the model clients on the wire (port piece P1 step 2): for 45 Ollama, 60 Claude and 6 router cases, what is sent to the model server (method, path, `content-type` / `accept` / `x-api-key` / `anthropic-version`, the exact body bytes) and how each scripted reply or failure is read — a text, the `LLMError` message, or the exception that escapes. Claude cases include the SDK's retries and `x-should-retry`, the `temperature` refusal, error bodies as `repr()`, and 39 shapes of a 2xx body the SDK does not validate |
 | `ticks_quiet.json` | a local Nous's tick with the model unreachable (port piece P4L step 1), for four Nous and data folders over 23 ticks with gaps: after every tick the `/local/state` answer, the four state hashes, the drive and need values, the pending reminders and every row of the memory, task-queue, synopsis and lore tables |
 | `own_clock.json` | the own clock (`own_clock.py`, D-MIND-10): the switch, `BRAIN_OWN_CLOCK_SECONDS`, when a tick is due, how `clock.json` is read (21 files, damaged ones included) and written, the wait between looks, and four whole runs with an injected wall clock |
+| `ticks_mind.json` | a local Nous's mind on its own clock (port piece P4L step 2) with a scripted model server, for five Nous (Ollama and Claude, with and without a data folder, the model down then up) over 244 ticks: after every tick (its background steps finished) every request the model server was sent, byte for byte, the `/local/state` answer, the four state hashes, and the rows of the memories table and the goal ledger. Covers the rest gate, the planner refilling a dry ledger (and its 200-tick cooldown), every decision (work a task, finish it, fail it at the third attempt, speak, rest, move, an unreadable reply) and reflections (with and without `WIKI_UPDATE:`, empty, failed on both models). A memory's wall-clock time is written `<now>`; in the reflection prompt, `[<now>]` to the minute |
 | `local_chat.json` | `POST /local/chat` and `/local-ai/*` through the real HTTP server with a scripted model server behind it, for six Nous (Ollama and Claude, with and without a data folder, a base path, models from `LLM_MODEL` or the configuration): every answer (69 requests), every request the Brain sent the model, and the memories kept. A memory's wall-clock time is written `<now>` |
 
 ## Rules
@@ -133,10 +134,16 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   `user-agent` / `accept-encoding`. The model servers do not read them.
 - **Not read:** a `Retry-After` given as an HTTP date (the Rust Brain falls back to the SDK's
   backoff); the retry delays carry jitter in both and are never compared.
-- **The mind does not run yet in the Rust Brain (P4L step 1).** With the model up, the Python
-  Brain also plans, decides, reflects and uses tools on its tick; the Rust Brain runs only the
-  quiet tick until step 2 (and the tool cycle stays Python, as MCP connectors, by the owner's
-  hybrid decision). The quiet tick itself is the same whether the model is up or not.
+- **The tool cycle is not in the Rust Brain** (the owner's hybrid decision: tools stay Python, as
+  MCP connectors). The planner, the decision and reflection are (P4L step 2, `ticks_mind.json`). Both
+  Python adapters report tool support, and the curiosity drive starts at 0.5 and rises 0.0002 a
+  tick, so a Python Nous on its own clock starts a tool cycle from about its 500th tick, every 50
+  ticks; the Rust Nous never does, and from then on the two Brains part (memories, and what the
+  later prompts read). Until the Rust Brain asks MCP connectors, a Nous that should use tools runs
+  on the Python engine.
+- **The `TaskCompleted` hook** (Python fires it when a task is finished and `NOUS_HOME` is set) is
+  not fired by the Rust Brain yet; the Rust hooks are built and are wired into the tick in a later
+  step.
 - **The notebook bridge in the synopsis** (an operator-granted folder of documents) is not read
   by the Rust Brain (the bridge is piece P7); condition reminders, set only through the Grid-side
   RPC, do not exist in it.
@@ -147,8 +154,8 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 
 ## Not covered yet
 
-The own clock and the quiet tick are covered (`own_clock.json`, `ticks_quiet.json`); the
-one-mind-step guard comes with the mind (P4L step 2). Hooks (`hooks/`, `NOUS_HOME/hooks.json`, the
+The own clock, the quiet tick and the mind are covered (`own_clock.json`, `ticks_quiet.json`,
+`ticks_mind.json`). Hooks (`hooks/`, `NOUS_HOME/hooks.json`, the
 ToolRunner's pre/post callbacks; D-MIND-11) changed no recorded contract either. The Rust hooks are
 already built (`brain-rs/src/hooks.rs`, `brain-rs/server/src/hooks.rs`, replaying `hooks.json`); the
 tick loop and the chat turn wire them in (P4L step 2 onward). NOUS.md and skill files (D-MIND-12)
@@ -157,7 +164,7 @@ there is no fixture. MCP connectors (D-MIND-13) and the team board (D-MIND-14) l
 Rust (`brain-rs/src/mcp.rs`, `server/src/mcp.rs`; `src/board.rs`, `src/agents.rs`, `server/src/board.rs`), and so does
 compaction (D-MIND-15, `src/compact.rs`, `server/src/compact.rs`).
 
-The goal ledger, the LLM loops (planner, decision, reflection), the model clients' tool-use
-calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the
-chat's one event, the RPC and wire surface, and P2P. Those need recorded request/response fixtures;
+The tool cycle and the other LLM loops of a Nous on a Grid (economic, property, social, work,
+conversation), the model clients' tool-use calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the chat's and the
+local mind's, the RPC and wire surface, and P2P. Those need recorded request/response fixtures;
 the order they are ported in is `docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md`.
