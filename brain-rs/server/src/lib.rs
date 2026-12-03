@@ -11,6 +11,7 @@ pub mod board;
 pub mod brain;
 pub mod chat;
 pub mod clock;
+pub mod compact;
 pub mod env;
 pub mod home;
 pub mod hooks;
