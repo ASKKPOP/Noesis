@@ -7,7 +7,7 @@ struct ChatPane: View {
     @EnvironmentObject private var brain: BrainProcess
     @State private var draft = ""
     @FocusState private var composing: Bool
-    @AppStorage("chatPanelShown") private var panelShown = true
+    @AppStorage("detailsPanelShown") private var panelShown = true
 
     var body: some View {
         HStack(spacing: 0) {
@@ -24,8 +24,7 @@ struct ChatPane: View {
                     .help("Start a fresh conversation. The Nous keeps its memories of what was said.")
             }
             ToolbarItem {
-                Button { withAnimation { panelShown.toggle() } } label: { Label("Details", systemImage: "sidebar.right") }
-                    .help(panelShown ? "Hide the details panel" : "Show what each reply carries, and where the Nous runs")
+                DetailsPanelButton(shown: $panelShown)
             }
         }
         .onAppear { composing = true }

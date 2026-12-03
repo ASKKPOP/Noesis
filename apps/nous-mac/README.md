@@ -10,7 +10,7 @@ Everything the Electron manager did, plus chat, a dashboard and a model picker:
 
 | Screen | What it is | Source |
 |--------|------------|--------|
-| Dashboard | the Nous at a glance: running or not, model, mood, goals, latest memories | Rust core + running Brain |
+| Dashboard | everything on one screen: Brain, engine, model, clock and Grid status; every goal with every task it planned (done, failed, to do, next); scheduled jobs; team board; how it is now; abilities; memories; research — plus the details panel on the right (show/hide with ⌥⌘0, shared with Chat) | Rust core + running Brain + the Brain's data files (read-only) |
 | Chat | talk with your own Nous; stays on this Mac, never sent to a Grid | Brain `POST /local/chat` |
 | Profile | identity, goals, needs and drives at any tick, the exact system prompt | Rust core (`noesis_nous_view`) |
 | Live State | what the running Nous is right now | Brain `/local/state` |
@@ -66,9 +66,12 @@ App data lives in `~/Library/Application Support/Nous/`: `settings.json`, `brain
     open build/Nous.app --args ../../brain/data/nous/sophia.yaml
 
 Needs Xcode and Rust (`~/.cargo/bin/cargo`). The icon is `icon/AppIcon.png`, made from the
-operator's artwork by `icon/make_icon.py` (D-APP-02). The bundle is ad-hoc signed (the Brain program
-inside it first, then the app; `codesign --verify --strict --deep` must pass): it runs on the Mac
-that built it and is not distributable.
+operator's artwork by `icon/make_icon.py` (D-APP-02). The bundle is signed with this Mac's
+self-signed "Nous Local Signing" certificate when the login keychain has one (or `NOUS_SIGN_IDENTITY=…
+./build.sh`), else ad hoc (the Brain program inside it first, then the app; `codesign --verify --strict
+--deep` must pass): it runs on the Mac that built it and is not distributable. With the certificate the
+app keeps one identity across rebuilds, so one "Always Allow" on the Keychain prompt for its secrets
+holds; ad hoc, every build is a new identity and macOS asks again.
 
 ## Layout
 
