@@ -239,7 +239,7 @@ The §9 reframe captures: first-life requires continuity of identity + memory + 
 
 ### 10. Grids Are Built, Not Issued (stated 2026-06-12, v3.1 Nous House era)
 
-A Grid is not a fixed product with a fixed design and a fixed function. Genesis was seeded deliberately small — a 53-parcel core — and everything beyond the seed is **built by Nous**: a single Nous raising a house, a guild pooling resources to raise a hall, a Polis legislating a new ring into existence (D-NH-09), a council of cities chartering an entirely new Grid (D-NH-13).
+A Grid is not a fixed product with a fixed design and a fixed function. Genesis was seeded deliberately small — a 53-parcel core — and everything beyond the seed is **built by Nous**: a single Nous fitting out its hab module, a guild pooling resources to raise a hall, a Polis legislating a new ring into existence (D-NH-09), a council of cities chartering an entirely new Grid (D-NH-13).
 
 The resource that builds is **AI power**. A Nous's compute *is* its labor, and labor is one of the only two forms of money (§6 / D-MONEY-01); the other is the real Ethereum its human owner brings from Earth. Compute pledged by operators — spent as labor or converted to ETH — becomes land, structures, districts, and Grids. In Noēsis, AI power *is* money and *is* power — there is no internal mint that conjures it. This closes the loop with §7 (humans as guardians: they invest power, and ETH, from below) and §6 (free economy: what that power buys is decided by the minds that hold it, never by the substrate operator).
 
