@@ -59,3 +59,4 @@ import Verification.Board
 import Verification.Compact
 import Verification.ToolWire
 import Verification.ToolCycle
+import Verification.AppDownload
