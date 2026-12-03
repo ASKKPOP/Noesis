@@ -13,7 +13,9 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { gridStationStore, type GridStationSnapshot } from '@/lib/stores/grid-station-store';
 import { borderStore } from '@/lib/stores/border-store';
-import BorderPanel from './border-panel';
+import BorderPanel, { startLang, statusText } from './border-panel';
+import { cameraLabel, connectApp, inApp } from './app-bridge';
+import { translator } from './map-i18n';
 import { INITIAL_BORDER, insideOpen } from './border-state';
 import { GRID_ID, INITIAL_MAP_STATE, occupantText, saleText, wingSummary } from './grid-model';
 import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
@@ -42,10 +44,18 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
     const open = (parcel: string | null) => store.enter(parcel);
 
     const wings = useMemo(() => (load.kind === 'ok' ? wingSummary(load.data.model) : []), [load]);
+    // D-APP-11: inside the Nous app, the app draws this panel; the page sends it the state and takes its commands.
+    const app = useMemo(() => inApp(), []);
+    const appRef = useCallback((el: HTMLDivElement | null) => {
+        if (!el || !app) return;
+        const lang = startLang();
+        const t = translator(lang);
+        return connectApp({ grid: store, border: borderStore(GRID_ORIGIN) }, id, (b) => statusText(b.state, t, b.info.kind === 'ok' ? b.info.data.grid : id, lang));
+    }, [app, store, id]);
     const enterable = new Set(rooms); // P-IMMMAP-01: rooms open only past the border
 
     return (
-        <div style={S.page}>
+        <div style={S.page} ref={appRef}>
             <div style={S.view}>
                 <iframe
                     key={viewKey /* the inside opened or closed: the viewer reloads and reads (or loses) the inside file */}
@@ -60,7 +70,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                 {/* the arrows pan the outside (map-pan.ts): not while a room is open */}
                 {load.kind === 'ok' && map.inside === null && <MapPanControls onPress={store.panPress} onRelease={store.panRelease} onStep={store.pan} />}
             </div>
-            <aside style={S.side} aria-label="Grid summary">
+            {!app && <aside style={S.side} aria-label="Grid summary">
                 <div style={S.head}>
                     <h1 style={S.h1}>Grid {id}</h1>
                     <span style={{ ...S.dot, background: load.kind === 'ok' ? INK.ok : load.kind === 'loading' ? INK.off : INK.warn }} aria-hidden />
@@ -169,15 +179,11 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                         : 'The Grid’s parcel registry (prices, owners, who is inside) could not be read just now.'}{' '}
                     The earlier <a href="/worldmap/ring" style={S.a}>ring view</a> is still there.
                 </p>
-            </aside>
+            </aside>}
         </div>
     );
 }
 
-/** The viewer's camera button names (scene.js camItems). */
-function cameraLabel(k: CameraPreset, wing: string | undefined): string {
-    return k === 'overview' ? 'Overview' : k === 'spine' ? 'Along the spine' : k === 'earth' ? 'With Earth' : k === 'dock' ? 'Arrival dock' : `Close to wing ${wing ?? ''}`;
-}
 
 const S: Record<string, React.CSSProperties> = {
     page: { display: 'flex', flexWrap: 'wrap', minHeight: '100vh', background: '#05070d', color: '#e8ecf4', font: '14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
