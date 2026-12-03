@@ -1,15 +1,15 @@
-'use client';
-
 /**
  * Download — Nous for Mac (D-APP-10). Public: no sign-in needed to get the app.
  *
- * The newest release comes from /api/nous-app/latest (GitHub releases tagged nous-app-v…).
+ * A server component: the newest release is read on the server (lib/nous-app-latest.ts, GitHub
+ * releases tagged nous-app-v…, re-read at most every five minutes).
  * Nothing here is hardcoded about the release: version, date, size and checksum are what
  * GitHub reports, and when it reports none the page says so.
  */
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { formatBytes, type AppRelease } from '@/lib/nous-app-release';
+import type { CSSProperties, ReactNode } from 'react';
+import { latestAppRelease } from '@/lib/nous-app-latest';
+import { formatBytes } from '@/lib/nous-app-release';
 
 const ALL_RELEASES = 'https://github.com/ASKKPOP/Noesis/releases';
 
@@ -50,21 +50,10 @@ function Row({ label, value, mono }: { label: string; value: ReactNode; mono?: b
     );
 }
 
-type Load = { state: 'loading' } | { state: 'ready'; release: AppRelease | null; problem?: string };
+export const revalidate = 300;
 
-export default function DownloadPage() {
-    const [load, setLoad] = useState<Load>({ state: 'loading' });
-
-    useEffect(() => {
-        const controller = new AbortController();
-        fetch('/api/nous-app/latest', { signal: controller.signal })
-            .then((r) => r.json())
-            .then((j: { release: AppRelease | null; problem?: string }) => setLoad({ state: 'ready', release: j.release, problem: j.problem }))
-            .catch(() => { if (!controller.signal.aborted) setLoad({ state: 'ready', release: null, problem: 'The release list did not load.' }); });
-        return () => controller.abort();
-    }, []);
-
-    const release = load.state === 'ready' ? load.release : null;
+export default async function DownloadPage() {
+    const { release, problem } = await latestAppRelease();
 
     return (
         <div style={{ padding: '36px 40px', maxWidth: 720 }}>
@@ -79,19 +68,18 @@ export default function DownloadPage() {
 
             <div data-testid="download-card" style={{ ...card, display: 'flex', alignItems: 'center', gap: 20, marginBottom: 32, flexWrap: 'wrap' }}>
                 <div style={{ flex: '1 1 260px' }}>
-                    {load.state === 'loading' && <span style={muted}>Looking up the newest release…</span>}
-                    {load.state === 'ready' && release && (
+                    {release && (
                         <>
                             <div style={{ ...body, fontSize: 18, fontWeight: 600 }}>Version {release.version}</div>
                             <div style={muted}>
-                                {[release.publishedAt ? new Date(release.publishedAt).toLocaleDateString() : '', formatBytes(release.size), 'Apple silicon · macOS 14 or later']
+                                {[release.publishedAt ? release.publishedAt.slice(0, 10) : '', formatBytes(release.size), 'Apple silicon · macOS 14 or later']
                                     .filter(Boolean).join(' · ')}
                             </div>
                         </>
                     )}
-                    {load.state === 'ready' && !release && (
+                    {!release && (
                         <span style={muted}>
-                            No app release is published yet{load.problem ? ` (${load.problem})` : ''}. See all releases on GitHub.
+                            No app release is published yet{problem ? ` (${problem})` : ''}. See all releases on GitHub.
                         </span>
                     )}
                 </div>
