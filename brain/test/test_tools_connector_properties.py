@@ -32,6 +32,7 @@ from hypothesis import strategies as st
 
 from noesis_brain.__main__ import create_brain_app
 from noesis_brain.connectors.tools_server import handle
+from noesis_brain.sandbox.executor import docker_available
 from noesis_brain.state_hash import compute_pre_deletion_state_hash
 from scripts.parity_chat import _env
 from scripts.parity_mind import NOW, NOW_FORM, _settle
@@ -46,7 +47,14 @@ needs_replay = pytest.mark.skipif(not REPLAY, reason="NOESIS_BRAIN_RS_REPLAY_BIN
 pbt = settings(max_examples=CASES, deadline=None, database=None,
                suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
 
-SERVER = [sys.executable, "-m", "noesis_brain.connectors.tools_server"]
+# Each process asks Docker on its own (`docker info`, 5 s, cached): on a loaded runner the test's
+# probe can time out while the connector's succeeds, and then only one side lists `run_code`. The
+# connector is told the answer this process got, so both list the same tools.
+DOCKER = docker_available()
+SERVER = [sys.executable, "-c",
+          "import noesis_brain.sandbox.executor as e; "
+          f"e._docker_available = {DOCKER}; "
+          "from noesis_brain.connectors.tools_server import main; main()"]
 NOUS = "identity: {name: Mo}\ntelos:\n  earn_money: false\n"
 
 
