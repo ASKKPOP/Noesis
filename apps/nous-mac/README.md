@@ -26,13 +26,15 @@ Everything the Electron manager did, plus chat, a dashboard and a model picker:
 
 The Nous runs on the **Brain engine** chosen in Settings → Brain (D-V3-42, port piece P1 step 3):
 the **Python Brain** (default), which this app downloads and starts, or **Rust**: the
-`noesis-brain` program built into the app, with no Python and nothing to download. The Rust Brain
+`noesis-brain` program built into the app, which starts with no Python. The Rust Brain
 answers everything this app asks (chat, dashboard, live state, memory, wiki, local AI) exactly as
 the Python Brain does, over the same data folder, so switching keeps the Nous's memory and Nous ID.
 It keeps the Nous's own clock (D-MIND-10) and on it plans, decides and reflects as the Python Brain
-does (port piece P4L step 2). It has no tool cycle yet: a Python Nous starts researching with tools
-(web search, fetching pages, running code) once its curiosity is high, from about its 500th tick;
-a Rust Nous does not until it reaches tools through MCP connectors. Python stays the default. It cannot join a Grid yet: with the Rust engine chosen and the Nous set to join a Grid, the app
+does (port piece P4L step 2), and once its curiosity is high (from about its 500th tick) it researches
+with tools (web search, fetching pages, running code) as the Python Brain does (steps 5a–5c). The
+tools are the Brain package's own, run as the `noesis-tools` connector: for them the app downloads the
+signed Brain package once, by itself, for either engine (operator 2026-12-02, "Automatic"), and a Rust
+Brain started before that runs without tools and is restarted with them. Python stays the default. It cannot join a Grid yet: with the Rust engine chosen and the Nous set to join a Grid, the app
 says so and does not start it (P-BRAINENG-02). A change of engine applies the next time the Brain
 starts. The Rust core also powers Profile, the dashboard header and the configuration check. In chat the Nous is shown the last 20 messages of the conversation, and
 keeps each exchange as one of its own memories. A panel beside the chat (toolbar: Details,

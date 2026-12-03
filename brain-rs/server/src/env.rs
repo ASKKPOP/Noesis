@@ -23,6 +23,10 @@ pub struct Launch {
     pub clock_period: f64,
     /// `NOUS_HOME`, stripped: the Nous's home folder (hooks, NOUS.md, skills, connectors), or none.
     pub nous_home: Option<PathBuf>,
+    /// `NOUS_TOOLS`: the command of the built-in tools' connector (`builtin_tools.rs`), set by the app.
+    pub tools: Option<noesis_brain::mcp::Server>,
+    /// `NOUS_UV`: the Mac app's own uv, for connectors run as `uvx`.
+    pub uv: Option<String>,
 }
 
 /// The address the Brain listens on when `BRAIN_HTTP_HOST` is unset or blank.
@@ -66,6 +70,8 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
         host: get("BRAIN_HTTP_HOST").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).unwrap_or_else(|| LOCAL_ONLY_HOST.to_string()),
         port,
         nous_home: get("NOUS_HOME").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).map(PathBuf::from),
+        tools: crate::builtin_tools::server_from_env(get("NOUS_TOOLS").as_deref()),
+        uv: get("NOUS_UV").filter(|u| !u.is_empty()),
     })
 }
 

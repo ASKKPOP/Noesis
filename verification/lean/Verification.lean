@@ -60,4 +60,5 @@ import Verification.Compact
 import Verification.ToolWire
 import Verification.ToolCycle
 import Verification.AppDownload
+import Verification.ToolConn
 import Verification.Dashboard

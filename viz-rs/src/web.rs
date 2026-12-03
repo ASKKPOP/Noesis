@@ -228,6 +228,12 @@ pub fn crew_grid(name: String) {
 pub fn crew_labels(on: bool) {
     scene::push(Cmd::CrewLabels(on));
 }
+/// Pan the crew view's camera as a pointer drag of (dx, dy) screen pixels, y down: the map's arrow
+/// buttons and keys (dashboard map-pan.ts). The world follows the drag (camera_input::pan_offset).
+#[wasm_bindgen]
+pub fn crew_pan(dx: f32, dy: f32) {
+    scene::push(Cmd::CrewPan(dx, dy));
+}
 /// Leave the crew view (back to the ring station's camera).
 #[wasm_bindgen]
 pub fn crew_close() {

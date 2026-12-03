@@ -138,10 +138,12 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 - **Not read:** a `Retry-After` given as an HTTP date (the Rust Brain falls back to the SDK's
   backoff); the retry delays carry jitter in both and are never compared.
 - **The tool cycle's tools.** The Rust Brain runs the tool cycle as Python does (P4L step 5b,
-  `ticks_tools.json`), but its tools come from a connector (the owner's hybrid decision: tools stay
-  Python, as MCP connectors), which is step 5c. Until then a Rust Nous started by the app has no
-  tools, so it starts no tool cycle where a Python Nous starts one from about its 500th tick (its
-  curiosity starts at 0.5 and rises 0.0002 a tick), and from then on the two Brains part.
+  `ticks_tools.json`); its tools are the Brain package's own, served by the `noesis-tools` connector
+  (the owner's hybrid decision: tools stay Python, as MCP connectors), which the app sets up by
+  itself (step 5c). Until the app has installed a Brain package that carries the connector, a Rust
+  Nous has no tools and starts no tool cycle where a Python Nous starts one from about its 500th tick
+  (its curiosity starts at 0.5 and rises 0.0002 a tick). A tool answer over 20,000 characters is cut
+  by the connector client; the tools' own limits stay at 8,000.
 - **When a tick's hooks start.** The Rust Brain starts the hooks a tick fires (Tick, ReminderFired)
   once the tick body is done; Python starts them at once, but they cannot run until the tick
   yields. The order of what they read and write is the same (`hooks_wired.json`).

@@ -360,6 +360,16 @@ All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md m
 skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
 4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
 
+## Rust Brain port — P4L step 5c BUILT 2026-12-02 (the tools as a connector; operator: "Automatic")
+
+`brain/src/noesis_brain/connectors/tools_server.py` (`python -m noesis_brain.connectors.tools_server`, stdio JSON-RPC) serves
+the Brain's own registry; `brain-rs/server/src/builtin_tools.rs` starts it from `NOUS_TOOLS` and offers its tools under plain
+names (built-in, not deferred); `McpHub::start_servers`, `tools`, `Conversation::with_tools` added. App: installs the Brain
+package for either engine (`needsPythonInstall` = no Brain folder), gives the Rust Brain `NOUS_TOOLS` when one is installed,
+restarts it after install. P-TOOLCONN-01…03, P-BRAINENG-01 restated (Lean `no_download_for_rust` replaced by
+`install_when_missing`, `tools_only_from_an_installed_brain`). Live: the real program listed web_search, web_fetch,
+run_code and stopped the connector on SIGTERM. Needs the brain-v* release CI cuts on merge. Next: decision 3 (Rust default).
+
 ## Rust Brain port — P4L step 5b BUILT 2026-12-02 (the tool loop + tool cycle)
 ## Rust Brain port — P4L step 4 (hooks) BUILT 2026-12-02 (operator: "keep going until my other order")
 

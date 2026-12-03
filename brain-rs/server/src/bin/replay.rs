@@ -4,7 +4,8 @@
 //! Reads one JSON request from the file named on the command line:
 //! `{"yaml": …, "did": …, "data_dir": "…" or null, "ticks": [1, 2, …]}`, with optionally
 //! `"nous_home": "…"` (its hooks.json starts the Nous's hooks; each tick waits for them),
-//! `"tool_specs"` and `"tool_answers"` (stand-in tools for the tool cycle),
+//! `"tool_specs"` and `"tool_answers"` (stand-in tools for the tool cycle), `"tools_command"` (the
+//! built-in tools' connector, `[program, args…]`),
 //! `"env": {"LLM_PROVIDER": …, "OLLAMA_HOST": …, …}` (the model to ask; without it the model is
 //! unreachable) and `"memories": [[type, content, importance, source_did, location, tick,
 //! created_at], …]` (written into the data folder before the first tick). Opens a Brain, runs the
@@ -96,6 +97,26 @@ async fn main() {
             std::sync::Arc::new(noesis_brain_server::tool_loop::FixedTools { specs, answers });
         let _ = brain.tools.set(tools);
     }
+    // `"tools_command"`: [program, args…] of the built-in tools' connector (`builtin_tools.rs`).
+    let mut builtin = None;
+    if let Value::List(argv) = get("tools_command") {
+        let argv: Vec<String> = argv.iter().map(|v| if let Value::Str(s) = v { s.clone() } else { panic!("tools_command") }).collect();
+        let server = noesis_brain::mcp::Server {
+            name: noesis_brain_server::builtin_tools::SERVER.into(),
+            command: argv[0].clone(),
+            args: argv[1..].to_vec(),
+            env: Vec::new(),
+            allow: Vec::new(),
+            instructions: false,
+        };
+        let home = data_dir.clone().unwrap_or_else(std::env::temp_dir);
+        let tools = std::sync::Arc::new(
+            noesis_brain_server::builtin_tools::BuiltinTools::start(server, &home, data_dir.as_deref(), None).await.expect("the tools connector"),
+        );
+        let set: std::sync::Arc<dyn noesis_brain_server::tool_loop::ToolSet> = tools.clone();
+        let _ = brain.tools.set(set);
+        builtin = Some(tools);
+    }
     // `"nous_home"`: the Nous's home folder, whose hooks.json starts the hooks (D-MIND-11).
     if let Value::Str(home) = get("nous_home") {
         brain.start_hooks(std::path::Path::new(&home));
@@ -114,6 +135,9 @@ async fn main() {
             ("state".into(), Value::Str(state)),
             ("hashes".into(), Value::List(hashes)),
         ]));
+    }
+    if let Some(tools) = builtin {
+        tools.close().await;
     }
     println!("{}", dumps_python(&Value::List(out)));
 }

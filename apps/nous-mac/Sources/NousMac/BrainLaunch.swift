@@ -3,8 +3,9 @@ import Foundation
 /// Which Brain runs the Nous (port piece P1 step 3, D-V3-42): the Python Brain the app installs,
 /// or the Rust Brain built into the app (`Contents/MacOS/noesis-brain`), which needs no Python.
 /// The Rust Brain serves the app's own routes (chat, dashboard, live state, memory, wiki, local
-/// AI) and, on the Nous's own clock, plans, decides and reflects (P4L step 2); it has no tools yet
-/// (they come as MCP connectors), and joining a Grid still needs the Python Brain.
+/// AI) and, on the Nous's own clock, plans, decides and reflects (P4L step 2); its research tools come
+/// from the installed Brain package as the `noesis-tools` connector (P4L step 5c), and joining a Grid
+/// still needs the Python Brain.
 enum BrainEngine: String, Codable, CaseIterable, Identifiable {
     case python, rust
     var id: String { rawValue }
@@ -94,6 +95,12 @@ enum BrainLaunch {
         case .success(let llm): env.merge(llm) { _, chosen in chosen }
         }
         env.merge(s.environment) { _, extra in extra }
+        // The Rust Brain's research tools (P4L step 5c; operator 2026-12-02: "Automatic"): the installed
+        // Brain package's own tools, served by its `noesis-tools` connector. Without an installed Brain
+        // the Rust Brain starts anyway, with no tools, and is restarted once the app has installed one.
+        if s.brainEngine == .rust, let tools = toolsCommand(s, isExecutable: isExecutable) {
+            env["NOUS_TOOLS"] = tools
+        }
         return .success(BrainCommand(executable: executable, arguments: arguments, directory: directory, environment: env))
     }
 
@@ -110,8 +117,19 @@ enum BrainLaunch {
         return FileManager.default.isExecutableFile(atPath: built) ? built : nil
     }
 
-    /// The app downloads the Python Brain by itself only when that is the Brain it will run.
+    /// The app downloads the Brain package by itself when it has none: the Python engine runs it, and
+    /// the Rust engine runs its research tools from it (operator 2026-12-02: "Automatic"). A Rust Brain
+    /// never waits for it.
     static func needsPythonInstall(_ s: AppSettings) -> Bool {
-        s.brainEngine == .python && s.brainDir.isEmpty
+        s.brainDir.isEmpty
+    }
+
+    /// `NOUS_TOOLS` for the Rust Brain: the installed Brain package's Python running the
+    /// `noesis-tools` connector, or nil without an installed Brain.
+    static func toolsCommand(_ s: AppSettings, isExecutable: (String) -> Bool) -> String? {
+        guard !s.brainDir.isEmpty, isExecutable(s.python) else { return nil }
+        let doc: [String: Any] = ["command": s.python, "args": ["-m", "noesis_brain.connectors.tools_server"]]
+        guard let data = try? JSONSerialization.data(withJSONObject: doc, options: [.sortedKeys]) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
