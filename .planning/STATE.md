@@ -371,6 +371,7 @@ restarts it after install. P-TOOLCONN-01…03, P-BRAINENG-01 restated (Lean `no_
 run_code and stopped the connector on SIGTERM. Needs the brain-v* release CI cuts on merge. Next: decision 3 (Rust default).
 
 ## Rust Brain port — P4L step 5b BUILT 2026-12-02 (the tool loop + tool cycle)
+## Rust Brain port — P4L step 4 (hooks) BUILT 2026-12-02 (operator: "keep going until my other order")
 
 `brain-rs/server/src/tool_loop.rs` (`ToolSet`, `run_tools`, `tool_cycle_due`, `tool_cycle`; `Brain.tools`, `Mind.last_tool_tick`,
 `MindDue.tool`, started first in `start_mind`). Fixture `ticks_tools.json` (`brain/scripts/parity_tool_cycle.py`);
@@ -401,6 +402,11 @@ the tick head raced the synopsis (Python can't) — the tick body now queues its
 `start_hook_calls` runs them after the body. Fixture `hooks_wired.json` (4 Nous × 32 steps); P-HOOKWIRE-01…05 (TLA+
 `HookWire.tla`, Lean `HookWire.lean`, proptest `hooks_wired_properties.rs`, differential
 `test_hooks_wired_properties.py`). Next: MCP tool cycle (closes the curiosity-500 gap), then NOUS.md/skills in prompts.
+## Rust Brain port — P4L step 3 BUILT 2026-12-02 (the app; operator: "Start step 3")
+Nous.app: the engine reads "Rust" (no "(preview)"); Settings → Brain and `apps/nous-mac/README.md` say the Rust Brain
+plans/decides/reflects on its own clock, has no tools yet (MCP connectors next), cannot join a Grid. Python stays the
+default (decision 3 open; recommend Rust default once MCP is wired into the tick). Class C (wording); swift test 67 run,
+0 failures, ×2. Next: P4L step 4 — hooks into the Rust tick (TaskCompleted, Tick), then MCP tool cycle.
 
 ## Rust Brain port — P4L step 2 BUILT 2026-12-02 (the mind: planner, decision, reflection; operator: "Start step 2")
 
