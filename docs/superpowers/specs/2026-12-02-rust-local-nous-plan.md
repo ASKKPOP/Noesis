@@ -137,6 +137,14 @@ tick). Class C: wording only, no launch logic changed (P-BRAINENG-01…03 unchan
 - The design session builds its pure modules now, in their own files; this piece calls them once
   the tick exists.
 
+*Hooks built 2026-12-02 (step 4, first part).* `brain-rs/server/src/brain_hooks.rs`: the Brain starts
+its hooks from `NOUS_HOME/hooks.json` and fires BrainStart, Tick, ReminderFired, TaskCompleted and
+ChatReceived where the Python Brain fires them; a prompt hook asks the Nous's own model. Found: a
+hook started at the head of the tick could, in Rust, write before the tick's synopsis read the
+memories (in Python it could not run until the tick yielded), so the hooks a tick fires start once
+its body is done. Fixture `hooks_wired.json`; P-HOOKWIRE-01…05. Next: the MCP tool cycle (with
+PreToolUse/PostToolUse), NOUS.md + skills in the prompts, the board, compaction.
+
 ## 3. Where Python stays
 
 - **The tool cycle** (`web_search`, `web_fetch`, `run_code`). Under the hybrid decision these are

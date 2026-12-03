@@ -374,6 +374,14 @@ Nous.app: the engine reads "Rust" (no "(preview)"); Settings → Brain and `apps
 plans/decides/reflects on its own clock, has no tools yet (MCP connectors next), cannot join a Grid. Python stays the
 default (decision 3 open; recommend Rust default once MCP is wired into the tick). Class C (wording); swift test 67 run,
 0 failures, ×2. Next: P4L step 4 — hooks into the Rust tick (TaskCompleted, Tick), then MCP tool cycle.
+## Rust Brain port — P4L step 4 (hooks) BUILT 2026-12-02 (operator: "keep going until my other order")
+`brain-rs/server/src/brain_hooks.rs`: hooks from `NOUS_HOME/hooks.json` (launch reads `NOUS_HOME`; main starts and
+closes them; replay takes `nous_home`). BrainStart, Tick, ReminderFired, TaskCompleted, ChatReceived fire where Python
+fires them; prompt hooks ask the Nous's model (temperature 0.3, 512 tokens). Bug found and fixed: Rust hooks started at
+the tick head raced the synopsis (Python can't) — the tick body now queues its hook calls (`Mind.hook_calls`) and
+`start_hook_calls` runs them after the body. Fixture `hooks_wired.json` (4 Nous × 32 steps); P-HOOKWIRE-01…05 (TLA+
+`HookWire.tla`, Lean `HookWire.lean`, proptest `hooks_wired_properties.rs`, differential
+`test_hooks_wired_properties.py`). Next: MCP tool cycle (closes the curiosity-500 gap), then NOUS.md/skills in prompts.
 
 ## Rust Brain port — P4L step 2 BUILT 2026-12-02 (the mind: planner, decision, reflection; operator: "Start step 2")
 

@@ -3,6 +3,7 @@
 //!
 //! Reads one JSON request from the file named on the command line:
 //! `{"yaml": …, "did": …, "data_dir": "…" or null, "ticks": [1, 2, …]}`, with optionally
+//! `"nous_home": "…"` (its hooks.json starts the Nous's hooks; each tick waits for them),
 //! `"env": {"LLM_PROVIDER": …, "OLLAMA_HOST": …, …}` (the model to ask; without it the model is
 //! unreachable) and `"memories": [[type, content, importance, source_did, location, tick,
 //! created_at], …]` (written into the data folder before the first tick). Opens a Brain, runs the
@@ -76,11 +77,17 @@ async fn main() {
         }
     }
     let brain = std::sync::Arc::new(brain);
+    // `"nous_home"`: the Nous's home folder, whose hooks.json starts the hooks (D-MIND-11).
+    if let Value::Str(home) = get("nous_home") {
+        brain.start_hooks(std::path::Path::new(&home));
+        brain.drain_hooks().await;
+    }
     let mut out = Vec::new();
     for t in ticks {
         let Value::Int(tick) = t else { panic!("a tick is not an integer") };
         brain.tick(tick).await;
         brain.settle().await;
+        brain.drain_hooks().await;
         let state = brain.state().map_or_else(|_| "500".to_string(), |v| dumps_python(&v));
         let hashes = brain.state_hashes().into_iter().map(Value::Str).collect();
         out.push(Value::Object(vec![

@@ -21,6 +21,8 @@ pub struct Launch {
     pub own_clock: bool,
     /// `BRAIN_OWN_CLOCK_SECONDS`, 5–3600, default 30.
     pub clock_period: f64,
+    /// `NOUS_HOME`, stripped: the Nous's home folder (hooks, NOUS.md, skills, connectors), or none.
+    pub nous_home: Option<PathBuf>,
 }
 
 /// The address the Brain listens on when `BRAIN_HTTP_HOST` is unset or blank.
@@ -63,6 +65,7 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
         clock_period: noesis_brain::clock::parse_period(get("BRAIN_OWN_CLOCK_SECONDS").as_deref()),
         host: get("BRAIN_HTTP_HOST").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).unwrap_or_else(|| LOCAL_ONLY_HOST.to_string()),
         port,
+        nous_home: get("NOUS_HOME").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).map(PathBuf::from),
     })
 }
 

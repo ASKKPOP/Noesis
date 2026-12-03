@@ -43,6 +43,7 @@ import Verification.LocalChat
 import Verification.BrainEngine
 import Verification.QuietTick
 import Verification.LocalMind
+import Verification.HookWire
 import Verification.LocalBrain
 import Verification.MapBar
 import Verification.ChatContext
