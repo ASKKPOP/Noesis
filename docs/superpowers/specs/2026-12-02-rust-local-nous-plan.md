@@ -1,6 +1,6 @@
 # A whole local Nous in the Rust Brain — the next piece (P4L)
 
-**Status:** approved by the operator 2026-12-02 ("Approve, start step 1": the tool cycle stays Python, as MCP connectors). Step 1 in progress.
+**Status:** approved by the operator 2026-12-02 ("Approve, start step 1": the tool cycle stays Python, as MCP connectors). Step 1 built the same day (§2).
 **Why now:** the owner chose "Rust first" and a hybrid design: the core mind in `brain-rs`, and
 integrations, APIs and connectors in Python as MCP server processes, with no PyO3. The new
 Claude-Code-shaped parts (clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction;
@@ -83,6 +83,15 @@ Each step uses P1's method:
   every tick.
 - Properties: clock monotonic and never replayed (P-OWNCLOCK's Python properties carried over);
   same state hash as Python after every tick; one tick at a time.
+
+*Built 2026-12-02.* `brain-rs/src/{clock,synopsis,praxis,reminders}.rs` (pure) and
+`brain-rs/server/src/{clock,tick}.rs`: the own clock (`BRAIN_OWN_CLOCK`, the same `clock.json`) and
+the quiet tick in Python's order, with the task queue and synopsis written, lore searched (FTS5) and
+deeds journaled. Fixtures `ticks_quiet.json` (4 Nous × 23 ticks) and `own_clock.json`; a development
+program `noesis-brain-replay` lets the live differential test tick both Brains on generated Nous and
+compare every tick (P-QUIETTICK-01…05). Found on the way: Python's `str.isalnum()` is not Rust's
+`char::is_alphanumeric` (combining vowel signs), fixed with a Unicode 16 general-category table.
+Not in step 1, as planned: the mind cycles (step 2), the notebook bridge (P7).
 
 **Step 2: the mind (planner, decision, reflection).**
 - `_mind_awake` and the one-step-at-a-time guard.

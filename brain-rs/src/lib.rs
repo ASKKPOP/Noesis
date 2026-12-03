@@ -31,3 +31,7 @@ pub mod system_prompt;
 pub mod telos;
 pub mod thymos;
 pub mod view;
+pub mod praxis;
+pub mod reminders;
+pub mod synopsis;
+pub mod clock;

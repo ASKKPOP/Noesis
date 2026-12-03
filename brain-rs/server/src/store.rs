@@ -13,7 +13,7 @@ use noesis_brain::pyint::parse_int;
 use rusqlite::types::ValueRef;
 use rusqlite::{params, Connection};
 
-use crate::schema::{BRIDGE_SCHEMA, MEMORY_COLUMN_MIGRATIONS, MEMORY_SCHEMA, SCHEDULER_SCHEMA, SYNOPSIS_SCHEMA};
+use crate::schema::{BRIDGE_SCHEMA, LORE_SCHEMA, MEMORY_COLUMN_MIGRATIONS, MEMORY_SCHEMA, SCHEDULER_SCHEMA, SYNOPSIS_SCHEMA};
 
 /// What Python would raise: the request fails (500), or the state section is left out.
 #[derive(Debug, Clone, PartialEq)]
@@ -77,9 +77,8 @@ impl Databases {
         scheduler.execute_batch(SCHEDULER_SCHEMA)?;
         let bridge = open_wal(&bridge_path)?;
         bridge.execute_batch(BRIDGE_SCHEMA)?;
-        for conn in [&synopsis, &scheduler, &bridge] {
-            conn.execute_batch("PRAGMA query_only = ON")?;
-        }
+        // The tick writes the task queue and the synopses; the bridge journal stays read-only here.
+        bridge.execute_batch("PRAGMA query_only = ON")?;
         Ok(Databases { nous, synopsis, scheduler, bridge })
     }
 }
@@ -95,15 +94,113 @@ pub fn memory_only() -> Result<Connection> {
     Ok(conn)
 }
 
-/// `MemoryStream.record_event(content, source_did=…, tick=0)`: an `event` memory of
+/// `MemoryStream.record_event(content, source_did=…, tick=…)`: an `event` memory of
 /// importance 7.0, stamped with `created_at`.
-pub fn record_event(conn: &Connection, content: &str, source_did: &str, created_at: &str) -> Result<()> {
+pub fn record_event(conn: &Connection, content: &str, source_did: &str, tick: i64, created_at: &str) -> Result<()> {
     conn.execute(
         "INSERT INTO memories (memory_type, content, importance, source_did, location, tick, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?)",
-        params!["event", content, 7.0_f64, source_did, "", 0_i64, created_at],
+        params!["event", content, 7.0_f64, source_did, "", tick, created_at],
     )?;
     Ok(())
+}
+
+/// A scheduled task due now (`TaskQueue.due(tick)[0]`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DueTask {
+    pub id: i64,
+    pub kind: Value,
+    /// `json.loads(payload)`.
+    pub payload: Value,
+}
+
+/// The first due task: highest priority, then earliest due tick, then insertion order. Like
+/// Python, every due row is read first, so one whose payload is not JSON stops the lot (a
+/// `Fault`, and the task waits).
+pub fn first_due_task(conn: &Connection, tick: i64) -> Result<Option<DueTask>> {
+    let due = rows(
+        conn,
+        "SELECT * FROM scheduled_tasks WHERE status = 'pending' AND due_tick <= ? ORDER BY priority DESC, due_tick ASC, id ASC",
+        params![tick],
+    )?;
+    let mut tasks = Vec::with_capacity(due.len());
+    for row in &due {
+        let payload = json::parse(text(col(row, "payload"), "payload")?).ok_or_else(|| Fault("payload is not JSON".into()))?;
+        let id = match col(row, "id") {
+            Value::Int(n) => *n,
+            _ => return Err(Fault("task id is not an integer".into())),
+        };
+        tasks.push(DueTask { id, kind: col(row, "kind").clone(), payload });
+    }
+    Ok(tasks.into_iter().next())
+}
+
+/// `mark_started` / `mark_done` / `mark_failed`.
+pub fn set_task_status(conn: &Connection, id: i64, status: &str, reason: &str) -> Result<()> {
+    conn.execute("UPDATE scheduled_tasks SET status = ?, reason = ? WHERE id = ?", params![status, reason, id])?;
+    Ok(())
+}
+
+/// `SynopsisStore.save`: lists written as `json.dumps` writes them.
+pub fn save_synopsis(conn: &Connection, did: &str, s: &noesis_brain::synopsis::Synopsis) -> Result<()> {
+    let list = |items: &[String]| json::dumps_python(&Value::List(items.iter().map(|x| Value::Str(x.clone())).collect()));
+    conn.execute(
+        "INSERT INTO synopses (nous_did, topic, key_points, source_titles, outline, created_tick) VALUES (?, ?, ?, ?, ?, ?)",
+        params![did, s.topic, list(&s.key_points), list(&s.source_titles), s.outline, s.created_tick],
+    )?;
+    Ok(())
+}
+
+/// The lore library's tables on `nous.db` (`LoreStore._ensure_tables`).
+pub fn ensure_lore(conn: &Connection) -> Result<()> {
+    conn.execute_batch(LORE_SCHEMA)?;
+    Ok(())
+}
+
+/// `str.isalnum()` for a word: every character a letter or a number by its Unicode general
+/// category (L*, Nd, Nl, No). Not `char::is_alphanumeric`, which also takes marks and symbols
+/// that are only "alphabetic" by derivation (Devanagari vowel signs, circled letters), so a goal
+/// written in such a script would be searched differently. Unicode 16.0, as Python 3.14.
+pub fn py_isalnum(word: &str) -> bool {
+    use unicode_general_category::{get_general_category, GeneralCategory as G};
+    !word.is_empty()
+        && word.chars().all(|c| {
+            matches!(
+                get_general_category(c),
+                G::UppercaseLetter
+                    | G::LowercaseLetter
+                    | G::TitlecaseLetter
+                    | G::ModifierLetter
+                    | G::OtherLetter
+                    | G::DecimalNumber
+                    | G::LetterNumber
+                    | G::OtherNumber
+            )
+        })
+}
+
+/// `LoreStore.retrieve(query, k)`: the content hashes of the top `k` entries by FTS5 rank. The
+/// query keeps the bare words (letters and digits, or holding `_`); a query FTS5 cannot read
+/// finds nothing, as in Python.
+pub fn lore_retrieve(conn: &Connection, query: &str, k: i64) -> Vec<String> {
+    if noesis_brain::pytext::strip(query).is_empty() {
+        return Vec::new();
+    }
+    let words: Vec<&str> = noesis_brain::pytext::split_words(query).filter(|w| py_isalnum(w) || w.contains('_')).collect();
+    let safe = if words.is_empty() { query.chars().take(50).collect() } else { words.join(" ") };
+    let found = (|| -> rusqlite::Result<Vec<String>> {
+        let mut stmt = conn.prepare(
+            "SELECT le.content_hash FROM lore_entries_fts JOIN lore_entries le ON lore_entries_fts.rowid = le.rowid \
+             WHERE lore_entries_fts MATCH ? ORDER BY rank LIMIT ?",
+        )?;
+        let hashes = stmt.query_map(params![safe, k * 4], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(hashes)
+    })();
+    found.map(|mut h| {
+        h.truncate(k as usize);
+        h
+    })
+    .unwrap_or_default()
 }
 
 fn open_wal(path: &Path) -> Result<Connection> {
@@ -172,6 +269,7 @@ fn col<'a>(row: &'a Object, name: &str) -> &'a Value {
 /// A memory as `local_inspect` writes it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Memory {
+    pub id: Value,
     pub memory_type: String,
     pub content: Value,
     pub importance: Value,
@@ -192,6 +290,7 @@ pub fn recent_memories(conn: &Connection, limit: i64) -> Result<Vec<Memory>> {
                 _ => return Err(Fault("not a valid MemoryType".into())),
             };
             Ok(Memory {
+                id: col(row, "id").clone(),
                 memory_type,
                 content: col(row, "content").clone(),
                 importance: col(row, "importance").clone(),

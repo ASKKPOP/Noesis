@@ -64,6 +64,33 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 72 — 2026‑12‑02 · the Rust Brain keeps its own clock and ticks (P4L step 1, D-V3-42, D-MIND-10)</h2>
+  <p class="sub">Class A (a clock over restarts and set-back wall time; ticks change tasks, reminders, mood, goals, synopses). Operator: “Approve, start step 1”, then “Finish step 1 and merge”. Plan PR 187.</p>
+  <ul>
+    <li><b>Built</b>: the own clock in Rust (<code>BRAIN_OWN_CLOCK</code>, the same <code>clock.json</code> as the Python Brain) and the quiet tick in Python's order: mood decay, one due task, reminders, goal evolution, a synopsis every 120 ticks, the reflection counter, drives and needs, lore search (FTS5), the deed journal. Live check: the program ticked three times in 12 s at a 5 s period.</li>
+    <li><b>Fixtures</b>: <code>ticks_quiet.json</code> (4 Nous × 23 ticks: state, the four hashes, drives, needs, reminders, every row after every tick) and <code>own_clock.json</code>; both replay exactly. The live test ticks both Brains on generated Nous through the development program <code>noesis-brain-replay</code>.</li>
+    <li><b>Found</b>: Python's <code>str.isalnum()</code> is not Rust's <code>char::is_alphanumeric</code> (vowel signs, circled letters): a Hindi goal searched lore differently. Fixed with a Unicode 16 category table, checked on all 1,112,064 code points against Python 3.14. The first TLA+ model missed a lost tick body and missed-tick replay; invariants added.</li>
+    <li><b>Open</b>: step 2 (planner, decision, reflection, goal ledger); the Rust Nous does not plan yet. Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ QuietTick (wall 0..5, 10 events, 3 tasks, restarts; 43,362 st; 485,094 at wall 0..7 / 13)   Lean QuietTick                                  PBT (cases x seeds)                         Mutation caught
+P-QUIETTICK-01  Increasing, TicksFollowWallTime                                                    due_above_last, set_back_waits,                 1,000 x 4 (real file, restarts, damage)      PBT (re-deliver, never saved), TLC (replay), Lean
+                                                                                                   missed_ticks_skipped, one_per_look
+P-QUIETTICK-02  OneAtATime                                                                         busy_skips, idle_runs                           1,000 x 4 (threads, held guard)              PBT (guard ignored), TLC (second body)
+P-QUIETTICK-03  N/A (V-9.3)                                                                        N/A (V-9.3)                                     Python vs Rust live 1,000 x 4 seeds          diff (is_alphanumeric), fixture (M3-M6, M8)
+P-QUIETTICK-04  OneTaskPerTick, NeverEarly, TasksFinishOnce, RemindersOnce                         before_total, chosen_is_due, fires_once,        1,000 x 4 stateful                           fixture (priority order, reminder late, failed left pending), TLC
+                                                                                                   fires_when_due
+P-QUIETTICK-05  SynopsisSpacing                                                                    at_most_seven, digest_is_the_top, spaced        1,000 x 4 + cadence on the real Brain        fixture (119, 8 points), TLC
+Two full passes (seeds 20261202, 41077): brain-rs clippy clean, all targets green; brain pytest 1,649 passed; verification/run.sh all specs OK, 389 theorems; 33 gates; Nous.app builds, swift test 61 run, 0 failures.</pre>
+
+  <h2>Session 72 — 2026‑12‑02 · Genesis crew passes 18–26, a second Wing E feeder</h2>
+  <p class="sub">Class C on this repo (crew-model content and docs only; no Noēsis code changed). Operator: “until my order hold, just keep going”, “please do not waiting my confirm, just go”.</p>
+  <ul>
+    <li><b>Crew passes 18–26</b> (builder queue PRs 67–75): every non-home room was fitted out again with unpowered parts only (seats, benches, desks, tables, shelves, racks, battery banks, signs), append only, four helpers per pass, a lead audit (original items unchanged, no new part overlapping another), crew verify twice and the live open file checked twice each time. Genesis <code>9bbb31c</code>, 2,866 checks, 0 failed; draw 20.32 of 24 MW, heat 58.05 of 81.14 MW; battery reserve up from 38 to 66 hours.</li>
+    <li><b>Second Wing E feeder</b> in the Power Hall (wing E had reached 4.41 of 6 MW); wiki D-V3-47 updated. Eight market door signs were brought up to their real stall and counter counts (label text only).</li>
+    <li><b>Open</b>: most rooms are now near full, so further passes add little; real growth needs a fourth power core (for more powered parts) or new space. Two judgement calls to review: six seats at an office “Stand-up table” (B-06-d3), and two wing E workshops packed at the 1.5 m aisle minimum (E-07-d2, E-06-d2).</li>
+  </ul>
+
   <h2>Session 71 — 2026‑12‑02 · Genesis crew passes 9–17, the crew's inspector key, a second Wing F feeder</h2>
   <p class="sub">Class C on this repo (crew-model content and docs only; no Noēsis code changed). Operator: “keep going genesis building”, “until my order hold, just keep going”, “made noesiis system key”, “Yes, recreate it”.</p>
   <ul>
