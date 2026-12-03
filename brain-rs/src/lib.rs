@@ -17,6 +17,7 @@ pub mod identity;
 pub mod isotime;
 pub mod json;
 pub mod level;
+pub mod mcp;
 pub mod memory;
 pub mod parsing;
 pub mod prompts;
