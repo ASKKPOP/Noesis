@@ -112,6 +112,7 @@ fn rows(path: &Path, given: &[String]) -> J {
 fn every_quiet_tick_leaves_what_python_left() {
     let doc = fixture("ticks_quiet");
     let mut checked = 0;
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     for scenario in doc["scenarios"].as_array().unwrap() {
         let name = scenario["name"].as_str().unwrap();
         let tmp = tempfile::tempdir().unwrap();
@@ -132,6 +133,7 @@ fn every_quiet_tick_leaves_what_python_left() {
             },
         })
         .unwrap_or_else(|e| panic!("{name}: {e}"));
+        let brain = std::sync::Arc::new(brain);
         if with_data {
             fill(&dir, &did, scenario);
         }
@@ -139,7 +141,8 @@ fn every_quiet_tick_leaves_what_python_left() {
         let safe = did.replace(':', "_");
         for step in scenario["steps"].as_array().unwrap() {
             let tick = step["tick"].as_i64().unwrap();
-            assert!(brain.tick(tick), "{name}: tick {tick} skipped");
+            assert!(rt.block_on(brain.tick(tick)), "{name}: tick {tick} skipped");
+            rt.block_on(brain.settle());
             let what = format!("{name} tick {tick}");
             let state = brain.state().unwrap_or_else(|e| panic!("{what}: {e:?}"));
             assert_eq!(mask_now(&dumps_python(&state)), step["state"].as_str().unwrap(), "{what}: /local/state");

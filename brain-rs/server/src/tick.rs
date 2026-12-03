@@ -16,6 +16,7 @@
 //! Fixed by `brain/parity/fixtures/ticks_quiet.json`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use noesis_brain::body::Body;
 use noesis_brain::json::{self, Value};
@@ -26,6 +27,7 @@ use noesis_brain::reminders::ReminderStore;
 use noesis_brain::synopsis::synthesize;
 
 use crate::brain::{now_isoformat, Brain};
+use crate::mind::MindDue;
 use crate::store;
 
 /// `_SYNOPSIS_COOLDOWN_TICKS`.
@@ -46,6 +48,11 @@ pub struct Mind {
     pub last_synopsis_tick: i64,
     pub lore_ready: bool,
     pub last_tick_seen: Option<i64>,
+    /// `_last_plan_tick`, `_last_decision_tick` (`mind.rs`).
+    pub last_plan_tick: i64,
+    pub last_decision_tick: i64,
+    /// `_failed_since_reflection`.
+    pub failed_since_reflection: i64,
 }
 
 impl Default for Mind {
@@ -58,12 +65,15 @@ impl Default for Mind {
             last_synopsis_tick: -10_000,
             lore_ready: false,
             last_tick_seen: None,
+            last_plan_tick: -10_000,
+            last_decision_tick: -10_000,
+            failed_since_reflection: 0,
         }
     }
 }
 
 /// `str(value)` of a JSON value.
-fn py_text(v: Option<&Value>) -> String {
+pub(crate) fn py_text(v: Option<&Value>) -> String {
     match v {
         Some(v @ (Value::List(_) | Value::Object(_))) => py_repr(v),
         other => py_str(other),
@@ -102,16 +112,19 @@ impl TickGuard {
 
 impl Brain {
     /// One tick. Returns false when it was skipped because another was still running.
-    pub fn tick(&self, tick: i64) -> bool {
+    /// The body runs first; the mind's due steps (probed once, `mind.rs`) then start in the
+    /// background, as Python's `create_task` starts them.
+    pub async fn tick(self: &Arc<Self>, tick: i64) -> bool {
         if !self.tick_guard.begin() {
             return false;
         }
-        self.quiet_tick(tick);
+        let due = self.quiet_tick(tick);
+        self.start_mind(tick, due).await;
         self.tick_guard.end();
         true
     }
 
-    fn quiet_tick(&self, tick: i64) {
+    fn quiet_tick(&self, tick: i64) -> MindDue {
         self.lock_mind().last_tick_seen = Some(tick);
         self.lock_thymos().decay();
         self.run_due_task(tick);
@@ -125,10 +138,17 @@ impl Brain {
             }
             due
         };
+        // The planner refills a dry ledger, else the decision works it (one of the two).
+        let plan = self.planner_due(tick);
+        let decide = !plan && self.decision_due(tick);
         let mut actions: Vec<ActionSeen> = Vec::new();
+        let reflect;
         {
             let mut mind = self.lock_mind();
             mind.reflection_counter += 1;
+            drop(mind);
+            reflect = self.reflection_due();
+            let mut mind = self.lock_mind();
             let events = mind.body.on_tick(tick);
             actions.extend(events.drive_crossings.iter().map(|_| ActionSeen { verb: "drive_crossed".into(), metadata_keys: vec![] }));
             if events.starved {
@@ -157,6 +177,7 @@ impl Brain {
         if synopsis_due {
             self.run_synopsis(tick);
         }
+        MindDue { plan, decide, reflect }
     }
 
     /// `_run_due_task`: at most one due task; a failure is written on the task, never raised.

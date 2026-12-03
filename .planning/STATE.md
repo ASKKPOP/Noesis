@@ -360,6 +360,22 @@ All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md m
 skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
 4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
 
+## Rust Brain port — P4L step 2 BUILT 2026-12-02 (the mind: planner, decision, reflection; operator: "Start step 2")
+
+`brain-rs/server/src/mind.rs` + goal ledger in `store.rs` (`ledger_<did>.db`, schema verbatim from `telos/ledger.py`).
+`Brain::tick` is async now (`App.brain: Arc<Brain>`): body, then the rest gate (one probe, only when a step is due), then
+the due steps in the background — one planner-or-decision step, one reflection at a time; each step reads memories and
+builds its prompt when it starts (Python's task order). Fixture `ticks_mind.json` (5 Nous × 244 ticks; Ollama + Claude;
+`brain/scripts/parity_mind.py`), replayed by `server/tests/mind_parity.rs`. Differential
+`brain/test/test_local_mind_properties.py` (replay program now takes `env` + `memories`). Verified P-LOCALMIND-01…05: TLA+
+`LocalMind.tla` (4,061,882 distinct states), Lean `LocalMind.lean` (15 theorems), proptest `mind_properties.rs` (incl. a
+slow-model test with overlapping steps), differential 2 seeds × 1000. Found: the fixture missed the 200-tick planner
+cooldown (scenario extended); the slow-model test was too short to catch a missing reflection guard (lengthened).
+**Known gap:** Python's tool cycle starts at curiosity 0.6 = about tick 500 on its own clock (both adapters report
+tools); the Rust Brain has no tool cycle (owner: tools stay Python as MCP connectors), so the engines part from then on.
+Not done: TaskCompleted hook not fired by Rust; nothing deployed (Mac app only). Next: P4L step 3 (the app; decision 3:
+Rust default or not — the tool-cycle gap bears on it), then MCP connectors.
+
 ## Rust Brain port — P4L step 1 BUILT 2026-12-02 (own clock + quiet tick; operator: "Approve, start step 1")
 
 Plan `docs/superpowers/specs/2026-12-02-rust-local-nous-plan.md` (PR #187; owner: Rust first, hybrid — tool cycle stays

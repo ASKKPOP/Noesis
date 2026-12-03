@@ -136,8 +136,19 @@ fn p_quiettick_01_clock_json_round_trips() {
         .unwrap();
 }
 
-fn open(dir: &std::path::Path, yaml: &str) -> Brain {
-    Brain::open(&Settings {
+
+/// One tick, waited for (with its background steps), from synchronous test code.
+fn tick_now(brain: &Arc<Brain>, t: i64) -> bool {
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let ran = brain.tick(t).await;
+        brain.settle().await;
+        ran
+    })
+}
+
+fn open(dir: &std::path::Path, yaml: &str) -> Arc<Brain> {
+    Arc::new(Brain::open(&Settings {
         yaml: yaml.into(),
         did: "did:noesis:nous:kai".into(),
         grid_name: "genesis".into(),
@@ -145,7 +156,7 @@ fn open(dir: &std::path::Path, yaml: &str) -> Brain {
         data_dir: Some(dir.to_path_buf()),
         llm: LlmSettings { provider: Provider::Ollama { host: "http://127.0.0.1:9".into() }, model: "qwen3:4b".into() },
     })
-    .unwrap()
+    .unwrap())
 }
 
 /// P-QUIETTICK-02: ticks from several threads at once; every tick that ran, ran alone (the
@@ -155,12 +166,12 @@ fn p_quiettick_02_one_tick_at_a_time() {
     runner("P-QUIETTICK-02")
         .run(&(2usize..6, 1usize..20), |(threads, per)| {
             let tmp = tempfile::tempdir().unwrap();
-            let brain = Arc::new(open(tmp.path(), "identity: {name: Kai}\n"));
+            let brain = open(tmp.path(), "identity: {name: Kai}\n");
             let ran: usize = std::thread::scope(|s| {
                 (0..threads)
                     .map(|t| {
                         let brain = brain.clone();
-                        s.spawn(move || (0..per).filter(|i| brain.tick((t * 1000 + i + 1) as i64)).count())
+                        s.spawn(move || (0..per).filter(|i| tick_now(&brain, (t * 1000 + i + 1) as i64)).count())
                     })
                     .collect::<Vec<_>>()
                     .into_iter()
@@ -172,12 +183,12 @@ fn p_quiettick_02_one_tick_at_a_time() {
             // a tick that arrives while one holds the guard is skipped and changes nothing
             prop_assert!(brain.tick_guard.begin());
             let hashes = brain.state_hashes();
-            prop_assert!(!brain.tick(999_999));
+            prop_assert!(!tick_now(&brain, 999_999));
             prop_assert_eq!(brain.lock_mind().reflection_counter, ran as i64);
             prop_assert_eq!(brain.state_hashes(), hashes);
             brain.tick_guard.end();
             // after all, a tick is never left running
-            prop_assert!(brain.tick(1_000_000));
+            prop_assert!(tick_now(&brain, 1_000_000));
             Ok(())
         })
         .unwrap();
@@ -242,7 +253,7 @@ fn p_quiettick_04_tasks_and_reminders() {
                 let expected = pending_due.iter().copied().min_by_key(|&i| (std::cmp::Reverse(tasks[i].prio), tasks[i].due, i));
                 let pending_reminders: Vec<(String, Option<i64>)> =
                     brain.lock_mind().reminders.pending().iter().map(|r| (r.id.clone(), r.due_tick)).collect();
-                prop_assert!(brain.tick(tick));
+                prop_assert!(tick_now(&brain, tick));
                 let after = statuses(&sched);
                 let changed: Vec<usize> = (0..tasks.len()).filter(|&i| before[i].1 != after[i].1).collect();
                 prop_assert!(changed.len() <= 1, "two tasks ran at tick {}", tick);
@@ -322,7 +333,7 @@ fn p_quiettick_05_synopsis() {
             for s in steps {
                 t += s;
                 first.get_or_insert(t);
-                brain.tick(t);
+                tick_now(&brain, t);
             }
             let syn = Connection::open(tmp.path().join("synopsis_did_noesis_nous_kai.db")).unwrap();
             let made: Vec<i64> = syn.prepare("SELECT created_tick FROM synopses ORDER BY id").unwrap()

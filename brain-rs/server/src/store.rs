@@ -13,7 +13,7 @@ use noesis_brain::pyint::parse_int;
 use rusqlite::types::ValueRef;
 use rusqlite::{params, Connection};
 
-use crate::schema::{BRIDGE_SCHEMA, LORE_SCHEMA, MEMORY_COLUMN_MIGRATIONS, MEMORY_SCHEMA, SCHEDULER_SCHEMA, SYNOPSIS_SCHEMA};
+use crate::schema::{BRIDGE_SCHEMA, LEDGER_SCHEMA, LORE_SCHEMA, MEMORY_COLUMN_MIGRATIONS, MEMORY_SCHEMA, SCHEDULER_SCHEMA, SYNOPSIS_SCHEMA};
 
 /// What Python would raise: the request fails (500), or the state section is left out.
 #[derive(Debug, Clone, PartialEq)]
@@ -449,4 +449,91 @@ pub fn bridge_journal(conn: Option<&Connection>) -> Result<Journal> {
     })
     .collect();
     Ok(Journal { count, by_capability, recent })
+}
+
+/// `MemoryStream.add_reflection(content, importance=8.0, tick)`.
+pub fn add_reflection(conn: &Connection, content: &str, tick: i64, created_at: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO memories (memory_type, content, importance, source_did, location, tick, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)",
+        params!["reflection", content, 8.0_f64, "", "", tick, created_at],
+    )?;
+    Ok(())
+}
+
+// ── The goal ledger (`telos/ledger.py`) ───────────────────────────────────────
+
+/// A task fails for good after this many attempts.
+pub const LEDGER_MAX_ATTEMPTS: i64 = 3;
+
+/// `GoalLedger(db_dir, did)`: `ledger_<did>.db` in the data folder, or in memory without one.
+pub fn open_ledger(dir: Option<&Path>, did: &str) -> Result<Connection> {
+    let conn = match dir {
+        Some(dir) => Connection::open(dir.join(format!("ledger_{}.db", did.replace(':', "_"))))?,
+        None => Connection::open_in_memory()?,
+    };
+    conn.execute_batch(LEDGER_SCHEMA)?;
+    Ok(conn)
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LedgerTask {
+    pub task_id: i64,
+    pub goal_key: String,
+    pub description: String,
+}
+
+/// `add_tasks`: the non-blank descriptions, stripped, as pending tasks. Returns how many.
+pub fn add_tasks(conn: &Connection, goal: &str, descriptions: &[String], tick: i64) -> Result<usize> {
+    let mut n = 0;
+    for d in descriptions {
+        let d = noesis_brain::pytext::strip(d);
+        if d.is_empty() {
+            continue;
+        }
+        conn.execute(
+            "INSERT INTO goal_tasks (goal_key, description, created_tick, updated_tick) VALUES (?, ?, ?, ?)",
+            params![goal, d, tick, tick],
+        )?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+pub fn mark_done(conn: &Connection, task_id: i64, tick: i64) -> Result<()> {
+    conn.execute("UPDATE goal_tasks SET status = 'done', updated_tick = ? WHERE task_id = ?", params![tick, task_id])?;
+    Ok(())
+}
+
+/// `mark_attempt`: one more attempt; the task fails at the third.
+pub fn mark_attempt(conn: &Connection, task_id: i64, tick: i64) -> Result<()> {
+    let attempts: Option<i64> =
+        conn.query_row("SELECT attempts FROM goal_tasks WHERE task_id = ?", params![task_id], |r| r.get(0)).ok();
+    let Some(attempts) = attempts.map(|a| a + 1) else { return Ok(()) };
+    let status = if attempts >= LEDGER_MAX_ATTEMPTS { "failed" } else { "pending" };
+    conn.execute(
+        "UPDATE goal_tasks SET attempts = ?, status = ?, updated_tick = ? WHERE task_id = ?",
+        params![attempts, status, tick, task_id],
+    )?;
+    Ok(())
+}
+
+/// `next_task`: the oldest pending task of the goal.
+pub fn next_task(conn: &Connection, goal: &str) -> Result<Option<LedgerTask>> {
+    let mut stmt = conn.prepare(
+        "SELECT task_id, goal_key, description FROM goal_tasks WHERE goal_key = ? AND status = 'pending' ORDER BY task_id ASC LIMIT 1",
+    )?;
+    let mut rows = stmt.query(params![goal])?;
+    Ok(match rows.next()? {
+        Some(r) => Some(LedgerTask { task_id: r.get(0)?, goal_key: r.get(1)?, description: r.get(2)? }),
+        None => None,
+    })
+}
+
+pub fn pending_count(conn: &Connection, goal: &str) -> Result<i64> {
+    Ok(conn.query_row("SELECT COUNT(*) FROM goal_tasks WHERE goal_key = ? AND status = 'pending'", params![goal], |r| r.get(0))?)
+}
+
+pub fn total_count(conn: &Connection, goal: &str) -> Result<i64> {
+    Ok(conn.query_row("SELECT COUNT(*) FROM goal_tasks WHERE goal_key = ?", params![goal], |r| r.get(0))?)
 }

@@ -2,6 +2,7 @@
 //! lives, its mood, its models, what `GET /local/state` reports about it, and a chat turn.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, MutexGuard};
 
 use noesis_brain::config::{parse_yaml, spawn, Nous};
@@ -239,6 +240,14 @@ pub struct Brain {
     /// What the tick keeps between ticks (`tick.rs`).
     pub mind: Mutex<Mind>,
     pub tick_guard: TickGuard,
+    /// The goal ledger (`ledger_<did>.db`, or in memory without a data folder).
+    pub ledger: Mutex<Connection>,
+    /// `_mind_step_inflight`: a planner or decision step is running.
+    pub mind_step_inflight: AtomicBool,
+    /// `_reflection_inflight`.
+    pub reflection_inflight: AtomicBool,
+    /// The mind's background steps still running (`mind.rs`).
+    pub background: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
 impl Brain {
@@ -256,6 +265,10 @@ impl Brain {
             telos: Mutex::new(nous.telos.clone()),
             mind: Mutex::new(Mind::default()),
             tick_guard: TickGuard::default(),
+            ledger: Mutex::new(store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?),
+            mind_step_inflight: AtomicBool::new(false),
+            reflection_inflight: AtomicBool::new(false),
+            background: Mutex::new(Vec::new()),
             nous,
             did: settings.did.clone(),
             grid_name: settings.grid_name.clone(),
@@ -277,6 +290,10 @@ impl Brain {
 
     pub fn lock_mind(&self) -> MutexGuard<'_, Mind> {
         lock(&self.mind)
+    }
+
+    pub fn lock_ledger(&self) -> MutexGuard<'_, Connection> {
+        lock(&self.ledger)
     }
 
     pub fn lock_db<'a>(&self, db: &'a Mutex<Databases>) -> MutexGuard<'a, Databases> {

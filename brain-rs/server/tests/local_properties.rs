@@ -90,7 +90,7 @@ fn header_text() -> impl Strategy<Value = String> {
 #[test]
 fn p_localrs_01_secret_gate_and_routing() {
     let tmp = tempfile::tempdir().unwrap();
-    let app = router(Arc::new(App { brain: open(tmp.path(), "identity: {name: Gate}\n"), secret: SECRET.into() }));
+    let app = router(Arc::new(App { brain: Arc::new(open(tmp.path(), "identity: {name: Gate}\n")), secret: SECRET.into() }));
     let rt = rt();
     let paths = prop_oneof![
         Just("/local/state"), Just("/local/memory/recent"), Just("/local/wiki/pages"),
@@ -326,7 +326,7 @@ fn p_localrs_02_03_05_stateful_reads() {
         .run(&proptest::collection::vec(step(), 1..25), |steps| {
             let tmp = tempfile::tempdir().unwrap();
             let dir = tmp.path().join("data");
-            let mut app = router(Arc::new(App { brain: open(&dir, "{}\n"), secret: SECRET.into() }));
+            let mut app = router(Arc::new(App { brain: Arc::new(open(&dir, "{}\n")), secret: SECRET.into() }));
             let w = writer(&dir);
             let mut stored: Vec<String> = Vec::new(); // created_at text of every memory
             let mut pages: Vec<(String, String)> = Vec::new(); // (category, title)
@@ -399,7 +399,7 @@ fn p_localrs_02_03_05_stateful_reads() {
                     Step::Restart => {
                         let before = table_dump(&dir);
                         drop(app);
-                        app = router(Arc::new(App { brain: open(&dir, "{}\n"), secret: SECRET.into() }));
+                        app = router(Arc::new(App { brain: Arc::new(open(&dir, "{}\n")), secret: SECRET.into() }));
                         prop_assert_eq!(table_dump(&dir), before, "a restart changed a row");
                     }
                 }

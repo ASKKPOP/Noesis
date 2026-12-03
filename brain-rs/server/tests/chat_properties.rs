@@ -77,7 +77,7 @@ fn brain(dir: &std::path::Path, stub: &Stub) -> Arc<App> {
         llm: LlmSettings { provider: Provider::Ollama { host: stub.url.clone() }, model: "qwen3:4b".into() },
     })
     .unwrap();
-    Arc::new(App { brain, secret: SECRET.into() })
+    Arc::new(App { brain: Arc::new(brain), secret: SECRET.into() })
 }
 
 async fn ask(app: &Arc<App>, method: &str, path: &str, secret: Option<&str>, body: Option<Vec<u8>>) -> (u16, Option<String>, String) {

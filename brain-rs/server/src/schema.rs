@@ -198,3 +198,17 @@ pub const LORE_SCHEMA: &str = r#"
                     VALUES ('delete', old.rowid, old.content_hash, old.title, old.content);
                 END;
         "#;
+
+/// `telos/ledger.py _SCHEMA`, verbatim: the goal ledger (`ledger_<did>.db`).
+pub const LEDGER_SCHEMA: &str = r#"
+CREATE TABLE IF NOT EXISTS goal_tasks (
+    task_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    goal_key     TEXT NOT NULL,
+    description  TEXT NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'pending',
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    created_tick INTEGER NOT NULL DEFAULT 0,
+    updated_tick INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_goal_tasks_goal ON goal_tasks (goal_key, status);
+"#;
