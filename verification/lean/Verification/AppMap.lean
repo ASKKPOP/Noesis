@@ -75,4 +75,10 @@ theorem appmap_04_newcomer_free (amount : Nat) : tradeLimitHolds 0 amount = fals
 /-- … and it does bind a bronze Nous over 500 — the opposite of its description. -/
 theorem appmap_04_bronze_bound : tradeLimitHolds 1 900 = true := by decide
 
+/-- `guideURL`: the guide map on the map's own site — (scheme, host, port) kept, the path the guide's. -/
+def guide (site : Nat × Nat × Nat) (guidePath : Nat) : (Nat × Nat × Nat) × Nat := (site, guidePath)
+
+/-- P-APPMAP-03: the guide map never leaves the site the map is on. -/
+theorem appmap_03_guide_same_site (site : Nat × Nat × Nat) (p : Nat) : (guide site p).1 = site := rfl
+
 end AppMap
