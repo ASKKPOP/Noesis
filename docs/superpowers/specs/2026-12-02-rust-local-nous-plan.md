@@ -1,6 +1,6 @@
 # A whole local Nous in the Rust Brain — the next piece (P4L)
 
-**Status:** approved by the operator 2026-12-02 ("Approve, start step 1": the tool cycle stays Python, as MCP connectors). Steps 1 and 2 built the same day (§2).
+**Status:** approved by the operator 2026-12-02 ("Approve, start step 1": the tool cycle stays Python, as MCP connectors). Steps 1–3 built the same day (§2).
 **Why now:** the owner chose "Rust first" and a hybrid design: the core mind in `brain-rs`, and
 integrations, APIs and connectors in Python as MCP server processes, with no PyO3. The new
 Claude-Code-shaped parts (clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction;
@@ -122,6 +122,13 @@ That bears on decision 3.
   becomes the default is the operator's call (decision 3).
 - The app's Live State and Memory panes already read the routes P1 serves; nothing else changes
   there.
+
+*Built 2026-12-02.* The engine is labelled "Rust", no longer "Rust (preview)", and Settings says
+what it does and does not do: it plans, decides and reflects on its own clock, has no tools yet
+(they come as MCP connectors), and cannot join a Grid. Python stays the default: with the tool cycle
+missing, a Rust Nous parts from a Python one from about its 500th tick (decision 3 is still the
+operator's; my recommendation is to make Rust the default once the MCP client is wired into the
+tick). Class C: wording only, no launch logic changed (P-BRAINENG-01…03 unchanged).
 
 **Step 4 onward, with the design session** (it owns these modules; I wire them in):
 - hooks firing on the tick (`brain-rs/src/hooks.rs`, `server/src/hooks.rs`), then NOUS.md +

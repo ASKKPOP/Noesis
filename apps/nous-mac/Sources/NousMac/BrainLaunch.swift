@@ -3,11 +3,12 @@ import Foundation
 /// Which Brain runs the Nous (port piece P1 step 3, D-V3-42): the Python Brain the app installs,
 /// or the Rust Brain built into the app (`Contents/MacOS/noesis-brain`), which needs no Python.
 /// The Rust Brain serves the app's own routes (chat, dashboard, live state, memory, wiki, local
-/// AI); joining a Grid still needs the Python Brain.
+/// AI) and, on the Nous's own clock, plans, decides and reflects (P4L step 2); it has no tools yet
+/// (they come as MCP connectors), and joining a Grid still needs the Python Brain.
 enum BrainEngine: String, Codable, CaseIterable, Identifiable {
     case python, rust
     var id: String { rawValue }
-    var label: String { self == .python ? "Python" : "Rust (preview)" }
+    var label: String { self == .python ? "Python" : "Rust" }
 }
 
 /// Why the Brain cannot start, as the app shows it.
