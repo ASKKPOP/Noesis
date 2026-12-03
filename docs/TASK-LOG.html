@@ -64,6 +64,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 78 — 2026‑12‑02 · the Rust Brain is the default engine (decision 3, D-V3-42)</h2>
+  <p class="sub">Class A (which Brain the app starts, across saved settings). Operator: “make Rust the default engine”.</p>
+  <ul>
+    <li><b>Built</b>: <code>AppSettings.brainEngine</code> defaults to Rust. Settings saved before the engine switch existed get Rust too, except a Nous that joins a Grid (only the Python Brain runs one), which keeps Python; an engine a saved file names is kept.</li>
+    <li><b>Note</b>: every save since the switch landed writes the engine, so an owner whose app has already saved settings keeps the engine it shows; switching is one click in Settings → Brain.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+         Lean                                                                 Tests                         Mutation caught
+P-BRAINENG-04   N/A (V-9.2)  rust_is_the_default, a_grid_nous_stays_on_python, a_choice_is_kept   swift (every engine x Grid)  Swift (R1-R3), Lean (2)
+swift test 74 run, 0 failures, two seeds.</pre>
+
   <h2>Session 77 — 2026‑12‑02 · the Rust Brain gets its research tools: the noesis-tools connector, set up by itself (P4L step 5c, D-MIND-13)</h2>
   <p class="sub">Class A (an outside process, started and stopped with the Brain; the app's launch and install rules). Operator: “Automatic” (over “only when I add it”).</p>
   <ul>

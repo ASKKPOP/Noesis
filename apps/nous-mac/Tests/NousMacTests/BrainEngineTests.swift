@@ -136,8 +136,27 @@ final class BrainEngineTests: XCTestCase {
         XCTAssertGreaterThan(tools, 20)
     }
 
-    func testSettingsSavedBeforeTheSwitchStayOnPython() throws {
-        let old = #"{"brainDir":"/b","configPath":"/c.yaml","httpPort":8090}"#
+    /// P-BRAINENG-04: the Rust Brain is the default — for new settings, and for settings saved before the
+    /// engine switch existed, except a Nous that joins a Grid (only the Python Brain runs it); a saved
+    /// choice is kept.
+    func testP_BRAINENG_04_rustIsTheDefault() throws {
+        XCTAssertEqual(AppSettings().brainEngine, .rust)
+        for joins in [false, true] {
+            for env in ["", "GRID_URL=https://g.example", "GRID_URL="] {
+                var raw: [String: Any] = ["brainDir": "/b", "configPath": "/c.yaml", "httpPort": 8090, "joinGrid": joins, "extraEnv": env]
+                let old = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: raw))
+                XCTAssertEqual(old.brainEngine, BrainLaunch.joinsGrid(old) ? .python : .rust, "joins \(joins), env \(env)")
+                for chosen in BrainEngine.allCases {
+                    raw["brainEngine"] = chosen.rawValue
+                    let kept = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: raw))
+                    XCTAssertEqual(kept.brainEngine, chosen, "a saved choice is kept")
+                }
+            }
+        }
+    }
+
+    func testSettingsSavedBeforeTheSwitchKeepAGridNousOnPython() throws {
+        let old = #"{"brainDir":"/b","configPath":"/c.yaml","httpPort":8090,"joinGrid":true}"#
         let s = try JSONDecoder().decode(AppSettings.self, from: Data(old.utf8))
         XCTAssertEqual(s.brainEngine, .python)
         var r = s

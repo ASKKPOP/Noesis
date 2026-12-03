@@ -360,6 +360,13 @@ All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md m
 skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
 4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
 
+## Rust Brain port — Rust is the default engine 2026-12-02 (operator: "make Rust the default engine")
+
+`AppSettings.brainEngine` defaults to `.rust`; a settings file with no engine (saved before the switch) gets Rust unless the Nous
+joins a Grid (stays Python); a saved engine is kept. P-BRAINENG-04 (Lean `rust_is_the_default`, `a_grid_nous_stays_on_python`,
+`a_choice_is_kept`; Swift test). Owners whose app already saved an engine (every save since P1 step 3 writes it) keep it — they
+switch in Settings → Brain.
+
 ## Rust Brain port — P4L step 5c BUILT 2026-12-02 (the tools as a connector; operator: "Automatic")
 
 `brain/src/noesis_brain/connectors/tools_server.py` (`python -m noesis_brain.connectors.tools_server`, stdio JSON-RPC) serves
