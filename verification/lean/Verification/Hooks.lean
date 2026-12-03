@@ -100,4 +100,27 @@ theorem hooks_05_output_bounded (code : Nat) (out s : String) (h : kept code out
     simp [String.length, List.length_take]; omega
   · cases h
 
+/-- A background hook's task when `drain` looks: still running, finished with the callback that takes it
+out of the engine's set still queued, or already out. -/
+inductive Task | run | done | gone
+  deriving DecidableEq
+
+/-- `drain`'s loop test: the tasks it still waits on — only those running. -/
+def waitsOn (ts : List Task) : List Task := ts.filter (· = .run)
+
+/-- P-HOOKS-07: `drain` returns only when no hook is still running. -/
+theorem hooks_07_returns_only_when_drained (ts : List Task) (h : waitsOn ts = []) :
+    ∀ t ∈ ts, t ≠ .run := by
+  intro t ht hr
+  subst hr
+  have : Task.run ∈ waitsOn ts := by simp [waitsOn, List.mem_filter, ht]
+  simp [h] at this
+
+/-- P-HOOKS-07: finished tasks never hold `drain` up, their callbacks queued or not — once nothing runs,
+there is nothing left to wait on (the drain before the fix waited on every task still in the set). -/
+theorem hooks_07_finished_tasks_do_not_hold (ts : List Task) (h : ∀ t ∈ ts, t ≠ .run) :
+    waitsOn ts = [] := by
+  simp only [waitsOn, List.filter_eq_nil_iff, decide_eq_true_eq]
+  exact h
+
 end Hooks

@@ -139,9 +139,12 @@ jobs:
         run: uv run --frozen ruff check src
 
       # The live Python-vs-Rust tests skip here (no Rust programs named); the job below runs them.
+      # A test past 120 s prints every thread's stack and ends the run (brain/test/conftest.py).
       - name: Brain tests
         working-directory: brain
-        run: uv run --frozen pytest -q
+        env:
+          PYTEST_WATCHDOG: '120'
+        run: uv run --frozen pytest -q -p no:faulthandler --capture=sys
 
   # The live differential tests run the Python Brain and the Rust programs side by side on generated
   # inputs (1,000 cases each). Together they no longer fit in the brain job's 15 minutes, so they run

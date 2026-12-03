@@ -169,9 +169,13 @@ class HookEngine:
         await asyncio.gather(*list(self._tasks), return_exceptions=True)
 
     async def drain(self) -> None:
-        """Wait for every background hook (tests and shutdown)."""
-        while self._tasks:
-            await asyncio.gather(*list(self._tasks), return_exceptions=True)
+        """Wait for every background hook (tests and shutdown).
+
+        Waits only on hooks still running: from Python 3.12, gathering tasks that are all done
+        finishes without yielding, so a done task whose discard callback is still queued would
+        keep this loop spinning forever (P-HOOKS-07)."""
+        while pending := [t for t in self._tasks if not t.done()]:
+            await asyncio.wait(pending)
 
     # ── running one hook ────────────────────────────────────────────────────
     def _payload(self, event: str, tick: int, fields: dict[str, Any]) -> str:

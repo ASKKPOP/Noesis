@@ -64,6 +64,18 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 79 — 2026‑12‑03 · the brain CI job that hung: <code>HookEngine.drain</code> spun forever on Python 3.12 (P-HOOKS-07)</h2>
+  <p class="sub">Class A (when a wait ends, over event-loop steps). It blocked every PR's brain job, intermittently and only in CI.</p>
+  <ul>
+    <li><b>Cause</b>: <code>drain</code> was <code>while tasks: await gather(*tasks)</code>. From Python 3.12, gathering tasks that are all done returns a finished future, and awaiting it does not yield. A hook that had just finished, with the callback that takes it out of the set still queued, therefore kept <code>drain</code> looping without the event loop ever running that callback. Reproduced in 10 lines (3.11 passes; 3.12 and 3.13 spin). CI runs 3.12; the hang needed a hook to finish in the same loop step that <code>drain</code> began, so it was intermittent.</li>
+    <li><b>Fix</b>: <code>drain</code> waits only on tasks still running (<code>asyncio.wait</code>) and returns once none is. The earlier guesses on this PR (a 5 s reaping bound, a sliced drain in one recorder) were reverted: neither was the cause.</li>
+    <li><b>Kept</b>: the per-test watchdog (<code>PYTEST_WATCHDOG=120</code>, <code>test/conftest.py</code>), which named the hanging frame.</li>
+  </ul>
+<pre>Class: A
+Property     TLA+                                     Lean                                       PBT (cases x seeds)       Mutation caught
+P-HOOKS-07   HookDrain (3 hooks, 152 states, depth 8) hooks_07_returns_only_when_drained,         1,000 x 2 (real engine,   TLA+ (Old: DrainEnds violated),
+                                                      hooks_07_finished_tasks_do_not_hold          stateful op sequences)    Lean (type mismatch), PBT (hang 5 s)
+</pre>
   <h2>Session 78 — 2026‑12‑02 · the Rust Brain is the default engine (decision 3, D-V3-42)</h2>
   <p class="sub">Class A (which Brain the app starts, across saved settings). Operator: “make Rust the default engine”.</p>
   <ul>
