@@ -152,6 +152,9 @@ function guideMeets(a0, a1, b0, b1, gap) { return a0 < b1 + gap && b0 < a1 + gap
 function guideLayout(model) {
   model = model && typeof model === 'object' ? model : {};
   var contents = guideContents(model);
+  // with the open file's room summaries (model.rooms: every room that is not a home and has an interior), a room that
+  // is not in them has nothing built inside; without them, the map cannot tell
+  var none = Array.isArray(model.rooms) ? [] : null;
   var rooms = [];
   var seen = {};
   var unique = function (id) { var base = id || 'room', k = base, n = 2; while (seen[k]) k = base + ' (' + n++ + ')'; seen[k] = true; return k; };
@@ -190,7 +193,7 @@ function guideLayout(model) {
       var h = p.e.h, id = guideStr(h.id) || 'hall', c = contents[id];
       rooms.push({
         id: unique(id), kind: 'hall', home: false, name: guideStr(h.name) || id, zone: guideStr(h.zone) || 'hall',
-        sign: c ? c.sign : null, kinds: c ? c.kinds : null, deck: null, wing: null,
+        sign: c ? c.sign : null, kinds: c ? c.kinds : none, deck: null, wing: null,
         size: { length: guidePos((h.volume || {}).length, 0), width: guidePos((h.volume || {}).width, 0), height: guidePos((h.volume || {}).height, 0) },
         state: null, offer: null, angle: p.e.ang,
         x: p.x0, y: y + (l.h - p.e.across) / 2, w: p.e.along, h: p.e.across,
@@ -274,7 +277,7 @@ function guideLayout(model) {
       var c = home ? null : contents[id]; // a home is its Nous's: never its sign or contents, whatever the file holds
       rooms.push({
         id: unique(id), kind: 'parcel', home: home, name: (c && c.sign) || id, zone: zone,
-        sign: c ? c.sign : null, kinds: c ? c.kinds : null, deck: q.deck, wing: s.other ? null : s.id,
+        sign: c ? c.sign : null, kinds: c ? c.kinds : home ? null : none, deck: q.deck, wing: s.other ? null : s.id,
         size: { length: guidePos(v.length, 0), width: guidePos(v.width, 0), height: guidePos(v.height, 0) },
         state: guideStr(p.state) || null, offer: guideStr(p.offer) || null, angle: null,
         x: q.x, y: s.y, w: q.len, h: s.W,

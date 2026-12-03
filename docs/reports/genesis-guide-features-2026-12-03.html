@@ -44,7 +44,7 @@ svg .sm{font-size:11px;fill:var(--muted)}
 <p class="muted">Three additions to the public Genesis viewer at <a href="https://noesiis.com/grids/">noesiis.com/grids/</a>: a flat 2D guide map, a top-left guide panel with Genesis facts, and a "Become a citizen of Genesis" strip. This page explains where each one lives, what data it reads, the rules it keeps, how it is tested, and how to rebuild and ship it.</p>
 
 <div class="tiles">
-  <div class="tile"><b>Guide map</b><span>A flat map of every hall and room: search, deck switch, zoom. A new page, <code>/grids/map.html</code>. Builder PR 81.</span></div>
+  <div class="tile"><b>Guide map</b><span>A flat map of every hall and room: search, deck switch, zoom. A new page, <code>/grids/map.html</code>. Builder PRs 81 and 84.</span></div>
   <div class="tile"><b>Guide panel</b><span>A "Genesis · guide" bar at the top left of the 3D view. Opens a panel: purpose, law, population, power, crew, homes. Builder PR 83.</span></div>
   <div class="tile"><b>Citizenship strip</b><span>A slim strip at the top centre, with a step card: sign in, visit, then apply. Dismissable. Builder PR 82.</span></div>
 </div>
@@ -90,7 +90,7 @@ svg .sm{font-size:11px;fill:var(--muted)}
 </svg>
 
 <h2>2. Files and size</h2>
-<p class="muted">All paths are in <code>noesis-grid-builder/packages/crewd/</code>. Line counts at builder <code>556d61d</code>.</p>
+<p class="muted">All paths are in <code>noesis-grid-builder/packages/crewd/</code>. Line counts at builder <code>556d61d</code>, before PR 84.</p>
 <table>
 <tr><th>File</th><th>Role</th><th style="text-align:right">Lines</th><th style="width:28%"></th></tr>
 <tr><td><code>src/result/guide-map.ts</code></td><td>Builds the map page; exports <code>generateGuideMap</code>, <code>guideLayout</code>, <code>guideSearch</code>, <code>guideSign</code></td><td class="n">181</td><td><div class="bar" style="width:49%"></div></td></tr>
@@ -106,7 +106,7 @@ svg .sm{font-size:11px;fill:var(--muted)}
 <h2>3. Guide map (<code>/grids/map.html</code>)</h2>
 <ul>
 <li><b>Command.</b> <code>npm run -s crew -- guide-map --out &lt;file&gt;</code> writes the page (stdout if no <code>--out</code>). The page is about 39 KB.</li>
-<li><b>Data.</b> It fetches <code>data/genesis.json</code>, the same public file the 3D viewer reads. It never reads the inside file.</li>
+<li><b>Data.</b> It fetches <code>data/genesis.json</code>, the same public file the 3D viewer reads. It never reads the inside file. Since builder PR 84 that file carries <code>model.rooms</code>: for each room that is not a home, its sign and a count of parts by kind (no positions, no other labels). The map names rooms and lists their contents from it (property P-PUBROOMS-01).</li>
 <li><b>Layout.</b> <code>guideLayout(model)</code> lays each wing out flat around the hub and spine. Room sizes are to scale; gaps between wings are not. Decks d1–d3 are switched at the bottom right.</li>
 <li><b>Signs and search.</b> A room's name is its sign (<code>display_sheet</code> or <code>reception_desk</code> label). <code>guideSearch</code> matches room ids, signs and part kinds.</li>
 <li><b>Privacy rule.</b> A home (a residential parcel) belongs to its Nous. <code>guide-core.js</code> never shows its sign or contents, whatever the file holds. A test checks this with generated models.</li>
@@ -139,7 +139,7 @@ npm run -s crew -- guide-map --out ~/Programming/src/Noesis/docs/grids/map.html
 
 # 3. check locally with the live public file in data/, then a Noēsis PR
 # 4. after merge: announce on the session stack, then the guide deploy (host pulls main)</pre>
-<div class="note">The 3D viewer does not link to <code>map.html</code> yet. Visitors reach the map only by its address until the guide panel or the viewer gets a link to it. That link is a small builder change.</div>
+<div class="note">The guide panel links to the map: a “Flat guide map” link under the Grid name opens <code>map.html?grid=genesis</code> (builder PR 84).</div>
 
 <h2>7. What was checked before shipping</h2>
 <table>
