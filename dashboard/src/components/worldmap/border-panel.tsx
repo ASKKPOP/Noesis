@@ -28,7 +28,7 @@ const REFUSAL_TEXT: Record<RefusalReason, Key> = {
     bad_proof: 'refusedProof',
 };
 
-function startLang(): Lang {
+export function startLang(): Lang {
     let saved: string | null = null;
     try { saved = window.localStorage.getItem(LANG_KEY); } catch { /* storage blocked */ }
     return pickLang(saved, typeof navigator === 'undefined' ? [] : navigator.languages ?? []);

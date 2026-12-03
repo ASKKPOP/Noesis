@@ -1,12 +1,13 @@
 import SwiftUI
 import WebKit
 
-/// The Portal's map of Grids, shown live from the Portal itself. This app draws nothing
-/// of its own here: the map, its data and the way into a Grid are the Portal's page.
+/// The Portal's map of Grids, shown live from the Portal itself. The map is the Portal's page; its side panel is
+/// drawn by this app (MapPanel, D-APP-11), like the Chat panel, and shown or hidden with the same button.
 struct MapPane: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @ObservedObject var browser: MapBrowser
+    @AppStorage("detailsPanelShown") private var panelShown = true
 
     private var address: URL? {
         guard let url = URL(string: app.settings.mapURL.trimmingCharacters(in: .whitespaces)),
@@ -41,6 +42,7 @@ struct MapPane: View {
                     if let url = browser.current ?? address { NSWorkspace.shared.open(url) }
                 }
                 .disabled(address == nil)
+                DetailsPanelButton(shown: $panelShown)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -56,7 +58,13 @@ struct MapPane: View {
                     Spacer()
                 }
             } else {
-                WebView(web: browser.web)
+                HStack(spacing: 0) {
+                    WebView(web: browser.web)
+                    if panelShown {
+                        Divider()
+                        MapPanel(browser: browser)
+                    }
+                }
             }
         }
         .task {
@@ -72,34 +80,49 @@ struct MapPane: View {
     }
 
     private func open() {
-        if let address { browser.open(address) }
+        if let address { browser.open(MapBridge.appURL(address)) }
     }
 }
 
 /// One web view and what it is doing.
 @MainActor
 final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
-    let web = WKWebView()
+    let web: WKWebView
+    /// What the map page's panel shows, as the page sent it (MapBridge); nil on any other page.
+    @Published var panel: JSON?
     @Published var loading = false
     @Published var canGoBack = false
     @Published var current: URL?
     @Published var problem: String?
     /// Something has been asked for, so the pane need not open the map itself.
     private(set) var started = false
+    /// The site the app opened; only its pages may send the panel (MapBridge.accepts).
+    private(set) var site: String?
 
     override init() {
+        let config = WKWebViewConfiguration()
+        let relay = MessageRelay()
+        config.userContentController.add(relay, name: MapBridge.handler)
+        web = WKWebView(frame: .zero, configuration: config)
         super.init()
+        relay.browser = self
         web.navigationDelegate = self
+    }
+
+    fileprivate func received(_ body: Any) {
+        if let state = MapBridge.state(body) { panel = state }
     }
 
     func open(_ url: URL) {
         started = true
+        site = url.host
         problem = nil
         web.load(URLRequest(url: url))
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         loading = true
+        panel = nil // the next page sends its own, if it is the map
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -125,6 +148,21 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
         loading = false
         // A navigation replaced by a newer one is not a failure.
         if (error as NSError).code != NSURLErrorCancelled { problem = error.localizedDescription }
+    }
+}
+
+/// The page's messages, passed on without the web view keeping the browser alive (WKUserContentController holds its
+/// handlers strongly).
+private final class MessageRelay: NSObject, WKScriptMessageHandler {
+    weak var browser: MapBrowser?
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        // Only the map page's own frame, on the site the map was opened from, may speak to the app.
+        guard message.frameInfo.isMainFrame, let page = message.webView?.url, let browser else { return }
+        let body = message.body
+        Task { @MainActor in
+            if MapBridge.accepts(page: page, site: browser.site) { browser.received(body) }
+        }
     }
 }
 
