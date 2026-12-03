@@ -2,14 +2,20 @@
 //! (`brain/test/test_quiet_tick_properties.py`). Not part of Nous.app.
 //!
 //! Reads one JSON request from the file named on the command line:
-//! `{"yaml": …, "did": …, "data_dir": "…" or null, "ticks": [1, 2, …]}`, opens a Brain on that
-//! data folder with the model unreachable, runs the ticks, and prints one JSON array: for each
-//! tick, `{"tick", "state" (the /local/state body), "hashes" [4]}`.
+//! `{"yaml": …, "did": …, "data_dir": "…" or null, "ticks": [1, 2, …]}`, with optionally
+//! `"env": {"LLM_PROVIDER": …, "OLLAMA_HOST": …, …}` (the model to ask; without it the model is
+//! unreachable) and `"memories": [[type, content, importance, source_did, location, tick,
+//! created_at], …]` (written into the data folder before the first tick). Opens a Brain, runs the
+//! ticks (each one's background steps finished before the next), and prints one JSON array: for
+//! each tick, `{"tick", "state" (the /local/state body), "hashes" [4]}`. Used by
+//! `brain/test/test_quiet_tick_properties.py` and `test_local_mind_properties.py`.
 
 use noesis_brain::json::{dumps_python, Value};
 use noesis_brain_server::brain::{Brain, LlmSettings, Provider, Settings};
+use noesis_brain_server::env::llm_settings;
 
-fn main() {
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
     let path = std::env::args().nth(1).expect("usage: noesis-brain-replay <request.json>");
     let text = std::fs::read_to_string(&path).expect("read the request");
     let Some(Value::Object(req)) = noesis_brain::json::parse(&text) else { panic!("the request is not a JSON object") };
@@ -21,20 +27,52 @@ fn main() {
         _ => None,
     };
     let Value::List(ticks) = get("ticks") else { panic!("ticks") };
+    let llm = match get("env") {
+        Value::Object(env) => {
+            let read = |k: &str| match noesis_brain::json::get(&env, k) {
+                Some(Value::Str(v)) => Some(v.clone()),
+                _ => None,
+            };
+            llm_settings(&read).expect("the model settings")
+        }
+        // the model is unreachable (nothing listens here): the mind rests, the body goes on
+        _ => LlmSettings { provider: Provider::Ollama { host: "http://127.0.0.1:9".into() }, model: "qwen3:4b".into() },
+    };
     let brain = Brain::open(&Settings {
         yaml,
         did,
         grid_name: "genesis".into(),
         location: "Agora Central".into(),
-        data_dir,
-        // nothing a quiet tick does asks the model; an address nothing listens on proves it
-        llm: LlmSettings { provider: Provider::Ollama { host: "http://127.0.0.1:9".into() }, model: "qwen3:4b".into() },
+        data_dir: data_dir.clone(),
+        llm,
     })
     .expect("open the Brain");
+    if let (Value::List(memories), Some(dir)) = (get("memories"), &data_dir) {
+        let nous = rusqlite::Connection::open(dir.join("nous.db")).expect("nous.db");
+        for m in memories {
+            let Value::List(m) = m else { panic!("a memory is not a list") };
+            let cell = |v: &Value| -> rusqlite::types::Value {
+                match v {
+                    Value::Null => rusqlite::types::Value::Null,
+                    Value::Int(n) => rusqlite::types::Value::Integer(*n),
+                    Value::Float(x) => rusqlite::types::Value::Real(*x),
+                    Value::Str(s) => rusqlite::types::Value::Text(s.clone()),
+                    other => panic!("not a cell: {other:?}"),
+                }
+            };
+            nous.execute(
+                "INSERT INTO memories (memory_type, content, importance, source_did, location, tick, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                rusqlite::params_from_iter(m.iter().map(cell)),
+            )
+            .expect("write a memory");
+        }
+    }
+    let brain = std::sync::Arc::new(brain);
     let mut out = Vec::new();
     for t in ticks {
         let Value::Int(tick) = t else { panic!("a tick is not an integer") };
-        brain.tick(tick);
+        brain.tick(tick).await;
+        brain.settle().await;
         let state = brain.state().map_or_else(|_| "500".to_string(), |v| dumps_python(&v));
         let hashes = brain.state_hashes().into_iter().map(Value::Str).collect();
         out.push(Value::Object(vec![

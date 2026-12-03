@@ -38,7 +38,7 @@ pub const CHAT_ROUTE: &str = "/local/chat";
 const LATER_ROUTES: [(&str, &str); 2] = [("/cognitive-snapshot/", "GET"), ("/skills/", "GET")];
 
 pub struct App {
-    pub brain: Brain,
+    pub brain: Arc<Brain>,
     pub secret: String,
 }
 

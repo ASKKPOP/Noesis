@@ -38,7 +38,8 @@ The toolchain was bootstrapped on 2026-11-23. **Six areas are verified under the
 a skill (`P-SKILLTRUST-01…03`, `brain/src/noesis_brain/social_logic.py`); since 2026-12-02 also the Rust Brain's
 read routes for the Mac app (`P-LOCALRS-01…06`, `brain-rs/server/`) and its chat, local-AI routes and model
 clients (`P-LOCALCHAT-01…06`, `brain-rs/server/src/{chat,llm}.rs`), the app's engine switch (`P-BRAINENG-01…03`) and
-its own clock and quiet tick (`P-QUIETTICK-01…05`, `brain-rs/server/src/{clock,tick}.rs`). Everything else written before
+its own clock and quiet tick (`P-QUIETTICK-01…05`, `brain-rs/server/src/{clock,tick}.rs`) and its mind off the Grid
+(`P-LOCALMIND-01…05`, `brain-rs/server/src/mind.rs`). Everything else written before
 2026-11-23 is unverified.
 
 | Piece | Where |

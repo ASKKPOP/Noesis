@@ -21,6 +21,8 @@ struct Script {
     replies: HashMap<String, Vec<J>>,
     used: HashMap<String, usize>,
     sent: Vec<J>,
+    /// `(request number, true)` when a request arrives, `(request number, false)` when it is answered.
+    events: Vec<(usize, bool)>,
 }
 
 pub struct Stub {
@@ -45,8 +47,10 @@ async fn serve(State(script): State<Arc<Mutex<Script>>>, request: Request) -> Re
         .filter_map(|h| parts.headers.get(*h).map(|v| (h.to_string(), J::String(v.to_str().unwrap().to_string()))))
         .collect();
     let key = format!("{} {}", parts.method, parts.uri.path());
-    let reply = {
+    let (reply, index) = {
         let mut s = script.lock().unwrap();
+        let index = s.sent.len();
+        s.events.push((index, true));
         s.sent.push(json!({
             "method": parts.method.as_str(),
             "path": parts.uri.path_and_query().map_or("/", |p| p.as_str()),
@@ -56,8 +60,13 @@ async fn serve(State(script): State<Arc<Mutex<Script>>>, request: Request) -> Re
         let n = *s.used.get(&key).unwrap_or(&0);
         let reply = s.replies.get(&key).filter(|r| !r.is_empty()).map(|r| r[n.min(r.len() - 1)].clone());
         s.used.insert(key.clone(), n + 1);
-        reply
+        (reply, index)
     };
+    // A reply may wait before it is sent (`"delay_ms"`), to keep a request open.
+    if let Some(ms) = reply.as_ref().and_then(|r| r["delay_ms"].as_u64()) {
+        tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+    }
+    script.lock().unwrap().events.push((index, false));
     let Some(reply) = reply else {
         let mut r = Response::new(Body::from(format!("no script for {key}")));
         *r.status_mut() = StatusCode::NOT_FOUND;
@@ -81,7 +90,7 @@ impl Stub {
     pub async fn start(script: &J) -> Stub {
         let replies: HashMap<String, Vec<J>> =
             script.as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_array().unwrap().clone())).collect();
-        let state = Arc::new(Mutex::new(Script { replies, used: HashMap::new(), sent: Vec::new() }));
+        let state = Arc::new(Mutex::new(Script { replies, used: HashMap::new(), sent: Vec::new(), events: Vec::new() }));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let app = axum::Router::new().fallback(serve).with_state(state.clone());
@@ -97,6 +106,19 @@ impl Stub {
         s.replies = script.as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_array().unwrap().clone())).collect();
         s.used.clear();
         s.sent.clear();
+        s.events.clear();
+    }
+
+    /// Answer from a new script from now on, keeping the log of what was sent.
+    pub fn set_script_keep_log(&self, script: &J) {
+        let mut s = self.script.lock().unwrap();
+        s.replies = script.as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_array().unwrap().clone())).collect();
+        s.used.clear();
+    }
+
+    /// When each request arrived and was answered, in order.
+    pub fn events(&self) -> Vec<(usize, bool)> {
+        self.script.lock().unwrap().events.clone()
     }
 
     /// The requests received so far, with this server's address written `{stub}`.
