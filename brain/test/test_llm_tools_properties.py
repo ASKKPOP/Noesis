@@ -119,7 +119,7 @@ def ollama_reply(draw: Any) -> dict[str, Any]:
                 fn["arguments"] = draw(st.one_of(st.dictionaries(TEXT, SCALAR, max_size=2), TEXT,
                                                  st.builds(json.dumps, st.dictionaries(TEXT, SCALAR, max_size=2))))
             calls.append({"function": fn} if draw(st.integers(0, 8)) else draw(st.sampled_from([{}, {"function": {}}])))
-        msg["tool_calls"] = calls if draw(st.integers(0, 6)) else draw(st.sampled_from([None, [], {}]))
+        msg["tool_calls"] = calls if draw(st.integers(0, 3)) else draw(st.sampled_from([None, [], {}, {"a": 1}, "xy"]))
     data: dict[str, Any] = {"message": msg}
     if draw(st.booleans()):
         data["prompt_eval_count"] = draw(st.integers(0, 99))
@@ -136,7 +136,7 @@ def claude_reply(draw: Any) -> dict[str, Any]:
     for _ in range(draw(st.integers(0, 3))):
         kind = draw(st.sampled_from(["text", "tool_use", "thinking"]))
         if kind == "text":
-            content.append({"type": "text", "text": draw(TEXT)})
+            content.append({"type": "text", "text": draw(TEXT) if draw(st.integers(0, 6)) else draw(st.sampled_from([3, None, ["a"]]))})
         elif kind == "tool_use":
             content.append({"type": "tool_use", "id": "toolu_" + draw(st.sampled_from(["a", "b"])),
                             "name": draw(st.sampled_from(["web_search", "web_fetch"])),
