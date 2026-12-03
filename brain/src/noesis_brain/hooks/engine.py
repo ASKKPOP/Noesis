@@ -43,13 +43,21 @@ class CommandResult:
         self.code, self.stdout, self.stderr, self.timed_out = code, stdout, stderr, timed_out
 
 
+REAP_LIMIT = 5.0
+
+
 async def _kill(proc: asyncio.subprocess.Process) -> None:
-    """Kill the command's whole process group and reap it (so no pipe or child is left behind)."""
+    """Kill the command's whole process group and reap it (so no pipe or child is left behind). The
+    reaping waits at most REAP_LIMIT seconds: a kill is final, and if the event loop never hears of the
+    exit, the hook must still end rather than hold the Brain (or a drain) forever."""
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         pass
-    await proc.wait()
+    try:
+        await asyncio.wait_for(proc.wait(), REAP_LIMIT)
+    except asyncio.TimeoutError:
+        log.warning("[hooks] process group %s killed but not reaped within %ss", proc.pid, REAP_LIMIT)
 
 
 async def run_command(command: str, cwd: Path, stdin: str, timeout: float) -> CommandResult:
