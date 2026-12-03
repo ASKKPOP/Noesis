@@ -132,7 +132,7 @@ struct SkillsPane: View {
             Text("Add a skill from GitHub").font(.title3.weight(.semibold))
             Text("Paste the link to a skill's folder, for example a Claude skill from github.com/anthropics/skills, or any open skill. The folder must hold a SKILL.md. It is saved at the exact version you add, and starts off until you turn it on.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            TextField("https://github.com/owner/repo/tree/main/skills/name", text: $link).textFieldStyle(.roundedBorder).frame(minWidth: 460)
+            TextField("https://github.com/owner/repo/tree/main/skills/name", text: $link).textFieldStyle(.roundedBorder)
             if !link.isEmpty && NousHome.gitHubFolder(link) == nil { Text("That is not a GitHub folder link.").font(.caption).foregroundStyle(coral) }
             HStack {
                 Spacer()
@@ -141,6 +141,10 @@ struct SkillsPane: View {
             }
         }
         .padding(24)
+        // A fixed width: the wrapping text inside would otherwise be measured unbounded and the sheet grows
+        // taller than the screen, its fields drawn off it.
+        .frame(width: 540)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Actions
