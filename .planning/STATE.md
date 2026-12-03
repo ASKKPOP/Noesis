@@ -358,6 +358,19 @@ All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md m
 skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
 4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
 
+## Rust Brain port — P4L step 1 BUILT 2026-12-02 (own clock + quiet tick; operator: "Approve, start step 1")
+
+Plan `docs/superpowers/specs/2026-12-02-rust-local-nous-plan.md` (PR #187; owner: Rust first, hybrid — tool cycle stays
+Python as MCP connectors). Built: own clock in Rust (`BRAIN_OWN_CLOCK`, same `clock.json` as PR #184's `own_clock.py`) and
+the quiet tick (mood decay, one due task, reminders, goal evolution, synopsis every 120 ticks, reflection counter, drives
+and needs, lore search, praxis) — `brain-rs/src/{clock,synopsis,praxis,reminders}.rs`, `server/src/{clock,tick}.rs`.
+Fixtures `ticks_quiet.json`, `own_clock.json`; differential `brain/test/test_quiet_tick_properties.py` via the dev program
+`noesis-brain-replay` (CI builds it). Verified P-QUIETTICK-01…05 (TLA+ `QuietTick.tla` 43,362 states / 485,094 at larger
+bounds; Lean `QuietTick.lean` 13 theorems; proptest `tick_properties.rs`). Found: Python `str.isalnum` ≠ Rust
+`is_alphanumeric` (vowel signs) — fixed with `unicode-general-category`; the first TLA+ model missed a lost tick body and
+missed-tick replay — invariants added. Next: P4L step 2 (planner, decision, reflection, goal ledger). Not done: a Rust Nous
+does not plan/decide/reflect yet; nothing deployed (Mac app only).
+
 ## Rust Brain port — P1 step 3 BUILT 2026-12-02 (D-V3-42; operator: "Start step 3") — P1 done
 
 Nous.app now carries `noesis-brain` (`build.sh` copies it into `Contents/MacOS/`, signs it before the app,

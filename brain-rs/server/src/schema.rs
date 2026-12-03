@@ -162,3 +162,39 @@ pub const MEMORY_COLUMN_MIGRATIONS: [&str; 2] = [
     "ALTER TABLE skills ADD COLUMN source_did TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE skills ADD COLUMN peer_verified INTEGER NOT NULL DEFAULT 1",
 ];
+
+/// `LoreStore._ensure_tables` (`lore/store.py`), verbatim: made on `nous.db` at a Nous's first tick.
+pub const LORE_SCHEMA: &str = r#"
+            CREATE TABLE IF NOT EXISTS lore_entries (
+                content_hash    TEXT PRIMARY KEY,
+                contributor_did TEXT NOT NULL,
+                category_tag    TEXT NOT NULL,
+                title           TEXT NOT NULL,
+                content         TEXT NOT NULL,
+                received_tick   INTEGER NOT NULL
+            );
+            CREATE VIRTUAL TABLE IF NOT EXISTS lore_entries_fts USING fts5(
+                content_hash UNINDEXED,
+                title,
+                content,
+                content='lore_entries',
+                content_rowid='rowid'
+            );
+            CREATE TRIGGER IF NOT EXISTS lore_entries_fts_ai
+                AFTER INSERT ON lore_entries BEGIN
+                    INSERT INTO lore_entries_fts(rowid, content_hash, title, content)
+                    VALUES (new.rowid, new.content_hash, new.title, new.content);
+                END;
+            CREATE TRIGGER IF NOT EXISTS lore_entries_fts_au
+                AFTER UPDATE ON lore_entries BEGIN
+                    INSERT INTO lore_entries_fts(lore_entries_fts, rowid, content_hash, title, content)
+                    VALUES ('delete', old.rowid, old.content_hash, old.title, old.content);
+                    INSERT INTO lore_entries_fts(rowid, content_hash, title, content)
+                    VALUES (new.rowid, new.content_hash, new.title, new.content);
+                END;
+            CREATE TRIGGER IF NOT EXISTS lore_entries_fts_ad
+                AFTER DELETE ON lore_entries BEGIN
+                    INSERT INTO lore_entries_fts(lore_entries_fts, rowid, content_hash, title, content)
+                    VALUES ('delete', old.rowid, old.content_hash, old.title, old.content);
+                END;
+        "#;
