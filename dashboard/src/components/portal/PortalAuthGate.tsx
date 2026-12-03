@@ -19,7 +19,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
 
-const PUBLIC_PREFIXES = ['/portal/auth', '/portal/terms', '/portal/privacy', '/portal/status'];
+const PUBLIC_PREFIXES = ['/portal/auth', '/portal/terms', '/portal/privacy', '/portal/status', '/portal/download'];
 
 function isPublicPath(pathname: string): boolean {
     return PUBLIC_PREFIXES.some(p => pathname === p || pathname.startsWith(`${p}/`));
