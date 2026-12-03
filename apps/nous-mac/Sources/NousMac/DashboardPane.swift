@@ -176,7 +176,8 @@ struct DashboardPane: View {
     private var statusStrip: some View {
         let (brainText, brainTint) = brainStatus
         let (tickText, tickTint) = clockText
-        return HStack(spacing: 8) {
+        // Wraps to a second line on a narrow window instead of cutting the chips short.
+        return FlowLayout(spacing: 8, lineSpacing: 8) {
             Chip(symbol: "brain", text: "Brain · \(brainText)", tint: brainTint)
             Chip(symbol: "gearshape.2", text: "\(app.settings.brainEngine.label)\(app.settings.managedBrainVersion.isEmpty ? "" : " · " + app.settings.managedBrainVersion.replacingOccurrences(of: "brain-", with: ""))", tint: .blue)
             Chip(symbol: "sparkles", text: modelLabel, tint: .purple)
