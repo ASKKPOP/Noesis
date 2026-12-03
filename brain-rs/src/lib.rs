@@ -4,8 +4,10 @@
 //! A module is correct when `cargo test` replays its fixture exactly. The Python Brain
 //! stays the live one until cut-over (R5).
 
+pub mod agents;
 pub mod ananke;
 pub mod bios;
+pub mod board;
 pub mod body;
 pub mod chronos;
 pub mod config;
