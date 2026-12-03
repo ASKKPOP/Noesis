@@ -27,7 +27,8 @@ struct DashboardPane: View {
 
     /// The own clock's period (own_clock.py DEFAULT_PERIOD; the app does not change it).
     private let clockPeriod: TimeInterval = 30
-    private let tiles = [GridItem(.adaptive(minimum: 112), spacing: 12, alignment: .top)]
+    /// Eight figures, always in full rows of equal tiles: one row of 8, or two of 4 beside the details panel.
+    private var tiles: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: panelShown ? 4 : 8) }
     private let cards = [GridItem(.adaptive(minimum: 300), spacing: 16, alignment: .top)]
     private var model: String { app.settings.model.isEmpty ? "qwen3:4b" : app.settings.model }
     private var did: String { state.value?["did"].text.nilIfEmpty ?? "did:noesis:nous:\(app.nousName.lowercased())" }
@@ -38,32 +39,61 @@ struct DashboardPane: View {
     }
     private var groups: [Dashboard.GoalTasks] { Dashboard.group(files.tasks, activeGoals: activeGoals) }
 
+    @AppStorage("detailsPanelShown") private var panelShown = true
+
     var body: some View {
+        HStack(spacing: 0) {
+            main
+            if panelShown {
+                Divider()
+                ChatInspector(draft: nil)
+            }
+        }
+        .toolbar { ToolbarItem { DetailsPanelButton(shown: $panelShown) } }
+    }
+
+    /// With the details panel open the screen is narrower: the Brain, model and right-now cards join the grid
+    /// below the tasks instead of standing in their own column.
+    private var main: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 statusStrip
                 LazyVGrid(columns: tiles, alignment: .leading, spacing: 12) { statTiles }
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        tasksCard
-                        LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
-                            scheduledCard
-                            boardCard
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    VStack(alignment: .leading, spacing: 16) {
+                if panelShown {
+                    tasksCard
+                    LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
                         brainCard
-                        modelCard
                         rightNowCard
+                        scheduledCard
+                        boardCard
+                        modelCard
+                        abilitiesCard
+                        memoriesCard
+                        researchCard
                     }
-                    .frame(width: 340, alignment: .top)
-                }
-                LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
-                    abilitiesCard
-                    memoriesCard
-                    researchCard
+                } else {
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            tasksCard
+                            LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
+                                scheduledCard
+                                boardCard
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        VStack(alignment: .leading, spacing: 16) {
+                            brainCard
+                            modelCard
+                            rightNowCard
+                        }
+                        .frame(width: 340, alignment: .top)
+                    }
+                    LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
+                        abilitiesCard
+                        memoriesCard
+                        researchCard
+                    }
                 }
             }
             .padding(24)
