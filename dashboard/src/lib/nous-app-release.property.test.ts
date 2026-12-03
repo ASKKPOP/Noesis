@@ -82,11 +82,13 @@ describe('P-APPDL-01: the Download page offers the newest published app release,
     });
 
     it('orders versions by number, not as text (1.10.0 is newer than 1.9.0)', () => {
-        fc.assert(fc.property(version, version, (a, b) => {
+        fc.assert(fc.property(version, version, fc.boolean(), (a, b0, same) => {
+            const b = same ? ([...a] as typeof a) : b0;
             const c = compareVersions(a, b);
-            expect(Math.sign(c)).toBe(-Math.sign(compareVersions(b, a)));
+            // + 0 turns -0 into 0: equal versions compare as 0 both ways.
+            expect(Math.sign(c) + 0).toBe(-Math.sign(compareVersions(b, a)) + 0);
             const byNumber = a[0] !== b[0] ? a[0] - b[0] : a[1] !== b[1] ? a[1] - b[1] : a[2] - b[2];
-            expect(Math.sign(c)).toBe(Math.sign(byNumber));
+            expect(Math.sign(c) + 0).toBe(Math.sign(byNumber) + 0);
         }), opts);
         expect(compareVersions([1, 10, 0], [1, 9, 0])).toBeGreaterThan(0);
     });
