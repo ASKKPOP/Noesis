@@ -138,18 +138,50 @@ jobs:
         working-directory: brain
         run: uv run --frozen ruff check src
 
-      # The Rust Brain program, for the differential test that runs it beside the Python
-      # Brain (brain/test/test_local_http_properties.py, P-LOCALRS-06).
-      - name: Build the Rust Brain program
+      # The live Python-vs-Rust tests skip here (no Rust programs named); the job below runs them.
+      - name: Brain tests
+        working-directory: brain
+        run: uv run --frozen pytest -q
+
+  # The live differential tests run the Python Brain and the Rust programs side by side on generated
+  # inputs (1,000 cases each). Together they no longer fit in the brain job's 15 minutes, so they run
+  # here, in two groups at once.
+  brain-differential:
+    name: brain vs brain-rs (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: reads, quiet tick, mind, hooks
+            tests: test/test_local_http_properties.py test/test_quiet_tick_properties.py test/test_local_mind_properties.py test/test_hooks_wired_properties.py
+          - group: tools
+            tests: test/test_llm_tools_properties.py test/test_tool_cycle_properties.py
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        run: pipx install uv
+
+      - name: Install brain deps from uv.lock
+        working-directory: brain
+        run: uv sync --extra dev --frozen
+
+      - name: Build the Rust Brain programs
         working-directory: brain-rs
         run: cargo build --locked --release --bin noesis-brain --bin noesis-brain-replay
 
-      - name: Brain tests
+      - name: Live differential tests
         working-directory: brain
         env:
           NOESIS_BRAIN_RS_BIN: ${{ github.workspace }}/brain-rs/target/release/noesis-brain
           NOESIS_BRAIN_RS_REPLAY_BIN: ${{ github.workspace }}/brain-rs/target/release/noesis-brain-replay
-        run: uv run --frozen pytest -q
+        run: uv run --frozen pytest -q ${{ matrix.tests }}
 
   brain-rs:
     name: brain-rs (cargo test, parity fixtures)
