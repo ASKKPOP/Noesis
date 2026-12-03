@@ -360,6 +360,14 @@ All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md m
 skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
 4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
 
+## Rust Brain port — P4L step 5a BUILT 2026-12-02 (tool use on the wire; plan `docs/superpowers/specs/2026-12-02-rust-tool-cycle-plan.md`)
+
+`generate_with_tools` in `brain-rs/server/src/llm.rs` (Ollama: `to_ollama_messages`, `read_ollama_tools`; Claude:
+`tools` in `MessagesRequest`, `read_claude_tools`; router: primary then large, "no tool-capable provider" error).
+Fixture `llm_tools.json` (`brain/scripts/parity_tools.py`, 25 cases); P-TOOLWIRE-01…04 (Lean `ToolWire.lean`, proptest
+`tools_properties.rs`, differential `test_llm_tools_properties.py` via replay `"mode": "tools"`). Next: 5b the
+ToolRunner loop + `_run_tool_cycle` trigger (curiosity ≥ 0.6, cooldown 50) with hooks; 5c `noesis-tools` MCP server.
+
 ## Rust Brain port — P4L step 3 BUILT 2026-12-02 (the app; operator: "Start step 3")
 
 Nous.app: the engine reads "Rust" (no "(preview)"); Settings → Brain and `apps/nous-mac/README.md` say the Rust Brain

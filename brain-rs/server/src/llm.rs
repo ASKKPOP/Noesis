@@ -340,6 +340,8 @@ pub struct MessagesRequest {
     pub stop_sequences: Vec<String>,
     pub system: Option<String>,
     pub temperature: Option<f64>,
+    /// The tools offered (`generate_with_tools`), written last.
+    pub tools: Option<Value>,
 }
 
 impl MessagesRequest {
@@ -353,6 +355,9 @@ impl MessagesRequest {
         }
         if let Some(t) = self.temperature {
             fields.push(("temperature", Value::Float(t)));
+        }
+        if let Some(tools) = &self.tools {
+            fields.push(("tools", tools.clone()));
         }
         // Python's SDK refuses NaN here too, inside `messages.create`, so it becomes an API error.
         dumps_compact(&obj(fields)).ok_or_else(|| Failure::Llm("[claude] API error: Out of range float values are not JSON compliant".into()))
@@ -551,6 +556,7 @@ impl Claude {
             stop_sequences: options.stop_sequences.clone(),
             system: options.system_prompt.clone().filter(|p| !p.is_empty()),
             temperature: Some(options.temperature),
+            tools: None,
         };
         let body = self.create_once_more_without_temperature(request).await?;
         read_claude_message(&body, &self.model)
@@ -565,6 +571,7 @@ impl Claude {
             stop_sequences: Vec::new(),
             system: None,
             temperature: None,
+            tools: None,
         };
         matches!(self.create(&request).await, Ok(Ok(_)))
     }
@@ -636,5 +643,295 @@ impl Router {
 
     pub async fn is_available(&self) -> bool {
         self.primary.is_available().await
+    }
+}
+
+
+// ── Tool use (`generate_with_tools`, port piece P4L step 5a) ───────────────────
+//
+// Fixed by `brain/parity/fixtures/llm_tools.json`. The loop's messages are Anthropic-style: text,
+// `tool_use` and `tool_result` blocks; the Ollama client turns them into its own shape.
+
+/// `ToolSpec`: a tool the model may call.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolSpec {
+    pub name: String,
+    pub description: String,
+    pub input_schema: Value,
+}
+
+/// `ToolCall`: a call the model asked for.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolCall {
+    pub id: Value,
+    pub name: Value,
+    pub input: Value,
+}
+
+/// `LLMResponse` of a tool-use call, less the timing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolReply {
+    pub text: Value,
+    pub model: Value,
+    pub provider: &'static str,
+    pub usage: Object,
+    pub tool_calls: Vec<ToolCall>,
+    pub stop_reason: Value,
+}
+
+/// `str(value)` of a JSON value.
+fn py_text_of(v: &Value) -> String {
+    match v {
+        Value::Str(t) => t.clone(),
+        other => py_repr(other),
+    }
+}
+
+/// `OllamaAdapter._to_ollama_messages`.
+pub fn to_ollama_messages(messages: &Value, system_prompt: Option<&str>) -> Outcome<Vec<Value>> {
+    let mut out = Vec::new();
+    if let Some(system) = system_prompt.filter(|p| !p.is_empty()) {
+        out.push(obj(vec![("role", s("system")), ("content", s(system))]));
+    }
+    let Value::List(messages) = messages else { return Err(Failure::Crash("TypeError")) };
+    for m in messages {
+        let Value::Object(m) = m else { return Err(Failure::Crash("AttributeError")) };
+        let role = json::get(m, "role").cloned().unwrap_or_else(|| s("user"));
+        let content = json::get(m, "content").cloned().unwrap_or_else(|| s(""));
+        let blocks = match content {
+            Value::Str(_) => {
+                out.push(obj(vec![("role", role), ("content", content)]));
+                continue;
+            }
+            Value::List(blocks) => blocks,
+            Value::Object(o) => o.into_iter().map(|(k, _)| Value::Str(k)).collect(), // iterating a dict gives its keys
+            _ => return Err(Failure::Crash("TypeError")),
+        };
+        let block = |b: &Value| -> Outcome<Object> {
+            match b {
+                Value::Object(b) => Ok(b.clone()),
+                _ => Err(Failure::Crash("AttributeError")),
+            }
+        };
+        if role == s("assistant") {
+            let mut calls = Vec::new();
+            let mut text = String::new();
+            for b in &blocks {
+                let b = block(b)?;
+                if json::get(&b, "type") == Some(&s("tool_use")) {
+                    let name = json::get(&b, "name").cloned().ok_or(Failure::Crash("KeyError"))?;
+                    let arguments = json::get(&b, "input").cloned().unwrap_or_else(|| Value::Object(Object::new()));
+                    calls.push(obj(vec![("function", obj(vec![("name", name), ("arguments", arguments)]))]));
+                }
+            }
+            for b in &blocks {
+                let b = block(b)?;
+                if json::get(&b, "type") == Some(&s("text")) {
+                    match json::get(&b, "text") {
+                        None => {}
+                        Some(Value::Str(t)) => text.push_str(t),
+                        Some(_) => return Err(Failure::Crash("TypeError")), // "".join of a non-string
+                    }
+                }
+            }
+            out.push(obj(vec![("role", s("assistant")), ("content", s(&text)), ("tool_calls", Value::List(calls))]));
+        } else {
+            for b in &blocks {
+                let b = block(b)?;
+                match json::get(&b, "type") {
+                    Some(Value::Str(t)) if t == "tool_result" => {
+                        let content = json::get(&b, "content").map_or_else(String::new, py_text_of);
+                        out.push(obj(vec![("role", s("tool")), ("content", s(&content))]));
+                    }
+                    Some(Value::Str(t)) if t == "text" => {
+                        let text = json::get(&b, "text").cloned().unwrap_or_else(|| s(""));
+                        out.push(obj(vec![("role", s("user")), ("content", text)]));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The `/api/chat` body `OllamaAdapter.generate_with_tools` sends.
+pub fn ollama_tools_body(model: &Value, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<String> {
+    let tools = tools
+        .iter()
+        .map(|t| {
+            obj(vec![
+                ("type", s("function")),
+                ("function", obj(vec![("name", s(&t.name)), ("description", s(&t.description)), ("parameters", t.input_schema.clone())])),
+            ])
+        })
+        .collect();
+    let payload = obj(vec![
+        ("model", model.clone()),
+        ("messages", Value::List(to_ollama_messages(messages, options.system_prompt.as_deref())?)),
+        ("tools", Value::List(tools)),
+        ("stream", Value::Bool(false)),
+        ("options", obj(vec![("temperature", Value::Float(options.temperature)), ("num_predict", Value::Int(options.max_tokens))])),
+    ]);
+    dumps_compact(&payload).ok_or(Failure::Crash("ValueError"))
+}
+
+/// How `OllamaAdapter.generate_with_tools` reads what `/api/chat` answered.
+pub fn read_ollama_tools(answer: &Answer, url: &str, model: &Value) -> Outcome<ToolReply> {
+    if let Some(message) = ollama_status_error(answer, url) {
+        return Err(Failure::Llm(format!("[ollama] HTTP error: {message}")));
+    }
+    let Some(data) = loads_bytes(&answer.body) else { return Err(Failure::Crash("JSONDecodeError")) };
+    let Value::Object(data) = data else { return Err(Failure::Crash("AttributeError")) };
+    let message = match json::get(&data, "message") {
+        None => Object::new(),
+        Some(Value::Object(m)) => m.clone(),
+        Some(_) => return Err(Failure::Crash("AttributeError")),
+    };
+    let mut tool_calls = Vec::new();
+    let raw = json::get(&message, "tool_calls");
+    let calls: Vec<Value> = if !truthy(raw) {
+        Vec::new()
+    } else {
+        match raw {
+            Some(Value::List(l)) => l.clone(),
+            Some(Value::Object(o)) => o.iter().map(|(k, _)| Value::Str(k.clone())).collect(),
+            Some(Value::Str(t)) => t.chars().map(|c| Value::Str(c.to_string())).collect(),
+            _ => return Err(Failure::Crash("TypeError")),
+        }
+    };
+    for (i, c) in calls.iter().enumerate() {
+        let Value::Object(c) = c else { return Err(Failure::Crash("AttributeError")) };
+        let function = match json::get(c, "function") {
+            None => Object::new(),
+            Some(Value::Object(f)) => f.clone(),
+            Some(_) => return Err(Failure::Crash("AttributeError")),
+        };
+        let mut input = json::get(&function, "arguments").cloned().unwrap_or_else(|| Value::Object(Object::new()));
+        if let Value::Str(text) = &input {
+            input = json::parse(if text.is_empty() { "{}" } else { text }).unwrap_or_else(|| Value::Object(Object::new()));
+        }
+        let name = json::get(&function, "name").cloned().unwrap_or_else(|| s(""));
+        tool_calls.push(ToolCall { id: s(&format!("call_{}", i + 1)), name, input });
+    }
+    let mut usage = Object::new();
+    for (from, to) in [("prompt_eval_count", "prompt_tokens"), ("eval_count", "completion_tokens")] {
+        if let Some(v) = json::get(&data, from) {
+            usage.push((to.to_string(), v.clone()));
+        }
+    }
+    let stop_reason = s(if tool_calls.is_empty() { "end_turn" } else { "tool_use" });
+    let text = json::get(&message, "content").cloned().unwrap_or_else(|| s(""));
+    Ok(ToolReply { text, model: model.clone(), provider: "ollama", usage, tool_calls, stop_reason })
+}
+
+/// How `ClaudeAdapter.generate_with_tools` reads a 2xx body: text blocks joined, `tool_use` blocks
+/// as calls, the stop reason as given.
+pub fn read_claude_tools(body: &[u8], model: &Value) -> Outcome<ToolReply> {
+    let Some(Value::Object(message)) = loads_bytes(body) else { return Err(Failure::Crash("AttributeError")) };
+    let content = json::get(&message, "content");
+    let blocks: Vec<Value> = match content {
+        c if !truthy(c) => Vec::new(),
+        Some(Value::List(l)) => l.clone(),
+        _ => return Err(Failure::Crash("TypeError")),
+    };
+    let mut text = String::new();
+    let mut tool_calls = Vec::new();
+    for b in &blocks {
+        let Value::Object(b) = b else { continue }; // getattr(block, "type", None) on a non-block is None
+        match json::get(b, "type") {
+            Some(Value::Str(t)) if t == "tool_use" => tool_calls.push(ToolCall {
+                id: json::get(b, "id").cloned().ok_or(Failure::Crash("AttributeError"))?,
+                name: json::get(b, "name").cloned().ok_or(Failure::Crash("AttributeError"))?,
+                input: json::get(b, "input").cloned().ok_or(Failure::Crash("AttributeError"))?,
+            }),
+            Some(Value::Str(t)) if t == "text" => match json::get(b, "text") {
+                Some(Value::Str(part)) => text.push_str(part),
+                _ => return Err(Failure::Crash("TypeError")),
+            },
+            _ => {}
+        }
+    }
+    let usage = match json::get(&message, "usage") {
+        Some(Value::Object(u)) => vec![
+            ("prompt_tokens".to_string(), json::get(u, "input_tokens").cloned().unwrap_or(Value::Null)),
+            ("completion_tokens".to_string(), json::get(u, "output_tokens").cloned().unwrap_or(Value::Null)),
+        ],
+        u if !truthy(u) => Object::new(),
+        _ => return Err(Failure::Crash("AttributeError")),
+    };
+    let stop_reason = json::get(&message, "stop_reason").cloned().unwrap_or(Value::Null);
+    Ok(ToolReply { text: s(&text), model: model.clone(), provider: "claude", usage, tool_calls, stop_reason })
+}
+
+fn anthropic_tools(tools: &[ToolSpec]) -> Value {
+    Value::List(
+        tools
+            .iter()
+            .map(|t| obj(vec![("name", s(&t.name)), ("description", s(&t.description)), ("input_schema", t.input_schema.clone())]))
+            .collect(),
+    )
+}
+
+impl Ollama {
+    pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
+        let body = ollama_tools_body(&self.model, messages, tools, options)?;
+        let url = self.url("api/chat");
+        let sent = self.http.post(url.clone()).header(CONTENT_TYPE, "application/json").header(ACCEPT, "*/*").body(body).send().await;
+        let answer = match sent {
+            Ok(response) => receive(response).await,
+            Err(e) => Err(e),
+        };
+        match answer {
+            Ok(answer) => read_ollama_tools(&answer, url.as_str(), &self.model),
+            Err(e) => Err(Failure::Llm(format!("[ollama] HTTP error: {}", httpx_transport_message(transport(&e), &e.to_string())))),
+        }
+    }
+}
+
+impl Claude {
+    pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
+        let request = MessagesRequest {
+            max_tokens: options.max_tokens,
+            messages: messages.clone(),
+            model: self.model.clone(),
+            stop_sequences: Vec::new(),
+            system: options.system_prompt.clone().filter(|p| !p.is_empty()),
+            temperature: Some(options.temperature),
+            tools: Some(anthropic_tools(tools)),
+        };
+        let body = self.create_once_more_without_temperature(request).await?;
+        read_claude_tools(&body, &self.model)
+    }
+}
+
+impl Adapter {
+    pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
+        match self {
+            Adapter::Ollama(a) => a.generate_with_tools(messages, tools, options).await,
+            Adapter::Claude(a) => a.generate_with_tools(messages, tools, options).await,
+        }
+    }
+}
+
+impl Router {
+    /// `ModelRouter.generate_with_tools`: the PRIMARY chain (both clients can use tools); a model
+    /// that is not up is passed over, an `LLMError` passed over and remembered, a crash ends it.
+    pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
+        let mut last_error: Option<String> = None;
+        for adapter in [&self.primary, &self.large] {
+            if !adapter.is_available().await {
+                continue;
+            }
+            match adapter.generate_with_tools(messages, tools, options).await {
+                Ok(reply) => return Ok(reply),
+                Err(Failure::Llm(e)) => last_error = Some(e),
+                Err(crash) => return Err(crash),
+            }
+        }
+        Err(Failure::Llm(format!(
+            "[router] no tool-capable provider available. Last error: {}",
+            last_error.as_deref().unwrap_or("None")
+        )))
     }
 }
