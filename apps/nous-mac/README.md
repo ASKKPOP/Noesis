@@ -64,9 +64,12 @@ App data lives in `~/Library/Application Support/Nous/`: `settings.json`, `brain
     open build/Nous.app --args ../../brain/data/nous/sophia.yaml
 
 Needs Xcode and Rust (`~/.cargo/bin/cargo`). The icon is `icon/AppIcon.png`, made from the
-operator's artwork by `icon/make_icon.py` (D-APP-02). The bundle is ad-hoc signed (the Brain program
-inside it first, then the app; `codesign --verify --strict --deep` must pass): it runs on the Mac
-that built it and is not distributable.
+operator's artwork by `icon/make_icon.py` (D-APP-02). The bundle is signed with this Mac's
+self-signed "Nous Local Signing" certificate when the login keychain has one (or `NOUS_SIGN_IDENTITY=…
+./build.sh`), else ad hoc (the Brain program inside it first, then the app; `codesign --verify --strict
+--deep` must pass): it runs on the Mac that built it and is not distributable. With the certificate the
+app keeps one identity across rebuilds, so one "Always Allow" on the Keychain prompt for its secrets
+holds; ad hoc, every build is a new identity and macOS asks again.
 
 ## Layout
 
