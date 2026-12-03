@@ -26,6 +26,7 @@ import { parseCrewModel, type CrewModel } from '@/components/worldmap/crew-layou
 import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
 import { isSuperseded, mountCrewBevy, rendererChoice, type CameraPreset, type CrewHandle } from '@/components/worldmap/orbital-bevy';
 import { gridTarget, type CrewGrid } from '@/components/worldmap/crew-grids';
+import { panDrag, type PanDir } from '@/components/worldmap/map-pan';
 import { insideOpen, INITIAL_BORDER, roomsOpen, type BorderState } from '@/components/worldmap/border-state';
 import { BorderStore, borderStore, resetBorderStores, type BorderSource } from './border-store';
 
@@ -133,6 +134,20 @@ export class GridStationStore {
         if (g === 'genesis') { this.cameraPreset('overview'); return; }
         this.handle?.grid(g);
         this.set({ grid: g });
+    };
+
+    /**
+     * The map's arrows (map-pan.ts, P-MAPCTL-03): one step to whichever renderer draws the outside — Bevy while
+     * it shows, else the crew's three.js viewer (same origin: its own `controls.panBy`, which does nothing while a
+     * room is open). A viewer without it, or not yet loaded, is left as it is.
+     */
+    pan = (dir: PanDir): void => {
+        const [dx, dy] = panDrag(dir);
+        if (this.handle && bevyShown(this.snap.outside)) { this.handle.pan(dx, dy); return; }
+        try {
+            const sc = (this.frame as unknown as { __gridScene?: { controls?: { panBy?: (dx: number, dy: number) => void } } } | null)?.__gridScene;
+            sc?.controls?.panBy?.(dx, dy);
+        } catch { /* not the viewer's window (another origin, or it is reloading) */ }
     };
 
     /** Name labels in Bevy on or off (the viewer's Labels button). */

@@ -20,6 +20,7 @@ import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
 import { CAMERA_PRESETS, type CameraPreset } from './orbital-bevy';
 import { CREW_GRIDS, formingText, gridLabel } from './crew-grids';
 import { Bar, INK, Section } from './side-kit';
+import MapPanControls from './MapPanControls';
 import { colour } from './side-bar';
 
 /** Where the crew's viewer and data are served: same origin on noesiis.com (/grids/). */
@@ -56,6 +57,8 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                 />
                 {/* laid out (not shown) while Bevy starts, so its canvas has a size to draw its first frames in */}
                 <div ref={bevyRef} style={{ ...S.bevy, display: outside.renderer === 'three' ? 'none' : 'block', visibility: bevyOn ? 'visible' : 'hidden' }} data-testid="grid-bevy" data-renderer={outside.renderer} />
+                {/* the arrows pan the outside (map-pan.ts): not while a room is open */}
+                {load.kind === 'ok' && map.inside === null && <MapPanControls onPan={store.pan} />}
             </div>
             <aside style={S.side} aria-label="Grid summary">
                 <div style={S.head}>
@@ -146,9 +149,13 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                         <a href="/worldmap/portal" style={S.a}>All Grids →</a>
                     </p>
                 )}
-                {outside.renderer === 'bevy' && (
+                {outside.renderer === 'bevy' ? (
                     <p style={S.meta} data-testid="map-controls">
-                        Drag to turn · right-drag or Shift-drag to move · scroll to zoom
+                        Drag to turn · right-drag or Shift-drag to move · scroll to zoom · arrows (on screen or the arrow keys) move the map
+                    </p>
+                ) : (
+                    <p style={S.meta} data-testid="map-controls">
+                        Arrows (on screen or the arrow keys) move the map
                     </p>
                 )}
                 <p style={S.meta} data-testid="grid-renderer">

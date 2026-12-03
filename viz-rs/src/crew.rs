@@ -1175,6 +1175,11 @@ pub fn click_world_ray(world: &mut World, origin: Vec3, dir: Vec3) -> Click {
 pub fn camera_goal(world: &mut World) -> Option<(f32, f32, f32, Vec3)> {
     world.resource::<Crew>().goal
 }
+/// Where the camera looks and from where: (az, el, dist, target) (for tests).
+pub fn camera_view(world: &mut World) -> (f32, f32, f32, Vec3) {
+    let c = world.resource::<Crew>();
+    (c.az, c.el, c.dist, c.target)
+}
 /// End the camera's ease, as grabbing the view does (for tests).
 pub fn drop_goal(world: &mut World) {
     world.resource_mut::<Crew>().goal = None;
@@ -1290,6 +1295,18 @@ fn commands(
                 go_grid(&mut c, next);
             }
             Cmd::CrewLabels(on) => c.labels_on = on,
+            Cmd::CrewPan(dx, dy) => {
+                if c.layout.is_none() {
+                    continue;
+                }
+                // like a drag of the view: it ends a preset's ease (from where it was heading) and stops following
+                if let Some(g) = c.goal.take() {
+                    c.target = g.3;
+                }
+                c.follow = false;
+                let o = crate::camera_input::pan_offset(c.az, c.el, dx, dy, c.dist);
+                c.target += Vec3::new(o[0], o[1], o[2]);
+            }
             Cmd::CrewSelect(id) => {
                 let k = id.and_then(|id| c.layout.as_ref().and_then(|l| l.parcels.iter().position(|p| p.id == id)));
                 select(&mut c, &mut mats, k);
