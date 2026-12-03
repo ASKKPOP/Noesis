@@ -250,6 +250,8 @@ pub struct Brain {
     pub background: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     /// The Nous's hooks (D-MIND-11), from `NOUS_HOME/hooks.json`; none without a valid file.
     pub hooks: std::sync::OnceLock<crate::hooks::HookEngine>,
+    /// The tools the Nous may use (`tool_loop.rs`); none, no tool cycle.
+    pub tools: std::sync::OnceLock<std::sync::Arc<dyn crate::tool_loop::ToolSet>>,
 }
 
 impl Brain {
@@ -272,6 +274,7 @@ impl Brain {
             reflection_inflight: AtomicBool::new(false),
             background: Mutex::new(Vec::new()),
             hooks: std::sync::OnceLock::new(),
+            tools: std::sync::OnceLock::new(),
             nous,
             did: settings.did.clone(),
             grid_name: settings.grid_name.clone(),

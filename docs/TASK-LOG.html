@@ -64,6 +64,30 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 76 — 2026‑12‑02 · the Rust Brain uses tools: tool use on the wire, the tool loop and the tool cycle (P4L steps 5a–5b)</h2>
+  <p class="sub">Class A (a cycle spans model turns and ticks; tools are an outside effect). Operator: “keep going until my other order”; for step 5c: “Automatic”. Plan <code>docs/superpowers/specs/2026-12-02-rust-tool-cycle-plan.md</code>.</p>
+  <ul>
+    <li><b>5a</b>: <code>generate_with_tools</code> in the Rust Ollama and Claude clients and the router, as Python's (the loop's messages in Ollama's shape, tool calls with Python's ids and defaults, the SDK body). Fixture <code>llm_tools.json</code>, 25 cases.</li>
+    <li><b>5b</b>: <code>tool_loop.rs</code>: when curious (curiosity 0.6, at most every 50 ticks) the Nous researches its top goal with its tools for up to six turns, every call through PreToolUse/PostToolUse, and keeps what it learned. Fixture <code>ticks_tools.json</code> (5 Nous × 560 ticks).</li>
+    <li><b>Found</b>: the first differential ran Python without <code>use_own_clock()</code> (it switches the handler, it does not only report); the tool-use differential's generator never sent non-text Claude text or object <code>tool_calls</code> (two mutants survived until it did).</li>
+    <li><b>Open</b>: step 5c (the <code>noesis-tools</code> connector the app starts automatically). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+                                             Lean                                       PBT (cases x seeds)               Mutation caught
+P-TOOLWIRE-01   N/A (V-9.2)                                      ids_length, ids_start_at_one, ids_distinct, 1,000 x 2                         fixture (T1, T3), PBT (PT4), Lean (LT1, LT3), diff (DT3)
+                                                                 tool_use_iff_calls
+P-TOOLWIRE-02   N/A (V-9.2)                                      converted_counts, user_width_bounded       1,000 x 2                         fixture (T2, T5), PBT (PT2, PT3), Lean (LT4), diff (DT2)
+P-TOOLWIRE-03   N/A (V-9.2)                                      first_answer_wins, crash_not_retried,      1,000 x 2                         fixture (T6), PBT (PT1), Lean (LT2)
+                                                                 answer_only_if_someone_answered
+P-TOOLWIRE-04   N/A (V-9.3)                                      N/A (V-9.3)                                Python vs Rust live 1,000 x 2     diff (DT1-DT3)
+P-TOOLLOOP-01   ToolCycle: TurnsBounded, BlockedNeverRun,        turns_bounded, text_ends, blocked_marked   1,000 x 2                         TLC (TC4-TC6), Lean (LC3), PBT (P1, P5), fixture (C1, C4-C6, C8)
+                OneResultPerCall (5,262 st)
+P-TOOLLOOP-02   StartsOnlyWhenCurious, StartSpacing,             no_tools_no_cycle, spaced, curious         1,000 x 2                         TLC (TC1-TC3), Lean (LC1, LC2), PBT (P3), fixture (C2, C3)
+                NoStartWhileDown
+P-TOOLLOOP-03   N/A (V-9.2)                                      kept_bounded, empty_keeps_nothing          1,000 x 2                         Lean (LC4), PBT (P2, P4), diff (DC1)
+P-TOOLLOOP-04   N/A (V-9.3)                                      N/A (V-9.3)                                Python vs Rust live 1,000 x 2     diff (DC1, DC2; DC3 equivalent on Ollama)
+Two full passes (seeds 5151, 6262): brain-rs clippy clean, 119 tests 0 failed; brain pytest 1,682 passed; 38 TLA+ specs OK; lake build 436 theorems, standard axioms; 33 gates.</pre>
+
   <h2>Session 75 — 2026‑12‑02 · the Rust engine is no longer a preview; a Nous's hooks fire in the Rust Brain (P4L steps 3–4, D-MIND-11)</h2>
   <p class="sub">Step 3 class C (wording); step 4 class A (hooks fired across ticks, running in the background). Operator: “Start step 3 (add memory do not waiting, keep going until my other order)”. PRs 202, this one.</p>
   <ul>

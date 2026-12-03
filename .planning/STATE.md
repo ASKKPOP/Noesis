@@ -360,8 +360,31 @@ All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md m
 skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
 4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
 
+## Rust Brain port — P4L step 5b BUILT 2026-12-02 (the tool loop + tool cycle)
 ## Rust Brain port — P4L step 4 (hooks) BUILT 2026-12-02 (operator: "keep going until my other order")
 
+`brain-rs/server/src/tool_loop.rs` (`ToolSet`, `run_tools`, `tool_cycle_due`, `tool_cycle`; `Brain.tools`, `Mind.last_tool_tick`,
+`MindDue.tool`, started first in `start_mind`). Fixture `ticks_tools.json` (`brain/scripts/parity_tool_cycle.py`);
+P-TOOLLOOP-01…04 (TLA+ `ToolCycle.tla`, Lean `ToolCycle.lean`, proptest `tool_cycle_properties.rs`, differential
+`test_tool_cycle_properties.py`; replay takes `tool_specs` + `tool_answers`). Found: the differential first ran Python
+without `use_own_clock()` (it switches the handler, not just reports) — fixed in the test. No tools are given to a Rust
+Brain the app starts until 5c (`noesis-tools` MCP connector). Next: 5c.
+
+## Rust Brain port — P4L step 5a BUILT 2026-12-02 (tool use on the wire; plan `docs/superpowers/specs/2026-12-02-rust-tool-cycle-plan.md`)
+
+`generate_with_tools` in `brain-rs/server/src/llm.rs` (Ollama: `to_ollama_messages`, `read_ollama_tools`; Claude:
+`tools` in `MessagesRequest`, `read_claude_tools`; router: primary then large, "no tool-capable provider" error).
+Fixture `llm_tools.json` (`brain/scripts/parity_tools.py`, 25 cases); P-TOOLWIRE-01…04 (Lean `ToolWire.lean`, proptest
+`tools_properties.rs`, differential `test_llm_tools_properties.py` via replay `"mode": "tools"`). Next: 5b the
+ToolRunner loop + `_run_tool_cycle` trigger (curiosity ≥ 0.6, cooldown 50) with hooks; 5c `noesis-tools` MCP server.
+
+## Rust Brain port — P4L step 3 BUILT 2026-12-02 (the app; operator: "Start step 3")
+
+Nous.app: the engine reads "Rust" (no "(preview)"); Settings → Brain and `apps/nous-mac/README.md` say the Rust Brain
+plans/decides/reflects on its own clock, has no tools yet (MCP connectors next), cannot join a Grid. Python stays the
+default (decision 3 open; recommend Rust default once MCP is wired into the tick). Class C (wording); swift test 67 run,
+0 failures, ×2. Next: P4L step 4 — hooks into the Rust tick (TaskCompleted, Tick), then MCP tool cycle.
+## Rust Brain port — P4L step 4 (hooks) BUILT 2026-12-02 (operator: "keep going until my other order")
 `brain-rs/server/src/brain_hooks.rs`: hooks from `NOUS_HOME/hooks.json` (launch reads `NOUS_HOME`; main starts and
 closes them; replay takes `nous_home`). BrainStart, Tick, ReminderFired, TaskCompleted, ChatReceived fire where Python
 fires them; prompt hooks ask the Nous's model (temperature 0.3, 512 tokens). Bug found and fixed: Rust hooks started at

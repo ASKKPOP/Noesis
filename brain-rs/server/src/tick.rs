@@ -55,6 +55,8 @@ pub struct Mind {
     pub last_decision_tick: i64,
     /// `_failed_since_reflection`.
     pub failed_since_reflection: i64,
+    /// `_last_tool_tick` (`tool_loop.rs`).
+    pub last_tool_tick: i64,
 }
 
 impl Default for Mind {
@@ -71,6 +73,7 @@ impl Default for Mind {
             last_plan_tick: -10_000,
             last_decision_tick: -10_000,
             failed_since_reflection: 0,
+            last_tool_tick: -10_000,
         }
     }
 }
@@ -145,7 +148,9 @@ impl Brain {
             }
             due
         };
-        // The planner refills a dry ledger, else the decision works it (one of the two).
+        // The tool cycle first (Python's order), then the planner refills a dry ledger, else the
+        // decision works it (one of the two).
+        let tool = self.tool_cycle_due(tick);
         let plan = self.planner_due(tick);
         let decide = !plan && self.decision_due(tick);
         let mut actions: Vec<ActionSeen> = Vec::new();
@@ -184,7 +189,7 @@ impl Brain {
         if synopsis_due {
             self.run_synopsis(tick);
         }
-        MindDue { plan, decide, reflect }
+        MindDue { tool, plan, decide, reflect }
     }
 
     /// `_run_due_task`: at most one due task; a failure is written on the task, never raised.

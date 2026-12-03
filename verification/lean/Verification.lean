@@ -57,3 +57,5 @@ import Verification.Mcp
 import Verification.NousHomeApp
 import Verification.Board
 import Verification.Compact
+import Verification.ToolWire
+import Verification.ToolCycle

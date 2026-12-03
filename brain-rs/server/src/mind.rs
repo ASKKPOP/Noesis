@@ -72,6 +72,7 @@ enum Step {
 /// Which mind steps a tick found due (before the rest gate).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct MindDue {
+    pub tool: bool,
     pub plan: bool,
     pub decide: bool,
     pub reflect: bool,
@@ -114,13 +115,19 @@ impl Brain {
     /// After the quiet tick: the rest gate (one probe, only when a step is due), then the steps,
     /// started in the background in Python's order (planner or decision, then reflection).
     pub(crate) async fn start_mind(self: &Arc<Self>, tick: i64, due: MindDue) {
-        if !(due.plan || due.decide || due.reflect) {
+        if !(due.tool || due.plan || due.decide || due.reflect) {
             return;
         }
         if !self.llm.is_available().await {
             return; // the Nous rests; the body went on without it
         }
         let mut started = Vec::new();
+        if due.tool {
+            self.lock_mind().last_tool_tick = tick;
+            let topic = self.tool_topic(); // read when the cycle starts, as Python's task does
+            let brain = self.clone();
+            started.push(tokio::spawn(async move { brain.tool_cycle(tick, topic).await }));
+        }
         if due.plan || due.decide {
             {
                 let mut mind = self.lock_mind();

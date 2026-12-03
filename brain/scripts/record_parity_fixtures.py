@@ -54,6 +54,8 @@ from scripts.parity_ticks import ticks_quiet_fixture
 from scripts.parity_clock import own_clock_fixture
 from scripts.parity_hooks_wired import hooks_wired_fixture
 from scripts.parity_mind import ticks_mind_fixture
+from scripts.parity_tool_cycle import ticks_tools_fixture
+from scripts.parity_tools import llm_tools_fixture
 from scripts.parity_hooks import hooks_fixture
 
 FIXTURE_DIR = Path(__file__).resolve().parent.parent / "parity" / "fixtures"
@@ -847,6 +849,8 @@ FIXTURES = {
     "ticks_quiet": ticks_quiet_fixture,
     "own_clock": own_clock_fixture,
     "ticks_mind": ticks_mind_fixture,
+    "llm_tools": llm_tools_fixture,
+    "ticks_tools": ticks_tools_fixture,
     "hooks_wired": hooks_wired_fixture,
     "hooks": hooks_fixture,
 }

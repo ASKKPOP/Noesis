@@ -1,0 +1,177 @@
+//! The tool loop and the tool cycle (port piece P4L step 5b), as the Python Brain's `ToolRunner`
+//! (`tools/runner.py`) and `BrainHandler._run_tool_cycle` run them.
+//!
+//! The loop: up to `max_iterations` model turns; each turn offers the tools; when the model asks for
+//! tools, each call passes the PreToolUse hooks (a reason blocks it), runs, fires PostToolUse, and its
+//! output goes back to the model; any other stop ends the loop with the model's text. The cycle: when
+//! the Nous is curious (curiosity ≥ 0.6), every 50 ticks at most, it researches its top goal for up to
+//! 6 turns and keeps what it learned as a memory. Off the Grid nothing is posted.
+//!
+//! The tools are a [`ToolSet`]: the Nous's built-in tools served by a connector (step 5c), or a
+//! stand-in in tests. A Brain with no tools has no tool cycle. Fixed by `ticks_tools.json`.
+
+use std::sync::Arc;
+
+use noesis_brain::json::{Object, Value};
+use noesis_brain::pytext::{py_repr, truthy};
+
+use crate::brain::Brain;
+use crate::hooks::BoxFuture;
+use crate::llm::{Failure, Options, Router, ToolSpec};
+
+/// `_TOOL_COOLDOWN_TICKS`, `_TOOL_CURIOSITY_THRESHOLD`, the cycle's `max_iterations`.
+pub const TOOL_EVERY: i64 = 50;
+pub const TOOL_CURIOSITY: f64 = 0.6;
+pub const TOOL_TURNS: usize = 6;
+pub const TOOL_SYSTEM: &str = "You are an autonomous Nous. Research and compute concisely using your tools.";
+
+/// The tools a Nous may call: their specs, and running one. `Err` holds what Python's `str(e)` of the
+/// tool's exception reads.
+pub trait ToolSet: Send + Sync {
+    fn specs(&self) -> Vec<ToolSpec>;
+    fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>>;
+}
+
+/// `RunResult`, less the trace (it only feeds the Grid's audit, and a local Nous posts nothing).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunResult {
+    pub final_text: Value,
+    pub truncated: bool,
+    /// The calls made, in order: (name, is_error).
+    pub calls: Vec<(String, bool)>,
+}
+
+fn o(entries: Vec<(&str, Value)>) -> Value {
+    Value::Object(entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+/// `str(name)` of a tool name as the model gave it.
+fn name_text(v: &Value) -> String {
+    match v {
+        Value::Str(s) => s.clone(),
+        other => py_repr(other),
+    }
+}
+
+/// `ToolRunner.run(system=…, user=…)`.
+pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64) -> Result<RunResult, Failure> {
+    let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
+    let options = Options { system_prompt: Some(system.into()), ..Options::default() };
+    let specs = tools.specs();
+    let known: Vec<String> = specs.iter().map(|s| s.name.clone()).collect();
+    let mut calls = Vec::new();
+    for _ in 0..max_iterations {
+        let reply = router.generate_with_tools(&Value::List(messages.clone()), &specs, &options).await?;
+        if reply.stop_reason != Value::Str("tool_use".into()) {
+            return Ok(RunResult { final_text: reply.text, truncated: false, calls });
+        }
+        messages.push(o(vec![
+            ("role", Value::Str("assistant".into())),
+            (
+                "content",
+                Value::List(
+                    reply
+                        .tool_calls
+                        .iter()
+                        .map(|c| o(vec![("type", Value::Str("tool_use".into())), ("id", c.id.clone()), ("name", c.name.clone()), ("input", c.input.clone())]))
+                        .collect(),
+                ),
+            ),
+        ]));
+        let mut results = Vec::new();
+        for call in &reply.tool_calls {
+            let name = name_text(&call.name);
+            let blocked = match brain.hooks.get() {
+                Some(hooks) => hooks.pre_tool(&name, call.input.clone(), tick).await,
+                None => None,
+            };
+            let (output, is_error) = match blocked {
+                Some(reason) => (format!("blocked: {reason}"), true),
+                None => {
+                    let ran = match &call.name {
+                        Value::Str(n) if known.contains(n) => tools.execute(n.clone(), call.input.clone()).await,
+                        // `ToolRegistry.execute`: KeyError(f"unknown tool: {name!r}"), whose str() is its repr
+                        other => Err(py_repr(&Value::Str(format!("unknown tool: {}", py_repr(other))))),
+                    };
+                    let (output, is_error) = match ran {
+                        Ok(out) => (out, false),
+                        Err(e) => (format!("tool error: {e}"), true),
+                    };
+                    if let Some(hooks) = brain.hooks.get() {
+                        hooks.post_tool(&name, call.input.clone(), &output, is_error, tick);
+                    }
+                    (output, is_error)
+                }
+            };
+            calls.push((name, is_error));
+            results.push(o(vec![
+                ("type", Value::Str("tool_result".into())),
+                ("tool_use_id", call.id.clone()),
+                ("content", Value::Str(output)),
+                ("is_error", Value::Bool(is_error)),
+            ]));
+        }
+        messages.push(o(vec![("role", Value::Str("user".into())), ("content", Value::List(results))]));
+    }
+    Ok(RunResult { final_text: Value::Str(String::new()), truncated: true, calls })
+}
+
+impl Brain {
+    /// `_should_run_tool_cycle`: tools to use, 50 ticks since the last cycle, and curiosity at 0.6 or
+    /// more (as the drives stood before this tick moves them).
+    pub(crate) fn tool_cycle_due(&self, tick: i64) -> bool {
+        if self.tools.get().is_none() {
+            return false;
+        }
+        let mind = self.lock_mind();
+        tick - mind.last_tool_tick >= TOOL_EVERY
+            && mind.body.drives.values[noesis_brain::ananke::Drive::Curiosity as usize] >= TOOL_CURIOSITY
+    }
+
+    /// The topic the cycle researches: the top goal, or a general one (read when the cycle starts).
+    pub fn tool_topic(&self) -> String {
+        self.lock_telos().top_priority(1).first().map_or_else(|| "something useful to your goals".to_string(), |g| g.description.clone())
+    }
+
+    /// `_run_tool_cycle`: research the topic and keep what was learned. Never fails the tick.
+    pub async fn tool_cycle(self: &Arc<Self>, tick: i64, topic: String) {
+        let Some(tools) = self.tools.get().cloned() else { return };
+        let user = format!("Briefly research and learn something relevant to: {topic}");
+        let Ok(result) = run_tools(self, &self.llm, tools.as_ref(), TOOL_SYSTEM, &user, TOOL_TURNS, tick).await else { return };
+        if truthy(Some(&result.final_text)) {
+            let text = match &result.final_text {
+                Value::Str(t) => t.clone(),
+                other => py_repr(other),
+            };
+            let content: String = format!("Researched ({topic}): {text}").chars().take(1000).collect();
+            let _ = self.with_memory(|conn| crate::store::record_event(conn, &content, &self.did, tick, &crate::brain::now_isoformat()));
+        }
+    }
+}
+
+/// A tool set built from fixed answers (tests and the replay program): each tool answers its fixed
+/// text, or fails with it when it starts with `!`.
+pub struct FixedTools {
+    pub specs: Vec<ToolSpec>,
+    pub answers: Object,
+}
+
+impl ToolSet for FixedTools {
+    fn specs(&self) -> Vec<ToolSpec> {
+        self.specs.clone()
+    }
+
+    fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
+        let answer = match noesis_brain::json::get(&self.answers, &name) {
+            Some(Value::Str(a)) => a.clone(),
+            _ => String::new(),
+        };
+        Box::pin(async move {
+            let shown = py_repr(&input);
+            match answer.strip_prefix('!') {
+                Some(error) => Err(error.to_string()),
+                None => Ok(answer.replace("{input}", &shown)),
+            }
+        })
+    }
+}
