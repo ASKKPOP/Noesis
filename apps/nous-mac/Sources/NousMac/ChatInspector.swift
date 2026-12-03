@@ -265,7 +265,7 @@ struct ChatInspector: View {
     }
 }
 
-private struct InspectorSection<Content: View>: View {
+struct InspectorSection<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
     init(_ title: String, @ViewBuilder content: () -> Content) { self.title = title; self.content = content() }
@@ -277,7 +277,7 @@ private struct InspectorSection<Content: View>: View {
     }
 }
 
-private struct Row: View {
+struct Row: View {
     let symbol: String
     let title: String
     let detail: String
