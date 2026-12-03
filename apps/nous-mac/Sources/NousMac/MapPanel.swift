@@ -15,13 +15,17 @@ struct MapPanel: View {
                     gridSection(s)
                     Divider()
                     borderSection(s)
+                    Divider()
+                    populationSection(s)
                     if s["load"].text == "ok" {
                         Divider()
+                        buildSection(s)
+                        Divider()
                         wingsSection(s)
-                        if s["passed"] == .bool(true) {
-                            Divider()
-                            roomsSection(s)
-                        }
+                    }
+                    Divider()
+                    lawsSection(s)
+                    if s["load"].text == "ok" {
                         if !s["cameras"].items.isEmpty || !s["grids"].items.isEmpty {
                             Divider()
                             viewSection(s)
@@ -134,23 +138,96 @@ struct MapPanel: View {
         }
     }
 
-    private func roomsSection(_ s: JSON) -> some View {
-        let inside = s["inside"].text
-        return InspectorSection("Look inside") {
-            Button { send(.enter(nil)) } label: { Label("Overview", systemImage: "scope") }
-                .buttonStyle(.bordered).tint(inside.isEmpty ? .accentColor : nil)
-            if s["rooms"].items.isEmpty { Text("No room is open to you yet.").font(.caption).foregroundStyle(.secondary) }
-            ForEach(Array(s["rooms"].items.enumerated()), id: \.offset) { _, r in
-                Button { send(.enter(r["id"].text)) } label: {
-                    HStack {
-                        Text(r["label"].text).font(.callout).lineLimit(1)
-                        Spacer()
-                        if r["id"].text == inside { Image(systemName: "eye").foregroundStyle(.blue) }
-                    }
-                }
-                .buttonStyle(.plain)
+    private func populationSection(_ s: JSON) -> some View {
+        let p = s["facts"]["population"]
+        return InspectorSection("Population") {
+            if p.isNull {
+                Text("The Grid's census could not be read just now.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Row(symbol: "person.badge.shield.checkmark", title: "Citizens", detail: p["citizens"].text.isEmpty ? "—" : p["citizens"].text)
+                Row(symbol: "sparkles", title: "Nous registered", detail: p["nousRegistered"].text.isEmpty ? "—" : p["nousRegistered"].text)
+                Row(symbol: "figure.walk", title: "Nous in the world now", detail: p["nousNow"].text.isEmpty ? "—" : p["nousNow"].text,
+                    dot: (Int(p["nousNow"].text) ?? 0) > 0 ? .green : .secondary)
+                if !p["approved"].isNull { Row(symbol: "checkmark.rectangle.stack", title: "Registrations approved", detail: p["approved"].text) }
+                Text("Citizens are people with a Civic-DID; Nous are the minds that live and work here.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private func buildSection(_ s: JSON) -> some View {
+        let b = s["build"]
+        let parcels = Double(b["parcels"].text) ?? 0, built = Double(b["built"].text) ?? 0
+        let failed = Int(b["failed"].text) ?? 0
+        return InspectorSection("Build status") {
+            Row(symbol: "hammer", title: "Last land", detail: landed(b["landedAt"].text))
+            Row(symbol: "checkmark.seal", title: "Checks", detail: "\(b["checks"].text) · \(b["failed"].text) failed", dot: failed == 0 ? .green : coral)
+            if parcels > 0 {
+                Row(symbol: "square.grid.3x3", title: "Rooms built", detail: "\(b["built"].text) of \(b["parcels"].text)")
+                StackedBar(parts: [("built", built, .green), ("empty", max(0, parcels - built), Color.secondary.opacity(0.35))], legend: false)
+                Row(symbol: "tag", title: "For sale", detail: b["forSale"].text)
+            }
+            Text("The Grid Builder Crew lands work in passes; every part is checked before it lands (commit \(b["commit"].text)).")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func lawsSection(_ s: JSON) -> some View {
+        let laws = s["facts"]["laws"]
+        let police = s["facts"]["police"]
+        let titles = s["border"]["laws"].items.map(\.text).joined(separator: " · ")
+        return InspectorSection("Laws and Police") {
+            if laws.isNull {
+                Text(s["passed"] == .bool(true) ? "The law book could not be read just now." : "The law book opens past the border. In force: \(titles).")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(laws.items.enumerated()), id: \.offset) { _, law in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(law["title"].text).font(.callout.weight(.semibold))
+                        Spacer()
+                        if !law["severity"].text.isEmpty { Badge(text: law["severity"].text, tint: severityTint(law["severity"].text)) }
+                    }
+                    if !law["description"].text.isEmpty {
+                        Text(law["description"].text).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    }
+                    lawLine("When", law["when"].text)
+                    lawLine("Then", law["then"].text)
+                    lawLine("If broken", law["sanction"].text)
+                }
+                .padding(10)
+                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            }
+            if !police.isNull {
+                Row(symbol: "shield.lefthalf.filled", title: "Police", detail: "\(police["complaints"].text) complaints · \(police["sanctions"].text) sanctions",
+                    dot: police["sanctions"].text == "0" ? .green : .orange)
+                Text("The Police take complaints and apply the sanction a law names; every step is on the Grid's audit chain.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Text("“When” and “Then” say what the Grid enforces, read from the law itself.")
+                .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func lawLine(_ label: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 62, alignment: .leading)
+            Text(text).font(.caption).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func severityTint(_ s: String) -> Color {
+        switch s {
+        case "info": return .blue
+        case "warning", "minor": return .orange
+        case "major", "critical": return coral
+        default: return .secondary
+        }
+    }
+
+    private func landed(_ iso: String) -> String {
+        guard let d = ISO8601DateFormatter.withFraction.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return "—" }
+        return RelativeDateTimeFormatter().localizedString(for: d, relativeTo: Date())
     }
 
     private func viewSection(_ s: JSON) -> some View {
@@ -209,4 +286,12 @@ struct MapPanel: View {
         guard let base = browser.current ?? URL(string: app.settings.mapURL) else { return }
         browser.open(MapBrowser.page(path, on: base))
     }
+}
+
+private extension ISO8601DateFormatter {
+    static let withFraction: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
 }

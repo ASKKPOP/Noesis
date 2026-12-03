@@ -59,4 +59,20 @@ theorem appmap_03_other_site (pageHost site : Nat) (https localHttp : Bool) (h :
 theorem appmap_03_no_remote_http (pageHost site : Nat) : accepts pageHost site false false = false := by
   simp [accepts]
 
+/-- grid/src/logos/engine.ts `reputation_above`: tiers by index (unverified 0 < bronze 1 < silver 2 < gold 3 <
+platinum 4); the condition holds when the Nous's tier index is at least the named one. -/
+def repAbove (actor req : Nat) : Bool := decide (req ≤ actor)
+
+/-- P-APPMAP-04: "reputation above X" includes X itself — the panel says "X or higher". -/
+theorem appmap_04_or_higher (x : Nat) : repAbove x x = true := by simp [repAbove]
+
+/-- The Newcomer Trade Limit's condition: a trade, reputation at least bronze (1), amount over 500. -/
+def tradeLimitHolds (tier amount : Nat) : Bool := repAbove tier 1 && decide (500 < amount)
+
+/-- P-APPMAP-04: as written, the law does not bind an unverified newcomer (tier 0), whatever the amount … -/
+theorem appmap_04_newcomer_free (amount : Nat) : tradeLimitHolds 0 amount = false := by simp [tradeLimitHolds, repAbove]
+
+/-- … and it does bind a bronze Nous over 500 — the opposite of its description. -/
+theorem appmap_04_bronze_bound : tradeLimitHolds 1 900 = true := by decide
+
 end AppMap
