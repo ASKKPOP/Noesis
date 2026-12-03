@@ -31,11 +31,20 @@ final class BrainProcess: ObservableObject {
         process.executableURL = URL(fileURLWithPath: command.executable)
         process.arguments = command.arguments
         process.currentDirectoryURL = URL(fileURLWithPath: command.directory)
-        process.environment = command.environment
+        var environment = command.environment
         // The Nous's home folder exists before the Brain looks in it (an empty one turns nothing on).
         if let home = command.environment["NOUS_HOME"] {
             try? FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
+            // Its connectors (D-MIND-13): the app's own uv and exactly the secrets its mcp.json references, read
+            // from this Mac's Keychain (P-CONNAPP-02). Never written to a file.
+            let service = Connectors.keychainService(nous: nousName)
+            let uv = AppFiles.directory.appendingPathComponent("bin/uv").path
+            environment.merge(Connectors.brainEnvironment(
+                Connectors.read(home: URL(fileURLWithPath: home)),
+                secret: { Keychain.read(account: $0, service: service) },
+                uv: FileManager.default.isExecutableFile(atPath: uv) ? uv : nil)) { _, connector in connector }
         }
+        process.environment = environment
 
         let pipe = Pipe()
         process.standardOutput = pipe
