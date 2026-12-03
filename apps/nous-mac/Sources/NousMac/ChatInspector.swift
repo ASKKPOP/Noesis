@@ -15,6 +15,11 @@ struct ChatInspector: View {
     @StateObject private var wiki = LiveData()
     @State private var models: [LocalModels.Model]?
     @State private var hasClaudeKey = false
+    @State private var homeSkills: [SkillEntry] = []
+    @State private var mcpDoc: [String: Any] = [:]
+    @State private var hookEvents: [(event: String, hooks: Int)] = []
+    @State private var lastCalls: [NousHome.Call] = []
+    @State private var missingKeys: Set<String> = []
 
     private static let colors: [ChatContext.Part.Kind: Color] = [
         .character: .blue, .mood: coral, .goals: .green,
@@ -32,7 +37,13 @@ struct ChatInspector: View {
                 Divider()
                 kept
                 Divider()
+                skillsSection
+                Divider()
+                mcpSection
+                Divider()
                 connections
+                Divider()
+                backgroundSection
             }
             .padding(18)
         }
@@ -47,6 +58,79 @@ struct ChatInspector: View {
         }
         .task(id: app.settings.ollamaHost) { models = try? await LocalModels.installed(host: app.settings.ollamaHost) }
         .task(id: app.settings.brainProvider) { hasClaudeKey = AnthropicKey.read() != nil }
+        .task(id: app.settings.configPath) {
+            // The Nous's home folder changes from the Skills and Connectors screens and from the Brain: read it again every few seconds.
+            while !Task.isCancelled {
+                readHome()
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            }
+        }
+    }
+
+    private var home: URL? { app.settings.configPath.isEmpty ? nil : BrainEnv.home(configPath: BrainLaunch.configFile(app.settings)) }
+
+    private func readHome() {
+        guard let home else { homeSkills = []; mcpDoc = [:]; hookEvents = []; lastCalls = []; return }
+        homeSkills = NousHomeFiles.skills(home: home)
+        mcpDoc = Connectors.read(home: home)
+        hookEvents = NousHomeFiles.hooks(home: home)
+        lastCalls = NousHomeFiles.lastCalls(dataDir: app.settings.brainDataDir)
+        let service = Connectors.keychainService(nous: app.nousName)
+        missingKeys = Set(Connectors.list(mcpDoc).filter { c in c.secrets.contains { Keychain.read(account: $0.name, service: service) == nil } }.map(\.name))
+    }
+
+    private var connectorList: [Connectors.Connector] { Connectors.list(mcpDoc) }
+
+    private var skillsSection: some View {
+        InspectorSection("Skills") {
+            let on = homeSkills.filter { $0.enabled && $0.problem == nil }
+            if homeSkills.isEmpty {
+                Text("No skills yet.").font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(on.prefix(6)) { s in
+                Row(symbol: "wand.and.stars", title: s.name, detail: s.scripts.isEmpty ? "" : "scripts", dot: .green)
+            }
+            if on.count > 6 { Text("and \(on.count - 6) more").font(.caption).foregroundStyle(.secondary) }
+            let off = homeSkills.count - on.count
+            if off > 0 { Text("\(off) off or invalid").font(.caption).foregroundStyle(.secondary) }
+            Text("Names and descriptions sit in context; a skill's instructions load when \(app.nousName) uses it.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button("Skills") { app.pane = .skills }.buttonStyle(.link)
+        }
+    }
+
+    private var mcpSection: some View {
+        InspectorSection("MCP") {
+            if connectorList.isEmpty { Text("No MCP servers.").font(.callout).foregroundStyle(.secondary) }
+            ForEach(connectorList) { c in
+                let call = lastCalls.first { $0.server == c.name }
+                Row(symbol: "point.3.connected.trianglepath.dotted", title: c.name,
+                    detail: call.map { "\($0.tool) · \(ago($0.at))" } ?? (c.allow.isEmpty ? "all tools" : "\(c.allow.count) tools"),
+                    dot: call.map { $0.outcome == "ok" ? .green : $0.outcome == "sent" ? .orange : coral } ?? .secondary)
+            }
+            Text("Tools are named mcp__server__tool and held back until a tool search asks for them. Every call is written to the journal as a fingerprint.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func ago(_ d: Date) -> String { RelativeDateTimeFormatter().localizedString(for: d, relativeTo: Date()) }
+
+    private var backgroundSection: some View {
+        InspectorSection("Background tasks") {
+            Row(symbol: "clock", title: "Clock", detail: app.settings.joinGrid ? "the Grid's tick" : "its own",
+                dot: brain.isRunning ? .green : .secondary)
+            if hookEvents.isEmpty {
+                Row(symbol: "bolt", title: "Hooks", detail: "none")
+            }
+            ForEach(hookEvents, id: \.event) { h in
+                Row(symbol: "bolt", title: h.event, detail: "\(h.hooks) hook\(h.hooks == 1 ? "" : "s")", dot: brain.isRunning ? .green : .secondary)
+            }
+            Row(symbol: "tray.and.arrow.down", title: "MCP calls", detail: lastCalls.isEmpty ? "none yet" : "last \(ago(lastCalls[0].at))")
+            Text(app.settings.brainEngine == .rust
+                 ? "Hooks fire on the clock. Helpers and the shared board appear here when they run."
+                 : "Skills, MCP and helpers run in the Rust Brain (Settings → Brain); the Python Brain runs the clock and hooks.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     // MARK: Sections
@@ -146,6 +230,12 @@ struct ChatInspector: View {
             Row(symbol: "cpu", title: "Ollama", detail: models.map { "\($0.count) models" } ?? "not answering",
                 dot: models == nil ? .secondary : .green)
             Row(symbol: "globe", title: "Grid", detail: app.settings.joinGrid ? "joins" : "off", dot: app.settings.joinGrid ? .green : .secondary)
+            ForEach(connectorList) { c in
+                let missing = missingKeys.contains(c.name)
+                Row(symbol: "key", title: c.name, detail: c.secrets.isEmpty ? "no key needed" : missing ? "key missing" : "key in Keychain",
+                    dot: missing ? coral : .green)
+            }
+            Button("Connectors") { app.pane = .connectors }.buttonStyle(.link)
         }
     }
 

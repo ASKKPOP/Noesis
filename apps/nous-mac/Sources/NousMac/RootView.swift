@@ -23,6 +23,7 @@ struct RootView: View {
                         row(.overview)
                         row(.memory)
                         row(.wiki)
+                        row(.skills)
                         row(.connectors)
                     }
                     Section("Machine") {
@@ -66,6 +67,7 @@ struct RootView: View {
         case .overview: OverviewPane()
         case .memory: MemoryPane()
         case .wiki: WikiPane()
+        case .skills: SkillsPane()
         case .connectors: ConnectorsPane()
         case .localAI: LocalAIPane()
         case .logs: LogsPane()
