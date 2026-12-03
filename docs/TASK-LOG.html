@@ -64,6 +64,21 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 77 — 2026‑12‑02 · the Rust Brain gets its research tools: the noesis-tools connector, set up by itself (P4L step 5c, D-MIND-13)</h2>
+  <p class="sub">Class A (an outside process, started and stopped with the Brain; the app's launch and install rules). Operator: “Automatic” (over “only when I add it”).</p>
+  <ul>
+    <li><b>Built</b>: <code>noesis_brain.connectors.tools_server</code> serves the Brain's own tool registry over MCP (stdio); <code>builtin_tools.rs</code> starts it from <code>NOUS_TOOLS</code> and offers its tools under their plain names. The app installs the Brain package for either engine, gives the Rust Brain <code>NOUS_TOOLS</code> once one is installed and restarts it with them. Live: the real program listed web_search, web_fetch, run_code and stopped the connector on SIGTERM.</li>
+    <li><b>Changed rule</b>: P-BRAINENG-01 said the app downloads nothing for the Rust engine; the operator's choice reverses that, so the Lean theorem <code>no_download_for_rust</code> is replaced by <code>install_when_missing</code> and <code>tools_only_from_an_installed_brain</code> (not weakened).</li>
+    <li><b>Open</b>: the Brain release with <code>connectors/</code> is cut by CI on merge; a Brain installed before it has no connector (the Rust Brain logs it and runs without tools until the app updates). Decision 3 (Rust as the default engine). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+         Lean                                                      PBT (cases x seeds)                  Mutation caught
+P-TOOLCONN-01   N/A (V-9.2)  failure_is_a_result, answered_unless_notification         7 fixed cases on the real handler    Lean (2)
+P-TOOLCONN-02   N/A (V-9.2)  no_command_no_connector, bad_argument_no_connector        1,000 x 2 launch; 100 x 2 processes  PBT (B1-B3), Lean (1)
+P-TOOLCONN-03   N/A (V-9.3)  N/A (V-9.3)                                               Python vs Rust live 1,000 x 2        diff (description)
+P-BRAINENG-01   BrainEngine  install_when_missing, tools_only_from_an_installed_brain  swift 5,000 cases x 2 seeds          Swift (S1-S3), Lean (2)
+</pre>
+
   <h2>Session 76 — 2026‑12‑02 · the Rust Brain uses tools: tool use on the wire, the tool loop and the tool cycle (P4L steps 5a–5b)</h2>
   <p class="sub">Class A (a cycle spans model turns and ticks; tools are an outside effect). Operator: “keep going until my other order”; for step 5c: “Automatic”. Plan <code>docs/superpowers/specs/2026-12-02-rust-tool-cycle-plan.md</code>.</p>
   <ul>

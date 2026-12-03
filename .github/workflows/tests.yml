@@ -157,7 +157,7 @@ jobs:
           - group: reads, quiet tick, mind, hooks
             tests: test/test_local_http_properties.py test/test_quiet_tick_properties.py test/test_local_mind_properties.py test/test_hooks_wired_properties.py
           - group: tools
-            tests: test/test_llm_tools_properties.py test/test_tool_cycle_properties.py
+            tests: test/test_llm_tools_properties.py test/test_tool_cycle_properties.py test/test_tools_connector_properties.py
     steps:
       - uses: actions/checkout@v4
 

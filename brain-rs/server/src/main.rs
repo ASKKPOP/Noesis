@@ -32,6 +32,21 @@ async fn main() {
             eprintln!("[Brain:{name}] hooks loaded from {}", home.join("hooks.json").display());
         }
     }
+    // The built-in research tools (P4L step 5c): a separate process the app names in NOUS_TOOLS.
+    let mut builtin = None;
+    if let Some(server) = launch.tools.clone() {
+        let home = launch.nous_home.clone().or_else(|| launch.settings.data_dir.clone()).unwrap_or_else(std::env::temp_dir);
+        match noesis_brain_server::builtin_tools::BuiltinTools::start(server, &home, launch.settings.data_dir.as_deref(), launch.uv.clone()).await {
+            Some(tools) => {
+                let tools = Arc::new(tools);
+                eprintln!("[Brain:{name}] tools: {}", tools.specs_names().join(", "));
+                let set: Arc<dyn noesis_brain_server::tool_loop::ToolSet> = tools.clone();
+                let _ = brain.tools.set(set);
+                builtin = Some(tools);
+            }
+            None => eprintln!("[Brain:{name}] the tools connector did not start: no tool cycle"),
+        }
+    }
     let app = Arc::new(App { brain, secret: launch.secret });
     // The Nous's own clock (D-MIND-10): the only clock a Rust Brain has, since it never joins a Grid.
     if launch.own_clock {
@@ -53,6 +68,9 @@ async fn main() {
     };
     let served = axum::serve(listener, router(app.clone())).with_graceful_shutdown(shutdown).await;
     app.brain.close_hooks().await; // stopping the Brain stops every hook still running
+    if let Some(tools) = builtin {
+        tools.close().await;
+    }
     if let Err(e) = served {
         eprintln!("[Brain] server stopped: {e}");
         std::process::exit(1);

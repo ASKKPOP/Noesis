@@ -164,6 +164,14 @@ pub struct Conversation {
     found: HashSet<String>,
 }
 
+impl Conversation {
+    /// A conversation in which these tools are already found: for a first-party connector whose tools
+    /// are listed to the model up front (built-in, not deferred — the tool cycle's `noesis-tools`).
+    pub fn with_tools(names: impl IntoIterator<Item = String>) -> Conversation {
+        Conversation { found: names.into_iter().collect() }
+    }
+}
+
 pub struct McpHub {
     slots: Vec<Slot>,
     home: PathBuf,
@@ -191,7 +199,12 @@ impl McpHub {
     pub async fn start_with(home: &Path, data_dir: Option<&Path>, uv: Option<String>,
                             secret: &dyn Fn(&str) -> Option<String>, timeouts: Timeouts) -> Option<McpHub> {
         let text = std::fs::read_to_string(home.join("mcp.json")).ok()?;
-        let servers = mcp::parse(&text, secret);
+        Self::start_servers(mcp::parse(&text, secret), home, data_dir, uv, timeouts).await
+    }
+
+    /// Start the given servers (none: no hub).
+    pub async fn start_servers(servers: Vec<Server>, home: &Path, data_dir: Option<&Path>, uv: Option<String>,
+                               timeouts: Timeouts) -> Option<McpHub> {
         if servers.is_empty() {
             return None;
         }
@@ -244,6 +257,18 @@ impl McpHub {
             out.push((slot.spec.name.clone(), st.conn.is_some(), st.backoff));
         }
         out
+    }
+
+    /// The tools of the servers that are up.
+    pub async fn tools(&self) -> Vec<Tool> {
+        let mut all = Vec::new();
+        for slot in &self.slots {
+            let st = slot.state.lock().await;
+            if st.conn.is_some() {
+                all.extend(st.tools.iter().cloned());
+            }
+        }
+        all
     }
 
     /// The prompt section with the connectors' instructions, if any.

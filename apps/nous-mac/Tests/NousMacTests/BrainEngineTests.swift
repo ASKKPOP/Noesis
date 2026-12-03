@@ -63,6 +63,7 @@ final class BrainEngineTests: XCTestCase {
         var g = Gen(state: Self.seed())
         var started = [BrainEngine.python: 0, .rust: 0]
         var refusedOnGrid = 0
+        var tools = 0
         for n in 0..<Self.cases {
             let s = Self.randomSettings(&g)
             let key: String? = Self.pick([nil, "", "sk-ant-abc"], &g)
@@ -102,6 +103,15 @@ final class BrainEngineTests: XCTestCase {
                     XCTAssertNil(c.environment["GRID_URL"], "never a Grid for the Rust Brain")
                     XCTAssertNil(c.environment["PYTHONUNBUFFERED"])
                     XCTAssertEqual(c.environment["BRAIN_HTTP_HOST"], "127.0.0.1")
+                    // P-BRAINENG-01: its tools come from the installed Brain package when there is one
+                    if !s.brainDir.isEmpty && exists(s.python) {
+                        let doc = try? JSONSerialization.jsonObject(with: Data((c.environment["NOUS_TOOLS"] ?? "").utf8)) as? [String: Any]
+                        XCTAssertEqual(doc?["command"] as? String, s.python, "case \(n)")
+                        XCTAssertEqual(doc?["args"] as? [String], ["-m", "noesis_brain.connectors.tools_server"], "case \(n)")
+                        tools += 1
+                    } else {
+                        XCTAssertNil(c.environment["NOUS_TOOLS"], "case \(n): no installed Brain, no tools")
+                    }
                     // P-BRAINENG-03: the same Nous as the Python engine would get
                     var py = s
                     py.brainEngine = .python
@@ -116,13 +126,14 @@ final class BrainEngineTests: XCTestCase {
                     }
                 }
             }
-            // the Python Brain is downloaded only for the Python engine
-            XCTAssertEqual(BrainLaunch.needsPythonInstall(s), s.brainEngine == .python && s.brainDir.isEmpty)
+            // the Brain package is downloaded when there is none, for either engine (the Rust engine's tools)
+            XCTAssertEqual(BrainLaunch.needsPythonInstall(s), s.brainDir.isEmpty)
         }
         // the generator reaches every outcome
         XCTAssertGreaterThan(started[.python]!, 50)
         XCTAssertGreaterThan(started[.rust]!, 50)
         XCTAssertGreaterThan(refusedOnGrid, 50)
+        XCTAssertGreaterThan(tools, 20)
     }
 
     func testSettingsSavedBeforeTheSwitchStayOnPython() throws {
