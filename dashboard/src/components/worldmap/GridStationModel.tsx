@@ -58,7 +58,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                 {/* laid out (not shown) while Bevy starts, so its canvas has a size to draw its first frames in */}
                 <div ref={bevyRef} style={{ ...S.bevy, display: outside.renderer === 'three' ? 'none' : 'block', visibility: bevyOn ? 'visible' : 'hidden' }} data-testid="grid-bevy" data-renderer={outside.renderer} />
                 {/* the arrows pan the outside (map-pan.ts): not while a room is open */}
-                {load.kind === 'ok' && map.inside === null && <MapPanControls onPan={store.pan} />}
+                {load.kind === 'ok' && map.inside === null && <MapPanControls onPress={store.panPress} onRelease={store.panRelease} onStep={store.pan} />}
             </div>
             <aside style={S.side} aria-label="Grid summary">
                 <div style={S.head}>

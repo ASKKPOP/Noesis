@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { keyDir, mapOwnsKey, PAN_DELAY_MS, PAN_DIRS, PAN_REPEAT_MS, PAN_STEP_PX, panDrag, PanHold, stepsAfter, type PanDir, type PanTimers } from '../map-pan';
+import { keyDir, mapOwnsKey, PAN_DELAY_MS, PAN_DIRS, PAN_REPEAT_MS, PAN_STEP_PX, panDrag, PanHold, stepsAfter, type PanDir, type Schedule } from '../map-pan';
 
 const seed = Number(process.env.MAPPAN_SEED ?? Date.now() % 2 ** 31);
 const runs = Number(process.env.MAPPAN_RUNS ?? 1000);
@@ -59,18 +59,15 @@ describe('P-MAPCTL-03 one step its way', () => {
 });
 
 /** A fake clock: timers run in time order as it advances. */
-class Clock implements PanTimers {
+class Clock {
     now = 0;
     private next = 1;
     timers = new Map<number, { at: number; f: () => void }>();
-    setTimeout(f: () => void, ms: number): unknown {
+    schedule: Schedule = (f, ms) => {
         const id = this.next++;
         this.timers.set(id, { at: this.now + ms, f });
-        return id;
-    }
-    clearTimeout(id: unknown): void {
-        this.timers.delete(id as number);
-    }
+        return () => { this.timers.delete(id); };
+    };
     advance(ms: number): void {
         const end = this.now + ms;
         for (;;) {
@@ -98,7 +95,7 @@ describe('P-MAPCTL-04 holding repeats, letting go stops', () => {
         fc.assert(fc.property(fc.array(op, { maxLength: 40 }), (ops) => {
             const clock = new Clock();
             const steps: PanDir[] = [];
-            const hold = new PanHold((d) => steps.push(d), clock);
+            const hold = new PanHold((d) => steps.push(d), clock.schedule);
             // the model: the arrow held, when it was pressed, and the steps of the holds already let go
             let held: PanDir | null = null;
             let since = 0;

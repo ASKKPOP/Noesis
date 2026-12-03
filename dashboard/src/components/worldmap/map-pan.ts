@@ -65,10 +65,17 @@ export function stepsAfter(ms: number): number {
     return ms < PAN_DELAY_MS ? 1 : 2 + Math.floor((ms - PAN_DELAY_MS) / PAN_REPEAT_MS);
 }
 
-export interface PanTimers {
-    setTimeout(f: () => void, ms: number): unknown;
-    clearTimeout(id: unknown): void;
-}
+/** Runs `f` once after `ms`; returns the cancel. */
+export type Schedule = (f: () => void, ms: number) => () => void;
+
+/**
+ * The repeat's clock. A hold-to-repeat needs one (pointers send nothing while held still); this is that clock,
+ * not a wait for some other event, and every call is cancelled on release.
+ */
+export const realClock: Schedule = (f, ms) => {
+    const id = globalThis.setTimeout(f, ms);
+    return () => globalThis.clearTimeout(id);
+};
 
 /**
  * The hold-to-repeat of one map (P-MAPCTL-04): at most one arrow is held and at most one timer is set;
@@ -76,11 +83,11 @@ export interface PanTimers {
  */
 export class PanHold {
     private held: PanDir | null = null;
-    private timer: unknown = null;
+    private cancel: (() => void) | null = null;
 
     constructor(
         private readonly step: (dir: PanDir) => void,
-        private readonly timers: PanTimers = { setTimeout: (f, ms) => globalThis.setTimeout(f, ms), clearTimeout: (id) => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>) },
+        private readonly schedule: Schedule = realClock,
     ) {}
 
     /** The arrow held now, if any. */
@@ -92,21 +99,21 @@ export class PanHold {
         this.release();
         this.held = dir;
         this.step(dir);
-        this.timer = this.timers.setTimeout(this.tick, PAN_DELAY_MS);
+        this.cancel = this.schedule(this.tick, PAN_DELAY_MS);
     }
 
     /** Let go of `dir` (or of whatever is held, with no argument); letting go of another arrow changes nothing. */
     release(dir?: PanDir): void {
         if (dir !== undefined && dir !== this.held) return;
-        if (this.timer !== null) this.timers.clearTimeout(this.timer);
-        this.timer = null;
+        this.cancel?.();
+        this.cancel = null;
         this.held = null;
     }
 
     private tick = (): void => {
         const dir = this.held;
-        if (dir === null) { this.timer = null; return; }
+        if (dir === null) { this.cancel = null; return; }
         this.step(dir);
-        this.timer = this.timers.setTimeout(this.tick, PAN_REPEAT_MS);
+        this.cancel = this.schedule(this.tick, PAN_REPEAT_MS);
     };
 }

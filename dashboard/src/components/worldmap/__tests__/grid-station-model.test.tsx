@@ -276,7 +276,7 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         await waitFor(() => expect(screen.getByTestId('grid-bevy').dataset.renderer).toBe('three'));
         info.mockRestore();
         const panBy = vi.fn();
-        (frame().contentWindow as unknown as { __gridScene: unknown }).__gridScene = { controls: { panBy } };
+        Object.assign(frame().contentWindow!, { __gridScene: { controls: { panBy } } });
         const n = pans().length;
         const right = screen.getByRole('button', { name: 'Move the map right' });
         fireEvent.pointerDown(right, { button: 0, pointerId: 2 });

@@ -1,46 +1,17 @@
 'use client';
 
 /**
- * The map's arrow pad (map-pan.ts, P-MAPCTL-03/04): four buttons over the view, and the keyboard's arrow
- * keys anywhere on the page except while typing. A press pans one step; holding repeats until let go.
+ * The map's arrow pad (map-pan.ts, P-MAPCTL-03/04): four buttons over the view. A press pans one step; holding
+ * repeats until let go. The arrow keys are the store's (grid-station-store.ts), on the same hold.
  */
 
-import { useEffect, useMemo } from 'react';
-import { keyDir, mapOwnsKey, PanHold, type PanDir } from './map-pan';
+import { type PanDir } from './map-pan';
 
 const LABEL: Record<PanDir, string> = { left: 'Move the map left', right: 'Move the map right', up: 'Move the map up', down: 'Move the map down' };
 const GLYPH: Record<PanDir, string> = { left: '←', right: '→', up: '↑', down: '↓' };
 const AREA: Record<PanDir, string> = { up: 'u', left: 'l', right: 'r', down: 'd' };
 
-export default function MapPanControls({ onPan }: { onPan: (dir: PanDir) => void }): React.ReactElement {
-    const hold = useMemo(() => new PanHold((d) => onPan(d)), [onPan]);
-
-    useEffect(() => {
-        const down = (e: KeyboardEvent): void => {
-            const d = keyDir(e.key);
-            if (d === null || !mapOwnsKey(e)) return;
-            e.preventDefault(); // the page does not scroll
-            if (!e.repeat || hold.current !== d) hold.press(d); // the pad repeats on its own clock, not the keyboard's
-        };
-        const up = (e: KeyboardEvent): void => {
-            const d = keyDir(e.key);
-            if (d !== null) hold.release(d);
-        };
-        const off = (): void => hold.release();
-        const hidden = (): void => { if (document.hidden) hold.release(); };
-        window.addEventListener('keydown', down);
-        window.addEventListener('keyup', up);
-        window.addEventListener('blur', off);
-        document.addEventListener('visibilitychange', hidden);
-        return () => {
-            window.removeEventListener('keydown', down);
-            window.removeEventListener('keyup', up);
-            window.removeEventListener('blur', off);
-            document.removeEventListener('visibilitychange', hidden);
-            hold.release();
-        };
-    }, [hold]);
-
+export default function MapPanControls({ onPress, onRelease, onStep }: { onPress: (dir: PanDir) => void; onRelease: (dir: PanDir) => void; onStep: (dir: PanDir) => void }): React.ReactElement {
     const button = (d: PanDir): React.ReactElement => (
         <button
             key={d}
@@ -53,13 +24,13 @@ export default function MapPanControls({ onPan }: { onPan: (dir: PanDir) => void
                 if (e.button > 0) return; // the primary button, a touch or a pen only
                 e.preventDefault();
                 e.currentTarget.setPointerCapture?.(e.pointerId);
-                hold.press(d);
+                onPress(d);
             }}
-            onPointerUp={() => hold.release(d)}
-            onPointerCancel={() => hold.release(d)}
-            onLostPointerCapture={() => hold.release(d)}
+            onPointerUp={() => onRelease(d)}
+            onPointerCancel={() => onRelease(d)}
+            onLostPointerCapture={() => onRelease(d)}
             // Enter or Space on a focused button: a click with no pointer (detail 0) is one step
-            onClick={(e) => { if (e.detail === 0) onPan(d); }}
+            onClick={(e) => { if (e.detail === 0) onStep(d); }}
             onContextMenu={(e) => e.preventDefault()}
         >
             {GLYPH[d]}
