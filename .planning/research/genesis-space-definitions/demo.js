@@ -40,44 +40,106 @@
     }
     return parts;
   }
+  // The parcel as it really is: a section of its wing's curved hull, in orbit (no ground, no Earth beneath).
+  // Its own face is the one turned to the viewer: deck 1 owns the outer (floor-side) face, deck 3 the inner face
+  // toward the hub, deck 2 the long side wall. The hull runs on past it on both sides, curving away into space.
+  const HULL_T = 17.5, RING_R = 224;
+  function stars(ctx, d, Wc, Hc, big) {
+    const g = ctx.createRadialGradient(Wc * 0.7, Hc * 0.2, 0, Wc * 0.7, Hc * 0.2, Wc); g.addColorStop(0, '#10141d'); g.addColorStop(1, '#03050a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, Wc, Hc);
+    const n = big ? 260 : 70;
+    for (let i = 0; i < n; i++) { const x = rnd(d, 'sx' + i) * Wc, y = rnd(d, 'sy' + i) * Hc, b = rnd(d, 'sb' + i); ctx.fillStyle = 'rgba(220,230,255,' + (0.25 + 0.6 * b * b) + ')'; ctx.fillRect(x, y, b > 0.92 ? 2 : 1, b > 0.92 ? 2 : 1); }
+  }
   function drawShell(cv, d, big) {
     const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, v = d.shell, L = d.volume.length, W = 40, acc = v.accentHex;
-    ctx.clearRect(0, 0, Wc, Hc);
-    const g = ctx.createLinearGradient(0, 0, 0, Hc); g.addColorStop(0, '#0b0e14'); g.addColorStop(1, '#141922'); ctx.fillStyle = g; ctx.fillRect(0, 0, Wc, Hc);
-    const s = Math.min(Wc / ((L + W) * 0.866 + 4), Hc / ((L + W) * 0.5 + 24)) * 0.97;
-    const P = cam(ctx, s, Wc / 2 - (L - W) * 0.866 * s / 2, Hc / 2 - (L + W) * 0.25 * s + 10 * s);
-    // the hull deck plate of this parcel, with plate seams at the window pitch rhythm
-    block(ctx, P, { x0: 0, x1: L, y0: 0, y1: W, z0: -1.2, z1: 0 }, PAL.deep, 0);
-    const pitch = [3, 4, 5][v.ventPattern % 3];
-    for (let xx = pitch; xx < L; xx += pitch) line(ctx, P, [xx, 0, 0], [xx, W, 0], 'rgba(255,255,255,.07)', 0.6);
-    for (let yy = 8; yy < W; yy += 8) line(ctx, P, [0, yy, 0], [L, yy, 0], 'rgba(255,255,255,.05)', 0.6);
-    // hazard trim (E heavy, F medium), on the near edge
-    if (d.wing === 'E' || d.wing === 'F') for (let xx = 0; xx < L; xx += 1.2) poly(ctx, P, [[xx, W, -0.2], [Math.min(L, xx + 0.6), W, -0.2], [Math.min(L, xx + 0.6), W, -0.9], [xx, W, -0.9]], (Math.round(xx / 1.2) % 2) ? PAL.white : PAL.black);
-    // edge light by deck: d1 continuous, d2 dashed, d3 double
-    const edge = (yy, z) => { if (v.edgeLight === 'dashed') for (let xx = 0; xx < L; xx += 3) line(ctx, P, [xx, yy, z], [Math.min(L, xx + 1.8), yy, z], PAL.edge, big ? 1.6 : 1); else line(ctx, P, [0, yy, z], [L, yy, z], PAL.edge, big ? 1.6 : 1); };
-    edge(W, 0.02); if (v.edgeLight === 'double') edge(W - 0.8, 0.02);
-    line(ctx, P, [L, 0, 0.02], [L, W, 0.02], PAL.edge, big ? 1.2 : 0.8);
-    // truss cage (d1 only): a lattice frame over the deck
-    const parts = shellParts(d);
-    if (v.shellMix === 'truss-cage') { const zc = 10; for (let xx = 0; xx <= L; xx += 8) { line(ctx, P, [xx, 1, 0], [xx, 1, zc], PAL.frame, 1); line(ctx, P, [xx, W - 1, 0], [xx, W - 1, zc], PAL.frame, 1); line(ctx, P, [xx, 1, zc], [xx, W - 1, zc], PAL.frame, 0.8); if (xx + 8 <= L) { line(ctx, P, [xx, 1, 0], [xx + 8, 1, zc], 'rgba(154,161,171,.6)', 0.6); line(ctx, P, [xx, 1, zc], [xx + 8, 1, zc], PAL.frame, 0.8); line(ctx, P, [xx, W - 1, zc], [xx + 8, W - 1, zc], PAL.frame, 0.8); } } }
-    // cable bundle along the far side band: 2-4 white pipes with dark clamps every 3 m (ref 1)
+    ctx.clearRect(0, 0, Wc, Hc); stars(ctx, d, Wc, Hc, big);
+    const deck = Number(d.parcel.slice(-1)), side = deck === 2;
+    // curved frame: s along the wing (0 = parcel start), y across (0..40), z out of the face (+ toward the viewer)
+    const kappa = deck === 1 ? -1 : 1;               // outer face is convex (curves away), inner face concave
+    const span = L * (big ? 0.75 : 0.6);
+    const sc = L / 2;
+    function curve(s, y, z) {
+      const th = (s - sc) / RING_R;
+      if (kappa > 0) { const r = RING_R - z; return [sc + r * Math.sin(th), y, RING_R - r * Math.cos(th)]; }
+      const r = RING_R + z; return [sc + r * Math.sin(th), y, r * Math.cos(th) - RING_R];
+    }
+    const tot = L + 2 * span;
+    const k = Math.min(Wc / ((tot + W) * 0.866 + 6), Hc / ((tot + W) * 0.5 + 40)) * (big ? 1.05 : 1.0);
+    const ox = Wc / 2 - (sc - W / 2) * 0.866 * k, oy = Hc / 2 - (sc + W / 2) * 0.5 * k + (side ? 2 : 6) * k;
+    const iso = (X, Y, Z) => [ox + (X - Y) * 0.866 * k, oy + (X + Y) * 0.5 * k - Z * k];
+    const P = (x, y, z) => { const p = curve(x, y, z); return iso(p[0], p[1], p[2]); };
+    // the hull: segments from far to near. Seen face: the parcel's own (outer, inner, or for deck 2 the side wall,
+    // turned toward the viewer). Armour plates alternate (ref 1); deck window rows run along the side wall.
+    const FW = side ? HULL_T : W, TH = side ? W : HULL_T;   // width of the seen face, and the hull's depth behind it
+    const seg = 3.5, s0 = -span, s1 = L + span;
+    const bandY = dk => [2 + 4.5 * (dk - 1), 2 + 4.5 * dk];                     // deck bands across the side wall
+    const bandZ = dk => { const top = deck === 1 ? [1, 2, 3] : [3, 2, 1]; const i = top.indexOf(dk); return [-2 - 4.5 * (i + 1), -2 - 4.5 * i]; };
+    const tone = TONE[v.lightTone] || '#ffd9a0';
+    for (let s = s0; s < s1; s += seg) {
+      const e = Math.min(s1, s + seg), mine = s >= -0.01 && e <= L + 0.01, fade = mine ? 1 : 0.55;
+      const plate = Math.round(s / seg) % 2 ? '#5d636c' : '#7d848e';
+      poly(ctx, P, [[s, 0, 0], [e, 0, 0], [e, FW, 0], [s, FW, 0]], shade(side ? '#5d6572' : plate, (mine ? 1.05 : 0.62) * fade), 'rgba(0,0,0,.35)');
+      poly(ctx, P, [[s, FW, -TH], [e, FW, -TH], [e, FW, 0], [s, FW, 0]], shade(side ? plate : '#5d6572', 0.6 * fade), 'rgba(0,0,0,.4)');
+      for (const dk of [1, 2, 3]) {
+        const own = mine && dk === deck;
+        if (side) { // window rows on the seen side wall, one per deck
+          const [ya, yb] = bandY(dk), ym = (ya + yb) / 2;
+          if (own) poly(ctx, P, [[s, ya, 0.01], [e, ya, 0.01], [e, yb, 0.01], [s, yb, 0.01]], 'rgba(111,216,255,.10)');
+          for (let w = s + 0.6; w < e - 0.4; w += 1.2) { const on = rnd(d, 'hw' + Math.round(w * 10) + dk) < (own ? 0.85 : 0.35); poly(ctx, P, [[w, ym - 0.6, 0.02], [w + 0.6, ym - 0.6, 0.02], [w + 0.6, ym + 0.6, 0.02], [w, ym + 0.6, 0.02]], on ? tone : '#1b2633'); }
+          line(ctx, P, [s, ya, 0.03], [e, ya, 0.03], 'rgba(0,0,0,.45)', 0.6);
+        } else {
+          const [za, zb] = bandZ(dk), zm = (za + zb) / 2;
+          for (let w = s + 0.6; w < e - 0.4; w += 1.2) { const on = rnd(d, 'hw' + Math.round(w * 10) + dk) < (own ? 0.8 : 0.35); poly(ctx, P, [[w, FW + 0.02, zm - 0.6], [w + 0.6, FW + 0.02, zm - 0.6], [w + 0.6, FW + 0.02, zm + 0.6], [w, FW + 0.02, zm + 0.6]], on ? tone : '#1b2633'); }
+          line(ctx, P, [s, FW + 0.03, za], [e, FW + 0.03, za], 'rgba(0,0,0,.45)', 0.6);
+        }
+      }
+    }
+    poly(ctx, P, [[s1, 0, 0], [s1, FW, 0], [s1, FW, -TH], [s1, 0, -TH]], '#2a2f34', 'rgba(111,216,255,.25)');
+    const edgeW = big ? 1.8 : 1.1;
+    const edge = (a, b) => { if (v.edgeLight === 'dashed') for (let x = 0; x < L; x += 3) line(ctx, P, [x, ...a], [Math.min(L, x + 1.8), ...a], PAL.edge, edgeW); else line(ctx, P, [0, ...a], [L, ...a], PAL.edge, edgeW); if (v.edgeLight === 'double') line(ctx, P, [0, ...b], [L, ...b], PAL.edge, edgeW * 0.7); };
+    if (side) {
+      // deck 2 owns its band of the side wall: edge lights, hatch, masts standing out, beacon, painted code
+      const [ya, yb] = bandY(2), ym = (ya + yb) / 2, hx = L * v.hatchOffsetPct / 100;
+      edge([yb, 0.04], [ya, 0.04]); line(ctx, P, [0, ya, 0.04], [0, yb, 0.04], acc, edgeW); line(ctx, P, [L, ya, 0.04], [L, yb, 0.04], acc, edgeW);
+      poly(ctx, P, [[hx - 1.4, ym - 1.4, 0.05], [hx + 1.4, ym - 1.4, 0.05], [hx + 1.4, ym + 1.4, 0.05], [hx - 1.4, ym + 1.4, 0.05]], PAL.mach, acc);
+      for (let m = 0; m < Math.max(1, v.antennas); m++) { const ax = L * (0.15 + 0.7 * rnd(d, 'ax' + m)), h = 7 + 8 * rnd(d, 'ah' + m); line(ctx, P, [ax, ym, 0], [ax, ym, h], '#d7dadd', big ? 1.8 : 1); [0.5, 0.75].forEach(f => line(ctx, P, [ax - 1, ym, h * f], [ax + 1, ym, h * f], '#d7dadd', 0.8)); const t = P(ax, ym, h); ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(t[0], t[1], big ? 2.6 : 1.5, 0, 7); ctx.fill(); }
+      if (v.beacon) glow(ctx, P(L - 2, ym, 0.6), acc, big);
+      code(ctx, P(L * 0.05, yb - 0.6, 0.05), d, acc, big);
+      return;
+    }
+    edge([W, 0.03], [W - 0.8, 0.03]); line(ctx, P, [0, 0, 0.03], [0, W, 0.03], acc, edgeW); line(ctx, P, [L, 0, 0.03], [L, W, 0.03], acc, edgeW);
+    // cable bundles along the far band (ref 1), clamps every 3 m
     const nb = 2 + (v.ventPattern % 3);
-    for (let k = 0; k < nb; k++) line(ctx, P, [0.5, 1.2 + k * 0.7, 0.35], [L - 0.5, 1.2 + k * 0.7, 0.35], PAL.white, big ? 2 : 1.1);
-    for (let xx = 2; xx < L; xx += 3) line(ctx, P, [xx, 0.9, 0.5], [xx, 1.2 + nb * 0.7, 0.5], PAL.mach, big ? 2.4 : 1.4);
-    // hatch at its seeded offset on the near side band, with hazard rim
+    for (let i = 0; i < nb; i++) line(ctx, P, [0.5, 1.2 + i * 0.7, 0.35], [L - 0.5, 1.2 + i * 0.7, 0.35], PAL.white, big ? 2 : 1.1);
+    for (let x = 2; x < L; x += 3) line(ctx, P, [x, 0.9, 0.5], [x, 1.2 + nb * 0.7, 0.5], PAL.mach, big ? 2.4 : 1.4);
+    // truss cage (outer face only)
+    if (v.shellMix === 'truss-cage') { const zc = 10; for (let x = 0; x <= L; x += 8) { line(ctx, P, [x, 1, 0], [x, 1, zc], PAL.frame, 1); line(ctx, P, [x, W - 1, 0], [x, W - 1, zc], PAL.frame, 1); line(ctx, P, [x, 1, zc], [x, W - 1, zc], PAL.frame, 0.8); if (x + 8 <= L) { line(ctx, P, [x, 1, 0], [x + 8, 1, zc], 'rgba(154,161,171,.6)', 0.6); line(ctx, P, [x, 1, zc], [x + 8, 1, zc], PAL.frame, 0.8); line(ctx, P, [x, W - 1, zc], [x + 8, W - 1, zc], PAL.frame, 0.8); } } }
+    // painted parcel code on the face (ref 4), and the hatch
+    code(ctx, P(L * 0.05, W - 4, 0.05), d, acc, big);
     const hx = L * v.hatchOffsetPct / 100; poly(ctx, P, [[hx - 1.6, W - 3.6, 0.05], [hx + 1.6, W - 3.6, 0.05], [hx + 1.6, W - 0.4, 0.05], [hx - 1.6, W - 0.4, 0.05]], PAL.mach, acc);
-    // blocks, far to near
-    parts.sort((a, b) => (a.x0 + a.y0) - (b.x0 + b.y0)).forEach(b => {
-      const tone = b.i % 2 && v.shellMix === 'plate-octa' ? PAL.deep : (d.wing === 'D' || v.shellMix === 'box-inset' ? PAL.light : PAL.mid);
-      const chamf = v.shellMix === 'plate-octa' ? 2.2 : v.shellMix === 'box-inset' ? 0.9 : 0.4;
-      block(ctx, P, b, tone, chamf, (bb, c) => faceDetail(ctx, P, d, bb, c, big));
+    // modules, far to near: armour (ref 1), inset boxes (ref 2), ribs; each follows the hull's curve
+    shellParts(d).sort((a, b) => (a.x0 + a.y0) - (b.x0 + b.y0)).forEach(b => {
+      const dark = v.shellMix === 'plate-octa' && b.i % 2 === 0;
+      const tone = dark ? '#3a3f46' : v.shellMix === 'box-inset' || d.wing === 'D' ? '#c9cdd4' : '#9aa1ab';
+      const chamf = v.shellMix === 'plate-octa' ? 2.4 : v.shellMix === 'box-inset' ? 1.0 : 0.4;
+      block(ctx, P, b, tone, chamf, (bb, c) => { faceDetail(ctx, P, d, bb, c, big); armour(ctx, P, d, bb, c, big, dark); });
       roofPlant(ctx, P, d, b, chamf, big);
     });
-    // masts with red tips, beacon
-    for (let k = 0; k < v.antennas; k++) { const ax = L * (0.2 + 0.6 * rnd(d, 'ax' + k)), ay = 3 + 4 * k, h = 6 + 8 * rnd(d, 'ah' + k); line(ctx, P, [ax, ay, 0], [ax, ay, h], '#d7dadd', big ? 1.6 : 1); [0.55, 0.8].forEach(f => line(ctx, P, [ax - 1, ay, h * f], [ax + 1, ay, h * f], '#d7dadd', 0.8)); const t = P(ax, ay, h); ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(t[0], t[1], big ? 2.6 : 1.6, 0, 7); ctx.fill(); }
-    if (v.beacon) { const t = P(L - 3, 3, 3); const rg = ctx.createRadialGradient(t[0], t[1], 0, t[0], t[1], big ? 14 : 8); rg.addColorStop(0, acc); rg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(t[0], t[1], big ? 14 : 8, 0, 7); ctx.fill(); }
-    // address plate on the near edge (ref 4: painted bay code)
-    const pl = P(L * 0.08, W, -0.6); ctx.save(); ctx.fillStyle = PAL.deep; ctx.fillRect(pl[0] - 2, pl[1] - (big ? 11 : 7), big ? 70 : 42, big ? 14 : 9); ctx.fillStyle = PAL.white; ctx.font = (big ? 11 : 7) + 'px ui-monospace,monospace'; ctx.fillText(d.parcel, pl[0] + 1, pl[1] + (big ? 0 : -1)); ctx.fillStyle = acc; ctx.fillRect(pl[0] - 2, pl[1] - (big ? 11 : 7), 3, 3); ctx.restore();
+    for (let m = 0; m < v.antennas; m++) { const ax = L * (0.2 + 0.6 * rnd(d, 'ax' + m)), ay = 3 + 4 * m, h = 6 + 8 * rnd(d, 'ah' + m); line(ctx, P, [ax, ay, 0], [ax, ay, h], '#d7dadd', big ? 1.6 : 1); [0.55, 0.8].forEach(f => line(ctx, P, [ax - 1, ay, h * f], [ax + 1, ay, h * f], '#d7dadd', 0.8)); const t = P(ax, ay, h); ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(t[0], t[1], big ? 2.6 : 1.6, 0, 7); ctx.fill(); }
+    if (v.beacon) glow(ctx, P(L - 3, 3, 3), acc, big);
+  }
+  function glow(ctx, t, acc, big) { const r = big ? 14 : 8, rg = ctx.createRadialGradient(t[0], t[1], 0, t[0], t[1], r); rg.addColorStop(0, acc); rg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(t[0], t[1], r, 0, 7); ctx.fill(); }
+  function code(ctx, p, d, acc, big) { ctx.save(); ctx.font = '600 ' + (big ? 13 : 8) + 'px ui-monospace,monospace'; ctx.fillStyle = 'rgba(236,234,228,.9)'; ctx.fillText(d.parcel, p[0], p[1]); ctx.fillStyle = acc; ctx.fillRect(p[0] - (big ? 6 : 4), p[1] - (big ? 10 : 7), big ? 3 : 2, big ? 10 : 7); ctx.restore(); }
+  // ref 1: chamfer edges lit as thin strips, and a lit hex grille panel on the top of armour modules
+  function armour(ctx, P, d, b, c, big, dark) {
+    const { x0, x1, y0, y1, z1 } = b, strip = dark ? '#bff4fb' : 'rgba(111,216,255,.8)';
+    line(ctx, P, [x1, y0 + c, z1 - c * 0.15], [x1, y1 - c, z1 - c * 0.15], strip, big ? 1.4 : 0.8);
+    line(ctx, P, [x0 + c, y1, z1 - c * 0.15], [x1 - c, y1, z1 - c * 0.15], strip, big ? 1.4 : 0.8);
+    if (d.shell.shellMix !== 'plate-octa') return;
+    const gx0 = x0 + c + 0.8, gx1 = Math.min(x1 - c - 0.8, gx0 + 5), gy0 = y0 + c + 0.8, gy1 = Math.min(y1 - c - 0.8, gy0 + 3);
+    if (gx1 - gx0 < 1.5 || gy1 - gy0 < 1) return;
+    poly(ctx, P, [[gx0, gy0, z1 + 0.02], [gx1, gy0, z1 + 0.02], [gx1, gy1, z1 + 0.02], [gx0, gy1, z1 + 0.02]], '#1a1f26', strip);
+    for (let x = gx0 + 0.5; x < gx1 - 0.3; x += 0.7) for (let y = gy0 + 0.45; y < gy1 - 0.3; y += 0.6) { const q = P(x, y, z1 + 0.03); ctx.fillStyle = 'rgba(95,212,230,.75)'; ctx.fillRect(q[0], q[1], big ? 2 : 1, big ? 1.5 : 1); }
   }
   // roof: equipment plinths (ref 1 greebles), and on workshops / plant rooms a round fan housing with a yellow rim (ref 2)
   function roofPlant(ctx, P, d, b, c, big) {
@@ -106,11 +168,15 @@
     // panel seams
     for (let yy = y0 + 3.2; yy < y1 - 0.5; yy += 3.2) line(ctx, P, [x1, yy, z0], [x1, yy, z1 - c - 0.9], 'rgba(0,0,0,.25)', 0.5);
     for (let xx = x0 + 3.2; xx < x1 - 0.5; xx += 3.2) line(ctx, P, [xx, y1, z0], [xx, y1, z1 - c - 0.9], 'rgba(0,0,0,.25)', 0.5);
-    // windows on the +y face: rows per 3.5 m floor, pitch from the definition, split into 1-3 panes
-    const tone = TONE[v.lightTone] || '#ffd9a0', lit = d.zoneKind === 'home' ? 0.45 : 0.7;
-    for (let zz = z0 + 1.2; zz < z1 - c - 1.6; zz += 3.5) for (let xx = x0 + 0.8; xx < x1 - 1; xx += v.windowPitch) {
-      const on = rnd(d, 'win' + Math.round(xx * 10) + ':' + Math.round(zz)) < lit, pw = (v.windowPitch * 0.62) / v.windowSplit;
-      for (let k = 0; k < v.windowSplit; k++) poly(ctx, P, [[xx + k * pw * 1.15, y1 + 0.01, zz], [xx + k * pw * 1.15 + pw, y1 + 0.01, zz], [xx + k * pw * 1.15 + pw, y1 + 0.01, zz + 1.1], [xx + k * pw * 1.15, y1 + 0.01, zz + 1.1]], on ? tone : '#1b2633');
+    // module bays on the +y face (ref 1, ref 2): recessed dark panels in a rhythm set by the definition's pitch, each
+    // with a thin light strip along its top edge (the light tone) and, on some, a lit hex grille; no house windows
+    const tone = TONE[v.lightTone] || '#ffd9a0', lit = d.zoneKind === 'home' ? 0.5 : 0.75, bay = Math.max(2.6, v.windowPitch * 1.6);
+    for (let zz = z0 + 0.9; zz < z1 - c - 2.2; zz += 3.2) for (let xx = x0 + 0.6; xx < x1 - bay + 0.2; xx += bay) {
+      const bw = bay - 0.5, on = rnd(d, 'bay' + Math.round(xx * 10) + ':' + Math.round(zz)) < lit;
+      poly(ctx, P, [[xx, y1 + 0.01, zz], [xx + bw, y1 + 0.01, zz], [xx + bw, y1 + 0.01, zz + 2.0], [xx, y1 + 0.01, zz + 2.0]], '#1e2329', 'rgba(255,255,255,.18)');
+      if (on) line(ctx, P, [xx + 0.15, y1 + 0.02, zz + 1.85], [xx + bw - 0.15, y1 + 0.02, zz + 1.85], tone, big ? 1.6 : 0.9);
+      if (rnd(d, 'grl' + Math.round(xx * 10) + ':' + Math.round(zz)) < 0.45) for (let gx = xx + 0.4; gx < xx + bw - 0.3; gx += 0.55) for (let gz = zz + 0.4; gz < zz + 1.5; gz += 0.45) { const q = P(gx, y1 + 0.03, gz); ctx.fillStyle = 'rgba(95,212,230,.7)'; ctx.fillRect(q[0], q[1], big ? 1.6 : 1, big ? 1.2 : 1); }
+      for (let k = 1; k < v.windowSplit; k++) line(ctx, P, [xx + bw * k / v.windowSplit, y1 + 0.02, zz], [xx + bw * k / v.windowSplit, y1 + 0.02, zz + 2.0], 'rgba(255,255,255,.12)', 0.5);
     }
     // hex vents on the +x face: pattern 0-5 sets count and arrangement
     const nv = 1 + (v.ventPattern % 3), rows = v.ventPattern >= 3 ? 2 : 1;
@@ -188,7 +254,7 @@
     host.querySelectorAll('.cell').forEach(b => b.classList.toggle('on', b.dataset.id === id));
     const purpose = String(d.charter.purpose).replace(/,?\s*accent [a-z-]+/gi, '');
     detail.innerHTML = '<div class="dhead"><div><div class="k">' + esc(d.parcel) + ' · ' + esc(d.zoneName) + ' · deck ' + d.deck + ' · section ' + d.section + (d.spokeFoot ? ' · spoke foot' : '') + '</div><h3>' + esc(d.charter.title) + '</h3><p>' + esc(purpose) + '</p></div></div>' +
-      '<div class="dgrid"><figure><canvas id="bigShell" width="760" height="420"></canvas><figcaption>Outer shell, drawn from the definition (shell mix ' + esc(v.shellMix) + ', accent ' + esc(v.accent) + ')</figcaption></figure>' +
+      '<div class="dgrid"><figure><canvas id="bigShell" width="760" height="420"></canvas><figcaption>Outer shell, in orbit: a section of wing ' + d.wing + '’s hull, seen at ' + ({ 1: 'its outer (floor-side) face', 2: 'its long side wall', 3: 'its inner face, toward the hub' })[d.deck] + '. Shell mix ' + esc(v.shellMix) + ', accent ' + esc(v.accent) + '.</figcaption></figure>' +
       '<figure><canvas id="bigPlan" width="760" height="420"></canvas><figcaption>Interior starter plan (' + esc(a.kindOfSpace) + ')</figcaption></figure></div>' +
       '<div class="dgrid"><table class="kv">' + row('Type', esc(a.name) + ' <span class="muted">(' + esc(d.archetype) + ')</span>') + row('Kind of space', esc(d.charter.kindOfSpace)) + row('Sign', d.charter.sign ? esc(d.charter.sign) : '<span class="muted">none in public (a home)</span>') + row('Zone kind', esc(d.zoneKind)) + row('Land', esc(d.landStatus) + (d.offer ? ' · ' + esc(d.offer) : '')) + row('Size', d.volume.length + ' × ' + d.volume.width + ' × ' + d.volume.height + ' m') + row('Develop', esc(a.develop)) + '</table>' +
       '<table class="kv">' + row('Shell mix', esc(v.shellMix)) + row('Accent', '<span class="sw" style="background:' + v.accentHex + '"></span>' + esc(v.accent)) + row('Light tone', esc(v.lightTone)) + row('Vent pattern', v.ventPattern) + row('Masts · beacon', v.antennas + ' · ' + (v.beacon ? 'yes' : 'no')) + row('Windows', 'pitch ' + v.windowPitch + ' m, ' + v.windowSplit + ' pane' + (v.windowSplit > 1 ? 's' : '')) + row('Edge light', esc(v.edgeLight)) + row('Hatch offset', v.hatchOffsetPct + '%') + row('Layout · mirror · density', v.layoutVariant + ' · ' + (v.mirrorZ ? 'z mirrored' : 'as drawn') + ' · ' + v.density) + row('Seed', 'fnv1a32 genesis:' + esc(d.parcel) + ', salt ' + d.seed.salt) + '</table></div>' +
