@@ -64,6 +64,14 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 80 — 2026‑12‑03 · Genesis guide map, guide panel and citizenship strip shipped to /grids/</h2>
+  <p class="sub">Class C here: no logic changes in this repo, only generated pages and a report. The logic and its tests are in the builder (PRs 81, 82 and 83). Operator: “Yes, deploy them”, “guide me implement report by html”.</p>
+  <ul>
+    <li><b>Pages</b>: <code>docs/grids/index.html</code> was regenerated with <code>crew viewer</code> from builder <code>556d61d</code>, and it now has the citizenship strip and the top-left guide panel. <code>docs/grids/map.html</code> (new) is the flat guide map, written by <code>crew guide-map</code>.</li>
+    <li><b>Report</b>: <code>docs/reports/genesis-guide-features-2026-12-03.html</code> and <code>.md</code> explain how the three features are built. <code>docs/reports/index.html</code> was rebuilt.</li>
+    <li><b>New-space page</b> (operator: “so real growth needs new space. what does meaning, make html with visualization”): <code>docs/reports/genesis-new-space-2026-12-03.html</code> and <code>.md</code>, measured at <code>c64f46a</code>. Every parcel is taken (156 of 156) and the wing faces are 74–80% covered (2 of 156 hatch spots fit). The rooms are <b>not</b> full, which corrects an earlier claim: median 39% of floor used with aisles counted, and 3 of 84 rooms at 70% or more.</li>
+    <li><b>Follow-up (builder PR 84, approved on #230)</b>: the open <code>genesis.json</code> gains <code>model.rooms</code>, a sign and part-kind counts for non-home rooms only (P-PUBROOMS-01, a property test with generated zones). The map names rooms from it, and the guide panel links to <code>map.html</code>. Pages were regenerated from builder <code>ab24345</code>.</li>
+  </ul>
   <h2>Session 79 — 2026‑12‑03 · the brain CI job that hung: <code>HookEngine.drain</code> spun forever on Python 3.12 (P-HOOKS-07)</h2>
   <p class="sub">Class A (when a wait ends, over event-loop steps). It blocked every PR's brain job, intermittently and only in CI.</p>
   <ul>
