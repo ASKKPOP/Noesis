@@ -360,6 +360,15 @@ All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md m
 skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
 4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
 
+## Rust Brain port — P4L step 5b BUILT 2026-12-02 (the tool loop + tool cycle)
+
+`brain-rs/server/src/tool_loop.rs` (`ToolSet`, `run_tools`, `tool_cycle_due`, `tool_cycle`; `Brain.tools`, `Mind.last_tool_tick`,
+`MindDue.tool`, started first in `start_mind`). Fixture `ticks_tools.json` (`brain/scripts/parity_tool_cycle.py`);
+P-TOOLLOOP-01…04 (TLA+ `ToolCycle.tla`, Lean `ToolCycle.lean`, proptest `tool_cycle_properties.rs`, differential
+`test_tool_cycle_properties.py`; replay takes `tool_specs` + `tool_answers`). Found: the differential first ran Python
+without `use_own_clock()` (it switches the handler, not just reports) — fixed in the test. No tools are given to a Rust
+Brain the app starts until 5c (`noesis-tools` MCP connector). Next: 5c.
+
 ## Rust Brain port — P4L step 5a BUILT 2026-12-02 (tool use on the wire; plan `docs/superpowers/specs/2026-12-02-rust-tool-cycle-plan.md`)
 
 `generate_with_tools` in `brain-rs/server/src/llm.rs` (Ollama: `to_ollama_messages`, `read_ollama_tools`; Claude:

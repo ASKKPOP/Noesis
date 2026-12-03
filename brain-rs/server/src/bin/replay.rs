@@ -4,6 +4,7 @@
 //! Reads one JSON request from the file named on the command line:
 //! `{"yaml": …, "did": …, "data_dir": "…" or null, "ticks": [1, 2, …]}`, with optionally
 //! `"nous_home": "…"` (its hooks.json starts the Nous's hooks; each tick waits for them),
+//! `"tool_specs"` and `"tool_answers"` (stand-in tools for the tool cycle),
 //! `"env": {"LLM_PROVIDER": …, "OLLAMA_HOST": …, …}` (the model to ask; without it the model is
 //! unreachable) and `"memories": [[type, content, importance, source_did, location, tick,
 //! created_at], …]` (written into the data folder before the first tick). Opens a Brain, runs the
@@ -77,6 +78,24 @@ async fn main() {
         }
     }
     let brain = std::sync::Arc::new(brain);
+    // `"tool_specs"` + `"tool_answers"`: stand-in tools with fixed answers (`FixedTools`; a `!` answer fails).
+    if let (Value::List(specs), Value::Object(answers)) = (get("tool_specs"), get("tool_answers")) {
+        use noesis_brain_server::llm::ToolSpec;
+        let specs = specs
+            .iter()
+            .map(|t| {
+                let Value::Object(t) = t else { panic!("a tool spec is not an object") };
+                let text = |k: &str| match noesis_brain::json::get(t, k) {
+                    Some(Value::Str(v)) => v.clone(),
+                    _ => panic!("tool {k}"),
+                };
+                ToolSpec { name: text("name"), description: text("description"), input_schema: noesis_brain::json::get(t, "input_schema").cloned().unwrap_or(Value::Null) }
+            })
+            .collect();
+        let tools: std::sync::Arc<dyn noesis_brain_server::tool_loop::ToolSet> =
+            std::sync::Arc::new(noesis_brain_server::tool_loop::FixedTools { specs, answers });
+        let _ = brain.tools.set(tools);
+    }
     // `"nous_home"`: the Nous's home folder, whose hooks.json starts the hooks (D-MIND-11).
     if let Value::Str(home) = get("nous_home") {
         brain.start_hooks(std::path::Path::new(&home));

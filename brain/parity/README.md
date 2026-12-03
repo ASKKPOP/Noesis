@@ -31,6 +31,7 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 | `ticks_mind.json` | a local Nous's mind on its own clock (port piece P4L step 2) with a scripted model server, for five Nous (Ollama and Claude, with and without a data folder, the model down then up) over 244 ticks: after every tick (its background steps finished) every request the model server was sent, byte for byte, the `/local/state` answer, the four state hashes, and the rows of the memories table and the goal ledger. Covers the rest gate, the planner refilling a dry ledger (and its 200-tick cooldown), every decision (work a task, finish it, fail it at the third attempt, speak, rest, move, an unreadable reply) and reflections (with and without `WIKI_UPDATE:`, empty, failed on both models). A memory's wall-clock time is written `<now>`; in the reflection prompt, `[<now>]` to the minute |
 | `llm_tools.json` | tool use on the wire (port piece P4L step 5a): `generate_with_tools` of the Ollama client (14 cases: zero, one and several tool calls, arguments as objects, JSON text and garbage, the loop's second turn with `tool_use` / `tool_result` blocks, odd message shapes, errors), the Claude client (6: text and `tool_use` blocks, a retry after 529, a 400) and the router (5): what is sent, byte for byte, and how each reply or failure reads |
 | `hooks_wired.json` | a Nous's hooks wired into the Brain (port piece P4L step 4): four Nous with a home folder's `hooks.json` (command hooks that print their event or fail, prompt hooks asking a scripted model, an invalid file), reminders and a decision that finishes a task, over 32 steps: after the hooks start and after every tick or chat, every request the model was sent, `/local/state`, the four state hashes and the memory rows |
+| `ticks_tools.json` | the tool cycle on a Nous's own clock (port piece P4L step 5b): five Nous ticked 1–560 (curiosity reaches 0.6 at about tick 500), stand-in tools with fixed answers, scripted tool-loop turns: a cycle ending in text, an unknown and a failing tool, a PreToolUse hook that blocks a call and a PostToolUse hook that sees each result, a cycle cut off after six turns, the same on Claude; at eleven recorded ticks the requests, `/local/state`, the four state hashes and the memories, and what the PostToolUse hook wrote |
 | `local_chat.json` | `POST /local/chat` and `/local-ai/*` through the real HTTP server with a scripted model server behind it, for six Nous (Ollama and Claude, with and without a data folder, a base path, models from `LLM_MODEL` or the configuration): every answer (69 requests), every request the Brain sent the model, and the memories kept. A memory's wall-clock time is written `<now>` |
 
 ## Rules
@@ -136,13 +137,11 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   `user-agent` / `accept-encoding`. The model servers do not read them.
 - **Not read:** a `Retry-After` given as an HTTP date (the Rust Brain falls back to the SDK's
   backoff); the retry delays carry jitter in both and are never compared.
-- **The tool cycle is not in the Rust Brain** (the owner's hybrid decision: tools stay Python, as
-  MCP connectors). The planner, the decision and reflection are (P4L step 2, `ticks_mind.json`). Both
-  Python adapters report tool support, and the curiosity drive starts at 0.5 and rises 0.0002 a
-  tick, so a Python Nous on its own clock starts a tool cycle from about its 500th tick, every 50
-  ticks; the Rust Nous never does, and from then on the two Brains part (memories, and what the
-  later prompts read). Until the Rust Brain asks MCP connectors, a Nous that should use tools runs
-  on the Python engine.
+- **The tool cycle's tools.** The Rust Brain runs the tool cycle as Python does (P4L step 5b,
+  `ticks_tools.json`), but its tools come from a connector (the owner's hybrid decision: tools stay
+  Python, as MCP connectors), which is step 5c. Until then a Rust Nous started by the app has no
+  tools, so it starts no tool cycle where a Python Nous starts one from about its 500th tick (its
+  curiosity starts at 0.5 and rises 0.0002 a tick), and from then on the two Brains part.
 - **When a tick's hooks start.** The Rust Brain starts the hooks a tick fires (Tick, ReminderFired)
   once the tick body is done; Python starts them at once, but they cannot run until the tick
   yields. The order of what they read and write is the same (`hooks_wired.json`).

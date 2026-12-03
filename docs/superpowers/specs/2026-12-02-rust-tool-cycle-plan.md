@@ -57,6 +57,13 @@ set, pinned by `ticks_tools.json`: a Nous past curiosity 0.6 with a scripted mod
 tools (identical answers on both engines), tick by tick. Hooks PreToolUse/PostToolUse wired in.
 Properties: at most 6 model turns; a blocked tool never runs; one cycle at a time; the trigger.
 
+*Built 2026-12-02.* `brain-rs/server/src/tool_loop.rs`: `ToolSet` (the tools a Nous may use),
+`run_tools` (the loop, with PreToolUse/PostToolUse) and the cycle, started first among the mind's
+steps after the rest gate. Fixture `ticks_tools.json` (5 Nous × 560 ticks); P-TOOLLOOP-01…04 (TLA+
+`ToolCycle.tla`, Lean `ToolCycle.lean`, proptest, a live differential with stand-in tools through the
+replay program). Not "one cycle at a time": Python has no such guard (only the 50-tick cooldown), so
+neither has Rust.
+
 **5c. `noesis-tools` as an MCP server** in the Brain's Python package, run by the Rust Brain through
 `NOUS_UV`; the differential test runs both Brains with real `web_fetch` against a local page and
 `run_code` when Docker is present. Then decision 3 (Rust as the default engine) can be put to the
