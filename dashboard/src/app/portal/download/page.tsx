@@ -109,7 +109,7 @@ export default async function DownloadPage() {
             )}
 
             <Section title="Install">
-                <ol style={{ ...body, paddingLeft: 18, margin: 0 }}>
+                <ol style={{ ...body, listStyle: 'decimal', paddingLeft: 20, margin: 0 }}>
                     <li>Open the downloaded zip; it unpacks <b>Nous.app</b>. Move it to Applications.</li>
                     <li>
                         The first time, macOS says it cannot check the app: Nous is not yet notarized by Apple. Open
