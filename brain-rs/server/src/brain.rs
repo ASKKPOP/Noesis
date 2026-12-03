@@ -248,6 +248,8 @@ pub struct Brain {
     pub reflection_inflight: AtomicBool,
     /// The mind's background steps still running (`mind.rs`).
     pub background: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    /// The Nous's hooks (D-MIND-11), from `NOUS_HOME/hooks.json`; none without a valid file.
+    pub hooks: std::sync::OnceLock<crate::hooks::HookEngine>,
 }
 
 impl Brain {
@@ -269,6 +271,7 @@ impl Brain {
             mind_step_inflight: AtomicBool::new(false),
             reflection_inflight: AtomicBool::new(false),
             background: Mutex::new(Vec::new()),
+            hooks: std::sync::OnceLock::new(),
             nous,
             did: settings.did.clone(),
             grid_name: settings.grid_name.clone(),
@@ -317,6 +320,8 @@ impl Brain {
             let telos = self.lock_telos().clone();
             let mut thymos = lock(&self.thymos);
             thymos.apply_triggers(&request.text, TRIGGER_INTENSITY);
+            let seen = self.lock_mind().last_tick_seen.unwrap_or(0).max(0);
+            self.fire_hook("ChatReceived", &request.text, seen, vec![("message".into(), Value::Str(request.text.clone()))]);
             let mut input = SystemPromptInput::new(&self.nous.psyche, &thymos, &telos);
             input.grid_name = &self.grid_name;
             input.location = &self.location;

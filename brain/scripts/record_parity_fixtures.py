@@ -52,6 +52,7 @@ from scripts.parity_local import local_http_fixture, pyyaml_fixture, sqlite_fixt
 from scripts.parity_chat import llm_wire_fixture, local_chat_fixture
 from scripts.parity_ticks import ticks_quiet_fixture
 from scripts.parity_clock import own_clock_fixture
+from scripts.parity_hooks_wired import hooks_wired_fixture
 from scripts.parity_mind import ticks_mind_fixture
 from scripts.parity_hooks import hooks_fixture
 
@@ -846,6 +847,7 @@ FIXTURES = {
     "ticks_quiet": ticks_quiet_fixture,
     "own_clock": own_clock_fixture,
     "ticks_mind": ticks_mind_fixture,
+    "hooks_wired": hooks_wired_fixture,
     "hooks": hooks_fixture,
 }
 
