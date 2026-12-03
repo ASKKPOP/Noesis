@@ -69,6 +69,9 @@ server {
     # Reports — every HTML report for the project, listed at /reports/ (guide container).
     location /reports/  { proxy_pass http://noesis_guide; }
     location = /reports { return 302 /reports/; }
+    # A browser that kept an old, wrong 301 (/reports/ -> /index, before 560ef7f2) lands on /index: send it to the
+    # reports. 302 so this one is never kept. The dashboard has no /index page.
+    location = /index { return 302 /reports/; }
     # Live Grid view (viewer page + data pushed by the builder) — served by the guide container.
     location /grids/  { proxy_pass http://noesis_guide; }
     location = /grids { return 302 /grids/; }
