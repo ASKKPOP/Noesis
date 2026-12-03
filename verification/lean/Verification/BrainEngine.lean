@@ -53,7 +53,13 @@ def command (s : Settings) (program : Option String) (sh : Shared) : Outcome :=
       | none => .refused "no program"
       | some p => if s.config = "" then .refused "no config" else .rust p (configFile s) sh
 
-def needsPythonInstall (s : Settings) : Bool := s.engine == .python && s.brainDir == ""
+/-- The app installs the Brain package when it has none, for either engine: the Python engine runs it,
+the Rust engine runs its tools from it (operator 2026-12-02, "Automatic"; P4L step 5c). -/
+def needsPythonInstall (s : Settings) : Bool := s.brainDir == ""
+
+/-- `NOUS_TOOLS` for the Rust engine: the installed package's Python, or none. -/
+def toolsCommand (s : Settings) : Option String :=
+  if s.engine = .rust && s.brainDir ≠ "" && s.pythonOk then some s.brainDir else none
 
 /-- P-BRAINENG-02: the Rust Brain is never started for a Nous that joins a Grid. -/
 theorem rust_never_on_a_grid (s : Settings) (p : Option String) (sh : Shared) (h : s.joinsGrid = true) :
@@ -83,9 +89,18 @@ theorem rust_needs_no_python (s : Settings) (p : String) (sh : Shared)
     command s (some p) sh = .rust p (configFile s) sh := by
   simp [command, h1, h2, h3]
 
-/-- P-BRAINENG-01: the app downloads the Python Brain only for the Python engine. -/
-theorem no_download_for_rust (s : Settings) (h : s.engine = .rust) : needsPythonInstall s = false := by
-  simp [needsPythonInstall, h]
+/-- P-BRAINENG-01: the app installs the Brain package exactly when it has none, whatever the engine. -/
+theorem install_when_missing (s : Settings) : needsPythonInstall s = true ↔ s.brainDir = "" := by
+  simp [needsPythonInstall]
+
+/-- P-BRAINENG-01: the Rust engine gets tools only from an installed package, and the Python engine
+never gets them this way. -/
+theorem tools_only_from_an_installed_brain (s : Settings) (c : String) (h : toolsCommand s = some c) :
+    s.engine = .rust ∧ s.brainDir ≠ "" ∧ s.pythonOk = true := by
+  unfold toolsCommand at h
+  split at h
+  · rename_i hc; simp at hc; exact ⟨hc.1.1, hc.1.2, hc.2⟩
+  · simp at h
 
 /-- P-BRAINENG-03: when both engines start, they are given the same Nous and the same file
 (a relative path, which Python reads from its Brain folder, is resolved against that folder). -/
@@ -102,7 +117,8 @@ theorem same_nous_both_engines (s : Settings) (p : String) (sh : Shared)
 #print axioms rust_needs_the_program
 #print axioms python_ignores_the_program
 #print axioms rust_needs_no_python
-#print axioms no_download_for_rust
+#print axioms install_when_missing
+#print axioms tools_only_from_an_installed_brain
 #print axioms same_nous_both_engines
 
 end BrainEngine

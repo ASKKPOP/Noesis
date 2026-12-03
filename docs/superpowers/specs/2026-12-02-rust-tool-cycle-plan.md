@@ -69,6 +69,19 @@ neither has Rust.
 `run_code` when Docker is present. Then decision 3 (Rust as the default engine) can be put to the
 operator with no known behavioural difference left for a local Nous.
 
+*Operator decision 2026-12-02:* **Automatic** — the app sets the tools up by itself for every Nous on
+the Rust engine, downloading the signed Brain package once (over "only when I add it on the Connectors
+screen").
+
+*Built 2026-12-02.* `brain/src/noesis_brain/connectors/tools_server.py` (stdio JSON-RPC, standard
+library and the Brain's own registry); `brain-rs/server/src/builtin_tools.rs` (`NOUS_TOOLS`, the
+connector's tools under their plain names through the MCP hub's gate and journal); the app installs the
+Brain package for either engine and gives the Rust Brain `NOUS_TOOLS`, restarting it once installed.
+P-TOOLCONN-01…03 (Lean `ToolConn.lean`, proptest with the echo connector, a live differential with the
+real tools offline) and P-BRAINENG-01 restated. The release that carries `connectors/` is made by CI
+when this merges (`brain-release.yml`); a Brain installed before it has no connector, so the Rust Brain
+logs "the tools connector did not start" and runs without tools until the app updates the Brain.
+
 ## 5. Verification
 
 Class A (behaviour over time: a cycle spans model turns and ticks; tools are an outside effect).
