@@ -777,24 +777,26 @@ function foilTexture() {
   for (let i = 0; i < 256; i += 2) for (let j = 0; j < 256; j += 2) { const v = vnoise(i / 9, j / 9, 0, 5); const k = 150 + 100 * v; g.fillStyle = 'rgb(' + k + ',' + (k * 0.78 | 0) + ',' + (k * 0.38 | 0) + ')'; g.fillRect(i, j, 2, 2); }
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t;
 }
-// window band along one wing side: one row per deck × one column per section; a parcel with a built interior is lit
+// the wing's long side, one band per deck (D-V3-50: no windows): armour panels with seams, a conduit tray along each
+// deck, and where a parcel is built (or being looked into) a cool work-light strip and a pair of cyan status pips;
+// red marker pips at each parcel wall. Nothing here is glass.
 function windowTexture(a, forceLit) {
   const W = 2048, H = 32 * a.decks, rowH = H / a.decks, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   g.fillStyle = '#5d6572'; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < W; i += 16) { g.fillStyle = 'rgba(0,0,0,' + (0.05 + 0.08 * hash(i, 1, 2, 3)) + ')'; g.fillRect(i, 0, 16, H); }
-  const per = W / a.n, commons = a.zone === 'infrastructure';
+  for (let i = 0; i < W; i += 24) { g.fillStyle = 'rgba(0,0,0,' + (0.05 + 0.08 * hash(i, 1, 2, 3)) + ')'; g.fillRect(i, 0, 24, H); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(i, 0, 1, H); }
+  const per = W / a.n;
   for (let p = 0; p < a.n; p++) {
     for (let d = 0; d < a.decks; d++) { // canvas top = the floor side = deck 1
-      const y = d * rowH + rowH * 0.3, deckOpen = d < a.open, pc = parcelAt(a, p + 1, d + 1);
+      const y = d * rowH, pc = parcelAt(a, p + 1, d + 1);
       const lit = (pc && (pc.state === 'starter_built' || INTERIORS.has(pc.id))) || (forceLit && forceLit.section === p + 1 && forceLit.deck === d + 1);
-      for (let x = p * per + 3; x < (p + 1) * per - 3; x += 7) {
-        let col = 'rgba(20,26,36,1)';
-        if (lit) col = commons ? 'rgba(235,242,255,' + (0.75 + 0.25 * hash(x, d, p, 4)) + ')' : 'rgba(255,' + (196 + 30 * hash(x, d, 1, 5) | 0) + ',120,' + (0.7 + 0.3 * hash(x, d, p, 6)) + ')';
-        else if (deckOpen && hash(x, d, p, 7) < 0.12) col = 'rgba(120,150,190,.55)'; // service lights in empty space
-        g.fillStyle = col; g.fillRect(x, y, 4, rowH * 0.4);
+      g.fillStyle = 'rgba(20,24,30,.9)'; g.fillRect(p * per, y + rowH * 0.58, per, rowH * 0.12); // the deck's conduit tray
+      if (lit) {
+        g.fillStyle = 'rgba(225,238,255,.85)'; g.fillRect(p * per + 6, y + rowH * 0.2, per - 12, 2); // work-light strip
+        g.fillStyle = 'rgba(95,212,230,.95)'; g.fillRect(p * per + per * 0.5 - 6, y + rowH * 0.36, 4, 4); g.fillRect(p * per + per * 0.5 + 2, y + rowH * 0.36, 4, 4); // status pips
       }
     }
     g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(p * per, 0, 2, H); // parcel wall
+    g.fillStyle = 'rgba(255,64,64,.8)'; g.fillRect(p * per + 3, 2, 3, 3); // marker pip
   }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -919,7 +921,7 @@ const M = {
   reactor: new T.MeshStandardMaterial({ color: 0x0e2230, emissive: 0x6fd8ff, emissiveIntensity: 2.2 }),
   gen: new T.MeshStandardMaterial({ color: 0x241a33, emissive: 0xb48cff, emissiveIntensity: 1.4, metalness: 0.4, roughness: 0.3 }),
   car: new T.MeshStandardMaterial({ color: 0x333333, emissive: 0xffc070, emissiveIntensity: 2.5 }),
-  navR: new T.MeshBasicMaterial({ color: 0xff3030 }), navG: new T.MeshBasicMaterial({ color: 0x30ff60 }),
+  navR: new T.MeshBasicMaterial({ color: 0xff3030 }), navG: new T.MeshBasicMaterial({ color: 0x6fd8ff }),
 };
 M.spoke = M.hull.clone(); M.spoke.map = M.hull.map.clone(); M.spoke.map.repeat.set(2, 6); M.spoke.map.needsUpdate = true;
 function add(mesh, parent) { mesh.castShadow = true; mesh.receiveShadow = true; (parent || station).add(mesh); return mesh; }
@@ -1062,13 +1064,13 @@ function spokeBody(s, si) {
   lips.count = COLLAR_LIPS.length; lips.instanceMatrix.needsUpdate = true; lips.frustumCulled = false; lips.castShadow = true; lips.name = 'collar-lips';
   station.add(lips); LOOK_LAYERS.push(lips);
 }
-// ---------- the wings' city crust, from exterior/<wing>.json ----------
-// Operator, 2026-11-30: "soften these corners … ensure that the exterior finishes are properly applied … more detail".
-// Every block is a clad building: a skirt that meets the hull, a body with rounded edges, and (on a tall block) an
-// inset upper tier, all inside the block's L × H × W from the model. Façades are drawn in the shader in metres
-// (panel seams, a window band per floor with mullions, a roof parapet), so nothing stretches with the block's size;
-// a window glows only by the block's own `lit` value (which windows, by a stable hash). Roof plant is a stable hash
-// of the block too and claims no function: it is drawn only in High quality.
+// ---------- the wings' hull modules, from exterior/<wing>.json ----------
+// Operator, 2026-12-03 (D-V3-50 draft): "Genesis is in space, not on Earth: no windows, nothing roof, no general Earth
+// building." Every block is a hard-surface armour module bolted to the hull, never a building: a chamfered body (45°
+// cuts, not rounded), on a narrower dark standoff mount (not a plinth), with no setback tiers and no rooftop units.
+// Its faces are drawn in the shader in metres: armour panel seams of mixed widths (so nothing reads as storeys), one
+// recessed vent grille per side whose cyan glow is the block's `lit` (waste heat of the work behind it, not windows),
+// and a thin cool edge strip under the top chamfer. Colours: light armour, white armour, mid armour, dark machine.
 //
 // Rounded box (three.js core has none): six faces of a (2k+2)² grid. Each vertex carries a sign per axis (which half
 // of the box it is in) and a unit offset (its direction on the rounding); the vertex shader places it at
@@ -1110,18 +1112,21 @@ const CRUST_FS_HEAD = 'varying vec3 vLoc;\nvarying vec3 vONrm;\nvarying vec3 vSz
   'float cLine(float x, float period, float w) { float f = abs(fract(x / period + 0.5) - 0.5) * period; return 1.0 - smoothstep(0.0, w, f); }\n';
 // the façade in metres: returns (darken, window, lit glow) and sets roughness/metal hints
 const CRUST_FS_COLOR = [
-  'vec3 an = abs(vONrm); float hgt = vLoc.y + 0.5 * vSz.y; float across = an.x > an.z ? vLoc.z : vLoc.x;',
-  'float side = 1.0 - step(0.72, an.y); float roof = step(0.72, vONrm.y);',
-  'float seam = max(cLine(across, 3.2, 0.06), cLine(hgt, 3.5, 0.05)) * side;',
-  'float fl = fract(hgt / 3.5); float band = step(0.42, fl) * step(fl, 0.74) * step(1.1, hgt) * step(hgt, vSz.y - 0.9);',
-  'float mul = fract(across / 1.6); float pane = band * step(0.18, mul) * step(mul, 0.82) * side * uFacade;',
-  'float edgeIn = min(0.5 * vSz.x - abs(vLoc.x), 0.5 * vSz.z - abs(vLoc.z));',
-  'float parapet = roof * (1.0 - smoothstep(0.35, 0.55, edgeIn)); float roofSeam = roof * (1.0 - parapet) * max(cLine(vLoc.x, 2.4, 0.04), cLine(vLoc.z, 2.4, 0.04));',
-  'float cell = cHash(vec3(floor(across / 1.6), floor(hgt / 3.5), vLook.y)); float on = pane * step(cell, vLook.x);',
-  'diffuseColor.rgb *= 1.0 - 0.35 * seam - 0.25 * roofSeam;',
-  'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + 0.06, parapet);',
-  'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.13, 0.18), pane);',
-  'vec3 crustGlow = on * vec3(1.0, 0.70, 0.40) * (0.45 + 0.4 * cHash(vec3(cell, vLook.y, 3.0)));',
+  'vec3 an = abs(vONrm); float hgt = vLoc.y + 0.5 * vSz.y; float across = an.x > an.z ? vLoc.z : vLoc.x; float faceW = an.x > an.z ? vSz.z : vSz.x;',
+  'float side = 1.0 - step(0.72, an.y); float top = step(0.72, vONrm.y);',
+  // armour seams: vertical every 1.5 m; horizontal at two staggered pitches so no band reads as a storey
+  'float sv = cLine(across, 1.5, 0.035); float sh = max(cLine(hgt + 0.37 * vLook.y, 2.25, 0.03) * step(0.5, fract(floor(across / 1.5) * 0.5)), cLine(hgt + 1.1, 3.75, 0.03));',
+  'float seam = max(sv, sh) * side;',
+  'float topSeam = top * max(cLine(vLoc.x, 1.5, 0.03), cLine(vLoc.z, 1.5, 0.03));',
+  // one recessed vent grille per side face: centred across, at about 55% of the height; horizontal slats every 0.15 m
+  'float gw = min(2.4, 0.45 * faceW), gh = min(1.2, 0.3 * vSz.y), gy = 0.55 * vSz.y;',
+  'float inG = side * step(abs(across), 0.5 * gw) * step(abs(hgt - gy), 0.5 * gh) * step(2.0, vSz.y);',
+  'float slat = inG * (1.0 - smoothstep(0.02, 0.05, abs(fract(hgt / 0.15) - 0.5) * 0.15));',
+  // a thin cool edge strip just under the top chamfer, on the sides
+  'float toTop = vSz.y - hgt; float strip = side * step(0.12, toTop) * (1.0 - step(0.24, toTop));',
+  'diffuseColor.rgb *= 1.0 - 0.32 * seam - 0.22 * topSeam;',
+  'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.08, 0.10), inG);',
+  'vec3 crustGlow = (slat * vLook.x * 0.9) * vec3(0.37, 0.83, 0.90) + strip * vec3(0.43, 0.85, 1.0) * 0.55 * uFacade;',
 ].join('\n') + '\n';
 function crustMaterial(name, color, facade) {
   const m = new T.MeshStandardMaterial({ color, metalness: 0.45, roughness: 0.55 });
@@ -1132,8 +1137,8 @@ function crustMaterial(name, color, facade) {
     sh.vertexShader = CRUST_VS_HEAD + sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(rbOff);\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
       .replace('#include <begin_vertex>', CRUST_VS_BEGIN);
     sh.fragmentShader = CRUST_FS_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + CRUST_FS_COLOR)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, pane);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.9, pane);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, inG);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.2, inG);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += crustGlow;');
   };
   m.customProgramCacheKey = () => 'crust-' + name;
@@ -1174,37 +1179,22 @@ const CRUST = {};
     const n = rh.clone().multiplyScalar(face), c = new T.Vector3().crossVectors(t, n).normalize();
     const base = face < 0 ? a.rIn : a.rOut, foot = radial(base, ang, wX(a, u) + b.across);
     const q = new T.Quaternion().setFromRotationMatrix(basis.makeBasis(t, n, c));
-    const hh = k => hash(i, a.id.charCodeAt(0), 5, k), g = 0.2 + 0.32 * hh(36), bronze = hh(37) < 0.3;
-    const tone = [bronze ? g * 1.3 : g, bronze ? g * 1.05 : g, bronze ? g * 0.62 : g * 1.06];
+    const hh = k => hash(i, a.id.charCodeAt(0), 5, k);
+    // armour tones only: light armour, white armour, mid armour, dark machine (no bronze, no Earth materials)
+    const ARM = [[0.79, 0.80, 0.83], [0.92, 0.92, 0.89], [0.54, 0.57, 0.61], [0.23, 0.25, 0.27]];
+    const tone = ARM[Math.min(3, Math.floor(hh(36) * 4))];
     const lit = Math.max(0, Math.min(1, Number(b.lit) || 0)), seed = Math.floor(hh(38) * 997);
     const at = h => foot.clone().addScaledVector(n, h);
-    // the skirt: a low plinth a little wider than the block, standing on the hull, so no block floats
     PICK_PTS.push({ p: at(b.H / 2), info: { type: 'block', a, b, i } });
-    skirt.push([at(SKIRT_H / 2), q, [b.L + 0.8, SKIRT_H, b.W + 0.8], [tone[0] * 0.75, tone[1] * 0.75, tone[2] * 0.75], 0, seed]);
-    // the body, and on a tall block an inset upper tier: together exactly the block's height
-    const tiered = b.H > TALL && hh(39) < 0.75, hBody = (tiered ? b.H * 0.72 : b.H) - SKIRT_H;
-    body.push([at(SKIRT_H + hBody / 2), q, [b.L, hBody, b.W], tone, lit, seed]);
-    let roofH = SKIRT_H + hBody, rL = b.L, rW = b.W;
-    if (tiered) {
-      const hT = b.H - roofH; rL = b.L * 0.74; rW = b.W * 0.74;
-      tier.push([at(roofH + hT / 2), q, [rL, hT, rW], [tone[0] * 1.08, tone[1] * 1.08, tone[2] * 1.08], lit, seed + 1]);
-      roofH = b.H;
-    }
-    // roof plant: 0–3 small units on the top roof, inside the parapet (a stable hash of the block, no function claimed)
-    const units = Math.floor(hh(40) * 4);
-    for (let j = 0; j < units; j++) {
-      const hj = k => hash(i * 5 + j, a.id.charCodeAt(0), 6, k);
-      const ul = 1 + 1.6 * hj(1), uw = 1 + 1.4 * hj(2), uh = 0.6 + 1.0 * hj(3);
-      const mx = Math.max(0, rL / 2 - 0.7 - ul / 2), mz = Math.max(0, rW / 2 - 0.7 - uw / 2);
-      const p = at(roofH + uh / 2).addScaledVector(t, (hj(4) * 2 - 1) * mx).addScaledVector(c, (hj(5) * 2 - 1) * mz);
-      const k2 = 0.55 + 0.25 * hj(6);
-      plant.push([p, q, [ul, uh, uw], [k2, k2, k2 * 1.03], 0, seed + 2 + j]);
-    }
+    // the standoff mount: a dark frame narrower than the module, bolted to the hull (never a wider plinth)
+    skirt.push([at(SKIRT_H / 2), q, [Math.max(0.6, b.L - 1.2), SKIRT_H, Math.max(0.6, b.W - 1.2)], [0.23, 0.25, 0.27], 0, seed]);
+    // the module: one chamfered armour body, the block's full height above the mount
+    body.push([at(SKIRT_H + (b.H - SKIRT_H) / 2), q, [b.L, b.H - SKIRT_H, b.W], tone, lit, seed]);
   });
-  CRUST.blocks = crustLayer('body', body, 2, 0.9, 0xffffff, true); // first: tests find the crust by its count
-  CRUST.tiers = crustLayer('tier', tier, 2, 0.8, 0xffffff, true);
-  CRUST.skirts = crustLayer('skirt', skirt, 1, 0.25, 0xffffff, false);
-  CRUST.plant = crustLayer('plant', plant, 1, 0.2, 0xffffff, false);
+  CRUST.blocks = crustLayer('body', body, 1, 0.5, 0xffffff, true); // first: tests find the crust by its count; k = 1 is a 45° chamfer
+  CRUST.tiers = crustLayer('tier', tier, 1, 0.5, 0xffffff, true); // none: no setback tiers on a space module
+  CRUST.skirts = crustLayer('skirt', skirt, 1, 0.15, 0xffffff, false); // the standoff mounts
+  CRUST.plant = crustLayer('plant', plant, 1, 0.2, 0xffffff, false); // none: no rooftop units (they had no job)
   station.add(CRUST.blocks, CRUST.tiers, CRUST.skirts, CRUST.plant);
   LOOK_LAYERS.push(CRUST.plant);
   applyLook();
@@ -1253,10 +1243,10 @@ const DETAIL = (() => {
       const n = Math.max(1, Math.round(a / 4)), w = a / n;
       for (let i = 0; i < n; i++) box(F, (i + (seg || 0)) % 2 ? 'plate' : 'dark', [-a / 2 + (i + 0.5) * w, 0, c / 2], [w * 0.96, b, c]);
     },
-    window_row(F, p, [a, b, c], lit) { // a frame strip and lit panes every ≈2 m
+    window_row(F, p, [a, b, c], lit) { // drawn as a thermal louvre (D-V3-50: no windows): a dark frame and slats whose cool glow is the heat behind them
       box(F, 'dark', [0, 0, c * 0.3], [a, b * 1.3, c * 0.6]);
-      const n = Math.max(1, Math.round(a / 2)), w = a / n, col = glow(lit);
-      for (let i = 0; i < n; i++) box(F, 'glow', [-a / 2 + (i + 0.5) * w, 0, c * 0.65], [w * 0.7, b, c * 0.1], col);
+      const rows = 4, col = glow(lit, 0x5fd4e6);
+      for (let r = 0; r < rows; r++) box(F, 'glow', [0, -b / 2 + (r + 0.5) * b / rows, c * 0.65], [a * 0.96, b / rows * 0.35, c * 0.1], col);
     },
     antenna(F, p, [a, b, c]) { // mast with cross arms and a tip light
       const r = Math.max(0.08, Math.min(a, b) / 6);

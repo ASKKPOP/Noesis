@@ -4,6 +4,23 @@ import Foundation
 /// sends this app what that panel shows (dashboard/src/components/worldmap/app-bridge.ts `appMapState`); the
 /// app's panel sends back what the person pressed. Pure parts here; P-APPMAP-03.
 enum MapBridge {
+    /// The Grid Builder Crew's flat guide map of a Grid (`/grids/map`), on the same site as the map.
+    static func guideURL(on base: URL, grid: String = "genesis") -> URL {
+        var parts = URLComponents()
+        parts.scheme = base.scheme
+        parts.host = base.host
+        parts.port = base.port
+        parts.path = "/grids/map"
+        parts.queryItems = [URLQueryItem(name: "grid", value: grid)]
+        return parts.url ?? base
+    }
+
+    /// The page shown is the guide map.
+    static func isGuide(_ url: URL?) -> Bool {
+        guard let path = url?.path else { return false }
+        return path == "/grids/map" || path == "/grids/map.html"
+    }
+
     /// The handler name the page posts to (`window.webkit.messageHandlers.nous`).
     static let handler = "nous"
 

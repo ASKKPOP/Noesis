@@ -72,6 +72,35 @@ final class MapBridgeTests: XCTestCase {
         }
     }
 
+    // P-APPMAP-03: the guide map opens on the same site as the map (scheme, host, port), at /grids/map for the Grid,
+    // whatever the map's own path, query or fragment; only that path counts as the guide map.
+    func testGuideMap() throws {
+        var g = Gen(state: seed &+ 4)
+        for _ in 0..<runs {
+            var parts = URLComponents()
+            parts.scheme = g.pick(["https", "http"])
+            parts.host = g.pick(["noesiis.com", "localhost", "example.org"])
+            if g.int(3) == 0 { parts.port = g.pick([8080, 3000]) }
+            parts.path = g.pick(["/worldmap/orbital", "/grids/map", "/", "/portal/auth"])
+            if g.int(2) == 0 { parts.queryItems = [URLQueryItem(name: g.pick(["app", "x"]), value: "1")] }
+            if g.int(3) == 0 { parts.fragment = "f" }
+            let base = try XCTUnwrap(parts.url)
+            let grid = g.pick(["genesis", "moon"])
+            let out = try XCTUnwrap(URLComponents(url: MapBridge.guideURL(on: base, grid: grid), resolvingAgainstBaseURL: false))
+            XCTAssertEqual(out.scheme, parts.scheme)
+            XCTAssertEqual(out.host, parts.host)
+            XCTAssertEqual(out.port, parts.port)
+            XCTAssertEqual(out.path, "/grids/map")
+            XCTAssertEqual(out.queryItems, [URLQueryItem(name: "grid", value: grid)])
+            XCTAssertNil(out.fragment)
+            XCTAssertTrue(MapBridge.isGuide(out.url))
+            XCTAssertEqual(MapBridge.isGuide(base), parts.path == "/grids/map")
+        }
+        XCTAssertFalse(MapBridge.isGuide(nil))
+        XCTAssertFalse(MapBridge.isGuide(URL(string: "https://noesiis.com/grids/map/x")))
+        XCTAssertTrue(MapBridge.isGuide(URL(string: "https://noesiis.com/grids/map.html")))
+    }
+
     // P-APPMAP-03: only the site the app opened, over https (http only on this Mac), may send the panel; a message
     // that is not the map's state (wrong shape, wrong version, not text) is dropped and never crashes.
     func testOnlyTheMapSiteSpeaks() throws {
