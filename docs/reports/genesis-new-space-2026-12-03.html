@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genesis: what is full, and why growth needs new space — 2026-12-03</title>
+<meta name="description" content="What 'real growth needs new space' means for Genesis, measured at commit c64f46a: every parcel is taken and the hull faces are 74–80% covered, but the rooms still have open floor (median 39% used, aisles counted).">
+<style>
+:root{--bg:#FAF9F5;--surface:#FFFFFF;--ink:#29261B;--muted:#6B6A64;--line:#E6E2D6;--accent:#C96442;--soft:#F3EFE6;--ok:#4F7A4A;--warn:#B5851F;
+  --serif:Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#262624;--surface:#2F2F2C;--ink:#F5F4EE;--muted:#B7B5A9;--line:#3E3D38;--accent:#D97757;--soft:#33322E;--ok:#8DBB86;--warn:#D9B25A;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 var(--sans)}
+.wrap{max-width:940px;margin:0 auto;padding:44px 20px 80px}
+.k{font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.25}
+h1{font-size:32px;margin:8px 0 6px}
+h2{font-size:23px;margin:40px 0 10px;padding-top:10px;border-top:1px solid var(--line)}
+.muted{color:var(--muted)}
+code{font:13px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}
+.answer{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 10px 10px 0;padding:14px 18px;margin:20px 0;font-size:16.5px}
+.fix{background:var(--soft);border-left:3px solid var(--warn);padding:10px 14px;border-radius:0 8px 8px 0;margin:16px 0}
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:22px 0}
+.m{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.m .t{font-size:13px;color:var(--muted)} .m .v{font:600 24px var(--serif);margin:2px 0 8px}
+.track{height:10px;background:var(--soft);border-radius:5px;overflow:hidden;border:1px solid var(--line)}
+.fill{height:100%;border-radius:5px}
+.m .s{font-size:13px;color:var(--muted);margin-top:6px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;background:var(--surface);border:1px solid var(--line)}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--soft)} td.n{text-align:right;font-family:var(--mono)}
+svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)}
+svg .sm{font-size:11px;fill:var(--muted)}
+svg .ax{stroke:var(--line)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px} @media (max-width:720px){.two{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:17px}
+</style>
+</head>
+<body><div class="wrap">
+<div class="k">Noēsis · Genesis · measured at commit c64f46a · 2026-12-03</div>
+<h1>What is full in Genesis, and why growth needs new space</h1>
+
+<div class="answer"><b>In one line:</b> Genesis has no empty <i>places</i> left. All 156 parcels already have a room built, and the outside of every wing is three-quarters covered. More citizens, firms or shops need more places, and places can only come from new space: a new deck or new halls. The rooms themselves are <i>not</i> full: there is still open floor inside them.</div>
+
+<div class="fix"><b>Correction.</b> Earlier I told you “the rooms are near full”. Measured properly, that is wrong. A typical non-home room uses about 39% of its floor even after counting the walking aisles around every part, and only 3 of 84 rooms use 70% or more. The crew's passes added less each time because they were kept light (append only, low power, aisles of at least 1.5 m), not because the floor ran out.</div>
+
+<h2>1. Four things, four different answers</h2>
+<div class="meters">
+  <div class="m"><div class="t">Places (parcels) with a room</div><div class="v">156 of 156</div>
+    <div class="track"><div class="fill" style="width:100%;background:var(--accent)"></div></div>
+    <div class="s"><b>Full.</b> 72 are homes, 84 are work, shop and plant rooms. No empty parcel is left to give a newcomer.</div></div>
+  <div class="m"><div class="t">Wing outside faces covered by buildings</div><div class="v">74–80%</div>
+    <div class="track"><div class="fill" style="width:77%;background:var(--accent)"></div></div>
+    <div class="s"><b>Practically full.</b> Of 156 places tried for a 1.4 m service hatch (3 per wing section), only 2 fit.</div></div>
+  <div class="m"><div class="t">Room floor used, aisles counted (median)</div><div class="v">39%</div>
+    <div class="track"><div class="fill" style="width:39%;background:var(--ok)"></div></div>
+    <div class="s"><b>Not full.</b> 84 non-home rooms range from 22.5% to 73.8%.</div></div>
+  <div class="m"><div class="t">Power drawn of usable</div><div class="v">20.32 of ~28.4 MW</div>
+    <div class="track"><div class="fill" style="width:72%;background:var(--warn)"></div></div>
+    <div class="s"><b>Room left.</b> The plant makes 32 MW; without radiators, heat caps usable draw near 28.4 MW.</div></div>
+</div>
+
+<h2>2. Why “new space” and not “more inside”</h2>
+<p>A parcel is a <i>place</i>: one firm's office, one shop, one home. Adding desks to an existing office makes that office bigger, but it does not make room for a second firm. When Genesis grows, it gains people: new citizens who need homes, and new firms that need offices. Each of them needs a parcel of their own, and all 156 are taken.</p>
+<svg viewBox="0 0 900 250" width="100%" role="img" aria-label="Cross-section of a wing: three decks full of parcels and a proposed fourth deck">
+  <text x="20" y="22" font-weight="600">A wing in cross-section (Wing B, business: 8 sections × 3 decks = 24 parcels)</text>
+  <g>
+    <rect x="60" y="40" width="760" height="40" rx="4" fill="none" stroke="currentColor" stroke-dasharray="6 5" style="color:var(--accent)"/>
+    <text x="440" y="65" text-anchor="middle" style="fill:var(--accent)" font-weight="600">option (a): a fourth deck d4 — one new parcel per section (8 on this wing)</text>
+  </g>
+  <g id="decks"></g>
+  <text x="30" y="108" class="sm">d3</text><text x="30" y="153" class="sm">d2</text><text x="30" y="198" class="sm">d1</text>
+  <text x="440" y="240" text-anchor="middle" class="sm">each cell is one parcel (one firm, shop or home), every one built today · the floor is the wing's outer hull</text>
+</svg>
+<script>
+(function(){var g=document.getElementById('decks'),ns='http://www.w3.org/2000/svg';
+for(var d=0;d<3;d++)for(var s=0;s<8;s++){var r=document.createElementNS(ns,'rect');r.setAttribute('x',60+s*95);r.setAttribute('y',88+d*45);r.setAttribute('width',91);r.setAttribute('height',41);r.setAttribute('rx',4);
+r.setAttribute('style','fill:var(--soft);stroke:var(--line)');g.appendChild(r);var t=document.createElementNS(ns,'text');t.setAttribute('x',60+s*95+45);t.setAttribute('y',88+d*45+25);t.setAttribute('text-anchor','middle');t.setAttribute('class','sm');t.textContent='B-0'+(s+1)+'-d'+(3-d);g.appendChild(t);}})();
+</script>
+
+<div class="two">
+  <div class="card"><h3>(a) A fourth deck on the wings</h3>
+    <p>One new parcel per wing section, built the same way as today's decks: 52 in all (A and D 12 each, B, C and E 8 each, F 4). It adds 24 homes in A and D and 28 work places in B, C, E and F. It changes the parcel set the Grid registers and sells under land law, so the Grid side changes first.</p></div>
+  <div class="card"><h3>(b) New commons or civic halls</h3>
+    <p>New shared rooms in the hub or along the spine: halls everyone may use, owned by nobody. It adds public places, not homes or offices. It changes the halls the Grid knows about.</p></div>
+</div>
+<p class="muted">Both touch the Grid's parcel registry and land law, which the first Mac maintains. That is why I asked there (stack #218) before opening anything.</p>
+
+<h2>3. Room floor used, all 84 non-home rooms</h2>
+<p class="muted">Each part standing on the floor is widened by 0.75 m on every side (half the crew's 1.5 m aisle) and drawn on a 25 cm grid. The share of the grid covered is the floor “used”. Wall parts (doors, lights, windows, signs, pipes) are left out. Homes are not measured: they are their Nous's.</p>
+<svg viewBox="0 0 900 260" width="100%" role="img" aria-label="Histogram of room floor use">
+  <line class="ax" x1="60" y1="210" x2="860" y2="210"/>
+  <g id="hist"></g>
+  <text x="460" y="250" text-anchor="middle" class="sm">floor used, aisles counted (%)</text>
+</svg>
+<script>
+(function(){var h=[0,0,14,30,25,10,2,3,0,0],g=document.getElementById('hist'),ns='http://www.w3.org/2000/svg',bw=80,max=30;
+h.forEach(function(n,i){var x=60+i*bw,ht=n/max*170;var r=document.createElementNS(ns,'rect');r.setAttribute('x',x+6);r.setAttribute('y',210-ht);r.setAttribute('width',bw-12);r.setAttribute('height',ht);r.setAttribute('rx',3);
+r.setAttribute('style','fill:'+(i>=7?'var(--accent)':'var(--ok)')+';opacity:.85');g.appendChild(r);
+var t=document.createElementNS(ns,'text');t.setAttribute('x',x+bw/2);t.setAttribute('y',226);t.setAttribute('text-anchor','middle');t.setAttribute('class','sm');t.textContent=(i*10)+'–'+(i*10+10);g.appendChild(t);
+if(n){var c=document.createElementNS(ns,'text');c.setAttribute('x',x+bw/2);c.setAttribute('y',204-ht);c.setAttribute('text-anchor','middle');c.textContent=n;g.appendChild(c);}});})();
+</script>
+<table>
+<tr><th>Zone</th><th style="text-align:right">Rooms</th><th style="text-align:right">Median floor used</th><th>Fullest</th></tr>
+<tr><td>Manufacture (wing E)</td><td class="n">24</td><td class="n">48.1%</td><td>E-06-d2 73.8%, E-04-d2 70.6%, E-07-d2 70.3%</td></tr>
+<tr><td>Shopping (wing C)</td><td class="n">24</td><td class="n">40.9%</td><td></td></tr>
+<tr><td>Business (wing B)</td><td class="n">24</td><td class="n">36.5%</td><td>B-04-d1 61.1%</td></tr>
+<tr><td>Infrastructure (wing F)</td><td class="n">12</td><td class="n">29.9%</td><td></td></tr>
+</table>
+
+<h2>4. Wing outside faces</h2>
+<svg viewBox="0 0 900 230" width="100%" role="img" aria-label="Share of each wing face covered by exterior buildings">
+  <g id="faces"></g>
+  <text x="140" y="222" class="sm">inner face (toward the hub) ■ · outer face ■ · the rest is spoke clearance, edges and the gaps between buildings</text>
+</svg>
+<script>
+(function(){var f={A:[73.6,78.7],B:[73.5,78.3],C:[73.5,79.6],D:[73.7,79.7],E:[73.7,78.6],F:[73.5,78.1]},g=document.getElementById('faces'),ns='http://www.w3.org/2000/svg',y=10;
+Object.keys(f).forEach(function(w){[0,1].forEach(function(k){var v=f[w][k];var bg=document.createElementNS(ns,'rect');bg.setAttribute('x',140);bg.setAttribute('y',y);bg.setAttribute('width',640);bg.setAttribute('height',12);bg.setAttribute('rx',3);bg.setAttribute('style','fill:var(--soft)');g.appendChild(bg);
+var r=document.createElementNS(ns,'rect');r.setAttribute('x',140);r.setAttribute('y',y);r.setAttribute('width',6.4*v);r.setAttribute('height',12);r.setAttribute('rx',3);r.setAttribute('style','fill:var(--accent);opacity:'+(k?1:.55));g.appendChild(r);
+var t=document.createElementNS(ns,'text');t.setAttribute('x',790);t.setAttribute('y',y+10);t.setAttribute('class','sm');t.textContent=v+'%';g.appendChild(t);
+if(!k){var l=document.createElementNS(ns,'text');l.setAttribute('x',30);l.setAttribute('y',y+20);l.textContent='Wing '+w;g.appendChild(l);}y+=15;});y+=4;});})();
+</script>
+
+<h2>5. What can still grow without new space</h2>
+<ul>
+<li><b>Room contents.</b> 81 of 84 non-home rooms use less than 70% of their floor. The emptiest are the plant rooms F-03-d2 (22.5%), F-01-d3 (23.4%) and F-03-d3 (24.6%), and the offices B-08-d2 (25.2%) and B-05-d2 (25.8%). These rooms can take more parts.</li>
+<li><b>Power.</b> About 8 MW of usable draw is left (20.32 of ~28.4 MW), so powered parts can be added too.</li>
+<li><b>Not without new space:</b> new homes for new citizens, new offices or shops for new firms, and more buildings on the wing faces.</li>
+</ul>
+
+<h2>6. How this was measured</h2>
+<p class="muted">From the Genesis model at commit <code>c64f46a</code> (the live one): <code>parcels/*.json</code> for floor sizes, <code>interiors/*.json</code> for parts, <code>exterior/*.json</code> for the buildings on each face (L × W over wing length × width), and <code>structure/wings/*.json</code>. The hatch count is from re-running the hull pass's fit test on this commit: 3 spots per section, 156 in all, 2 fit (one each on wings A and B). The floor measure is an estimate: it treats every part as an upright box, turned by 90° where needed, and ignores clearance beyond 0.75 m.</p>
+</div></body>
+</html>
