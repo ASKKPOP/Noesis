@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Version
@@ -46,5 +46,5 @@ jobs:
         run: |
           gh release create "${{ steps.v.outputs.tag }}" Nous-macOS.zip \
             --title "Nous for Mac ${{ steps.v.outputs.version }}" --latest=false \
-            --notes "Nous for Mac, built from ${GITHUB_SHA} on a GitHub Mac runner (Apple silicon, macOS 14 or later). Signed ad hoc, not notarized.
+            --notes "Nous for Mac, built from ${GITHUB_SHA} on a GitHub Mac runner (macos-latest, Apple silicon); runs on macOS 14 or later. Signed ad hoc, not notarized.
           SHA-256: $(cat sha)"
