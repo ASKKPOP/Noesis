@@ -6,7 +6,7 @@ struct NousMacApp: App {
     @StateObject private var app = AppModel()
 
     var body: some Scene {
-        WindowGroup("Nous") {
+        WindowGroup("Nous", id: "main") {
             RootView()
                 .environmentObject(app)
                 .environmentObject(app.viewer)
@@ -35,6 +35,43 @@ struct NousMacApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Choose Nous Configuration…") { app.chooseConfigFile() }.keyboardShortcut("o")
             }
+        }
+        // Shows that the Nous is still running when its window is closed (D-APP-12).
+        MenuBarExtra {
+            NousMenu().environmentObject(app).environmentObject(app.brain)
+        } label: {
+            NousMenuIcon(brain: app.brain)
+        }
+    }
+}
+
+private struct NousMenuIcon: View {
+    @ObservedObject var brain: BrainProcess
+    var body: some View { Image(systemName: brain.isRunning ? "brain.head.profile.fill" : "brain.head.profile") }
+}
+
+/// The menu-bar menu: whether the Nous runs, and the way back to its window.
+private struct NousMenu: View {
+    @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var brain: BrainProcess
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Text(brain.isRunning ? "\(app.nousName) is running" : "\(app.nousName) is stopped")
+        Button("Open Nous") {
+            NSApp.setActivationPolicy(.regular)
+            openWindow(id: "main")
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        Divider()
+        if brain.isRunning || app.settings.keepBrainRunning {
+            Button("Stop \(app.nousName)") { app.stopBrain() }
+        } else {
+            Button("Start \(app.nousName)") { app.startBrain() }
+        }
+        Divider()
+        Button(app.settings.keepNousRunningAfterQuit && brain.isRunning ? "Quit the App (\(app.nousName) keeps running)" : "Quit Nous") {
+            NSApp.terminate(nil)
         }
     }
 }

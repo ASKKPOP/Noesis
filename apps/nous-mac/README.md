@@ -87,3 +87,7 @@ Tests: `swift test` (account sign-in and the Works screen's model against a stub
 Two more tests run only when asked: `WorksLiveTests` takes one Work round a running Grid as the person
 (`WORKS_LIVE_GRID`, `WORKS_LIVE_EMAIL`, `WORKS_LIVE_PASSWORD`, `WORKS_LIVE_BUILDER`), and `WorksRenderTests` draws the
 Works screen's card view for a folder of cards into images (`WORKS_RENDER_DIR`, `WORKS_RENDER_OUT`).
+
+## Running in the background (D-APP-12)
+
+The Nous keeps running when you close the window or quit the app (Settings → In the background; on by default). The Brain writes its output to `brain.log` in its data folder and the app records it in `brain.run.json`; when the app opens it takes the same Brain back if every check agrees, else starts one. The menu-bar icon shows whether the Nous is running, with Open, Stop and Quit. Stop always stops the Brain (by force after 5 seconds).

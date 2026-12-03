@@ -107,6 +107,15 @@ struct SettingsPane: View {
                      ? "The Rust Brain is built into this app and starts with no Python. It runs chat, the dashboard, live state, memory, the wiki and local AI, and on its own clock it plans, decides and reflects. For its research tools (web search, fetching pages, running code) the app downloads the signed Brain package once, by itself; until then it runs without them. Joining a Grid still needs the Python Brain. Your Nous's memory is the same for both engines. Applies the next time the Brain starts."
                      : "The app downloads the latest Brain by itself, checks that Noēsis signed it, and sets up its Python. Your Nous's memory is kept apart and stays when the Brain is updated.")
             }
+            Section {
+                Toggle("Keep the Nous running when the app quits", isOn: $app.settings.keepNousRunningAfterQuit)
+            } header: {
+                Text("In the background")
+            } footer: {
+                Text(app.settings.keepNousRunningAfterQuit
+                     ? "Closing the window or quitting the app leaves \(app.nousName) running: it keeps its clock, thinks and remembers. The app takes it back when it opens again, and the menu-bar icon shows it is running. Stop in the app always stops it."
+                     : "Quitting the app stops the Brain. Closing the window alone keeps it running while the app stays open in the menu bar.")
+            }
             Section("Advanced: your own Brain folder") {
                 LabeledContent("Brain directory") {
                     HStack {

@@ -107,13 +107,13 @@ final class AppModel: ObservableObject {
 
     private var termination: DispatchSourceSignal?
 
-    /// Quitting stops the Brain; so must being terminated from outside, or the Brain would
-    /// be left running with nothing managing it.
+    /// Being terminated from outside is quitting: the Nous keeps running or stops exactly as on Quit (D-APP-12),
+    /// and a Brain left running has its record, so the app takes it back when it opens.
     private func stopBrainWhenKilled() {
         signal(SIGTERM, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-        source.setEventHandler { [brain] in
-            brain.stop()
+        source.setEventHandler { [weak self] in
+            self?.quit()
             exit(0)
         }
         source.resume()
@@ -184,18 +184,29 @@ final class AppModel: ObservableObject {
     /// Start the Brain and keep it running from now on: it is started again with the app
     /// and restarted whenever it exits, until Stop.
     func startBrain() {
-        startProblem = launchBrain()
-        guard startProblem == nil else { return }
+        Task {
+            startProblem = await resumeOrLaunch()
+            guard startProblem == nil else { return }
+            started()
+        }
+    }
+
+    private func started() {
         settings.keepBrainRunning = true
         brainWatch = FailureWatch()
         brainNotice = nil
         Alerts.askPermission()
     }
 
-    /// The app is closing: the Brain goes with it and comes back the next time the app opens.
+    /// Quitting leaves the Nous running in the background unless the setting says otherwise (D-APP-12); a Brain
+    /// that was stopped stays stopped.
     func quit() {
         quitting = true
-        brain.stop()
+        if settings.keepNousRunningAfterQuit, settings.keepBrainRunning, brain.isRunning {
+            brain.detach()
+        } else {
+            brain.stop()
+        }
     }
 
     /// The only way the Brain stays stopped.
@@ -212,14 +223,60 @@ final class AppModel: ObservableObject {
     func keepAlive() async {
         guard !watching else { return }
         watching = true
-        if settings.keepBrainRunning, !brain.isRunning, let problem = launchBrain() {
-            startProblem = problem
-            brainFailed()
+        if settings.keepBrainRunning, !brain.isRunning {
+            // A Brain left running when the app last quit: take it back rather than start a second one.
+            if let problem = await resumeOrLaunch() {
+                startProblem = problem
+                brainFailed()
+            }
         }
         while !Task.isCancelled {
             if settings.keepBrainRunning { await checkLocalAI() }
             try? await Task.sleep(for: .seconds(15))
         }
+    }
+
+    /// Decide from the Brain's record what to do (BrainRecord.decide, P-BGRUN-01) and do it; why it could not, or nil.
+    private func resumeOrLaunch() async -> String? {
+        let dir = settings.brainDataDir
+        var record = BrainRecord.read(dir)
+        // A Brain an older version of this app left running has no record: if it answers this app's secret and is one
+        // of the app's own Brains, record it now so it is taken back like any other (never another program).
+        if record == nil, await PortProbe.inUse(settings.httpPort), await brainAnswers(port: settings.httpPort),
+           let found = BrainRecord.listener(port: settings.httpPort, brainsDir: AppFiles.directory.appendingPathComponent("brains").path,
+                                            bundledProgram: BrainLaunch.bundledRustProgram()) {
+            found.write(dir)
+            record = found
+        }
+        var seen: BrainRecord.Seen?
+        if let record {
+            let look = BrainRecord.look(record)
+            let answers = look.alive && look.sameProgram ? await brainAnswers(port: record.port) : false
+            seen = .init(alive: look.alive, sameProgram: look.sameProgram, answers: answers)
+        }
+        let portBusy = await PortProbe.inUse(settings.httpPort)
+        switch BrainRecord.decide(record: record, seen: seen, port: settings.httpPort, portAnswers: portBusy) {
+        case .adopt:
+            if let record { brain.adopt(record, dataDir: dir) }
+            brainStartedAt = Date()
+            return nil
+        case .replace(let pid):
+            kill(pid, SIGTERM)
+            for _ in 0..<20 where kill(pid, 0) == 0 { try? await Task.sleep(for: .milliseconds(250)) }
+            if kill(pid, 0) == 0 { kill(pid, SIGKILL) }
+            BrainRecord.forget(dir)
+            return launchBrain()
+        case .portTaken:
+            return "Port \(settings.httpPort) is already in use by another program, so the Brain cannot start. Quit that program, or choose another local port in Settings."
+        case .start:
+            BrainRecord.forget(dir)
+            return launchBrain()
+        }
+    }
+
+    /// The Brain on `port` answers this app's secret.
+    private func brainAnswers(port: Int) async -> Bool {
+        (try? await BrainAPI(port: port, secret: secret).get("/local/state")) != nil
     }
 
     private func launchBrain() -> String? {
@@ -255,8 +312,8 @@ final class AppModel: ObservableObject {
         Task {
             try? await Task.sleep(for: .seconds(wait))
             guard settings.keepBrainRunning, !quitting, !brain.isRunning else { return }
-            // a start the settings refuse is shown, not only retried
-            startProblem = launchBrain()
+            // a start the settings refuse is shown, not only retried; a Brain still holding the port is taken back
+            startProblem = await resumeOrLaunch()
             if startProblem == nil { brainNotice = nil } else { brainFailed() }
         }
     }
