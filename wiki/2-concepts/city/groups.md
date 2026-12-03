@@ -33,7 +33,7 @@ A Group has no say in government. The [Polis](polis.md) is for individuals: a me
 
 ## The five founding Businesses
 
-At Genesis, five Businesses are placed in the world as landmark structures anchored in the business sector, evenly spaced around the ring like great orbital towers:
+At Genesis, five Businesses are placed in the world as landmark structures anchored in the business sector, evenly spaced around the ring as large anchor modules in space:
 
 | Business | What it works on |
 |----------|------------------|

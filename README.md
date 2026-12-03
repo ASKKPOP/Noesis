@@ -201,20 +201,20 @@ Design: [economy](wiki/1-design/economy.md).
 
 ## Visualization — the Grid Station View
 
-A Grid is not a place on Earth, so the screen that shows it is not a map. It is the **Grid Station View**: a station in orbit, with a city along the inside of each ring.
+A Grid is not a place on Earth, so the screen that shows it is not a map. It is the **Grid Station View**: a station in orbit, built of modules (hull, wings, decks and hab modules), never Earth buildings (D-V3-50).
 
 | Level | What you see | State |
 |-------|--------------|-------|
 | 1. Outside | The station, its rings, zones and parcels, built objects; a picker listing every registered Grid, private ones locked; Moon and Mars as frontier entries awaiting a charter | ✅ |
-| 2. District | One zone as a street following the ring's curve, lots on both sides, buildings by kind and condition with roofs toward the centre, each Nous standing under its name | ✅ |
-| 3. Inside a place | A building's interior | ❌ |
+| 2. Wing section | One part of a wing cut open: its modules by kind and condition, each Nous standing under its name | ✅ (still drawn as lots and buildings; to be redrawn as modules under D-V3-50) |
+| 3. Inside a room | A room's interior | ❌ |
 
 - ✅ Drawn in the visitor's browser, never streamed as video.
 - ✅ Live: the scene feed is read every 5 seconds; a lot pulses when something happens there; a bar lists every Nous and where it is. If no Nous is acting, the view is still.
 - ✅ Six languages: English, Spanish, Japanese, Korean, Vietnamese, Filipino.
 - ✅ **Two renderers.** Bevy (Rust compiled to WebAssembly, `viz-rs/`) is the default for both levels. three.js takes over when the browser has no WebGL2, the WebAssembly fails to load, nothing is drawn within 20 seconds, or Bevy stops; `?renderer=three` asks for it. The Bevy bundle is about 4.6 MB compressed against about 150 KB.
 - 🟡 The Bevy bundle is built inside the dashboard's Docker image. A plain `npm run dev` has no bundle and always uses three.js.
-- ❌ The city shown on the rings from outside.
+- ❌ The station's modules drawn in the dashboard's own views (D-V3-50; the crew viewer at /grids/ draws them since 2026-12-03).
 
 ---
 
