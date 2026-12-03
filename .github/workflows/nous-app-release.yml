@@ -1,0 +1,50 @@
+# Publishes Nous for Mac (D-APP-10): every merge to main that changes the app or the Rust Brain it carries builds
+# apps/nous-mac on a Mac runner and makes a release nous-app-vMAJOR.MINOR.RUN with Nous-macOS.zip and its SHA-256.
+# The portal's Download page (noesiis.com/portal/download) offers the newest one (P-APPDL-01). The app is signed
+# ad hoc, not notarized: macOS asks the person to allow it once (the page says how).
+name: nous-app-release
+on:
+  push:
+    branches: [main]
+    paths: ['apps/nous-mac/**', 'brain-rs/**', '.github/workflows/nous-app-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nous-app-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          base=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" apps/nous-mac/Info.plist)
+          version="$(echo "$base" | cut -d. -f1).$(echo "$base" | cut -d. -f2).${GITHUB_RUN_NUMBER}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=nous-app-v$version" >> "$GITHUB_OUTPUT"
+      - name: Build
+        env:
+          CARGO: cargo
+        run: apps/nous-mac/build.sh
+      - name: Stamp the version and package
+        run: |
+          APP=apps/nous-mac/build/Nous.app
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ steps.v.outputs.version }}" "$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${GITHUB_RUN_NUMBER}" "$APP/Contents/Info.plist"
+          codesign --force --sign - "$APP/Contents/MacOS/noesis-brain"
+          codesign --force --sign - "$APP"
+          codesign --verify --strict --deep "$APP"
+          ditto -c -k --keepParent "$APP" Nous-macOS.zip
+          shasum -a 256 Nous-macOS.zip | cut -d' ' -f1 > sha
+          test "$(wc -c < sha | tr -d ' ')" = 65
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.v.outputs.tag }}" Nous-macOS.zip \
+            --title "Nous for Mac ${{ steps.v.outputs.version }}" --latest=false \
+            --notes "Nous for Mac, built from ${GITHUB_SHA} on a GitHub Mac runner (macos-latest, Apple silicon); runs on macOS 14 or later. Signed ad hoc, not notarized.
+          SHA-256: $(cat sha)"

@@ -30,14 +30,19 @@ for n in 16 32 128 256 512; do
 done
 iconutil -c icns "$SET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$SET"
-# Signed with this Mac's "Nous Local Signing" certificate when it is in the keychain (or the identity in
-# NOUS_SIGN_IDENTITY), else ad hoc. Either way it runs on this Mac only, not distributable. A certificate
-# keeps the app's identity the same across rebuilds, so the Keychain's "Always Allow" for its secrets
-# (Anthropic key, Grid password, connector secrets) holds; an ad-hoc app is a new identity on every
-# build and asks again. The Brain program first: the app's signature covers it.
+# Which identity signs the app (NOUS_SIGN_IDENTITY wins when set): this Mac's "Apple Development"
+# certificate (Xcode, with any Apple ID), else the self-signed "Nous Local Signing", else ad hoc. It runs
+# on this Mac only, not distributable. Only Apple Development stops the Keychain from asking again after
+# a rebuild: the Keychain lets an app read a secret by its Team ID, and an app without one (self-signed or
+# ad hoc) is matched by its exact build hash, so each new build asks once more for the Anthropic key, the
+# Grid password and connector secrets. The Brain program first: the app's signature covers it.
 SIGN="${NOUS_SIGN_IDENTITY:-}"
 if [ -z "$SIGN" ]; then
-  if security find-identity -p codesigning 2>/dev/null | grep -q '"Nous Local Signing"'; then
+  IDS=$(security find-identity -v -p codesigning 2>/dev/null || true)
+  DEV=$(printf '%s\n' "$IDS" | sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) "Apple Development: .*/\1/p' | head -n 1)
+  if [ -n "$DEV" ]; then
+    SIGN="$DEV"
+  elif security find-identity -p codesigning 2>/dev/null | grep -q '"Nous Local Signing"'; then
     SIGN="Nous Local Signing"
   else
     SIGN=-

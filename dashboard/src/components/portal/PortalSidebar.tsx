@@ -47,6 +47,7 @@ const NAV: NavSection[] = [
     {
         label: 'Nous',
         items: [
+            { href: '/portal/download', label: 'Download for Mac' },
             { href: '/portal/chat',    label: 'Chat',      phase: '26' },
             { href: '/portal/my-nous', label: 'My Nous',   phase: '27' },
         ],

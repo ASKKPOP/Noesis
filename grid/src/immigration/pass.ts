@@ -14,8 +14,8 @@
  * generated on first boot when the file does not exist.
  */
 import { randomUUID } from 'node:crypto';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { readFile, mkdir, open, link, unlink } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { SignJWT, jwtVerify, generateKeyPair, exportJWK, importJWK, type CryptoKey, type JWK } from 'jose';
 import { EXISTENCE_DID_RE } from '../util/id-patterns.js';
 import type { PassBasis, PassStore } from './pass-store.js';
@@ -52,12 +52,26 @@ export async function loadOrCreateImmigrationKey(path: string): Promise<Immigrat
     const key = await generateImmigrationKey();
     const jwk = await exportJWK(key.privateKey);
     await mkdir(dirname(path), { recursive: true });
+    // P-IMMKEY-01/02: the key file appears whole or not at all. Write a private temp file beside it, flush it,
+    // then link() it in: link creates the name atomically with the full contents and fails with EEXIST when a
+    // key is already there (never replacing it). A plain create-then-write ('wx') let a racing process read an
+    // empty or half-written file, and a crash mid-write left a truncated key behind.
+    const tmp = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
+    const fh = await open(tmp, 'wx', 0o600);
     try {
-        await writeFile(path, JSON.stringify(jwk), { mode: 0o600, flag: 'wx' });
+        await fh.writeFile(JSON.stringify(jwk));
+        await fh.sync();
+    } finally {
+        await fh.close();
+    }
+    try {
+        await link(tmp, path);
     } catch (err) {
-        // Another process made the key between our read and our create: use that one.
+        // Another process made the key between our read and our link: use that one.
         if ((err as NodeJS.ErrnoException).code === 'EEXIST') return loadOrCreateImmigrationKey(path);
         throw err;
+    } finally {
+        await unlink(tmp).catch(() => undefined);
     }
     return key;
 }
