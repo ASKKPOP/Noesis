@@ -82,12 +82,21 @@ DRAIN_LIMIT = 60.0
 async def _drain(handler: Any) -> None:
     await _settle()
     hooks = getattr(handler, "_hooks", None)
-    if hooks is not None:
-        try:
-            await asyncio.wait_for(hooks.drain(), DRAIN_LIMIT)
-        except asyncio.TimeoutError:
-            # every hook has its own timeout, so this is a hook whose process never ended: say which
-            raise RuntimeError(f"hooks still running after {DRAIN_LIMIT}s: {sorted(hooks.running)}") from None
+    if hooks is None:
+        return
+    # Every hook has its own timeout, so the hooks end; wait in slices (never cancelling them) and, past
+    # the limit, fail saying what is left instead of hanging. A CI run once spun in `HookEngine.drain`.
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + DRAIN_LIMIT
+    seen = 0
+    while hooks._tasks:
+        seen += 1
+        if loop.time() > deadline:
+            left = [(t.get_name(), t.done(), getattr(t.get_coro(), "__qualname__", "?")) for t in list(hooks._tasks)]
+            raise RuntimeError(f"hooks not drained after {DRAIN_LIMIT}s ({seen} rounds): running={sorted(hooks.running)} "
+                               f"tasks={left}")
+        await asyncio.wait(list(hooks._tasks), timeout=1.0)
+        await asyncio.sleep(0)  # let finished tasks' callbacks take them out of the set
 
 
 async def _run(spec: dict[str, Any], tmp: Path) -> dict[str, Any]:
