@@ -70,7 +70,7 @@ def rel(x):
 SRC = sorted({r for f in found for s in f.get('sources', []) for r in [rel(s)] if r})
 ANS = [('Palette', 'No.', 'No safety yellow and no status green, anywhere. Hazard stripes are white and black; trims, fan rims and hatch rims use the parcel\'s accent; status pips are dim cyan. The deep armour grey is still open.'),
        ('Homes: may the builder import', 'Yes, partly.', 'Home furniture kinds may be added, except kitchen, bathroom and restroom fixtures. Homes get no cooking, washing or toilet parts.'),
-       ('Wing B: should the three Firm HQs', 'More detail asked.', 'See section 10a below.'),
+       ('Wing B: should the three Firm HQs', 'A: leave the HQs open.', 'After the detail in section 10a: the three Firm HQs stay open to any Group, founding or new. No law change now; where the founding Groups anchors go in the station is a separate decision on D-GROUP-03.'),
        ('Circulation', 'No through-lane.', 'Each parcel is one space first. Circulation inside it is for its own Nous to decide, so no easement law is proposed.'),
        ('May the crew thin packed rooms', 'Yes.', 'The crew thins the packed rooms (E-06-d2, E-07-d2, E-04-d2, E-03-d1, B-04-d1) back to clear aisles, in an itemised queue entry.')]
 def answer(q):
@@ -191,7 +191,7 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 <tr><td><b>A. Leave the HQs open</b></td><td>The three HQ parcels are starter offices that any Group, founding or new, can take. The founding Groups keep their own anchor structures in space.</td><td>None. The anchors still need a real place in the station layout later (a decision on D-GROUP-03).</td></tr>
 <tr><td><b>B. Offer them first to founding Groups</b></td><td>Three of the five founding Groups get a wing-B HQ first. The other two get two more wing-B offices made HQs, or keep space anchors.</td><td>A new decision amending D-GROUP-03 (a Group may hold a parcel), and a rule for which three come first. The Grid-side code belongs to the first Mac.</td></tr>
 <tr><td><b>C. Make wing B the founding Groups' home</b></td><td>All five founding Groups get a wing-B HQ (B-01-d1, B-06-d1, B-06-d3 plus two more), replacing the space anchors.</td><td>As B, plus retiring the ring-2 anchors in the Grid and the dashboard (the first Mac's code), and two more parcels changed to the Firm HQ type.</td></tr></table>
-<p class="muted">My recommendation is A. It needs no law change now, keeps "identity is never assigned", and leaves the HQs for whichever Group develops them. Where the anchors go can be decided on its own.</p>
+<p class="muted">Your choice (2026-12-03): A. The HQs stay open to any Group. It needs no law change now and keeps "identity is never assigned". Where the founding Groups anchors go in the station is a separate decision.</p>
 
 <h2>11. Where the researchers disagreed, and what was chosen</h2>
 <ul>{"".join(f"<li class='small'>{e(x)}</li>" for x in syn.get('disagreements', []))}</ul>
