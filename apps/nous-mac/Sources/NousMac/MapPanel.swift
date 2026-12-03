@@ -11,6 +11,8 @@ struct MapPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                viewSwitch
+                Divider()
                 if let s = browser.panel {
                     gridSection(s)
                     Divider()
@@ -31,9 +33,15 @@ struct MapPanel: View {
                             viewSection(s)
                         }
                     }
+                } else if MapBridge.isGuide(browser.current) {
+                    InspectorSection("Guide map") {
+                        Text("The Grid laid flat, like a street map, drawn by the Grid Builder Crew: the spine with its halls, and each wing unrolled deck by deck with its rooms at true size. Search a room, a hall or a sign; tap a room for its card. Homes never show what is inside.")
+                            .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        Text("Population, laws and build status are on the 3D station.").font(.caption).foregroundStyle(.secondary)
+                    }
                 } else {
                     InspectorSection("Map") {
-                        Text(browser.loading ? "Opening the map…" : "This page has no map panel. Go back to the map to see it.")
+                        Text(browser.loading ? "Opening the map…" : "This page has no map panel. Choose the 3D station or the guide map above.")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -45,6 +53,29 @@ struct MapPanel: View {
     }
 
     // MARK: Sections
+
+    /// The two ways to see the Grid: the 3D station (with this panel's facts) and the crew's flat guide map.
+    private var viewSwitch: some View {
+        let guide = MapBridge.isGuide(browser.current)
+        return InspectorSection("View") {
+            HStack(spacing: 8) {
+                Button { openStation() } label: { Label("3D station", systemImage: "globe") }
+                    .buttonStyle(.bordered).tint(guide ? nil : .accentColor)
+                Button { openGuide() } label: { Label("2D guide map", systemImage: "map") }
+                    .buttonStyle(.bordered).tint(guide ? .accentColor : nil)
+            }
+        }
+    }
+
+    private func openStation() {
+        guard let address = URL(string: app.settings.mapURL.trimmingCharacters(in: .whitespaces)) else { return }
+        browser.open(MapBridge.appURL(address))
+    }
+
+    private func openGuide() {
+        guard let base = browser.current ?? URL(string: app.settings.mapURL) else { return }
+        browser.open(MapBridge.guideURL(on: base))
+    }
 
     private func gridSection(_ s: JSON) -> some View {
         InspectorSection("Grid \(s["grid"].text)") {
