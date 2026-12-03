@@ -11,6 +11,7 @@ import { CAMERA_PRESETS, type CameraPreset } from './orbital-bevy';
 import { CREW_GRIDS, formingText, gridLabel, type CrewGrid } from './crew-grids';
 import { insideOpen } from './border-state';
 import { occupantText, saleText, wingSummary } from './grid-model';
+import { parseCensus, parseLaws, type CivicFacts } from './civic-facts';
 
 export type AppMapState = {
     v: 1;
@@ -43,7 +44,12 @@ export type AppMapState = {
     forming: string | null;
     labels: boolean;
     picked: string | null;
+    /** The crew's last land and its checks, with the Grid's own land counts. */
+    build: { landedAt: string | null; commit: string | null; checks: number | null; failed: number | null; parcels: number | null; built: number | null; forSale: number | null };
+    facts: CivicFacts;
 };
+
+export const NO_FACTS: CivicFacts = { population: null, police: null, laws: null };
 
 /** The viewer's camera button names (scene.js camItems). */
 export function cameraLabel(k: CameraPreset, wing: string | undefined): string {
@@ -54,7 +60,7 @@ export function cameraLabel(k: CameraPreset, wing: string | undefined): string {
  * P-APPMAP-01: what the app's panel shows — the same facts as the web panel. Rooms are listed only past the
  * border, and only rooms the border opens; the camera controls only while Bevy draws the outside.
  */
-export function appMapState(s: GridStationSnapshot, b: BorderSnapshot, grid: string, status: string): AppMapState {
+export function appMapState(s: GridStationSnapshot, b: BorderSnapshot, grid: string, status: string, facts: CivicFacts = NO_FACTS): AppMapState {
     const passed = insideOpen(s.border);
     const ok = s.load.kind === 'ok' ? s.load.data : null;
     const enterable = new Set(s.rooms);
@@ -97,6 +103,16 @@ export function appMapState(s: GridStationSnapshot, b: BorderSnapshot, grid: str
         forming: formingText(s.grid),
         labels: s.labels,
         picked: s.outside.picked,
+        build: {
+            landedAt: ok ? ok.publishedAt : null,
+            commit: ok ? ok.commit.slice(0, 7) : null,
+            checks: ok ? ok.checker.total : null,
+            failed: ok ? ok.checker.failed : null,
+            parcels: info ? info.land.parcels : null,
+            built: info ? info.land.built : null,
+            forSale: info ? info.land.forSale : null,
+        },
+        facts,
     };
 }
 
@@ -151,13 +167,17 @@ type Stores = {
 };
 
 /** Wires the page to the app while it is open; returns the way to unwire it. */
-export function connectApp(stores: Stores, grid: string, status: (b: BorderSnapshot) => string): () => void {
+/** How often the panel's population, laws and Police are read again. */
+const FACTS_MS = 30_000;
+
+export function connectApp(stores: Stores, grid: string, status: (b: BorderSnapshot) => string, gridOrigin = ''): () => void {
     const aw = window as AppWindow;
     const handler = aw.webkit?.messageHandlers?.nous;
     if (!handler) return () => {};
     let last = '';
+    let facts: CivicFacts = NO_FACTS;
     const send = () => {
-        const msg = JSON.stringify(appMapState(stores.grid.getSnapshot(), stores.border.getSnapshot(), grid, status(stores.border.getSnapshot())));
+        const msg = JSON.stringify(appMapState(stores.grid.getSnapshot(), stores.border.getSnapshot(), grid, status(stores.border.getSnapshot()), facts));
         if (msg === last) return;
         last = msg;
         handler.postMessage(msg);
@@ -174,8 +194,31 @@ export function connectApp(stores: Stores, grid: string, status: (b: BorderSnaps
             else stores.border.search(c.q);
         },
     };
+    const read = async (path: string, credentials: RequestCredentials): Promise<unknown> => {
+        try {
+            const r = await fetch(`${gridOrigin}${path}`, { cache: 'no-store', credentials });
+            return r.ok ? await r.json() : null;
+        } catch {
+            return null;
+        }
+    };
+    let stopped = false;
+    const readFacts = async () => {
+        // the census is public; the law book is read past the border, with the person's pass
+        const [map, st, laws] = await Promise.all([read('/api/v1/system/map', 'omit'), read('/api/v1/grid/status', 'omit'), read('/api/v1/governance/laws', 'include')]);
+        if (stopped) return;
+        facts = { ...parseCensus(map, st), laws: parseLaws(laws) };
+        send();
+    };
+    const timer = setInterval(() => void readFacts(), FACTS_MS);
     const a = stores.grid.subscribe(send);
-    const b = stores.border.subscribe(send);
+    let at = stores.border.getSnapshot().state.at;
+    const b = stores.border.subscribe(() => {
+        send();
+        const now = stores.border.getSnapshot().state.at;
+        if (now !== at) { at = now; void readFacts(); } // passing (or leaving) the border opens (or closes) the law book
+    });
     send();
-    return () => { a(); b(); delete aw.__nousMap; };
+    void readFacts();
+    return () => { stopped = true; clearInterval(timer); a(); b(); delete aw.__nousMap; };
 }

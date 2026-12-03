@@ -50,7 +50,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
         if (!el || !app) return;
         const lang = startLang();
         const t = translator(lang);
-        return connectApp({ grid: store, border: borderStore(GRID_ORIGIN) }, id, (b) => statusText(b.state, t, b.info.kind === 'ok' ? b.info.data.grid : id, lang));
+        return connectApp({ grid: store, border: borderStore(GRID_ORIGIN) }, id, (b) => statusText(b.state, t, b.info.kind === 'ok' ? b.info.data.grid : id, lang), GRID_ORIGIN);
     }, [app, store, id]);
     const enterable = new Set(rooms); // P-IMMMAP-01: rooms open only past the border
 

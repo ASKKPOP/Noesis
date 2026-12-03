@@ -58,13 +58,18 @@ struct MapPane: View {
                     Spacer()
                 }
             } else {
+                // Pinned to the space left: the panel's scroll view must not grow the row past the window, or the
+                // whole screen (this bar included) slides up under the title bar.
                 HStack(spacing: 0) {
                     WebView(web: browser.web)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if panelShown {
                         Divider()
                         MapPanel(browser: browser)
+                            .frame(maxHeight: .infinity)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task {
