@@ -160,7 +160,9 @@ impl Brain {
                 brain.reflection_inflight.store(false, Ordering::SeqCst);
             }));
         }
-        self.background.lock().unwrap_or_else(|p| p.into_inner()).extend(started);
+        let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
+        background.retain(|h| !h.is_finished()); // keep only steps still running
+        background.extend(started);
     }
 
     /// Wait until every background step started so far has finished (tests and tools).
