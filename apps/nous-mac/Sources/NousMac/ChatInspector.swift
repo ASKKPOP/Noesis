@@ -7,8 +7,8 @@ struct ChatInspector: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @EnvironmentObject private var viewer: ViewerModel
-    /// The message being typed: it is part of the next reply.
-    let draft: String
+    /// The message being typed: it is part of the next reply. nil: no "Next reply" section (the panel beside the Dashboard).
+    let draft: String?
 
     @StateObject private var state = LiveData()
     @StateObject private var memory = LiveData()
@@ -33,8 +33,10 @@ struct ChatInspector: View {
                 Divider()
                 modelSection
                 Divider()
-                context
-                Divider()
+                if draft != nil {
+                    context
+                    Divider()
+                }
                 kept
                 Divider()
                 skillsSection
@@ -166,7 +168,7 @@ struct ChatInspector: View {
         var prompt = ChatContext.asLocalChat(viewer.view?.systemPrompt ?? "")
         let mood = state.value?["emotions"].text ?? ""
         if brain.isRunning, !mood.isEmpty { prompt = ChatContext.withMood(prompt, mood: mood) }
-        return ChatContext.parts(systemPrompt: prompt, name: app.nousName, messages: app.messages, draft: draft)
+        return ChatContext.parts(systemPrompt: prompt, name: app.nousName, messages: app.messages, draft: draft ?? "")
     }
 
     private var context: some View {
@@ -290,5 +292,18 @@ private struct Row: View {
             if let dot { Circle().fill(dot).frame(width: 7, height: 7) }
         }
         .font(.callout)
+    }
+}
+
+/// Shows or hides the details panel beside Chat and the Dashboard: one setting for both, ⌥⌘0 like an inspector.
+struct DetailsPanelButton: View {
+    @Binding var shown: Bool
+
+    var body: some View {
+        Button { withAnimation { shown.toggle() } } label: {
+            Label(shown ? "Hide Details" : "Show Details", systemImage: "sidebar.right")
+        }
+        .keyboardShortcut("0", modifiers: [.command, .option])
+        .help(shown ? "Hide the details panel (⌥⌘0)" : "Show the details panel: where the Nous runs, its model, skills, MCP, connectors and background tasks (⌥⌘0)")
     }
 }
