@@ -43,6 +43,10 @@ read when it answers in chat.
 Profile, Live State, Memory and Personal Wiki share that look (D-APP-05): Memory shows its
 memories by kind, filters by kind and words, and orders by time (grouped by day) or importance;
 the Personal Wiki lists its pages beside the chosen page, with each page's confidence.
+The **Skills** screen manages the Nous's `skills/<name>/SKILL.md` (Claude Code's format): add from GitHub
+(Anthropic's Claude skills or any open skill, saved at an exact commit) or a folder; new skills start off until
+reviewed; scripts never run on the Mac directly (D-APP-08). The Chat panel also shows Skills, MCP, Connectors and
+Background tasks.
 
 **The app installs the Brain by itself** (D-APP-01). On first start it downloads the newest
 signed Brain release of this repository (`brain-vX.Y.Z`), checks its Ed25519 signature against
