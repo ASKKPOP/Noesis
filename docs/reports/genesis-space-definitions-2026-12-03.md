@@ -302,7 +302,7 @@ flowchart LR
 |---|---|
 | Safety yellow and status green | **No.** Neither is used anywhere. Hazard stripes are white and black; trims, fan rims and hatch rims use the parcel's accent colour; status pips are dim cyan. Wing E accents are now bronze, copper and rust, and wing D's signal-green is replaced by pewter. |
 | Home furniture kinds | **Yes, partly.** Home furniture kinds may be added, except kitchen, bathroom and restroom fixtures. |
-| Firm HQs for the founding Groups | **More detail asked.** See below. |
+| Firm HQs for the founding Groups | **A: leave the HQs open** (chosen after the detail below). The three Firm HQs stay open to any Group, founding or new. Where the founding Groups' anchors go is a separate decision on D-GROUP-03. |
 | Walkway through every room | **No through-lane.** Each parcel is one space first, and circulation inside it is for its own Nous to decide. |
 | Crew thins packed rooms | **Yes.** E-06-d2, E-07-d2, E-04-d2, E-03-d1 and B-04-d1 are thinned back to clear aisles, as an itemised queue entry. |
 
@@ -328,7 +328,7 @@ Each is 53.8 × 40 m.
 | **B. Offer them first to founding Groups** | Three of the five founding Groups get an HQ first. The other two get two more offices made into HQs, or keep their space anchors. | Amend D-GROUP-03 so a Group may hold a parcel, and decide which three go first. The Grid code belongs to the first Mac. |
 | **C. Make wing B the founding Groups' home** | All five founding Groups get a wing-B HQ (the three HQs plus two more), and the space anchors are retired. | As B, plus retire the ring-2 anchors in the Grid and dashboard (the first Mac's code). |
 
-**Recommendation: A.** It needs no law change now, keeps "identity is never assigned", and leaves the HQs for whichever Group develops them.
+**Chosen: A** (operator, 2026-12-03). No law change now, and it keeps "identity is never assigned".
 
 ## Questions for the operator (as asked)
 
