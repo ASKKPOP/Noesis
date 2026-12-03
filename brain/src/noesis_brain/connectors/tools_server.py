@@ -16,6 +16,8 @@ import json
 import sys
 from typing import Any, TextIO
 
+from noesis_brain.tools.agentic import build_agentic_registry
+
 PROTOCOL = "2025-06-18"
 
 
@@ -44,7 +46,7 @@ async def handle(registry: Any, msg: dict[str, Any]) -> dict[str, Any] | None:
             return _reply(mid, error={"code": -32602, "message": f"unknown tool: {name!r}"})
         try:
             text, is_error = await registry.execute(name, args), False
-        except Exception as e:  # noqa: BLE001 — a tool failure is reported, as ToolRunner reports it
+        except Exception as e:  # a tool failure is reported, as ToolRunner reports it
             text, is_error = str(e), True
         return _reply(mid, {"content": [{"type": "text", "text": text}], "isError": is_error})
     if mid is None:
@@ -71,8 +73,6 @@ async def serve(registry: Any, stdin: TextIO, stdout: TextIO) -> None:
 
 
 def main() -> None:
-    from noesis_brain.tools.agentic import build_agentic_registry  # noqa: PLC0415
-
     asyncio.run(serve(build_agentic_registry(), sys.stdin, sys.stdout))
 
 
