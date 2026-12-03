@@ -328,6 +328,12 @@ impl Brain {
             }
         }
         self.remember(&first(&format!("Completed task '{}' toward '{}'", task.description, task.goal_key), 400), tick);
+        self.fire_hook(
+            "TaskCompleted",
+            &task.description,
+            tick,
+            vec![("task".into(), Value::Str(task.description.clone())), ("goal".into(), Value::Str(task.goal_key.clone()))],
+        );
     }
 
     /// `ReflectionEngine.reflect`: an insight from the last memories, kept as a reflection.

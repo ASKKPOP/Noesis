@@ -9,6 +9,7 @@
 
 pub mod board;
 pub mod brain;
+pub mod brain_hooks;
 pub mod chat;
 pub mod clock;
 pub mod compact;

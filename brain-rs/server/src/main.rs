@@ -25,7 +25,14 @@ async fn main() {
         }
     };
     let name = brain.nous.psyche.name.clone();
-    let app = Arc::new(App { brain: Arc::new(brain), secret: launch.secret });
+    let brain = Arc::new(brain);
+    // The Nous's hooks (D-MIND-11): only with a home folder that holds a valid hooks.json.
+    if let Some(home) = &launch.nous_home {
+        if brain.start_hooks(home) {
+            eprintln!("[Brain:{name}] hooks loaded from {}", home.join("hooks.json").display());
+        }
+    }
+    let app = Arc::new(App { brain, secret: launch.secret });
     // The Nous's own clock (D-MIND-10): the only clock a Rust Brain has, since it never joins a Grid.
     if launch.own_clock {
         let period = launch.clock_period;
@@ -44,7 +51,9 @@ async fn main() {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM handler");
         tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
     };
-    if let Err(e) = axum::serve(listener, router(app)).with_graceful_shutdown(shutdown).await {
+    let served = axum::serve(listener, router(app.clone())).with_graceful_shutdown(shutdown).await;
+    app.brain.close_hooks().await; // stopping the Brain stops every hook still running
+    if let Err(e) = served {
         eprintln!("[Brain] server stopped: {e}");
         std::process::exit(1);
     }

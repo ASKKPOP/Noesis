@@ -48,6 +48,8 @@ pub struct Mind {
     pub last_synopsis_tick: i64,
     pub lore_ready: bool,
     pub last_tick_seen: Option<i64>,
+    /// Hooks the tick body fired, started once the body is done (`brain_hooks.rs`).
+    pub hook_calls: Vec<crate::brain_hooks::HookCall>,
     /// `_last_plan_tick`, `_last_decision_tick` (`mind.rs`).
     pub last_plan_tick: i64,
     pub last_decision_tick: i64,
@@ -65,6 +67,7 @@ impl Default for Mind {
             last_synopsis_tick: -10_000,
             lore_ready: false,
             last_tick_seen: None,
+            hook_calls: Vec::new(),
             last_plan_tick: -10_000,
             last_decision_tick: -10_000,
             failed_since_reflection: 0,
@@ -119,6 +122,9 @@ impl Brain {
             return false;
         }
         let due = self.quiet_tick(tick);
+        // As in Python, where a hook task runs only once the tick body yields: the hooks the body
+        // fired start now, after it (and its synopsis) read and wrote what they do.
+        self.start_hook_calls();
         self.start_mind(tick, due).await;
         self.tick_guard.end();
         true
@@ -126,6 +132,7 @@ impl Brain {
 
     fn quiet_tick(&self, tick: i64) -> MindDue {
         self.lock_mind().last_tick_seen = Some(tick);
+        self.lock_mind().hook_calls.push(crate::brain_hooks::HookCall::Tick(tick));
         self.lock_thymos().decay();
         self.run_due_task(tick);
         self.fire_due_reminders(tick);
@@ -227,9 +234,14 @@ impl Brain {
     /// `_fire_due_reminders`: each one due is written as a memory.
     fn fire_due_reminders(&self, tick: i64) {
         let fired = self.lock_mind().reminders.fire_due(tick);
-        for note in fired {
+        for note in &fired {
             let content = format!("Reminder: {note}");
             let _ = self.with_memory(|conn| store::record_event(conn, &content, &self.did, tick, &now_isoformat()));
+        }
+        let mut mind = self.lock_mind();
+        for note in fired {
+            let fields = vec![("note".into(), Value::Str(note.clone()))];
+            mind.hook_calls.push(crate::brain_hooks::HookCall::Fire("ReminderFired", note, tick, fields));
         }
     }
 

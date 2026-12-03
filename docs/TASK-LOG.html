@@ -64,6 +64,24 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 75 — 2026‑12‑02 · the Rust engine is no longer a preview; a Nous's hooks fire in the Rust Brain (P4L steps 3–4, D-MIND-11)</h2>
+  <p class="sub">Step 3 class C (wording); step 4 class A (hooks fired across ticks, running in the background). Operator: “Start step 3 (add memory do not waiting, keep going until my other order)”. PRs 202, this one.</p>
+  <ul>
+    <li><b>Step 3</b>: Settings → Brain reads “Rust”, says what it does (plans, decides, reflects on its own clock) and does not (no tools yet; cannot join a Grid). Python stays the default (decision 3 is the operator's).</li>
+    <li><b>Step 4, built</b>: <code>brain-rs/server/src/brain_hooks.rs</code>: hooks from <code>NOUS_HOME/hooks.json</code>; BrainStart, Tick, ReminderFired, TaskCompleted and ChatReceived fire where the Python Brain fires them; a prompt hook asks the Nous's own model. Live check: the real program logged BrainStart and Ticks 1–3 and stopped cleanly.</li>
+    <li><b>Found</b>: started at the head of the tick, a fast Rust hook could write before the tick's synopsis read the memories (a Python hook cannot run until the tick yields; the parity test failed 1 run in 4). The tick body now queues its hook calls and starts them when it is done. Also a test-model error caught by the property test: when two reminders fire in one tick, the hook runs once (one run at a time, as in Python).</li>
+    <li><b>Open</b>: the tool cycle (steps 5a–5c); a PreToolUse prompt hook's reply is not cut to 4,000 characters before it is read (no tool runs yet). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A (step 4)
+Property        TLA+ HookWire (8 ticks, every 3, 2 reminders; 22,758 st)        Lean HookWire                                   PBT (cases x seeds)                Mutation caught
+P-HOOKWIRE-01   TickSpacing, FirstTickStarts, OneRunAtATime                       first_tick_due, tick_spaced                     1,000 x 2 (stand-in runner)        TLC (W2, W3), Lean (L1), PBT (P3), fixture (H2)
+P-HOOKWIRE-02   ReminderHookAfterItsMemory, OneRunAtATime                         rem_at_most_one, rem_is_the_first,              1,000 x 2                          TLC (W4), Lean (L2, L4), PBT (P2), fixture (H3), diff (DH2)
+                                                                                  rem_only_fired, busy_starts_none
+P-HOOKWIRE-03   HookAfterBody, NothingStartsInTheBody                             body_first, body_sees_no_hook                   1,000 x 2 (forces the race)        TLC (W1), Lean (L3), PBT (P1), fixture 4/20 (H8)
+P-HOOKWIRE-04   N/A (V-9.2)                                                       N/A (V-9.2)                                     1,000 x 2                          PBT (P4)
+P-HOOKWIRE-05   N/A (V-9.3)                                                       N/A (V-9.3)                                     Python vs Rust live 1,000 x 2      diff (DH1-DH3)
+Two full passes (seeds 31337, 90210): brain-rs clippy clean, 111 tests 0 failed; brain pytest 1,674 passed; 38 TLA+ specs OK; lake build 419 theorems, standard axioms; 33 gates.</pre>
+
   <h2>Session 74 — 2026‑12‑03 · Genesis gets a fourth power core</h2>
   <p class="sub">Class C on this repo (docs only); the builder change ran its own tests, including property P-HALL-02 (10,000 generated hubs, run twice). Operator: “Add a fourth power core”, “and others same time”.</p>
   <ul>

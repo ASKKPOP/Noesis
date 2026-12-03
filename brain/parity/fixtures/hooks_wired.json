@@ -1,0 +1,1955 @@
+{
+ "fixture": "hooks_wired",
+ "version": 1,
+ "now_form": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{6})?\\+00:00",
+ "scenarios": [
+  {
+   "name": "quiet_hooks",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "nous_name": "kai",
+   "did": "did:noesis:nous:kai",
+   "hooks": {
+    "hooks": {
+     "BrainStart": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "echo started"
+        }
+       ]
+      }
+     ],
+     "Tick": [
+      {
+       "every": 5,
+       "hooks": [
+        {
+         "type": "command",
+         "command": "cat"
+        }
+       ]
+      }
+     ],
+     "ReminderFired": [
+      {
+       "matcher": "water",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "cat"
+        }
+       ]
+      }
+     ],
+     "ChatReceived": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "cat"
+        },
+        {
+         "type": "command",
+         "command": "exit 1"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "tasks": [
+    [
+     "reminder",
+     "{\"note\": \"water the roses\", \"due_tick\": 3}",
+     2,
+     5,
+     "pending",
+     ""
+    ],
+    [
+     "reminder",
+     "{\"note\": \"look at the sky\", \"due_tick\": 8}",
+     7,
+     5,
+     "pending",
+     ""
+    ]
+   ],
+   "env": {
+    "LLM_PROVIDER": "ollama",
+    "LLM_MODEL": "qwen3:4b",
+    "OLLAMA_HOST": "{stub}"
+   },
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "down"
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "down"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "step": "start",
+     "sent": [],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: started\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 2, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": 2}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "58d69c83ef3d73d3fa07bd981e8b8b665f470c5adf42169651b12f6fef150403"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 1,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 1}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: started\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 2, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": 2}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "90563db33c3877d9da3ab4d8226d6582a23689137b08ae1f698ad1eada7755c3"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 2,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 1}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: started\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 1, \"started\": 0, \"done\": 1, \"failed\": 0}, \"next_due_tick\": 7}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "90563db33c3877d9da3ab4d8226d6582a23689137b08ae1f698ad1eada7755c3"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 3,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: water the roses\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 1}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: started\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 1, \"started\": 0, \"done\": 1, \"failed\": 0}, \"next_due_tick\": 7}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "f926a974fe964b18fad724b734a6d8f28a98499617311a71a6dcd1b6063ab3cb"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 4,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: water the roses\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 1}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: started\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 1, \"started\": 0, \"done\": 1, \"failed\": 0}, \"next_due_tick\": 7}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "f926a974fe964b18fad724b734a6d8f28a98499617311a71a6dcd1b6063ab3cb"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": "chat:Hello, are you there?",
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ChatReceived: {\\\"event\\\": \\\"ChatReceived\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 4, \\\"message\\\": \\\"Hello, are you there?\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: water the roses\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 1}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: started\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 1, \"started\": 0, \"done\": 1, \"failed\": 0}, \"next_due_tick\": 7}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "657c7c26152363ab2b39e4ab0add42bb1b442cdeb18c151dfe5b8fc2ba718bb2"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Hook ChatReceived: {\"event\": \"ChatReceived\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 4, \"message\": \"Hello, are you there?\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       4,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 5,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ChatReceived: {\\\"event\\\": \\\"ChatReceived\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 4, \\\"message\\\": \\\"Hello, are you there?\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: water the roses\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 1}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: started\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 1, \"started\": 0, \"done\": 1, \"failed\": 0}, \"next_due_tick\": 7}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "657c7c26152363ab2b39e4ab0add42bb1b442cdeb18c151dfe5b8fc2ba718bb2"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Hook ChatReceived: {\"event\": \"ChatReceived\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 4, \"message\": \"Hello, are you there?\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       4,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 6,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 6}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ChatReceived: {\\\"event\\\": \\\"ChatReceived\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 4, \\\"message\\\": \\\"Hello, are you there?\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: water the roses\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 1}\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 1, \"started\": 0, \"done\": 1, \"failed\": 0}, \"next_due_tick\": 7}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "692675379e2015bb055ea3e3ce008d3fc72c0c2ff51b7f885d3f740a26b65fa6"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Hook ChatReceived: {\"event\": \"ChatReceived\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 4, \"message\": \"Hello, are you there?\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       4,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 6}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       6,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 7,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 6}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ChatReceived: {\\\"event\\\": \\\"ChatReceived\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 4, \\\"message\\\": \\\"Hello, are you there?\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: water the roses\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 1}\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 2, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "692675379e2015bb055ea3e3ce008d3fc72c0c2ff51b7f885d3f740a26b65fa6"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Hook ChatReceived: {\"event\": \"ChatReceived\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 4, \"message\": \"Hello, are you there?\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       4,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 6}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       6,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 8,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: look at the sky\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 6}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ChatReceived: {\\\"event\\\": \\\"ChatReceived\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 4, \\\"message\\\": \\\"Hello, are you there?\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: water the roses\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 2, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "33b55fc6501a8d7608025397d47f3acd6dc62030bcfca16a31e77e5315224315"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Hook ChatReceived: {\"event\": \"ChatReceived\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 4, \"message\": \"Hello, are you there?\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       4,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 6}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       6,
+       "<now>"
+      ],
+      [
+       7,
+       "event",
+       "Reminder: look at the sky",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       8,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 9,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: look at the sky\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 6}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ChatReceived: {\\\"event\\\": \\\"ChatReceived\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 4, \\\"message\\\": \\\"Hello, are you there?\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: water the roses\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 2, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "33b55fc6501a8d7608025397d47f3acd6dc62030bcfca16a31e77e5315224315"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Hook ChatReceived: {\"event\": \"ChatReceived\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 4, \"message\": \"Hello, are you there?\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       4,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 6}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       6,
+       "<now>"
+      ],
+      [
+       7,
+       "event",
+       "Reminder: look at the sky",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       8,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 10,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: look at the sky\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 6}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ChatReceived: {\\\"event\\\": \\\"ChatReceived\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 4, \\\"message\\\": \\\"Hello, are you there?\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: water the roses\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 2, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "33b55fc6501a8d7608025397d47f3acd6dc62030bcfca16a31e77e5315224315"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Hook ChatReceived: {\"event\": \"ChatReceived\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 4, \"message\": \"Hello, are you there?\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       4,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 6}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       6,
+       "<now>"
+      ],
+      [
+       7,
+       "event",
+       "Reminder: look at the sky",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       8,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 11,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 11}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: look at the sky\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 6}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ChatReceived: {\\\"event\\\": \\\"ChatReceived\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 4, \\\"message\\\": \\\"Hello, are you there?\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 2, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "e2ae9d489b48d112cd1b8c90e3b4475e65a74f42f6014fba444787acdd9752d3"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Hook ChatReceived: {\"event\": \"ChatReceived\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 4, \"message\": \"Hello, are you there?\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       4,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 6}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       6,
+       "<now>"
+      ],
+      [
+       7,
+       "event",
+       "Reminder: look at the sky",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       8,
+       "<now>"
+      ],
+      [
+       8,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 11}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       11,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 12,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 11}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Reminder: look at the sky\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: {\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 6}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ChatReceived: {\\\"event\\\": \\\"ChatReceived\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 4, \\\"message\\\": \\\"Hello, are you there?\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook ReminderFired: {\\\"event\\\": \\\"ReminderFired\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 3, \\\"note\\\": \\\"water the roses\\\"}\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 2, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "e2ae9d489b48d112cd1b8c90e3b4475e65a74f42f6014fba444787acdd9752d3"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: started",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Reminder: water the roses",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook ReminderFired: {\"event\": \"ReminderFired\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 3, \"note\": \"water the roses\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Hook ChatReceived: {\"event\": \"ChatReceived\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 4, \"message\": \"Hello, are you there?\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       4,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 6}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       6,
+       "<now>"
+      ],
+      [
+       7,
+       "event",
+       "Reminder: look at the sky",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       8,
+       "<now>"
+      ],
+      [
+       8,
+       "event",
+       "Hook Tick: {\"event\": \"Tick\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 11}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       11,
+       "<now>"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "prompt_hooks",
+   "yaml": "identity: {name: Mo}\ntelos:\n  earn_money: false\n",
+   "nous_name": "mo",
+   "did": "did:noesis:nous:mo",
+   "hooks": {
+    "hooks": {
+     "BrainStart": [
+      {
+       "hooks": [
+        {
+         "type": "prompt",
+         "prompt": "You just woke up. Say one word."
+        }
+       ]
+      }
+     ],
+     "Tick": [
+      {
+       "every": 4,
+       "hooks": [
+        {
+         "type": "prompt",
+         "prompt": "Note the time.",
+         "timeout": 20
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "tasks": [],
+   "env": {
+    "LLM_PROVIDER": "ollama",
+    "LLM_MODEL": "qwen3:4b",
+    "OLLAMA_HOST": "{stub}"
+   },
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"  Awake.  \"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"It is late.\"}, \"done\": true}"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "step": "start",
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "POST",
+       "path": "/api/chat",
+       "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"You just woke up. Say one word.\\n\\nThe event, as JSON:\\n{\\\"event\\\": \\\"BrainStart\\\", \\\"nous\\\": \\\"did:noesis:nous:mo\\\", \\\"tick\\\": 0}\"}],\"stream\":false,\"options\":{\"temperature\":0.3,\"num_predict\":512},\"think\":false}"
+      }
+     ],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "d77d7456f5e55e69252554ee5e728ef4077c3df7ba4fe846ae03f131c55772bb"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 1,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "POST",
+       "path": "/api/chat",
+       "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Note the time.\\n\\nThe event, as JSON:\\n{\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:mo\\\", \\\"tick\\\": 1}\"}],\"stream\":false,\"options\":{\"temperature\":0.3,\"num_predict\":512},\"think\":false}"
+      }
+     ],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "a02fd5867c2a07d60705dcc51b69f1110caccab9f1722bfc710ea216c10aed7e"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 2,
+     "sent": [],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "a02fd5867c2a07d60705dcc51b69f1110caccab9f1722bfc710ea216c10aed7e"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 3,
+     "sent": [],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "a02fd5867c2a07d60705dcc51b69f1110caccab9f1722bfc710ea216c10aed7e"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 4,
+     "sent": [],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "a02fd5867c2a07d60705dcc51b69f1110caccab9f1722bfc710ea216c10aed7e"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 5,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "POST",
+       "path": "/api/chat",
+       "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Note the time.\\n\\nThe event, as JSON:\\n{\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:mo\\\", \\\"tick\\\": 5}\"}],\"stream\":false,\"options\":{\"temperature\":0.3,\"num_predict\":512},\"think\":false}"
+      }
+     ],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "b1d73d03e597b2ebc654163b28fe7bd0187e2c6a1330bb02d82e0b46d11dfe97"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       5,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 6,
+     "sent": [],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "b1d73d03e597b2ebc654163b28fe7bd0187e2c6a1330bb02d82e0b46d11dfe97"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       5,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 7,
+     "sent": [],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "b1d73d03e597b2ebc654163b28fe7bd0187e2c6a1330bb02d82e0b46d11dfe97"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       5,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 8,
+     "sent": [],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "b1d73d03e597b2ebc654163b28fe7bd0187e2c6a1330bb02d82e0b46d11dfe97"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       5,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 9,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "POST",
+       "path": "/api/chat",
+       "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Note the time.\\n\\nThe event, as JSON:\\n{\\\"event\\\": \\\"Tick\\\", \\\"nous\\\": \\\"did:noesis:nous:mo\\\", \\\"tick\\\": 9}\"}],\"stream\":false,\"options\":{\"temperature\":0.3,\"num_predict\":512},\"think\":false}"
+      }
+     ],
+     "state": "{\"name\": \"Mo\", \"archetype\": \"\", \"mood\": \"neutral\", \"emotions\": \"Mood: neutral (calm, no strong emotions)\", \"active_goals\": [], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:mo\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.5, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"\"}, \"thymos\": {\"mood\": \"neutral\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": []}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook Tick: It is late.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook BrainStart: Awake.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "b73784a5e984ce02a810c056fea3a5f2e69ee63d4b52b89eb09944b25d9b16c2",
+      "af0d82e265665f4a6e538e4394ed661a5f83995777358fc6343f5e49132960e3",
+      "68294edfc251ebae312fe6bed913e5d6846711526898d1dfe65e76a76db78732",
+      "a205a396c6f7bbcc264f0acf2bf72c754dc1597a0154708b07d20eb50ac8e84d"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Hook BrainStart: Awake.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       0,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       5,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook Tick: It is late.",
+       7.0,
+       "did:noesis:nous:mo",
+       "",
+       9,
+       "<now>"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "task_completed",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "nous_name": "kai",
+   "did": "did:noesis:nous:kai",
+   "hooks": {
+    "hooks": {
+     "TaskCompleted": [
+      {
+       "matcher": "Vega",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "cat"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "tasks": [],
+   "env": {
+    "LLM_PROVIDER": "ollama",
+    "LLM_MODEL": "qwen3:4b",
+    "OLLAMA_HOST": "{stub}"
+   },
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"tasks\\\": [\\\"find Vega in the sky\\\", \\\"find Deneb\\\"]}\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"action\\\": \\\"work_task\\\", \\\"note\\\": \\\"there it is\\\", \\\"completed\\\": true}\"}, \"done\": true}"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "step": "start",
+     "sent": [],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "step": 1,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "POST",
+       "path": "/api/chat",
+       "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"You are planning how to pursue one of your goals.\\n\\nGOAL: learn the names of the stars\\n\\nBreak this goal into 2-4 small, concrete tasks you can act on yourself,\\nin order. Respond with ONLY a JSON object:\\n{\\\"tasks\\\": [\\\"first task\\\", \\\"second task\\\"]}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Planned 'learn the names of the stars': 2 tasks\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "e7b223f88298e805b7c91a2a2c029c55518c40c522096196550c3cac1a8dfdb0"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Planned 'learn the names of the stars': 2 tasks",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 2,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "POST",
+       "path": "/api/chat",
+       "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars → find Vega in the sky\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Decide what to do right now, in one small step.\\n\\nCURRENT GOAL: learn the names of the stars\\nNEXT TASK: find Vega in the sky\\n\\nChoose exactly ONE and respond with ONLY that JSON object:\\n- {\\\"action\\\": \\\"work_task\\\", \\\"note\\\": \\\"<what you did / concluded>\\\", \\\"completed\\\": <true if the task is now done>}\\n- {\\\"action\\\": \\\"speak\\\", \\\"text\\\": \\\"<something short worth saying publicly>\\\"}\\n- {\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"<why>\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook TaskCompleted: {\\\"event\\\": \\\"TaskCompleted\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 2, \\\"task\\\": \\\"find Vega in the sky\\\", \\\"goal\\\": \\\"learn the names of the stars\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Completed task 'find Vega in the sky' toward 'learn the names of the stars'\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'find Vega in the sky': there it is\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Planned 'learn the names of the stars': 2 tasks\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "4cfe56a5655a71a7036d638ad5399acb99125750c88c55aea465db03056273fa"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Planned 'learn the names of the stars': 2 tasks",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Worked on 'find Vega in the sky': there it is",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       2,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Completed task 'find Vega in the sky' toward 'learn the names of the stars'",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       2,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook TaskCompleted: {\"event\": \"TaskCompleted\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 2, \"task\": \"find Vega in the sky\", \"goal\": \"learn the names of the stars\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       2,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "step": 22,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "POST",
+       "path": "/api/chat",
+       "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars [50%]\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars → find Deneb\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Decide what to do right now, in one small step.\\n\\nCURRENT GOAL: learn the names of the stars\\nNEXT TASK: find Deneb\\n\\nChoose exactly ONE and respond with ONLY that JSON object:\\n- {\\\"action\\\": \\\"work_task\\\", \\\"note\\\": \\\"<what you did / concluded>\\\", \\\"completed\\\": <true if the task is now done>}\\n- {\\\"action\\\": \\\"speak\\\", \\\"text\\\": \\\"<something short worth saying publicly>\\\"}\\n- {\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"<why>\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Completed task 'find Deneb' toward 'learn the names of the stars'\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'find Deneb': there it is\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Hook TaskCompleted: {\\\"event\\\": \\\"TaskCompleted\\\", \\\"nous\\\": \\\"did:noesis:nous:kai\\\", \\\"tick\\\": 2, \\\"task\\\": \\\"find Vega in the sky\\\", \\\"goal\\\": \\\"learn the names of the stars\\\"}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Completed task 'find Vega in the sky' toward 'learn the names of the stars'\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'find Vega in the sky': there it is\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "78031e77dec73fb8039b053c985a1a022087615d98706cff3cbd7ae850045dfc",
+      "290693e51e71dad78f39179d03b2504aa9ed1ebe36a9578bbb3aa8b3196cf62a"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Planned 'learn the names of the stars': 2 tasks",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Worked on 'find Vega in the sky': there it is",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       2,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Completed task 'find Vega in the sky' toward 'learn the names of the stars'",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       2,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Hook TaskCompleted: {\"event\": \"TaskCompleted\", \"nous\": \"did:noesis:nous:kai\", \"tick\": 2, \"task\": \"find Vega in the sky\", \"goal\": \"learn the names of the stars\"}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       2,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Worked on 'find Deneb': there it is",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       22,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Completed task 'find Deneb' toward 'learn the names of the stars'",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       22,
+       "<now>"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "invalid_hooks",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "nous_name": "kai",
+   "did": "did:noesis:nous:kai",
+   "hooks": {
+    "hooks": {
+     "Tick": [
+      {
+       "every": 0,
+       "hooks": [
+        {
+         "type": "command",
+         "command": "cat"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "tasks": [],
+   "env": {
+    "LLM_PROVIDER": "ollama",
+    "LLM_MODEL": "qwen3:4b",
+    "OLLAMA_HOST": "{stub}"
+   },
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "down"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "step": "start",
+     "sent": [],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "step": 1,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "step": 2,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "step": 3,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    }
+   ]
+  }
+ ]
+}
