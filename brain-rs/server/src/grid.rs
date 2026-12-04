@@ -262,6 +262,13 @@ impl GridLink {
         Ok((status, response.text().await.unwrap_or_default()))
     }
 
+    /// A GET with the Nous's own token: the status and the body read as JSON (`None` for a body that
+    /// is not JSON, or when the Grid cannot be reached).
+    pub async fn get_json(&self, path: &str) -> Option<(u16, noesis_brain::json::Value)> {
+        let (status, text) = self.get(path).await.ok()?;
+        Some((status, noesis_brain::json::parse(&text)?))
+    }
+
     /// `_fetch_operator_settings`: the owner's settings for this Brain. `Err` stops the start, as
     /// the Python Brain exits when the Grid does not answer 200.
     pub async fn operator_settings(&self) -> Result<noesis_brain::json::Object, String> {

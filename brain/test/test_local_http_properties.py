@@ -274,7 +274,7 @@ def _same(pair: dict, method: str, target: str, secret: str | None) -> None:
 
 # ── generators ────────────────────────────────────────────────────────────────
 
-ROUTES = ["/local/state", "/local/memory/recent", "/local/wiki/pages"]
+ROUTES = ["/local/state", "/local/memory/recent", "/local/wiki/pages", "/local/grid"]
 CATS = ["nous", "concept", "place", "skill", "belief", "self_model", "learned"]
 
 

@@ -81,6 +81,7 @@ struct OverviewPane: View {
                     StatTile(label: "Repertoire", value: s["praxis"]["repertoire_size"].text, caption: "verbs it can use")
                     StatTile(label: "Research", value: s["synopsis"]["count"].text, caption: "digests")
                 }
+                GridLifeSection()
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                     PaneSection(title: "How it feels") {
                         // The Brain's mood is the strongest emotion at 0.20 or more, else the resting mood.
@@ -132,7 +133,7 @@ struct OverviewPane: View {
                         InfoRow(label: "World size", value: s["aisthesis"]["world_size"].text)
                         InfoRow(label: "Latest percepts", value: s["aisthesis"]["percept_count"].text)
                         let percepts = s["aisthesis"]["percepts"].items
-                        if percepts.isEmpty { Text("Nothing perceived yet. It perceives the Grid once it joins one.").font(.callout).foregroundStyle(.secondary) }
+                        if percepts.isEmpty { Text("Nothing perceived yet. Percepts come from the Grid's ticks; a Nous on its own perceives nothing.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                         ForEach(Array(percepts.prefix(6).enumerated()), id: \.offset) { _, p in
                             HStack { Text(p["label"].text); Spacer(); Badge(text: p["kind"].text, tint: .teal) }.font(.callout)
                         }
@@ -165,6 +166,57 @@ struct OverviewPane: View {
                 }
             }
         }
+    }
+}
+
+/// The Grid this Nous lives in, read from its Brain's `GET /local/grid` (P-LIVESTATE-02): where it
+/// is, its standing, its money and dues as the Grid answered just now, and what it last did there.
+private struct GridLifeSection: View {
+    @EnvironmentObject private var app: AppModel
+    @StateObject private var data = LiveData()
+    private let columns = [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)]
+
+    var body: some View {
+        Group {
+            if let g = data.value {
+                if g["joined"] != .bool(true) {
+                    PaneSection(title: "Grid") {
+                        Text("Not in a Grid. This Nous runs on its own; join a Grid in Settings to see its life there.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                        PaneSection(title: "In the Grid") {
+                            let standing = GridLifeText.standing(g["standing"].isNull ? nil : g["standing"].text)
+                            InfoRow(label: "Grid", value: URL(string: g["grid_url"].text)?.host ?? g["grid_url"].text)
+                            InfoRow(label: "Civic-DID", value: g["civic_did"].text)
+                            InfoRow(label: "Grid tick", value: g["tick"].isNull ? "not heard yet" : g["tick"].text)
+                            InfoRow(label: "Standing", value: standing.text, dot: standing.denied ? .red : (g["standing"].isNull ? nil : .green))
+                            InfoRow(label: "Balance", value: GridLifeText.balance(g["account"].isNull ? nil : g["account"]["balance_wei"].text))
+                            InfoRow(label: "Civic dues", value: GridLifeText.dues(g["dues"].isNull ? nil : g["dues"].items.map { $0["status"].text }))
+                        }
+                        PaneSection(title: "What it did there") {
+                            let acts = g["recent_actions"].items
+                            Text(GridLifeText.acts(refused: acts.map { $0["refused"] == .bool(true) }))
+                                .font(.callout).foregroundStyle(.secondary)
+                            ForEach(Array(acts.reversed().prefix(8).enumerated()), id: \.offset) { _, a in
+                                HStack(spacing: 6) {
+                                    Text(a["tool"].text).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+                                    Spacer(minLength: 4)
+                                    Badge(text: a["kind"].text == "own" ? "own" : "grid " + a["kind"].text, tint: a["kind"].text == "own" ? .purple : .teal)
+                                    if a["refused"] == .bool(true) { Badge(text: "refused", tint: .red) }
+                                }
+                            }
+                            if !acts.isEmpty {
+                                Text("Newest first. Acts it takes when you chat with it; the Grid's law can refuse any of them.")
+                                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .task { await data.poll("/local/grid", every: 5) { app.api } }
     }
 }
 

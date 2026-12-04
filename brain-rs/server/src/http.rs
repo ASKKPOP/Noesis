@@ -35,6 +35,8 @@ pub const CHAT_ROUTE: &str = "/local/chat";
 /// D-MIND-16 working messages: the chat turn as one JSON event per line, and Stop.
 pub const CHAT_STREAM_ROUTE: &str = "/local/chat/stream";
 pub const CHAT_STOP_ROUTE: &str = "/local/chat/stop";
+/// The Grid this Nous lives in, for the Live State screen (owner 2026-12-04).
+pub const GRID_ROUTE: &str = "/local/grid";
 
 /// The Python Brain's other routes, not in the Rust Brain yet: (prefix of a path with one
 /// more segment, the method aiohttp registered). Both serve a Nous on a Grid.
@@ -322,6 +324,15 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
             return unauthorized();
         }
         return local_ai(&app, &path).await;
+    }
+    if path == GRID_ROUTE {
+        if method != Method::GET && method != Method::HEAD {
+            return method_not_allowed("GET,HEAD");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        return json(&app.brain.local_grid().await);
     }
     if READ_ROUTES.contains(&path.as_str()) {
         if method != Method::GET && method != Method::HEAD {

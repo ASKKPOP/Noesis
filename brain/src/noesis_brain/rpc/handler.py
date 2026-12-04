@@ -74,6 +74,8 @@ from noesis_brain.hypnos.runtime import HypnosRuntime
 
 # D-MIND-16: a chat turn on a Grid runs a tool loop over the Grid's Nous API catalog.
 CHAT_TOOL_TURNS = 6
+#: How many recent chat acts /local/grid shows.
+CHAT_ACTION_LOG = 20
 CHAT_TOOLS_NOTE = (
     "\n\nYou can read and act in {grid} with your Grid tools, as yourself, and look after your own "
     "goals, memories and reminders with your own tools. The Grid's law decides "
@@ -164,6 +166,7 @@ class BrainHandler:
         self._last_chat_actions: list[dict[str, Any]] = []
         self._chat_stop = False
         self._chat_streaming = False  # a /local/chat/stream turn is running
+        self._chat_action_log: list[dict[str, Any]] = []  # the last chat acts, for /local/grid
         # W3b (D-MONEY-09): per-tick economic decision cooldown. A ticking Nous with
         # an outstanding due / an open RFP autonomously decides whether to pay / bid.
         self._last_econ_tick = -10_000
@@ -645,6 +648,8 @@ class BrainHandler:
                 {"tool": t.tool_name, "kind": "own" if own.has(t.tool_name) else (grid_tools.kind(t.tool_name) or ""), "refused": t.is_error}
                 for t in result.trace
             ]
+            # The Live State's Grid section shows the last acts (newest last), at most CHAT_ACTION_LOG.
+            self._chat_action_log = (self._chat_action_log + self._last_chat_actions)[-CHAT_ACTION_LOG:]
             reply_text = (result.final_text or "").strip()
             if asked:
                 reply_text = asked[0]
@@ -669,6 +674,27 @@ class BrainHandler:
                 source_did=self.did, tick=0,
             )
         return reply_text
+
+    async def local_grid(self) -> dict[str, Any]:
+        """``GET /local/grid`` (owner 2026-12-04, Live State): the Grid this Nous lives in, as its
+        Brain sees it — the Grid, its Civic-DID, the last Grid tick, its account and dues read now from
+        the Grid with its own token (null when the Grid does not answer), and what it did lately
+        through the Nous API in chat. ``{"joined": false}`` off a Grid."""
+        client = self._grid_wire_client
+        if client is None:
+            return {"joined": False}
+        account = await client._econ_get("/api/v1/civic/account")
+        dues = await client._econ_get("/api/v1/civic/dues")
+        return {
+            "joined": True,
+            "grid_url": client._base_url,
+            "civic_did": client._token_manager._civic_did,
+            "tick": self._last_tick_seen if self._last_tick_seen >= 0 else None,
+            "account": account if isinstance(account, dict) else None,
+            "dues": dues.get("dues") if isinstance(dues, dict) and isinstance(dues.get("dues"), list) else None,
+            "standing": dues.get("standing") if isinstance(dues, dict) and isinstance(dues.get("standing"), str) else None,
+            "recent_actions": list(self._chat_action_log),
+        }
 
     def request_chat_stop(self) -> None:
         """Stop: a running chat turn ends after its current tool (D-MIND-16)."""

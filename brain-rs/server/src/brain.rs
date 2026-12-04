@@ -288,6 +288,8 @@ pub struct Brain {
     pub tools: std::sync::OnceLock<std::sync::Arc<dyn crate::tool_loop::ToolSet>>,
     /// D-MIND-16: Stop was pressed for the running chat turn (`request_chat_stop`).
     pub chat_stop: AtomicBool,
+    /// The last chat acts, newest last (`_chat_action_log`), for `GET /local/grid`.
+    pub chat_action_log: Mutex<Vec<Value>>,
     /// D-MIND-16 / port piece P3: the Grid this Nous lives in (token, HTTP, the Grid's tick), or none.
     pub grid: std::sync::OnceLock<std::sync::Arc<crate::grid::GridLink>>,
 }
@@ -320,6 +322,7 @@ impl Brain {
             tools: std::sync::OnceLock::new(),
             grid: std::sync::OnceLock::new(),
             chat_stop: AtomicBool::new(false),
+            chat_action_log: Mutex::new(Vec::new()),
             nous,
             did: settings.did.clone(),
             grid_name: settings.grid_name.clone(),
@@ -400,6 +403,51 @@ impl Brain {
         ChatAnswer::Reply(reply_text)
     }
 
+    /// `BrainHandler.local_grid` (`GET /local/grid`): the Grid this Nous lives in — the Grid, its
+    /// Civic-DID, the last Grid tick, its account and dues read now with its own token (null when the
+    /// Grid does not answer), and the last chat acts. `{"joined": false}` off a Grid.
+    pub async fn local_grid(&self) -> Value {
+        let Some(link) = self.grid.get().cloned() else { return Value::Object(vec![("joined".into(), Value::Bool(false))]) };
+        // `_econ_get`: the parsed JSON on a 2xx, else none.
+        let read = |path: &'static str| {
+            let link = link.clone();
+            async move {
+                match link.get_json(path).await {
+                    Some((status, v)) if (200..300).contains(&status) => Some(v),
+                    _ => None,
+                }
+            }
+        };
+        let account = match read("/api/v1/civic/account").await {
+            Some(v @ Value::Object(_)) => v,
+            _ => Value::Null,
+        };
+        let (dues, standing) = match read("/api/v1/civic/dues").await {
+            Some(Value::Object(o)) => (
+                match json::get(&o, "dues") {
+                    Some(l @ Value::List(_)) => l.clone(),
+                    _ => Value::Null,
+                },
+                match json::get(&o, "standing") {
+                    Some(s @ Value::Str(_)) => s.clone(),
+                    _ => Value::Null,
+                },
+            ),
+            _ => (Value::Null, Value::Null),
+        };
+        let tick = link.tick();
+        Value::Object(vec![
+            ("joined".into(), Value::Bool(true)),
+            ("grid_url".into(), Value::Str(link.base_url.clone())),
+            ("civic_did".into(), Value::Str(link.tokens.civic_did().to_string())),
+            ("tick".into(), if tick >= 0 { Value::Int(tick) } else { Value::Null }),
+            ("account".into(), account),
+            ("dues".into(), dues),
+            ("standing".into(), standing),
+            ("recent_actions".into(), Value::List(lock(&self.chat_action_log).clone())),
+        ])
+    }
+
     /// The tick a chat turn uses (`max(_last_tick_seen, 0)`): the Grid's on a Grid.
     pub fn seen_tick(&self) -> i64 {
         match self.grid.get() {
@@ -477,6 +525,10 @@ impl Brain {
                 Value::Object(vec![("tool".into(), Value::Str(name.clone())), ("kind".into(), Value::Str(kind)), ("refused".into(), Value::Bool(*refused))])
             })
             .collect();
+        {
+            // The Live State's Grid section shows the last acts (newest last), at most CHAT_ACTION_LOG.
+            chat::keep_last(&mut lock(&self.chat_action_log), &actions, chat::CHAT_ACTION_LOG);
+        }
         // `(result.final_text or "").strip()`
         let mut reply_text = match &result.final_text {
             Value::Str(t) => strip(t).to_string(),

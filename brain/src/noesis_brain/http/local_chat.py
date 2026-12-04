@@ -142,3 +142,12 @@ async def handle_local_chat_stop(
     if running:
         handler.request_chat_stop()
     return web.json_response({"stopping": running})
+
+
+async def handle_local_grid(
+    request: web.Request, handler: "BrainHandler", secret: str
+) -> web.Response:
+    """``GET /local/grid``: the Grid this Nous lives in, for the Live State screen."""
+    if request.headers.get("X-Brain-Secret", "") != secret:
+        raise web.HTTPUnauthorized()
+    return web.json_response(await handler.local_grid())
