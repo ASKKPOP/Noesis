@@ -1,6 +1,7 @@
 ------------------------------- MODULE Enroll -------------------------------
 (* A Brain joining a Grid, and the Mac app that keeps it running (operator 2026-12-02 fix).
    brain/src/noesis_brain/wire/enrollment.py  enroll / classify / _register_token
+   brain-rs/server/src/grid.rs                 enroll_with (the Rust port, P2; same loop)
    brain/src/noesis_brain/__main__.py          EnrollmentError -> GRID_REFUSED line, exit 78
    apps/nous-mac/Sources/NousMac/AppModel.swift brainExited + BrainExit.refusal
    Every Grid answer is chosen freely: approval pending, busy (429/5xx), unreachable, issued,

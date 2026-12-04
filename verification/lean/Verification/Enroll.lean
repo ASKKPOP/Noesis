@@ -3,6 +3,7 @@ A Brain joining a Grid (operator 2026-12-02 fix). P-ENROLL-01, P-ENROLL-02.
 
   brain/src/noesis_brain/identity.py            `default_nous_did`
   brain/src/noesis_brain/wire/enrollment.py     `classify`
+  brain-rs/src/enroll.rs                        `classify` (the Rust port, P2; same answers, enrollment.json)
   apps/nous-mac/Sources/NousMac/BrainExit.swift `NousID.did`, `BrainExit.refusal`
 
 A name is reduced to its slug (a list of characters already in [a-z0-9_-]); a Grid answer to its

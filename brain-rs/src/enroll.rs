@@ -1,0 +1,171 @@
+//! Brain enrolment with a Grid (port piece P2, D-V3-39), the pure part: what the Python Brain's
+//! `wire/enrollment.py` and `wire/token_manager.py` compute, byte for byte (Ed25519 is
+//! deterministic, RFC 8032, so signatures match PyNaCl exactly). Fixture:
+//! `brain/parity/fixtures/enrollment.json`.
+//!
+//! The Brain holds its own Ed25519 key (a 32-byte seed in `brain-wire.key`). Once the Portal →
+//! Polis registration is approved it asks for its Civic-DID with an oath signed by that key, then
+//! registers the same key as its bearer-token key, and from then on signs short-lived EdDSA JWTs.
+//! The I/O (the key file, the requests, the waiting) is the server's (`server/src/grid.rs`).
+
+use ed25519_dalek::{Signer, SigningKey};
+
+use crate::json::{self, dumps_compact, Object, Value};
+
+pub const KEY_FILENAME: &str = "brain-wire.key";
+pub const CIVIC_DID_FILENAME: &str = "civic-did";
+pub const NOUS_CIVIC_OATH: &str = "I pledge to uphold the Genesis Grid civic charter.";
+pub const APPROVAL_POLL_SECONDS: u64 = 30;
+/// A token lives 24 hours and is replaced one hour before it ends.
+pub const TOKEN_TTL_SECONDS: i64 = 24 * 60 * 60;
+pub const ROTATE_BEFORE_EXPIRY_SECONDS: i64 = 60 * 60;
+
+/// `base64.urlsafe_b64encode(data).rstrip(b"=")`.
+pub fn b64url(data: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        let chars = chunk.len() + 1;
+        for i in 0..chars {
+            out.push(A[((n >> (18 - 6 * i)) & 63) as usize] as char);
+        }
+    }
+    out
+}
+
+pub fn key_from_seed(seed: &[u8; 32]) -> SigningKey {
+    SigningKey::from_bytes(seed)
+}
+
+/// `public_key_x`: the public key as the JWK `x` value (what the sponsor files in the Portal).
+pub fn public_key_x(key: &SigningKey) -> String {
+    b64url(key.verifying_key().as_bytes())
+}
+
+/// `public_jwk`: `{"kty": "OKP", "crv": "Ed25519", "x": …, "alg": "EdDSA"}`, in that order.
+pub fn public_jwk(key: &SigningKey) -> Value {
+    Value::Object(vec![
+        ("kty".into(), Value::Str("OKP".into())),
+        ("crv".into(), Value::Str("Ed25519".into())),
+        ("x".into(), Value::Str(public_key_x(key))),
+        ("alg".into(), Value::Str("EdDSA".into())),
+    ])
+}
+
+/// PyJWT's EdDSA compact JWS: `b64url({"alg":"EdDSA","typ":"JWT"}) . b64url(payload) . b64url(sig)`.
+pub fn compact_jws(key: &SigningKey, payload: &[u8]) -> String {
+    let signing_input = format!("{}.{}", b64url(br#"{"alg":"EdDSA","typ":"JWT"}"#), b64url(payload));
+    let signature = key.sign(signing_input.as_bytes());
+    format!("{signing_input}.{}", b64url(&signature.to_bytes()))
+}
+
+/// The Civic-DID request body (`_request_civic_did_once`): the oath signed with the Brain's key.
+pub fn civic_did_request(nous_did: &str, key: &SigningKey) -> Value {
+    Value::Object(vec![
+        ("existence_did".into(), Value::Str(nous_did.into())),
+        ("civic_oath".into(), Value::Str(NOUS_CIVIC_OATH.into())),
+        ("existence_public_key_jwk".into(), public_jwk(key)),
+        ("existence_key_signature".into(), Value::Str(compact_jws(key, NOUS_CIVIC_OATH.as_bytes()))),
+    ])
+}
+
+/// The token-registration body (`_register_token`): the fields, then `signature` over their
+/// compact JSON in this order (the Grid verifies JSON.stringify of them).
+pub fn token_register_body(nous_did: &str, civic_did: &str, key: &SigningKey, now: i64) -> Value {
+    let fields = vec![
+        ("brain_did".to_string(), Value::Str(nous_did.into())),
+        ("civic_did".to_string(), Value::Str(civic_did.into())),
+        ("public_key_jwk".to_string(), public_jwk(key)),
+        ("issued_at".to_string(), Value::Int(now)),
+        ("expires_at".to_string(), Value::Int(now + TOKEN_TTL_SECONDS)),
+    ];
+    let canonical = dumps_compact(&Value::Object(fields.clone())).expect("no floats here");
+    let signature = b64url(&key.sign(canonical.as_bytes()).to_bytes());
+    let mut body = fields;
+    body.push(("signature".into(), Value::Str(signature)));
+    Value::Object(body)
+}
+
+/// `TokenManager.create`: the bearer JWT `{iss, sub, iat, exp, scope}` at `now`; (token, expires_at).
+pub fn bearer_token(existence_did: &str, civic_did: &str, key: &SigningKey, now: i64) -> (String, i64) {
+    let exp = now + TOKEN_TTL_SECONDS;
+    let payload = Value::Object(vec![
+        ("iss".into(), Value::Str(existence_did.into())),
+        ("sub".into(), Value::Str(civic_did.into())),
+        ("iat".into(), Value::Int(now)),
+        ("exp".into(), Value::Int(exp)),
+        ("scope".into(), Value::Str("brain_wire".into())),
+    ]);
+    (compact_jws(key, dumps_compact(&payload).expect("no floats here").as_bytes()), exp)
+}
+
+/// `TokenManager._should_rotate`: a token is replaced from one hour before it ends.
+pub fn should_rotate(expires_at: i64, now: i64) -> bool {
+    now >= expires_at - ROTATE_BEFORE_EXPIRY_SECONDS
+}
+
+/// What a Grid answer to the Civic-DID request means (`classify`, P-ENROLL-02).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// 201, or 409 that echoes the Civic-DID.
+    Issued(String),
+    /// Approval pending, rate-limited or a server-side failure: asking again can succeed.
+    Wait(String),
+    /// Anything else: waiting will not fix it.
+    Refused(String),
+}
+
+/// `classify(status, body)`; `body` is the answer as `_json` reads it (`{}` when not an object).
+pub fn classify(status: i64, body: &Object) -> Outcome {
+    if let Some(Value::Str(civic)) = json::get(body, "civic_did") {
+        if status == 201 || status == 409 {
+            return Outcome::Issued(civic.clone());
+        }
+    }
+    let error = json::get(body, "error");
+    if status == 403 && error == Some(&Value::Str("portal_approval_required".into())) {
+        return Outcome::Wait("portal_approval_required".into());
+    }
+    if status == 429 || (500..=599).contains(&status) {
+        return Outcome::Wait(format!("grid_busy_http_{status}"));
+    }
+    let shown = match error {
+        None | Some(Value::Null) => "None".to_string(),
+        Some(Value::Str(s)) => s.clone(),
+        Some(other) => crate::pytext::py_repr(other),
+    };
+    Outcome::Refused(format!("http_{status} {shown}"))
+}
+
+/// What a token-registration answer means: done, wait (a reason), or refused (a reason).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Registration {
+    Done,
+    Wait(String),
+    Refused(String),
+}
+
+pub fn classify_registration(status: i64, body: &Object) -> Registration {
+    if status == 200 {
+        return Registration::Done;
+    }
+    if status == 429 || (500..=599).contains(&status) {
+        return Registration::Wait(format!("grid_busy_http_{status}"));
+    }
+    let shown = match json::get(body, "error") {
+        None | Some(Value::Null) => "None".to_string(),
+        Some(Value::Str(s)) => s.clone(),
+        Some(other) => crate::pytext::py_repr(other),
+    };
+    Registration::Refused(format!("brain token registration refused: http_{status} {shown}"))
+}
+
+/// `_json(resp)`: the answer as an object; `{}` for an empty, unreadable or non-object body.
+pub fn read_body(text: &str) -> Object {
+    match json::parse(text) {
+        Some(Value::Object(o)) => o,
+        _ => Object::new(),
+    }
+}

@@ -14,6 +14,7 @@ pub mod compact;
 pub mod config;
 pub mod config_edit;
 pub mod ffi;
+pub mod enroll;
 pub mod hashing;
 pub mod hooks;
 pub mod identity;
