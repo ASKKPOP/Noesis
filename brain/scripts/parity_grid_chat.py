@@ -180,6 +180,29 @@ SCENARIOS: list[dict[str, Any]] = [
                    ("plan_set", {"steps": [{"text": "x" * 80, "state": "done"}] * 10})),
             _say("Done. One goal looked at; nothing added.")]},
      "requests": [_stream({"text": "Plan it out."}), _chat({"text": "And without a screen?"})]},
+    # memory search, the skill library and connector status; the second chat searches the first's memory
+    {"name": "off_grid_library", "tick": 4, "off_grid": True,
+     "mcp_json": '{"mcpServers": {"web-search": {"command": "uvx"}, "Bad Name": {"command": "x"}, "empty": {"command": "  "}, '
+                 '"nocmd": {}, "list": [], "google": {"command": "uvx", "env": {"K": "${NOUS_SECRET_G}"}}}}',
+     "script": {
+        "GET /api/tags": [TAGS],
+        "POST /api/chat": [
+            _say("I will remember the blue garden and the stars."),
+            _calls(("memory_search", {"query": "  BLUE garden  "}), ("memory_search", {"query": "stars", "limit": 1}),
+                   ("memory_search", {"query": "zebra"}), ("memory_search", {}), ("memory_search", {"query": "x" * 501}),
+                   ("my_connectors", {})),
+            _calls(("my_skills", {}), ("my_skill_learn", {"name": "water_garden", "description": " Water it ", "instructions": "  Every morning.  "}),
+                   ("my_skill_learn", {"name": "water_garden", "description": "again", "instructions": "again"}),
+                   ("my_skill_learn", {"name": "___", "description": "d", "instructions": "i"}),
+                   ("my_skill_learn", {"name": "caf\u00e9", "description": "d", "instructions": "i"}),
+                   ("my_skill_learn", {"name": "b" * 65, "description": "d", "instructions": "i"}),
+                   ("my_skill_learn", {"name": "ok", "description": " ", "instructions": "i"}),
+                   ("my_skill_learn", {"name": "ok", "description": "d" * 201, "instructions": "i"}),
+                   ("my_skill_learn", {"name": "ok", "description": "d", "instructions": "i" * 1001}),
+                   ("my_skill_learn", {"name": "A-first", "description": "\u00c9toile", "instructions": "Look up."})),
+            _calls(("my_skills", {}), ("my_skills", {"name": "water_garden"}), ("my_skills", {"name": "nothing"}), ("my_skills", {"name": 3}), ("my_skills", {"name": None})),
+            _say("Kept.")]},
+     "requests": [_chat({"text": "Remember the blue garden and the stars."}), _chat({"text": "What do you keep?"})]},
     {"name": "off_grid_stream_ask", "tick": 2, "off_grid": True, "script": {
         "GET /api/tags": [TAGS],
         "POST /api/chat": [_calls(("memory_recent", {"limit": 2}), content="Let me remember."),
@@ -202,6 +225,11 @@ async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
             with patch("noesis_brain.wire.client.validate_grid_url", lambda u: None):
                 handler._grid_wire_client = GridWireClient(grid_url=url, token_manager=tokens, brain_did=handler.did)
         handler._last_tick_seen = spec["tick"]
+        if "mcp_json" in spec:
+            home = Path(tmp) / "home"
+            home.mkdir()
+            (home / "mcp.json").write_text(spec["mcp_json"], encoding="utf-8")
+            handler._nous_home = home
         server = BrainHttpServer(handler=handler, secret=SECRET, port=0)
         quiet = [logging.getLogger(n) for n in ("aiohttp.server", "noesis_brain.llm.router", "noesis_brain.tools.grid_catalog")]
         for logger in quiet:
@@ -228,6 +256,7 @@ async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
         r["response"] = _mask(r["response"], url)
     return {"name": spec["name"], "yaml": KAI, "nous_name": "kai", "did": handler.did, "civic_did": CIVIC, "tick": spec["tick"],
             "off_grid": bool(spec.get("off_grid")),
+            "mcp_json": spec.get("mcp_json"),
             "env": {"OLLAMA_HOST": STUB}, "script": spec["script"], "requests": responses, "sent": sent,
             "memories": memories, "goals": goals, "reminders": reminders, "journal": journal}
 

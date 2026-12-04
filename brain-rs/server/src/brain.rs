@@ -266,6 +266,8 @@ pub struct Brain {
     pub db: Option<Mutex<Databases>>,
     /// The data folder, for the chat's journal (`journal.rs`).
     pub data_dir: Option<PathBuf>,
+    /// `NOUS_HOME`, for `my_connectors`; unset, no connector is configured.
+    pub nous_home: std::sync::OnceLock<PathBuf>,
     /// Without a data folder, memories live here until the Brain stops (`:memory:`).
     pub scratch: Option<Mutex<Connection>>,
     /// The mood: chat moves it, `/local/state` reports it.
@@ -332,6 +334,7 @@ impl Brain {
             bridge,
             db,
             data_dir: settings.data_dir.clone(),
+            nous_home: Default::default(),
             scratch,
             llm,
         })

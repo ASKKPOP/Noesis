@@ -135,6 +135,7 @@ class BrainHandler:
         ledger_db_dir: str | Path | None = None,  # W-A2 (Mind) — goal→task ledger
         scheduler_db_dir: str | Path | None = None,  # O1b — self-scheduled task queue (optional-dep)
         journal_dir: str | Path | None = None,  # chat tool-call journal (tools/journal.py)
+        nous_home: str | Path | None = None,  # NOUS_HOME, for my_connectors
     ) -> None:
         self.psyche = psyche
         self.thymos = thymos
@@ -145,6 +146,7 @@ class BrainHandler:
         self.memory = memory
         self.did = did
         self._journal_dir = journal_dir
+        self._nous_home = nous_home
         # v3.3 Mind — aisthesis: in-world perception (input edge). Self-constructs
         # when not injected so every call site keeps working (additive, D-10).
         self.aisthesis = aisthesis if aisthesis is not None else AisthesisTracker()

@@ -38,7 +38,8 @@ fn runner(name: &str) -> TestRunner {
     TestRunner::new_with_rng(Config { cases, failure_persistence: None, ..Config::default() }, TestRng::from_seed(RngAlgorithm::ChaCha, &bytes))
 }
 
-const OWN: [&str; 7] = ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list"];
+const OWN: [&str; 11] = ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list",
+    "memory_search", "my_skills", "my_skill_learn", "my_connectors"];
 const GRID: [&str; 3] = ["civic_account", "dues_pay", "goals_list"];
 const CATALOG: &str = r#"{"version": 1, "tools": [
  {"name": "civic_account", "description": "Balance.", "input_schema": {"type": "object", "properties": {}}, "method": "GET", "path": "/api/v1/civic/account", "kind": "read"},

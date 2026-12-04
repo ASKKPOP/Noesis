@@ -6,15 +6,30 @@ Registered in a ToolRegistry, so the registry's money guard covers them (none mo
 from __future__ import annotations
 
 import json
+import re
+from pathlib import Path
 from typing import Any
 
 from noesis_brain.llm.types import ToolSpec
+from noesis_brain.skills.store import SkillStore
+from noesis_brain.skills.types import Skill
 from noesis_brain.telos.types import GoalStatus, GoalType
 from noesis_brain.tools.registry import ToolRegistry
 
 #: Longest goal or reminder text a chat may set, in characters.
 TEXT_MAX = 500
 MEMORY_MAX = 20
+#: How many of the newest memories a search reads, and what is cut from a query word's ends.
+SEARCH_SCAN = 2000
+SEARCH_TRIM = ".,;:!?\"'()[]"
+#: The skill library: its size, how many a list shows, and a skill's field lengths.
+SKILLS_MAX = 100
+SKILL_LIST_MAX = 20
+SKILL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
+SKILL_DESCRIPTION_MAX = 200
+SKILL_INSTRUCTIONS_MAX = 1000
+#: A connector's name in NOUS_HOME/mcp.json.
+CONNECTOR_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 
 
 def _out(v: Any) -> str:
@@ -42,6 +57,24 @@ STEP_MAX = 80
 STEP_STATES = ("todo", "doing", "done")
 
 
+def _limit(raw: Any) -> int:
+    return max(1, min(raw, MEMORY_MAX)) if isinstance(raw, int) and not isinstance(raw, bool) else 10
+
+
+def configured_connectors(home: str | Path | None) -> list[str]:
+    """The names in ``NOUS_HOME/mcp.json`` that have a command, sorted; none without the file."""
+    if not home:
+        return []
+    try:
+        servers = json.loads((Path(home) / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]
+        return sorted(
+            name for name, s in servers.items()
+            if CONNECTOR_NAME.fullmatch(name) and isinstance(s, dict)
+            and isinstance(s.get("command"), str) and s["command"].strip())
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
 def build_own_tools(handler: Any, ask: Any = None, plan: Any = None) -> ToolRegistry:
     """The own-resource tools of one BrainHandler. With ``ask`` (a chat stream), also
     ``ask_owner``: ``ask(question, choices)`` shows the question with its choices and the turn
@@ -54,8 +87,7 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None) -> ToolRegi
         return _out({k: s.get(k) for k in ("name", "archetype", "mood", "emotions", "active_goals", "location", "grid_name", "did")})
 
     def memory_recent(inp: dict[str, Any]) -> str:
-        limit = inp.get("limit", 10)
-        limit = max(1, min(int(limit), MEMORY_MAX)) if isinstance(limit, int) and not isinstance(limit, bool) else 10
+        limit = _limit(inp.get("limit", 10))
         if handler.memory is None:
             return _out([])
         return _out([{"tick": m.tick, "content": m.content} for m in handler.memory.recent(limit=limit)])
@@ -95,6 +127,60 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None) -> ToolRegi
     def reminders_list(_: dict[str, Any]) -> str:
         return _out([{"id": r.id, "note": r.note, "due_tick": r.due_tick} for r in handler._reminders.pending()])
 
+    def memory_search(inp: dict[str, Any]) -> str:
+        query = _text(inp.get("query"))
+        limit = _limit(inp.get("limit", 10))
+        if handler.memory is None:
+            return _out([])
+        words = {w.strip(SEARCH_TRIM) for w in query.lower().split()} - {""}
+        # how many of the query's words the memory holds, ignoring case ("star" finds "stars")
+        scored = [(sum(w in m.content.lower() for w in words), m) for m in handler.memory.recent(limit=SEARCH_SCAN)]
+        # a stable sort: among equal scores the newer memory stays first
+        found = sorted((p for p in scored if p[0] > 0), key=lambda p: -p[0])[:limit]
+        return _out([{"tick": m.tick, "content": m.content} for _, m in found])
+
+    def library() -> Any:
+        conn = getattr(handler.memory, "_conn", None) if handler.memory is not None else None
+        if conn is None:
+            raise ValueError("you have nowhere to keep skills")
+        SkillStore(conn)  # the store's own column upgrade
+        return conn
+
+    def my_skills(inp: dict[str, Any]) -> str:
+        conn = library()
+        name = inp.get("name")
+        if name is None:
+            rows = conn.execute("SELECT name, description, usage_count FROM skills ORDER BY name LIMIT ?", (SKILL_LIST_MAX,))
+            return _out([{"name": r[0], "description": r[1], "uses": r[2]} for r in rows])
+        row = None
+        if isinstance(name, str):
+            row = conn.execute("SELECT name, description, instructions FROM skills WHERE name = ?", (name,)).fetchone()
+        if row is None:
+            raise ValueError("you have no skill with that name")
+        return _out({"name": row[0], "description": row[1], "instructions": row[2]})
+
+    def my_skill_learn(inp: dict[str, Any]) -> str:
+        name = inp.get("name")
+        if not isinstance(name, str) or not SKILL_NAME.fullmatch(name) or not name.strip("_-"):
+            raise ValueError("name must be 1-64 letters, digits, _ or -")
+        description = inp.get("description")
+        if not isinstance(description, str) or not description.strip() or len(description) > SKILL_DESCRIPTION_MAX:
+            raise ValueError(f"description is required, at most {SKILL_DESCRIPTION_MAX} characters")
+        instructions = inp.get("instructions")
+        if not isinstance(instructions, str) or not instructions.strip() or len(instructions) > SKILL_INSTRUCTIONS_MAX:
+            raise ValueError(f"instructions are required, at most {SKILL_INSTRUCTIONS_MAX} characters")
+        conn = library()
+        if conn.execute("SELECT 1 FROM skills WHERE name = ?", (name,)).fetchone() is not None:
+            raise ValueError("you already have a skill with that name")
+        if conn.execute("SELECT COUNT(*) FROM skills").fetchone()[0] >= SKILLS_MAX:
+            raise ValueError(f"your skill library is full ({SKILLS_MAX})")
+        SkillStore(conn).add(Skill(name=name, description=description.strip(), instructions=instructions.strip()))
+        return _out({"learned": name})
+
+    def my_connectors(_: dict[str, Any]) -> str:
+        # no Brain starts the owner's connectors yet, so none is running
+        return _out([{"name": n, "running": False} for n in configured_connectors(handler._nous_home)])
+
     def ask_owner(inp: dict[str, Any]) -> str:
         question = inp.get("question")
         if not isinstance(question, str) or not question.strip() or len(question) > QUESTION_MAX:
@@ -131,6 +217,17 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None) -> ToolRegi
     reg.register(ToolSpec("reminder_set", "Set yourself a reminder; it fires at due_tick (a Grid tick) if given.",
                           _schema({"note": {"type": "string", "maxLength": TEXT_MAX}, "due_tick": {"type": "integer", "minimum": 0}}, ["note"])), reminder_set)
     reg.register(ToolSpec("reminders_list", "Your reminders that have not fired yet.", none), reminders_list)
+    reg.register(ToolSpec("memory_search", "Find memories holding words of your query, best match first.",
+                          _schema({"query": {"type": "string", "maxLength": TEXT_MAX},
+                                   "limit": {"type": "integer", "minimum": 1, "maximum": MEMORY_MAX}}, ["query"])), memory_search)
+    reg.register(ToolSpec("my_skills", "The skills you have written down. With a name, that skill's instructions.",
+                          _schema({"name": {"type": "string"}}, [])), my_skills)
+    reg.register(ToolSpec("my_skill_learn", "Write down a procedure of your own as a skill, to use again.",
+                          _schema({"name": {"type": "string", "maxLength": 64},
+                                   "description": {"type": "string", "maxLength": SKILL_DESCRIPTION_MAX},
+                                   "instructions": {"type": "string", "maxLength": SKILL_INSTRUCTIONS_MAX}},
+                                  ["name", "description", "instructions"])), my_skill_learn)
+    reg.register(ToolSpec("my_connectors", "The connectors your human set up for you, and whether each is running.", none), my_connectors)
     if ask is not None:
         reg.register(ToolSpec(
             "ask_owner",
