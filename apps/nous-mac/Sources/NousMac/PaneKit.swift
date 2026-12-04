@@ -21,13 +21,25 @@ struct PaneHeader<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 26, weight: .semibold))
-                if !subtitle.isEmpty { Text(subtitle).foregroundStyle(.secondary) }
+        // Side by side when there is room; otherwise the trailing part goes under the title, so a
+        // narrow window never cuts it off (owner, 2026-12-04).
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                titles
+                Spacer(minLength: 16)
+                trailing
             }
-            Spacer()
-            trailing
+            VStack(alignment: .leading, spacing: 10) {
+                titles
+                trailing
+            }
+        }
+    }
+
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 26, weight: .semibold))
+            if !subtitle.isEmpty { Text(subtitle).foregroundStyle(.secondary).textSelection(.enabled) }
         }
     }
 }
@@ -92,9 +104,11 @@ struct InfoRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label).foregroundStyle(.secondary)
+            Text(label).foregroundStyle(.secondary).fixedSize()
             Spacer(minLength: 12)
+            // A long value wraps inside the card instead of pushing it wider.
             Text(value.isEmpty ? "—" : value).multilineTextAlignment(.trailing).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
             if let dot { Circle().fill(dot).frame(width: 7, height: 7) }
         }
         .font(.callout)

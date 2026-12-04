@@ -57,15 +57,18 @@ private struct LiveScreen<Content: View>: View {
 /// What the running Nous is right now, straight from its Brain.
 struct OverviewPane: View {
     private let tiles = [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)]
-    private let columns = [GridItem(.adaptive(minimum: 360), spacing: 16, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)]
 
     var body: some View {
         LiveScreen(path: "/local/state", every: 2) { s in
             VStack(alignment: .leading, spacing: 20) {
+                let feeling = LiveStateText.feeling(
+                    emotions: Dictionary(uniqueKeysWithValues: s["thymos"]["emotions"].fields.map { ($0.key, Double($0.value.text) ?? 0) }),
+                    mood: s["mood"].text, baseline: nil)
                 PaneHeader(title: s["name"].text.isEmpty ? "Nous" : s["name"].text,
                            subtitle: [s["archetype"].text, s["did"].text].filter { !$0.isEmpty }.joined(separator: " · ")) {
-                    HStack(spacing: 8) {
-                        Badge(text: s["mood"].text, tint: coral)
+                    FlowLayout(spacing: 8) {
+                        Badge(text: feeling.stirred.first.map { $0.level >= LiveStateText.feltThreshold ? $0.name : "calm" } ?? "calm", tint: coral)
                         Badge(text: s["location"].text, tint: .blue)
                         Badge(text: s["grid_name"].text, tint: .green)
                     }
@@ -80,19 +83,36 @@ struct OverviewPane: View {
                 }
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                     PaneSection(title: "How it feels") {
-                        Text(s["emotions"].text).foregroundStyle(.secondary)
-                        let emotions = s["thymos"]["emotions"].fields.map { ($0.key, Double($0.value.text) ?? 0) }.sorted { $0.1 > $1.1 }
-                        if emotions.isEmpty { Text("Calm — no strong emotions.").foregroundStyle(.secondary) }
-                        ForEach(emotions, id: \.0) { name, v in MeterRow(label: name.capitalized, value: v, tint: coral) }
+                        // The Brain's mood is the strongest emotion at 0.20 or more, else the resting mood.
+                        InfoRow(label: "Right now", value: feeling.rightNow)
+                        if !feeling.byNature.isEmpty { InfoRow(label: "By nature", value: feeling.byNature) }
+                        if feeling.stirred.isEmpty {
+                            Text("Every emotion is at rest (0.00). They rise when something stirs the Nous — a message, a goal reached, a refusal — and fade back.")
+                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        ForEach(feeling.stirred, id: \.name) { e in MeterRow(label: e.name.capitalized, value: e.level, tint: coral) }
                     }
                     PaneSection(title: "Goals", trailing: { Text("priority").font(.caption).foregroundStyle(.secondary) }) {
                         let goals = s["telos"]["active_goals"].items
+                        let priorities = goals.map { Double($0["priority"].text) ?? 0 }
+                        let focus = LiveStateText.focus(priorities)
                         if goals.isEmpty { Text("No active goals.").foregroundStyle(.secondary) }
-                        ForEach(Array(goals.enumerated()), id: \.offset) { _, g in
+                        ForEach(Array(goals.enumerated()), id: \.offset) { i, g in
+                            let p = priorities[i]
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(g["description"].text).textSelection(.enabled)
-                                HStack { Meter(value: Double(g["priority"].text) ?? 0, tint: .blue); Text(g["priority"].text).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 30, alignment: .trailing) }
+                                Text(g["description"].text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                                HStack {
+                                    Meter(value: p, tint: p <= LiveStateText.priorityFloor + 1e-9 ? .secondary : .blue)
+                                    Text(String(format: "%.2f", p)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 34, alignment: .trailing)
+                                }
+                                if let note = LiveStateText.goalNote(priority: p, isTop: focus == i) {
+                                    Text(note).font(.caption).foregroundStyle(note == "focus" ? Color.blue : Color.secondary)
+                                }
                             }
+                        }
+                        if !goals.isEmpty {
+                            Text("A goal's priority rises when it moves forward and fades towards 0.10 while it does not.")
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     PaneSection(title: "Personality") {
@@ -120,9 +140,10 @@ struct OverviewPane: View {
                     PaneSection(title: "Research") {
                         InfoRow(label: "Digests", value: s["synopsis"]["count"].text)
                         if !s["synopsis"]["latest"].isNull {
-                            InfoRow(label: "Latest topic", value: s["synopsis"]["latest"]["topic"].text)
+                            Text("Latest topic").font(.callout).foregroundStyle(.secondary)
+                            Text(s["synopsis"]["latest"]["topic"].text).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                             ForEach(Array(s["synopsis"]["latest"]["key_points"].items.prefix(3).enumerated()), id: \.offset) { _, point in
-                                Text("• " + point.text).font(.callout).foregroundStyle(.secondary)
+                                Text("• " + point.text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             }
                         } else {
                             Text("No research yet.").font(.callout).foregroundStyle(.secondary)
@@ -155,7 +176,8 @@ private struct MeterRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(label).frame(width: 140, alignment: .leading)
+            // A fixed label column that gives way in a narrow card instead of pushing it wider.
+            Text(label).lineLimit(1).truncationMode(.tail).frame(minWidth: 70, idealWidth: 130, maxWidth: 140, alignment: .leading)
             Meter(value: value, tint: tint)
             Text(figure ?? String(format: "%.2f", value)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
         }
