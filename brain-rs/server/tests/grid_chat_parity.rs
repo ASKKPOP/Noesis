@@ -64,10 +64,15 @@ async fn chat_on_a_grid_is_python_s() {
         };
         assert_eq!(settings.did, scenario["did"].as_str().unwrap());
         let brain = Arc::new(Brain::open(&settings).unwrap());
-        let tokens = Arc::new(TokenManager::new(&settings.did, scenario["civic_did"].as_str().unwrap(), enroll::key_from_seed(&seed)));
-        let link = Arc::new(GridLink::new(&stub.url, tokens));
-        link.tick.store(scenario["tick"].as_i64().unwrap(), std::sync::atomic::Ordering::SeqCst);
-        let _ = brain.grid.set(link);
+        if scenario["off_grid"].as_bool().unwrap() {
+            // Off a Grid (owner 2026-12-04): no link; the tick is the Brain's own.
+            brain.lock_mind().last_tick_seen = Some(scenario["tick"].as_i64().unwrap());
+        } else {
+            let tokens = Arc::new(TokenManager::new(&settings.did, scenario["civic_did"].as_str().unwrap(), enroll::key_from_seed(&seed)));
+            let link = Arc::new(GridLink::new(&stub.url, tokens));
+            link.tick.store(scenario["tick"].as_i64().unwrap(), std::sync::atomic::Ordering::SeqCst);
+            let _ = brain.grid.set(link);
+        }
         let app = router(Arc::new(App { brain: brain.clone(), secret: secret.to_string(), streaming: Default::default() }));
         for req in scenario["requests"].as_array().unwrap() {
             let response = app.clone().oneshot(request(req)).await.unwrap();

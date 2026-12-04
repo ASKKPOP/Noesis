@@ -5,7 +5,8 @@
 //! ValueError text. Port piece P3b; fixture `brain/parity/fixtures/grid_chat.json`.
 //!
 //! On a Grid the chat also offers the Grid's tools ([`ChatTools`]): own tools first, then the
-//! catalog's, a catalog name that an own tool already has left out (`ToolSets`).
+//! catalog's, a catalog name that an own tool already has left out (`ToolSets`). Off a Grid it
+//! offers the own tools only.
 
 use std::sync::Arc;
 
@@ -275,10 +276,11 @@ impl ToolSet for OwnTools {
 }
 
 /// `ToolSets(own, grid)`: own tools first, then the Grid's (a Grid tool an own tool shares a name
-/// with is not offered).
+/// with is not offered). Off a Grid, or when its catalog cannot be read, `grid` is `None` and chat
+/// has the own tools only (owner 2026-12-04).
 pub struct ChatTools {
     pub own: OwnTools,
-    pub grid: crate::grid_tools::GridTools,
+    pub grid: Option<crate::grid_tools::GridTools>,
 }
 
 impl ToolSet for ChatTools {
@@ -286,14 +288,16 @@ impl ToolSet for ChatTools {
         let own = self.own.specs();
         let names: Vec<String> = own.iter().map(|s| s.name.clone()).collect();
         // `ToolSets`: a Grid tool an own tool shares a name with is not offered.
-        own.into_iter().chain(self.grid.specs().into_iter().filter(|s| !names.contains(&s.name))).collect()
+        let grid = self.grid.as_ref().map(|g| g.specs()).unwrap_or_default();
+        own.into_iter().chain(grid.into_iter().filter(|s| !names.contains(&s.name))).collect()
     }
 
     fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
-        if self.own.has(&name) {
-            self.own.execute(name, input)
-        } else {
-            self.grid.execute(name, input)
+        match &self.grid {
+            _ if self.own.has(&name) => self.own.execute(name, input),
+            Some(grid) => grid.execute(name, input),
+            // The tool loop offers only `specs()`, so an unknown name never gets here.
+            None => Box::pin(async move { Err(format!("unknown tool: '{name}'")) }),
         }
     }
 }

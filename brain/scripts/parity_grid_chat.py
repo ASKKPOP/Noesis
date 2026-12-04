@@ -145,6 +145,21 @@ SCENARIOS: list[dict[str, Any]] = [
         "POST /api/chat": [_calls(*[("reminder_set", {"note": f"n{i}", "due_tick": i}) for i in range(14)]),
                            _calls(*[("memory_recent", {"limit": i}) for i in range(1, 12)]), _say("Busy.")]},
      "requests": [_chat({"text": "Set many reminders."}), _grid()]},
+    # Owner 2026-12-04: off a Grid chat has the own tools only; nothing is asked of a Grid (the script
+    # answers no Grid path, so a Grid call would show in `sent`), and the Live State's Grid list stays empty.
+    {"name": "off_grid_own_tools", "tick": 6, "off_grid": True, "script": {
+        "GET /api/tags": [TAGS],
+        "POST /api/chat": [
+            _calls(("goals_list", {}), ("goal_add", {"description": "Learn the stars", "horizon": "long_term"}), ("civic_account", {})),
+            _calls(("reminder_set", {"note": "look up", "due_tick": 9}), ("my_state", {})),
+            _say("  I set myself a new goal.  ")]},
+     "requests": [_chat({"text": "What could we work on?"}), _grid()]},
+    {"name": "off_grid_stream_ask", "tick": 2, "off_grid": True, "script": {
+        "GET /api/tags": [TAGS],
+        "POST /api/chat": [_calls(("memory_recent", {"limit": 2}), content="Let me remember."),
+                           _calls(("ask_owner", {"question": "Garden or stars?", "choices": ["Garden", "Stars"]}), ("goals_list", {})),
+                           _say("never reached")]},
+     "requests": [_stream({"text": "Pick a plan with me."}), _chat({"text": "Stars"})]},
 ]
 
 
@@ -156,9 +171,10 @@ async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
         app = create_brain_app(nous_name="kai", config_data=yaml.safe_load(KAI), data_dir=str(data_dir),
                                **_brain_kwargs({}, url))
         handler = app.handler
-        tokens = TokenManager(existence_did=handler.did, civic_did=CIVIC, signing_key=SigningKey(SEED))
-        with patch("noesis_brain.wire.client.validate_grid_url", lambda u: None):
-            handler._grid_wire_client = GridWireClient(grid_url=url, token_manager=tokens, brain_did=handler.did)
+        if not spec.get("off_grid"):
+            tokens = TokenManager(existence_did=handler.did, civic_did=CIVIC, signing_key=SigningKey(SEED))
+            with patch("noesis_brain.wire.client.validate_grid_url", lambda u: None):
+                handler._grid_wire_client = GridWireClient(grid_url=url, token_manager=tokens, brain_did=handler.did)
         handler._last_tick_seen = spec["tick"]
         server = BrainHttpServer(handler=handler, secret=SECRET, port=0)
         quiet = [logging.getLogger(n) for n in ("aiohttp.server", "noesis_brain.llm.router", "noesis_brain.tools.grid_catalog")]
@@ -171,7 +187,8 @@ async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
             for logger in quiet:
                 logger.disabled = False
             await stub.stop()
-            await handler._grid_wire_client.aclose()
+            if handler._grid_wire_client is not None:
+                await handler._grid_wire_client.aclose()
         memories = _rows(data_dir / READ_DATABASES[0])["memories"]
         at = memories["columns"].index("created_at")
         for row in memories["rows"]:
@@ -182,6 +199,7 @@ async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
     for r in responses:
         r["response"] = _mask(r["response"], url)
     return {"name": spec["name"], "yaml": KAI, "nous_name": "kai", "did": handler.did, "civic_did": CIVIC, "tick": spec["tick"],
+            "off_grid": bool(spec.get("off_grid")),
             "env": {"OLLAMA_HOST": STUB}, "script": spec["script"], "requests": responses, "sent": sent,
             "memories": memories, "goals": goals, "reminders": reminders}
 

@@ -565,7 +565,8 @@ fn p_localchat_02_05_stateful_turns() {
                                         }
                                     }
                                     (Mode::Fails | Mode::Down, 503) => {
-                                        let failed = answer.starts_with("{\"error\": \"The model could not answer: [router] All providers exhausted");
+                                        // Chat runs the tool loop, off a Grid too (owner 2026-12-04): the tool router's words.
+                                        let failed = answer.starts_with("{\"error\": \"The model could not answer: [router] no tool-capable provider available");
                                         prop_assert!(failed, "{}", answer);
                                     }
                                     (Mode::Unreadable, 500) => {}

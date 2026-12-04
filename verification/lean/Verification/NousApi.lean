@@ -1,5 +1,5 @@
 /-
-The Nous API catalog and relay (D-MIND-16, 2026-12-04). P-CHATCTL-01, -02, -03, -04, -06, -07.
+The Nous API catalog and relay (D-MIND-16, 2026-12-04). P-CHATCTL-01, -02, -03, -04, -06, -07, -08.
 
   grid/src/api/brain-catalog/check.ts          `catalogViolations`          (P-CHATCTL-02)
   brain/src/noesis_brain/tools/grid_catalog.py  `GridTools`, `read_answer`  (P-CHATCTL-01, -03)
@@ -7,6 +7,8 @@ The Nous API catalog and relay (D-MIND-16, 2026-12-04). P-CHATCTL-01, -02, -03, 
   brain/src/noesis_brain/tools/own.py           `goal_add`, `goal_drop`     (P-CHATCTL-06)
   apps/nous-mac/Sources/NousMac/BrainAPI.swift  `ChatReply.init`            (P-CHATCTL-07)
   apps/nous-mac/Sources/NousMac/ChatActions.swift `LiveTurn.apply`          (P-CHATCTL-07, live view)
+  brain/src/noesis_brain/rpc/handler.py         `local_chat`, `ToolSets`    (P-CHATCTL-08)
+  brain-rs/server/src/own_tools.rs              `ChatTools`                 (P-CHATCTL-08)
 
 Routes are abstract; a policy says who may call a route. The check passes exactly when every
 offered route is one a Nous may call (or public), and every route a Nous may call is offered or
@@ -224,5 +226,67 @@ theorem view_counts (evs : List Ev) :
     | toolStart => simp [adds, List.filter, ih]; omega
     | toolEnd => simp [adds, List.filter, ih]
     | other => simp [adds, List.filter, ih]
+
+/-! ### Where the turn runs (P-CHATCTL-08, owner 2026-12-04) -/
+
+/-- The tools a chat turn offers (`ToolSets.specs`, `ChatTools::specs`): the own tools, then the
+Grid's whose names no own tool has. `grid` is `some names` only on a Grid whose catalog was read and
+offers something; off a Grid, or without a usable catalog, it is `none`. -/
+def offered (own : List String) (grid : Option (List String)) : List String :=
+  own ++ match grid with
+    | some g => g.filter (fun n => !own.contains n)
+    | none => []
+
+/-- P-CHATCTL-08: off a Grid (or without a usable catalog) a turn offers exactly the own tools. -/
+theorem off_grid_offers_only_own (own : List String) : offered own none = own := by
+  simp [offered]
+
+/-- P-CHATCTL-08: the own tools come first, unchanged, wherever the turn runs. -/
+theorem own_first (own : List String) (grid : Option (List String)) :
+    (offered own grid).take own.length = own := by
+  simp [offered]
+
+/-- P-CHATCTL-08: a name offered that is not an own tool is a Grid tool from a usable catalog. -/
+theorem grid_name_needs_catalog (own : List String) (grid : Option (List String)) (n : String)
+    (h : n ∈ offered own grid) (hn : n ∉ own) : ∃ g, grid = some g ∧ n ∈ g := by
+  unfold offered at h
+  rcases List.mem_append.mp h with h | h
+  · exact absurd h hn
+  · cases grid with
+    | none => simp at h
+    | some g => exact ⟨g, rfl, (List.mem_filter.mp h).1⟩
+
+/-- Where a call goes (`ToolSets.execute` / `ChatTools::execute`); a name not offered is refused by
+the tool loop and runs nothing. -/
+inductive Route where
+  | own
+  | grid
+  | refused
+  deriving DecidableEq
+
+def route (own : List String) (grid : Option (List String)) (n : String) : Route :=
+  if own.contains n then .own
+  else if (offered own grid).contains n then .grid
+  else .refused
+
+/-- P-CHATCTL-08: off a Grid (or without a usable catalog) no call goes to a Grid, whatever name the
+model puts in it. -/
+theorem off_grid_no_grid_call (own : List String) (n : String) : route own none n ≠ .grid := by
+  unfold route
+  by_cases h : n ∈ own <;> simp [h, off_grid_offers_only_own]
+
+/-- P-CHATCTL-08: the Live State's list of acts in the Grid grows only on a turn with Grid tools. -/
+def logAfter (grid : Option (List String)) (log acts : List α) : List α :=
+  match grid with
+  | some _ => log ++ acts
+  | none => log
+
+theorem off_grid_log_unchanged (log acts : List α) : logAfter none log acts = log := rfl
+
+#print axioms off_grid_offers_only_own
+#print axioms own_first
+#print axioms grid_name_needs_catalog
+#print axioms off_grid_no_grid_call
+#print axioms off_grid_log_unchanged
 
 end NousApi
