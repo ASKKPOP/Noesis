@@ -239,14 +239,17 @@ final class AppModel: ObservableObject {
     /// Decide from the Brain's record what to do (BrainRecord.decide, P-BGRUN-01) and do it; why it could not, or nil.
     private func resumeOrLaunch() async -> String? {
         let dir = settings.brainDataDir
-        var record = BrainRecord.read(dir)
-        // A Brain an older version of this app left running has no record: if it answers this app's secret and is one
-        // of the app's own Brains, record it now so it is taken back like any other (never another program).
+        let record = BrainRecord.read(dir)
+        // A Brain an older version of this app left running has no record, and its output still goes into a pipe to
+        // that app, which is gone: every line it writes fails, and so do its replies. If it is one of the app's own
+        // Brains (answers this app's secret, the app's program), restart it once so its output goes to brain.log —
+        // never take over or stop another program.
         if record == nil, await PortProbe.inUse(settings.httpPort), await brainAnswers(port: settings.httpPort),
            let found = BrainRecord.listener(port: settings.httpPort, brainsDir: AppFiles.directory.appendingPathComponent("brains").path,
                                             bundledProgram: BrainLaunch.bundledRustProgram()) {
-            found.write(dir)
-            record = found
+            brain.note("[app] a Brain an older version of the app started (pid \(found.pid)) is still running; restarting it so its output goes to brain.log")
+            await end(found.pid)
+            return launchBrain()
         }
         var seen: BrainRecord.Seen?
         if let record {
@@ -261,9 +264,7 @@ final class AppModel: ObservableObject {
             brainStartedAt = Date()
             return nil
         case .replace(let pid):
-            kill(pid, SIGTERM)
-            for _ in 0..<20 where kill(pid, 0) == 0 { try? await Task.sleep(for: .milliseconds(250)) }
-            if kill(pid, 0) == 0 { kill(pid, SIGKILL) }
+            await end(pid)
             BrainRecord.forget(dir)
             return launchBrain()
         case .portTaken:
@@ -272,6 +273,14 @@ final class AppModel: ObservableObject {
             BrainRecord.forget(dir)
             return launchBrain()
         }
+    }
+
+    /// Stop a Brain of this Nous the app did not start this time: asked, then ended by force after 5 seconds.
+    private func end(_ pid: Int32) async {
+        kill(pid, SIGTERM)
+        for _ in 0..<20 where kill(pid, 0) == 0 { try? await Task.sleep(for: .milliseconds(250)) }
+        if kill(pid, 0) == 0 { kill(pid, SIGKILL) }
+        for _ in 0..<8 where await PortProbe.inUse(settings.httpPort) { try? await Task.sleep(for: .milliseconds(250)) }
     }
 
     /// The Brain on `port` answers this app's secret.

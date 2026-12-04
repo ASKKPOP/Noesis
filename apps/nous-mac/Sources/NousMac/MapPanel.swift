@@ -59,10 +59,8 @@ struct MapPanel: View {
         let guide = MapBridge.isGuide(browser.current)
         return InspectorSection("View") {
             HStack(spacing: 8) {
-                Button { openStation() } label: { Label("3D station", systemImage: "globe") }
-                    .buttonStyle(.bordered).tint(guide ? nil : .accentColor)
-                Button { openGuide() } label: { Label("2D guide map", systemImage: "map") }
-                    .buttonStyle(.bordered).tint(guide ? .accentColor : nil)
+                choice("3D station", on: !guide) { openStation() }
+                choice("2D guide map", on: guide) { openGuide() }
             }
         }
     }
@@ -289,10 +287,14 @@ struct MapPanel: View {
 
     // MARK: Helpers
 
-    private func choice(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).font(.callout) }
-            .buttonStyle(.bordered)
-            .tint(on ? .accentColor : nil)
+    /// A choice button; the one in use is filled, so it is plain which is on.
+    @ViewBuilder private func choice(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        if on {
+            // a checkmark too: a filled button turns grey in a window that is not in front
+            Button(action: action) { Label(title, systemImage: "checkmark").font(.callout) }.buttonStyle(.borderedProminent)
+        } else {
+            Button(action: action) { Text(title).font(.callout) }.buttonStyle(.bordered)
+        }
     }
 
     private func builtText(_ w: JSON) -> String {

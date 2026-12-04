@@ -135,6 +135,9 @@ final class BrainProcess: ObservableObject {
         process?.terminationHandler = nil
     }
 
+    /// A line from the app itself in the Brain's log view.
+    func note(_ line: String) { append(line) }
+
     // MARK: Private
 
     private func watchExit(_ pid: Int32) {

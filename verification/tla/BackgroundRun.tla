@@ -30,8 +30,9 @@ Init == /\ appOpen = FALSE /\ brains \in 0..1 /\ record = FALSE /\ keep = (brain
 Busy == events < MaxEvents
 Tick == events' = events + 1
 
-\* resumeOrLaunch: adopt a live Brain of ours — recorded, or found on the port answering this app (recorded now);
-\* else start, unless another program holds the port (portTaken: nothing is started)
+\* resumeOrLaunch: take back a live recorded Brain; restart one an older app left with no record (found on the port,
+\* answering this app — its output pipe is dead): stopped, then started, so still one; else start, unless another
+\* program holds the port (portTaken: nothing is started)
 Resume == IF brains = 1 THEN /\ record' = TRUE /\ UNCHANGED brains
           ELSE IF other THEN UNCHANGED <<brains, record>>
           ELSE /\ brains' = brains + 1 /\ record' = TRUE   \* a start adds a process
