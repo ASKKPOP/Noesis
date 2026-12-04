@@ -206,7 +206,9 @@ async fn chat(app: &App, request: Request) -> Response {
         Ok(chat) => chat,
         Err(why) => return text(StatusCode::BAD_REQUEST, why),
     };
-    match app.brain.chat(&chat).await {
+    let (answer, actions) = app.brain.chat_turn(&chat).await;
+    match answer {
+        ChatAnswer::Reply(reply) if !actions.is_empty() => json(&obj(vec![("reply", Value::Str(reply)), ("actions", Value::List(actions))])),
         ChatAnswer::Reply(reply) => json(&obj(vec![("reply", Value::Str(reply))])),
         ChatAnswer::ModelFailed(why) => {
             let mut answer = json(&obj(vec![("error", Value::Str(format!("The model could not answer: {why}")))]));
@@ -229,9 +231,10 @@ async fn chat_stream(app: &App, request: Request) -> Response {
         Err(why) => return text(StatusCode::BAD_REQUEST, why),
     };
     app.streaming.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let answer = app.brain.chat(&chat).await;
+    let (answer, actions) = app.brain.chat_turn(&chat).await;
     app.streaming.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
     let event = match answer {
+        ChatAnswer::Reply(reply) if !actions.is_empty() => obj(vec![("type", Value::Str("reply".into())), ("text", Value::Str(reply)), ("actions", Value::List(actions))]),
         ChatAnswer::Reply(reply) => obj(vec![("type", Value::Str("reply".into())), ("text", Value::Str(reply))]),
         ChatAnswer::ModelFailed(why) => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str(format!("The model could not answer: {why}")))]),
         ChatAnswer::Crash => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str("The Brain could not finish.".into()))]),

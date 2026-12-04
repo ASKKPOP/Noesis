@@ -641,7 +641,8 @@ class BrainHandler:
                 ),
             )
             self._last_chat_actions = [
-                {"tool": t.tool_name, "kind": grid_tools.kind(t.tool_name) or ("own" if own.has(t.tool_name) else ""), "refused": t.is_error}
+                # An own tool shadows a Grid tool of the same name (ToolSets), so it is labelled first.
+                {"tool": t.tool_name, "kind": "own" if own.has(t.tool_name) else (grid_tools.kind(t.tool_name) or ""), "refused": t.is_error}
                 for t in result.trace
             ]
             reply_text = (result.final_text or "").strip()

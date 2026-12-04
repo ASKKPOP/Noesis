@@ -1,0 +1,148 @@
+"""Parity fixture for chat on a Grid (port piece P3b, D-MIND-16): the Python Brain's own
+``local_chat`` on a Grid, through its real HTTP route, with one scripted server standing in for both
+the model (Ollama ``/api/chat``) and the Grid (the Nous API catalog and the routes it names). Recorded:
+every request each received (the model's prompts and tools, the Grid's paths and bodies), each
+answer, and the memories left. The Rust Brain replays the same scripts
+(``brain-rs/server/tests/grid_chat_parity.rs``)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import tempfile
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
+
+import yaml
+from aiohttp.test_utils import TestClient, TestServer
+from nacl.signing import SigningKey  # type: ignore[import]
+
+from noesis_brain.__main__ import create_brain_app
+from noesis_brain.http.server import BrainHttpServer
+from noesis_brain.wire.client import GridWireClient
+from noesis_brain.wire.token_manager import TokenManager
+
+from scripts.parity_chat import KAI, NOW, NOW_FORM, SECRET, STUB, Stub, _ask_chat, _brain_kwargs, _chat, _j, _mask
+from scripts.parity_local import READ_DATABASES, _rows
+
+CIVIC = "did:civic:genesis:0007"
+SEED = bytes(range(32))
+
+CATALOG = {
+    "version": 1,
+    "tools": [
+        {"name": "civic_account", "description": "Your balance.", "input_schema": {"type": "object", "properties": {}},
+         "method": "GET", "path": "/api/v1/civic/account", "kind": "read", "open_while_denied": True},
+        {"name": "dues_pay", "description": "Pay a due.", "input_schema": {"type": "object", "properties": {"dueId": {"type": "string"}, "method": {"type": "string"}}, "required": ["dueId"]},
+         "method": "POST", "path": "/api/v1/civic/dues/:dueId/pay", "kind": "act", "open_while_denied": True},
+        {"name": "act_speak", "description": "Say something.", "input_schema": {"type": "object", "properties": {"channel": {"type": "string"}, "text": {"type": "string"}}},
+         "method": "POST", "path": "/api/v1/brain/actions", "kind": "act", "wire_action": "speak", "open_while_denied": False},
+        {"name": "goals_list", "description": "A Grid tool an own tool shadows.", "input_schema": {"type": "object", "properties": {}},
+         "method": "GET", "path": "/api/v1/shadowed", "kind": "read", "open_while_denied": True},
+    ],
+    "refusals": {"civic_duty_unmet": {"rule": "D-MONEY-10", "text": "The civic duty is not met."}},
+}
+
+
+def _calls(*calls: tuple[str, dict[str, Any]], content: str = "") -> dict[str, Any]:
+    msg = {"role": "assistant", "content": content, "tool_calls": [{"function": {"name": n, "arguments": a}} for n, a in calls]}
+    return _j(200, json.dumps({"model": "qwen3:4b", "message": msg, "done": True}))
+
+
+def _say(text: str) -> dict[str, Any]:
+    return _j(200, json.dumps({"model": "qwen3:4b", "message": {"role": "assistant", "content": text}, "done": True}))
+
+
+TAGS = _j(200, '{"models": [{"name": "qwen3:4b"}]}')
+CAT = _j(200, json.dumps(CATALOG))
+
+SCENARIOS: list[dict[str, Any]] = [
+    {"name": "grid_read", "tick": 42, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "GET /api/v1/civic/account": [_j(200, '{"civic_did": "did:civic:genesis:0007", "balance_wei": "410"}')],
+        "POST /api/chat": [_calls(("civic_account", {})), _say("  I have 410 wei.  ")]},
+     "requests": [_chat({"text": "How much money do you have?"})]},
+    {"name": "own_tools", "tick": 7, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "POST /api/chat": [
+            _calls(("goals_list", {}), ("goal_add", {"description": "  Build a quiet garden  ", "horizon": "medium_term", "priority": 0.8})),
+            _calls(("reminder_set", {"note": "water it", "due_tick": 50}), ("reminders_list", {}), ("reminder_set", {"note": "no tick"})),
+            _calls(("goal_drop", {"index": 0}), ("my_state", {}), ("memory_recent", {"limit": 3})),
+            _say("Done: a new goal and a reminder.")]},
+     "requests": [_chat({"text": "Remember our garden plan."})]},
+    {"name": "refused_and_errors", "tick": 3, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "POST /api/v1/civic/dues/due-1/pay": [_j(403, '{"error": "civic_duty_unmet"}')],
+        "POST /api/chat": [
+            _calls(("dues_pay", {"dueId": "due-1", "method": "wei"}), ("dues_pay", {}), ("goal_add", {"description": "   "}),
+                   ("goal_add", {"description": "x", "priority": 3}), ("goal_drop", {"index": 99}), ("no_such_tool", {}),
+                   ("memory_recent", {"limit": "many"}), ("reminder_set", {"note": "x", "due_tick": "soon"})),
+            _say("The Grid said no: my civic duty is not met.")]},
+     "requests": [_chat({"text": "Pay my due."})]},
+    {"name": "wire_act", "tick": 1234, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "POST /api/v1/brain/actions": [_j(200, '{"accepted": 1}')],
+        "POST /api/chat": [_calls(("act_speak", {"channel": "agora", "text": "Hello, Genesis.", "tone": "warm"}), content="Saying hello."),
+                           _say("I greeted everyone in the Agora.")]},
+     "requests": [_chat({"text": "Say hello to everyone."}),
+                  _chat({"text": "And again?", "history": [{"role": "human", "text": "Say hello to everyone."}, {"role": "nous", "text": "I greeted everyone in the Agora."}]})]},
+    {"name": "no_catalog", "tick": 5, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [_j(404, '{"error": "not_found"}')],
+        "POST /api/chat": [_say("Just talking.")]},
+     "requests": [_chat({"text": "Hi"})]},
+    {"name": "model_fails", "tick": 9, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "POST /api/chat": [_j(500, '{"error": "model crashed"}')]},
+     "requests": [_chat({"text": "Hi"})]},
+    {"name": "turn_limit", "tick": 2, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "GET /api/v1/civic/account": [_j(200, '{"balance_wei": "1"}')],
+        "POST /api/chat": [_calls(("civic_account", {}))]},
+     "requests": [_chat({"text": "Keep checking."})]},
+]
+
+
+async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
+    stub = Stub(spec["script"])
+    url = await stub.start()
+    with tempfile.TemporaryDirectory() as tmp:
+        data_dir = Path(tmp) / "brain-data"
+        app = create_brain_app(nous_name="kai", config_data=yaml.safe_load(KAI), data_dir=str(data_dir),
+                               **_brain_kwargs({}, url))
+        handler = app.handler
+        tokens = TokenManager(existence_did=handler.did, civic_did=CIVIC, signing_key=SigningKey(SEED))
+        with patch("noesis_brain.wire.client.validate_grid_url", lambda u: None):
+            handler._grid_wire_client = GridWireClient(grid_url=url, token_manager=tokens, brain_did=handler.did)
+        handler._last_tick_seen = spec["tick"]
+        server = BrainHttpServer(handler=handler, secret=SECRET, port=0)
+        quiet = [logging.getLogger(n) for n in ("aiohttp.server", "noesis_brain.llm.router", "noesis_brain.tools.grid_catalog")]
+        for logger in quiet:
+            logger.disabled = True
+        try:
+            async with TestClient(TestServer(server._app)) as client:
+                responses = [await _ask_chat(client, r) for r in spec["requests"]]
+        finally:
+            for logger in quiet:
+                logger.disabled = False
+            await stub.stop()
+            await handler._grid_wire_client.aclose()
+        memories = _rows(data_dir / READ_DATABASES[0])["memories"]
+        at = memories["columns"].index("created_at")
+        for row in memories["rows"]:
+            row[at] = NOW if NOW_FORM.fullmatch(row[at]) else row[at]
+        goals = [{"description": g.description, "horizon": g.goal_type.value, "status": g.status.value} for g in handler.telos.all_goals()]
+        reminders = [{"id": r.id, "note": r.note, "due_tick": r.due_tick} for r in handler._reminders.pending()]
+    sent = [{**r, "body": _mask(r["body"], url)} for r in stub.requests]
+    for r in responses:
+        r["response"] = _mask(r["response"], url)
+    return {"name": spec["name"], "yaml": KAI, "nous_name": "kai", "did": handler.did, "civic_did": CIVIC, "tick": spec["tick"],
+            "env": {"OLLAMA_HOST": STUB}, "script": spec["script"], "requests": responses, "sent": sent,
+            "memories": memories, "goals": goals, "reminders": reminders}
+
+
+def grid_chat_fixture() -> dict[str, Any]:
+    async def run() -> list[dict[str, Any]]:
+        return [await _scenario(s) for s in SCENARIOS]
+
+    return {"secret": SECRET, "now_form": NOW_FORM.pattern, "seed_hex": SEED.hex(), "scenarios": asyncio.run(run())}

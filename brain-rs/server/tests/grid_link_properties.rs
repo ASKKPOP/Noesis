@@ -2,7 +2,8 @@
 //! clock answers: the Brain's tick is always the last valid tick the Grid's clock reported (never
 //! one it made up; a paused Grid leaves it, a restarted Grid takes it back to the new count; an
 //! error or an unreadable clock leaves it unchanged); a read says "new tick" exactly when it changed;
-//! and every request the Brain sends the Grid (clock, heartbeat, settings) carries its own token.
+//! and every request the Brain sends the Grid (clock, heartbeat, settings, the Nous API relay —
+//! P-CHATCTL-01) carries its own token.
 //!
 //! Seed: `PBT_SEED` (printed). Cases: `PBT_CASES` (default 1000).
 
@@ -96,6 +97,9 @@ fn p_gridjoin_01_the_tick_is_the_grid_s() {
             }
             let quiet = |_line: String| {};
             link.heartbeat(&quiet).await;
+            // The Nous API relay's caller (P-CHATCTL-01): the Nous's own token too.
+            use noesis_brain_server::grid_tools::GridCaller;
+            let _ = link.caller().call(noesis_brain_server::grid_tools::Request { method: "GET".into(), path: "/api/v1/civic/account".into(), query: vec![], body: None }).await;
             let settings = link.operator_settings().await.unwrap();
             assert!(noesis_brain::json::get(&settings, "local_ai").is_some());
             server.abort();
@@ -113,7 +117,7 @@ fn p_gridjoin_01_the_tick_is_the_grid_s() {
             prop_assert_eq!(new, (after != before).then_some(after), "\"new tick\" exactly when it changed");
         }
         prop_assert!(seen.iter().all(|(_, own)| *own), "every request carries the Nous's own token: {:?}", seen);
-        prop_assert_eq!(seen.len(), answers.len() + 2);
+        prop_assert_eq!(seen.len(), answers.len() + 3);
         Ok(())
     })
     .unwrap();

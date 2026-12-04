@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use noesis_brain::config::{parse_yaml, spawn, Nous};
 use noesis_brain::isotime::utc_isoformat;
@@ -395,6 +395,70 @@ impl Brain {
             }
         }
         ChatAnswer::Reply(reply_text)
+    }
+
+    /// The tick a chat turn uses (`max(_last_tick_seen, 0)`): the Grid's on a Grid.
+    pub fn seen_tick(&self) -> i64 {
+        match self.grid.get() {
+            Some(link) => link.tick().max(0),
+            None => self.lock_mind().last_tick_seen.unwrap_or(0).max(0),
+        }
+    }
+
+    /// D-MIND-16 / port piece P3b: a chat turn, as `local_chat` runs it. On a Grid whose catalog
+    /// can be read, a tool loop over the Nous's own tools and the Grid's (the Grid's law decides
+    /// every call), with what ran; otherwise `chat`, one model call, as before.
+    pub async fn chat_turn(self: &Arc<Self>, request: &ChatRequest) -> (ChatAnswer, Vec<Value>) {
+        let Some(link) = self.grid.get().cloned() else { return (self.chat(request).await, Vec::new()) };
+        let Some(catalog) = link.catalog().await else { return (self.chat(request).await, Vec::new()) };
+        let tick_link = link.clone();
+        let tick: Arc<dyn Fn() -> i64 + Send + Sync> = Arc::new(move || tick_link.tick().max(0));
+        let grid = crate::grid_tools::GridTools::from_catalog(&catalog, Arc::new(link.caller()), tick.clone());
+        if crate::tool_loop::ToolSet::specs(&grid).is_empty() {
+            return (self.chat(request).await, Vec::new());
+        }
+        let seen = self.seen_tick();
+        let system = {
+            let telos = self.lock_telos().clone();
+            let mut thymos = lock(&self.thymos);
+            thymos.apply_triggers(&request.text, TRIGGER_INTENSITY);
+            self.fire_hook("ChatReceived", &request.text, seen, vec![("message".into(), Value::Str(request.text.clone()))]);
+            let mut input = SystemPromptInput::new(&self.nous.psyche, &thymos, &telos);
+            input.grid_name = &self.grid_name;
+            input.location = &self.location;
+            build_system_prompt(&input)
+        };
+        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick }, grid };
+        let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text);
+        let system = format!("{system}{}", chat::tools_note(&self.grid_name));
+        let result = match crate::tool_loop::run_tools(self, &self.llm, &tools, &system, &user, chat::CHAT_TOOL_TURNS, seen).await {
+            Ok(r) => r,
+            Err(Failure::Llm(why)) => return (ChatAnswer::ModelFailed(why), Vec::new()),
+            Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
+        };
+        let actions: Vec<Value> = result
+            .calls
+            .iter()
+            .map(|(name, refused)| {
+                // An own tool shadows a Grid tool of the same name, so it is labelled first.
+                let kind = if crate::own_tools::OwnTools::names().contains(&name.as_str()) { "own".into() } else { tools.grid.kind(name).unwrap_or_default() };
+                Value::Object(vec![("tool".into(), Value::Str(name.clone())), ("kind".into(), Value::Str(kind)), ("refused".into(), Value::Bool(*refused))])
+            })
+            .collect();
+        // `(result.final_text or "").strip()`
+        let reply_text = match &result.final_text {
+            Value::Str(t) => strip(t).to_string(),
+            v if !noesis_brain::pytext::truthy(Some(v)) => String::new(),
+            _ => return (ChatAnswer::Crash, actions),
+        };
+        lock(&self.thymos).decay();
+        if !reply_text.is_empty() {
+            let content = chat::memory_content(&request.text, &reply_text);
+            if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
+                return (ChatAnswer::Crash, actions);
+            }
+        }
+        (ChatAnswer::Reply(reply_text), actions)
     }
 
     /// `BrainHandler.get_state()`. Only the memory part may fail quietly (an empty list),
