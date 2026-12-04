@@ -142,17 +142,30 @@ final class GoogleSignInTests: XCTestCase {
         for _ in 0..<Self.runs {
             let nonce: String? = Bool.random(using: &g) ? "n-" + Self.text(&g, "abc", max: 4) : nil
             var c: [String: Any] = [:]
-            func maybe(_ k: String, _ v: Any) { if Int.random(in: 0..<8, using: &g) != 0 { c[k] = v } }
-            maybe("iss", Self.pick(&g, ["https://accounts.google.com", "accounts.google.com", "https://evil.example", "accounts.google.co", 7] as [Any]))
-            maybe("aud", Self.pick(&g, [Self.client, Self.client, "other", [Self.client, "x"], ["x"], 1, ""] as [Any]))
-            maybe("nonce", Self.pick(&g, [nonce ?? "n-a", "n-zz", "", 3] as [Any]))
-            maybe("exp", Self.pick(&g, [now + 60, now, now - 1, now + 1, "9999999999", true] as [Any]))
-            maybe("email_verified", Self.pick(&g, [true, true, false, "true", 1] as [Any]))
-            maybe("email", Self.pick(&g, ["june@example.com", " June@Example.COM ", "", 5] as [Any]))
-            let status = Self.pick(&g, [200, 200, 200, 400, 401, 500])
+            // Half the time start from Google's real answer and break at most one part of it (part
+            // `broken`, 0…7; 8…15 leaves it whole); else every part is drawn at random. Each part is
+            // otherwise drawn from the same lists, so the oracle below still decides every case.
+            let real = Bool.random(using: &g)
+            let broken = real ? Int.random(in: 0..<16, using: &g) : -1
+            func claim(_ i: Int, _ k: String, _ good: Any, _ any: Any) {
+                if real {
+                    if broken != i { c[k] = good } else if Bool.random(using: &g) { c[k] = any } // else the claim is missing
+                } else if Int.random(in: 0..<8, using: &g) != 0 { c[k] = any }
+            }
+            claim(0, "iss", Self.pick(&g, ["https://accounts.google.com", "accounts.google.com"]),
+                  Self.pick(&g, ["https://accounts.google.com", "accounts.google.com", "https://evil.example", "accounts.google.co", 7] as [Any]))
+            claim(1, "aud", Self.pick(&g, [Self.client, [Self.client, "x"]] as [Any]),
+                  Self.pick(&g, [Self.client, Self.client, "other", [Self.client, "x"], ["x"], 1, ""] as [Any]))
+            claim(2, "nonce", nonce ?? "n-a", Self.pick(&g, [nonce ?? "n-a", "n-zz", "", 3] as [Any]))
+            claim(3, "exp", now + 60, Self.pick(&g, [now + 60, now, now - 1, now + 1, "9999999999", true] as [Any]))
+            claim(4, "email_verified", true, Self.pick(&g, [true, true, false, "true", 1] as [Any]))
+            claim(5, "email", Self.pick(&g, ["june@example.com", " June@Example.COM "]),
+                  Self.pick(&g, ["june@example.com", " June@Example.COM ", "", 5] as [Any]))
+            let status = real && broken != 6 ? 200 : Self.pick(&g, [200, 200, 200, 400, 401, 500])
             var body: [String: Any] = ["id_token": Self.jwt(c)]
             if Bool.random(using: &g) { body["refresh_token"] = Self.pick(&g, ["1//r" + Self.text(&g, "abc"), ""]) }
-            let raw: Data = Int.random(in: 0..<15, using: &g) == 0 ? Data(Self.text(&g).utf8) : try JSONSerialization.data(withJSONObject: body)
+            let garbled = real ? broken == 7 : Int.random(in: 0..<15, using: &g) == 0
+            let raw: Data = garbled ? Data(Self.text(&g).utf8) : try JSONSerialization.data(withJSONObject: body)
             let v = GoogleOAuth.judgeTokenAnswer(status: status, body: raw, clientID: Self.client, nonce: nonce, nowSec: now)
 
             let audOk: Bool = (c["aud"] as? String) == Self.client || ((c["aud"] as? [String])?.contains(Self.client) ?? false)
@@ -172,7 +185,7 @@ final class GoogleSignInTests: XCTestCase {
                 XCTAssertFalse(want, "refused a good token: \(c)")
             }
         }
-        XCTAssertGreaterThan(oks, 0, "the generator reaches the accepted case")
+        XCTAssertGreaterThan(oks, Self.runs / 50, "the generator reaches the accepted case")
     }
 
     // MARK: P-MACGOOGLE-04 — the Grid's answer opens a session only with a person's DID and the cookie
