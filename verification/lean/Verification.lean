@@ -64,5 +64,6 @@ import Verification.AppDownload
 import Verification.ToolConn
 import Verification.Dashboard
 import Verification.FlowRows
+import Verification.ClaudeText
 import Verification.AppMap
 import Verification.BrainRecord

@@ -97,7 +97,9 @@ class ClaudeAdapter(LLMAdapter):
         response = await self._create(client, kwargs)
 
         elapsed = (time.monotonic() - start) * 1000
-        text = response.content[0].text if response.content else ""
+        # Every text block, in order; thinking and other blocks are skipped (P-CLAUDETEXT-01). A model that
+        # thinks first (adaptive thinking) puts a thinking block before the text.
+        text = "".join(b.text for b in response.content or [] if getattr(b, "type", None) == "text")
         usage = {}
         if response.usage:
             usage["prompt_tokens"] = response.usage.input_tokens

@@ -414,45 +414,13 @@ fn jitter() -> f64 {
     f64::from(nanos % 1_000_000) / 1_000_000.0
 }
 
-/// How the SDK reads a 2xx body and `ClaudeAdapter.generate` takes its text:
-/// `response.content[0].text if response.content else ""`. The SDK builds the message without
-/// validating it, so only what is touched decides the outcome.
+/// How the SDK reads a 2xx body and `ClaudeAdapter.generate` takes its text (P-CLAUDETEXT-01):
+/// `"".join(b.text for b in response.content or [] if getattr(b, "type", None) == "text")` — every
+/// text block in order; thinking, tool and other blocks are skipped. The SDK builds the message
+/// without validating it, so only what is touched decides the outcome.
 pub fn read_claude_message(body: &[u8], model: &Value) -> Outcome<Reply> {
-    // Block types the SDK knows that have no `text` field.
-    const NOT_TEXT: [&str; 11] = [
-        "thinking",
-        "redacted_thinking",
-        "tool_use",
-        "server_tool_use",
-        "web_search_tool_result",
-        "web_fetch_tool_result",
-        "code_execution_tool_result",
-        "bash_code_execution_tool_result",
-        "text_editor_code_execution_tool_result",
-        "tool_search_tool_result",
-        "container_upload",
-    ];
     let Some(Value::Object(message)) = loads_bytes(body) else { return Err(Failure::Crash("AttributeError")) };
-    let content = json::get(&message, "content");
-    let text = if !truthy(content) {
-        s("")
-    } else {
-        match content {
-            Some(Value::List(blocks)) => match &blocks[0] {
-                Value::Object(block) => match json::get(block, "text") {
-                    Some(text) => text.clone(),
-                    None => match json::get(block, "type") {
-                        Some(Value::Str(kind)) if NOT_TEXT.contains(&kind.as_str()) => return Err(Failure::Crash("AttributeError")),
-                        _ => Value::Null,
-                    },
-                },
-                _ => return Err(Failure::Crash("AttributeError")),
-            },
-            Some(Value::Object(_)) => return Err(Failure::Crash("KeyError")),
-            Some(Value::Str(_)) => return Err(Failure::Crash("AttributeError")),
-            _ => return Err(Failure::Crash("TypeError")),
-        }
-    };
+    let text = s(&claude_text(json::get(&message, "content"))?);
     let usage = match json::get(&message, "usage") {
         Some(Value::Object(u)) => vec![
             ("prompt_tokens".to_string(), json::get(u, "input_tokens").cloned().unwrap_or(Value::Null)),
@@ -462,6 +430,29 @@ pub fn read_claude_message(body: &[u8], model: &Value) -> Outcome<Reply> {
         _ => return Err(Failure::Crash("AttributeError")),
     };
     Ok(Reply { text, model: model.clone(), provider: "claude", usage })
+}
+
+/// The text blocks of a reply's `content`, joined in order. Iterating a string or an object (its
+/// characters, its keys) finds no blocks; a number or `true` cannot be iterated (TypeError); a
+/// `text` block whose `text` is not a string fails the join (TypeError).
+pub fn claude_text(content: Option<&Value>) -> Outcome<String> {
+    let blocks = match content {
+        c if !truthy(c) => return Ok(String::new()),
+        Some(Value::List(l)) => l,
+        Some(Value::Str(_) | Value::Object(_)) => return Ok(String::new()),
+        _ => return Err(Failure::Crash("TypeError")),
+    };
+    let mut text = String::new();
+    for b in blocks {
+        let Value::Object(b) = b else { continue }; // getattr(block, "type", None) on a non-block is None
+        if json::get(b, "type") == Some(&s("text")) {
+            match json::get(b, "text") {
+                Some(Value::Str(part)) => text.push_str(part),
+                _ => return Err(Failure::Crash("TypeError")),
+            }
+        }
+    }
+    Ok(text)
 }
 
 /// `rejects_temperature`: a 400 whose message names `temperature`.

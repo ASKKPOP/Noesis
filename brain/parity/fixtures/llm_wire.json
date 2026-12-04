@@ -2139,7 +2139,15 @@
     ],
     "results": [
      {
-      "crash": "AttributeError"
+      "ok": {
+       "text": "after",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 9,
+        "completion_tokens": 4
+       }
+      }
      }
     ]
    },
@@ -2473,7 +2481,15 @@
     ],
     "results": [
      {
-      "crash": "AttributeError"
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
      }
     ]
    },
@@ -2507,7 +2523,15 @@
     ],
     "results": [
      {
-      "crash": "KeyError"
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
      }
     ]
    },
@@ -2609,15 +2633,7 @@
     ],
     "results": [
      {
-      "ok": {
-       "text": null,
-       "model": "claude-sonnet-4-6",
-       "provider": "claude",
-       "usage": {
-        "prompt_tokens": 1,
-        "completion_tokens": 1
-       }
-      }
+      "crash": "TypeError"
      }
     ]
    },
@@ -2651,15 +2667,7 @@
     ],
     "results": [
      {
-      "ok": {
-       "text": 5,
-       "model": "claude-sonnet-4-6",
-       "provider": "claude",
-       "usage": {
-        "prompt_tokens": 1,
-        "completion_tokens": 1
-       }
-      }
+      "crash": "TypeError"
      }
     ]
    },
@@ -2693,17 +2701,7 @@
     ],
     "results": [
      {
-      "ok": {
-       "text": [
-        "a"
-       ],
-       "model": "claude-sonnet-4-6",
-       "provider": "claude",
-       "usage": {
-        "prompt_tokens": 1,
-        "completion_tokens": 1
-       }
-      }
+      "crash": "TypeError"
      }
     ]
    },
@@ -2738,7 +2736,7 @@
     "results": [
      {
       "ok": {
-       "text": "x",
+       "text": "",
        "model": "claude-sonnet-4-6",
        "provider": "claude",
        "usage": {
@@ -2780,7 +2778,7 @@
     "results": [
      {
       "ok": {
-       "text": "x",
+       "text": "",
        "model": "claude-sonnet-4-6",
        "provider": "claude",
        "usage": {
@@ -2822,7 +2820,7 @@
     "results": [
      {
       "ok": {
-       "text": "x",
+       "text": "",
        "model": "claude-sonnet-4-6",
        "provider": "claude",
        "usage": {
@@ -2864,7 +2862,7 @@
     "results": [
      {
       "ok": {
-       "text": null,
+       "text": "",
        "model": "claude-sonnet-4-6",
        "provider": "claude",
        "usage": {
@@ -2906,7 +2904,7 @@
     "results": [
      {
       "ok": {
-       "text": null,
+       "text": "",
        "model": "claude-sonnet-4-6",
        "provider": "claude",
        "usage": {
@@ -2947,7 +2945,15 @@
     ],
     "results": [
      {
-      "crash": "AttributeError"
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
      }
     ]
    },
@@ -2982,7 +2988,7 @@
     "results": [
      {
       "ok": {
-       "text": "x",
+       "text": "",
        "model": "claude-sonnet-4-6",
        "provider": "claude",
        "usage": {
@@ -3024,7 +3030,7 @@
     "results": [
      {
       "ok": {
-       "text": "x",
+       "text": "",
        "model": "claude-sonnet-4-6",
        "provider": "claude",
        "usage": {
@@ -3065,7 +3071,15 @@
     ],
     "results": [
      {
-      "crash": "AttributeError"
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
      }
     ]
    },
@@ -3099,7 +3113,15 @@
     ],
     "results": [
      {
-      "crash": "AttributeError"
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
      }
     ]
    },
@@ -3133,7 +3155,15 @@
     ],
     "results": [
      {
-      "crash": "AttributeError"
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
      }
     ]
    },
@@ -3167,7 +3197,15 @@
     ],
     "results": [
      {
-      "crash": "AttributeError"
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
      }
     ]
    },

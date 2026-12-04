@@ -94,7 +94,7 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   ends `Last error: None`, and a Claude chat costs an extra small call per tier tried.
 - The SDK does not validate a 2xx body: `content[0].text` is whatever is there (a number, `null`
   for a text block without text), a known non-text block first (`thinking`, `tool_use`, …) fails
-  the request (500), a falsy `content` gives an empty reply. `llm_wire.json` records 39 shapes.
+  the request (500), a falsy `content` gives an empty reply. Since 2026-12-03 (P-CLAUDETEXT-01) `generate` joins every text block in order, as `generate_with_tools` does, instead of reading block 0 — a model that thinks first put a thinking block there and every reply failed; `llm_wire.json` was re-recorded for that. `llm_wire.json` records 39 shapes.
 - The Anthropic SDK writes the body keys in its own order (`max_tokens`, `messages`, `model`,
   `stop_sequences`, `system`, `temperature`), compact and with non-ASCII as itself; httpx writes
   Ollama's in insertion order the same way. A failed chat does not settle the mood (Python's
