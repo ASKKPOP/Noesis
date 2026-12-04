@@ -1,0 +1,304 @@
+//! The Nous's own-resource chat tools (D-MIND-16 step 04), as the Python Brain's
+//! `noesis_brain.tools.own.build_own_tools` builds them: its state, recent memories, goals and
+//! reminders, read and changed on the owner's machine only. Outputs are Python's canonical JSON
+//! (`json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False)`); a refusal is Python's
+//! ValueError text. Port piece P3b; fixture `brain/parity/fixtures/grid_chat.json`.
+//!
+//! On a Grid the chat also offers the Grid's tools ([`ChatTools`]): own tools first, then the
+//! catalog's, a catalog name that an own tool already has left out (`ToolSets`).
+
+use std::sync::Arc;
+
+use noesis_brain::json::{self, dumps_canonical, float_repr, Value};
+use noesis_brain::telos::{GoalDomain, GoalStatus, GoalType};
+
+use crate::brain::Brain;
+use crate::hooks::BoxFuture;
+use crate::llm::ToolSpec;
+use crate::tool_loop::ToolSet;
+
+pub const TEXT_MAX: usize = 500;
+pub const MEMORY_MAX: i64 = 20;
+/// `QUESTION_MAX`, `CHOICE_MAX`: the question to the owner and each of its answers.
+pub const QUESTION_MAX: usize = 300;
+pub const CHOICE_MAX: usize = 40;
+
+/// `ask(question, choices)`: shows the question (a stream turn only).
+pub type Ask = Arc<dyn Fn(String, Vec<String>) + Send + Sync>;
+
+fn out(v: &Value) -> String {
+    dumps_canonical(v, false)
+}
+
+fn obj(entries: Vec<(&str, Value)>) -> Value {
+    Value::Object(entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn schema(props: Vec<(&str, Value)>, required: &[&str]) -> Value {
+    obj(vec![
+        ("type", Value::Str("object".into())),
+        ("properties", obj(props)),
+        ("required", Value::List(required.iter().map(|r| Value::Str((*r).into())).collect())),
+        ("additionalProperties", Value::Bool(false)),
+    ])
+}
+
+/// `round(x, 3)` as Python writes it: the correctly rounded decimal, read back as a float.
+fn round3(x: f64) -> Value {
+    Value::Float(format!("{x:.3}").parse::<f64>().unwrap_or(x))
+}
+
+/// `_text`: a non-blank string of at most 500 characters, stripped.
+fn text(raw: Option<&Value>) -> Result<String, String> {
+    match raw {
+        Some(Value::Str(s)) if !noesis_brain::pytext::strip(s).is_empty() => {
+            if s.chars().count() > TEXT_MAX {
+                Err(format!("text is longer than {TEXT_MAX} characters"))
+            } else {
+                Ok(noesis_brain::pytext::strip(s).to_string())
+            }
+        }
+        _ => Err("text is required".into()),
+    }
+}
+
+pub struct OwnTools {
+    pub brain: Arc<Brain>,
+    /// The tick the chat turn uses (`max(_last_tick_seen, 0)`): the Grid's tick on a Grid.
+    pub tick: Arc<dyn Fn() -> i64 + Send + Sync>,
+    /// With a chat stream, `ask_owner` is offered and shows its question through this.
+    pub ask: Option<Ask>,
+}
+
+impl OwnTools {
+    pub fn names() -> [&'static str; 7] {
+        ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list"]
+    }
+
+    /// Whether `name` is one of these tools (`ask_owner` only on a stream).
+    pub fn has(&self, name: &str) -> bool {
+        Self::names().contains(&name) || (self.ask.is_some() && name == "ask_owner")
+    }
+
+    fn run(&self, name: &str, input: &Value) -> Result<String, String> {
+        let get = |k: &str| match input {
+            Value::Object(o) => json::get(o, k),
+            _ => None,
+        };
+        match name {
+            "my_state" => {
+                let state = self.brain.state().map_err(|e| e.0)?;
+                let Value::Object(s) = state else { return Err("state".into()) };
+                let keys = ["name", "archetype", "mood", "emotions", "active_goals", "location", "grid_name", "did"];
+                Ok(out(&Value::Object(keys.iter().map(|k| (k.to_string(), json::get(&s, k).cloned().unwrap_or(Value::Null))).collect())))
+            }
+            "memory_recent" => {
+                let limit = match get("limit") {
+                    None => 10,
+                    Some(Value::Int(n)) => (*n).clamp(1, MEMORY_MAX),
+                    Some(_) => 10,
+                };
+                let rows = self.brain.with_memory(|conn| crate::store::recent_memories(conn, limit)).map_err(|e| e.0)?;
+                Ok(out(&Value::List(rows.iter().map(|m| obj(vec![("tick", m.tick.clone()), ("content", m.content.clone())])).collect())))
+            }
+            "goals_list" => {
+                let telos = self.brain.lock_telos();
+                Ok(out(&Value::List(
+                    telos
+                        .goals
+                        .iter()
+                        .enumerate()
+                        .map(|(i, g)| {
+                            obj(vec![
+                                ("index", Value::Int(i as i64)),
+                                ("description", Value::Str(g.description.clone())),
+                                ("horizon", Value::Str(g.goal_type.as_str().into())),
+                                ("status", Value::Str(g.status.as_str().into())),
+                                ("priority", round3(g.priority)),
+                                ("progress", round3(g.progress)),
+                            ])
+                        })
+                        .collect(),
+                )))
+            }
+            "goal_add" => {
+                let description = text(get("description"))?;
+                let horizon = match get("horizon") {
+                    None => GoalType::ShortTerm,
+                    Some(Value::Str(h)) => GoalType::parse(h).ok_or("horizon must be short_term, medium_term or long_term")?,
+                    Some(_) => return Err("horizon must be short_term, medium_term or long_term".into()),
+                };
+                let priority = match get("priority") {
+                    None => 0.5,
+                    Some(Value::Int(n)) if (0..=1).contains(n) => *n as f64,
+                    Some(Value::Float(x)) if (0.0..=1.0).contains(x) => *x,
+                    Some(_) => return Err("priority must be a number from 0 to 1".into()),
+                };
+                let tick = (self.tick)().max(0);
+                let mut telos = self.brain.lock_telos();
+                let goal = telos.add_goal(&description, horizon, priority, GoalDomain::General, tick);
+                Ok(out(&obj(vec![("added", Value::Str(goal.description.clone())), ("horizon", Value::Str(goal.goal_type.as_str().into()))])))
+            }
+            "goal_drop" => {
+                let mut telos = self.brain.lock_telos();
+                let goals = &mut telos.goals;
+                let index = match get("index") {
+                    Some(Value::Int(n)) if *n >= 0 && (*n as usize) < goals.len() => *n as usize,
+                    _ => return Err("index must be one shown by goals_list".into()),
+                };
+                goals[index].status = GoalStatus::Abandoned;
+                Ok(out(&obj(vec![("dropped", Value::Str(goals[index].description.clone()))])))
+            }
+            "reminder_set" => {
+                let note = text(get("note"))?;
+                let due = match get("due_tick") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::Int(n)) => Some(*n),
+                    Some(Value::Bool(b)) => Some(i64::from(*b)),
+                    Some(Value::Float(x)) if x.is_finite() => Some(x.trunc() as i64),
+                    Some(Value::Str(s)) => Some(noesis_brain::pyint::parse_int(s).ok_or_else(|| format!("invalid literal for int() with base 10: {}", noesis_brain::pytext::str_repr(s)))?),
+                    Some(other) => return Err(format!("int() argument must be a string, a bytes-like object or a real number, not '{}'", py_type(other))),
+                };
+                // `schedule_reminder`: the note is stripped again; a reminder needs a tick (no condition here).
+                let Some(due) = due else { return Ok(out(&obj(vec![("ok", Value::Bool(false)), ("error", Value::Str("no_trigger".into()))]))) };
+                let mut mind = self.brain.lock_mind();
+                mind.reminders.schedule(&note, Some(due));
+                let id = mind.reminders.reminders.last().map(|r| r.id.clone()).unwrap_or_default();
+                Ok(out(&obj(vec![("ok", Value::Bool(true)), ("id", Value::Str(id)), ("due_tick", Value::Int(due))])))
+            }
+            "reminders_list" => {
+                let mind = self.brain.lock_mind();
+                Ok(out(&Value::List(
+                    mind.reminders
+                        .pending()
+                        .iter()
+                        .map(|r| obj(vec![("id", Value::Str(r.id.clone())), ("note", Value::Str(r.note.clone())), ("due_tick", r.due_tick.map_or(Value::Null, Value::Int))]))
+                        .collect(),
+                )))
+            }
+            "ask_owner" if self.ask.is_some() => {
+                let question = match get("question") {
+                    Some(Value::Str(q)) if !noesis_brain::pytext::strip(q).is_empty() && q.chars().count() <= QUESTION_MAX => noesis_brain::pytext::strip(q).to_string(),
+                    _ => return Err(format!("question is required, at most {QUESTION_MAX} characters")),
+                };
+                let bad = || format!("choices must be 2-4 different texts of at most {CHOICE_MAX} characters");
+                let Some(Value::List(raw)) = get("choices") else { return Err(bad()) };
+                if !(2..=4).contains(&raw.len()) {
+                    return Err(bad());
+                }
+                let mut choices = Vec::new();
+                for c in raw {
+                    match c {
+                        Value::Str(c) if !noesis_brain::pytext::strip(c).is_empty() && c.chars().count() <= CHOICE_MAX => choices.push(noesis_brain::pytext::strip(c).to_string()),
+                        _ => return Err(bad()),
+                    }
+                }
+                let mut unique = choices.clone();
+                unique.sort();
+                unique.dedup();
+                if unique.len() != choices.len() {
+                    return Err(bad());
+                }
+                (self.ask.as_ref().expect("checked"))(question, choices);
+                Ok("Asked. Your human's answer comes in their next message; stop here.".into())
+            }
+            other => Err(format!("unknown tool: {other}")),
+        }
+    }
+}
+
+fn py_type(v: &Value) -> &'static str {
+    match v {
+        Value::List(_) => "list",
+        Value::Object(_) => "dict",
+        _ => "object",
+    }
+}
+
+impl ToolSet for OwnTools {
+    fn specs(&self) -> Vec<ToolSpec> {
+        let none = || schema(vec![], &[]);
+        let s = |t: &str| obj(vec![("type", Value::Str(t.into()))]);
+        vec![
+            ToolSpec { name: "my_state".into(), description: "Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.".into(), input_schema: none() },
+            ToolSpec {
+                name: "memory_recent".into(),
+                description: "Your most recent memories, newest first.".into(),
+                input_schema: schema(vec![("limit", obj(vec![("type", Value::Str("integer".into())), ("minimum", Value::Int(1)), ("maximum", Value::Int(MEMORY_MAX))]))], &[]),
+            },
+            ToolSpec { name: "goals_list".into(), description: "All your goals with their index, horizon, status, priority and progress.".into(), input_schema: none() },
+            ToolSpec {
+                name: "goal_add".into(),
+                description: "Add a goal of your own, when your human and you agree on one.".into(),
+                input_schema: schema(
+                    vec![
+                        ("description", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(TEXT_MAX as i64))])),
+                        ("horizon", obj(vec![("type", Value::Str("string".into())), ("enum", Value::List(["short_term", "medium_term", "long_term"].iter().map(|h| Value::Str((*h).into())).collect()))])),
+                        ("priority", obj(vec![("type", Value::Str("number".into())), ("minimum", Value::Int(0)), ("maximum", Value::Int(1))])),
+                    ],
+                    &["description"],
+                ),
+            },
+            ToolSpec { name: "goal_drop".into(), description: "Give up one of your goals (by its index from goals_list).".into(), input_schema: schema(vec![("index", obj(vec![("type", Value::Str("integer".into())), ("minimum", Value::Int(0))]))], &["index"]) },
+            ToolSpec {
+                name: "reminder_set".into(),
+                description: "Set yourself a reminder; it fires at due_tick (a Grid tick) if given.".into(),
+                input_schema: schema(
+                    vec![
+                        ("note", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(TEXT_MAX as i64))])),
+                        ("due_tick", obj(vec![("type", Value::Str("integer".into())), ("minimum", Value::Int(0))])),
+                    ],
+                    &["note"],
+                ),
+            },
+            ToolSpec { name: "reminders_list".into(), description: "Your reminders that have not fired yet.".into(), input_schema: { let _ = s; none() } },
+        ]
+        .into_iter()
+        .chain(self.ask.is_some().then(|| ToolSpec {
+            name: "ask_owner".into(),
+            description: "Ask your human one short question when the choice is theirs to make, with 2-4 answers (your pick first). It ends your turn; their answer comes in their next message.".into(),
+            input_schema: schema(
+                vec![
+                    ("question", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(QUESTION_MAX as i64))])),
+                    ("choices", obj(vec![("type", Value::Str("array".into())), ("minItems", Value::Int(2)), ("maxItems", Value::Int(4)), ("items", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(CHOICE_MAX as i64))]))])),
+                ],
+                &["question", "choices"],
+            ),
+        }))
+        .collect()
+    }
+
+    fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
+        let result = self.run(&name, &input);
+        Box::pin(async move { result })
+    }
+}
+
+/// `ToolSets(own, grid)`: own tools first, then the Grid's (a Grid tool an own tool shares a name
+/// with is not offered).
+pub struct ChatTools {
+    pub own: OwnTools,
+    pub grid: crate::grid_tools::GridTools,
+}
+
+impl ToolSet for ChatTools {
+    fn specs(&self) -> Vec<ToolSpec> {
+        let own = self.own.specs();
+        let names: Vec<String> = own.iter().map(|s| s.name.clone()).collect();
+        // `ToolSets`: a Grid tool an own tool shares a name with is not offered.
+        own.into_iter().chain(self.grid.specs().into_iter().filter(|s| !names.contains(&s.name))).collect()
+    }
+
+    fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
+        if self.own.has(&name) {
+            self.own.execute(name, input)
+        } else {
+            self.grid.execute(name, input)
+        }
+    }
+}
+
+#[allow(dead_code)]
+fn _float(x: f64) -> String {
+    float_repr(x)
+}

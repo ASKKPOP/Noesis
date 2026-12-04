@@ -208,7 +208,12 @@ pub struct GridLink {
     pub client: reqwest::Client,
     /// The last Grid tick read from `GET /api/v1/grid/clock`; -1 before the first.
     pub tick: std::sync::atomic::AtomicI64,
+    /// The Nous API catalog last read, and when (`GridTools.refresh`, a 600 s TTL).
+    pub catalog: Mutex<Option<(std::time::Instant, noesis_brain::json::Value)>>,
 }
+
+/// `CATALOG_TTL_SECONDS`.
+pub const CATALOG_TTL: Duration = Duration::from_secs(600);
 
 /// `HEARTBEAT_SECONDS`: the presence keep-alive (Phase 41 SLEEP-01).
 pub const HEARTBEAT_SECONDS: u64 = 60;
@@ -217,11 +222,27 @@ pub const CLOCK_SECONDS: u64 = 7;
 
 impl GridLink {
     pub fn new(base_url: &str, tokens: Arc<TokenManager>) -> GridLink {
-        GridLink { base_url: base_url.trim_end_matches('/').to_string(), tokens, client: reqwest::Client::new(), tick: std::sync::atomic::AtomicI64::new(-1) }
+        GridLink { base_url: base_url.trim_end_matches('/').to_string(), tokens, client: reqwest::Client::new(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None) }
     }
 
     pub fn caller(&self) -> HttpGrid {
         HttpGrid { base_url: self.base_url.clone(), tokens: self.tokens.clone(), client: self.client.clone() }
+    }
+
+    /// `GridTools.refresh`: the catalog, read again when never read or older than the TTL; a read
+    /// that fails keeps the old one (none before the first success).
+    pub async fn catalog(&self) -> Option<noesis_brain::json::Value> {
+        if let Some((at, c)) = &*self.catalog.lock().unwrap_or_else(|e| e.into_inner()) {
+            if at.elapsed() < CATALOG_TTL {
+                return Some(c.clone());
+            }
+        }
+        if let Ok((200, text)) = self.get(crate::grid_tools::CATALOG_PATH).await {
+            if let Some(v @ noesis_brain::json::Value::Object(_)) = noesis_brain::json::parse(&text) {
+                *self.catalog.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), v));
+            }
+        }
+        self.catalog.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(_, c)| c.clone())
     }
 
     pub fn tick(&self) -> i64 {

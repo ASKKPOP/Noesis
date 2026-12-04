@@ -122,6 +122,12 @@ impl Stub {
     }
 
     /// The requests received so far, with this server's address written `{stub}`.
+    /// A handle that reads what was sent so far, raw (for a callback that runs during a request).
+    pub fn sent_handle(&self) -> impl Fn() -> Vec<J> + Send + Sync + 'static {
+        let script = self.script.clone();
+        move || script.lock().unwrap().sent.clone()
+    }
+
     pub fn sent(&self) -> Vec<J> {
         let sent = self.script.lock().unwrap().sent.clone();
         sent.into_iter()
