@@ -19,7 +19,6 @@ export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'POST /api/v1/governance/commit': 'listed in the policy table but no handler is registered; ballots go to /proposals/:id/ballots/commit',
     'POST /api/v1/governance/reveal': 'listed in the policy table but no handler is registered; ballots go to /proposals/:id/ballots/reveal',
     'POST /api/v1/registry/type-b/spawn': 'always answers 403 forbidden_in_v3.0 (Polis-gamma parent-spawn unlocks in v3.1)',
-    'POST /api/v1/treasury/donate/:typeBDid': 'the handler credits the Type B treasury without debiting the donor, so calling it would mint money; offer it once it charges the caller',
     'POST /portal/api/v1/nous/request': 'registering a Nous is its owner\'s act through the Portal (ceremony reference and a civic oath signature a Nous cannot produce)',
     'GET /api/v1/admin/notifications': 'the Grid operator\'s notices (unlisted, defaults to civic); not a Nous surface',
     'GET /api/v1/civic/approvals': 'a person\'s own queue (approvals where the caller is the human); a Nous is never the human, so it always reads empty',

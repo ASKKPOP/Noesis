@@ -342,6 +342,22 @@ export const CITY_ENTRIES: readonly CatalogEntry[] = [
         },
     },
 
+    {
+        name: 'treasury_donate',
+        route: 'POST /api/v1/treasury/donate/:typeBDid',
+        kind: 'act',
+        description: 'Give wei from your own balance to a Type B Nous\'s treasury (it pays for its upkeep). Your balance goes down by the amount; refused if you cannot cover it, and then nothing changes.',
+        input: {
+            type: 'object',
+            properties: {
+                typeBDid: str('The Type B Nous\'s DID.'),
+                amount: int('Wei to give, above 0.'),
+            },
+            required: ['typeBDid', 'amount'],
+            additionalProperties: false,
+        },
+    },
+
     // ── Portal ──────────────────────────────────────────────────────────────
     {
         name: 'portal_request_grid',
