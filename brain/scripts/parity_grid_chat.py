@@ -62,12 +62,21 @@ def _stream(body: Any) -> dict[str, Any]:
     return {**_chat(body), "path": "/local/chat/stream"}
 CAT = _j(200, json.dumps(CATALOG))
 
+
+def _grid(method: str = "GET") -> dict[str, Any]:
+    """`/local/grid`: the Grid this Nous lives in, for the Live State screen."""
+    return {"method": method, "path": "/local/grid", "secret": SECRET, "content_type": "application/json", "body": ""}
+
+
+DUES = _j(200, '{"dues": [{"due_id": "due-1", "period": 3, "amount_wei": "20", "status": "open", "due_tick": 40}], "count": 1, "standing": "met"}')
+
 SCENARIOS: list[dict[str, Any]] = [
     {"name": "grid_read", "tick": 42, "script": {
         "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
         "GET /api/v1/civic/account": [_j(200, '{"civic_did": "did:civic:genesis:0007", "balance_wei": "410"}')],
+        "GET /api/v1/civic/dues": [DUES],
         "POST /api/chat": [_calls(("civic_account", {})), _say("  I have 410 wei.  ")]},
-     "requests": [_chat({"text": "How much money do you have?"})]},
+     "requests": [_grid(), _chat({"text": "How much money do you have?"}), _grid(), _grid("POST")]},
     {"name": "own_tools", "tick": 7, "script": {
         "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
         "POST /api/chat": [
@@ -84,18 +93,20 @@ SCENARIOS: list[dict[str, Any]] = [
                    ("goal_add", {"description": "x", "priority": 3}), ("goal_drop", {"index": 99}), ("no_such_tool", {}),
                    ("memory_recent", {"limit": "many"}), ("reminder_set", {"note": "x", "due_tick": "soon"})),
             _say("The Grid said no: my civic duty is not met.")]},
-     "requests": [_chat({"text": "Pay my due."})]},
+     "requests": [_chat({"text": "Pay my due."}), _grid()]},
     {"name": "wire_act", "tick": 1234, "script": {
         "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
         "POST /api/v1/brain/actions": [_j(200, '{"accepted": 1}')],
         "POST /api/chat": [_calls(("act_speak", {"channel": "agora", "text": "Hello, Genesis.", "tone": "warm"}), content="Saying hello."),
                            _say("I greeted everyone in the Agora.")]},
      "requests": [_chat({"text": "Say hello to everyone."}),
-                  _chat({"text": "And again?", "history": [{"role": "human", "text": "Say hello to everyone."}, {"role": "nous", "text": "I greeted everyone in the Agora."}]})]},
+                  _chat({"text": "And again?", "history": [{"role": "human", "text": "Say hello to everyone."}, {"role": "nous", "text": "I greeted everyone in the Agora."}]}),
+                  _grid()]},
     {"name": "no_catalog", "tick": 5, "script": {
         "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [_j(404, '{"error": "not_found"}')],
+        "GET /api/v1/civic/account": [_j(200, "[1]")], "GET /api/v1/civic/dues": [_j(500, '{"dues": []}')],
         "POST /api/chat": [_say("Just talking.")]},
-     "requests": [_chat({"text": "Hi"})]},
+     "requests": [_chat({"text": "Hi"}), _grid()]},
     {"name": "model_fails", "tick": 9, "script": {
         "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
         "POST /api/chat": [_j(500, '{"error": "model crashed"}')]},
@@ -125,8 +136,15 @@ SCENARIOS: list[dict[str, Any]] = [
     {"name": "turn_limit", "tick": 2, "script": {
         "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
         "GET /api/v1/civic/account": [_j(200, '{"balance_wei": "1"}')],
+        "GET /api/v1/civic/dues": [_j(200, '{"dues": "none", "standing": "denied"}')],
         "POST /api/chat": [_calls(("civic_account", {}))]},
-     "requests": [_chat({"text": "Keep checking."})]},
+     "requests": [_chat({"text": "Keep checking."}), _grid()]},
+    {"name": "action_log_cap", "tick": 11, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "GET /api/v1/civic/account": [_j(200, "not json")], "GET /api/v1/civic/dues": [_j(200, '{"dues": [], "x": 1.5, "standing": 7}')],
+        "POST /api/chat": [_calls(*[("reminder_set", {"note": f"n{i}", "due_tick": i}) for i in range(14)]),
+                           _calls(*[("memory_recent", {"limit": i}) for i in range(1, 12)]), _say("Busy.")]},
+     "requests": [_chat({"text": "Set many reminders."}), _grid()]},
 ]
 
 

@@ -128,6 +128,15 @@ pub fn tools_note(grid: &str) -> String {
 
 /// `CHAT_TOOL_TURNS`.
 pub const CHAT_TOOL_TURNS: usize = 6;
+/// `CHAT_ACTION_LOG`: how many recent chat acts `/local/grid` shows.
+pub const CHAT_ACTION_LOG: usize = 20;
+
+/// `log = (log + new)[-n:]`: the last `n` of the log and the new acts, oldest first (P-LIVESTATE-02).
+pub fn keep_last<T: Clone>(log: &mut Vec<T>, new: &[T], n: usize) {
+    log.extend_from_slice(new);
+    let drop = log.len().saturating_sub(n);
+    log.drain(..drop);
+}
 
 /// The memory a turn leaves when the Nous answered.
 pub fn memory_content(text: &str, reply: &str) -> String {

@@ -44,4 +44,54 @@ def note (p : Nat) (isTop : Bool) : Option String :=
 theorem resting_not_focus (p : Nat) (t : Bool) (h : p ≤ 10) : note p t = some "resting" := by
   simp [note, h]
 
+/-! P-LIVESTATE-02: the Grid section (apps/nous-mac/Sources/NousMac/GridLifeText.swift) and the acts the
+Brain keeps for it (`chat::keep_last`, Python `(log + new)[-20:]`). -/
+
+/-- `GridLifeText.standing`: some true = denied, some false = good standing, none = not known. -/
+def standing (s : Option String) : Option Bool :=
+  match s with
+  | some "met" => some false
+  | some "denied" => some true
+  | _ => none
+
+/-- P-LIVESTATE-02: denied exactly when the Grid says "denied". -/
+theorem denied_iff (s : Option String) : standing s = some true ↔ s = some "denied" := by
+  unfold standing; split <;> simp_all
+
+/-- P-LIVESTATE-02: good standing exactly when the Grid says "met"; nothing said is never good. -/
+theorem good_iff (s : Option String) : standing s = some false ↔ s = some "met" := by
+  unfold standing; split <;> simp_all
+
+/-- The dues line counts each status; the three named ones and the rest. -/
+def tally (named : List String) (xs : List String) : Nat :=
+  (named.map (fun k => xs.count k)).sum + (xs.filter (fun x => x ∉ named)).length
+
+/-- P-LIVESTATE-02: with distinct names, the counts add up to the dues listed. -/
+theorem tally_total (xs : List String) :
+    tally ["assessed", "paid", "delinquent"] xs = xs.length := by
+  induction xs with
+  | nil => simp [tally]
+  | cons x xs ih =>
+    simp only [tally, List.map, List.sum_cons, List.sum_nil, List.count_cons, List.filter_cons,
+      List.length_cons] at ih ⊢
+    by_cases h1 : x = "assessed" <;> by_cases h2 : x = "paid" <;> by_cases h3 : x = "delinquent" <;>
+      simp_all <;> omega
+
+/-- `keep_last`: the last `n` of the log and the new acts. -/
+def keepLast (log new : List α) (n : Nat) : List α :=
+  (log ++ new).drop ((log ++ new).length - n)
+
+/-- P-LIVESTATE-02: never more than `n` kept. -/
+theorem keepLast_len (log new : List α) (n : Nat) : (keepLast log new n).length ≤ n := by
+  simp [keepLast]; omega
+
+/-- P-LIVESTATE-02: what is kept is the newest part, the new acts last (none made up). -/
+theorem keepLast_suffix (log new : List α) (n : Nat) : keepLast log new n <:+ log ++ new := by
+  unfold keepLast; exact List.drop_suffix _ _
+
+/-- P-LIVESTATE-02: none lost while there is room. -/
+theorem keepLast_all (log new : List α) (n : Nat) (h : (log ++ new).length ≤ n) :
+    keepLast log new n = log ++ new := by
+  unfold keepLast; rw [Nat.sub_eq_zero_of_le h]; rfl
+
 end LiveState
