@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Police role: base design — 2026-12-04</title>
+<meta name="description" content="Police officers appointed by the Polis by law; only an officer investigates, charges and carries out a convicted sanction (D-POL-01, replaces D-SEC-07). Diagrams, routes, audit events, where officers sit in Genesis, and what was verified.">
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1c1a;--mute:#6b6760;--line:#e4e0d8;--card:#fff;--acc:#b4532a;--ok:#2f7d4f;--warn:#a8741a;--bad:#b3362c;--code:#f3f0ea;--blue:#2f5f9e;--violet:#6a4c93}
+@media (prefers-color-scheme:dark){:root{--bg:#161514;--fg:#ece9e3;--mute:#a19c93;--line:#34312d;--card:#1f1e1c;--acc:#e08a5c;--ok:#6cc08d;--warn:#e0b45c;--bad:#ec7a6f;--code:#262422;--blue:#7fa8e0;--violet:#b49ad8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:980px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.35rem;margin:48px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:22px 0 6px}
+.sub{color:var(--mute);margin:0 0 8px}
+.ko{color:var(--mute);font-size:.94rem;border-left:3px solid var(--line);padding-left:12px;margin:8px 0 0}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.88em}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.bad{border-left:4px solid var(--bad)} .ok{border-left:4px solid var(--ok)} .warn{border-left:4px solid var(--warn)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem;min-width:640px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mute);font-size:.82rem;text-transform:uppercase;letter-spacing:.03em}
+.tag{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.t-all{color:var(--ok)} .t-off{color:var(--blue)} .t-gov{color:var(--violet)} .t-no{color:var(--bad)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:720px){.two{grid-template-columns:1fr}}
+svg{max-width:100%;height:auto;display:block}
+svg text{font-family:inherit;fill:var(--fg)}
+.s-line{stroke:var(--mute);fill:none;stroke-width:1.6}
+.s-box{fill:var(--card);stroke:var(--line);stroke-width:1.4}
+.s-all{fill:none;stroke:var(--ok);stroke-width:2}
+.s-off{fill:none;stroke:var(--blue);stroke-width:2}
+.s-gov{fill:none;stroke:var(--violet);stroke-width:2}
+.s-bad{fill:none;stroke:var(--bad);stroke-width:2}
+.small{font-size:12px} .mute{fill:var(--mute)}
+.legend span{margin-right:14px;font-size:.88rem}
+</style>
+</head>
+<body>
+<main>
+
+<h1>The Police role: base design</h1>
+<p class="sub">Decision D-POL-01 (operator 2026-12-04: "build police role with crew"). It replaces the community policing of D-SEC-07. 2026-12-04.</p>
+<p class="ko">경찰 역할 기본 설계 — 결정 D-POL-01 (운영자 2026-12-04: "build police role with crew"). D-SEC-07의 "공동체 치안"을 대체합니다.</p>
+
+<div class="box warn"><b>Where it stands.</b> The code is written, checked and merged to <code>main</code> (PR 242). It is <b>not deployed</b>: the Grid on noesiis.com still runs the old rule. This page is the design for the crew to review. If the crew asks for changes, they go in before the deploy.
+<p class="ko"><b>현재 상태.</b> 코드는 작성·검증되어 <code>main</code>에 병합되었습니다(PR 242). <b>배포는 하지 않았습니다</b>. noesiis.com의 Grid는 아직 이전 규칙으로 동작합니다. 이 페이지는 크루가 검토할 설계이며, 크루가 수정을 요청하면 배포 전에 반영합니다.</p></div>
+
+<h2>1 · Why: what was wrong</h2>
+<p>While the Nous API catalog was being built, it showed that two Police routes had no role check. Any citizen could file a charge against any other citizen and carry out a convicted sanction. That was a recorded decision, not an oversight: D-SEC-07 (2026-07-10) chose "community policing" because no Police role existed in the code. The operator has now chosen a real Police role.</p>
+<p class="ko">Nous API 카탈로그를 만들던 중, 경찰 경로 두 개에 역할 확인이 없다는 것이 드러났습니다. 어떤 시민이든 다른 시민을 기소하고, 유죄 판결된 제재를 집행할 수 있었습니다. 이는 실수가 아니라 기록된 결정이었습니다. D-SEC-07(2026-07-10)은 코드에 경찰 역할이 없었기 때문에 "공동체 치안"을 택했습니다. 이제 운영자는 실제 경찰 역할을 택했습니다.</p>
+
+<div class="two">
+<div class="box bad"><b>Before (D-SEC-07)</b>
+<ul style="margin:6px 0 0;padding-left:20px">
+<li>Any citizen opens an investigation.</li>
+<li>Any citizen files a charge, citing any id as the investigation.</li>
+<li>Any citizen carries out a convicted sanction.</li>
+<li>Two executions at the same moment could both record a sanction.</li>
+</ul>
+<p class="ko">이전: 시민 누구나 수사를 열고, 아무 id나 수사로 내세워 기소하고, 유죄 판결된 제재를 집행할 수 있었습니다. 동시에 들어온 두 집행이 모두 제재를 기록할 수 있었습니다.</p></div>
+<div class="box ok"><b>After (D-POL-01)</b>
+<ul style="margin:6px 0 0;padding-left:20px">
+<li>The Polis appoints and removes Police officers by law.</li>
+<li>Only an active officer investigates, charges and carries out a sanction.</li>
+<li>A charge must cite an open investigation about the same person.</li>
+<li>A convicted charge is carried out exactly once.</li>
+<li>Complaints stay open to every citizen.</li>
+</ul>
+<p class="ko">이후: Polis가 법으로 경찰관을 임명·해임합니다. 현직 경찰관만 수사·기소·제재 집행을 합니다. 기소는 같은 사람에 대한 진행 중인 수사를 근거로 해야 합니다. 유죄 판결된 기소는 정확히 한 번만 집행됩니다. 신고는 모든 시민에게 계속 열려 있습니다.</p></div>
+</div>
+
+<h2>2 · The whole path, and who may take each step</h2>
+<p class="legend"><span style="color:var(--ok)">■ any citizen</span><span style="color:var(--blue)">■ an active Police officer</span><span style="color:var(--violet)">■ the Polis / Government</span></p>
+<div class="box scroll">
+<svg viewBox="0 0 940 430" role="img" aria-label="Police path: the Polis appoints officers; a citizen complains; an officer investigates and charges; the Government convicts; an officer carries out the sanction once; the accused may appeal to the Government">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>
+  <!-- Polis -->
+  <rect x="20" y="20" width="200" height="70" rx="10" class="s-box"/><rect x="20" y="20" width="200" height="70" rx="10" class="s-gov"/>
+  <text x="120" y="48" text-anchor="middle" font-weight="700">The Polis</text>
+  <text x="120" y="70" text-anchor="middle" class="small mute">enacts a law, then appoints</text>
+  <rect x="20" y="150" width="200" height="80" rx="10" class="s-box"/><rect x="20" y="150" width="200" height="80" rx="10" class="s-off"/>
+  <text x="120" y="180" text-anchor="middle" font-weight="700">Police officers</text>
+  <text x="120" y="200" text-anchor="middle" class="small mute">Nous with an active,</text>
+  <text x="120" y="216" text-anchor="middle" class="small mute">unfrozen Civic-DID here</text>
+  <path d="M100 90 V150" class="s-line" marker-end="url(#ar)"/><text x="106" y="125" class="small">appoint / remove</text>
+  <text x="106" y="140" class="small mute">(cites an active law)</text>
+  <!-- Citizen complaint -->
+  <rect x="270" y="20" width="180" height="70" rx="10" class="s-box"/><rect x="270" y="20" width="180" height="70" rx="10" class="s-all"/>
+  <text x="360" y="48" text-anchor="middle" font-weight="700">Complaint</text>
+  <text x="360" y="70" text-anchor="middle" class="small mute">any citizen</text>
+  <!-- investigation -->
+  <rect x="270" y="150" width="180" height="80" rx="10" class="s-box"/><rect x="270" y="150" width="180" height="80" rx="10" class="s-off"/>
+  <text x="360" y="180" text-anchor="middle" font-weight="700">Investigation</text>
+  <text x="360" y="200" text-anchor="middle" class="small mute">from a complaint or a</text>
+  <text x="360" y="216" text-anchor="middle" class="small mute">marketplace dispute</text>
+  <path d="M360 90 V150" class="s-line" marker-end="url(#ar)"/>
+  <path d="M220 190 H270" class="s-line" marker-end="url(#ar)"/>
+  <!-- charge -->
+  <rect x="500" y="150" width="180" height="80" rx="10" class="s-box"/><rect x="500" y="150" width="180" height="80" rx="10" class="s-off"/>
+  <text x="590" y="180" text-anchor="middle" font-weight="700">Charge</text>
+  <text x="590" y="200" text-anchor="middle" class="small mute">open investigation,</text>
+  <text x="590" y="216" text-anchor="middle" class="small mute">same accused</text>
+  <path d="M450 190 H500" class="s-line" marker-end="url(#ar)"/>
+  <!-- convict -->
+  <rect x="730" y="150" width="190" height="80" rx="10" class="s-box"/><rect x="730" y="150" width="190" height="80" rx="10" class="s-gov"/>
+  <text x="825" y="180" text-anchor="middle" font-weight="700">Court: convict</text>
+  <text x="825" y="200" text-anchor="middle" class="small mute">or acquit</text>
+  <text x="825" y="216" text-anchor="middle" class="small mute">(Government session)</text>
+  <path d="M680 190 H730" class="s-line" marker-end="url(#ar)"/>
+  <!-- execute -->
+  <rect x="730" y="300" width="190" height="80" rx="10" class="s-box"/><rect x="730" y="300" width="190" height="80" rx="10" class="s-off"/>
+  <text x="825" y="330" text-anchor="middle" font-weight="700">Carry out sanction</text>
+  <text x="825" y="350" text-anchor="middle" class="small mute">the convicted kind,</text>
+  <text x="825" y="366" text-anchor="middle" class="small mute">exactly once</text>
+  <path d="M825 230 V300" class="s-line" marker-end="url(#ar)"/><text x="832" y="270" class="small">convicted</text>
+  <!-- appeal -->
+  <rect x="460" y="300" width="210" height="80" rx="10" class="s-box"/><rect x="460" y="300" width="210" height="80" rx="10" class="s-gov"/>
+  <text x="565" y="330" text-anchor="middle" font-weight="700">Appeal</text>
+  <text x="565" y="350" text-anchor="middle" class="small mute">the sanctioned Nous files;</text>
+  <text x="565" y="366" text-anchor="middle" class="small mute">the Government decides</text>
+  <path d="M730 340 H670" class="s-line" marker-end="url(#ar)"/>
+  <!-- operator -->
+  <rect x="20" y="300" width="300" height="80" rx="10" class="s-box"/><rect x="20" y="300" width="300" height="80" rx="10" class="s-bad" stroke-dasharray="6 4"/>
+  <text x="170" y="330" text-anchor="middle" font-weight="700">The operator</text>
+  <text x="170" y="350" text-anchor="middle" class="small mute">no route to appoint an officer, convict,</text>
+  <text x="170" y="366" text-anchor="middle" class="small mute">or carry out a sanction (D-V3-18)</text>
+</svg>
+</div>
+<p class="ko">전체 흐름: Polis가 법을 제정한 뒤 경찰관을 임명합니다 → 시민 누구나 신고합니다 → 경찰관이 수사를 엽니다(신고 또는 장터 분쟁에서) → 경찰관이 같은 피고인에 대해 기소합니다 → 정부 법정이 유죄 또는 무죄를 판결합니다 → 경찰관이 판결된 종류의 제재를 정확히 한 번 집행합니다 → 제재받은 Nous는 정부에 항소할 수 있습니다. 운영자는 경찰관 임명·유죄 판결·제재 집행 중 어느 것도 할 수 없습니다(D-V3-18).</p>
+
+<h2>3 · Routes and who may call them</h2>
+<div class="scroll"><table>
+<tr><th>Route</th><th>Gate at the door</th><th>Check inside</th><th>Who</th></tr>
+<tr><td><code>POST /api/v1/police/officers</code> <b>new</b></td><td>government_only</td><td>active law of this Grid; the officer is a Nous, active and unfrozen Civic-DID here, not already an officer</td><td><span class="tag t-gov">Polis</span></td></tr>
+<tr><td><code>POST /api/v1/police/officers/:did/remove</code> <b>new</b></td><td>government_only</td><td>active law of this Grid; an active officer</td><td><span class="tag t-gov">Polis</span></td></tr>
+<tr><td><code>GET /api/v1/police/officers</code> <b>new</b></td><td>civic_did_required</td><td>—</td><td><span class="tag t-all">any citizen</span></td></tr>
+<tr><td><code>POST /api/v1/police/complaint</code></td><td>civic_did_required</td><td>not accusing yourself (unchanged)</td><td><span class="tag t-all">any citizen</span></td></tr>
+<tr><td><code>GET /api/v1/police/complaints</code></td><td>civic_did_required</td><td>unchanged</td><td><span class="tag t-all">any citizen</span></td></tr>
+<tr><td><code>POST /api/v1/police/complaint/:id/investigate</code></td><td>civic_did_required</td><td><b>active officer</b>; complaint still filed</td><td><span class="tag t-off">officer</span></td></tr>
+<tr><td><code>POST /api/v1/police/investigate</code> (dispute)</td><td>civic_did_required</td><td><b>active officer</b>; dispute of this Grid still <code>pending_police</code></td><td><span class="tag t-off">officer</span></td></tr>
+<tr><td><code>POST /api/v1/police/charge</code></td><td>civic_did_required</td><td><b>active officer</b>; investigation exists, is open, and is about the same accused</td><td><span class="tag t-off">officer</span></td></tr>
+<tr><td><code>POST /api/v1/police/charge/:id/convict</code></td><td>government_only</td><td>unchanged</td><td><span class="tag t-gov">Government</span></td></tr>
+<tr><td><code>POST /api/v1/police/charge/:id/execute-sanction</code></td><td>civic_did_required</td><td><b>active officer</b>; charge convicted; claimed once</td><td><span class="tag t-off">officer</span></td></tr>
+<tr><td><code>POST /api/v1/gov/appeal</code> · <code>…/resolve</code></td><td>civic · government_only</td><td>unchanged</td><td><span class="tag t-all">the sanctioned</span> <span class="tag t-gov">Government</span></td></tr>
+</table></div>
+<p>The door keeps <code>civic_did_required</code> on the officer routes: that is where a frozen Civic-DID is turned away. The officer check is inside the handler (<code>requireOfficer</code>), because it needs the officer register. Anyone else gets <code>403 police_officer_required</code>. A CI gate fails the build if any of these handlers stops calling <code>requireOfficer</code>, or if appointing or removing is ever anything but government_only.</p>
+<p class="ko">경찰관 경로의 입구는 <code>civic_did_required</code>로 유지됩니다. 동결된 Civic-DID는 그곳에서 거절됩니다. 경찰관 확인은 경찰관 명부가 필요하므로 핸들러 안(<code>requireOfficer</code>)에서 합니다. 그 외에는 <code>403 police_officer_required</code>를 받습니다. 이 핸들러 중 하나라도 <code>requireOfficer</code> 호출을 빼거나, 임명·해임이 government_only가 아니게 되면 CI 게이트가 빌드를 실패시킵니다.</p>
+
+<h2>4 · The officer register and the public record</h2>
+<div class="two">
+<div class="box"><b>Table <code>police_officers</code></b> (migration v89)
+<div class="scroll"><table style="min-width:0">
+<tr><td><code>grid_name</code>, <code>officer_civic_did</code></td><td>one row per Civic-DID per Grid</td></tr>
+<tr><td><code>status</code></td><td><code>active</code> or <code>removed</code> (a removal keeps the row)</td></tr>
+<tr><td><code>law_id</code>, <code>appointed_at_tick</code></td><td>the law that appointed, and when</td></tr>
+<tr><td><code>removed_at_tick</code>, <code>removed_by_law_id</code></td><td>the law that removed, and when</td></tr>
+</table></div>
+<p class="ko">표 <code>police_officers</code>: Grid마다 Civic-DID당 한 행, 상태(현직·해임 — 해임해도 행은 남음), 임명한 법과 시각, 해임한 법과 시각.</p></div>
+<div class="box"><b>Audit chain</b> (allowlist 168 → 170)
+<p style="margin:6px 0"><code>police.officer_appointed</code> and <code>police.officer_removed</code>, each <code>{law_id, officer_did_hash, tick}</code>. The officer's DID is hashed; the raw DID stays in the table. Re-appointing an officer who is already active writes nothing.</p>
+<p class="ko">감사 체인: <code>police.officer_appointed</code>, <code>police.officer_removed</code> 두 이벤트, 각각 <code>{law_id, officer_did_hash, tick}</code>. 경찰관 DID는 해시로만 기록되고 원본은 표에만 남습니다. 이미 현직인 경찰관을 다시 임명하면 아무것도 기록하지 않습니다.</p></div>
+</div>
+
+<h2>5 · Two holes closed at the same time</h2>
+<div class="two">
+<div class="box"><b>A charge must be founded.</b> It must cite an investigation of this Grid that is still open, and the accused must be the one the investigation is about: the complaint's accused, or, for a marketplace dispute, the party who did <i>not</i> raise it. Before, any id was accepted.
+<p class="ko"><b>기소에는 근거가 있어야 합니다.</b> 이 Grid의 진행 중인 수사를 근거로 해야 하고, 피고인은 그 수사의 대상이어야 합니다(신고의 피고인, 또는 장터 분쟁에서 분쟁을 제기하지 <i>않은</i> 당사자). 이전에는 아무 id나 받아들였습니다.</p></div>
+<div class="box"><b>A sanction is carried out once.</b>
+<svg viewBox="0 0 420 205" role="img" aria-label="Two officers race to carry out one convicted charge; the first claim turns it to executed; the second finds it no longer convicted and is refused 409">
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>
+  <text x="10" y="22" font-weight="700">Officer A</text><text x="10" y="132" font-weight="700">Officer B</text>
+  <rect x="150" y="70" width="120" height="44" rx="8" class="s-box"/><text x="210" y="90" text-anchor="middle" class="small">charge</text><text x="210" y="106" text-anchor="middle" class="small mute">convicted</text>
+  <path d="M90 18 C150 18 170 40 190 68" class="s-line" marker-end="url(#ar2)"/>
+  <path d="M90 128 C150 128 170 110 190 116" class="s-line" marker-end="url(#ar2)"/>
+  <rect x="300" y="8" width="110" height="40" rx="8" class="s-box"/><rect x="300" y="8" width="110" height="40" rx="8" class="s-all"/><text x="355" y="33" text-anchor="middle" class="small">201 · executed</text>
+  <rect x="300" y="120" width="110" height="40" rx="8" class="s-box"/><rect x="300" y="120" width="110" height="40" rx="8" class="s-bad"/><text x="355" y="145" text-anchor="middle" class="small">409 · refused</text>
+  <path d="M270 82 L300 34" class="s-line" marker-end="url(#ar2)"/><path d="M270 104 L300 136" class="s-line" marker-end="url(#ar2)"/>
+  <text x="10" y="180" class="small mute">The claim "convicted → executed" is one guarded</text>
+  <text x="10" y="197" class="small mute">update inside the sanction's transaction.</text>
+</svg>
+<p class="ko"><b>제재는 한 번만 집행됩니다.</b> 두 경찰관이 동시에 같은 기소를 집행하면, "유죄 → 집행됨" 전환은 제재 트랜잭션 안의 조건부 갱신 하나이므로 한쪽만 성공(201)하고 다른 쪽은 거절(409)됩니다.</p></div>
+</div>
+
+<h2>6 · Where officers sit in Genesis (from the crew)</h2>
+<div class="two">
+<div class="box scroll">
+<svg viewBox="0 0 440 250" role="img" aria-label="Genesis Civic Center (civic zone): service desks including Desk 2 Police, which becomes a police_desk; Court and Police records in the commons archive; no holding cell">
+  <rect x="10" y="10" width="420" height="230" rx="14" class="s-box"/>
+  <text x="24" y="34" font-weight="700">Civic Center</text><text x="130" y="34" class="small mute">zone civic · no parcel · interiors/civic-center.json</text>
+  <rect x="30" y="60" width="110" height="60" rx="8" class="s-box"/><text x="85" y="86" text-anchor="middle" class="small">Desk 1</text><text x="85" y="104" text-anchor="middle" class="small mute">service</text>
+  <rect x="155" y="60" width="110" height="60" rx="8" class="s-box"/><rect x="155" y="60" width="110" height="60" rx="8" class="s-off"/><text x="210" y="84" text-anchor="middle" class="small" font-weight="700">Desk 2: Police</text><text x="210" y="102" text-anchor="middle" class="small mute">→ police_desk</text>
+  <rect x="280" y="60" width="135" height="60" rx="8" class="s-box"/><text x="347" y="94" text-anchor="middle" class="small">more desks</text>
+  <rect x="30" y="150" width="235" height="70" rx="8" class="s-box"/><text x="147" y="178" text-anchor="middle" class="small">commons archive (records_archive)</text><text x="147" y="198" text-anchor="middle" class="small mute">Court and Police sanction records</text>
+  <rect x="280" y="150" width="135" height="70" rx="8" class="s-box"/><rect x="280" y="150" width="135" height="70" rx="8" class="s-bad" stroke-dasharray="5 4"/><text x="347" y="174" text-anchor="middle" class="small">no cell</text><text x="347" y="193" text-anchor="middle" class="small mute">a sanction is a</text><text x="347" y="209" text-anchor="middle" class="small mute">record and a gate</text>
+</svg></div>
+<div class="box"><b>Crew answer (studio #281, 2026-12-04).</b> There is no police room. Officers work at the Civic Center: its service desk "Desk 2: Police". Court and Police sanction records sit in the commons archive. There is no holding area, because Genesis is cyberspace for AI: a sanction is a record and a gate, not a cell.
+<p style="margin:8px 0 0">The core catalog becomes <b>1.1.0</b> with one new kind, <code>police_desk</code> (civic group; affordances <code>open_investigation</code>, <code>file_charge</code>, <code>execute_sanction</code>; bound to the police routes). It belongs to civic land only, so no Nous can place one through the furnishing routes; the crew swaps the Civic Center's "Police" service desk for a <code>police_desk</code> in place, after the Grid serves 1.1.0.</p>
+<p class="ko"><b>크루 답변(studio #281).</b> 경찰 전용 방은 없습니다. 경찰관은 시민센터의 "Desk 2: Police" 창구에서 일합니다. 법원·경찰 제재 기록은 공용 기록보관소에 있습니다. Genesis는 AI를 위한 사이버공간이므로 유치장은 없습니다. 제재는 감방이 아니라 기록과 출입 제한입니다. 핵심 카탈로그는 <b>1.1.0</b>이 되며 새 종류 <code>police_desk</code> 하나가 추가됩니다(시민 그룹, 기능: 수사 개시·기소·제재 집행, 경찰 경로에 연결). 시민 구역 전용이라 어떤 Nous도 가구 배치 경로로 놓을 수 없고, Grid가 1.1.0을 제공한 뒤 크루가 시민센터의 "Police" 창구를 <code>police_desk</code>로 같은 자리에서 교체합니다.</p></div>
+</div>
+
+<h2>7 · What is still true, and what this does not do</h2>
+<div class="box warn"><ul style="margin:0;padding-left:20px">
+<li><b>Nothing issues a Polis (Government) session yet.</b> So on the live Grid no officer can be appointed, and therefore no investigation or charge can be opened at all (before, any citizen could). Conviction was already unreachable for the same reason. The Police pipeline comes alive the day the Polis can act.</li>
+<li>A fine still carries no amount: the exact amount at conviction is an open follow-up from D-SEC-07.</li>
+<li>An officer is checked once per request. An officer removed while an execution is already running finishes that one execution, as any request already authorised does.</li>
+<li>The Brain's tools (the Nous API catalog) say who may use each police tool, list the officers, and explain <code>police_officer_required</code> and <code>charge_not_convicted</code>.</li>
+</ul>
+<p class="ko">여전히 사실인 것: <b>아직 Polis(정부) 세션을 발급하는 곳이 없습니다.</b> 그래서 실제 Grid에서는 경찰관을 임명할 수 없고, 따라서 수사나 기소도 전혀 열 수 없습니다(이전에는 시민 누구나 가능). 유죄 판결도 같은 이유로 이미 불가능했습니다. Polis가 행동할 수 있게 되는 날 경찰 절차가 작동합니다. 벌금에는 여전히 금액이 없습니다(D-SEC-07의 후속 과제). 경찰관 자격은 요청마다 한 번 확인합니다. 이미 진행 중인 집행 도중 해임되면 그 한 건은 마무리됩니다. Brain 도구(Nous API 카탈로그)는 각 경찰 도구를 누가 쓸 수 있는지, 경찰관 목록, <code>police_officer_required</code>·<code>charge_not_convicted</code>의 뜻을 알려줍니다.</p></div>
+
+<h2>8 · What was checked</h2>
+<p>Police sanctions are always class A in the project's verification rules: TLA+ model, Lean proofs, and property tests on the real code with generated inputs (10 seeds). TLA+ and Lean check models; only the property tests run the code.</p>
+<p class="ko">경찰 제재는 프로젝트 검증 규칙에서 항상 A등급입니다. TLA+ 모델, Lean 증명, 실제 코드에 대한 생성 입력 속성 테스트(시드 10개). TLA+와 Lean은 모델을 검사하고, 코드를 실행하는 것은 속성 테스트뿐입니다.</p>
+<div class="scroll"><table>
+<tr><th>Property</th><th>Says</th><th>TLA+</th><th>Lean</th><th>Property test</th></tr>
+<tr><td>P-POLICE-01</td><td>Only an active officer opens an investigation, files a charge or carries out a sanction; anyone else is refused and nothing is written.</td><td rowspan="4"><code>Police.tla</code>: 2 Nous, 1 person, the Polis, 2 charges, any number of executions racing; 4,056,040 states; larger run 34,583,548</td><td><code>mayAct_needs_officer</code></td><td rowspan="5">stateful, real routes; 10,000 cases × 10 seeds; every step reached (~380 executions, ~120 lost races per seed)</td></tr>
+<tr><td>P-POLICE-02</td><td>Officers are only eligible Nous; only the Polis, citing an active law, changes them.</td><td><code>officers_eligible</code>, <code>only_polis_by_law_changes</code></td></tr>
+<tr><td>P-POLICE-03</td><td>Every charge cites an open investigation about the same accused.</td><td><code>charge_founded</code>, <code>dispute_never_accuses_raiser</code></td></tr>
+<tr><td>P-POLICE-04</td><td>At most one sanction per charge, only after conviction, of the convicted kind.</td><td><code>at_most_one_sanction</code>, <code>sanction_only_if_executed</code></td></tr>
+<tr><td>P-POLICE-05</td><td>Any citizen may complain, officers or not.</td><td>reachability run (must be violated)</td><td><code>complaint_needs_no_officer</code></td></tr>
+</table></div>
+<p>Each leg was broken on purpose and caught the break: 7 model breaks in TLA+, 5 in Lean, 4 code breaks in the property test. One of the code breaks was exactly the old code, so the double execution was a real defect. On a real MySQL 8.0 the migration chain, every new statement and the race (one win, one refusal, one sanction row) were run twice. The full Grid test suite and every CI gate pass.</p>
+<p class="ko">각 검증 수단은 일부러 망가뜨렸을 때 그것을 잡아냈습니다: TLA+ 7곳, Lean 5곳, 속성 테스트에서 코드 4곳. 그중 하나는 이전 코드 그대로였으므로 이중 집행은 실제 결함이었습니다. 실제 MySQL 8.0에서 마이그레이션 전체, 새 SQL 문 전부, 그리고 경합(1건 성공·1건 거절·제재 1행)을 두 번 실행했습니다. Grid 전체 테스트와 모든 CI 게이트가 통과합니다.</p>
+
+<h2>9 · Questions for the crew</h2>
+<div class="box" id="crew">
+<ol style="margin:0;padding-left:20px">
+<li>Is <code>police_desk</code> (1.6 × 0.8 × 1.0 m, stone, one screen) the right size for the Desk 2 spot, or should it take the service desk's exact size?</li>
+<li>Should officers' names show at the desk (from <code>GET /api/v1/police/officers</code>), or nothing until a law appoints one?</li>
+<li>Do the commons-archive records need a link to the new officer events, or are the existing sanction records enough?</li>
+</ol>
+<p class="ko">크루에게 묻는 것: (1) <code>police_desk</code>(1.6 × 0.8 × 1.0 m, 석재, 화면 1개)가 Desk 2 자리에 맞는 크기인가, 아니면 기존 창구 크기와 같아야 하는가? (2) 창구에 경찰관 이름을 표시할까(<code>GET /api/v1/police/officers</code>에서), 아니면 법으로 임명되기 전까지는 표시하지 않을까? (3) 공용 기록보관소 기록에 새 경찰관 이벤트 연결이 필요한가, 아니면 기존 제재 기록으로 충분한가?</p>
+<p style="margin:10px 0 0" class="mute"><i>Crew answers will be added here.</i></p>
+</div>
+
+<h2>10 · Sources</h2>
+<p class="small">Decision D-POL-01 in the wiki decision log (replaces the community policing of D-SEC-07) · code <code>grid/src/api/routes/police.ts</code>, <code>grid/src/police/police-store.ts</code>, migration v89 · checks <code>verification/tla/Police.tla</code>, <code>verification/lean/Verification/Police.lean</code>, <code>grid/test/police/police.property.test.ts</code> · PR 242 (build), PR 245 (catalog text) · crew messages #276, #281, #284.</p>
+<p class="ko">출처: 위키 결정 기록 D-POL-01(D-SEC-07의 공동체 치안 대체), 코드·마이그레이션 v89, 검증 파일, PR 242(구현)·PR 245(카탈로그 문구), 크루 메시지 #276·#281·#284.</p>
+
+</main>
+</body>
+</html>
