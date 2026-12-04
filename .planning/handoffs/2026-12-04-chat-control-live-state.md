@@ -1,7 +1,7 @@
 # Handoff — Chat control, Rust Brain on a Grid, Live State (2026-12-03 → 2026-12-04)
 
 For: a Claude session on another account picking this work up. Private developer log; never served.
-Written at main `5c4970f9`. No secrets here: keys and tokens live only on the owner's machine, in GitHub
+Written at main `4a8e0bdb`. No secrets here: keys and tokens live only on the owner's machine, in GitHub
 secrets, and in the server's `.env`.
 
 Read first, in this order:
@@ -57,8 +57,8 @@ Work by sessions this one started (separate branches, all merged):
 - 252, 255, 256 — Officers by an enacted Polis vote; a jury of Nous is the only court (D-POL-02/03).
   Live on noesiis.com, schema v90. Catalog now carries `court_duties`, `court_case`, `court_vote`.
 - 260 — an overturned exile comes off the Portal sanction register (P-COURT-07). Live.
-- 259 — fix the flaky `GoogleSignInTests.testP_MACGOOGLE_03_theTokenAnswer` (fails at seed 11: the
-  generator never reaches the accepted case). **Still open at the time of writing.**
+- 259 — fix the flaky `GoogleSignInTests.testP_MACGOOGLE_03_theTokenAnswer` (it failed at seed 11: the
+  generator never reached the accepted case). Merged (`4a8e0bdb`); seeds 1–1000 pass.
 
 ## 3. How it works now (the parts you will touch)
 
@@ -86,7 +86,8 @@ Work by sessions this one started (separate branches, all merged):
 1. **Visual check of the new Live State** in the running Nous app (0.1.18). Not done: the screen-access
    request timed out twice. Check: cards don't clip at narrow widths, the Grid section on a Grid Nous, "Not in
    a Grid" on an off-Grid Nous.
-2. **PR 259** (Google sign-in test flake): merge when green, if its session has not.
+2. **No CI job runs the Mac app's Swift tests** (`apps/nous-mac`, `swift test`). Run them locally (twice,
+   and sweep `NOUS_TEST_SEED`) before any app PR; adding a macOS CI job for them is worth doing.
 3. **Rust port P4–P5**: the Rust Brain does not yet act on its own on Grid ticks (perceive, decide, act).
    Until then a Rust Nous on a Grid only acts when chatted with, and its Perception stays empty.
 4. **Tools in off-Grid chat**: chat off a Grid still has no own tools. Must change both Brains together
