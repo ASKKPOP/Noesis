@@ -1,9 +1,10 @@
 /-
-The Nous API catalog and relay (D-MIND-16, 2026-12-04). P-CHATCTL-01, -02, -03.
+The Nous API catalog and relay (D-MIND-16, 2026-12-04). P-CHATCTL-01, -02, -03, -06.
 
   grid/src/api/brain-catalog/check.ts          `catalogViolations`          (P-CHATCTL-02)
   brain/src/noesis_brain/tools/grid_catalog.py  `GridTools`, `read_answer`  (P-CHATCTL-01, -03)
   brain-rs/server/src/grid_tools.rs             the same, in Rust
+  brain/src/noesis_brain/tools/own.py           `goal_add`, `goal_drop`     (P-CHATCTL-06)
 
 Routes are abstract; a policy says who may call a route. The check passes exactly when every
 offered route is one a Nous may call (or public), and every route a Nous may call is offered or
@@ -104,5 +105,36 @@ theorem refusal_names_rule (s : Nat) (c r : String) (table : String → Option S
 theorem accepted_not_denied (s : Nat) (code : Option String) (table : String → Option String)
     (h : 200 ≤ s ∧ s < 300) : (readAnswer s code table).denied = false := by
   simp [readAnswer, h]
+
+/-! ### Own goals (P-CHATCTL-06) -/
+
+structure Goal where
+  text : String
+  abandoned : Bool
+
+/-- `goal_add`: refuse an empty text (none), else append one active goal. -/
+def goalAdd (gs : List Goal) (t : String) : Option (List Goal) :=
+  if t = "" then none else some (gs ++ [{ text := t, abandoned := false }])
+
+/-- `goal_drop`: refuse an index out of range (none), else abandon exactly that goal. -/
+def goalDrop (gs : List Goal) (i : Nat) : Option (List Goal) :=
+  if i < gs.length then some (gs.modify (fun g => { g with abandoned := true }) i) else none
+
+/-- P-CHATCTL-06: an added goal keeps every earlier goal and adds one active, non-empty goal. -/
+theorem goal_add_appends_one (gs gs' : List Goal) (t : String) (h : goalAdd gs t = some gs') :
+    gs' = gs ++ [{ text := t, abandoned := false }] ∧ t ≠ "" := by
+  unfold goalAdd at h
+  split at h
+  · cases h
+  · rename_i ht; cases h; exact ⟨rfl, ht⟩
+
+/-- P-CHATCTL-06: dropping changes only the goal at that index, and keeps the list's length. -/
+theorem goal_drop_only_index (gs gs' : List Goal) (i j : Nat) (h : goalDrop gs i = some gs') (hj : j ≠ i) :
+    gs'[j]? = gs[j]? ∧ gs'.length = gs.length := by
+  unfold goalDrop at h
+  split at h
+  · cases h
+    exact ⟨by simp [List.getElem?_modify, Ne.symm hj], by simp⟩
+  · cases h
 
 end NousApi

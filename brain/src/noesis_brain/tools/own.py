@@ -1,0 +1,100 @@
+"""The Nous's own-resource tools for chat (D-MIND-16, step 04): what it is, remembers, wants and has
+set itself to do — read and changed on the owner's machine only. Nothing here reaches the Grid.
+
+Registered in a ToolRegistry, so the registry's money guard covers them (none moves funds).
+"""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from noesis_brain.llm.types import ToolSpec
+from noesis_brain.telos.types import GoalStatus, GoalType
+from noesis_brain.tools.registry import ToolRegistry
+
+#: Longest goal or reminder text a chat may set, in characters.
+TEXT_MAX = 500
+MEMORY_MAX = 20
+
+
+def _out(v: Any) -> str:
+    return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _schema(props: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
+
+
+def _text(raw: Any) -> str:
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("text is required")
+    if len(raw) > TEXT_MAX:
+        raise ValueError(f"text is longer than {TEXT_MAX} characters")
+    return raw.strip()
+
+
+def build_own_tools(handler: Any) -> ToolRegistry:
+    """The own-resource tools of one BrainHandler."""
+    reg = ToolRegistry()
+
+    def my_state(_: dict[str, Any]) -> str:
+        s = handler.get_state()
+        return _out({k: s.get(k) for k in ("name", "archetype", "mood", "emotions", "active_goals", "location", "grid_name", "did")})
+
+    def memory_recent(inp: dict[str, Any]) -> str:
+        limit = inp.get("limit", 10)
+        limit = max(1, min(int(limit), MEMORY_MAX)) if isinstance(limit, int) and not isinstance(limit, bool) else 10
+        if handler.memory is None:
+            return _out([])
+        return _out([{"tick": m.tick, "content": m.content} for m in handler.memory.recent(limit=limit)])
+
+    def goals_list(_: dict[str, Any]) -> str:
+        return _out([
+            {"index": i, "description": g.description, "horizon": g.goal_type.value, "status": g.status.value,
+             "priority": round(g.priority, 3), "progress": round(g.progress, 3)}
+            for i, g in enumerate(handler.telos.all_goals())
+        ])
+
+    def goal_add(inp: dict[str, Any]) -> str:
+        description = _text(inp.get("description"))
+        horizon = inp.get("horizon", "short_term")
+        if horizon not in {t.value for t in GoalType}:
+            raise ValueError("horizon must be short_term, medium_term or long_term")
+        priority = inp.get("priority", 0.5)
+        if not isinstance(priority, (int, float)) or isinstance(priority, bool) or not 0 <= priority <= 1:
+            raise ValueError("priority must be a number from 0 to 1")
+        goal = handler.telos.add_goal(description, GoalType(horizon), priority=float(priority), tick=max(handler._last_tick_seen, 0))
+        return _out({"added": goal.description, "horizon": goal.goal_type.value})
+
+    def goal_drop(inp: dict[str, Any]) -> str:
+        index = inp.get("index")
+        goals = handler.telos.all_goals()
+        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(goals):
+            raise ValueError("index must be one shown by goals_list")
+        goals[index].status = GoalStatus.ABANDONED
+        return _out({"dropped": goals[index].description})
+
+    def reminder_set(inp: dict[str, Any]) -> str:
+        params: dict[str, Any] = {"note": _text(inp.get("note"))}
+        if inp.get("due_tick") is not None:
+            params["due_tick"] = inp["due_tick"]
+        return _out(handler.schedule_reminder(params))
+
+    def reminders_list(_: dict[str, Any]) -> str:
+        return _out([{"id": r.id, "note": r.note, "due_tick": r.due_tick} for r in handler._reminders.pending()])
+
+    none = _schema({}, [])
+    reg.register(ToolSpec("my_state", "Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.", none), my_state)
+    reg.register(ToolSpec("memory_recent", "Your most recent memories, newest first.",
+                          _schema({"limit": {"type": "integer", "minimum": 1, "maximum": MEMORY_MAX}}, [])), memory_recent)
+    reg.register(ToolSpec("goals_list", "All your goals with their index, horizon, status, priority and progress.", none), goals_list)
+    reg.register(ToolSpec("goal_add", "Add a goal of your own, when your human and you agree on one.",
+                          _schema({"description": {"type": "string", "maxLength": TEXT_MAX},
+                                   "horizon": {"type": "string", "enum": [t.value for t in GoalType]},
+                                   "priority": {"type": "number", "minimum": 0, "maximum": 1}}, ["description"])), goal_add)
+    reg.register(ToolSpec("goal_drop", "Give up one of your goals (by its index from goals_list).",
+                          _schema({"index": {"type": "integer", "minimum": 0}}, ["index"])), goal_drop)
+    reg.register(ToolSpec("reminder_set", "Set yourself a reminder; it fires at due_tick (a Grid tick) if given.",
+                          _schema({"note": {"type": "string", "maxLength": TEXT_MAX}, "due_tick": {"type": "integer", "minimum": 0}}, ["note"])), reminder_set)
+    reg.register(ToolSpec("reminders_list", "Your reminders that have not fired yet.", none), reminders_list)
+    return reg

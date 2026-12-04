@@ -47,6 +47,7 @@ def test_on_a_grid_chat_uses_the_grid_tools() -> None:
     assert [c["url"] for c in client.calls] == [BASE + CATALOG_PATH, BASE + "/api/v1/civic/account"]
     offered = model.turns[0][1]
     assert {"civic_account", "dues_pay", "act_speak", "works_list"} <= set(offered)
+    assert {"my_state", "goals_list", "goal_add", "reminder_set"} <= set(offered)
     assert "Grid's law decides every call" in model.turns[0][2].system_prompt
 
 
