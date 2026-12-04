@@ -138,7 +138,7 @@
     const gx0 = x0 + c + 0.8, gx1 = Math.min(x1 - c - 0.8, gx0 + 5), gy0 = y0 + c + 0.8, gy1 = Math.min(y1 - c - 0.8, gy0 + 3);
     if (gx1 - gx0 < 1.5 || gy1 - gy0 < 1) return;
     poly(ctx, P, [[gx0, gy0, z1 + 0.02], [gx1, gy0, z1 + 0.02], [gx1, gy1, z1 + 0.02], [gx0, gy1, z1 + 0.02]], '#1a1f26', strip);
-    for (let x = gx0 + 0.5; x < gx1 - 0.3; x += 0.7) for (let y = gy0 + 0.45; y < gy1 - 0.3; y += 0.6) { const q = P(x, y, z1 + 0.03); ctx.fillStyle = 'rgba(95,212,230,.75)'; ctx.fillRect(q[0], q[1], big ? 2 : 1, big ? 1.5 : 1); }
+    for (let y = gy0 + 0.35; y < gy1 - 0.2; y += 0.32) line(ctx, P, [gx0 + 0.3, y, z1 + 0.03], [gx1 - 0.3, y, z1 + 0.03], 'rgba(95,212,230,.45)', big ? 1 : 0.6); // louvre slats, not lit panes
   }
   // roof: equipment plinths (ref 1 greebles), and on workshops / plant rooms a round fan housing with a yellow rim (ref 2)
   function roofPlant(ctx, P, d, b, c, big) {
@@ -174,7 +174,7 @@
       const bw = bay - 0.5, on = rnd(d, 'bay' + Math.round(xx * 10) + ':' + Math.round(zz)) < lit;
       poly(ctx, P, [[xx, y1 + 0.01, zz], [xx + bw, y1 + 0.01, zz], [xx + bw, y1 + 0.01, zz + 2.0], [xx, y1 + 0.01, zz + 2.0]], '#1e2329', 'rgba(255,255,255,.18)');
       if (on) line(ctx, P, [xx + 0.15, y1 + 0.02, zz + 1.85], [xx + bw - 0.15, y1 + 0.02, zz + 1.85], tone, big ? 1.6 : 0.9);
-      if (rnd(d, 'grl' + Math.round(xx * 10) + ':' + Math.round(zz)) < 0.45) for (let gx = xx + 0.4; gx < xx + bw - 0.3; gx += 0.55) for (let gz = zz + 0.4; gz < zz + 1.5; gz += 0.45) { const q = P(gx, y1 + 0.03, gz); ctx.fillStyle = 'rgba(95,212,230,.7)'; ctx.fillRect(q[0], q[1], big ? 1.6 : 1, big ? 1.2 : 1); }
+      if (rnd(d, 'grl' + Math.round(xx * 10) + ':' + Math.round(zz)) < 0.45) for (let gz = zz + 0.35; gz < zz + 1.6; gz += 0.22) line(ctx, P, [xx + 0.35, y1 + 0.03, gz], [xx + bw - 0.35, y1 + 0.03, gz], 'rgba(95,212,230,.4)', big ? 0.9 : 0.5); // louvre slats, not lit panes
       for (let k = 1; k < v.windowSplit; k++) line(ctx, P, [xx + bw * k / v.windowSplit, y1 + 0.02, zz], [xx + bw * k / v.windowSplit, y1 + 0.02, zz + 2.0], 'rgba(255,255,255,.12)', 0.5);
     }
     // hex vents on the +x face: pattern 0-5 sets count and arrangement
@@ -211,14 +211,189 @@
     if (d.zoneKind !== 'home') { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(X(entry), Y(W / 2) - 0.75 * s, rl * s, 1.5 * s); ctx.strokeStyle = '#9aa1a8'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X(entry), Y(W / 2)); ctx.lineTo(X(L), Y(W / 2)); ctx.stroke(); ctx.setLineDash([]); }
     const nx = d.zoneKind === 'home' ? 4 : d.wing === 'F' ? 10 : 6;
     for (let i = 1; i < nx; i++) for (const z of [10, 30]) { ctx.fillStyle = PAL.black; ctx.fillRect(X(L * i / nx) - 3, Y(z) - 3, 6, 6); ctx.fillStyle = PAL.frame; ctx.fillRect(X(L * i / nx) - 3, Y(z) - 3, 2, 2); }
-    // door (fixed at x = 0, z = W/2) and windows on the outer wall
+    // door (fixed at x = 0, z = W/2) and the hull-camera screen on the outer wall (D-V3-50: no windows)
     ctx.fillStyle = css('--accent') || '#C96442'; ctx.fillRect(X(0) - 3, Y(W / 2) - 0.9 * s, 6, 1.8 * s);
-    ctx.strokeStyle = '#5f86c9'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(L * 0.3), Y(W)); ctx.lineTo(X(L * 0.7), Y(W)); ctx.stroke();
+    ctx.strokeStyle = '#2b8fa3'; ctx.lineWidth = 3; ctx.setLineDash([8, 3]); ctx.beginPath(); ctx.moveTo(X(L * 0.3), Y(W)); ctx.lineTo(X(L * 0.7), Y(W)); ctx.stroke(); ctx.setLineDash([]);
     // zone labels
     ctx.fillStyle = '#29261B'; ctx.font = '11px -apple-system,Segoe UI,sans-serif';
     rects.forEach(r => { const words = String(r[4]).split(/\s+/), lines = []; let cur = ''; words.forEach(w => { if ((cur + ' ' + w).length > Math.max(12, r[2] * s / 6.5)) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }); lines.push(cur); lines.slice(0, 4).forEach((t, k) => ctx.fillText(t, X(r[0]) + 6, Math.min(Y(r[1]), Y(r[1] + r[3])) + 16 + k * 13)); });
     ctx.strokeStyle = '#29261B'; ctx.lineWidth = 1.5; ctx.strokeRect(ox, oy, L * s, W * s);
-    ctx.fillStyle = '#6B6A64'; ctx.font = '11px ui-monospace,monospace'; ctx.fillText(L.toFixed(1) + ' m × 40 m · door ◀ · windows ━ · columns ■ · ' + (d.shell.mirrorZ ? 'mirrored' : 'not mirrored') + ' · layout ' + d.shell.layoutVariant, ox, Hc - 8);
+    ctx.fillStyle = '#6B6A64'; ctx.font = '11px ui-monospace,monospace'; ctx.fillText(L.toFixed(1) + ' m × 40 m · door ◀ · hull-camera screen ┅ · columns ■ · ' + (d.shell.mirrorZ ? 'mirrored' : 'not mirrored') + ' · layout ' + d.shell.layoutVariant, ox, Hc - 8);
+  }
+
+  // ---------- interior view: one-point perspective, drawn from the definition only ----------
+  // Operator references 2026-12-04 (style only, our own kit): panel-grid walls with seams, louvre bands, pillars with
+  // glowing accent bands, cove light strips, ceiling panels with conduits and a light ring, a dark glossy deck with
+  // plate seams, grille strips, light rails and a floor light ring, a bolted round hatch, wall screens, and a
+  // hull-camera screen where a window would be (D-V3-50). No beds, kitchens, restrooms, sofas, rugs or plants.
+  // ---------- the parts list -> a room ----------
+  // "memory_stack x2 (import)", "seat x6-8 in arc", "console_table + display_sheet 'Wiki index'" -> [{k, n, arc}]
+  const ALIAS = { seats: 'seat', rest: 'seat', lamp: 'light', privacy: 'partition', hull: 'display_sheet', observatory: 'display_sheet', police_desk: 'service_desk' };
+  const SKIP = new Set(['import', 'mirror', 'new', 'hash', 'x']);
+  // a kind named once in a work room is a run of them (bench runs, aisles, farms); homes stay as listed
+  const RUN = { work_desk: 6, workbench: 4, storage_rack: 4, shelf: 4, counter: 3, kiosk: 3, seat: 4, server_rack: 4, battery_bank: 3, cargo_crate: 4, fabricator: 3, control_console: 2, display_sheet: 2, robot_arm: 2, records_archive: 3, memory_cabinet: 2, life_support_unit: 2 };
+  function parseParts(list, home) {
+    const out = [];
+    for (const s of list || []) for (const tok of String(s).split(/\s*[+,]\s*/)) {
+      const m = /^([a-z_]+)(?:\s+x(\d+)(?:-(\d+))?)?/.exec(tok.trim()); if (!m) continue;
+      const k = ALIAS[m[1]] || m[1]; if (SKIP.has(k)) continue;
+      out.push({ k, n: Math.max(1, Number(m[3] || m[2] || (home ? 1 : RUN[k] || 1))), arc: /\barc\b/.test(tok) });
+    }
+    return out;
+  }
+  const SCREEN_K = new Set(['display_sheet', 'task_board', 'notice_board', 'telos_board', 'clock_face']);
+  const SCREENS = list => parseParts(list).filter(p => SCREEN_K.has(p.k)).reduce((n, p) => n + p.n, 0);
+  const FOCAL = ['power_core', 'speaker_dais', 'lectern', 'compute_column', 'synthesis_table', 'passport_booth', 'fabricator', 'turbine_generator', 'meeting_table', 'life_support_unit', 'gantry_crane', 'counter', 'kiosk', 'service_desk', 'work_desk', 'workbench', 'server_rack', 'storage_rack'];
+  const WALLK = { server_rack: 'rack', compute_rack: 'rack', battery_bank: 'battery', switchgear: 'switch', memory_cabinet: 'cabinet', records_archive: 'cabinet', storage_rack: 'cabinet', cargo_crate: 'crate', memory_stack: 'stack', library_stack: 'stack', shelf: 'stack', life_support_unit: 'lsu', turbine_generator: 'turbine', info_wall: 'infowall', vote_display: 'infowall' };
+  const DESKK = new Set(['work_desk', 'workbench', 'console_table', 'control_console', 'service_desk', 'reception_desk', 'counter', 'kiosk', 'code_bench', 'drafting_table', 'contract_desk', 'wiki_desk', 'research_terminal', 'skill_terminal', 'civic_terminal', 'dues_terminal', 'search_terminal', 'approval_tray', 'guestbook', 'mailbox', 'deed_journal', 'passport_booth', 'entry_gate', 'meeting_table', 'synthesis_table', 'fabricator']);
+  function composeParts(ctx, P, quad, seg, ring, glowAt, d, a, o) {
+    const { hw, H, Dp, fz, e, acc, tone, r } = o, parts = parseParts(a.interiorParts, d.zoneKind === 'home'), has = k => parts.some(p => p.k === k);
+    const cmds = []; const at = (z, f) => cmds.push([z, f]);
+    const box = (x0, x1, y0, y1, z0, z1, col, edge) => { if (y1 < e) quad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], shade(col, 1.1)); if (x0 > 0) quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], shade(col, 0.8)); if (x1 < 0) quad([[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], shade(col, 0.8)); quad([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], col, 'rgba(0,0,0,.3)'); if (edge) seg([x0 + 0.05, y1 - 0.06, z0 - 0.01], [x1 - 0.05, y1 - 0.06, z0 - 0.01], edge, 1.6); };
+    const screenOn = (x0, x1, y0, y1, z) => { quad([[x0, y0, z - 0.01], [x1, y0, z - 0.01], [x1, y1, z - 0.01], [x0, y1, z - 0.01]], '#0f1a24', 'rgba(191,244,251,.6)'); for (let j = 0; j < 3; j++) seg([x0 + 0.08, y0 + 0.1 + j * (y1 - y0) / 4, z - 0.02], [x0 + 0.08 + (x1 - x0 - 0.16) * (0.4 + 0.5 * r('sc' + x0 + j)), y0 + 0.1 + j * (y1 - y0) / 4, z - 0.02], 'rgba(95,212,230,.8)', 0.8); };
+    const seat = (x, z) => box(x - 0.28, x + 0.28, 0, 0.45, z - 0.28, z + 0.28, '#5c6670', null);
+    const cyl = (x, z, rad, y0, y1, col, band) => { const c0 = P(x - rad, y1, z), c1 = P(x + rad, y0, z); ctx.fillStyle = col; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); ring('y', [x, y1, z], rad, shade(col, 1.15), null); if (band) for (let y = y0 + 0.5; y < y1; y += 0.9) seg([x - rad, y, z - 0.01], [x + rad, y, z - 0.01], band, 2); };
+    // a desk-like piece by kind, front face at z, centred at x
+    function piece(k, x, z, w) {
+      w = w || 1.5;
+      if (k === 'kiosk') { at(z, () => { box(x - 0.35, x + 0.35, 0, 1.3, z, z + 0.5, '#d9dde2', acc); screenOn(x - 0.3, x + 0.3, 1.32, 1.8, z + 0.25); }); return; }
+      if (k === 'entry_gate') { at(z, () => { box(x - 1.1, x - 0.85, 0, 2.2, z, z + 0.6, '#c9cdd4', null); box(x + 0.85, x + 1.1, 0, 2.2, z, z + 0.6, '#c9cdd4', null); box(x - 1.1, x + 1.1, 2.2, 2.4, z, z + 0.6, '#9aa1a8', acc); seg([x - 0.85, 1.1, z - 0.01], [x + 0.85, 1.1, z - 0.01], 'rgba(95,212,230,.7)', 2); }); return; }
+      if (k === 'passport_booth') { at(z, () => { box(x - 0.9, x + 0.9, 0, 1.1, z, z + 1.6, '#d9dde2', acc); quad([[x - 0.85, 1.1, z - 0.01], [x + 0.85, 1.1, z - 0.01], [x + 0.85, 2.2, z - 0.01], [x - 0.85, 2.2, z - 0.01]], 'rgba(150,220,235,.3)', 'rgba(191,244,251,.7)'); box(x - 0.9, x + 0.9, 2.2, 2.35, z, z + 1.6, '#3a3f46', null); }); return; }
+      if (k === 'fabricator') { at(z, () => { box(x - 1.2, x + 1.2, 0, 1.9, z, z + 1.5, '#d9dde2', acc); quad([[x - 0.95, 0.7, z - 0.01], [x + 0.95, 0.7, z - 0.01], [x + 0.95, 1.6, z - 0.01], [x - 0.95, 1.6, z - 0.01]], 'rgba(120,220,240,.35)', 'rgba(191,244,251,.8)'); glowAt([x, 1.1, z], 30, 'rgba(95,212,230,.35)'); }); return; }
+      if (k === 'synthesis_table') { at(z, () => { ring('y', [x, 0.76, z + 1], 1.3, '#e6e8ea', tone, 2); box(x - 0.3, x + 0.3, 0, 0.74, z + 0.8, z + 1.2, '#9aa1a8', null); }); return; }
+      if (k === 'meeting_table') { at(z, () => box(x - w * 0.9, x + w * 0.9, 0.62, 0.76, z, z + 1.2, '#e6e8ea', tone)); return; }
+      const tall = /counter|service_desk|reception_desk|guestbook|mailbox/.test(k), term = /terminal|console|wiki|contract|code|drafting|approval|deed|dues/.test(k);
+      const col = /workbench|code_bench/.test(k) ? '#8e959e' : tall ? '#e2e5e8' : '#2f353c';
+      at(z, () => { box(x - w / 2, x + w / 2, 0, tall ? 1.05 : 0.76, z, z + 0.75, col, tall ? acc : tone); if (term || tall) screenOn(x - w * 0.3, x + w * 0.3, (tall ? 1.07 : 0.78), (tall ? 1.55 : 1.25), z + 0.4); if (k === 'workbench' && has('robot_arm')) { seg([x, 0.76, z + 0.4], [x - 0.4, 1.6, z + 0.5], '#c9cdd4', 2.4); seg([x - 0.4, 1.6, z + 0.5], [x - 0.8, 1.1, z + 0.3], '#c9cdd4', 2); } });
+    }
+    // a wall unit by style, against the side wall s at z
+    function wallUnit(style, s, z, len) {
+      const xi = s * (hw - 0.6), xo = s * (hw - 1.5), x0 = Math.min(xi, xo), x1 = Math.max(xi, xo), h = style === 'crate' ? 1.0 : style === 'lsu' ? 2.6 : 2.2;
+      at(z, () => {
+        if (style === 'turbine') { box(x0, x1, 0, 1.6, z, z + len, '#b9c0c8', null); for (let q = 0.4; q < len; q += 0.6) seg([s > 0 ? x0 : x1, 0.2, z + q], [s > 0 ? x0 : x1, 1.5, z + q], 'rgba(60,66,74,.6)', 1.4); seg([s > 0 ? x0 : x1, 0.8, z], [s > 0 ? x0 : x1, 0.8, z + len], acc, 2); return; }
+        if (style === 'infowall') { quad([[s * (hw - 0.05), 0.8, z], [s * (hw - 0.05), 3.2, z], [s * (hw - 0.05), 3.2, z + len], [s * (hw - 0.05), 0.8, z + len]], '#0f1a24', 'rgba(191,244,251,.7)'); for (let j = 0; j < 6; j++) seg([s * (hw - 0.06), 1 + j * 0.35, z + 0.2], [s * (hw - 0.06), 1 + j * 0.35, z + len * (0.3 + 0.6 * r('iw' + z + j))], 'rgba(95,212,230,.8)', 1); return; }
+        const col = style === 'rack' || style === 'switch' ? '#262b31' : style === 'battery' ? '#3a3f46' : style === 'lsu' ? '#e2e5e8' : style === 'crate' ? '#8e959e' : '#c9cdd4';
+        box(x0, x1, 0, h, z, z + len, col, null);
+        const fx = s > 0 ? x0 - 0.01 : x1 + 0.01;
+        if (style === 'rack' || style === 'switch') for (let j = 0; j < 7; j++) { const q = P(fx, 0.3 + j * 0.27, z + 0.2); ctx.fillStyle = r('led' + s + z + j) < 0.55 ? PAL.cyan : 'rgba(95,212,230,.25)'; ctx.fillRect(q[0], q[1], 2, 1); }
+        if (style === 'battery') for (let j = 0; j < 4; j++) seg([fx, 0.3 + j * 0.45, z + 0.15], [fx, 0.3 + j * 0.45, z + len - 0.15], 'rgba(255,165,58,.6)', 1.2);
+        if (style === 'cabinet') for (let j = 1; j < 5; j++) seg([fx, j * h / 5, z + 0.1], [fx, j * h / 5, z + len - 0.1], 'rgba(40,46,54,.35)', 0.8);
+        if (style === 'stack') for (let j = 1; j < 6; j++) { seg([fx, j * h / 6, z], [fx, j * h / 6, z + len], 'rgba(40,46,54,.45)', 0.8); for (let q = 0.1; q < len - 0.2; q += 0.22) if (r('mod' + s + z + j + q) < 0.7) seg([fx, j * h / 6 + 0.04, z + q], [fx, j * h / 6 + 0.26, z + q], r('mc' + j + q) < 0.3 ? acc : 'rgba(150,160,170,.7)', 2); }
+        if (style === 'lsu') ring('x', [fx, 1.6, z + len / 2], Math.min(0.45, len / 3), '#3a3f46', '#9aa1a8', 1.5);
+      });
+    }
+    // 1. the focal piece
+    const home = d.zoneKind === 'home', focal = home ? 'compute_column' : (FOCAL.find(k => has(k)) || 'meeting_table');
+    if (focal === 'compute_column') at(fz, () => { ring('y', [0, 0.28, fz], 1.6, '#c9ced4', null); box(-1.1, 1.1, 0, 0.28, fz - 1.1, fz - 1.0, '#aab1b8', tone); const c0 = P(-0.55, 3.6, fz), c1 = P(0.55, 0.28, fz), cg = ctx.createLinearGradient(c0[0], 0, c1[0], 0); cg.addColorStop(0, 'rgba(40,140,170,.55)'); cg.addColorStop(0.5, 'rgba(160,240,255,.85)'); cg.addColorStop(1, 'rgba(40,140,170,.55)'); ctx.fillStyle = cg; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); for (let y = 0.6; y < 3.6; y += 0.45) ring('y', [0, y, fz], 0.56, null, 'rgba(230,250,255,.7)', 1.2); ring('y', [0, 3.6, fz], 0.62, '#9aa1a8', null); glowAt([0, 2, fz], 60, 'rgba(95,212,230,.35)'); });
+    else if (focal === 'power_core') at(fz, () => { cyl(0, fz, 1.5, 0, 3.8, '#9aa1a8', 'rgba(255,165,58,.85)'); glowAt([0, 2, fz], 90, 'rgba(255,190,120,.35)'); ring('y', [0, 0.02, fz], 2.4, null, 'rgba(255,165,58,.7)', 2.5); });
+    else if (focal === 'speaker_dais' || focal === 'lectern') at(fz + 2, () => { box(-2.5, 2.5, 0, 0.3, fz + 1.2, fz + 2.6, '#c9cdd4', null); box(-1.8, 1.8, 0.3, 0.6, fz + 1.6, fz + 2.6, '#d9dde2', tone); box(-0.4, 0.4, 0.6, 1.7, fz + 1.8, fz + 2.2, '#2f353c', acc); if (has('vote_display') || has('display_sheet')) screenOn(-2.2, 2.2, 2.2, 3.6, Math.min(Dp - 0.2, fz + 4)); });
+    else if (focal === 'turbine_generator') at(fz, () => { box(-1.3, 1.3, 0, 2.2, fz - 2, fz + 2.5, '#b9c0c8', acc); for (let q = -1.6; q < 2.4; q += 0.5) seg([-1.3, 0.3, fz + q], [-1.3, 2.0, fz + q], 'rgba(60,66,74,.5)', 1.2); });
+    else if (focal === 'gantry_crane') { at(fz, () => { box(-hw + 0.6, hw - 0.6, 3.6, 3.9, fz, fz + 0.4, '#3a3f46', acc); seg([0, 3.6, fz + 0.2], [0, 1.6, fz + 0.2], '#c9cdd4', 1.4); box(-0.3, 0.3, 1.2, 1.6, fz, fz + 0.4, '#9aa1a8', null); }); piece('workbench', 0, fz + 0.4, 2.2); }
+    else if (focal === 'server_rack' || focal === 'storage_rack' || focal === 'life_support_unit') for (const x of [-0.9, 0.9]) at(fz, () => { cyl(x, fz, 0.6, 0, 2.8, '#b9c0c8', acc); });
+    else { piece(focal, 0, fz, 2.6); if (focal === 'meeting_table' || focal === 'synthesis_table') for (let k = -1; k <= 1; k++) { at(fz - 0.4, () => seat(k * 1.2, fz - 0.5)); at(fz + 1.8, () => seat(k * 1.2, fz + 1.9)); } }
+    // 2. wall units, alternating sides, each kind its count (capped)
+    const zc = { '-1': 1.2, '1': 1.2 }; let side = -1;
+    for (const p of parts) { const st = WALLK[p.k]; if (!st) continue; const n = Math.min(p.n - (p.k === focal ? 1 : 0), 6), len = st === 'turbine' ? 3.2 : st === 'infowall' ? 3.5 : st === 'crate' ? 1.0 : 1.3; for (let k = 0; k < n; k++) { if (zc[side] + len > Dp - 1) { side = -side; if (zc[side] + len > Dp - 1) break; } wallUnit(st, side, zc[side], len); zc[side] += len + 0.25; side = -side; } }
+    // 3. desks in two lanes, skipping the focal zone
+    const lane = { '-1': 1.0, '1': 1.0 }; side = 1;
+    for (const p of parts) { if (!DESKK.has(p.k)) continue; const n = Math.min(p.n - (p.k === focal ? 1 : 0), 4); for (let k = 0; k < n; k++) { let z = lane[side]; if (z > fz - 2.6 && z < fz + 2.6) z = fz + 2.6; if (z > Dp - 1.5) { side = -side; z = lane[side]; if (z > fz - 2.6 && z < fz + 2.6) z = fz + 2.6; if (z > Dp - 1.5) break; } piece(p.k, side * hw * 0.38, z, 1.5); lane[side] = z + 1.9; side = -side; } }
+    // 4. seats: an arc before the focal piece, or tiers for an assembly
+    for (const p of parts) if (p.k === 'seat' || p.k === 'assembly_seat') { const n = Math.min(p.n, p.k === 'assembly_seat' ? 18 : 9); if (p.arc || p.k === 'assembly_seat') { for (let k = 0; k < n; k++) { const row = p.k === 'assembly_seat' ? Math.floor(k / 6) : 0, m = p.k === 'assembly_seat' ? 6 : n, an = Math.PI * (0.2 + 0.6 * (k % m) / Math.max(1, m - 1)), rad = 2.6 + row * 1.1, sx = Math.cos(an) * rad, sz = fz - Math.sin(an) * rad; at(sz, () => seat(sx, sz)); } } else for (let k = 0; k < n; k++) { const sx = (k % 2 ? 1 : -1) * hw * 0.2, sz = 1.2 + k * 0.8; if (sz < fz - 1.6) at(sz, () => seat(sx, sz)); } }
+    // 5. floor and overhead pieces
+    if (has('floor_marking')) at(Dp, () => { for (const s of [-1, 1]) quad([[s * 2.4 - 0.06, 0.012, 0.6], [s * 2.4 + 0.06, 0.012, 0.6], [s * 2.4 + 0.06, 0.012, Dp - 0.6], [s * 2.4 - 0.06, 0.012, Dp - 0.6]], 'rgba(236,234,228,.5)'); });
+    if (has('guard_rail')) at(fz - 2.2, () => { for (const y of [0.5, 1.05]) seg([-hw * 0.6, y, fz - 2.2], [hw * 0.6, y, fz - 2.2], '#c9cdd4', 2); for (let x = -hw * 0.6; x <= hw * 0.6 + 0.01; x += hw * 0.3) seg([x, 0, fz - 2.2], [x, 1.05, fz - 2.2], '#9aa1a8', 1.6); });
+    if (has('partition')) at(fz - 1.4, () => { for (const s of [-1, 1]) quad([[s * hw * 0.55, 0, fz - 1.4], [s * hw * 0.2, 0, fz - 1.4], [s * hw * 0.2, 2.2, fz - 1.4], [s * hw * 0.55, 2.2, fz - 1.4]], 'rgba(210,225,235,.22)', 'rgba(220,235,245,.6)'); });
+    if (has('truss_column')) for (const s of [-1, 1]) at(fz + 1, () => { const x = s * hw * 0.55; seg([x - 0.2, 0, fz + 1], [x - 0.2, H, fz + 1], '#9aa1a8', 2); seg([x + 0.2, 0, fz + 1], [x + 0.2, H, fz + 1], '#9aa1a8', 2); for (let y = 0; y < H - 0.5; y += 0.7) { seg([x - 0.2, y, fz + 1], [x + 0.2, y + 0.7, fz + 1], '#9aa1a8', 1); seg([x + 0.2, y, fz + 1], [x - 0.2, y + 0.7, fz + 1], '#9aa1a8', 1); } });
+    if (has('pipe_run')) at(Dp, () => { for (const s of [-1, 1]) for (const y of [H - 1.6, H - 1.85]) seg([s * (hw - 0.15), y, 0.3], [s * (hw - 0.15), y, Dp], 'rgba(120,128,138,.9)', 3); });
+    if (has('fan_housing')) at(Dp, () => { for (const s of [-1, 1]) { ring('x', [s * (hw - 0.03), 2.6, Dp * 0.75], 0.55, '#2a2f34', '#9aa1a8', 1.5); for (let t = 0; t < 6; t++) { const an = t / 6 * Math.PI * 2; seg([s * (hw - 0.04), 2.6, Dp * 0.75], [s * (hw - 0.04), 2.6 + Math.sin(an) * 0.5, Dp * 0.75 + Math.cos(an) * 0.5], '#5b636d', 1); } } });
+    if (parts.filter(p => p.k === 'light_ring').length > 1 || has('light')) at(Dp, () => ring('y', [0, H - 0.03, Math.max(1.5, fz - 4)], 1.2, null, tone, 2));
+    // draw far to near
+    cmds.sort((p, q) => q[0] - p[0]).forEach(c => c[1]());
+  }
+
+  const WALL = { '3000K': ['#e7dfd3', '#cbbfae', '#b98a62'], '4000K': ['#dfdfdc', '#c3c5c6', '#8e8f93'], '5000K': ['#d9dfe6', '#b9c1ca', '#7f8a96'] };
+  function drawInterior(cv, d) {
+    const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, v = d.shell, a = d.hall ? { name: d.title, interiorParts: d.parts } : ARCH[d.archetype];
+    const acc = v.accentHex === '#eceae4' ? '#bff4fb' : v.accentHex, tone = TONE[v.lightTone] || '#f1f4ff', [wl, wd, warm] = WALL[v.lightTone] || WALL['4000K'];
+    const r = k => rnd(d, 'iv:' + k);
+    const hw = 5.6 + 1.4 * r('hw'), H = d.volume.height, Dp = 12 + 5 * r('dp'), e = 1.7, c = 4.2, f = Wc * 0.36;
+    const cx = Wc / 2 + (v.hatchOffsetPct - 50) * 0.8, cy = Hc * 0.5, zn = -3.0;
+    const P = (x, y, z) => [cx + f * x / (z + c), cy - f * (y - e) / (z + c)];
+    const quad = (pts, fill, stroke, lw) => { ctx.beginPath(); pts.forEach((p, i) => { const q = P(p[0], p[1], p[2]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 0.7; ctx.stroke(); } };
+    const seg = (p0, p1, col, w) => { const p = P(...p0), q = P(...p1); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.strokeStyle = col; ctx.lineWidth = w || 0.7; ctx.stroke(); };
+    // a circle lying in a plane: 'y' = horizontal (floor/ceiling), 'x' = on a side wall, 'z' = facing the viewer
+    const ring = (plane, c0, rad, fill, stroke, lw, n) => { ctx.beginPath(); for (let t = 0; t <= (n || 48); t++) { const an = t / (n || 48) * Math.PI * 2, u = Math.cos(an) * rad, w = Math.sin(an) * rad; const p = plane === 'y' ? [c0[0] + u, c0[1], c0[2] + w] : plane === 'x' ? [c0[0], c0[1] + w, c0[2] + u] : [c0[0] + u, c0[1] + w, c0[2]]; const q = P(...p); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); } };
+    const glowAt = (p, rad, col) => { const q = P(...p), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], rad); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(q[0] - rad, q[1] - rad, rad * 2, rad * 2); };
+    ctx.clearRect(0, 0, Wc, Hc); ctx.fillStyle = '#0b0e13'; ctx.fillRect(0, 0, Wc, Hc);
+    const fz = Dp * (0.48 + 0.1 * r('fz')), cove = 0.55;
+
+    // ceiling: plates, conduits, two linear light strips and the light ring over the room's centrepiece
+    quad([[-hw + cove, H, zn], [hw - cove, H, zn], [hw - cove, H, Dp], [-hw + cove, H, Dp]], shade(wd, 0.92));
+    for (let x = -hw + cove + 1.4; x < hw - cove; x += 1.4) seg([x, H, zn], [x, H, Dp], 'rgba(40,46,54,.25)', 0.6);
+    for (let z = 0; z < Dp; z += 1.6) seg([-hw + cove, H, z], [hw - cove, H, z], 'rgba(40,46,54,.22)', 0.6);
+    ctx.save(); ctx.lineJoin = 'round';
+    for (let k = 0; k < 2; k++) { const x0 = (k ? 1 : -1) * hw * (0.62 + 0.12 * r('cd' + k)), pts = [[x0, H - 0.02, 1.8]]; let x = x0; for (let z = 1.5 + 2 * r('cz' + k); z < Dp; z += 2 + 2 * r('cj' + k + z)) { pts.push([x, H - 0.02, z]); x = (k ? 1 : -1) * Math.max(hw * 0.55, Math.min(hw - 0.9, Math.abs(x) + (r('cx' + k + z) - 0.5) * 1.2)); pts.push([x, H - 0.02, z + 0.5]); } pts.push([x, H - 0.02, Dp]); ctx.beginPath(); pts.forEach((p, i) => { const q = P(...p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.strokeStyle = 'rgba(40,46,54,.55)'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = shade(wd, 1.12); ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.restore();
+    for (const s of [-1, 1]) quad([[s * hw * 0.42 - 0.12, H - 0.01, zn], [s * hw * 0.42 + 0.12, H - 0.01, zn], [s * hw * 0.42 + 0.12, H - 0.01, Dp], [s * hw * 0.42 - 0.12, H - 0.01, Dp]], tone);
+    ring('y', [0, H - 0.02, fz], 2.4, shade(wd, 1.05), null); ring('y', [0, H - 0.03, fz], 2.4, null, tone, 3.2); ring('y', [0, H - 0.03, fz], 1.7, null, acc, 1.2);
+    glowAt([0, H - 0.1, fz], 70, 'rgba(255,255,255,.22)');
+
+    // back wall: a hull-camera screen (never a window), a hatch on one side of it
+    quad([[-hw, 0, Dp], [hw, 0, Dp], [hw, H, Dp], [-hw, H, Dp]], wl, 'rgba(0,0,0,.25)');
+    const sw = Math.min(hw * 0.9, 4.2 + 2 * r('sw')), sx0 = (v.mirrorZ ? -1 : 1) * (hw * 0.25), sy0 = 1.0, sh = 2.5;
+    quad([[sx0 - sw / 2 - 0.15, sy0 - 0.15, Dp - 0.01], [sx0 + sw / 2 + 0.15, sy0 - 0.15, Dp - 0.01], [sx0 + sw / 2 + 0.15, sy0 + sh + 0.15, Dp - 0.01], [sx0 - sw / 2 - 0.15, sy0 + sh + 0.15, Dp - 0.01]], PAL.mach);
+    const s0 = P(sx0 - sw / 2, sy0 + sh, Dp - 0.02), s1 = P(sx0 + sw / 2, sy0, Dp - 0.02), g = ctx.createLinearGradient(0, s0[1], 0, s1[1]);
+    g.addColorStop(0, '#04070d'); g.addColorStop(0.62, '#0a1424'); g.addColorStop(1, '#1d3d66'); ctx.fillStyle = g; ctx.fillRect(s0[0], s0[1], s1[0] - s0[0], s1[1] - s0[1]);
+    ctx.save(); ctx.beginPath(); ctx.rect(s0[0], s0[1], s1[0] - s0[0], s1[1] - s0[1]); ctx.clip();
+    for (let i = 0; i < 40; i++) { ctx.fillStyle = 'rgba(220,230,255,' + (0.3 + 0.6 * r('st' + i)) + ')'; ctx.fillRect(s0[0] + r('sx' + i) * (s1[0] - s0[0]), s0[1] + r('sy' + i) * (s1[1] - s0[1]) * 0.7, 1, 1); }
+    ctx.beginPath(); ctx.ellipse((s0[0] + s1[0]) / 2, s1[1] + (s1[0] - s0[0]) * 0.9, (s1[0] - s0[0]) * 1.1, (s1[0] - s0[0]) * 1.0, 0, 0, Math.PI * 2); ctx.fillStyle = '#2b5e94'; ctx.fill(); ctx.strokeStyle = 'rgba(160,210,255,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+    for (let y = s0[1]; y < s1[1]; y += 3) { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(s0[0], y, s1[0] - s0[0], 1); }
+    ctx.restore(); ctx.fillStyle = 'rgba(191,244,251,.8)'; ctx.font = '600 9px ui-monospace,monospace'; ctx.fillText('HULL CAM ' + (d.hall ? d.parcel.toUpperCase() : d.wing + d.section + '-' + d.deck), s0[0] + 4, s0[1] + 11);
+    const bx = sx0 + (v.mirrorZ ? 1 : -1) * (sw / 2 + 1.6); if (Math.abs(bx) < hw - 0.9) { ring('z', [bx, 1.15, Dp - 0.02], 1.05, '#8e959e', '#e9ecef', 2.2); ring('z', [bx, 1.15, Dp - 0.03], 0.82, '#3a3f46', null); for (let t = 0; t < 8; t++) { const an = t / 8 * Math.PI * 2, q = P(bx + Math.cos(an) * 0.94, 1.15 + Math.sin(an) * 0.94, Dp - 0.03); ctx.fillStyle = '#2a2f34'; ctx.fillRect(q[0] - 1, q[1] - 1, 2, 2); } }
+
+    // side walls: panel style by shell mix; cove light; louvre band; pillars with accent bands; screens; a round hatch
+    for (const s of [-1, 1]) {
+      const x = s * hw;
+      quad([[x, 0, zn], [x, 0, Dp], [x, H - cove, Dp], [x, H - cove, zn]], s < 0 ? shade(wl, 0.9) : shade(wl, 0.82), null);
+      quad([[x, H - cove, zn], [x, H - cove, Dp], [x - s * cove, H, Dp], [x - s * cove, H, zn]], shade(wd, 0.86));
+      seg([x - s * 0.08, H - cove + 0.06, zn], [x - s * 0.08, H - cove + 0.06, Dp], tone, 2.2);
+      const mix = v.shellMix, step = mix === 'rib-heavy' ? 2.4 : 3.2;
+      for (let z = 0; z < Dp; z += step) seg([x, 0, z], [x, H - cove, z], 'rgba(30,34,40,.28)', 0.7);
+      for (const y of [0.9, 2.2, 3.2]) seg([x, y, zn], [x, y, Dp], 'rgba(30,34,40,.18)', 0.6);
+      if (mix === 'box-inset') for (let z = 0.4; z < Dp - 1; z += 3.2) { if (r('bi' + s + z) < 0.5) quad([[x, 1.0, z], [x, 2.0, z], [x, 2.0, z + 2.2], [x, 1.0, z + 2.2]], shade(wd, 0.7), 'rgba(0,0,0,.3)'); const q = P(x, 1.9, z + 0.3); ctx.fillStyle = PAL.cyan; ctx.fillRect(q[0], q[1], 2, 2); }
+      if (mix === 'plate-octa') for (let z = 0.6; z < Dp - 0.6; z += 0.9) for (let y = 0.4; y < 2.0; y += 0.78) { const zz = z + ((Math.round(y / 0.78) % 2) ? 0.45 : 0); ctx.beginPath(); for (let t = 0; t <= 6; t++) { const an = t * Math.PI / 3, q = P(x, y + Math.sin(an) * 0.4, zz + Math.cos(an) * 0.4); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = 'rgba(30,34,40,.35)'; ctx.lineWidth = 0.6; ctx.stroke(); }
+      if (mix === 'truss-cage') for (let z = 0; z < Dp - step; z += step) { seg([x, 0.2, z], [x, H - cove - 0.2, z + step], 'rgba(60,66,74,.5)', 1); seg([x, H - cove - 0.2, z], [x, 0.2, z + step], 'rgba(60,66,74,.5)', 1); }
+      // louvre band near the top: slats, never glazing
+      for (let z = 0.3; z < Dp - 1; z += step) { quad([[x, H - 1.25, z], [x, H - 0.75, z], [x, H - 0.75, z + step - 0.6], [x, H - 1.25, z + step - 0.6]], shade(wd, 0.62)); for (let y = H - 1.18; y < H - 0.78; y += 0.09) seg([x, y, z + 0.05], [x, y, z + step - 0.65], 'rgba(220,226,232,.35)', 0.6); }
+      // pillars: a rounded rib standing out from the wall, two accent light bands
+      const pstep = mix === 'rib-heavy' ? 4.8 : 6.4;
+      for (let z = pstep * 0.5; z < Dp; z += pstep) { const xi = x - s * 0.45; quad([[x, 0, z - 0.35], [xi, 0, z - 0.25], [xi, H - cove, z - 0.25], [x, H - cove, z - 0.35]], shade(wl, 1.02)); quad([[xi, 0, z - 0.25], [xi, 0, z + 0.25], [xi, H - cove, z + 0.25], [xi, H - cove, z - 0.25]], shade(wl, 0.95), 'rgba(0,0,0,.2)'); for (const y of [0.55, 3.2]) quad([[xi - s * 0.01, y, z - 0.24], [xi - s * 0.01, y, z + 0.24], [xi - s * 0.01, y + 0.12, z + 0.24], [xi - s * 0.01, y + 0.12, z - 0.24]], acc); }
+      // wall screens: dark panels with cyan traces
+      const ns = Math.max(1, Math.min(4, Math.ceil(SCREENS(a.interiorParts) / 2)));
+      for (let k = 0; k < ns; k++) { const z = 2 + (Dp - 6) * r('sz' + s + k), w = 1.4 + r('sw' + s + k); quad([[x - s * 0.02, 1.2, z], [x - s * 0.02, 2.2, z], [x - s * 0.02, 2.2, z + w], [x - s * 0.02, 1.2, z + w]], '#0f1a24', 'rgba(191,244,251,.55)'); for (let j = 0; j < 4; j++) seg([x - s * 0.03, 1.35 + j * 0.2, z + 0.15], [x - s * 0.03, 1.35 + j * 0.2 + 0.1 * r('tr' + s + k + j), z + w * (0.4 + 0.5 * r('tl' + s + k + j))], 'rgba(95,212,230,.8)', 0.8); }
+      // the hatch: on the wall away from the screen side, a round bolted hatch with a circuit panel
+      if ((s < 0) !== v.mirrorZ) { const hz = Math.max(1.5, Dp * 0.18 + 2 * r('hz')); ring('x', [x - s * 0.02, 1.2, hz], 1.15, '#a7adb4', '#f1f3f5', 2.6); ring('x', [x - s * 0.03, 1.2, hz], 0.92, '#3f454d', null); for (let j = 0; j < 7; j++) { const z0 = hz - 0.6 + 1.2 * r('hc' + j), y0 = 0.6 + 1.2 * r('hy' + j); seg([x - s * 0.04, y0, z0], [x - s * 0.04, y0, z0 + 0.3], 'rgba(120,200,220,.5)', 0.7); seg([x - s * 0.04, y0, z0 + 0.3], [x - s * 0.04, y0 + 0.2, z0 + 0.3], 'rgba(120,200,220,.5)', 0.7); } for (let t = 0; t < 10; t++) { const an = t / 10 * Math.PI * 2, q = P(x - s * 0.03, 1.2 + Math.sin(an) * 1.03, hz + Math.cos(an) * 1.03); ctx.fillStyle = '#2a2f34'; ctx.fillRect(q[0] - 1, q[1] - 1, 2, 2); } const q = P(x - s * 0.03, 2.55, hz); ctx.fillStyle = PAL.red; ctx.fillRect(q[0] - 2, q[1], 2, 2); ctx.fillStyle = PAL.cyan; ctx.fillRect(q[0] + 2, q[1], 2, 2); }
+    }
+
+    // deck: dark glossy plates, seams toward the far wall, two grille strips, two light rails, the floor light ring
+    const fl = ctx.createLinearGradient(0, P(0, 0, Dp)[1], 0, Hc); fl.addColorStop(0, '#2b3038'); fl.addColorStop(1, '#0e1116');
+    ctx.fillStyle = fl; quad([[-hw, 0, zn], [hw, 0, zn], [hw, 0, Dp], [-hw, 0, Dp]], fl);
+    for (let x = -hw + 1.2; x < hw; x += 1.2) seg([x, 0, zn], [x, 0, Dp], 'rgba(255,255,255,.09)', 0.8);
+    for (let i = 0; i < 18; i++) { const px = -hw + 1.2 * Math.floor(r('pl' + i) * (2 * hw / 1.2)), pz = 1.5 * Math.floor(r('pz' + i) * Dp / 1.5); quad([[px, 0.004, pz], [px + 1.2, 0.004, pz], [px + 1.2, 0.004, pz + 1.5], [px, 0.004, pz + 1.5]], 'rgba(255,255,255,.035)'); }
+    for (let z = zn + 0.4; z < Dp; z += 1.5) seg([-hw, 0, z], [hw, 0, z], 'rgba(255,255,255,.05)', 0.7);
+    for (const s of [-1, 1]) { const gx = s * (hw * 0.55); quad([[gx - 0.35, 0.005, zn], [gx + 0.35, 0.005, zn], [gx + 0.35, 0.005, Dp], [gx - 0.35, 0.005, Dp]], '#171b21'); for (let z = zn + 0.2; z < Dp; z += 0.25) seg([gx - 0.33, 0.01, z], [gx + 0.33, 0.01, z], 'rgba(150,160,170,.18)', 0.5); quad([[s * 1.6 - 0.03, 0.01, 0.4], [s * 1.6 + 0.03, 0.01, 0.4], [s * 1.6 + 0.03, 0.01, fz - 3.4], [s * 1.6 - 0.03, 0.01, fz - 3.4]], 'rgba(241,244,255,.55)'); }
+    // reflections of the cove strips and pillar bands on the gloss
+    for (const s of [-1, 1]) { const q0 = P(s * hw * 0.92, 0, zn + 0.5), q1 = P(s * hw * 0.92, 0, Dp); const gg = ctx.createLinearGradient(q0[0], 0, q1[0], 0); gg.addColorStop(0, 'rgba(255,255,255,.08)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = gg; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); }
+    { const q0 = P(0, 0, fz), q1 = P(0, 0, 0.6), rg = ctx.createLinearGradient(0, q0[1], 0, q1[1]); rg.addColorStop(0, 'rgba(160,230,245,.22)'); rg.addColorStop(1, 'rgba(160,230,245,0)'); ctx.fillStyle = rg; const w0 = P(-0.7, 0, fz), w1 = P(0.7, 0, fz), w2 = P(1.4, 0, 0.6), w3 = P(-1.4, 0, 0.6); ctx.beginPath(); ctx.moveTo(w0[0], w0[1]); ctx.lineTo(w1[0], w1[1]); ctx.lineTo(w2[0], w2[1]); ctx.lineTo(w3[0], w3[1]); ctx.closePath(); ctx.fill(); }
+    ring('y', [0, 0.01, fz], 2.9, null, tone, 3.4); ring('y', [0, 0.01, fz], 3.3, null, acc, 1.1); glowAt([0, 0, fz], 90, 'rgba(255,255,255,.10)');
+
+    composeParts(ctx, P, quad, seg, ring, glowAt, d, a, { hw, H, Dp, fz, e, acc, tone, r });
+
+    // the hatch frame we stand in: a dark rounded opening, lit at its inner edge
+    ctx.save(); ctx.fillStyle = '#14181d'; ctx.beginPath(); ctx.rect(0, 0, Wc, Hc);
+    const m = 14, rr = 46; ctx.moveTo(m + rr, m); ctx.arcTo(Wc - m, m, Wc - m, Hc - m, rr); ctx.arcTo(Wc - m, Hc - m, m, Hc - m, rr); ctx.arcTo(m, Hc - m, m, m, rr); ctx.arcTo(m, m, Wc - m, m, rr); ctx.closePath(); ctx.fill('evenodd');
+    ctx.beginPath(); ctx.moveTo(m + rr, m); ctx.arcTo(Wc - m, m, Wc - m, Hc - m, rr); ctx.arcTo(Wc - m, Hc - m, m, Hc - m, rr); ctx.arcTo(m, Hc - m, m, m, rr); ctx.arcTo(m, m, Wc - m, m, rr); ctx.closePath(); ctx.strokeStyle = acc; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
+    ctx.fillStyle = 'rgba(236,234,228,.85)'; ctx.font = '600 10px ui-monospace,monospace'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), m + 16, Hc - m - 10);
   }
 
   // ---------- the gallery: all 156, grouped by wing, decks as rows ----------
@@ -255,13 +430,30 @@
     detail.innerHTML = '<div class="dhead"><div><div class="k">' + esc(d.parcel) + ' · ' + esc(d.zoneName) + ' · deck ' + d.deck + ' · section ' + d.section + (d.spokeFoot ? ' · spoke foot' : '') + '</div><h3>' + esc(d.charter.title) + '</h3><p>' + esc(purpose) + '</p></div></div>' +
       '<div class="dgrid"><figure><canvas id="bigShell" width="760" height="420"></canvas><figcaption>Outer shell, in orbit: a section of wing ' + d.wing + '’s hull, seen at ' + ({ 1: 'its outer (floor-side) face', 2: 'its long side wall', 3: 'its inner face, toward the hub' })[d.deck] + '. Shell mix ' + esc(v.shellMix) + ', accent ' + esc(v.accent) + '.</figcaption></figure>' +
       '<figure><canvas id="bigPlan" width="760" height="420"></canvas><figcaption>Interior starter plan (' + esc(a.kindOfSpace) + ')</figcaption></figure></div>' +
+      '<figure class="wide"><canvas id="bigInterior" width="1200" height="560"></canvas><figcaption>Interior view, standing in the hatch: wall panels by shell mix (' + esc(v.shellMix) + '), light tone ' + esc(v.lightTone) + ', accent ' + esc(v.accent) + '; the centrepiece comes from the starter parts. A hull-camera screen, never a window; no bed, kitchen or restroom (D-V3-50).</figcaption></figure>' +
       '<div class="dgrid"><table class="kv">' + row('Type', esc(a.name) + ' <span class="muted">(' + esc(d.archetype) + ')</span>') + row('Kind of space', esc(d.charter.kindOfSpace)) + row('Sign', d.charter.sign ? esc(d.charter.sign) : '<span class="muted">none in public (a home)</span>') + row('Zone kind', esc(d.zoneKind)) + row('Land', esc(d.landStatus) + (d.offer ? ' · ' + esc(d.offer) : '')) + row('Size', d.volume.length + ' × ' + d.volume.width + ' × ' + d.volume.height + ' m') + row('Develop', esc(a.develop)) + '</table>' +
       '<table class="kv">' + row('Shell mix', esc(v.shellMix)) + row('Accent', '<span class="sw" style="background:' + v.accentHex + '"></span>' + esc(v.accent)) + row('Light tone', esc(v.lightTone)) + row('Vent pattern', v.ventPattern) + row('Masts · beacon', v.antennas + ' · ' + (v.beacon ? 'yes' : 'no')) + row('Louvres', 'pitch ' + v.windowPitch + ' m, ' + v.windowSplit + ' band' + (v.windowSplit > 1 ? 's' : '')) + row('Edge light', esc(v.edgeLight)) + row('Hatch offset', v.hatchOffsetPct + '%') + row('Layout · mirror · density', v.layoutVariant + ' · ' + (v.mirrorZ ? 'z mirrored' : 'as drawn') + ' · ' + v.density) + row('Seed', 'fnv1a32 genesis:' + esc(d.parcel) + ', salt ' + d.seed.salt) + '</table></div>' +
       '<div class="dgrid"><div><h4>Interior zones</h4><ol>' + a.interiorZones.map(z => '<li>' + esc(z) + '</li>').join('') + '</ol></div><div><h4>Starter parts</h4><ul class="chips">' + a.interiorParts.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul><h4>Shell modules</h4><ul class="chips">' + a.shellModules.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul></div></div>';
-    drawShell(document.getElementById('bigShell'), d, true); drawPlan(document.getElementById('bigPlan'), d);
+    drawShell(document.getElementById('bigShell'), d, true); drawPlan(document.getElementById('bigPlan'), d); drawInterior(document.getElementById('bigInterior'), d);
     if (scroll) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     history.replaceState(null, '', '#' + id);
   }
+  // every type, inside: one view per parcel type (its first parcel) and one per hall
+  function buildTypes() {
+    const host2 = document.getElementById('typegallery'); if (!host2) return;
+    const seen = new Set(), items = [];
+    DEFS.forEach(d => { if (!seen.has(d.archetype)) { seen.add(d.archetype); items.push(d); } });
+    items.sort((p, q) => p.archetype.localeCompare(q.archetype));
+    (D.halls || []).forEach(h => items.push(h));
+    items.forEach(d => {
+      const b = document.createElement('button'); b.className = 'tcell'; b.type = 'button';
+      const c = document.createElement('canvas'); c.width = 600; c.height = 280; b.appendChild(c);
+      const t = document.createElement('span'); t.innerHTML = d.hall ? '<b>' + esc(d.title) + '</b> <small>hall · ' + esc(d.zoneName) + '</small>' : '<b>' + esc(ARCH[d.archetype].name) + '</b> <small>' + esc(d.zoneKind) + ' · e.g. ' + esc(d.parcel) + '</small>';
+      b.appendChild(t); if (!d.hall) b.onclick = () => show(d.parcel, true); else b.disabled = true;
+      host2.appendChild(b); drawInterior(c, d);
+    });
+  }
+  buildTypes();
   build();
   show((location.hash || '').slice(1) && DEFS.some(d => d.parcel === location.hash.slice(1)) ? location.hash.slice(1) : 'E-06-d2', false);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => sel && show(sel, false));

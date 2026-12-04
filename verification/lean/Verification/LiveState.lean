@@ -94,4 +94,39 @@ theorem keepLast_all (log new : List α) (n : Nat) (h : (log ++ new).length ≤ 
     keepLast log new n = log ++ new := by
   unfold keepLast; rw [Nat.sub_eq_zero_of_le h]; rfl
 
+/-! ### The Grid section is always there (P-LIVESTATE-03) -/
+
+inductive Section where
+  | reading | unknown | offGrid | joined
+  deriving DecidableEq
+
+/-- `GridLifeText.section`: `answer` is none before any answer or after a failed one; `some none`
+is an answer without a boolean `joined`. -/
+def section_ (answer : Option (Option Bool)) (problem : Bool) : Section :=
+  match answer with
+  | none => if problem then .unknown else .reading
+  | some (some true) => .joined
+  | some (some false) => .offGrid
+  | some none => .unknown
+
+/-- P-LIVESTATE-03: "in a Grid" and "not in a Grid" are said only when the Brain said so. -/
+theorem joined_only_when_said (a : Option (Option Bool)) (p : Bool) :
+    section_ a p = .joined ↔ a = some (some true) := by
+  cases a with
+  | none => cases p <;> simp [section_]
+  | some j => cases j with
+    | none => simp [section_]
+    | some b => cases b <;> simp [section_]
+
+theorem off_only_when_said (a : Option (Option Bool)) (p : Bool) :
+    section_ a p = .offGrid ↔ a = some (some false) := by
+  cases a with
+  | none => cases p <;> simp [section_]
+  | some j => cases j with
+    | none => simp [section_]
+    | some b => cases b <;> simp [section_]
+
+/-- P-LIVESTATE-03: a failed read is "not known", never nothing. -/
+theorem failure_is_unknown : section_ none true = .unknown := rfl
+
 end LiveState

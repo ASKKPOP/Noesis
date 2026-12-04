@@ -79,6 +79,25 @@ def answer(q):
     return None
 home_n = sum(1 for d in defs if d['zoneKind'] == 'home')
 # the five sample parcels shown under the gallery heading
+
+# The Grid's halls (no parcel; the Polis's rooms). Their interior views are composed from public facts only: each
+# hall's name and zone (the open Genesis file's model.halls) and the part kinds its zone allows in the builder's
+# catalog (packages/model/src/catalog.ts ZONE_KINDS / ZONE_REQUIRED). Counts are illustrative, not the live room
+# (the live rooms are in the DID-gated inside file and are not read here).
+HALLS = [
+  dict(parcel='hub', title='Government Core (Polis chamber)', zone='government', mix='rib-heavy', acc='#bf7cff', tone='5000K', parts=['speaker_dais', 'assembly_seat x18', 'vote_display', 'records_archive x2', 'partition', 'light_ring x2']),
+  dict(parcel='power-plant', title='Power Hall', zone='power', mix='truss-cage', acc='#ffa53a', tone='5000K', parts=['power_core', 'turbine_generator x2', 'switchgear x4', 'battery_bank x4', 'pipe_run', 'floor_marking', 'guard_rail']),
+  dict(parcel='civic-center', title='Civic Center', zone='civic', mix='box-inset', acc='#5fd4e6', tone='4000K', parts=['service_desk x4', 'control_console x2', 'library_stack x2', 'records_archive', 'meeting_table', 'display_sheet x4', 'seat x6']),
+  dict(parcel='immigration', title='Immigration Center', zone='immigration', mix='plate-octa', acc='#6fd8ff', tone='5000K', parts=['passport_booth x2', 'entry_gate x2', 'info_wall', 'search_terminal x4', 'service_desk', 'partition', 'records_archive']),
+  dict(parcel='treasury', title='Treasury and Tax Office', zone='treasury', mix='box-inset', acc='#c9a76a', tone='3000K', parts=['service_desk x4', 'records_archive x4', 'control_console x3', 'meeting_table', 'reception_desk', 'seat x6', 'partition']),
+  dict(parcel='court', title='Court', zone='court', mix='rib-heavy', acc='#a98bd6', tone='4000K', parts=['meeting_table', 'seat x7 in arc', 'partition', 'service_desk', 'records_archive', 'display_sheet x2']),
+  dict(parcel='commons-guest', title='Guest Hall (Commons)', zone='guest', mix='box-inset', acc='#e8a07a', tone='3000K', parts=['reception_desk', 'meeting_table x3', 'service_desk', 'seat x8', 'display_sheet x3', 'light_ring']),
+  dict(parcel='commons-market', title='Market Floor (Commons)', zone='shopping', mix='plate-octa', acc='#00d4ff', tone='4000K', parts=['counter x6', 'kiosk x6', 'shelf x4', 'floor_marking']),
+  dict(parcel='commons-workshop', title='Shared Workshop (Commons)', zone='manufacture', mix='truss-cage', acc='#ff7a45', tone='5000K', parts=['fabricator', 'workbench x4', 'robot_arm x2', 'storage_rack x4', 'gantry_crane', 'floor_marking']),
+  dict(parcel='commons-archive', title='Archive (Commons)', zone='archive', mix='box-inset', acc='#7fb2e6', tone='3000K', parts=['records_archive x6', 'library_stack x4', 'meeting_table x2', 'service_desk', 'seat x6']),
+  dict(parcel='base-hall', title='Base hall 1-8 (empty plots, a Nous builds each)', zone='civic', mix='rib-heavy', acc='#9aa1ab', tone='4000K', parts=['floor_marking']),
+]
+halls_js = [dict(hall=True, parcel=h['parcel'], title=h['title'], zoneName=h['zone'], zoneKind='civic', parts=h['parts'], volume=dict(height=4.5), seed=dict(salt=0), shell=dict(shellMix=h['mix'], accentHex=h['acc'], lightTone=h['tone'], mirrorZ=False, hatchOffsetPct=50)) for h in HALLS]
 samples = ['A-01-d1', 'D-07-d2', 'B-02-d1', 'C-01-d1', 'E-06-d2', 'F-04-d1']
 
 page = f'''<!doctype html>
@@ -116,7 +135,7 @@ th,td{{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vert
 .cell .nm{{position:absolute;left:5px;bottom:3px;right:5px;font:10.5px var(--sans);color:#cfd6df;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 #detail{{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;scroll-margin-top:12px}}
 #detail h3{{font-size:24px;margin:4px 0}} .dgrid{{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}} @media (max-width:860px){{.dgrid{{grid-template-columns:1fr}}}}
-figure{{margin:0}} figure canvas{{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}} figcaption{{font-size:12.5px;color:var(--muted);margin-top:4px}}
+figure{{margin:0}} figure canvas{{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}} figcaption{{font-size:12.5px;color:var(--muted);margin-top:4px}} figure.wide{{margin-top:14px}} .tgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px}} .tcell{{background:none;border:1px solid var(--line);border-radius:8px;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit}} .tcell canvas{{display:block;width:100%;height:auto;border-radius:8px 8px 0 0}} .tcell span{{display:block;padding:5px 8px;font-size:12.5px}} .tcell small{{color:var(--muted)}}
 .kv th{{width:38%}} .sw{{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2)}}
 .chips{{list-style:none;padding:0;margin:4px 0;display:flex;flex-wrap:wrap;gap:6px}} .chips li{{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12.5px}}
 .pal{{list-style:none;padding:0}} .pal li{{margin:6px 0;font-size:13.5px}}
@@ -155,9 +174,12 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 {"".join(f'<div class="zhead"><i style="background:{ZCOL[z]}"></i><b>{t}</b><span class="muted small">{s}</span></div><div class="cards">{archcards(z)}</div>' for z, t, s in ZN)}
 
 <h2>3. Demo: all 156 parcels, each a little different</h2>
-<p class="muted">Rows are decks (d3 on top), columns are sections. Each tile is that parcel's outer shell, drawn from its definition: shell mix (chamfered armour plates, inset boxes, rib-heavy or truss cage), accent trim, window rhythm and light tone, hex vent pattern, edge light by deck, masts, beacon, hatch position and the painted address plate. Click a tile for its full definition, a larger shell drawing and its interior starter plan. Try {", ".join(f'<a href="#{i}" data-go="{i}">{i}</a>' for i in samples)}.</p>
+<p class="muted">Rows are decks (d3 on top), columns are sections. Each tile is that parcel's outer shell, drawn from its definition: shell mix (chamfered armour plates, inset boxes, rib-heavy or truss cage), accent trim, louvre rhythm and light tone, hex vent pattern, edge light by deck, masts, beacon, hatch position and the painted address plate. Click a tile for its full definition, a larger shell drawing, its interior starter plan and an interior view: the room seen from its hatch, with panel walls by shell mix, cove and ceiling light rings, a glossy deck with grilles and light rails, pillars with accent bands, a bolted round hatch, wall screens and a hull-camera screen, and the centrepiece its starter parts call for (operator references 2026-12-04, style only; no bed, kitchen or restroom). Try {", ".join(f'<a href="#{i}" data-go="{i}">{i}</a>' for i in samples)}.</p>
 <div class="tools"><input id="filter" placeholder="Filter: an id, a type, 'plate-octa', 'teal', 'workshop' …" aria-label="Filter parcels"><span class="muted small">Dimmed tiles do not match.</span></div>
 <div id="gallery"></div>
+<h3 id="types">Every type, inside: the 50 parcel types and the Grid's halls</h3>
+<p class="muted">One interior view per type, each composed from that type's own starter parts (racks, cabinets and stacks along the walls, desks and terminals in two lanes, seats in rows or an arc, screens, rails, pipes and gantries; homes always centre on their compute column). The halls (the Polis chamber, the Power Hall, the Civic Center, Immigration, the Treasury, the Court and the four Commons) are drawn from their zone's part kinds in the builder catalog: a picture of the kind of room, not a copy of the live room. Click a parcel type to open its first parcel above.</p>
+<div id="typegallery" class="tgrid"></div>
 <div id="detail"></div>
 
 <div class="note"><b>Colour rule (operator, 2026-12-03):</b> no safety yellow and no status green. Where a kit entry below mentions yellow or green, read it as: trims, rims and collars in the parcel's accent colour; hazard stripes in white and black; status pips in dim cyan.</div>
@@ -199,7 +221,7 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 <h2>12. Method</h2>
 <p class="muted small">Ten research agents each took one angle: what is in Genesis now; Noēsis canon and land law; exterior style; interior style; homes; business; shopping; manufacture; infrastructure and circulation; variation and storage. A lead designer merged their reports into this design. Sources they read: the Genesis model at <code>c64f46a</code>, the builder repo (schemas, energy.ts, checker rules, scene.js, build queue) and the Noēsis wiki and planning notes. I then generated the 156 definitions from the designer's assignment with a seeded hash and checked them twice. Researcher sources (repo-relative): {e(", ".join(SRC))}.</p>
 </div>
-<script>window.SPACE_DATA = {json.dumps({"defs": defs, "archetypes": arch}, separators=(",", ":"))};</script>
+<script>window.SPACE_DATA = {json.dumps({"defs": defs, "archetypes": arch, "halls": halls_js}, separators=(",", ":"))};</script>
 <script>{demo}</script>
 <script>document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', ev => {{ ev.preventDefault(); const b = document.querySelector('.cell[data-id="' + a.dataset.go + '"]'); if (b) b.click(); }}));</script>
 </body></html>'''

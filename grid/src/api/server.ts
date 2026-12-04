@@ -117,7 +117,7 @@ import { NOESIS_DID_RE as DID_REGEX } from '../util/id-patterns.js';
 import { createImmigration } from '../immigration/service.js';
 import { lookupClass } from './route-class.js';
 import { runInsideGate, BORDER_PATH, citizenStateOf } from './preHandlers/insideGate.js';
-import { registerImmigrationRoutes } from './routes/immigration.js';
+import { registerImmigrationRoutes, mayReadInside } from './routes/immigration.js';
 import { registerImmigrationInfoRoutes } from './routes/immigration-info.js';
 export { DID_REGEX };
 
@@ -934,7 +934,7 @@ export function buildServerWithHub(
     registerPortalTrafficRoute(app);
     registerCivicConversationInboxRoutes(app, services);
     registerPoliceRoutes(app, services);
-    registerCourtRoutes(app, services);
+    registerCourtRoutes(app, services, (req) => mayReadInside(req, services.immigration, (ctx) => citizenStateOf(ctx, gateCitizenDeps)));
 
     // --- Phase 41 SLEEP-02: Grid Manager presence overview (Steward Console Section 4) ---
     // GET /api/v1/grid-manager/presence-overview — portal_session_required (D-V3-36 Tier-2).

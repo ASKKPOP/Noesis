@@ -65,7 +65,7 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
-  <h2>Session 89 — 2026‑12‑04 · four open figures on the Immigration Center's info wall</h2>
+  <h2>Session 90 — 2026‑12‑04 · four open figures on the Immigration Center's info wall</h2>
   <p class="sub">Class B (counts over a snapshot; the read writes nothing). TLA+ models how it is called over the lifecycle of passes, residences, Civic-DIDs and land. Operator: “Do all here”: counts only, on the open <code>GET /api/v1/immigration/info</code>, under Noēsis's own rules.</p>
   <ul>
     <li><b>Added (additive; every old field kept)</b>: <code>laws[].description</code> (the law's own public text, '' if none); <code>homes {parcels, owned, for_sale}</code> (the land counts over home-kind zones); <code>people {visitors_present, residents_housed}</code>. A people count that cannot be read is <code>null</code>, never 0, and its part (<code>visitors</code>, <code>residents</code>) is named in <code>unavailable</code>; <code>homes</code> follows <code>land</code> (zeros + named).</li>
@@ -87,6 +87,14 @@ P-IMMINFO-05   ImmigrationInfo.tla NullIffNamed                      visitors_no
 Seeds 20261204 and 424242. TLC and lake build: 2 clean runs each; verification/run.sh twice.
 Not verified: the MySQL COUNT(DISTINCT) on a real database (SQL text and parameters only); the viewer.</pre>
 
+  <h2>Session 89 — 2026‑12‑04 · the space-definitions demo gets an interior view</h2>
+  <p class="sub">Class C (report rendering only; no model, checker or Grid logic). Operator: “did we modify 3. Demo … A-01-d3”, then reference images: “use pattern, design, surface material, composition; do not build sleep bed”, and “demo first”.</p>
+  <ul>
+    <li><b>Answer</b>: the demo changed on 2026-12-03 (parcels drawn in orbit; titles renamed to the AI trades; hull rows as louvres). Today’s Genesis window replacement does not touch it, since it draws from definitions, not the live build. Two window leftovers were still there: the plan legend said “windows”, and lit dot grids on the shells read as panes.</li>
+    <li><b>Interior view</b> for all 156 parcels, a one-point perspective room seen from its hatch and drawn from the definition only. Walls by shell mix (inset boxes, ribs, hex plates, truss), cove strips, a ceiling light ring with conduit channels, a glossy deck with seams, grilles, light rails and a floor light ring, pillars with accent bands, a bolted round hatch, wall screens and a hull-camera screen. The centrepiece comes from the starter parts. No bed, kitchen, restroom, sofa, rug or plant; references are style only.</li>
+    <li><b>Every type, inside</b> (operator: “make all type demo”, “power center, public center, civic center, immigration, and others, all of them”): a gallery of 61 interiors, the 50 parcel types each composed from its own starter parts, plus the 11 hall kinds (Polis chamber, Power Hall, Civic Center, Immigration, Treasury, Court, the four Commons, the base-hall plots) composed from their zone’s part kinds in the builder catalog; no gated inside-file data is used.</li>
+    <li><b>Leftovers fixed</b>: the plan marks a hull-camera screen; the shells’ dot grids are louvre slats. All 156 render with no console errors; the HTML rebuilds byte-identical twice; the Markdown twin notes the change.</li>
+  </ul>
   <h2>Session 88 — 2026‑12‑04 · the Court: a jury hall on the operations ring</h2>
   <p class="sub">Builder hall and zone are model data (Class C for logic: no rule changed; model tests mirror the Treasury's, suite 672/672 twice); the Genesis room passed every checker rule. Operator: “Yes, plan a court hall”, then “keep going genesis building”.</p>
   <ul>

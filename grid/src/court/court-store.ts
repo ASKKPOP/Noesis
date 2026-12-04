@@ -4,7 +4,7 @@
  * cast the same juror's vote twice, or decide a case twice.
  */
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { CaseKind, Outcome, Vote } from './court-logic.js';
+import type { CaseKind, Outcome, ScreenRow, Vote } from './court-logic.js';
 import { liftExileFromRegister } from '../portal-identity/register.js';
 
 export interface CaseRow {
@@ -52,6 +52,24 @@ export class CourtStore {
             `SELECT ${CASE_COLS} FROM court_cases WHERE grid_name = ? AND status = ? ORDER BY opened_tick, case_id LIMIT 200`, [gridName, status],
         );
         return rows;
+    }
+
+    /** The rows the Court hall's screen is made from: every open case and those decided after `since`. */
+    async screenRows(gridName: string, since: number): Promise<ScreenRow[]> {
+        const [rows] = await this.pool.query<(ScreenRow & RowDataPacket)[]>(
+            `SELECT c.case_id, c.kind, c.status, c.outcome, c.vote_deadline, c.opened_tick, c.decided_tick,
+                    (SELECT COUNT(*) FROM court_jurors j WHERE j.case_id = c.case_id) AS jury_size,
+                    (SELECT COUNT(j.vote) FROM court_jurors j WHERE j.case_id = c.case_id) AS votes_cast
+               FROM court_cases c
+              WHERE c.grid_name = ? AND (c.status <> 'decided' OR c.decided_tick > ?)
+              ORDER BY (c.status = 'decided'), c.decided_tick DESC, c.opened_tick, c.case_id LIMIT 200`, [gridName, since],
+        );
+        return rows.map((r) => ({
+            case_id: r.case_id, kind: r.kind, status: r.status, outcome: r.outcome ?? null,
+            jury_size: Number(r.jury_size), votes_cast: Number(r.votes_cast),
+            vote_deadline: r.vote_deadline === null ? null : Number(r.vote_deadline),
+            opened_tick: Number(r.opened_tick), decided_tick: r.decided_tick === null ? null : Number(r.decided_tick),
+        }));
     }
 
     async jurors(caseId: string): Promise<JurorRow[]> {

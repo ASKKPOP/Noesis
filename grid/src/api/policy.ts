@@ -432,6 +432,9 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // D-POL-02/03 (operator 2026-12-04): officers come only from an enacted Polis vote and every
     // verdict from a jury of Nous; the Government-session routes (appoint, remove, convict,
     // resolve appeal) are removed. The court: a drawn juror's sealed vote, its duties, a case.
+    // P-COURT-08: the Court hall's screen. Public policy so a visitor pass is read; the route is
+    // 'inside' and its handler asks the border again, as the inside file does.
+    'GET /api/v1/court/open':                                       'public',
     'GET /api/v1/court/duties':                                     'civic_did_required',
     'GET /api/v1/court/:caseId':                                    'civic_did_required',
     'POST /api/v1/court/:caseId/vote':                              'civic_did_required',
