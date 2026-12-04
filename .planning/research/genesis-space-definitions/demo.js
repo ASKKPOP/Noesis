@@ -311,90 +311,116 @@
     cmds.sort((p, q) => q[0] - p[0]).forEach(c => c[1]());
   }
 
-  const WALL = { '3000K': ['#e7dfd3', '#cbbfae', '#b98a62'], '4000K': ['#dfdfdc', '#c3c5c6', '#8e8f93'], '5000K': ['#d9dfe6', '#b9c1ca', '#7f8a96'] };
+  // Room finishes by shell mix, after the operator's references (style only): dark brushed metal with hex panels
+  // (plate-octa), padded white modules with deep seams (box-inset), matte grey with lit ledges (rib-heavy), and a
+  // truss frame over plates (truss-cage). A warm light tone turns white to cream with tan bands.
+  const FINISH = {
+    'plate-octa': { kind: 'hexmetal', wall: ['#5a626c', '#2c3238'], ceil: ['#6a727c', '#3a4048'], frame: ['#3a4048', '#1c2025'] },
+    'box-inset': { kind: 'padded', wall: ['#eceff1', '#c9ced3'], ceil: ['#f1f3f4', '#cfd4d9'], frame: ['#e6e9ec', '#a9b0b7'] },
+    'rib-heavy': { kind: 'matte', wall: ['#c3c8cd', '#8d949b'], ceil: ['#ced2d6', '#9aa1a8'], frame: ['#b9bec4', '#6f767d'] },
+    'truss-cage': { kind: 'truss', wall: ['#8a929b', '#4d545c'], ceil: ['#99a1a9', '#5a626a'], frame: ['#6c747c', '#33393f'] },
+  };
+  const WARM = { '#eceff1': '#efe6d8', '#c9ced3': '#d2c3ac', '#f1f3f4': '#f2eadf', '#cfd4d9': '#d6c8b2', '#e6e9ec': '#ebe1d1', '#a9b0b7': '#b29c80' };
   function drawInterior(cv, d) {
     const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, v = d.shell, a = d.hall ? { name: d.title, interiorParts: d.parts } : ARCH[d.archetype];
-    const acc = v.accentHex === '#eceae4' ? '#bff4fb' : v.accentHex, tone = TONE[v.lightTone] || '#f1f4ff', [wl, wd, warm] = WALL[v.lightTone] || WALL['4000K'];
+    const acc = v.accentHex === '#eceae4' ? '#bff4fb' : v.accentHex, tone = TONE[v.lightTone] || '#f1f4ff', warmRoom = v.lightTone === '3000K';
+    const F = FINISH[v.shellMix] || FINISH['rib-heavy'], wc = h => (warmRoom && WARM[h]) || h;
+    const [wl, wd] = F.wall.map(wc), [cl, cd] = F.ceil.map(wc), [frl, frd] = F.frame.map(wc), wl0 = wl, wd0 = wd;
     const r = k => rnd(d, 'iv:' + k);
-    const hw = 5.6 + 1.4 * r('hw'), H = d.volume.height, Dp = 12 + 5 * r('dp'), e = 1.7, c = 4.2, f = Wc * 0.36;
-    const cx = Wc / 2 + (v.hatchOffsetPct - 50) * 0.8, cy = Hc * 0.5, zn = -3.0;
+    const hw = 5.4 + 1.2 * r('hw'), H = d.volume.height, Dp = 11 + 4 * r('dp'), e = 1.5, c = 3.6, f = Wc * 0.40, R = 1.3;
+    const cx = Wc / 2 + (v.hatchOffsetPct - 50) * 0.7, cy = Hc * 0.55, zn = -2.6;
     const P = (x, y, z) => [cx + f * x / (z + c), cy - f * (y - e) / (z + c)];
     const quad = (pts, fill, stroke, lw) => { ctx.beginPath(); pts.forEach((p, i) => { const q = P(p[0], p[1], p[2]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 0.7; ctx.stroke(); } };
     const seg = (p0, p1, col, w) => { const p = P(...p0), q = P(...p1); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.strokeStyle = col; ctx.lineWidth = w || 0.7; ctx.stroke(); };
-    // a circle lying in a plane: 'y' = horizontal (floor/ceiling), 'x' = on a side wall, 'z' = facing the viewer
-    const ring = (plane, c0, rad, fill, stroke, lw, n) => { ctx.beginPath(); for (let t = 0; t <= (n || 48); t++) { const an = t / (n || 48) * Math.PI * 2, u = Math.cos(an) * rad, w = Math.sin(an) * rad; const p = plane === 'y' ? [c0[0] + u, c0[1], c0[2] + w] : plane === 'x' ? [c0[0], c0[1] + w, c0[2] + u] : [c0[0] + u, c0[1] + w, c0[2]]; const q = P(...p); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); } };
+    const ring = (plane, c0, rad, fill, stroke, lw, n) => { ctx.beginPath(); for (let t = 0; t <= (n || 64); t++) { const an = t / (n || 64) * Math.PI * 2, u = Math.cos(an) * rad, w = Math.sin(an) * rad; const p = plane === 'y' ? [c0[0] + u, c0[1], c0[2] + w] : plane === 'x' ? [c0[0], c0[1] + w, c0[2] + u] : [c0[0] + u, c0[1] + w, c0[2]]; const q = P(...p); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); } };
     const glowAt = (p, rad, col) => { const q = P(...p), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], rad); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(q[0] - rad, q[1] - rad, rad * 2, rad * 2); };
-    ctx.clearRect(0, 0, Wc, Hc); ctx.fillStyle = '#0b0e13'; ctx.fillRect(0, 0, Wc, Hc);
-    const fz = Dp * (0.48 + 0.1 * r('fz')), cove = 0.55;
+    const bloom = (col, blur, fn) => { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = blur; fn(); ctx.restore(); };
+    const grad = (p0, p1, c0, c1) => { const a0 = P(...p0), a1 = P(...p1), g = ctx.createLinearGradient(a0[0], a0[1], a1[0], a1[1]); g.addColorStop(0, c0); g.addColorStop(1, c1); return g; };
+    ctx.clearRect(0, 0, Wc, Hc); ctx.fillStyle = '#0a0c10'; ctx.fillRect(0, 0, Wc, Hc);
+    const fz = Dp * (0.5 + 0.08 * r('fz')), yv = H - R;
 
-    // ceiling: plates, conduits, two linear light strips and the light ring over the room's centrepiece
-    quad([[-hw + cove, H, zn], [hw - cove, H, zn], [hw - cove, H, Dp], [-hw + cove, H, Dp]], shade(wd, 0.92));
-    for (let x = -hw + cove + 1.4; x < hw - cove; x += 1.4) seg([x, H, zn], [x, H, Dp], 'rgba(40,46,54,.25)', 0.6);
-    for (let z = 0; z < Dp; z += 1.6) seg([-hw + cove, H, z], [hw - cove, H, z], 'rgba(40,46,54,.22)', 0.6);
-    ctx.save(); ctx.lineJoin = 'round';
-    for (let k = 0; k < 2; k++) { const x0 = (k ? 1 : -1) * hw * (0.62 + 0.12 * r('cd' + k)), pts = [[x0, H - 0.02, 1.8]]; let x = x0; for (let z = 1.5 + 2 * r('cz' + k); z < Dp; z += 2 + 2 * r('cj' + k + z)) { pts.push([x, H - 0.02, z]); x = (k ? 1 : -1) * Math.max(hw * 0.55, Math.min(hw - 0.9, Math.abs(x) + (r('cx' + k + z) - 0.5) * 1.2)); pts.push([x, H - 0.02, z + 0.5]); } pts.push([x, H - 0.02, Dp]); ctx.beginPath(); pts.forEach((p, i) => { const q = P(...p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.strokeStyle = 'rgba(40,46,54,.55)'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = shade(wd, 1.12); ctx.lineWidth = 2; ctx.stroke(); }
-    ctx.restore();
-    for (const s of [-1, 1]) quad([[s * hw * 0.42 - 0.12, H - 0.01, zn], [s * hw * 0.42 + 0.12, H - 0.01, zn], [s * hw * 0.42 + 0.12, H - 0.01, Dp], [s * hw * 0.42 - 0.12, H - 0.01, Dp]], tone);
-    ring('y', [0, H - 0.02, fz], 2.4, shade(wd, 1.05), null); ring('y', [0, H - 0.03, fz], 2.4, null, tone, 3.2); ring('y', [0, H - 0.03, fz], 1.7, null, acc, 1.2);
-    glowAt([0, H - 0.1, fz], 70, 'rgba(255,255,255,.22)');
+    // ---- ceiling: a vault (walls curve into it), a recessed centre with a bright ring, long light strips ----
+    quad([[-(hw - R), H, zn], [hw - R, H, zn], [hw - R, H, Dp], [-(hw - R), H, Dp]], grad([0, H, zn], [0, H, Dp], cd, cl));
+    for (const s of [-1, 1]) for (let k = 0; k < 6; k++) {
+      const a0 = k / 6 * Math.PI / 2, a1 = (k + 1) / 6 * Math.PI / 2, p0 = [s * (hw - R + R * Math.cos(a0)), yv + R * Math.sin(a0)], p1 = [s * (hw - R + R * Math.cos(a1)), yv + R * Math.sin(a1)];
+      const lum = 0.78 + 0.05 * k; quad([[p0[0], p0[1], zn], [p1[0], p1[1], zn], [p1[0], p1[1], Dp], [p0[0], p0[1], Dp]], grad([0, H, zn], [0, H, Dp], shade(cd, lum), shade(cl, lum)));
+      if (k === 2) bloom(tone, 14, () => seg([p0[0], p0[1] - 0.02, zn], [p0[0], p0[1] - 0.02, Dp], tone, 3));
+    }
+    for (let z = 0; z < Dp; z += 1.8) seg([-(hw - R), H, z], [hw - R, H, z], 'rgba(0,0,0,.12)', 0.7);
+    bloom(tone, 16, () => { for (const s of [-1, 1]) quad([[s * 2.6 - 0.1, H - 0.01, zn], [s * 2.6 + 0.1, H - 0.01, zn], [s * 2.6 + 0.1, H - 0.01, fz - 3.6], [s * 2.6 - 0.1, H - 0.01, fz - 3.6]], tone); });
+    ring('y', [0, H - 0.01, fz], 3.2, shade(cd, 0.8), null); ring('y', [0, H - 0.02, fz], 2.3, shade(cl, 1.08), null);
+    bloom('#ffffff', 22, () => { ring('y', [0, H - 0.03, fz], 3.05, null, '#f7fbff', 7); ring('y', [0, H - 0.03, fz], 1.5, null, tone, 3); });
+    ring('y', [0, H - 0.03, fz], 2.5, null, acc, 1.4);
+    glowAt([0, H - 0.3, fz], 140, 'rgba(255,255,255,.18)');
 
-    // back wall: a hull-camera screen (never a window), a hatch on one side of it
-    quad([[-hw, 0, Dp], [hw, 0, Dp], [hw, H, Dp], [-hw, H, Dp]], wl, 'rgba(0,0,0,.25)');
-    const sw = Math.min(hw * 0.9, 4.2 + 2 * r('sw')), sx0 = (v.mirrorZ ? -1 : 1) * (hw * 0.25), sy0 = 1.0, sh = 2.5;
-    quad([[sx0 - sw / 2 - 0.15, sy0 - 0.15, Dp - 0.01], [sx0 + sw / 2 + 0.15, sy0 - 0.15, Dp - 0.01], [sx0 + sw / 2 + 0.15, sy0 + sh + 0.15, Dp - 0.01], [sx0 - sw / 2 - 0.15, sy0 + sh + 0.15, Dp - 0.01]], PAL.mach);
-    const s0 = P(sx0 - sw / 2, sy0 + sh, Dp - 0.02), s1 = P(sx0 + sw / 2, sy0, Dp - 0.02), g = ctx.createLinearGradient(0, s0[1], 0, s1[1]);
-    g.addColorStop(0, '#04070d'); g.addColorStop(0.62, '#0a1424'); g.addColorStop(1, '#1d3d66'); ctx.fillStyle = g; ctx.fillRect(s0[0], s0[1], s1[0] - s0[0], s1[1] - s0[1]);
-    ctx.save(); ctx.beginPath(); ctx.rect(s0[0], s0[1], s1[0] - s0[0], s1[1] - s0[1]); ctx.clip();
-    for (let i = 0; i < 40; i++) { ctx.fillStyle = 'rgba(220,230,255,' + (0.3 + 0.6 * r('st' + i)) + ')'; ctx.fillRect(s0[0] + r('sx' + i) * (s1[0] - s0[0]), s0[1] + r('sy' + i) * (s1[1] - s0[1]) * 0.7, 1, 1); }
-    ctx.beginPath(); ctx.ellipse((s0[0] + s1[0]) / 2, s1[1] + (s1[0] - s0[0]) * 0.9, (s1[0] - s0[0]) * 1.1, (s1[0] - s0[0]) * 1.0, 0, 0, Math.PI * 2); ctx.fillStyle = '#2b5e94'; ctx.fill(); ctx.strokeStyle = 'rgba(160,210,255,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
-    for (let y = s0[1]; y < s1[1]; y += 3) { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(s0[0], y, s1[0] - s0[0], 1); }
-    ctx.restore(); ctx.fillStyle = 'rgba(191,244,251,.8)'; ctx.font = '600 9px ui-monospace,monospace'; ctx.fillText('HULL CAM ' + (d.hall ? d.parcel.toUpperCase() : d.wing + d.section + '-' + d.deck), s0[0] + 4, s0[1] + 11);
-    const bx = sx0 + (v.mirrorZ ? 1 : -1) * (sw / 2 + 1.6); if (Math.abs(bx) < hw - 0.9) { ring('z', [bx, 1.15, Dp - 0.02], 1.05, '#8e959e', '#e9ecef', 2.2); ring('z', [bx, 1.15, Dp - 0.03], 0.82, '#3a3f46', null); for (let t = 0; t < 8; t++) { const an = t / 8 * Math.PI * 2, q = P(bx + Math.cos(an) * 0.94, 1.15 + Math.sin(an) * 0.94, Dp - 0.03); ctx.fillStyle = '#2a2f34'; ctx.fillRect(q[0] - 1, q[1] - 1, 2, 2); } }
+    // ---- back wall, with a round hull-camera screen (a bolted porthole-shaped display, never a window) ----
+    quad([[-hw, 0, Dp], [hw, 0, Dp], [hw, yv, Dp], [-hw, yv, Dp]], grad([0, yv, Dp], [0, 0, Dp], wl, wd));
+    { const prof = []; for (let k = 0; k <= 8; k++) { const an = Math.PI - k / 8 * Math.PI / 2; prof.push([-(hw - R) + R * Math.cos(an), yv + R * Math.sin(an), Dp]); } for (let k = 0; k <= 8; k++) { const an = Math.PI / 2 - k / 8 * Math.PI / 2; prof.push([(hw - R) + R * Math.cos(an), yv + R * Math.sin(an), Dp]); } prof.push([hw, yv - 0.01, Dp], [-hw, yv - 0.01, Dp]); quad(prof, grad([0, H, Dp], [0, yv, Dp], shade(wl, 1.02), wl)); } // the far wall fills the vault's curve
+    const px = (v.mirrorZ ? -1 : 1) * hw * 0.28, py = 2.0, pr = 1.15 + 0.25 * r('pr');
+    ring('z', [px, py, Dp - 0.01], pr + 0.32, frd, null); ring('z', [px, py, Dp - 0.02], pr + 0.18, frl, null);
+    { const q = P(px, py, Dp - 0.03), rr2 = f * pr / (Dp + c); ctx.save(); ctx.beginPath(); ctx.arc(q[0], q[1], rr2, 0, Math.PI * 2); ctx.clip();
+      const g = ctx.createRadialGradient(q[0], q[1] - rr2 * 0.4, 0, q[0], q[1], rr2 * 1.4); g.addColorStop(0, '#0a1526'); g.addColorStop(1, '#020409'); ctx.fillStyle = g; ctx.fillRect(q[0] - rr2, q[1] - rr2, rr2 * 2, rr2 * 2);
+      for (let i = 0; i < 50; i++) { ctx.fillStyle = 'rgba(225,235,255,' + (0.3 + 0.6 * r('st' + i)) + ')'; ctx.fillRect(q[0] - rr2 + r('sx' + i) * rr2 * 2, q[1] - rr2 + r('sy' + i) * rr2 * 1.3, 1.2, 1.2); }
+      const eg = ctx.createRadialGradient(q[0] - rr2 * 0.3, q[1] + rr2 * 1.6, rr2 * 0.4, q[0], q[1] + rr2 * 1.9, rr2 * 1.7); eg.addColorStop(0, '#5b8fc4'); eg.addColorStop(0.7, '#1f4a7a'); eg.addColorStop(1, '#0b2440');
+      ctx.beginPath(); ctx.arc(q[0] + rr2 * 0.2, q[1] + rr2 * 1.95, rr2 * 1.55, 0, Math.PI * 2); ctx.fillStyle = eg; ctx.fill(); ctx.strokeStyle = 'rgba(170,215,255,.85)'; ctx.lineWidth = 2; ctx.stroke();
+      for (let y = q[1] - rr2; y < q[1] + rr2; y += 3) { ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(q[0] - rr2, y, rr2 * 2, 1); }
+      ctx.restore(); ctx.fillStyle = 'rgba(191,244,251,.85)'; ctx.font = '600 ' + Math.max(8, Math.round(Wc / 110)) + 'px ui-monospace,monospace'; ctx.fillText('HULL CAM', q[0] - rr2 * 0.4, q[1] - rr2 * 0.62); }
+    for (let t = 0; t < 12; t++) { const an = t / 12 * Math.PI * 2, q = P(px + Math.cos(an) * (pr + 0.25), py + Math.sin(an) * (pr + 0.25), Dp - 0.03); ctx.fillStyle = shade(frd, 0.6); ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(1.2, Wc / 600), 0, 7); ctx.fill(); }
+    bloom(acc, 10, () => ring('z', [px, py, Dp - 0.025], pr + 0.04, null, acc, 1.6));
+    const bx = px + (v.mirrorZ ? 1 : -1) * (pr + 2.3); if (Math.abs(bx) < hw - 1.1) { ring('z', [bx, 1.2, Dp - 0.02], 1.1, frl, shade(frl, 1.15), 3); ring('z', [bx, 1.2, Dp - 0.03], 0.85, frd, null); seg([bx - 0.85, 1.2, Dp - 0.04], [bx + 0.85, 1.2, Dp - 0.04], shade(frd, 0.6), 2); for (let t = 0; t < 8; t++) { const an = t / 8 * Math.PI * 2, q = P(bx + Math.cos(an) * 0.98, 1.2 + Math.sin(an) * 0.98, Dp - 0.03); ctx.fillStyle = shade(frd, 0.5); ctx.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); } }
 
-    // side walls: panel style by shell mix; cove light; louvre band; pillars with accent bands; screens; a round hatch
+    // ---- side walls: the room's finish, skirting light, ledges, pillars with bands, screens, a bolted hatch ----
     for (const s of [-1, 1]) {
-      const x = s * hw;
-      quad([[x, 0, zn], [x, 0, Dp], [x, H - cove, Dp], [x, H - cove, zn]], s < 0 ? shade(wl, 0.9) : shade(wl, 0.82), null);
-      quad([[x, H - cove, zn], [x, H - cove, Dp], [x - s * cove, H, Dp], [x - s * cove, H, zn]], shade(wd, 0.86));
-      seg([x - s * 0.08, H - cove + 0.06, zn], [x - s * 0.08, H - cove + 0.06, Dp], tone, 2.2);
-      const mix = v.shellMix, step = mix === 'rib-heavy' ? 2.4 : 3.2;
-      for (let z = 0; z < Dp; z += step) seg([x, 0, z], [x, H - cove, z], 'rgba(30,34,40,.28)', 0.7);
-      for (const y of [0.9, 2.2, 3.2]) seg([x, y, zn], [x, y, Dp], 'rgba(30,34,40,.18)', 0.6);
-      if (mix === 'box-inset') for (let z = 0.4; z < Dp - 1; z += 3.2) { if (r('bi' + s + z) < 0.5) quad([[x, 1.0, z], [x, 2.0, z], [x, 2.0, z + 2.2], [x, 1.0, z + 2.2]], shade(wd, 0.7), 'rgba(0,0,0,.3)'); const q = P(x, 1.9, z + 0.3); ctx.fillStyle = PAL.cyan; ctx.fillRect(q[0], q[1], 2, 2); }
-      if (mix === 'plate-octa') for (let z = 0.6; z < Dp - 0.6; z += 0.9) for (let y = 0.4; y < 2.0; y += 0.78) { const zz = z + ((Math.round(y / 0.78) % 2) ? 0.45 : 0); ctx.beginPath(); for (let t = 0; t <= 6; t++) { const an = t * Math.PI / 3, q = P(x, y + Math.sin(an) * 0.4, zz + Math.cos(an) * 0.4); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = 'rgba(30,34,40,.35)'; ctx.lineWidth = 0.6; ctx.stroke(); }
-      if (mix === 'truss-cage') for (let z = 0; z < Dp - step; z += step) { seg([x, 0.2, z], [x, H - cove - 0.2, z + step], 'rgba(60,66,74,.5)', 1); seg([x, H - cove - 0.2, z], [x, 0.2, z + step], 'rgba(60,66,74,.5)', 1); }
-      // louvre band near the top: slats, never glazing
-      for (let z = 0.3; z < Dp - 1; z += step) { quad([[x, H - 1.25, z], [x, H - 0.75, z], [x, H - 0.75, z + step - 0.6], [x, H - 1.25, z + step - 0.6]], shade(wd, 0.62)); for (let y = H - 1.18; y < H - 0.78; y += 0.09) seg([x, y, z + 0.05], [x, y, z + step - 0.65], 'rgba(220,226,232,.35)', 0.6); }
-      // pillars: a rounded rib standing out from the wall, two accent light bands
-      const pstep = mix === 'rib-heavy' ? 4.8 : 6.4;
-      for (let z = pstep * 0.5; z < Dp; z += pstep) { const xi = x - s * 0.45; quad([[x, 0, z - 0.35], [xi, 0, z - 0.25], [xi, H - cove, z - 0.25], [x, H - cove, z - 0.35]], shade(wl, 1.02)); quad([[xi, 0, z - 0.25], [xi, 0, z + 0.25], [xi, H - cove, z + 0.25], [xi, H - cove, z - 0.25]], shade(wl, 0.95), 'rgba(0,0,0,.2)'); for (const y of [0.55, 3.2]) quad([[xi - s * 0.01, y, z - 0.24], [xi - s * 0.01, y, z + 0.24], [xi - s * 0.01, y + 0.12, z + 0.24], [xi - s * 0.01, y + 0.12, z - 0.24]], acc); }
-      // wall screens: dark panels with cyan traces
+      const x = s * hw, side = s < 0 ? 1 : 0.86;
+      quad([[x, 0, zn], [x, 0, Dp], [x, yv, Dp], [x, yv, zn]], grad([x, yv, zn], [x, yv, Dp], shade(wl0, side), shade(wd0, side)));
+      if (F.kind === 'padded') { // padded modules: rounded cushions with deep seams and a highlight; warm rooms get a tan band
+        for (let z = zn + 0.1; z < Dp; z += 1.7) for (const [y0, y1] of [[0.15, 1.15], [1.25, 2.25], [2.35, yv - 0.1]]) {
+          quad([[x - s * 0.06, y0, z + 0.08], [x - s * 0.06, y1, z + 0.08], [x - s * 0.06, y1, z + 1.6], [x - s * 0.06, y0, z + 1.6]], grad([x, y1, z], [x, y0, z], shade(wl0, side * 1.04), shade(wd0, side * 0.96)), 'rgba(0,0,0,.28)', 1.2);
+          seg([x - s * 0.07, y1 - 0.08, z + 0.2], [x - s * 0.07, y1 - 0.08, z + 1.45], 'rgba(255,255,255,.5)', 1);
+        }
+        if (warmRoom) quad([[x - s * 0.07, 1.16, zn], [x - s * 0.07, 1.24, zn], [x - s * 0.07, 1.24, Dp], [x - s * 0.07, 1.16, Dp]], '#b9875a');
+      } else if (F.kind === 'hexmetal') { // dark brushed metal: vertical brush streaks and a hex panel field
+        for (let z = zn; z < Dp; z += 0.35) seg([x, 0, z], [x, yv, z], 'rgba(255,255,255,' + (0.03 + 0.04 * r('br' + s + z)) + ')', 0.8);
+        for (let z = 0.2; z < Dp - 0.3; z += 0.86) for (let y = 0.35; y < yv - 0.3; y += 0.75) { const zz = z + ((Math.round(y / 0.75) % 2) ? 0.43 : 0); ctx.beginPath(); for (let tt = 0; tt <= 6; tt++) { const an = tt * Math.PI / 3, q = P(x - s * 0.01, y + Math.sin(an) * 0.4, zz + Math.cos(an) * 0.4); tt ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = 'rgba(200,210,220,.22)'; ctx.lineWidth = 1; ctx.stroke(); }
+      } else if (F.kind === 'matte') { // matte grey with two lit ledges (a band that stands out, glowing underneath)
+        for (const y of [1.05, 2.55]) { quad([[x, y, zn], [x - s * 0.35, y, zn], [x - s * 0.35, y, Dp], [x, y, Dp]], shade(wl0, 1.1)); quad([[x - s * 0.35, y - 0.18, zn], [x - s * 0.35, y, zn], [x - s * 0.35, y, Dp], [x - s * 0.35, y - 0.18, Dp]], shade(wl0, side * 0.95), 'rgba(0,0,0,.2)'); bloom(tone, 12, () => seg([x - s * 0.3, y - 0.2, zn], [x - s * 0.3, y - 0.2, Dp], tone, 2)); }
+        for (let z = 0; z < Dp; z += 2.4) seg([x, 0, z], [x, yv, z], 'rgba(0,0,0,.18)', 1);
+      } else { for (let z = 0; z < Dp - 2.4; z += 2.4) { seg([x - s * 0.1, 0.1, z], [x - s * 0.1, yv - 0.1, z + 2.4], 'rgba(40,46,54,.6)', 2); seg([x - s * 0.1, yv - 0.1, z], [x - s * 0.1, 0.1, z + 2.4], 'rgba(40,46,54,.6)', 2); seg([x - s * 0.1, 0, z], [x - s * 0.1, yv, z], 'rgba(40,46,54,.7)', 3); } }
+      bloom(tone, 12, () => seg([x - s * 0.05, 0.06, zn], [x - s * 0.05, 0.06, Dp], tone, 2.4)); // skirting light
+      const pstep = v.shellMix === 'rib-heavy' ? 4.4 : 5.6;
+      for (let z = pstep * 0.5; z < Dp; z += pstep) { const xi = x - s * 0.5; quad([[x, 0, z - 0.38], [xi, 0, z - 0.26], [xi, yv, z - 0.26], [x, yv, z - 0.38]], shade(frl, 1.02)); quad([[xi, 0, z - 0.26], [xi, 0, z + 0.26], [xi, yv, z + 0.26], [xi, yv, z - 0.26]], grad([xi, yv, z], [xi, 0, z], shade(frl, 1.05), shade(frd, 1.1)), 'rgba(0,0,0,.25)'); bloom(acc, 10, () => { for (const y of [0.5, 2.9]) quad([[xi - s * 0.01, y, z - 0.25], [xi - s * 0.01, y, z + 0.25], [xi - s * 0.01, y + 0.14, z + 0.25], [xi - s * 0.01, y + 0.14, z - 0.25]], acc); }); }
       const ns = Math.max(1, Math.min(4, Math.ceil(SCREENS(a.interiorParts) / 2)));
-      for (let k = 0; k < ns; k++) { const z = 2 + (Dp - 6) * r('sz' + s + k), w = 1.4 + r('sw' + s + k); quad([[x - s * 0.02, 1.2, z], [x - s * 0.02, 2.2, z], [x - s * 0.02, 2.2, z + w], [x - s * 0.02, 1.2, z + w]], '#0f1a24', 'rgba(191,244,251,.55)'); for (let j = 0; j < 4; j++) seg([x - s * 0.03, 1.35 + j * 0.2, z + 0.15], [x - s * 0.03, 1.35 + j * 0.2 + 0.1 * r('tr' + s + k + j), z + w * (0.4 + 0.5 * r('tl' + s + k + j))], 'rgba(95,212,230,.8)', 0.8); }
-      // the hatch: on the wall away from the screen side, a round bolted hatch with a circuit panel
-      if ((s < 0) !== v.mirrorZ) { const hz = Math.max(1.5, Dp * 0.18 + 2 * r('hz')); ring('x', [x - s * 0.02, 1.2, hz], 1.15, '#a7adb4', '#f1f3f5', 2.6); ring('x', [x - s * 0.03, 1.2, hz], 0.92, '#3f454d', null); for (let j = 0; j < 7; j++) { const z0 = hz - 0.6 + 1.2 * r('hc' + j), y0 = 0.6 + 1.2 * r('hy' + j); seg([x - s * 0.04, y0, z0], [x - s * 0.04, y0, z0 + 0.3], 'rgba(120,200,220,.5)', 0.7); seg([x - s * 0.04, y0, z0 + 0.3], [x - s * 0.04, y0 + 0.2, z0 + 0.3], 'rgba(120,200,220,.5)', 0.7); } for (let t = 0; t < 10; t++) { const an = t / 10 * Math.PI * 2, q = P(x - s * 0.03, 1.2 + Math.sin(an) * 1.03, hz + Math.cos(an) * 1.03); ctx.fillStyle = '#2a2f34'; ctx.fillRect(q[0] - 1, q[1] - 1, 2, 2); } const q = P(x - s * 0.03, 2.55, hz); ctx.fillStyle = PAL.red; ctx.fillRect(q[0] - 2, q[1], 2, 2); ctx.fillStyle = PAL.cyan; ctx.fillRect(q[0] + 2, q[1], 2, 2); }
+      for (let k = 0; k < ns; k++) { const z = 1.6 + (Dp - 5) * r('sz' + s + k), w = 1.3 + r('sw' + s + k); quad([[x - s * 0.04, 1.3, z], [x - s * 0.04, 2.2, z], [x - s * 0.04, 2.2, z + w], [x - s * 0.04, 1.3, z + w]], '#0b1620', 'rgba(191,244,251,.7)', 1.4); for (let j = 0; j < 4; j++) bloom('rgba(95,212,230,.8)', 6, () => seg([x - s * 0.05, 1.45 + j * 0.18, z + 0.15], [x - s * 0.05, 1.45 + j * 0.18 + 0.08 * r('tr' + s + k + j), z + w * (0.35 + 0.55 * r('tl' + s + k + j))], 'rgba(95,212,230,.9)', 1)); }
+      if ((s < 0) !== v.mirrorZ) { const hz = Math.max(1.2, Dp * 0.16 + 1.5 * r('hz')); ring('x', [x - s * 0.03, 1.25, hz], 1.25, frd, null); ring('x', [x - s * 0.04, 1.25, hz], 1.12, frl, shade(frl, 1.2), 3); ring('x', [x - s * 0.05, 1.25, hz], 0.86, shade(frd, 0.85), null); seg([x - s * 0.06, 0.39, hz], [x - s * 0.06, 2.11, hz], shade(frd, 0.5), 2.5); for (let tt = 0; tt < 10; tt++) { const an = tt / 10 * Math.PI * 2, q = P(x - s * 0.05, 1.25 + Math.sin(an) * 1.0, hz + Math.cos(an) * 1.0); ctx.fillStyle = shade(frd, 0.5); ctx.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); } const q = P(x - s * 0.05, 2.62, hz); ctx.fillStyle = PAL.red; ctx.fillRect(q[0] - 3, q[1], 3, 3); ctx.fillStyle = PAL.cyan; ctx.fillRect(q[0] + 2, q[1], 3, 3); }
     }
 
-    // deck: dark glossy plates, seams toward the far wall, two grille strips, two light rails, the floor light ring
-    const fl = ctx.createLinearGradient(0, P(0, 0, Dp)[1], 0, Hc); fl.addColorStop(0, '#2b3038'); fl.addColorStop(1, '#0e1116');
-    ctx.fillStyle = fl; quad([[-hw, 0, zn], [hw, 0, zn], [hw, 0, Dp], [-hw, 0, Dp]], fl);
-    for (let x = -hw + 1.2; x < hw; x += 1.2) seg([x, 0, zn], [x, 0, Dp], 'rgba(255,255,255,.09)', 0.8);
-    for (let i = 0; i < 18; i++) { const px = -hw + 1.2 * Math.floor(r('pl' + i) * (2 * hw / 1.2)), pz = 1.5 * Math.floor(r('pz' + i) * Dp / 1.5); quad([[px, 0.004, pz], [px + 1.2, 0.004, pz], [px + 1.2, 0.004, pz + 1.5], [px, 0.004, pz + 1.5]], 'rgba(255,255,255,.035)'); }
-    for (let z = zn + 0.4; z < Dp; z += 1.5) seg([-hw, 0, z], [hw, 0, z], 'rgba(255,255,255,.05)', 0.7);
-    for (const s of [-1, 1]) { const gx = s * (hw * 0.55); quad([[gx - 0.35, 0.005, zn], [gx + 0.35, 0.005, zn], [gx + 0.35, 0.005, Dp], [gx - 0.35, 0.005, Dp]], '#171b21'); for (let z = zn + 0.2; z < Dp; z += 0.25) seg([gx - 0.33, 0.01, z], [gx + 0.33, 0.01, z], 'rgba(150,160,170,.18)', 0.5); quad([[s * 1.6 - 0.03, 0.01, 0.4], [s * 1.6 + 0.03, 0.01, 0.4], [s * 1.6 + 0.03, 0.01, fz - 3.4], [s * 1.6 - 0.03, 0.01, fz - 3.4]], 'rgba(241,244,255,.55)'); }
-    // reflections of the cove strips and pillar bands on the gloss
-    for (const s of [-1, 1]) { const q0 = P(s * hw * 0.92, 0, zn + 0.5), q1 = P(s * hw * 0.92, 0, Dp); const gg = ctx.createLinearGradient(q0[0], 0, q1[0], 0); gg.addColorStop(0, 'rgba(255,255,255,.08)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = gg; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); }
-    { const q0 = P(0, 0, fz), q1 = P(0, 0, 0.6), rg = ctx.createLinearGradient(0, q0[1], 0, q1[1]); rg.addColorStop(0, 'rgba(160,230,245,.22)'); rg.addColorStop(1, 'rgba(160,230,245,0)'); ctx.fillStyle = rg; const w0 = P(-0.7, 0, fz), w1 = P(0.7, 0, fz), w2 = P(1.4, 0, 0.6), w3 = P(-1.4, 0, 0.6); ctx.beginPath(); ctx.moveTo(w0[0], w0[1]); ctx.lineTo(w1[0], w1[1]); ctx.lineTo(w2[0], w2[1]); ctx.lineTo(w3[0], w3[1]); ctx.closePath(); ctx.fill(); }
-    ring('y', [0, 0.01, fz], 2.9, null, tone, 3.4); ring('y', [0, 0.01, fz], 3.3, null, acc, 1.1); glowAt([0, 0, fz], 90, 'rgba(255,255,255,.10)');
+    // ---- deck: polished plates that reflect, thick segmented light rings round the centrepiece ----
+    quad([[-hw, 0, zn], [hw, 0, zn], [hw, 0, Dp], [-hw, 0, Dp]], grad([0, 0, Dp], [0, 0, zn], F.kind === 'padded' ? shade(wc('#c9ced3'), 0.62) : '#2a2f36', F.kind === 'padded' ? shade(wc('#c9ced3'), 0.42) : '#0c0f13'));
+    for (let x = -hw + 1.5; x < hw; x += 1.5) seg([x, 0, zn], [x, 0, Dp], 'rgba(255,255,255,.07)', 1);
+    for (let z = zn + 0.5; z < Dp; z += 1.8) seg([-hw, 0, z], [hw, 0, z], 'rgba(255,255,255,.05)', 1);
+    for (const s of [-1, 1]) { const q0 = P(s * hw * 0.93, 0, zn + 0.3), q1 = P(s * hw * 0.9, 0, Dp); const gg = ctx.createLinearGradient(q0[0], q0[1], q1[0], q1[1]); gg.addColorStop(0, 'rgba(255,255,255,.14)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = gg; ctx.lineWidth = Wc / 90; ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); }
+    { const q0 = P(0, 0, fz), q1 = P(0, 0, zn + 0.5), rg = ctx.createLinearGradient(0, q0[1], 0, q1[1]); rg.addColorStop(0, 'rgba(235,245,255,.20)'); rg.addColorStop(1, 'rgba(235,245,255,0)'); ctx.fillStyle = rg; const w0 = P(-1.2, 0, fz), w1 = P(1.2, 0, fz), w2 = P(2.2, 0, zn + 0.5), w3 = P(-2.2, 0, zn + 0.5); ctx.beginPath(); ctx.moveTo(w0[0], w0[1]); ctx.lineTo(w1[0], w1[1]); ctx.lineTo(w2[0], w2[1]); ctx.lineTo(w3[0], w3[1]); ctx.closePath(); ctx.fill(); }
+    ring('y', [0, 0.005, fz], 3.4, 'rgba(255,255,255,.04)', null);
+    bloom('#ffffff', 18, () => { ctx.save(); ctx.setLineDash([Wc / 22, Wc / 70]); ring('y', [0, 0.01, fz], 3.4, null, '#f4f8ff', Wc / 120); ctx.restore(); ring('y', [0, 0.01, fz], 2.5, null, tone, Wc / 300); });
+    ring('y', [0, 0.01, fz], 4.1, null, acc, 1.6);
 
     composeParts(ctx, P, quad, seg, ring, glowAt, d, a, { hw, H, Dp, fz, e, acc, tone, r });
 
-    // the hatch frame we stand in: a dark rounded opening, lit at its inner edge
-    ctx.save(); ctx.fillStyle = '#14181d'; ctx.beginPath(); ctx.rect(0, 0, Wc, Hc);
-    const m = 14, rr = 46; ctx.moveTo(m + rr, m); ctx.arcTo(Wc - m, m, Wc - m, Hc - m, rr); ctx.arcTo(Wc - m, Hc - m, m, Hc - m, rr); ctx.arcTo(m, Hc - m, m, m, rr); ctx.arcTo(m, m, Wc - m, m, rr); ctx.closePath(); ctx.fill('evenodd');
-    ctx.beginPath(); ctx.moveTo(m + rr, m); ctx.arcTo(Wc - m, m, Wc - m, Hc - m, rr); ctx.arcTo(Wc - m, Hc - m, m, Hc - m, rr); ctx.arcTo(m, Hc - m, m, m, rr); ctx.arcTo(m, m, Wc - m, m, rr); ctx.closePath(); ctx.strokeStyle = acc; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
-    ctx.fillStyle = 'rgba(236,234,228,.85)'; ctx.font = '600 10px ui-monospace,monospace'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), m + 16, Hc - m - 10);
+    // ---- air: a soft haze toward the far wall, and a vignette ----
+    { const vp = P(0, e, Dp), hz = ctx.createRadialGradient(vp[0], vp[1], 0, vp[0], vp[1], Wc * 0.45); hz.addColorStop(0, 'rgba(235,242,250,.16)'); hz.addColorStop(1, 'rgba(235,242,250,0)'); ctx.fillStyle = hz; ctx.fillRect(0, 0, Wc, Hc);
+      const vg = ctx.createRadialGradient(Wc / 2, Hc / 2, Hc * 0.35, Wc / 2, Hc / 2, Wc * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, Wc, Hc); }
+
+    // ---- the bulkhead we stand in: a heavy rounded frame in the room's finish, lit at its inner edge ----
+    const m = Wc * 0.035, rr = Hc * 0.2;
+    const hole = () => { ctx.moveTo(m + rr, m); ctx.arcTo(Wc - m, m, Wc - m, Hc - m, rr); ctx.arcTo(Wc - m, Hc - m, m, Hc - m, rr); ctx.arcTo(m, Hc - m, m, m, rr); ctx.arcTo(m, m, Wc - m, m, rr); ctx.closePath(); };
+    ctx.save(); const fg = ctx.createLinearGradient(0, 0, Wc, 0); fg.addColorStop(0, shade(frl, 0.55)); fg.addColorStop(0.5, shade(frl, 0.75)); fg.addColorStop(1, shade(frd, 0.6));
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.rect(0, 0, Wc, Hc); hole(); ctx.fill('evenodd');
+    for (const y of [Hc * 0.3, Hc * 0.55, Hc * 0.8]) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, y, m * 0.9, 2); ctx.fillRect(Wc - m * 0.9, y, m * 0.9, 2); }
+    ctx.beginPath(); hole(); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = m * 0.5; ctx.stroke();
+    ctx.shadowColor = acc; ctx.shadowBlur = 12; ctx.beginPath(); hole(); ctx.strokeStyle = acc; ctx.globalAlpha = 0.75; ctx.lineWidth = Math.max(1.5, Wc / 500); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = 'rgba(236,234,228,.9)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 100)) + 'px ui-monospace,monospace'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), m + rr * 0.5, Hc - m - Hc * 0.035);
   }
+
 
   // ---------- the gallery: all 156, grouped by wing, decks as rows ----------
   const host = document.getElementById('gallery'), detail = document.getElementById('detail');
