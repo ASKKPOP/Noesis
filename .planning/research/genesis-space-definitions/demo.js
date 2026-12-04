@@ -69,12 +69,11 @@
     const iso = (X, Y, Z) => [ox + (X - Y) * 0.866 * k, oy + (X + Y) * 0.5 * k - Z * k];
     const P = (x, y, z) => { const p = curve(x, y, z); return iso(p[0], p[1], p[2]); };
     // the hull: segments from far to near. Seen face: the parcel's own (outer, inner, or for deck 2 the side wall,
-    // turned toward the viewer). Armour plates alternate (ref 1); deck window rows run along the side wall.
+    // turned toward the viewer). Armour plates alternate (ref 1); deck louvre bands run along the side wall (D-V3-50: no windows).
     const FW = side ? HULL_T : W, TH = side ? W : HULL_T;   // width of the seen face, and the hull's depth behind it
     const seg = 3.5, s0 = -span, s1 = L + span;
     const bandY = dk => [2 + 4.5 * (dk - 1), 2 + 4.5 * dk];                     // deck bands across the side wall
     const bandZ = dk => { const top = deck === 1 ? [1, 2, 3] : [3, 2, 1]; const i = top.indexOf(dk); return [-2 - 4.5 * (i + 1), -2 - 4.5 * i]; };
-    const tone = TONE[v.lightTone] || '#ffd9a0';
     for (let s = s0; s < s1; s += seg) {
       const e = Math.min(s1, s + seg), mine = s >= -0.01 && e <= L + 0.01, fade = mine ? 1 : 0.55;
       const plate = Math.round(s / seg) % 2 ? '#5d636c' : '#7d848e';
@@ -82,14 +81,14 @@
       poly(ctx, P, [[s, FW, -TH], [e, FW, -TH], [e, FW, 0], [s, FW, 0]], shade(side ? plate : '#5d6572', 0.6 * fade), 'rgba(0,0,0,.4)');
       for (const dk of [1, 2, 3]) {
         const own = mine && dk === deck;
-        if (side) { // window rows on the seen side wall, one per deck
+        if (side) { // louvre slats on the seen side wall, one band per deck (cyan when the slat is lit)
           const [ya, yb] = bandY(dk), ym = (ya + yb) / 2;
           if (own) poly(ctx, P, [[s, ya, 0.01], [e, ya, 0.01], [e, yb, 0.01], [s, yb, 0.01]], 'rgba(111,216,255,.10)');
-          for (let w = s + 0.6; w < e - 0.4; w += 1.2) { const on = rnd(d, 'hw' + Math.round(w * 10) + dk) < (own ? 0.85 : 0.35); poly(ctx, P, [[w, ym - 0.6, 0.02], [w + 0.6, ym - 0.6, 0.02], [w + 0.6, ym + 0.6, 0.02], [w, ym + 0.6, 0.02]], on ? tone : '#1b2633'); }
+          for (let w = s + 0.6; w < e - 0.4; w += 1.2) { const on = rnd(d, 'hw' + Math.round(w * 10) + dk) < (own ? 0.85 : 0.35); poly(ctx, P, [[w - 0.2, ym - 0.15, 0.02], [w + 0.8, ym - 0.15, 0.02], [w + 0.8, ym + 0.15, 0.02], [w - 0.2, ym + 0.15, 0.02]], on ? 'rgba(111,216,255,.7)' : '#1b2633'); }
           line(ctx, P, [s, ya, 0.03], [e, ya, 0.03], 'rgba(0,0,0,.45)', 0.6);
         } else {
           const [za, zb] = bandZ(dk), zm = (za + zb) / 2;
-          for (let w = s + 0.6; w < e - 0.4; w += 1.2) { const on = rnd(d, 'hw' + Math.round(w * 10) + dk) < (own ? 0.8 : 0.35); poly(ctx, P, [[w, FW + 0.02, zm - 0.6], [w + 0.6, FW + 0.02, zm - 0.6], [w + 0.6, FW + 0.02, zm + 0.6], [w, FW + 0.02, zm + 0.6]], on ? tone : '#1b2633'); }
+          for (let w = s + 0.6; w < e - 0.4; w += 1.2) { const on = rnd(d, 'hw' + Math.round(w * 10) + dk) < (own ? 0.8 : 0.35); poly(ctx, P, [[w - 0.2, FW + 0.02, zm - 0.15], [w + 0.8, FW + 0.02, zm - 0.15], [w + 0.8, FW + 0.02, zm + 0.15], [w - 0.2, FW + 0.02, zm + 0.15]], on ? 'rgba(111,216,255,.7)' : '#1b2633'); }
           line(ctx, P, [s, FW + 0.03, za], [e, FW + 0.03, za], 'rgba(0,0,0,.45)', 0.6);
         }
       }
@@ -157,7 +156,7 @@
       for (let t = 0; t < 12; t++) { const a = t / 12 * Math.PI * 2; line(ctx, P, [cx, cy, z1 + 0.3], [cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92, z1 + 0.3], '#5b636d', big ? 1.2 : 0.7); }
       ring(r, d.shell.accentHex, big ? 2.6 : 1.4); ring(r * 0.18, PAL.mach, big ? 3 : 1.6); ctx.restore(); }
   }
-  // per-face detail: panel lines, accent trim band, windows at the definition's pitch, hex vents lit cyan, status pips
+  // per-face detail: panel lines, accent trim band, louvres at the definition's pitch, hex vents lit cyan, status pips
   function faceDetail(ctx, P, d, b, c, big) {
     const v = d.shell, { x0, x1, y0, y1, z0, z1 } = b, h = z1 - z0, acc = v.accentHex;
     // accent trim band below the parapet on both visible faces
@@ -257,7 +256,7 @@
       '<div class="dgrid"><figure><canvas id="bigShell" width="760" height="420"></canvas><figcaption>Outer shell, in orbit: a section of wing ' + d.wing + '’s hull, seen at ' + ({ 1: 'its outer (floor-side) face', 2: 'its long side wall', 3: 'its inner face, toward the hub' })[d.deck] + '. Shell mix ' + esc(v.shellMix) + ', accent ' + esc(v.accent) + '.</figcaption></figure>' +
       '<figure><canvas id="bigPlan" width="760" height="420"></canvas><figcaption>Interior starter plan (' + esc(a.kindOfSpace) + ')</figcaption></figure></div>' +
       '<div class="dgrid"><table class="kv">' + row('Type', esc(a.name) + ' <span class="muted">(' + esc(d.archetype) + ')</span>') + row('Kind of space', esc(d.charter.kindOfSpace)) + row('Sign', d.charter.sign ? esc(d.charter.sign) : '<span class="muted">none in public (a home)</span>') + row('Zone kind', esc(d.zoneKind)) + row('Land', esc(d.landStatus) + (d.offer ? ' · ' + esc(d.offer) : '')) + row('Size', d.volume.length + ' × ' + d.volume.width + ' × ' + d.volume.height + ' m') + row('Develop', esc(a.develop)) + '</table>' +
-      '<table class="kv">' + row('Shell mix', esc(v.shellMix)) + row('Accent', '<span class="sw" style="background:' + v.accentHex + '"></span>' + esc(v.accent)) + row('Light tone', esc(v.lightTone)) + row('Vent pattern', v.ventPattern) + row('Masts · beacon', v.antennas + ' · ' + (v.beacon ? 'yes' : 'no')) + row('Windows', 'pitch ' + v.windowPitch + ' m, ' + v.windowSplit + ' pane' + (v.windowSplit > 1 ? 's' : '')) + row('Edge light', esc(v.edgeLight)) + row('Hatch offset', v.hatchOffsetPct + '%') + row('Layout · mirror · density', v.layoutVariant + ' · ' + (v.mirrorZ ? 'z mirrored' : 'as drawn') + ' · ' + v.density) + row('Seed', 'fnv1a32 genesis:' + esc(d.parcel) + ', salt ' + d.seed.salt) + '</table></div>' +
+      '<table class="kv">' + row('Shell mix', esc(v.shellMix)) + row('Accent', '<span class="sw" style="background:' + v.accentHex + '"></span>' + esc(v.accent)) + row('Light tone', esc(v.lightTone)) + row('Vent pattern', v.ventPattern) + row('Masts · beacon', v.antennas + ' · ' + (v.beacon ? 'yes' : 'no')) + row('Louvres', 'pitch ' + v.windowPitch + ' m, ' + v.windowSplit + ' band' + (v.windowSplit > 1 ? 's' : '')) + row('Edge light', esc(v.edgeLight)) + row('Hatch offset', v.hatchOffsetPct + '%') + row('Layout · mirror · density', v.layoutVariant + ' · ' + (v.mirrorZ ? 'z mirrored' : 'as drawn') + ' · ' + v.density) + row('Seed', 'fnv1a32 genesis:' + esc(d.parcel) + ', salt ' + d.seed.salt) + '</table></div>' +
       '<div class="dgrid"><div><h4>Interior zones</h4><ol>' + a.interiorZones.map(z => '<li>' + esc(z) + '</li>').join('') + '</ol></div><div><h4>Starter parts</h4><ul class="chips">' + a.interiorParts.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul><h4>Shell modules</h4><ul class="chips">' + a.shellModules.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul></div></div>';
     drawShell(document.getElementById('bigShell'), d, true); drawPlan(document.getElementById('bigPlan'), d);
     if (scroll) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
