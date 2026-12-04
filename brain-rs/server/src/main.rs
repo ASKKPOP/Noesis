@@ -17,7 +17,55 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    let brain = match Brain::open(&launch.settings) {
+    // Port piece P3a: joining a Grid — the Brain's key, its Civic-DID (enrolling when it has none),
+    // its token, and the owner's settings from the Grid, before the Brain opens (as the Python Brain).
+    let mut grid_tiers = None;
+    let mut grid_link = None;
+    if let Some(g) = &launch.grid {
+        let data_dir = launch.settings.data_dir.clone().expect("checked by launch");
+        let key = match noesis_brain_server::grid::load_or_create_key(&data_dir) {
+            Ok(key) => key,
+            Err(e) => {
+                eprintln!("[Brain] cannot read or make the Brain key: {e}");
+                std::process::exit(1);
+            }
+        };
+        let civic_did = match &g.civic_did {
+            Some(did) => did.clone(),
+            None => {
+                let say = |line: String| eprintln!("{line}");
+                match noesis_brain_server::grid::enroll_with(&reqwest::Client::new(), &g.url, &launch.settings.did, &data_dir, &key,
+                    std::time::Duration::from_secs(noesis_brain::enroll::APPROVAL_POLL_SECONDS), &say).await
+                {
+                    Ok(did) => did,
+                    Err(noesis_brain_server::grid::Refused(why)) => {
+                        // The line and status the Mac app reads (BrainExit.swift, P-ENROLL-02).
+                        eprintln!("GRID_REFUSED: {why}");
+                        std::process::exit(noesis_brain_server::grid::EXIT_GRID_REFUSED);
+                    }
+                }
+            }
+        };
+        let tokens = std::sync::Arc::new(noesis_brain_server::grid::TokenManager::new(&launch.settings.did, &civic_did, key));
+        let link = std::sync::Arc::new(noesis_brain_server::grid::GridLink::new(&g.url, tokens));
+        let settings = match link.operator_settings().await {
+            Ok(s) => s,
+            Err(why) => {
+                eprintln!("[Brain] {why}");
+                std::process::exit(1);
+            }
+        };
+        let local_ai = match noesis_brain::json::get(&settings, "local_ai") {
+            Some(noesis_brain::json::Value::Object(o)) => o.clone(),
+            _ => noesis_brain::json::Object::new(),
+        };
+        let claude = matches!(launch.settings.llm.provider, noesis_brain_server::brain::Provider::Claude { .. });
+        let env_model = std::env::var("LLM_MODEL").ok();
+        grid_tiers = Some(noesis_brain::enroll::models_for_provider(claude, &local_ai, env_model.as_deref()));
+        eprintln!("[Brain] on the Grid {} as {civic_did}", g.url);
+        grid_link = Some(link);
+    }
+    let brain = match Brain::open_with(&launch.settings, grid_tiers.as_ref()) {
         Ok(brain) => brain,
         Err(why) => {
             eprintln!("[Brain] cannot start: {why}");
@@ -47,8 +95,16 @@ async fn main() {
             None => eprintln!("[Brain:{name}] the tools connector did not start: no tool cycle"),
         }
     }
+    if let Some(link) = grid_link {
+        let _ = brain.grid.set(link.clone());
+        let say: Arc<dyn Fn(String) + Send + Sync> = Arc::new(|line: String| eprintln!("{line}"));
+        noesis_brain_server::grid::spawn_loops(link, say);
+        // Not yet (port pieces P4–P5): the mind acting on Grid ticks. On a Grid this Brain is
+        // present, keeps the Grid's time and acts through chat; it does not act on its own.
+        eprintln!("[Brain:{name}] on a Grid: present, following the Grid clock; acting through chat");
+    }
     let app = Arc::new(App { brain, secret: launch.secret, streaming: Default::default() });
-    // The Nous's own clock (D-MIND-10): the only clock a Rust Brain has, since it never joins a Grid.
+    // The Nous's own clock (D-MIND-10), off a Grid only (on a Grid the Grid is the only clock).
     if launch.own_clock {
         let period = launch.clock_period;
         eprintln!("[Brain:{name}] own clock on: a tick every {period} s");

@@ -27,6 +27,36 @@ pub struct Launch {
     pub tools: Option<noesis_brain::mcp::Server>,
     /// `NOUS_UV`: the Mac app's own uv, for connectors run as `uvx`.
     pub uv: Option<String>,
+    /// `GRID_URL` (port piece P3a): the Grid this Nous joins, or none.
+    pub grid: Option<GridLaunch>,
+}
+
+/// Joining a Grid: where, and the Civic-DID when one is given (else the Brain enrols).
+#[derive(Debug, Clone, PartialEq)]
+pub struct GridLaunch {
+    pub url: String,
+    /// `CIVIC_DID`, when given; otherwise the Brain enrols (or reads its cached one).
+    pub civic_did: Option<String>,
+}
+
+/// `GRID_URL` as `validate_grid_url` checks it: `https://` or `wss://`, with a host. A Brain on a
+/// Grid keeps its key in `BRAIN_DATA_DIR`, so that is required too.
+pub fn grid_launch(get: &impl Fn(&str) -> Option<String>) -> Result<Option<GridLaunch>, String> {
+    let url = match get("GRID_URL") {
+        Some(u) if !u.trim().is_empty() => u.trim().to_string(),
+        _ => return Ok(None),
+    };
+    let parsed = url::Url::parse(&url).map_err(|_| format!("GRID_URL must use https:// or wss:// scheme, got: {url:?}"))?;
+    if !matches!(parsed.scheme(), "https" | "wss") {
+        return Err(format!("GRID_URL must use https:// or wss:// scheme, got: {url:?} (scheme={:?})", parsed.scheme()));
+    }
+    if parsed.host_str().is_none_or(str::is_empty) {
+        return Err(format!("GRID_URL must include a host, got: {url:?}"));
+    }
+    if get("BRAIN_DATA_DIR").is_none_or(|d| d.is_empty()) {
+        return Err("Joining a Grid needs BRAIN_DATA_DIR: the Brain keeps its own key there.".into());
+    }
+    Ok(Some(GridLaunch { url: url.trim_end_matches('/').to_string(), civic_did: get("CIVIC_DID").map(|c| c.trim().to_string()).filter(|c| !c.is_empty()) }))
 }
 
 /// The address the Brain listens on when `BRAIN_HTTP_HOST` is unset or blank.
@@ -34,11 +64,7 @@ pub const LOCAL_ONLY_HOST: &str = "127.0.0.1";
 
 /// Read the launch settings through `get` (the process environment in `main`).
 pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
-    if get("GRID_URL").is_some_and(|v| !v.trim().is_empty()) {
-        return Err("Joining a Grid is not in the Rust Brain yet: start this Nous on the Python Brain, \
-                    or turn joining off (GRID_URL)."
-            .into());
-    }
+    let grid = grid_launch(&get)?;
     let secret = get("BRAIN_HTTP_SECRET").map(|s| strip(&s).to_string()).unwrap_or_default();
     if secret.is_empty() {
         return Err("BRAIN_HTTP_SECRET environment variable is required to start the Brain HTTP server. \
@@ -65,13 +91,15 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
             llm,
         },
         secret,
-        own_clock: noesis_brain::clock::own_clock_enabled(get("BRAIN_OWN_CLOCK").as_deref()),
+        // On a Grid the Grid is the only clock (P-OWNCLOCK-01).
+        own_clock: grid.is_none() && noesis_brain::clock::own_clock_enabled(get("BRAIN_OWN_CLOCK").as_deref()),
         clock_period: noesis_brain::clock::parse_period(get("BRAIN_OWN_CLOCK_SECONDS").as_deref()),
         host: get("BRAIN_HTTP_HOST").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).unwrap_or_else(|| LOCAL_ONLY_HOST.to_string()),
         port,
         nous_home: get("NOUS_HOME").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).map(PathBuf::from),
         tools: crate::builtin_tools::server_from_env(get("NOUS_TOOLS").as_deref()),
         uv: get("NOUS_UV").filter(|u| !u.is_empty()),
+        grid,
     })
 }
 

@@ -169,3 +169,19 @@ pub fn read_body(text: &str) -> Object {
         _ => Object::new(),
     }
 }
+
+/// `models_for_provider`: the (small, primary, large) models a Brain joining a Grid uses
+/// (2026-12-01). The Grid's Local AI settings (`local_ai`) name local models and apply only to an
+/// Ollama Brain. A Claude Brain uses the Claude model its owner chose (`LLM_MODEL`, a `claude-`
+/// name) or the sentinel `qwen3:4b`, which the Claude branch reads as "not chosen".
+pub fn models_for_provider(claude: bool, local_ai: &Object, env_model: Option<&str>) -> [Value; 3] {
+    if claude {
+        let chosen = match env_model {
+            Some(m) if m.starts_with("claude-") => m.to_string(),
+            _ => "qwen3:4b".to_string(),
+        };
+        return [Value::Str(chosen.clone()), Value::Str(chosen.clone()), Value::Str(chosen)];
+    }
+    let pick = |k: &str| json::get(local_ai, k).cloned().unwrap_or_else(|| Value::Str("qwen3:4b".into()));
+    [pick("small_model"), pick("primary_model"), pick("large_model")]
+}
