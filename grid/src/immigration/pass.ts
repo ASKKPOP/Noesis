@@ -94,6 +94,8 @@ export interface PassService {
     revokeVisitorPasses(did: string): Promise<number>;
     /** R-B1: the DID holds a live VISITOR pass of this Grid (a Brain's pass, found by its DID). Throws on store error. */
     hasLivePass(did: string): Promise<boolean>;
+    /** P-IMMINFO-01: how many distinct DIDs hold a live VISITOR pass of this Grid now. Throws on store error. */
+    visitorsPresent(): Promise<number>;
 }
 
 export function createPassService(deps: {
@@ -162,6 +164,10 @@ export function createPassService(deps: {
 
         async hasLivePass(did) {
             return (await deps.store.liveFor(did, grid, deps.now())).some((r) => r.basis === 'visitor');
+        },
+
+        visitorsPresent() {
+            return deps.store.countVisitorsPresent(grid, deps.now());
         },
     };
 }

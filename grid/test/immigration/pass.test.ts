@@ -98,11 +98,13 @@ describe('visitor pass (B1)', () => {
             get: async () => { throw new Error('db down'); },
             liveFor: async () => { throw new Error('db down'); },
             revoke: async () => false,
+            countVisitorsPresent: async () => { throw new Error('db down'); },
         };
         const { svc } = make({ store: broken });
         const { token } = await svc.issuePass(DID, 'genesis');
         expect(await svc.verifyPass(token)).toBeNull();
         await expect(svc.hasLivePass(DID)).rejects.toThrow('db down');
+        await expect(svc.visitorsPresent()).rejects.toThrow('db down');
     });
 
     it('refuses to issue for a malformed DID or another Grid', async () => {

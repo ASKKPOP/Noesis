@@ -27,11 +27,26 @@ export interface PassStore {
     liveFor(existenceDid: string, gridName: string, now: number): Promise<PassRow[]>;
     /** Marks the pass revoked; false when there was no such unrevoked pass. */
     revoke(passId: string, at: number): Promise<boolean>;
+    /** How many distinct DIDs hold a live VISITOR pass of this Grid at `now` (ms). A count only. */
+    countVisitorsPresent(gridName: string, now: number): Promise<number>;
 }
 
 /** A pass is live iff not revoked and not yet expired. The one rule both stores use. */
 export function isLive(row: PassRow, now: number): boolean {
     return row.revokedAt === null && row.expiresAt > now;
+}
+
+/**
+ * P-IMMINFO-01 — visitors present: the number of distinct existence-DIDs holding at least one
+ * live (isLive) pass of basis 'visitor' in `gridName`. Citizen passes, other Grids' passes,
+ * revoked and expired passes never count; two passes of one DID count once.
+ */
+export function visitorsPresent(rows: Iterable<PassRow>, gridName: string, now: number): number {
+    const dids = new Set<string>();
+    for (const r of rows) {
+        if (r.gridName === gridName && r.basis === 'visitor' && isLive(r, now)) dids.add(r.existenceDid);
+    }
+    return dids.size;
 }
 
 export const PASS_SQL = {
@@ -40,6 +55,9 @@ export const PASS_SQL = {
     liveFor: 'SELECT pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis FROM immigration_passes '
         + 'WHERE existence_did = ? AND grid_name = ? AND revoked_at IS NULL AND expires_at > ?',
     revoke: 'UPDATE immigration_passes SET revoked_at = ? WHERE pass_id = ? AND revoked_at IS NULL',
+    // P-IMMINFO-01: the same live rule as isLive (revoked_at IS NULL AND expires_at > now), visitor basis only.
+    countVisitorsPresent: 'SELECT COUNT(DISTINCT existence_did) AS n FROM immigration_passes '
+        + "WHERE grid_name = ? AND basis = 'visitor' AND revoked_at IS NULL AND expires_at > ?",
 } as const;
 
 interface Row extends RowDataPacket {
@@ -82,6 +100,15 @@ export class MySqlPassStore implements PassStore {
         const [res] = await this.pool.query<ResultSetHeader>(PASS_SQL.revoke, [at, passId]);
         return res.affectedRows > 0;
     }
+
+    async countVisitorsPresent(gridName: string, now: number): Promise<number> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(PASS_SQL.countVisitorsPresent, [gridName, now]);
+        const raw: unknown = rows[0]?.['n'];
+        const n = typeof raw === 'number' || typeof raw === 'string' || typeof raw === 'bigint' ? Number(raw) : NaN;
+        // a missing or malformed count is an unreadable count (null on the wall), never 0
+        if (!Number.isSafeInteger(n) || n < 0 || (typeof raw === 'string' && raw.trim() === '')) throw new Error('bad visitor count');
+        return n;
+    }
 }
 
 /** In-process store: used when the Grid runs without a database (tests, a bare dev Grid). */
@@ -107,5 +134,9 @@ export class InMemoryPassStore implements PassStore {
         if (!r || r.revokedAt !== null) return false;
         this.rows.set(passId, { ...r, revokedAt: at });
         return true;
+    }
+
+    async countVisitorsPresent(gridName: string, now: number): Promise<number> {
+        return visitorsPresent(this.rows.values(), gridName, now);
     }
 }
