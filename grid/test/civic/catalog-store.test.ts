@@ -48,8 +48,8 @@ describe('CatalogStore — seeding the Tier 0 catalog at boot', () => {
     it('the first boot writes every Tier 0 row for the environment, all INSERT IGNORE', async () => {
         const m = memoryPool();
         const store = new CatalogStore(m.pool, 'genesis', 'earth_orbit');
-        expect(await store.seedGenesisCatalog(0)).toBe(125);
-        expect(m.rows).toHaveLength(125);
+        expect(await store.seedGenesisCatalog(0)).toBe(126);
+        expect(m.rows).toHaveLength(126);
         for (const s of m.sql.filter((x) => /INSERT/.test(x))) expect(s).toMatch(/INSERT IGNORE INTO civic_catalog_entries/);
     });
 
@@ -85,7 +85,7 @@ describe('CatalogStore — seeding the Tier 0 catalog at boot', () => {
     it('keys rows by Grid: two Grids in one database each get their own catalog', async () => {
         const m = memoryPool();
         await new CatalogStore(m.pool, 'genesis', 'earth_orbit').seedGenesisCatalog(0);
-        expect(await new CatalogStore(m.pool, 'red', 'mars').seedGenesisCatalog(0)).toBe(127);
+        expect(await new CatalogStore(m.pool, 'red', 'mars').seedGenesisCatalog(0)).toBe(128);
         expect(m.rows.filter((r) => r.grid_name === 'red' && r.entry_id === 'core:sulfur_concrete')).toHaveLength(1);
         expect(m.rows.filter((r) => r.grid_name === 'genesis' && r.entry_id === 'core:sulfur_concrete')).toHaveLength(0);
     });
@@ -97,7 +97,7 @@ describe('CatalogStore — hydrate and list', () => {
         await new CatalogStore(m.pool, 'red', 'mars').seedGenesisCatalog(0);
         const store = new CatalogStore(m.pool, 'genesis', 'earth_orbit');
         await store.seedGenesisCatalog(0);
-        expect(await store.hydrate()).toBe(125);
+        expect(await store.hydrate()).toBe(126);
         const want = new Map(genesisCatalogEntries('earth_orbit').map((e) => [e.entryId, e]));
         for (const e of store.list()) {
             expect(e.bodyHash).toBe(want.get(e.entryId)!.bodyHash);
@@ -111,7 +111,7 @@ describe('CatalogStore — hydrate and list', () => {
         expect(store.list()).toEqual([]);
         await store.seedGenesisCatalog(0);
         await store.hydrate();
-        expect(store.list('kind')).toHaveLength(59);
+        expect(store.list('kind')).toHaveLength(60);
         expect(store.list('starter_set')).toHaveLength(4);
         expect(store.list('material')).toHaveLength(16);
     });
@@ -125,8 +125,8 @@ describe('CatalogStore — versions', () => {
         const bed = m.rows.find((r) => r.entry_id === 'core:bed')!;
         m.rows.push({ ...bed, version: '1.10.0', body_json: JSON.stringify({ id: 'bed', next: true }) });
         m.rows.push({ ...bed, version: '1.9.0', body_json: JSON.stringify({ id: 'bed', older: true }) });
-        expect(await store.hydrate()).toBe(127);
-        expect(store.list()).toHaveLength(125);
+        expect(await store.hydrate()).toBe(128);
+        expect(store.list()).toHaveLength(126);
         const beds = store.list('kind').filter((e) => e.entryId === 'core:bed');
         expect(beds).toHaveLength(1);
         expect(beds[0].version).toBe('1.10.0');

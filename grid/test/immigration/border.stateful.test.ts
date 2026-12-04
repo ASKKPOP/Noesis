@@ -17,6 +17,7 @@
  * 10,000 sequences per run, seed printed (PBT_SEED / FC_SEED; PBT_RUNS).
  */
 import fc from 'fast-check';
+import { randomUUID } from 'node:crypto';
 import { describe, it, expect } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { createImmigration, GATE_STANDING_TTL_MS, type Immigration, type ImmigrationMode } from '../../src/immigration/service.js';
@@ -169,7 +170,8 @@ describe('P-IMM-05 / P-IMM-08 — stateful border over time', () => {
                         const grid = GRIDS[a.g];
                         if (!m.civic[a.d].has(grid)) break; // Police sanction a citizen of their own Grid
                         if (a.kind === 'freeze') { await civicStore.markFrozen(grid, civicOf(a.d, a.g), tick); m.frozen[a.d].add(grid); }
-                        await police.recordSanction({ gridName: grid, chargeId: '55555555-5555-4555-8555-555555555555', accusedDid: civicOf(a.d, a.g), sanctionType: a.kind, tick });
+                        // Each sanction is on its own convicted charge: a charge executes once (D-POL-01).
+                        await police.recordSanction({ gridName: grid, chargeId: randomUUID(), accusedDid: civicOf(a.d, a.g), sanctionType: a.kind, tick });
                         if (a.kind === 'exile') m.exiled[a.d].add(grid);
                         now += GATE_STANDING_TTL_MS + 1;
                         break;

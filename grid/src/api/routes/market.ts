@@ -33,6 +33,8 @@ import { MarketplaceStore, MIN_LISTING_PRICE_WEI } from '../../marketplace/marke
 import { NousAccountStore } from '../../economy/nous-account-store.js';
 import { structureRevenueDue, getZoneTaxBps } from '../../civic/founding-law.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
+import { PoliceStore } from '../../police/police-store.js';
+import { requireOfficer } from './police.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORY_RE = /^[a-z0-9_-]{1,63}$/i;
@@ -525,17 +527,19 @@ export async function registerMarketRoutes(
         return reply.code(200).send({ dispute_id: disputeId, investigation_id: investigationId });
     });
 
-    // ── POST /api/v1/police/investigate (civic_did_required — D-44-05 stub) ─────
-    // Accepts marketplace disputes; inserts police_investigations row; returns 201 {investigation_id}.
-    // Phase 47 activates full investigation logic.
+    // ── POST /api/v1/police/investigate (civic_did_required; an ACTIVE officer only — D-POL-01) ─
+    // A Police officer opens an investigation into a marketplace dispute of this Grid that is
+    // still pending_police. The investigation is 'open' (a charge may cite it) and
+    // police.investigation_opened is emitted (PoliceStore.openInvestigation).
     app.post<{ Body: { source_type?: unknown; source_ref?: unknown } }>(
         '/api/v1/police/investigate', async (req, reply) => {
         const pool = services.pool;
+        const audit = services.audit;
         const tickFn = services.currentTick;
-        if (!pool || !tickFn) return reply.code(503).send({ error: 'service_unavailable' });
+        if (!pool || !audit || !tickFn) return reply.code(503).send({ error: 'service_unavailable' });
 
-        const civicDid = extractCivicDid(req);
-        if (!civicDid) return reply.code(401).send({ error: 'unauthorized' });
+        const store = new PoliceStore(pool, audit);
+        if (!(await requireOfficer(req, reply, store, services.gridName))) return reply;
 
         const body = req.body ?? {};
         const { source_type, source_ref } = body;
@@ -545,15 +549,12 @@ export async function registerMarketRoutes(
         if (typeof source_ref !== 'string' || !UUID_RE.test(source_ref)) {
             return reply.code(400).send({ error: 'invalid_source' });
         }
-
-        const investigationId = randomUUID();
-        const tick = tickFn();
-        await pool.query(
-            `INSERT INTO police_investigations
-                (investigation_id, grid_name, source_type, source_ref, status, opened_at_tick)
-             VALUES (?, ?, ?, ?, 'pending', ?)`,
-            [investigationId, services.gridName, source_type, source_ref, tick],
-        );
+        const dispute = await store.getDispute(services.gridName, source_ref);
+        if (!dispute) return reply.code(404).send({ error: 'unknown_dispute' });
+        if (dispute.dispute_status !== 'pending_police') {
+            return reply.code(409).send({ error: 'dispute_not_pending', status: dispute.dispute_status });
+        }
+        const investigationId = await store.openInvestigation({ gridName: services.gridName, disputeId: source_ref, tick: tickFn() });
         return reply.code(201).send({ investigation_id: investigationId });
     });
 }

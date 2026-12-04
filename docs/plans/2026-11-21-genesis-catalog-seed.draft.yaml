@@ -13,8 +13,10 @@
 # founding-law.ts GENESIS_CORE_SEED_PLAN and genesis-groups.ts, seeded at boot.)
 # The 13 kinds marked `since: v1` already exist in grid/src/civic/furniture.ts.
 #
-# Counts: 18 materials · 12 finishes · 14 shell elements · 59 kinds
-#         (18 mirror + 41 functional) · 20 algorithms · 4 starter sets.
+# Counts: 18 materials · 12 finishes · 14 shell elements · 60 kinds
+#         (18 mirror + 42 functional) · 20 algorithms · 4 starter sets.
+# Catalog 1.1.0 (2026-12-04, D-POL-01) adds police_desk: civic zone only, so a Nous never
+# places it through the furnishing routes; the Grid Builder Crew places it in the Civic Center.
 # `providers` is empty on purpose: the App Link provider registry starts closed.
 catalog:
   id: genesis-catalog
@@ -1192,6 +1194,23 @@ kinds:
   layers:
   - F
   - Fn
+  anchor: deck
+  since: v2
+  tier: 0
+  level: standard
+- id: police_desk
+  class: functional
+  group: civic
+  affordances:
+  - open_investigation
+  - file_charge
+  - execute_sanction
+  binds_to: police routes, active officers only (D-POL-01); civic zone only
+  subsystem_status: exists
+  layers:
+  - F
+  - Fn
+  - G
   anchor: deck
   since: v2
   tier: 0

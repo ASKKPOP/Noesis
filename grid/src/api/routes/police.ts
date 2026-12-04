@@ -5,20 +5,44 @@
  *   POST /api/v1/police/complaint/:complaintId/investigate — Police open an investigation (POL-02)
  *   GET  /api/v1/police/complaints                      — list complaints
  *
- * All civic_did_required. A complaint and an investigation carry NO punitive power —
- * sanctions require Government conviction (Plan 2). There is no operator-direct or
- * Police-direct sanction path anywhere in the routing table (D-V3-18).
+ * A complaint is open to every citizen. Police acts — opening an investigation, filing a
+ * charge, executing a convicted sanction — need an active Police officer, whom the Polis
+ * appoints and removes by law (D-POL-01, operator 2026-12-04; overturns D-SEC-07). A complaint
+ * and an investigation carry NO punitive power — sanctions require Government conviction
+ * (Plan 2). There is no operator-direct or Police-direct sanction path (D-V3-18).
+ *
+ *   POST /api/v1/police/officers              — the Polis appoints an officer by law (government_only)
+ *   POST /api/v1/police/officers/:did/remove  — the Polis removes an officer by law (government_only)
+ *   GET  /api/v1/police/officers              — the active officers (civic)
  */
 import { createHash } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
-import { PoliceStore } from '../../police/police-store.js';
+import { PoliceStore, ChargeNotConvictedError, disputeAccused } from '../../police/police-store.js';
+import { isHumanDid } from '../../civic/roles.js';
 import { SANCTION_TYPES, type SanctionType } from '../../police/types.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 const isSanction = (s: unknown): s is SanctionType => typeof s === 'string' && SANCTION_TYPES.includes(s as SanctionType);
+
+/** D-POL-01 / P-POLICE-01 — the caller must be a Civic-DID bearer who is an ACTIVE Police officer
+ *  of this Grid. Returns the officer's Civic-DID, or null after sending 401 / 403. */
+export async function requireOfficer(
+    req: FastifyRequest, reply: FastifyReply, store: PoliceStore, grid: string,
+): Promise<string | null> {
+    const caller = req.didContext?.did;
+    if (!caller || req.didContext?.tier !== 'civic_member' || !CIVIC_DID_RE.test(caller)) {
+        await reply.code(401).send({ error: 'civic_did_required' });
+        return null;
+    }
+    if (!(await store.isActiveOfficer(grid, caller))) {
+        await reply.code(403).send({ error: 'police_officer_required' });
+        return null;
+    }
+    return caller;
+}
 
 export function registerPoliceRoutes(app: FastifyInstance, services: GridServices): void {
     const grid = services.gridName ?? 'genesis';
@@ -55,14 +79,13 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
     app.post<{ Params: { complaintId: string } }>(
         '/api/v1/police/complaint/:complaintId/investigate',
         async (req, reply) => {
-            const caller = req.didContext?.did;
-            if (!caller || req.didContext?.tier !== 'civic_member') return reply.code(401).send({ error: 'civic_did_required' });
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+            const store = new PoliceStore(pool, audit);
+            if (!(await requireOfficer(req, reply, store, grid))) return reply;
             const complaintId = req.params.complaintId;
             if (!UUID_RE.test(complaintId)) return reply.code(400).send({ error: 'invalid_complaint_id' });
 
-            const store = new PoliceStore(pool, audit);
             const complaint = await store.getComplaint(grid, complaintId);
             if (!complaint) return reply.code(404).send({ error: 'unknown_complaint' });
             if (complaint.status !== 'filed') return reply.code(409).send({ error: 'complaint_not_open', status: complaint.status });
@@ -86,13 +109,14 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
         },
     );
 
-    // POL-03 — Police file formal charges with the Government court (police_only).
+    // POL-03 — a Police officer files formal charges with the Government court (D-POL-01).
     app.post<{ Body: { investigation_id?: unknown; accused_civic_did?: unknown; alleged_law_id?: unknown; evidence_event_ids?: unknown; recommended_sanction?: unknown } }>(
         '/api/v1/police/charge',
         async (req, reply) => {
-            if (req.didContext?.tier !== 'civic_member') return reply.code(401).send({ error: 'police_required' });
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+            const store = new PoliceStore(pool, audit);
+            if (!(await requireOfficer(req, reply, store, grid))) return reply;
             const investigationId = typeof req.body?.investigation_id === 'string' ? req.body.investigation_id.trim() : '';
             const accused = typeof req.body?.accused_civic_did === 'string' ? req.body.accused_civic_did.trim() : '';
             const allegedLaw = typeof req.body?.alleged_law_id === 'string' ? req.body.alleged_law_id.trim() : '';
@@ -103,7 +127,21 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             const evidence = Array.isArray(req.body?.evidence_event_ids) ? (req.body.evidence_event_ids as unknown[]).map(String) : [];
             const evidenceSummaryHash = sha256Hex([...evidence].sort().join(','));
 
-            const chargeId = await new PoliceStore(pool, audit).fileCharges({
+            // P-POLICE-03: a charge cites an OPEN investigation of this Grid whose source names the
+            // same accused — the complaint's accused, or the dispute party who did not raise it.
+            const inv = await store.getInvestigation(grid, investigationId);
+            if (!inv) return reply.code(404).send({ error: 'unknown_investigation' });
+            if (inv.status !== 'open') return reply.code(409).send({ error: 'investigation_not_open', status: inv.status });
+            let sourceAccused: string | null = null;
+            if (inv.source_type === 'complaint') {
+                sourceAccused = (await store.getComplaint(grid, inv.source_ref))?.accused_civic_did ?? null;
+            } else if (inv.source_type === 'marketplace_dispute') {
+                const d = await store.getDispute(grid, inv.source_ref);
+                sourceAccused = d ? disputeAccused(d) : null;
+            }
+            if (sourceAccused !== accused) return reply.code(409).send({ error: 'accused_not_in_investigation' });
+
+            const chargeId = await store.fileCharges({
                 gridName: grid, investigationId, accusedDid: accused, allegedLawId: allegedLaw,
                 evidenceSummaryHash, recommendedSanction: req.body.recommended_sanction, tick: tick(),
             });
@@ -133,19 +171,19 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
         },
     );
 
-    // POL-04 — execute a sanction, ONLY against a CONVICTED charge (police_only). The
+    // POL-04 — an officer executes a sanction, ONLY against a CONVICTED charge. The
     // conviction (government_only, above) is the constitutional gate; no operator/Police-
     // direct sanction path exists (D-V3-18).
     app.post<{ Params: { chargeId: string }; Body: { sanction_type?: unknown; duration_ticks?: unknown; community_id?: unknown; amount_wei?: unknown } }>(
         '/api/v1/police/charge/:chargeId/execute-sanction',
         async (req, reply) => {
-            if (req.didContext?.tier !== 'civic_member') return reply.code(401).send({ error: 'police_required' });
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+            const store = new PoliceStore(pool, audit);
+            if (!(await requireOfficer(req, reply, store, grid))) return reply;
             const chargeId = req.params.chargeId;
             if (!UUID_RE.test(chargeId)) return reply.code(400).send({ error: 'invalid_charge_id' });
 
-            const store = new PoliceStore(pool, audit);
             const charge = await store.getCharge(grid, chargeId);
             if (!charge) return reply.code(404).send({ error: 'unknown_charge' });
             if (charge.status !== 'convicted') return reply.code(403).send({ error: 'no_conviction', status: charge.status });
@@ -154,8 +192,7 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             // that the Government convicted — the executor does NOT choose it. Any
             // body-supplied sanction_type / amount_wei / duration_ticks is IGNORED, so a
             // convicted 'warning' can never be executed as a 'freeze'/'exile', nor a 'fine'
-            // credited an attacker-chosen amount. (police_only is community-policing in v3.0:
-            // any civic member may execute, but only the convicted sanction KIND.)
+            // credited an attacker-chosen amount. Only an active officer reaches here (D-POL-01).
             const sanctionType = charge.recommended_sanction;
             const accused = charge.accused_civic_did;
 
@@ -169,10 +206,17 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             }
             // 'fine' (amount deferred), 'warning', and 'exile' are recorded only.
 
-            const sanctionId = await store.recordSanction({
-                gridName: grid, chargeId, accusedDid: accused, sanctionType,
-                durationTicks: null, communityId: null, amountWei: null, tick: tick(),
-            });
+            // P-POLICE-04: recordSanction claims the charge atomically; a losing race gets 409.
+            let sanctionId: string;
+            try {
+                sanctionId = await store.recordSanction({
+                    gridName: grid, chargeId, accusedDid: accused, sanctionType,
+                    durationTicks: null, communityId: null, amountWei: null, tick: tick(),
+                });
+            } catch (err) {
+                if (err instanceof ChargeNotConvictedError) return reply.code(409).send({ error: 'charge_not_convicted' });
+                throw err;
+            }
             return reply.code(201).send({ sanction_id: sanctionId, sanction_type: sanctionType, charge_id: chargeId });
         },
     );
@@ -232,4 +276,56 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             return reply.send({ appeal_id: appealId, status: req.body.overturn ? 'overturned' : 'upheld' });
         },
     );
+
+    // D-POL-01 — the Polis appoints a Police officer by an enacted law (government_only).
+    app.post<{ Body: { officer_civic_did?: unknown; law_id?: unknown } }>(
+        '/api/v1/police/officers',
+        async (req, reply) => {
+            if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
+            const pool = services.pool; const audit = services.audit;
+            if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+            const officer = typeof req.body?.officer_civic_did === 'string' ? req.body.officer_civic_did.trim() : '';
+            const lawId = typeof req.body?.law_id === 'string' ? req.body.law_id.trim() : '';
+            if (!CIVIC_DID_RE.test(officer)) return reply.code(400).send({ error: 'invalid_officer_civic_did' });
+            if (!UUID_RE.test(lawId)) return reply.code(400).send({ error: 'invalid_law_id' });
+            // P-POLICE-02: an officer is a Nous holding an active, unfrozen Civic-DID of this Grid.
+            if (isHumanDid(officer)) return reply.code(409).send({ error: 'officer_not_eligible', reason: 'human' });
+            const store = new PoliceStore(pool, audit);
+            if (!(await store.isActiveLaw(grid, lawId))) return reply.code(404).send({ error: 'law_not_active' });
+            const rec = services.civicDidStore ? await services.civicDidStore.get(grid, officer) : null;
+            if (!rec || rec.status !== 'active') return reply.code(409).send({ error: 'officer_not_eligible', reason: 'not_a_citizen' });
+            if (rec.frozen) return reply.code(409).send({ error: 'officer_not_eligible', reason: 'frozen' });
+            const result = await store.appointOfficer({ gridName: grid, officerDid: officer, lawId, tick: tick() });
+            if (result === 'already_officer') return reply.code(409).send({ error: 'already_officer' });
+            return reply.code(201).send({ officer_civic_did: officer, law_id: lawId, status: 'active' });
+        },
+    );
+
+    // D-POL-01 — the Polis removes a Police officer by an enacted law (government_only).
+    app.post<{ Params: { did: string }; Body: { law_id?: unknown } }>(
+        '/api/v1/police/officers/:did/remove',
+        async (req, reply) => {
+            if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
+            const pool = services.pool; const audit = services.audit;
+            if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+            const officer = req.params.did;
+            const lawId = typeof req.body?.law_id === 'string' ? req.body.law_id.trim() : '';
+            if (!CIVIC_DID_RE.test(officer)) return reply.code(400).send({ error: 'invalid_officer_civic_did' });
+            if (!UUID_RE.test(lawId)) return reply.code(400).send({ error: 'invalid_law_id' });
+            const store = new PoliceStore(pool, audit);
+            if (!(await store.isActiveLaw(grid, lawId))) return reply.code(404).send({ error: 'law_not_active' });
+            if (!(await store.removeOfficer({ gridName: grid, officerDid: officer, lawId, tick: tick() }))) {
+                return reply.code(404).send({ error: 'not_an_officer' });
+            }
+            return reply.send({ officer_civic_did: officer, law_id: lawId, status: 'removed' });
+        },
+    );
+
+    // D-POL-01 — who holds police power in this Grid (any citizen may read it).
+    app.get('/api/v1/police/officers', async (_req, reply) => {
+        const pool = services.pool; const audit = services.audit;
+        if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+        const officers = await new PoliceStore(pool, audit).listOfficers(grid);
+        return reply.send({ officers, count: officers.length });
+    });
 }
