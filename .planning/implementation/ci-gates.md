@@ -56,6 +56,8 @@ flowchart TD
 
 The 27 dashboard unit tests and the SC#5 Playwright test that were quarantined when the workflow was added were fixed on 2026-11-22 (all were tests left behind by deliberate UI changes; `portal-dashboard.test.ts` was deleted because the stat-card dashboard it read was replaced by the Phase 36 landing page).
 
+`.github/workflows/nous-app-tests.yml` (added 2026-12-04) runs the Mac app's tests on a `macos-latest` runner for every pull request and `main` push that changes `apps/nous-mac/**` or `brain-rs/**`: `cargo build --release --locked` (the app links `libnoesis_brain.a`; `BrainEngineTests` runs the program `noesis-brain`), then `swift test` twice. The property tests seed from the clock and print their seed, so the two runs cover two seeds. Tests that need a live Grid, a render folder or an app-installed `uv` skip there. Before this job the Swift tests ran only by hand.
+
 Not in CI: ESLint (no config file exists yet), brain `mypy` (212 errors on 2026-11-23) and the nightly rig bench (scheduled separately in `nightly-rig-bench.yml`).
 
 ## Why gates, not policy text
