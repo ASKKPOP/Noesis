@@ -6,7 +6,7 @@ import type { AuditChain } from '../audit/chain.js';
 import type { AuditEntry } from '../audit/types.js';
 import { payloadPrivacyCheck } from '../audit/broadcast-allowlist.js';
 import { NORM_CANDIDATE_KEYS, VALID_CONVERGENCE_TYPES, type NormCandidatePayload } from './types.js';
-import { NOESIS_DID_RE as DID_RE } from '../util/id-patterns.js';
+import { NOUS_ACTOR_DID_RE as DID_RE } from '../util/id-patterns.js';
 
 export const NORM_CANDIDATE_EVENT = 'norm.candidate' as const;
 
