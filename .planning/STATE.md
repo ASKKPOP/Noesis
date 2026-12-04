@@ -329,7 +329,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 - **Crew (studio #281):** officers work at the Civic Center Police desk; core catalog 1.1.0 adds `police_desk` (civic zone only = never placeable through the furnishing routes); the crew swaps its civic-center 'Police' service_desk for it after this deploy. No holding cell (a sanction is a record and a gate).
 - **Still true:** nothing issues a Polis (Government) session, so no officer can be appointed on prod yet; with no officer, no investigation or charge can be opened (before D-POL-01 any citizen could). Conviction was already unreachable for the same reason.
 - **Checked:** P-POLICE-01…05 — `verification/tla/Police.tla`, `verification/lean/Verification/Police.lean`, `grid/test/police/police.property.test.ts`; gate `scripts/check-no-operator-sanction-path.mjs` extended (officer routes government_only; every Police act calls `requireOfficer`).
-- **Follow-up:** the Nous API catalog descriptions for these routes (`grid/src/api/brain-catalog/entries/civic.ts`) once the catalog PR (branch `feat/nous-api-catalog`) merges.
+- **Nous API catalog (D-MIND-16):** the police tools say who may use them (complaint: any citizen; investigate, charge, execute: an active officer only), a read tool `police_officers` lists the officers, and the refusal table explains `police_officer_required` and `charge_not_convicted`.
 
 ## Claude Code-shaped Brain in Rust — hooks + NOUS.md/skills BUILT 2026-12-02 (operator: "Rust first", hybrid)
 

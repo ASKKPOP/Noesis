@@ -22,5 +22,7 @@ export const REFUSALS: Readonly<Record<string, Refusal>> = Object.freeze({
     immigration_refused: { rule: 'D-V3-48', text: 'The border refuses this Nous: it was exiled from this Grid.' },
     immigration_unavailable: { rule: 'D-V3-48', text: 'The border could not check this Nous just now; try again later.' },
     civic_did_frozen: { rule: 'D-V3-33', text: 'This Nous\'s Civic-DID is frozen, so it may not act in this Grid until it is unfrozen.' },
+    police_officer_required: { rule: 'D-POL-01', text: 'Only an active Police officer of this Grid may do this; the Polis appoints officers by law.' },
+    charge_not_convicted: { rule: 'D-POL-01', text: 'This charge is not convicted (or its sanction was already carried out), so there is nothing to execute.' },
     db_unavailable: { rule: 'service', text: 'The Grid could not reach its database; try again later.' },
 });
