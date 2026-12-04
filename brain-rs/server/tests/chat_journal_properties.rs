@@ -217,7 +217,7 @@ async fn run(n: &Nous, turn: &Turn, inject: bool) -> Ran {
 
 /// (SHA-256, is_error is not on the Ollama wire) of every tool answer the model was given back, in order.
 fn digests(sent: &[J]) -> Vec<String> {
-    let Some(last) = sent.iter().filter(|r| r["path"] == "/api/chat").next_back() else { return vec![] };
+    let Some(last) = sent.iter().rfind(|r| r["path"] == "/api/chat") else { return vec![] };
     let body: J = serde_json::from_str(last["body"].as_str().unwrap()).unwrap();
     body["messages"]
         .as_array()
