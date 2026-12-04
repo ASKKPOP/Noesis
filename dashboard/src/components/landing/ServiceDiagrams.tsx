@@ -96,6 +96,10 @@ const TOPOLOGY_SVG = `<svg viewBox="0 0 900 660" role="img" aria-label="Noēsis 
     <text class="t-title" x="638" y="319" text-anchor="middle">Grid API</text>
     <text class="t-sub"  x="638" y="335" text-anchor="middle">:8080 REST + WS · engine</text>
     <text class="t-sub"  x="638" y="352" text-anchor="middle" style="fill:var(--accent2)">api.\${DOMAIN}</text>
+    <rect class="svgbox" x="752" y="298" width="132" height="64" rx="7" style="stroke:var(--accent2)"/>
+    <text class="t-title" x="818" y="319" text-anchor="middle">Wiki</text>
+    <text class="t-sub"  x="818" y="335" text-anchor="middle">:80 static</text>
+    <text class="t-sub"  x="818" y="352" text-anchor="middle" style="fill:var(--accent2)">\${DOMAIN}/wiki</text>
 
     <!-- ===== BAND: cognition ===== -->
     <rect class="svgband" x="10" y="408" width="880" height="86" rx="8"/>
@@ -110,11 +114,7 @@ const TOPOLOGY_SVG = `<svg viewBox="0 0 900 660" role="img" aria-label="Noēsis 
 
     <!-- ===== BAND: data/infra ===== -->
     <rect class="svgband" x="10" y="524" width="880" height="92" rx="8"/>
-    <text class="t-band" x="22" y="518">Data &amp; infrastructure — LOCAL network (coturn needs a public IP for P2P)</text>
-    <rect class="svgbox" x="538" y="542" width="150" height="58" rx="7" style="stroke:var(--req)"/>
-    <text class="t-title" x="613" y="563" text-anchor="middle">MySQL 8.0</text>
-    <text class="t-sub"  x="613" y="579" text-anchor="middle">:3306 · required</text>
-    <text class="t-sub"  x="613" y="593" text-anchor="middle" style="fill:var(--muted2)">local / internal</text>
+    <text class="t-band" x="22" y="518">Infrastructure — coturn needs a public IP for P2P</text>
     <rect class="svgbox" x="702" y="542" width="182" height="58" rx="7" style="stroke:var(--opt)"/>
     <text class="t-title" x="793" y="563" text-anchor="middle">coturn (STUN/TURN)</text>
     <text class="t-sub"  x="793" y="579" text-anchor="middle">:3478 / :5349 · P2P relay</text>
@@ -133,9 +133,7 @@ const TOPOLOGY_SVG = `<svg viewBox="0 0 900 660" role="img" aria-label="Noēsis 
     <path class="edge" d="M420,238 L270,298"/>
     <path class="edge" d="M460,238 L444,298"/>
     <path class="edge-acc" d="M500,238 L620,298"/>
-    <!-- grid -> mysql -->
-    <path class="edge-acc" d="M630,362 L620,542"/>
-    <text class="edge-lbl" x="628" y="455">SQL</text>
+    <path class="edge" d="M540,238 L818,298"/>
     <!-- grid -> brains (unix socket) -->
     <path class="edge" d="M640,362 L610,424"/>
     <text class="edge-lbl" x="612" y="398">unix socket</text>
@@ -234,8 +232,8 @@ const LOCAL_AI_MAP_SVG = `<svg viewBox="0 0 980 560" role="img" aria-label="Type
 
     <!-- Supporting -->
     <rect class="box" x="618" y="326" width="100" height="60" rx="8"/>
-    <text class="t-title" x="668" y="350" text-anchor="middle" style="font-size:11px">MySQL</text>
-    <text class="t-sub" x="668" y="368" text-anchor="middle">state</text>
+    <text class="t-title" x="668" y="350" text-anchor="middle" style="font-size:11px">Wiki</text>
+    <text class="t-sub" x="668" y="368" text-anchor="middle">/wiki</text>
     <rect class="box" x="728" y="326" width="106" height="60" rx="8"/>
     <text class="t-title" x="781" y="350" text-anchor="middle" style="font-size:11px">Dashboard</text>
     <text class="t-sub" x="781" y="368" text-anchor="middle">dash.\${DOMAIN}</text>
@@ -257,8 +255,6 @@ const LOCAL_AI_MAP_SVG = `<svg viewBox="0 0 980 560" role="img" aria-label="Type
     <path class="edge" d="M820,130 L850,146"/>
     <!-- registry -> grid -->
     <path class="edge" d="M865,220 L800,236"/>
-    <!-- grid -> mysql -->
-    <path class="edge-acc" d="M700,310 L675,326"/>
     <!-- brain P2P -> coturn (dashed) -->
     <path class="edge" d="M198,406 C198,500 600,500 700,462" style="stroke-dasharray:4 4;stroke:var(--vio)"/>
     <text class="lbl" x="430" y="498" style="fill:var(--vio)">optional P2P to other operators' Brains</text>
