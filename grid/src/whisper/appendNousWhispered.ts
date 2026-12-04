@@ -33,7 +33,7 @@ import type { AuditChain } from '../audit/chain.js';
 import type { AuditEntry } from '../audit/types.js';
 import { WHISPER_FORBIDDEN_KEYS } from '../audit/broadcast-allowlist.js';
 import { WHISPERED_KEYS, type NousWhisperedPayload } from './types.js';
-import { NOESIS_DID_RE as DID_RE, HEX64_RE } from '../util/id-patterns.js';
+import { NOUS_ACTOR_DID_RE as DID_RE, HEX64_RE } from '../util/id-patterns.js';
 export { DID_RE, HEX64_RE };
 
 /**

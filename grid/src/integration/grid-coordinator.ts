@@ -192,6 +192,11 @@ export class GridCoordinator {
      */
     despawnNous(nousDid: string): void {
         this.runners.delete(nousDid);
+        // The Civic-DID binding goes with it: a deleted Nous's own token must reach no runner
+        // (P-PLACE-03).
+        for (const [civicDid, runner] of this.civicDidIndex) {
+            if (runner.nousDid === nousDid) this.civicDidIndex.delete(civicDid);
+        }
     }
 
     /** Number of active runners. */

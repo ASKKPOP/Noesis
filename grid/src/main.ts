@@ -51,6 +51,7 @@ import { TREASURY_DID } from './api/routes/registry.js';
 import type { GenesisConfig } from './genesis/types.js';
 import { createImmigration } from './immigration/service.js';
 import { CourtService } from './court/court-service.js';
+import { createPlacer } from './integration/first-act-place.js';
 import { PoliceStore } from './police/police-store.js';
 import type { FastifyInstance } from 'fastify';
 import type { SpawnNousDeps } from './api/operator/spawn-system-nous.js';
@@ -485,6 +486,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     // Civic-DID on issuance and (b) dispatch external actions to the audit chain.
     // The coordinator is not clock-subscribed (no startListening) — passive.
     const coordinator = new GridCoordinator(launcher);
+    let makeRunner!: (nousDid: string, nousName: string) => NousRunner;
     {
         // Disconnected stub: connected=false short-circuits every pull-model call
         // (on_tick/on_message early-return), so these methods are never invoked.
@@ -499,28 +501,29 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             queryMemory: async () => ({ entries: [] }),
             forceTelos: async () => ({ telos_hash_before: '', telos_hash_after: '' }),
         };
+        makeRunner = (nousDid: string, nousName: string): NousRunner => new NousRunner({
+            nousDid,
+            nousName,
+            bridge: stubBridge,
+            space: launcher.space,
+            audit: chain ?? launcher.audit,   // persist to MySQL when wired
+            registry: launcher.registry,
+            economy: launcher.economy,
+            reviewer,
+            groupStore,
+            ...(peerMessages ? { peerMessages } : {}),
+            // Phase 62.6-04 (D-7 / D-13): inject Ledger-A settlement deps so agent-trade
+            // settle moves on nous_accounts between resolved civic-DIDs. Wired only when the
+            // DB (and thus civicDidStore/nousAccountStore) is present — otherwise the settle
+            // path treats trades as unresolved (trade.rejected{not_found}), never Ledger-B.
+            ...(nousAccountStore && civicDidStore
+                ? { accountStore: nousAccountStore, civicDidStore, gridName: config.genesisConfig.gridName }
+                : {}),
+        });
         const availableRegions = new Set(config.genesisConfig.regions.map((r) => r.id));
         for (const seed of SEED_NOUS) {
             if (!availableRegions.has(seed.region)) continue;
-            coordinator.addRunner(new NousRunner({
-                nousDid: seed.did,
-                nousName: seed.name,
-                bridge: stubBridge,
-                space: launcher.space,
-                audit: chain ?? launcher.audit,   // persist to MySQL when wired
-                registry: launcher.registry,
-                economy: launcher.economy,
-                reviewer,
-                groupStore,
-                ...(peerMessages ? { peerMessages } : {}),
-                // Phase 62.6-04 (D-7 / D-13): inject Ledger-A settlement deps so agent-trade
-                // settle moves on nous_accounts between resolved civic-DIDs. Wired only when the
-                // DB (and thus civicDidStore/nousAccountStore) is present — otherwise the settle
-                // path treats trades as unresolved (trade.rejected{not_found}), never Ledger-B.
-                ...(nousAccountStore && civicDidStore
-                    ? { accountStore: nousAccountStore, civicDidStore, gridName: config.genesisConfig.gridName }
-                    : {}),
-            }));
+            coordinator.addRunner(makeRunner(seed.did, seed.name));
         }
     }
     // A Nous keeps its Civic-DID across restarts; the coordinator's index does not.
@@ -555,6 +558,33 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         groupStore,
         catalogStore,
         coordinator,   // Phase 38: external Brain action dispatch + WIRE-02 Civic-DID binding
+        // P-PLACE-01..03: an enrolled Nous gets its place on its first act.
+        ...(civicDidStore
+            ? {
+                placeOnFirstAct: createPlacer({
+                    civicHolder: (civicDid) => civicDidStore.get(config.genesisConfig.gridName, civicDid),
+                    publicKey: async (existenceDid) => {
+                        const token = await brainTokenStore?.getByDid(existenceDid);
+                        const x = token?.publicKeyJwk['x'];
+                        return typeof x === 'string' ? x : existenceDid;
+                    },
+                    registry: launcher.registry,
+                    space: launcher.space,
+                    spawn: (name, did, publicKey, region) => launcher.spawnNous(name, did, publicKey, region),
+                    region: config.genesisConfig.regions[0]!.id,
+                    coordinator,
+                    makeRunner,
+                    ...(store
+                        ? {
+                            persist: async (record, position) => {
+                                await store.registry.upsert(config.genesisConfig.gridName, record);
+                                if (position) await store.space.upsertPosition(config.genesisConfig.gridName, position);
+                            },
+                        }
+                        : {}),
+                }),
+            }
+            : {}),
         gridRegistry,
         relationships: launcher.relationships,
         humanRegistry,
