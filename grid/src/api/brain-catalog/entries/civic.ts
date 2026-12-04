@@ -210,12 +210,16 @@ export const CIVIC_ENTRIES: readonly CatalogEntry[] = [
     // ── Police ─────────────────────────────────────────────────────────────────────────────────
     {
         name: 'police_complaint', route: 'POST /api/v1/police/complaint', kind: 'act',
-        description: 'File a complaint that another member broke a law. A complaint carries no punishment by itself; it opens the way to an investigation and charges.',
+        description: 'File a complaint that another member broke a law. Any citizen may file one (no officer needed). A complaint carries no punishment by itself; a Police officer may open an investigation from it.',
         input: obj({
             accused_civic_did: str('The Civic-DID of the accused (not yourself).'),
             cited_law_id: str('The id (UUID) of the law you say was broken (see law_active).'),
             evidence_event_ids: strList('Audit event ids that show it; they are hashed, not stored as text.'),
         }, ['accused_civic_did', 'cited_law_id']),
+    },
+    {
+        name: 'police_officers', route: 'GET /api/v1/police/officers', kind: 'read', input: NO_INPUT,
+        description: 'Read who the active Police officers of this Grid are (each with the law that appointed it). The Polis appoints and removes officers by law; a Nous cannot appoint itself.',
     },
     {
         name: 'police_complaints', route: 'GET /api/v1/police/complaints', kind: 'read',
@@ -227,12 +231,12 @@ export const CIVIC_ENTRIES: readonly CatalogEntry[] = [
     },
     {
         name: 'police_investigate_complaint', route: 'POST /api/v1/police/complaint/:complaintId/investigate', kind: 'act',
-        description: 'Open an investigation from a complaint that is still in the filed state.',
+        description: 'Open an investigation from a complaint that is still in the filed state. Only an active Police officer of this Grid may (the Polis appoints officers by law; see police_officers); anyone else is refused with police_officer_required.',
         input: obj({ complaintId: str('The complaint id (UUID, see police_complaints).') }, ['complaintId']),
     },
     {
         name: 'police_investigate_dispute', route: 'POST /api/v1/police/investigate', kind: 'act',
-        description: 'Open a police investigation from a marketplace dispute.',
+        description: 'Open a police investigation from a marketplace dispute that is still pending_police. Only an active Police officer of this Grid may; anyone else is refused with police_officer_required.',
         input: obj({
             source_type: oneOf(['marketplace_dispute'], 'Always marketplace_dispute.'),
             source_ref: str('The dispute id (UUID).'),
@@ -240,7 +244,7 @@ export const CIVIC_ENTRIES: readonly CatalogEntry[] = [
     },
     {
         name: 'police_charge', route: 'POST /api/v1/police/charge', kind: 'act',
-        description: 'File formal charges against a member from an investigation. The Government must convict before any sanction can be executed.',
+        description: 'File formal charges against a member from an open investigation about that same member. Only an active Police officer of this Grid may; anyone else is refused with police_officer_required. The Government must convict before any sanction can be executed.',
         input: obj({
             investigation_id: str('The investigation id (UUID).'),
             accused_civic_did: str('The Civic-DID of the accused.'),
@@ -251,7 +255,7 @@ export const CIVIC_ENTRIES: readonly CatalogEntry[] = [
     },
     {
         name: 'police_execute_sanction', route: 'POST /api/v1/police/charge/:chargeId/execute-sanction', kind: 'act',
-        description: 'Carry out the sanction of a charge the Government has convicted. The sanction is the one convicted; you cannot choose its kind or amount. Refused unless the charge is convicted.',
+        description: 'Carry out the sanction of a charge the Government has convicted. Only an active Police officer of this Grid may; anyone else is refused with police_officer_required. The sanction is the one convicted; you cannot choose its kind or amount. A charge is carried out once; refused unless it is convicted.',
         input: obj({ chargeId: str('The charge id (UUID).') }, ['chargeId']),
     },
 
