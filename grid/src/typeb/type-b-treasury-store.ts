@@ -12,9 +12,11 @@ import { appendTreasuryDormancyEntered } from '../audit/append-treasury-dormancy
 import { appendTreasuryRevived } from '../audit/append-treasury-revived.js';
 import { appendTreasuryStipendPaid } from '../audit/append-treasury-stipend-paid.js';
 import { appendTreasuryLowPowerEntered } from '../audit/append-treasury-low-power-entered.js';
-import { ENDOWMENT_RUNWAY_MONTHS, LOW_POWER_THRESHOLD_MONTHS, splitTypeBEarning } from './types.js';
+import { ENDOWMENT_RUNWAY_MONTHS, splitTypeBEarning } from './types.js';
 import { planDonation, type TreasuryStatus } from './donation.js';
-import { debitAccountOnConn } from '../economy/wei-ops.js';
+import { planEndowment } from './endowment.js';
+import { planStipend } from './stipend.js';
+import { creditTreasuryWeiOnConn, debitAccountOnConn, debitTreasuryWeiOnConn } from '../economy/wei-ops.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -23,17 +25,51 @@ export interface TypeBTreasuryRow { bios_balance: number; status: string; runway
 export class TypeBTreasuryStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain) {}
 
-    /** Foundation endows a new Type B Nous at birth. */
-    async endow(p: { gridName: string; typeBDid: string; amount: number; runwayMonths?: number; tick: number }): Promise<void> {
+    /** The Polis endows a Type B Nous out of the civic treasury (D-MONEY-01: no internal mint).
+     *  One transaction: lock the Type B's treasury row (it may not exist yet), lock the civic
+     *  treasury, debit it, then create or credit the Type B row (status active). Throws
+     *  'insufficient_treasury_wei' when the civic treasury cannot cover the amount, and then
+     *  nothing changes. treasury.endowment_granted is emitted only after the commit.
+     *  P-ENDOW-01..04. */
+    async endow(p: { gridName: string; typeBDid: string; amountWei: bigint; runwayMonths?: number; tick: number }): Promise<{ balance: bigint; treasuryBalance: bigint }> {
+        if (p.amountWei <= 0n) throw new Error('invalid_amount');
         const runway = p.runwayMonths ?? ENDOWMENT_RUNWAY_MONTHS;
-        await this.pool.query(
-            `INSERT INTO type_b_treasury (grid_name, type_b_did, bios_balance, runway_months, status, endowed_tick)
-             VALUES (?, ?, ?, ?, 'active', ?)
-             ON DUPLICATE KEY UPDATE bios_balance = bios_balance + VALUES(bios_balance),
-               runway_months = VALUES(runway_months), status = 'active'`,
-            [p.gridName, p.typeBDid, p.amount, runway, p.tick],
-        );
-        appendTreasuryEndowmentGranted(this.audit, { endowment_amount: p.amount, runway_months: runway, tick: p.tick, type_b_did_hash: sha256Hex(p.typeBDid) });
+        const conn = await this.pool.getConnection();
+        let result: { balance: bigint; treasuryBalance: bigint };
+        try {
+            await conn.beginTransaction();
+            const [tRows] = await conn.query<RowDataPacket[]>(
+                `SELECT bios_balance, status FROM type_b_treasury WHERE grid_name = ? AND type_b_did = ? FOR UPDATE`,
+                [p.gridName, p.typeBDid],
+            );
+            const [cRows] = await conn.query<RowDataPacket[]>(
+                `SELECT balance_wei FROM civic_treasury WHERE grid_name = ? FOR UPDATE`,
+                [p.gridName],
+            );
+            const plan = planEndowment({
+                civicBalance: BigInt(String(cRows[0]?.balance_wei ?? 0)),
+                typeBBalance: BigInt(String(tRows[0]?.bios_balance ?? 0)),
+                amount: p.amountWei,
+            });
+            if (!plan.ok) throw new Error(plan.reason);
+            await debitTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: p.amountWei, currentTick: p.tick });
+            await conn.query(
+                `INSERT INTO type_b_treasury (grid_name, type_b_did, bios_balance, runway_months, status, endowed_tick)
+                 VALUES (?, ?, ?, ?, 'active', ?)
+                 ON DUPLICATE KEY UPDATE bios_balance = bios_balance + VALUES(bios_balance),
+                   runway_months = VALUES(runway_months), status = 'active'`,
+                [p.gridName, p.typeBDid, p.amountWei.toString(), runway, p.tick],
+            );
+            await conn.commit();
+            result = { balance: plan.typeBAfter, treasuryBalance: plan.civicAfter };
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* ignore rollback error */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
+        appendTreasuryEndowmentGranted(this.audit, { endowment_amount: Number(p.amountWei), runway_months: runway, tick: p.tick, type_b_did_hash: sha256Hex(p.typeBDid) });
+        return result;
     }
 
     async get(gridName: string, typeBDid: string): Promise<TypeBTreasuryRow | null> {
@@ -97,28 +133,49 @@ export class TypeBTreasuryStore {
         }
     }
 
-    /** Deduct the daily infrastructure (compute) stipend. Always emits treasury.stipend_paid.
-     *  Exhaustion (≤0) → dormancy; runway below the low-power threshold → low-power mode. NEVER
-     *  bios.death (D-V3-25). Returns the new balance + resulting status. */
-    async payStipend(p: { gridName: string; typeBDid: string; stipendAmount: number; tick: number }): Promise<{ balance: number; status: 'active' | 'low_power' | 'dormant' } | null> {
-        const before = await this.get(p.gridName, p.typeBDid);
-        if (!before) return null;
-        const balance = Math.max(0, before.bios_balance - p.stipendAmount);
-        const hash = sha256Hex(p.typeBDid);
-        appendTreasuryStipendPaid(this.audit, { stipend_amount: p.stipendAmount, tick: p.tick, type_b_did_hash: hash });
-
-        if (balance <= 0) {
-            await this.pool.query(`UPDATE type_b_treasury SET bios_balance = 0, status = 'dormant' WHERE grid_name = ? AND type_b_did = ?`, [p.gridName, p.typeBDid]);
-            appendTreasuryDormancyEntered(this.audit, { tick: p.tick, type_b_did_hash: hash });
-            return { balance: 0, status: 'dormant' };
+    /** Pay the daily infrastructure (compute) stipend from a Type B treasury to the Grid's civic
+     *  treasury (D-MONEY-01: no wei destroyed; operator decision 2026-12-04, D-MONEY-13). One
+     *  transaction: lock the Type B row, take the stipend (or the whole balance when it holds
+     *  less), credit the civic treasury with exactly that. Left at 0 → dormancy; runway below the
+     *  low-power threshold → low-power mode. NEVER bios.death (D-V3-25). treasury.stipend_paid
+     *  (with the wei actually moved) and any transition are emitted after the commit.
+     *  Returns null when the Type B has no treasury. P-STIPEND-01..04. */
+    async payStipend(p: { gridName: string; typeBDid: string; stipendWei: bigint; tick: number }): Promise<{ balance: bigint; status: TreasuryStatus; paid: bigint } | null> {
+        if (p.stipendWei <= 0n) throw new Error('invalid_amount');
+        const conn = await this.pool.getConnection();
+        let plan;
+        try {
+            await conn.beginTransaction();
+            const [tRows] = await conn.query<RowDataPacket[]>(
+                `SELECT bios_balance, status FROM type_b_treasury WHERE grid_name = ? AND type_b_did = ? FOR UPDATE`,
+                [p.gridName, p.typeBDid],
+            );
+            if (tRows.length === 0) {
+                await conn.rollback();
+                return null;
+            }
+            plan = planStipend({
+                typeBBalance: BigInt(String(tRows[0]!.bios_balance)),
+                status: tRows[0]!.status as TreasuryStatus,
+                stipend: p.stipendWei,
+            });
+            await conn.query(
+                `UPDATE type_b_treasury SET bios_balance = bios_balance - ?, status = ? WHERE grid_name = ? AND type_b_did = ?`,
+                [plan.moved.toString(), plan.status, p.gridName, p.typeBDid],
+            );
+            if (plan.moved > 0n) await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: plan.moved, currentTick: p.tick });
+            await conn.commit();
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* ignore rollback error */ }
+            throw err;
+        } finally {
+            conn.release();
         }
-        // monthly burn ≈ daily stipend × 30; low-power when runway dips under the threshold.
-        const lowPower = balance < LOW_POWER_THRESHOLD_MONTHS * p.stipendAmount * 30;
-        const status: 'active' | 'low_power' = lowPower ? 'low_power' : 'active';
-        await this.pool.query(`UPDATE type_b_treasury SET bios_balance = ?, status = ? WHERE grid_name = ? AND type_b_did = ?`, [balance, status, p.gridName, p.typeBDid]);
-        // Emit the transition only when first crossing from active → low-power.
-        if (lowPower && before.status === 'active') appendTreasuryLowPowerEntered(this.audit, { tick: p.tick, type_b_did_hash: hash });
-        return { balance, status };
+        const hash = sha256Hex(p.typeBDid);
+        appendTreasuryStipendPaid(this.audit, { stipend_amount: Number(plan.moved), tick: p.tick, type_b_did_hash: hash });
+        if (plan.dormant) appendTreasuryDormancyEntered(this.audit, { tick: p.tick, type_b_did_hash: hash });
+        if (plan.enteredLowPower) appendTreasuryLowPowerEntered(this.audit, { tick: p.tick, type_b_did_hash: hash });
+        return { balance: plan.typeBAfter, status: plan.status, paid: plan.moved };
     }
 
     /** Apply a gross Type B marketplace earning: 70% credited to the Type B treasury, 30% is the
