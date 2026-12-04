@@ -57,12 +57,12 @@ final class BrainEngineTests: XCTestCase {
 
     /// The entries both engines must agree on (P-BRAINENG-03).
     static let shared = ["BRAIN_HTTP_SECRET", "BRAIN_HTTP_PORT", "BRAIN_HTTP_HOST", "BRAIN_DATA_DIR", "NOUS_NAME",
-                         "LLM_PROVIDER", "LLM_MODEL", "OLLAMA_HOST", "ANTHROPIC_API_KEY", "HOME"]
+                         "LLM_PROVIDER", "LLM_MODEL", "OLLAMA_HOST", "ANTHROPIC_API_KEY", "HOME", "GRID_URL"]
 
     func testP_BRAINENG_01_02_03_theLaunchFollowsTheChoice() {
         var g = Gen(state: Self.seed())
         var started = [BrainEngine.python: 0, .rust: 0]
-        var refusedOnGrid = 0
+        var onGrid = 0
         var tools = 0
         for n in 0..<Self.cases {
             let s = Self.randomSettings(&g)
@@ -81,12 +81,6 @@ final class BrainEngineTests: XCTestCase {
                 XCTAssertEqual(got, old, "case \(n)")
                 if case .success = got { started[.python, default: 0] += 1 }
             case .rust:
-                if BrainLaunch.joinsGrid(s) {
-                    // P-BRAINENG-02
-                    XCTAssertEqual(got, .failure(LaunchProblem(BrainLaunch.rustOnGrid)), "case \(n)")
-                    refusedOnGrid += 1
-                    continue
-                }
                 guard let p = program, exists(p) else {
                     XCTAssertEqual(got, .failure(LaunchProblem(BrainLaunch.rustMissing)), "case \(n)")
                     continue
@@ -100,7 +94,9 @@ final class BrainEngineTests: XCTestCase {
                     started[.rust, default: 0] += 1
                     XCTAssertEqual(c.executable, p)
                     XCTAssertEqual(c.arguments, [])
-                    XCTAssertNil(c.environment["GRID_URL"], "never a Grid for the Rust Brain")
+                    // P-BRAINENG-02 (since port piece P3a): on a Grid exactly when the Nous joins one
+                    XCTAssertEqual(c.environment["GRID_URL"] != nil && c.environment["GRID_URL"] != "", BrainLaunch.joinsGrid(s), "case \(n)")
+                    if BrainLaunch.joinsGrid(s) { onGrid += 1 }
                     XCTAssertNil(c.environment["PYTHONUNBUFFERED"])
                     XCTAssertEqual(c.environment["BRAIN_HTTP_HOST"], "127.0.0.1")
                     // P-BRAINENG-01: its tools come from the installed Brain package when there is one
@@ -132,7 +128,7 @@ final class BrainEngineTests: XCTestCase {
         // the generator reaches every outcome
         XCTAssertGreaterThan(started[.python]!, 50)
         XCTAssertGreaterThan(started[.rust]!, 50)
-        XCTAssertGreaterThan(refusedOnGrid, 50)
+        XCTAssertGreaterThan(onGrid, 20)
         XCTAssertGreaterThan(tools, 20)
     }
 

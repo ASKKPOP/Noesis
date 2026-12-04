@@ -5,8 +5,9 @@
    The owner switches the engine and the "joins the Grid" setting at any time, presses Start and
    Stop; the Brain exits at any time and the app starts it again while it is meant to run.
    P-BRAINENG-01: the engine is the owner's choice at start; a running Brain keeps its engine.
-   P-BRAINENG-02: the Rust Brain never runs for a Nous set to join a Grid, nor without the
-     program; a refused start is shown and retried, never started.
+   P-BRAINENG-02 (revised 2026-12-04, port piece P3a, operator "Rust Brain joins Grid"): the Rust
+     Brain never runs without the program; a Brain that starts is on the Grid exactly when the Nous
+     joins one; a refused start is shown and retried, never started.
    Liveness: while the Brain is meant to run and the settings allow it, it ends up running. *)
 EXTENDS Naturals
 
@@ -20,7 +21,7 @@ vars == <<engine, joins, keep, running, runEngine, runJoins, problem, events, Ha
 Engines == {"python", "rust"}
 
 \* BrainLaunch.command: may this start go ahead?
-Allowed(e, j) == e = "python" \/ (e = "rust" /\ ~j /\ HasRustProgram)
+Allowed(e, j) == e = "python" \/ (e = "rust" /\ HasRustProgram)
 
 Init == /\ engine \in Engines /\ joins \in BOOLEAN /\ keep = FALSE /\ running = FALSE
         /\ runEngine = "python" /\ runJoins = FALSE /\ problem = FALSE /\ events = 0
@@ -56,8 +57,9 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Retry)
 TypeOK == engine \in Engines /\ joins \in BOOLEAN /\ keep \in BOOLEAN /\ running \in BOOLEAN
           /\ runEngine \in Engines /\ runJoins \in BOOLEAN /\ problem \in BOOLEAN /\ events \in 0..MaxEvents
 
-\* P-BRAINENG-02: never the Rust Brain for a Nous that joins a Grid, never without the program.
-RustNeverOnGrid == running /\ runEngine = "rust" => (~runJoins /\ HasRustProgram)
+\* P-BRAINENG-02: never the Rust Brain without the program; on the Grid exactly when the Nous joins one
+\* (runJoins is set from the setting at each start; see Launch).
+RustNeedsProgram == running /\ runEngine = "rust" => HasRustProgram
 \* A refused start is shown and nothing runs.
 RefusalShown == problem => ~running
 

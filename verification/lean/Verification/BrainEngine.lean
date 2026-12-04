@@ -31,7 +31,7 @@ structure Shared where
 
 inductive Outcome where
   | python (dir : String) (config : String) (shared : Shared)
-  | rust (program : String) (config : String) (shared : Shared)
+  | rust (program : String) (config : String) (shared : Shared) (onGrid : Bool)
   | refused (why : String)
   deriving DecidableEq, Repr
 
@@ -48,10 +48,9 @@ def command (s : Settings) (program : Option String) (sh : Shared) : Outcome :=
     else if s.config = "" then .refused "no config"
     else .python s.brainDir s.config sh
   | .rust =>
-    if s.joinsGrid then .refused "rust on a grid"
-    else match program with
+    match program with
       | none => .refused "no program"
-      | some p => if s.config = "" then .refused "no config" else .rust p (configFile s) sh
+      | some p => if s.config = "" then .refused "no config" else .rust p (configFile s) sh s.joinsGrid
 
 /-- The app installs the Brain package when it has none, for either engine: the Python engine runs it,
 the Rust engine runs its tools from it (operator 2026-12-02, "Automatic"; P4L step 5c). -/
@@ -61,18 +60,26 @@ def needsPythonInstall (s : Settings) : Bool := s.brainDir == ""
 def toolsCommand (s : Settings) : Option String :=
   if s.engine = .rust && s.brainDir ≠ "" && s.pythonOk then some s.brainDir else none
 
-/-- P-BRAINENG-02: the Rust Brain is never started for a Nous that joins a Grid. -/
-theorem rust_never_on_a_grid (s : Settings) (p : Option String) (sh : Shared) (h : s.joinsGrid = true) :
-    ∀ q c x, command s p sh ≠ .rust q c x := by
-  intro q c x
-  unfold command
-  cases s.engine <;> simp [h]
-  repeat' split
-  all_goals simp
+/-- P-BRAINENG-02 (revised 2026-12-04, port piece P3a): a Rust Brain that starts is on the Grid exactly
+when the Nous joins one. -/
+theorem rust_on_a_grid_iff_joins (s : Settings) (p : Option String) (sh : Shared) (q c : String) (x : Shared) (g : Bool)
+    (h : command s p sh = .rust q c x g) : g = s.joinsGrid := by
+  unfold command at h
+  revert h
+  cases s.engine <;> simp
+  · repeat' split
+    all_goals simp
+  · cases p with
+    | none => simp
+    | some p' =>
+      simp only
+      split
+      · simp
+      · intro h; simp at h; exact h.2.2.2.symm
 
 /-- P-BRAINENG-02: nor without the program inside the app. -/
-theorem rust_needs_the_program (s : Settings) (sh : Shared) : ∀ q c x, command s none sh ≠ .rust q c x := by
-  intro q c x
+theorem rust_needs_the_program (s : Settings) (sh : Shared) : ∀ q c x g, command s none sh ≠ .rust q c x g := by
+  intro q c x g
   unfold command
   cases s.engine <;> simp
   repeat' split
@@ -85,9 +92,9 @@ theorem python_ignores_the_program (s : Settings) (p q : Option String) (sh : Sh
 
 /-- P-BRAINENG-01: the Rust engine needs no Brain folder and no Python. -/
 theorem rust_needs_no_python (s : Settings) (p : String) (sh : Shared)
-    (h1 : s.engine = .rust) (h2 : s.joinsGrid = false) (h3 : s.config ≠ "") :
-    command s (some p) sh = .rust p (configFile s) sh := by
-  simp [command, h1, h2, h3]
+    (h1 : s.engine = .rust) (h3 : s.config ≠ "") :
+    command s (some p) sh = .rust p (configFile s) sh s.joinsGrid := by
+  simp [command, h1, h3]
 
 /-- P-BRAINENG-01: the app installs the Brain package exactly when it has none, whatever the engine. -/
 theorem install_when_missing (s : Settings) : needsPythonInstall s = true ↔ s.brainDir = "" := by
@@ -105,15 +112,15 @@ theorem tools_only_from_an_installed_brain (s : Settings) (c : String) (h : tool
 /-- P-BRAINENG-03: when both engines start, they are given the same Nous and the same file
 (a relative path, which Python reads from its Brain folder, is resolved against that folder). -/
 theorem same_nous_both_engines (s : Settings) (p : String) (sh : Shared)
-    (hp : s.brainDir ≠ "") (hc : s.config ≠ "") (hpy : s.pythonOk = true) (hg : s.joinsGrid = false) :
+    (hp : s.brainDir ≠ "") (hc : s.config ≠ "") (hpy : s.pythonOk = true) :
     command { s with engine := .python } (some p) sh = .python s.brainDir s.config sh ∧
-    command { s with engine := .rust } (some p) sh = .rust p (configFile s) sh ∧
+    command { s with engine := .rust } (some p) sh = .rust p (configFile s) sh s.joinsGrid ∧
     configFile s = (if s.config.startsWith "/" then s.config else s.brainDir ++ "/" ++ s.config) := by
-  refine ⟨by simp [command, hp, hpy, hc], by simp [command, hg, hc, configFile], ?_⟩
+  refine ⟨by simp [command, hp, hpy, hc], by simp [command, hc, configFile], ?_⟩
   unfold configFile
   by_cases hs : s.config.startsWith "/" <;> simp [hs, hp]
 
-#print axioms rust_never_on_a_grid
+#print axioms rust_on_a_grid_iff_joins
 #print axioms rust_needs_the_program
 #print axioms python_ignores_the_program
 #print axioms rust_needs_no_python

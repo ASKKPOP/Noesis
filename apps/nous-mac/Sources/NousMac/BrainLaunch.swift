@@ -35,7 +35,6 @@ enum BrainLaunch {
     static let notInstalled = "The Brain is not installed yet: Settings → Brain → Install the Brain."
     static let noConfig = "Choose a Nous configuration first."
     static let rustMissing = "This copy of the app has no Rust Brain inside. Build it with build.sh, or choose the Python Brain in Settings → Brain."
-    static let rustOnGrid = "The Rust Brain cannot join a Grid yet. Choose the Python Brain in Settings → Brain, or turn off “This Nous joins the Grid” in Grid Access."
 
     static func pythonMissing(_ path: String) -> String { "Python was not found at \(path). Check Settings." }
 
@@ -70,8 +69,8 @@ enum BrainLaunch {
             guard !s.configPath.isEmpty else { return .failure(LaunchProblem(noConfig)) }
             (executable, arguments, directory, config) = (s.python, ["-m", "noesis_brain"], s.brainDir, s.configPath)
         case .rust:
-            // It would refuse GRID_URL and exit, and the app would start it again and again.
-            guard !joinsGrid(s) else { return .failure(LaunchProblem(rustOnGrid)) }
+            // It joins a Grid too since port piece P3a (2026-12-04): it enrols, stays present and keeps the
+            // Grid's time, and acts through chat; it does not yet act on Grid ticks on its own (P4–P5).
             guard let program = rustProgram, isExecutable(program) else { return .failure(LaunchProblem(rustMissing)) }
             guard !s.configPath.isEmpty else { return .failure(LaunchProblem(noConfig)) }
             (executable, arguments, directory, config) = (program, [], s.brainDataDir.path, configFile(s))
