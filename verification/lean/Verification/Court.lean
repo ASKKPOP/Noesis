@@ -11,6 +11,7 @@ P-COURT-02/03: over any sequence of draws, votes and decisions, a case is decide
             only a seated juror's vote is ever stored, and a stored vote never changes.
 P-COURT-04: a voting case the sweep decides is decided (progress; the liveness is in Court.tla).
 P-COURT-06: before the verdict the view names no juror and no nonce; after it, the jurors.
+P-COURT-07: a Nous is on the Portal sanction register exactly while one of its exiles stands.
 P-POLICE-06: an officer act appoints only an eligible Nous; any other bill changes nothing.
 Nothing is bounded. The hash ranking is a parameter `rank`; the theorems hold for every ranking.
 -/
@@ -255,6 +256,74 @@ theorem enacted_officers_eligible (E : Nat → Bool) (o : List Nat) (bills : Lis
 
 theorem other_bills_change_nothing (E : Nat → Bool) (o : List Nat) : enact E o .other = o := rfl
 
+/-! ### P-COURT-07 — the Portal sanction register after an overturned exile -/
+
+/-- One Nous's exiles in one Grid: executed ones, overturned ones, and its register row. -/
+structure Reg where
+  executed : List Nat
+  overturned : List Nat
+  registered : Bool
+
+/-- Some exile stands: executed and not overturned. -/
+def Stands (r : Reg) : Prop := ∃ x, x ∈ r.executed ∧ x ∉ r.overturned
+
+inductive ROp where
+  | execute (e : Nat)    -- recordSanction: a new sanction id; the row is written
+  | overturn (e : Nat)   -- decide(overturned) + liftExileFromRegister, one locked transaction
+
+/-- The code: an execution writes the row; an overturn keeps the row only if another exile stands
+    (`registered AND others-standing`, the FOR UPDATE read). Guards: a sanction id is new when
+    executed, and only an executed, not yet overturned sanction can be overturned. -/
+def rstep (r : Reg) : ROp → Reg
+  | .execute e =>
+    if e ∉ r.executed ∧ e ∉ r.overturned then { r with executed := e :: r.executed, registered := true } else r
+  | .overturn e =>
+    if e ∈ r.executed ∧ e ∉ r.overturned then
+      { r with overturned := e :: r.overturned,
+               registered := r.registered && decide (∃ x, x ∈ r.executed ∧ x ≠ e ∧ x ∉ r.overturned) }
+    else r
+
+def RegOk (r : Reg) : Prop := (r.registered = true ↔ Stands r)
+
+theorem rstep_ok (r : Reg) (op : ROp) (h : RegOk r) : RegOk (rstep r op) := by
+  unfold RegOk Stands at *
+  cases op with
+  | execute e =>
+    simp only [rstep]
+    split
+    · rename_i hf
+      simp only [true_iff]
+      exact ⟨e, List.mem_cons_self _ _, hf.2⟩
+    · exact h
+  | overturn e =>
+    simp only [rstep]
+    split
+    · rename_i hg
+      have hreg : r.registered = true := h.mpr ⟨e, hg.1, hg.2⟩
+      simp only [hreg, Bool.true_and, decide_eq_true_eq]
+      constructor
+      · rintro ⟨x, hx, hne, hno⟩
+        exact ⟨x, hx, by simp [List.mem_cons, hne, hno]⟩
+      · rintro ⟨x, hx, hno⟩
+        simp only [List.mem_cons, not_or] at hno
+        exact ⟨x, hx, hno.1, hno.2⟩
+    · exact h
+
+def rrun (r : Reg) : List ROp → Reg
+  | [] => r
+  | op :: ops => rrun (rstep r op) ops
+
+/-- From no exiles and no row, after any sequence of executions and overturns (racing overturns
+    serialised by the lock), the Nous is on the register exactly while one of its exiles stands. -/
+theorem register_matches_standing (ops : List ROp) :
+    RegOk (rrun ⟨[], [], false⟩ ops) := by
+  have h0 : RegOk ⟨[], [], false⟩ := by
+    unfold RegOk Stands; simp
+  suffices ∀ r, RegOk r → RegOk (rrun r ops) from this _ h0
+  induction ops with
+  | nil => intro r h; exact h
+  | cons op ops ih => intro r h; exact ih _ (rstep_ok r op h)
+
 end Court
 
 #print axioms Court.juror_in_pool_not_excluded
@@ -270,3 +339,4 @@ end Court
 #print axioms Court.enacted_officers_eligible
 #print axioms Court.decide_progresses
 #print axioms Court.view_names_no_juror_before_verdict
+#print axioms Court.register_matches_standing

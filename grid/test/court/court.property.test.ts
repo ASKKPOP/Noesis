@@ -14,6 +14,8 @@
  * P-COURT-04:  after a sweep, no case is left voting past its deadline or with every vote in.
  * P-COURT-05:  an appeal jury shares no juror with the first jury; it overturns only by the rule.
  * P-COURT-06:  before the verdict, the case view and the chain name no juror and show no vote.
+ * P-COURT-07:  a Nous is on this Grid's line of the Portal sanction register exactly while one of its
+ *              exiles here stands (executed, not overturned on appeal).
  *
  * Correctness-critical (sanctions): 10,000 cases × 10 seeds (FC_SEED printed; FC_RUNS to change).
  */
@@ -43,7 +45,13 @@ const STRANGER = 'did:civic:noesis:zed';   // never a citizen
 const ALL = [...NOUS, PERSON, STRANGER];
 const LAW = '11111111-1111-4111-8111-11111111111';
 const lawId = (i: number) => `${LAW}${i % 10}`;
-const CHARGES = [0, 1, 2].map((i) => `5555555${i}-5555-4555-8555-555555555555`);
+const CHARGES = [0, 1, 2, 3].map((i) => `5555555${i}-5555-4555-8555-555555555555`);
+// Charges 0 and 2 both exile NOUS[0] (a second exile of the same Nous: P-COURT-07), 1 is a warning,
+// 3 a freeze (an overturned freeze is lifted).
+const ACCUSED = [0, 1, 0, 2];
+const COMPLAINANT = [1, 2, 3, 4];
+const SANCTION = ['exile', 'warning', 'exile', 'freeze'];
+const passport = (civic: string) => civic.replace('did:civic:noesis:', 'did:noesis:nous:');
 const VOTES: Vote[] = ['guilty', 'not_guilty', 'overturn', 'uphold'];
 
 type Op =
@@ -61,7 +69,7 @@ type Op =
 
 const did = fc.constantFrom(...ALL);
 const nous = fc.constantFrom(...NOUS);
-const ci = fc.nat({ max: 2 });
+const ci = fc.nat({ max: 3 });
 const op: fc.Arbitrary<Op> = fc.oneof(
     { arbitrary: fc.record({ t: fc.constant('cite' as const), did: fc.oneof({ arbitrary: nous, weight: 5 }, { arbitrary: fc.constant(PERSON), weight: 1 }), frozen: fc.oneof({ arbitrary: fc.constant(false), weight: 5 }, { arbitrary: fc.constant(true), weight: 1 }) }), weight: 6 },
     { arbitrary: fc.record({ t: fc.constant('law' as const), act: fc.constantFrom('appoint_police_officer' as const, 'appoint_police_officer' as const, 'remove_police_officer' as const, 'other' as const), officer: did, n: fc.nat({ max: 9 }) }), weight: 2 },
@@ -89,13 +97,14 @@ function fresh(): World {
     const audit = new AuditChain();
     const clock = { t: 100 };
     const nonceN = { n: 0 };
-    // Every charge comes from a complaint: accused = NOUS[i], complainant = NOUS[i+1].
+    // Every charge comes from a complaint; who is accused and who complained is fixed per charge.
     CHARGES.forEach((c, i) => {
         const inv = `4444444${i}-4444-4444-8444-444444444444`, cmp = `2222222${i}-2222-4222-8222-222222222222`;
-        db.complaints.set(cmp, { complaint_id: cmp, grid_name: 'genesis', complainant_civic_did: NOUS[i + 1], accused_civic_did: NOUS[i], status: 'investigating' });
+        db.complaints.set(cmp, { complaint_id: cmp, grid_name: 'genesis', complainant_civic_did: NOUS[COMPLAINANT[i]], accused_civic_did: NOUS[ACCUSED[i]], status: 'investigating' });
         db.seedInvestigation({ investigation_id: inv, source_type: 'complaint', source_ref: cmp });
-        db.seedCharge({ charge_id: c, accused: NOUS[i], sanction: i === 1 ? 'warning' : 'freeze', status: 'filed', investigation_id: inv });
+        db.seedCharge({ charge_id: c, accused: NOUS[ACCUSED[i]], sanction: SANCTION[i], status: 'filed', investigation_id: inv });
     });
+    for (const d of NOUS) db.existence.set(d, passport(d));
     const unfrozen: string[] = [];
     const court = new CourtService({
         pool: db.pool, audit, gridName: 'genesis', nowTick: () => clock.t,
@@ -110,7 +119,7 @@ function excludedNow(w: World, kind: 'trial' | 'appeal', chargeId: string): Set<
     const out = new Set<string>();
     for (const o of w.db.officers.values()) if (o.status === 'active') out.add(String(o.officer_civic_did));
     const i = CHARGES.indexOf(chargeId);
-    out.add(NOUS[i]); out.add(NOUS[i + 1]);
+    out.add(NOUS[ACCUSED[i]]); out.add(NOUS[COMPLAINANT[i]]);
     if (kind === 'appeal') {
         const trial = [...w.db.cases.values()].find((c) => c.kind === 'trial' && c.charge_id === chargeId);
         if (trial) for (const j of w.db.jurors.values()) if (j.case_id === trial.case_id) out.add(String(j.juror_civic_did));
@@ -118,7 +127,7 @@ function excludedNow(w: World, kind: 'trial' | 'appeal', chargeId: string): Set<
     return out;
 }
 
-const seen = { appointed: 0, drawn: 0, appealDrawn: 0, votes: 0, convicted: 0, acquitted: 0, overturned: 0, upheld: 0, pending: 0 };
+const seen = { appointed: 0, drawn: 0, appealDrawn: 0, votes: 0, convicted: 0, acquitted: 0, overturned: 0, upheld: 0, pending: 0, exileLifted: 0, exileKept: 0 };
 
 async function runCase(initial: string[], ops: Op[]): Promise<void> {
     const w = fresh(); holder.w = w;
@@ -292,9 +301,22 @@ async function runCase(initial: string[], ops: Op[]): Promise<void> {
                 expect(trial?.outcome).toBe(after);
             }
         }
+        // P-COURT-07: on the register exactly while an exile of that Nous here stands
+        for (const n of NOUS) {
+            const standing = [...w.db.sanctions.values()].some((sn) => sn.sanction_type === 'exile' && sn.accused_civic_did === n
+                && ![...w.db.appeals.values()].some((a) => a.sanction_id === sn.sanction_id && a.status === 'overturned'));
+            expect(w.db.register.has(`${passport(n)}|genesis`)).toBe(standing);
+        }
         // P-COURT-06 on the chain: no court event carries a raw DID
         for (const e of [...w.audit.query({ eventType: 'court.jury_drawn' }), ...w.audit.query({ eventType: 'court.verdict' })]) {
             expect(JSON.stringify(e.payload)).not.toMatch(/did:/);
+        }
+    }
+    // How often an overturned exile was lifted, or kept because another exile of the Nous stood.
+    for (const a of w.db.appeals.values()) {
+        const sn = w.db.sanctions.get(String(a.sanction_id));
+        if (a.status === 'overturned' && sn?.sanction_type === 'exile') {
+            if (w.db.register.has(`${passport(String(sn.accused_civic_did))}|genesis`)) seen.exileKept++; else seen.exileLifted++;
         }
     }
     for (const c of w.db.cases.values()) {
