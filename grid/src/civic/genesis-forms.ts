@@ -170,7 +170,8 @@ const FORMS: Record<string, FormDoc> = {
 
     // ── civic and mind ──────────────────────────────────────────────────────────
     civic_terminal: block('Civic terminal', [0.6, 0.5, 1.2], 'stone', [screenOn(1.2, 0, 0.05)]),
-    police_desk: block('Police desk', [1.6, 0.8, 1.0], 'stone', [screenOn(1.0, 0, 0.05)]),
+    // Crew #298: the Civic Center service desk's size (w 3.0, d 0.9, h 1.1) and a station finish, not stone.
+    police_desk: block('Police desk', [3.0, 0.9, 1.1], 'polymer_matte', [screenOn(1.1, 0, 0.05)]),
     telos_board: onWall('Goal board', 1.0, 0.7, 'polymer_matte', GLOW),
     deed_journal: block('Deed journal', [0.3, 0.22, 0.05], 'leather'),
     observatory: { base: 'sphere', dims: [1.2, 1.2, 1.2], material: f('glass_clear'), label: 'Observatory', parts: [

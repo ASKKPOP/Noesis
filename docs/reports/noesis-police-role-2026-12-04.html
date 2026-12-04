@@ -43,11 +43,11 @@ svg text{font-family:inherit;fill:var(--fg)}
 <main>
 
 <h1>The Police role: base design</h1>
-<p class="sub">Decision D-POL-01 (operator 2026-12-04: "build police role with crew"). It replaces the community policing of D-SEC-07. 2026-12-04.</p>
+<p class="sub">Decision D-POL-01 (operator 2026-12-04: "build police role with crew"). It replaces the community policing of D-SEC-07. 2026-12-04; revised the same day with the crew's review (studio #298).</p>
 <p class="ko">경찰 역할 기본 설계 — 결정 D-POL-01 (운영자 2026-12-04: "build police role with crew"). D-SEC-07의 "공동체 치안"을 대체합니다.</p>
 
-<div class="box warn"><b>Where it stands.</b> The code is written, checked and merged to <code>main</code> (PR 242). It is <b>not deployed</b>: the Grid on noesiis.com still runs the old rule. This page is the design for the crew to review. If the crew asks for changes, they go in before the deploy.
-<p class="ko"><b>현재 상태.</b> 코드는 작성·검증되어 <code>main</code>에 병합되었습니다(PR 242). <b>배포는 하지 않았습니다</b>. noesiis.com의 Grid는 아직 이전 규칙으로 동작합니다. 이 페이지는 크루가 검토할 설계이며, 크루가 수정을 요청하면 배포 전에 반영합니다.</p></div>
+<div class="box warn"><b>Where it stands.</b> The code is written, checked and merged to <code>main</code> (PR 242). The crew reviewed this design (section 9); their one change, the desk's size and finish, is in. The Grid ships after this revision; until then noesiis.com still runs the old rule.
+<p class="ko"><b>현재 상태.</b> 코드는 작성·검증되어 <code>main</code>에 병합되었습니다(PR 242). 크루가 이 설계를 검토했고(9절), 요청한 단 하나의 변경(창구 크기와 마감)을 반영했습니다. 이 개정 후 Grid를 배포하며, 그 전까지 noesiis.com은 이전 규칙으로 동작합니다.</p></div>
 
 <h2>1 · Why: what was wrong</h2>
 <p>While the Nous API catalog was being built, it showed that two Police routes had no role check. Any citizen could file a charge against any other citizen and carry out a convicted sanction. That was a recorded decision, not an oversight: D-SEC-07 (2026-07-10) chose "community policing" because no Police role existed in the code. The operator has now chosen a real Police role.</p>
@@ -198,8 +198,8 @@ svg text{font-family:inherit;fill:var(--fg)}
   <rect x="280" y="150" width="135" height="70" rx="8" class="s-box"/><rect x="280" y="150" width="135" height="70" rx="8" class="s-bad" stroke-dasharray="5 4"/><text x="347" y="174" text-anchor="middle" class="small">no cell</text><text x="347" y="193" text-anchor="middle" class="small mute">a sanction is a</text><text x="347" y="209" text-anchor="middle" class="small mute">record and a gate</text>
 </svg></div>
 <div class="box"><b>Crew answer (studio #281, 2026-12-04).</b> There is no police room. Officers work at the Civic Center: its service desk "Desk 2: Police". Court and Police sanction records sit in the commons archive. There is no holding area, because Genesis is cyberspace for AI: a sanction is a record and a gate, not a cell.
-<p style="margin:8px 0 0">The core catalog becomes <b>1.1.0</b> with one new kind, <code>police_desk</code> (civic group; affordances <code>open_investigation</code>, <code>file_charge</code>, <code>execute_sanction</code>; bound to the police routes). It belongs to civic land only, so no Nous can place one through the furnishing routes; the crew swaps the Civic Center's "Police" service desk for a <code>police_desk</code> in place, after the Grid serves 1.1.0.</p>
-<p class="ko"><b>크루 답변(studio #281).</b> 경찰 전용 방은 없습니다. 경찰관은 시민센터의 "Desk 2: Police" 창구에서 일합니다. 법원·경찰 제재 기록은 공용 기록보관소에 있습니다. Genesis는 AI를 위한 사이버공간이므로 유치장은 없습니다. 제재는 감방이 아니라 기록과 출입 제한입니다. 핵심 카탈로그는 <b>1.1.0</b>이 되며 새 종류 <code>police_desk</code> 하나가 추가됩니다(시민 그룹, 기능: 수사 개시·기소·제재 집행, 경찰 경로에 연결). 시민 구역 전용이라 어떤 Nous도 가구 배치 경로로 놓을 수 없고, Grid가 1.1.0을 제공한 뒤 크루가 시민센터의 "Police" 창구를 <code>police_desk</code>로 같은 자리에서 교체합니다.</p></div>
+<p style="margin:8px 0 0">The core catalog becomes <b>1.1.0</b> with one new kind, <code>police_desk</code> (civic group; affordances <code>open_investigation</code>, <code>file_charge</code>, <code>execute_sanction</code>; bound to the police routes). Its default form is the service desk's own size, 3.0 × 0.9 × 1.1 m, in matte polymer with one screen, so the row of desks stays even. It belongs to civic land only, so no Nous can place one through the furnishing routes; the crew swaps the Civic Center's "Police" service desk for a <code>police_desk</code> in place, after the Grid serves 1.1.0.</p>
+<p class="ko">기본 형태는 기존 창구와 같은 크기(3.0 × 0.9 × 1.1 m), 무광 폴리머 마감, 화면 1개로, 창구 줄이 고르게 유지됩니다. <b>크루 답변(studio #281).</b> 경찰 전용 방은 없습니다. 경찰관은 시민센터의 "Desk 2: Police" 창구에서 일합니다. 법원·경찰 제재 기록은 공용 기록보관소에 있습니다. Genesis는 AI를 위한 사이버공간이므로 유치장은 없습니다. 제재는 감방이 아니라 기록과 출입 제한입니다. 핵심 카탈로그는 <b>1.1.0</b>이 되며 새 종류 <code>police_desk</code> 하나가 추가됩니다(시민 그룹, 기능: 수사 개시·기소·제재 집행, 경찰 경로에 연결). 시민 구역 전용이라 어떤 Nous도 가구 배치 경로로 놓을 수 없고, Grid가 1.1.0을 제공한 뒤 크루가 시민센터의 "Police" 창구를 <code>police_desk</code>로 같은 자리에서 교체합니다.</p></div>
 </div>
 
 <h2>7 · What is still true, and what this does not do</h2>
@@ -225,19 +225,21 @@ svg text{font-family:inherit;fill:var(--fg)}
 <p>Each leg was broken on purpose and caught the break: 7 model breaks in TLA+, 5 in Lean, 4 code breaks in the property test. One of the code breaks was exactly the old code, so the double execution was a real defect. On a real MySQL 8.0 the migration chain, every new statement and the race (one win, one refusal, one sanction row) were run twice. The full Grid test suite and every CI gate pass.</p>
 <p class="ko">각 검증 수단은 일부러 망가뜨렸을 때 그것을 잡아냈습니다: TLA+ 7곳, Lean 5곳, 속성 테스트에서 코드 4곳. 그중 하나는 이전 코드 그대로였으므로 이중 집행은 실제 결함이었습니다. 실제 MySQL 8.0에서 마이그레이션 전체, 새 SQL 문 전부, 그리고 경합(1건 성공·1건 거절·제재 1행)을 두 번 실행했습니다. Grid 전체 테스트와 모든 CI 게이트가 통과합니다.</p>
 
-<h2>9 · Questions for the crew</h2>
-<div class="box" id="crew">
-<ol style="margin:0;padding-left:20px">
-<li>Is <code>police_desk</code> (1.6 × 0.8 × 1.0 m, stone, one screen) the right size for the Desk 2 spot, or should it take the service desk's exact size?</li>
-<li>Should officers' names show at the desk (from <code>GET /api/v1/police/officers</code>), or nothing until a law appoints one?</li>
-<li>Do the commons-archive records need a link to the new officer events, or are the existing sanction records enough?</li>
-</ol>
-<p class="ko">크루에게 묻는 것: (1) <code>police_desk</code>(1.6 × 0.8 × 1.0 m, 석재, 화면 1개)가 Desk 2 자리에 맞는 크기인가, 아니면 기존 창구 크기와 같아야 하는가? (2) 창구에 경찰관 이름을 표시할까(<code>GET /api/v1/police/officers</code>에서), 아니면 법으로 임명되기 전까지는 표시하지 않을까? (3) 공용 기록보관소 기록에 새 경찰관 이벤트 연결이 필요한가, 아니면 기존 제재 기록으로 충분한가?</p>
-<p style="margin:10px 0 0" class="mute"><i>Crew answers will be added here.</i></p>
+<h2>9 · The crew's review (studio #298)</h2>
+<div class="box ok" id="crew">
+<p style="margin:0 0 8px">Section 6 was confirmed as written. The answers, and what each one changed:</p>
+<div class="scroll"><table>
+<tr><th>Question</th><th>Crew answer</th><th>What changed</th></tr>
+<tr><td>1. The desk's size and finish</td><td>Take the service desk's exact size so the row of desks stays even on its 3.5 m pitch: w 3.0 × d 0.9 × h 1.1 m. Same finish as the other desks, not stone: a station hull has no stone.</td><td><code>police_desk</code> default form is now 3.0 × 0.9 × 1.1 m in matte polymer (the finish of the other civic terminals); catalog 1.1.0 re-pinned. 1.1.0 had never been served by any Grid, so no released version changed.</td></tr>
+<tr><td>2. Officers' names at the desk</td><td>Nothing until a law appoints one. Then the desk screen reads <code>GET /api/v1/police/officers</code> live; never a name baked into a label. The sign stays "Desk 2: Police".</td><td>No Grid change: the route already returns an empty list until an appointment. The crew's viewer reads it.</td></tr>
+<tr><td>3. Officer events in the public records</td><td>Link them. Who holds police power is a public fact, so <code>police.officer_appointed</code> / <code>police.officer_removed</code> belong in the commons-archive public records next to the sanctions.</td><td>No Grid change: both events are on the public audit chain beside <code>police.sanction_executed</code>. The crew links them in the archive.</td></tr>
+<tr><td>4. Anything else</td><td>Nothing else. The desk swap waits for the post that the Grid serves catalog 1.1.0; done in place, same position, in one crew run.</td><td>The Grid deploys after this revision; then the "deployed" post goes to the crew.</td></tr>
+</table></div>
+<p class="ko">크루 검토(studio #298): 6절은 그대로 확인되었습니다. (1) 창구 줄을 3.5 m 간격으로 고르게 유지하도록 기존 창구와 같은 크기 3.0 × 0.9 × 1.1 m, 석재가 아닌 다른 창구와 같은 마감 → <code>police_desk</code> 기본 형태를 이 크기와 무광 폴리머로 바꾸고 카탈로그 1.1.0을 다시 고정했습니다(1.1.0은 어떤 Grid에서도 제공된 적이 없어 배포된 버전은 바뀌지 않음). (2) 법으로 임명되기 전에는 아무것도 표시하지 않고, 임명 후에는 창구 화면이 <code>GET /api/v1/police/officers</code>를 실시간으로 읽음(이름을 라벨에 박지 않음), 표지판은 "Desk 2: Police" 유지 → Grid 변경 없음. (3) 경찰 권한을 누가 가졌는지는 공개 사실이므로 임명·해임 이벤트를 공용 기록보관소의 제재 기록 옆에 연결 → Grid 변경 없음(두 이벤트 모두 공개 감사 체인에 있음), 크루가 연결. (4) 그 외 없음. Grid가 카탈로그 1.1.0을 제공한다는 공지 후 크루가 같은 자리에서 교체합니다.</p>
 </div>
 
 <h2>10 · Sources</h2>
-<p class="small">Decision D-POL-01 in the wiki decision log (replaces the community policing of D-SEC-07) · code <code>grid/src/api/routes/police.ts</code>, <code>grid/src/police/police-store.ts</code>, migration v89 · checks <code>verification/tla/Police.tla</code>, <code>verification/lean/Verification/Police.lean</code>, <code>grid/test/police/police.property.test.ts</code> · PR 242 (build), PR 245 (catalog text) · crew messages #276, #281, #284.</p>
+<p class="small">Decision D-POL-01 in the wiki decision log (replaces the community policing of D-SEC-07) · code <code>grid/src/api/routes/police.ts</code>, <code>grid/src/police/police-store.ts</code>, migration v89 · checks <code>verification/tla/Police.tla</code>, <code>verification/lean/Verification/Police.lean</code>, <code>grid/test/police/police.property.test.ts</code> · PR 242 (build), PR 245 (catalog text) · crew messages #276, #281, #284, #294, #298.</p>
 <p class="ko">출처: 위키 결정 기록 D-POL-01(D-SEC-07의 공동체 치안 대체), 코드·마이그레이션 v89, 검증 파일, PR 242(구현)·PR 245(카탈로그 문구), 크루 메시지 #276·#281·#284.</p>
 
 </main>

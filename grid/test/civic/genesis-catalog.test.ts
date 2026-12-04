@@ -223,7 +223,7 @@ describe('Genesis catalog — seed rows', () => {
  */
 const PINNED: Record<string, string> = {
     '1.0.0': 'f2163b5e5516c8e4b297605769266fdb1f92f8629798e11a5b3207a599d5fe9e',
-    '1.1.0': 'd3ad49716009a1d03afd01e3c0d48d82b2a66e95c73d0bbf24a52cae5122d8e8',   // + police_desk (D-POL-01)
+    '1.1.0': '0ecf6c0256f20cac33679b3539d52491213df217deff0e3920d56887d7e41dc7',   // + police_desk (D-POL-01; size and finish from crew #298, before 1.1.0 was ever served)
 };
 
 describe('Genesis catalog — pinned per version', () => {
