@@ -108,6 +108,7 @@ import { trafficCounter } from '../traffic/traffic-counter.js';
 import { NOUS_OR_SYSTEM_DID_RE } from '../util/id-patterns.js';
 import { registerCivicConversationInboxRoutes } from './routes/civic-conversation-inbox.js';
 import { registerPoliceRoutes } from './routes/police.js';
+import { registerCourtRoutes } from './routes/court.js';
 import { registerGridManagerPresenceRoute } from './routes/grid-manager-presence.js';
 import { registerP2pRoutes } from './routes/p2p.js';
 import { registerForkNousRoute } from './operator/fork-nous.js';
@@ -356,6 +357,8 @@ export interface GridServices {
      * Production wiring passes new CivicDidStore(pool) from genesis/launcher.
      */
     civicDidStore?: import('../civic-registry/civic-did-store.js').CivicDidStore;
+    /** D-POL-03: the jury court (wired in main.ts once the pool exists). */
+    court?: import('../court/court-service.js').CourtService;
     /** D-V3-48 — confirms a foreign passport with the Grid holding its citizenship, through the
      *  Portal. Unset = no other Grid reachable: every confirmation is issuer_unreachable. */
     foreignConfirmer?: import('../immigration/foreign.js').ForeignConfirmer;
@@ -931,6 +934,7 @@ export function buildServerWithHub(
     registerPortalTrafficRoute(app);
     registerCivicConversationInboxRoutes(app, services);
     registerPoliceRoutes(app, services);
+    registerCourtRoutes(app, services);
 
     // --- Phase 41 SLEEP-02: Grid Manager presence overview (Steward Console Section 4) ---
     // GET /api/v1/grid-manager/presence-overview — portal_session_required (D-V3-36 Tier-2).

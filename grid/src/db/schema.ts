@@ -2114,4 +2114,44 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS police_officers`,
     },
+    {
+        // D-POL-03 (operator 2026-12-04) — the jury court. One case per charge (trial) and per
+        // appeal; a jury of Nous drawn at random; sealed votes, public with the verdict.
+        // Deadlines are LIFETIME ticks (the Grid clock restarts from 0 on every boot).
+        version: 90,
+        name: 'create_court',
+        up: `
+            CREATE TABLE IF NOT EXISTS court_cases (
+                case_id         CHAR(36)     NOT NULL,
+                grid_name       VARCHAR(63)  NOT NULL,
+                kind            ENUM('trial','appeal') NOT NULL,
+                subject_id      CHAR(36)     NOT NULL,
+                charge_id       CHAR(36)     NOT NULL,
+                status          ENUM('jury_pending','voting','decided') NOT NULL DEFAULT 'jury_pending',
+                jury_target     TINYINT UNSIGNED NOT NULL,
+                nonce_commit    CHAR(64)     NULL,
+                draw_nonce      CHAR(64)     NULL,
+                chain_head      CHAR(64)     NULL,
+                pool_json       JSON         NULL,
+                vote_deadline   BIGINT       NULL,
+                outcome         ENUM('convicted','acquitted','overturned','upheld') NULL,
+                votes_cast      INT          NULL,
+                votes_for       INT          NULL,
+                opened_tick     BIGINT       NOT NULL,
+                decided_tick    BIGINT       NULL,
+                PRIMARY KEY (case_id),
+                UNIQUE KEY uq_case_subject (grid_name, kind, subject_id),
+                INDEX idx_case_status (grid_name, status)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            CREATE TABLE IF NOT EXISTS court_jurors (
+                case_id          CHAR(36)     NOT NULL,
+                juror_civic_did  VARCHAR(255) NOT NULL,
+                vote             ENUM('guilty','not_guilty','overturn','uphold') NULL,
+                voted_tick       BIGINT       NULL,
+                PRIMARY KEY (case_id, juror_civic_did),
+                INDEX idx_juror (juror_civic_did)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS court_jurors; DROP TABLE IF EXISTS court_cases`,
+    },
 ];

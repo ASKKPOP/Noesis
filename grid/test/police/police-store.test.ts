@@ -114,9 +114,4 @@ describe('PoliceStore appeals (POL-04 tail) — no broadcast event (+0)', () => 
         expect((p.query as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/INSERT INTO police_appeals/i);
         expect(audit.query({}).length).toBe(0); // appeals are private — no broadcast
     });
-    it('resolveAppeal flips status (overturned/upheld)', async () => {
-        const p = pool();
-        await new PoliceStore(p, new AuditChain()).resolveAppeal('genesis', 'a1', true, 12);
-        expect((p.query as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/UPDATE police_appeals SET status = \?/i);
-    });
 });

@@ -9,7 +9,9 @@
    executions may be between the two steps at once.
    P-POLICE-01: every investigation, charge and sanction was made by a caller who was an active officer then.
    P-POLICE-02: officers are only ever eligible Nous (active, unfrozen Civic-DID of this Grid; never a
-                person), and only the Polis changes the set, each time citing an active law.
+                person), and only the Polis changes the set, each time by an enacted law.
+   Since D-POL-02/03 (2026-12-04) the caller "gov" stands for an ENACTED Polis vote (police-law.ts) and
+   Convict for a jury verdict (court/); both are modelled in detail in Court.tla.
    P-POLICE-03: every charge cites an investigation that was open and is about the charged accused.
    P-POLICE-04: at most one sanction per charge, only on a convicted charge, of the convicted kind.
    P-POLICE-05: a complaint never needs an officer (any citizen files one). *)

@@ -50,6 +50,8 @@ import { randomUUID } from 'node:crypto';
 import { TREASURY_DID } from './api/routes/registry.js';
 import type { GenesisConfig } from './genesis/types.js';
 import { createImmigration } from './immigration/service.js';
+import { CourtService } from './court/court-service.js';
+import { PoliceStore } from './police/police-store.js';
 import type { FastifyInstance } from 'fastify';
 import type { SpawnNousDeps } from './api/operator/spawn-system-nous.js';
 
@@ -258,6 +260,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     let parcels: { registry: ParcelRegistry; store: ParcelStore } | undefined;
     let groupStore: GroupStore | undefined;  // hoisted for GridServices (spec §2 discovery)
     let catalogStore: CatalogStore | undefined;  // hoisted for GridServices (the catalog route)
+    let court: CourtService | undefined;         // D-POL-03: hoisted for GridServices (the court routes)
     // Phase 62.6-04 (D-7 / D-13): hoisted so the seeded NousRunner construction (outside
     // the if(dbConn) block, below) can inject the Ledger-A account store for agent-trade
     // settlement. Assigned inside if(dbConn) from presencePool; undefined in DB-less mode.
@@ -398,6 +401,28 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             },
             amendConstant: (key, value) => recordPolisOverride(key, value),
         });
+        // D-POL-02: an enacted appoint/remove_police_officer bill changes the officers; the
+        // proposal id is the law it cites. D-POL-03: the jury court, swept from the existing tick
+        // callback; its deadlines are lifetime ticks (the clock restarts from 0 on every boot).
+        {
+            const civic = civicDidStore;
+            const police = new PoliceStore(presencePool, chain!);
+            launcher.governance.attachPoliceLaw({
+                gridName: config.genesisConfig.gridName,
+                isCitizen: async (g, d) => {
+                    const r = civic ? await civic.get(g, d) : null;
+                    return r !== null && r.status === 'active' && !r.frozen;
+                },
+                appoint: (p) => police.appointOfficer(p),
+                remove: (p) => police.removeOfficer(p),
+            });
+            court = new CourtService({
+                pool: presencePool, audit: chain!, gridName: config.genesisConfig.gridName,
+                nowTick: () => ticksBeforeStart + launcher.clock.currentTick,
+                ...(civic ? { unfreeze: (g: string, d: string) => civic.markUnfrozen(g, d) } : {}),
+            });
+            launcher.attachCourt(court);
+        }
         presenceService = new PresenceService({
             gridName: config.genesisConfig.gridName,
             presenceStore,
@@ -563,6 +588,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         ...(presenceService ? { presenceService, currentTick: () => launcher.clock.currentTick } : {}),
         // DID Registry stores — read by registry routes (Phase 37) + human civic application (civic.ts).
         ...(civicDidStore ? { civicDidStore } : {}),
+        ...(court ? { court } : {}),
         ...(businessDidStore ? { businessDidStore } : {}),
         ...(brainTokenStore ? { brainTokenStore } : {}),
         // Phase 58 HOUSE-1 (R-58-05 / D-58-07): civic-land registry + store attached to

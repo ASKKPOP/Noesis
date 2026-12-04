@@ -162,16 +162,6 @@ export class PoliceStore {
         return r.length ? r[0] : null;
     }
 
-    /** Government conviction (or acquittal). Called only from the government_only route.
-     *  Marks the charge; NO broadcast event (a Government decision, not a Police act). */
-    async resolveCharge(gridName: string, chargeId: string, convicted: boolean, govSessionId: string, tick: number): Promise<void> {
-        await this.pool.query(
-            `UPDATE police_charges SET status = ?, gov_session_id = ?, resolved_at_tick = ?
-               WHERE grid_name = ? AND charge_id = ? AND status = 'filed'`,
-            [convicted ? 'convicted' : 'acquitted', govSessionId, tick, gridName, chargeId],
-        );
-    }
-
     /** POL-04 — record an executed sanction (the material effect — freeze — is applied by the
      *  route BEFORE this call; a freeze is idempotent). One transaction: the charge is CLAIMED
      *  first ('convicted' → 'executed', P-POLICE-04), then the sanction row and its Portal-register
@@ -242,15 +232,6 @@ export class PoliceStore {
         return rows[0] ?? null;
     }
 
-    /** D-POL-01 — is this law an active law of this Grid? (An appointment or removal cites one.) */
-    async isActiveLaw(gridName: string, lawId: string): Promise<boolean> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
-            `SELECT law_id FROM gov_laws WHERE grid_name = ? AND law_id = ? AND status = 'active' LIMIT 1`,
-            [gridName, lawId],
-        );
-        return rows.length > 0;
-    }
-
     /** D-POL-01 / P-POLICE-01 — is this Civic-DID an active Police officer of this Grid? */
     async isActiveOfficer(gridName: string, civicDid: string): Promise<boolean> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
@@ -261,7 +242,7 @@ export class PoliceStore {
         return rows.length > 0;
     }
 
-    /** D-POL-01 — the Polis appoints an officer by law. Re-activates a removed officer, or adds
+    /** D-POL-02 — an enacted Polis vote appoints an officer (police-law.ts); lawId = the proposal id. Re-activates a removed officer, or adds
      *  a new one; an officer already active is left as is ('already_officer', no event). */
     async appointOfficer(p: { gridName: string; officerDid: string; lawId: string; tick: number }): Promise<'appointed' | 'already_officer'> {
         const [re] = await this.pool.query<ResultSetHeader>(
@@ -285,7 +266,7 @@ export class PoliceStore {
         return 'appointed';
     }
 
-    /** D-POL-01 — the Polis removes an officer by law. Returns false when no active officer had that DID. */
+    /** D-POL-02 — an enacted Polis vote removes an officer. Returns false when no active officer had that DID. */
     async removeOfficer(p: { gridName: string; officerDid: string; lawId: string; tick: number }): Promise<boolean> {
         const [res] = await this.pool.query<ResultSetHeader>(
             `UPDATE police_officers SET status = 'removed', removed_at_tick = ?, removed_by_law_id = ?
@@ -339,16 +320,6 @@ export class PoliceStore {
         );
         const r = rows as unknown as AppealRow[];
         return r.length ? r[0] : null;
-    }
-
-    /** Government resolves an appeal: overturn (the sanction is reversed by the route) or
-     *  uphold. Government-only; marks the appeal. No broadcast event. */
-    async resolveAppeal(gridName: string, appealId: string, overturn: boolean, tick: number): Promise<void> {
-        await this.pool.query(
-            `UPDATE police_appeals SET status = ?, resolved_at_tick = ?
-               WHERE grid_name = ? AND appeal_id = ? AND status = 'pending'`,
-            [overturn ? 'overturned' : 'upheld', tick, gridName, appealId],
-        );
     }
 
     /** List complaints, newest first — optionally filtered by accused DID or status. */

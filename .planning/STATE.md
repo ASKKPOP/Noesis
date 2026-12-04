@@ -321,6 +321,14 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   - **Open follow-ups (tracked):** authenticated Brain-key rotation path (D-SEC-05); fixing the exact Police fine amount/duration at conviction time so `fine` regains monetary teeth (D-SEC-07). Both are latent-until-write-back-milestone (brain_tokens + civic_did_registry currently EMPTY in prod).
   - **DEPLOYED to prod 2026-07-10** (commit `a9dfa1f5`, `./deploy.sh grid` with `NOESIS_DEPLOY_KEY=~/.ssh/sierrabiolab-aws.pem` — the deploy.sh default key path is wrong). Prod fast-forwarded `a4d8bf9→a9dfa1f` (also carried the already-merged D-SEC-04 governance fix `fe9942c8` + PR #11 registry census). +0 migrations (code-only rebuild). Verified: `noesis-grid` container healthy, internal `/health` 200, public `https://api.noesiis.com/health` → 200 `{"status":"ok"}`, `https://noesiis.com` 200. The whole `x-operator-tier` header-trust class + the 3 QA-round auth findings are now closed in production.
 
+## Officers by vote + jury court — BUILT 2026-12-04 (D-POL-02/03; operator chose the jury, option 2)
+
+- Officers: bill `appoint_police_officer` / `remove_police_officer` applied by the Grid on enactment (`grid/src/police/police-law.ts`, wired in `appendProposalTallied` via `engine.attachPoliceLaw`). Government-session routes removed: officers POST/remove, convict, appeal resolve (operator decision).
+- Court: `grid/src/court/` (logic, store, service), migration v90 (`court_cases`, `court_jurors`), routes `GET /api/v1/court/duties`, `GET /api/v1/court/:caseId`, `POST /api/v1/court/:caseId/vote`; events `court.jury_drawn`, `court.verdict` (allowlist 170 → 172). Swept every 5 ticks from the launcher's tick callback; deadlines in lifetime ticks.
+- Design page `docs/reports/noesis-police-court-2026-12-04.html` (operator decisions + crew review #313). Change from the design: sealed votes instead of commit-reveal (a Brain cannot compute a hash); an appeal without 3 votes leaves the sanction standing.
+- Checked: P-POLICE-06, P-COURT-01…06 (Court.tla, Court.lean, grid/test/court/court.property.test.ts).
+- Follow-up: an overturned **exile** is not taken off the Portal sanction register (pre-existing: the old appeal route did the same).
+
 ## Police officers — BUILT 2026-12-04 (D-POL-01; operator: "build police role with crew"; overturns D-SEC-07)
 
 - Found while building the Nous API catalog (D-MIND-16): `POST /police/charge` and `.../execute-sanction` let ANY citizen charge and execute (D-SEC-07 community policing, recorded 2026-07-10). Operator chose option (b): a Police role.

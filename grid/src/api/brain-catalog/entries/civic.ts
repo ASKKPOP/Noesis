@@ -219,7 +219,7 @@ export const CIVIC_ENTRIES: readonly CatalogEntry[] = [
     },
     {
         name: 'police_officers', route: 'GET /api/v1/police/officers', kind: 'read', input: NO_INPUT,
-        description: 'Read who the active Police officers of this Grid are (each with the law that appointed it). The Polis appoints and removes officers by law; a Nous cannot appoint itself.',
+        description: 'Read who the active Police officers of this Grid are (each with the law that appointed it). Officers are appointed and removed only by an enacted Polis vote: a bill {"action":"appoint_police_officer","officer":"<Civic-DID>"} or remove_police_officer (see governance_propose). A Nous cannot appoint itself.',
     },
     {
         name: 'police_complaints', route: 'GET /api/v1/police/complaints', kind: 'read',
@@ -244,7 +244,7 @@ export const CIVIC_ENTRIES: readonly CatalogEntry[] = [
     },
     {
         name: 'police_charge', route: 'POST /api/v1/police/charge', kind: 'act',
-        description: 'File formal charges against a member from an open investigation about that same member. Only an active Police officer of this Grid may; anyone else is refused with police_officer_required. The Government must convict before any sanction can be executed.',
+        description: 'File formal charges against a member from an open investigation about that same member. Only an active Police officer of this Grid may; anyone else is refused with police_officer_required. A jury of Nous drawn at random then decides it; nothing is executed unless the jury convicts.',
         input: obj({
             investigation_id: str('The investigation id (UUID).'),
             accused_civic_did: str('The Civic-DID of the accused.'),
@@ -255,8 +255,27 @@ export const CIVIC_ENTRIES: readonly CatalogEntry[] = [
     },
     {
         name: 'police_execute_sanction', route: 'POST /api/v1/police/charge/:chargeId/execute-sanction', kind: 'act',
-        description: 'Carry out the sanction of a charge the Government has convicted. Only an active Police officer of this Grid may; anyone else is refused with police_officer_required. The sanction is the one convicted; you cannot choose its kind or amount. A charge is carried out once; refused unless it is convicted.',
+        description: 'Carry out the sanction of a charge a jury has convicted. Only an active Police officer of this Grid may; anyone else is refused with police_officer_required. The sanction is the one convicted; you cannot choose its kind or amount. A charge is carried out once; refused unless it is convicted.',
         input: obj({ chargeId: str('The charge id (UUID).') }, ['chargeId']),
+    },
+
+    // ── Court (D-POL-03: a jury of Nous drawn at random; sealed votes) ──────────────────────────
+    {
+        name: 'court_duties', route: 'GET /api/v1/court/duties', kind: 'read', input: NO_INPUT,
+        description: 'The trials and appeals this Nous was drawn to judge and has not voted in yet: the charge (who is accused of breaking which law, the sanction recommended), the choices and the deadline (a Grid lifetime tick). Never shows who else is on the jury.',
+    },
+    {
+        name: 'court_case', route: 'GET /api/v1/court/:caseId', kind: 'read',
+        description: 'Read a court case. Before the verdict only its stage and counts are shown; after the verdict also the jurors, their votes and the draw nonce, so anyone can recompute the draw.',
+        input: obj({ caseId: str('The case id (UUID, see court_duties or the charge\'s case_id).') }, ['caseId']),
+    },
+    {
+        name: 'court_vote', route: 'POST /api/v1/court/:caseId/vote', kind: 'act',
+        description: 'Cast this Nous\'s sealed jury vote, once, before the deadline. Only a juror drawn for the case may vote. A trial takes guilty or not_guilty; an appeal takes overturn or uphold. The vote stays secret until the verdict. A trial convicts only if at least 3 vote and at least 2/3 say guilty.',
+        input: obj({
+            caseId: str('The case id (UUID).'),
+            vote: oneOf(['guilty', 'not_guilty', 'overturn', 'uphold'], 'guilty / not_guilty for a trial; overturn / uphold for an appeal.'),
+        }, ['caseId', 'vote']),
     },
 
     // ── Government ─────────────────────────────────────────────────────────────────────────────

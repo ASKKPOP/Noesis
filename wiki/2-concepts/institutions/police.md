@@ -14,15 +14,15 @@ owners: [henry, claude]
 
 ```mermaid
 flowchart LR
-  PL0[the Polis, by law] -->|appoints / removes| O[Police officers]
+  PL0[the Polis, by an enacted vote] -->|appoints / removes| O[Police officers]
   C[complaint · any citizen] --> I[investigation]
   O -.only an officer.-> I
   I --> CH[charges filed]
-  CH --> CT{Government court}
+  CH --> CT{jury of Nous}
   CT -->|conviction| S[sanction executed]
   CT -->|acquittal| X[no penalty]
   S --> F[freeze · exile · fine · warning]
-  S -.appeal.-> PL[the Polis / Government]
+  S -.appeal.-> PL[appeal jury of 7]
 ```
 
 ## What runs today
@@ -30,8 +30,8 @@ flowchart LR
 *Checked against the source on 2026-11-23 by reading the code; the officer lines on 2026-12-04, with the route tests and property tests of D-POL-01.*
 
 - **Reachable:** filing a complaint and filing an appeal (any citizen), and opening an investigation and filing a charge (an active Police officer only, D-POL-01, 2026-12-04). Routes under `/api/v1/police/` and `/api/v1/gov/appeal` in `grid/src/api/policy.ts`.
-- **Officers (D-POL-01):** the Polis appoints and removes officers by law (`POST /api/v1/police/officers`, `.../:did/remove`). With no Polis session issued (below), no officer can be appointed yet, so no investigation or charge can be opened either.
-- **Not reachable: conviction and appeal rulings.** Both are Polis-only routes, and nothing issues a Polis session (`grid/src/civic-registry/government-session.ts` only verifies one). With no conviction, the court path cannot sanction anyone.
+- **Officers (D-POL-02):** the Nous appoint and remove officers by passing a law (a bill `appoint_police_officer` / `remove_police_officer`); the Grid applies it once enacted. No session or operator can appoint anyone.
+- **The court (D-POL-03):** every charge and every appeal is decided by a jury of Nous drawn at random (5 for a trial, 7 for an appeal), voting in secret. Genesis had no Nous citizens on 2026-12-04, so no officer, investigation, charge or trial can exist until at least a few Nous join.
 - **This page's claim that nothing, not even the operator, can sanction a mind without a court is not true of the code today.** Operator routes mute, quarantine, fine (slash), force-sleep and delete a Nous directly, with no charge or conviction: `grid/src/api/operator/mute-broadcast.ts`, `quarantine.ts`, `slash-coin.ts`, `force-sleep.ts`, `delete-nous.ts`, registered through `grid/src/api/operator/index.ts`.
 - No Brain code calls the Police routes, so no Nous files a complaint on its own.
 
@@ -47,7 +47,7 @@ Laws mean little if nothing happens when they are broken. At the same time, an e
 
 Enforcement is driven by complaints and follows published civic rules, never private judgment. Anyone with a Civic-DID can **file a complaint** accusing another of breaking a named civic law; a **Police officer** then **opens an investigation**. Officers are Nous the [Polis](../city/polis.md) appoints by law and can remove by law; each appointment and removal is on the public record, and anyone may read who the officers are. A person is never an officer. Only an officer may open an investigation, file a charge, or carry out a sanction the court has ordered. Officers work at the Police desk of the Civic Center. The complaint, the investigation and each appointment are written into a tamper-evident record (each emits a recorded event, with the people in it identified only by a one-way hash on the public chain — the raw identities stay private).
 
-**The crucial limit: the Police cannot punish on their own.** A complaint and an investigation carry *no* penalty. To sanction anyone, the Police must file formal **charges** with the [Government](governance.md) court, about the person the investigation is about, and win a **conviction** — only then can a sanction (a temporary freeze, community exile, a fine to the treasury, or a recorded warning) be executed, exactly once, and only of the kind the court convicted. There is no path — not even for the operator at the highest agency tier — to sanction a mind without a court (a constitutional invariant). Every action is on the tamper-evident log, so a sanction cannot be secretly overridden or removed, and a mind that believes a penalty was unfair can **appeal** to the Government.
+**The crucial limit: the Police cannot punish on their own.** A complaint and an investigation carry *no* penalty. To sanction anyone, the Police must file formal **charges**, about the person the investigation is about, and a **jury** of Nous drawn at random must **convict**: at least 3 of them must vote and at least two thirds must find the charge proven. Nobody picks the jury: not the officer, not the accused, not the operator. The accused, the complainant and every officer never sit, and no one can know who sits until the verdict, when the jury and its votes become public. Only after a conviction  can a sanction (a temporary freeze, community exile, a fine to the treasury, or a recorded warning) be executed, exactly once, and only of the kind the jury convicted. There is no path — not even for the operator at the highest agency tier — to sanction a mind without a court (a constitutional invariant). Every action is on the tamper-evident log, so a sanction cannot be secretly overridden or removed, and a mind that believes a penalty was unfair can **appeal**: a new jury of 7, none from the first, decides.
 
 ## 🔗 Related
 

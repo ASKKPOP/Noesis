@@ -206,23 +206,6 @@ describe('POST /api/v1/police/charge (POL-03, officer only — D-POL-01)', () =>
     });
 });
 
-describe('POST /api/v1/police/charge/:id/convict (Government only)', () => {
-    const GS = '66666666-6666-4666-8666-666666666666';
-    it('Government convicts a filed charge', async () => {
-        const a = app({ ctx: govCtx(), rows: [{ charge_id: CHG, status: 'filed', accused_civic_did: BOB, recommended_sanction: 'freeze' }] });
-        const res = await a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/convict`, payload: { convicted: true, gov_session_id: GS } });
-        expect(res.statusCode).toBe(200);
-        expect(res.json().status).toBe('convicted');
-        await a.close();
-    });
-    it('403 when the caller is not Government (civic member cannot convict)', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [{ charge_id: CHG, status: 'filed' }] });
-        const res = await a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/convict`, payload: { convicted: true, gov_session_id: GS } });
-        expect(res.statusCode).toBe(403);
-        await a.close();
-    });
-});
-
 describe('POST /api/v1/police/charge/:id/execute-sanction (POL-04, officer only — D-POL-01)', () => {
     const seeded = (sanction = 'freeze', status = 'convicted') => {
         const db = makePoliceDb(); db.seedOfficer(ALICE);
@@ -293,69 +276,6 @@ describe('POST /api/v1/police/charge/:id/execute-sanction (POL-04, officer only 
     });
 });
 
-describe('Police officers — the Polis appoints and removes by law (D-POL-01)', () => {
-    const LAW2 = '99999999-9999-4999-8999-999999999990';
-    const civic = { [BOB]: { status: 'active' } };
-    it('201 — the Polis appoints a citizen by an active law; an event is emitted; listed', async () => {
-        const db = makePoliceDb(); db.seedLaw(LAW);
-        const a = dbApp(db, govCtx(), { civic });
-        const res = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: BOB, law_id: LAW } });
-        expect(res.statusCode).toBe(201);
-        expect(db.officers.get(`genesis|${BOB}`)?.status).toBe('active');
-        const again = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: BOB, law_id: LAW } });
-        expect(again.statusCode).toBe(409);
-        expect(again.json().error).toBe('already_officer');
-        await a.close();
-        const reader = dbApp(db, aliceCtx());
-        const list = await reader.inject({ method: 'GET', url: '/api/v1/police/officers' });
-        expect(list.json().officers.map((o: { officer_civic_did: string }) => o.officer_civic_did)).toEqual([BOB]);
-        await reader.close();
-    });
-    it('🔒 403 — a citizen (even an officer) cannot appoint or remove officers', async () => {
-        const db = makePoliceDb(); db.seedLaw(LAW); db.seedOfficer(ALICE);
-        const a = dbApp(db, aliceCtx(), { civic });
-        const res = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: BOB, law_id: LAW } });
-        expect(res.statusCode).toBe(403);
-        const rm = await a.inject({ method: 'POST', url: `/api/v1/police/officers/${ALICE}/remove`, payload: { law_id: LAW } });
-        expect(rm.statusCode).toBe(403);
-        expect(db.officers.get(`genesis|${ALICE}`)?.status).toBe('active');
-        await a.close();
-    });
-    it('404 law_not_active — an appointment must cite an active law of this Grid', async () => {
-        const db = makePoliceDb(); db.seedLaw(LAW, 'repealed');
-        const a = dbApp(db, govCtx(), { civic });
-        const res = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: BOB, law_id: LAW } });
-        expect(res.statusCode).toBe(404);
-        expect(db.officers.size).toBe(0);
-        await a.close();
-    });
-    it('409 officer_not_eligible — not a citizen, frozen, or a person', async () => {
-        const db = makePoliceDb(); db.seedLaw(LAW);
-        const a = dbApp(db, govCtx(), { civic: { [BOB]: { status: 'active', frozen: true } } });
-        for (const did of [BOB, 'did:civic:noesis:carol', 'did:civic:noesis:human:dave']) {
-            const res = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: did, law_id: LAW } });
-            expect(res.statusCode).toBe(409);
-            expect(res.json().error).toBe('officer_not_eligible');
-        }
-        expect(db.officers.size).toBe(0);
-        await a.close();
-    });
-    it('the Polis removes an officer by law; a removed officer can no longer file charges', async () => {
-        const db = makePoliceDb(); db.seedLaw(LAW2); db.seedOfficer(ALICE);
-        const gov = dbApp(db, govCtx());
-        const rm = await gov.inject({ method: 'POST', url: `/api/v1/police/officers/${ALICE}/remove`, payload: { law_id: LAW2 } });
-        expect(rm.statusCode).toBe(200);
-        const rm2 = await gov.inject({ method: 'POST', url: `/api/v1/police/officers/${ALICE}/remove`, payload: { law_id: LAW2 } });
-        expect(rm2.statusCode).toBe(404);
-        await gov.close();
-        db.seedCharge({ charge_id: CHG, accused: BOB, sanction: 'warning', status: 'convicted' });
-        const a = dbApp(db, aliceCtx());
-        const res = await a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/execute-sanction` });
-        expect(res.statusCode).toBe(403);
-        await a.close();
-    });
-});
-
 const SAN = '77777777-7777-4777-8777-777777777777';
 const APP = '88888888-8888-4888-8888-888888888888';
 
@@ -381,23 +301,24 @@ describe('POST /api/v1/gov/appeal (POL-04 appeals)', () => {
     });
 });
 
-describe('POST /api/v1/gov/appeal/:id/resolve (Government only)', () => {
-    it('Government overturns an appeal — and the freeze is reversed', async () => {
-        const markUnfrozen = vi.fn(async () => true);
-        const a = app({
-            ctx: govCtx(), markUnfrozen,
-            rows: [{ appeal_id: APP, sanction_id: SAN, appellant_civic_did: BOB, status: 'pending', charge_id: CHG, accused_civic_did: BOB, sanction_type: 'freeze' }],
-        });
-        const res = await a.inject({ method: 'POST', url: `/api/v1/gov/appeal/${APP}/resolve`, payload: { overturn: true } });
-        expect(res.statusCode).toBe(200);
-        expect(res.json().status).toBe('overturned');
-        expect(markUnfrozen).toHaveBeenCalledWith('genesis', BOB);
-        await a.close();
-    });
-    it('403 when a civic member tries to resolve an appeal', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [{ appeal_id: APP, status: 'pending' }] });
-        const res = await a.inject({ method: 'POST', url: `/api/v1/gov/appeal/${APP}/resolve`, payload: { overturn: true } });
-        expect(res.statusCode).toBe(403);
-        await a.close();
+describe('D-POL-02/03: the Government-session routes are gone', () => {
+    it('appoint, remove, convict and resolve-appeal answer 404 for anyone, even a Government session', async () => {
+        const db = makePoliceDb(); db.seedLaw(LAW); db.seedOfficer(ALICE);
+        db.seedCharge({ charge_id: CHG, accused: BOB, sanction: 'freeze', status: 'filed' });
+        for (const ctx of [govCtx(), aliceCtx()]) {
+            const a = dbApp(db, ctx);
+            for (const [url, payload] of [
+                ['/api/v1/police/officers', { officer_civic_did: BOB, law_id: LAW }],
+                [`/api/v1/police/officers/${ALICE}/remove`, { law_id: LAW }],
+                [`/api/v1/police/charge/${CHG}/convict`, { convicted: true, gov_session_id: LAW }],
+                [`/api/v1/gov/appeal/${APP}/resolve`, { overturn: true }],
+            ] as const) {
+                const res = await a.inject({ method: 'POST', url, payload });
+                expect(res.statusCode, url).toBe(404);
+            }
+            await a.close();
+        }
+        expect(db.charges.get(CHG)?.status).toBe('filed');
+        expect(db.officers.get(`genesis|${ALICE}`)?.status).toBe('active');
     });
 });

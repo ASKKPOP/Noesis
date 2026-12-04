@@ -6,7 +6,7 @@
  * fake Police database (test/helpers/police-db.ts). Every invariant is checked after every step.
  *
  * P-POLICE-01: an investigation, a charge or a sanction is made only by a caller who was an active officer.
- * P-POLICE-02: officers are only eligible Nous; only the Polis, citing an active law, changes them.
+ * P-POLICE-02: officers are only eligible Nous; only an enacted Polis vote changes them (D-POL-02).
  * P-POLICE-03: every charge cites an investigation that was open and is about the charged accused.
  * P-POLICE-04: at most one sanction per charge, only after conviction, of the convicted kind — even when
  *              two executions race.
@@ -21,7 +21,8 @@ import { createHash } from 'node:crypto';
 import { AuditChain } from '../../src/audit/chain.js';
 import { registerPoliceRoutes } from '../../src/api/routes/police.js';
 import { registerMarketRoutes } from '../../src/api/routes/market.js';
-import { disputeAccused } from '../../src/police/police-store.js';
+import { disputeAccused, PoliceStore } from '../../src/police/police-store.js';
+import { onPoliceLawEnacted } from '../../src/police/police-law.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
 import { makePoliceDb, type PoliceDb } from '../helpers/police-db.js';
@@ -121,6 +122,17 @@ function world(): { app: FastifyInstance; reset: () => { db: PoliceDb; audit: Au
 }
 
 const W = world();
+
+/** D-POL-02 deps over the fake database: the same eligibility the Grid checks at enactment. */
+function lawDeps(db: PoliceDb, audit: AuditChain) {
+    const police = new PoliceStore(db.pool, audit);
+    return {
+        gridName: 'genesis',
+        isCitizen: async (_g: string, d: string) => d === ALICE || d === BOB,
+        appoint: (p: { gridName: string; officerDid: string; lawId: string; tick: number }) => police.appointOfficer(p),
+        remove: (p: { gridName: string; officerDid: string; lawId: string; tick: number }) => police.removeOfficer(p),
+    };
+}
 /** How often each step really happened across all cases (a property that never reaches a step tests nothing). */
 const seen = { appointed: 0, removed: 0, complaints: 0, investigations: 0, charges: 0, convictions: 0, executions: 0, raceLost: 0, refusedNonOfficer: 0 };
 
@@ -141,13 +153,24 @@ async function runCase(ops: Op[]): Promise<void> {
         const before = sizes();
         const officersBefore = JSON.stringify([...db.officers.values()].map((x) => [x.officer_civic_did, x.status]).sort());
         if (o.t === 'appoint' || o.t === 'remove') {
-            const res = o.t === 'appoint'
-                ? await call(o.by, 'POST', '/api/v1/police/officers', { officer_civic_did: o.target, law_id: o.law })
-                : await call(o.by, 'POST', `/api/v1/police/officers/${o.target}/remove`, { law_id: o.law });
+            // D-POL-02: 'gov' stands for an ENACTED Polis vote (police-law.ts); anyone else tries the
+            // old Government-session route, which no longer exists.
+            if (o.by === 'gov') {
+                const body = JSON.stringify({ action: o.t === 'appoint' ? 'appoint_police_officer' : 'remove_police_officer', officer: o.target });
+                await onPoliceLawEnacted(body, o.law, 7, lawDeps(db, audit));
+            } else {
+                const res = o.t === 'appoint'
+                    ? await call(o.by, 'POST', '/api/v1/police/officers', { officer_civic_did: o.target, law_id: o.law })
+                    : await call(o.by, 'POST', `/api/v1/police/officers/${o.target}/remove`, { law_id: o.law });
+                expect(res.statusCode).toBe(404);
+            }
             const changed = JSON.stringify([...db.officers.values()].map((x) => [x.officer_civic_did, x.status]).sort()) !== officersBefore;
-            // P-POLICE-02: only the Polis, citing an active law, changes the officers.
-            if (changed) { expect(o.by).toBe('gov'); expect(o.law).toBe(LAW_ACTIVE); expect(res.statusCode).toBeLessThan(300); seen[o.t === 'appoint' ? 'appointed' : 'removed']++; }
-            if (o.by !== 'gov') expect(res.statusCode).toBe(403);
+            // P-POLICE-02: only an enacted vote changes the officers, and only an eligible Nous is appointed.
+            if (changed) {
+                expect(o.by).toBe('gov');
+                if (o.t === 'appoint') expect(ELIGIBLE.has(o.target)).toBe(true);
+                seen[o.t === 'appoint' ? 'appointed' : 'removed']++;
+            }
         } else if (o.t === 'complain') {
             const res = await call(o.by, 'POST', '/api/v1/police/complaint', { accused_civic_did: o.accused, cited_law_id: ALLEGED });
             // P-POLICE-05: any Civic-DID bearer may complain about someone else, officers or not.
@@ -178,9 +201,16 @@ async function runCase(ops: Op[]): Promise<void> {
                 seen.charges++;
             } else expect(sizes()).toBe(before);
         } else if (o.t === 'convict') {
-            const res = await call(o.by, 'POST', `/api/v1/police/charge/${pick(chargeIds, o.i)}/convict`, { convicted: o.guilty, gov_session_id: ALLEGED });
-            if (o.by !== 'gov') expect(res.statusCode).toBe(403);
-            if (res.statusCode < 300 && o.guilty) seen.convictions++;
+            // D-POL-03: a verdict comes only from a jury (court.property.test.ts covers how). Here
+            // 'gov' stands for a jury verdict on a filed charge; anyone else tries the old route.
+            const c = pick(chargeIds, o.i);
+            if (o.by === 'gov') {
+                const ch = db.charges.get(c);
+                if (ch && ch.status === 'filed') { ch.status = o.guilty ? 'convicted' : 'acquitted'; if (o.guilty) seen.convictions++; }
+            } else {
+                const res = await call(o.by, 'POST', `/api/v1/police/charge/${c}/convict`, { convicted: o.guilty, gov_session_id: ALLEGED });
+                expect(res.statusCode).toBe(404);
+            }
         } else {
             const c = pick(chargeIds, o.i);
             const wasConvicted = db.charges.get(c)?.status === 'convicted';

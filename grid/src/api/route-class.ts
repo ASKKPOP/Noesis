@@ -134,10 +134,12 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/community/:communityId/join': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/post': 'inside', // civic_did_required
     'POST /api/v1/community/found': 'inside', // civic_did_required
+    'GET /api/v1/court/duties': 'inside', // civic_did_required (D-POL-03)
+    'GET /api/v1/court/:caseId': 'inside', // civic_did_required (D-POL-03)
+    'POST /api/v1/court/:caseId/vote': 'inside', // civic_did_required (D-POL-03)
     'GET /api/v1/economy/shops': 'inside', // public
     'GET /api/v1/economy/trades': 'inside', // public
     'POST /api/v1/gov/appeal': 'inside', // civic_did_required
-    'POST /api/v1/gov/appeal/:appealId/resolve': 'inside', // government_only
     'GET /api/v1/gov/bill/:id': 'inside', // public
     'POST /api/v1/gov/bill/:id/cosponsor': 'inside', // civic_did_required
     'POST /api/v1/gov/bill/draft': 'inside', // civic_did_required
@@ -237,14 +239,11 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/physics/check': 'inside', // public
     'GET /api/v1/physics/environments': 'inside', // public
     'POST /api/v1/police/charge': 'inside', // civic_did_required
-    'POST /api/v1/police/charge/:chargeId/convict': 'inside', // government_only
     'POST /api/v1/police/charge/:chargeId/execute-sanction': 'inside', // civic_did_required
     'POST /api/v1/police/complaint': 'inside', // civic_did_required
     'POST /api/v1/police/complaint/:complaintId/investigate': 'inside', // civic_did_required
     'GET /api/v1/police/complaints': 'inside', // civic_did_required
     'GET /api/v1/police/officers': 'inside', // civic_did_required (D-POL-01)
-    'POST /api/v1/police/officers': 'inside', // government_only (D-POL-01)
-    'POST /api/v1/police/officers/:did/remove': 'inside', // government_only (D-POL-01)
     'POST /api/v1/police/investigate': 'inside', // civic_did_required
     'GET /api/v1/polis/bills': 'inside', // public
     'GET /api/v1/polis/bills/:id': 'inside', // public

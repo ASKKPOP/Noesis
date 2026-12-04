@@ -31,6 +31,7 @@ import type { GovernanceStore } from './store.js';
 import { GovernanceError } from './errors.js';
 import type { NousRegistry } from '../registry/registry.js';
 import { onLawEnacted as ringExpansionOnLawEnacted, type RingExpansionDeps } from '../civic/ring-expansion.js';
+import { onPoliceLawEnacted, type PoliceLawDeps } from '../police/police-law.js';
 import type { ProcurementBridgeDeps } from './engine.js';
 import { ProcurementStore } from '../economy/procurement-store.js';
 import { getImportantJobBudgetWei } from '../civic/founding-law.js';
@@ -59,6 +60,8 @@ export interface AppendProposalTalliedInput {
      * VOTE-05 / D-V3-21: issuance ONLY via enacted bill — no self-issue path.
      */
     procurementDeps?: ProcurementBridgeDeps;
+    /** D-POL-02: an enacted appoint/remove_police_officer bill changes the officers (late-wired). */
+    policeLawDeps?: PoliceLawDeps;
 }
 
 export async function appendProposalTallied(
@@ -162,6 +165,12 @@ export async function appendProposalTallied(
         // VOTE-05 / D-V3-21: Polis-only issuance — no self-issue path. Allowlist +0.
         if (input.procurementDeps) {
             void onProcurementBillEnacted(proposal.body_text, proposal.proposal_id, input.currentTick, proposal.grid_name, input.procurementDeps);
+        }
+        // D-POL-02: an officer act is applied by the Grid on enactment; the proposal id is the law
+        // it cites. Fire-and-forget like the bridges above; a failure is logged, never thrown.
+        if (input.policeLawDeps) {
+            void onPoliceLawEnacted(proposal.body_text, input.proposal_id, input.currentTick, input.policeLawDeps)
+                .catch((e) => console.error('[police] law act failed', e instanceof Error ? e.message : e));
         }
     }
 }

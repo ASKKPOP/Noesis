@@ -11,15 +11,16 @@
  * and an investigation carry NO punitive power — sanctions require Government conviction
  * (Plan 2). There is no operator-direct or Police-direct sanction path (D-V3-18).
  *
- *   POST /api/v1/police/officers              — the Polis appoints an officer by law (government_only)
- *   POST /api/v1/police/officers/:did/remove  — the Polis removes an officer by law (government_only)
  *   GET  /api/v1/police/officers              — the active officers (civic)
+ *
+ * D-POL-02/03 (operator 2026-12-04): officers are appointed and removed only by an enacted Polis
+ * vote (police-law.ts), and a charge or an appeal is decided only by a jury of Nous (court/).
+ * The Government-session routes (appoint, remove, convict, resolve appeal) are removed.
  */
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
 import { PoliceStore, ChargeNotConvictedError, disputeAccused } from '../../police/police-store.js';
-import { isHumanDid } from '../../civic/roles.js';
 import { SANCTION_TYPES, type SanctionType } from '../../police/types.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
@@ -145,29 +146,9 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
                 gridName: grid, investigationId, accusedDid: accused, allegedLawId: allegedLaw,
                 evidenceSummaryHash, recommendedSanction: req.body.recommended_sanction, tick: tick(),
             });
-            return reply.code(201).send({ charge_id: chargeId, status: 'filed' });
-        },
-    );
-
-    // Government conviction / acquittal — the ONLY path to punitive power (government_only).
-    app.post<{ Params: { chargeId: string }; Body: { convicted?: unknown; gov_session_id?: unknown } }>(
-        '/api/v1/police/charge/:chargeId/convict',
-        async (req, reply) => {
-            if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
-            const pool = services.pool; const audit = services.audit;
-            if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
-            const chargeId = req.params.chargeId;
-            if (!UUID_RE.test(chargeId)) return reply.code(400).send({ error: 'invalid_charge_id' });
-            const govSessionId = typeof req.body?.gov_session_id === 'string' ? req.body.gov_session_id.trim() : '';
-            if (!UUID_RE.test(govSessionId)) return reply.code(400).send({ error: 'invalid_gov_session_id' });
-            if (typeof req.body?.convicted !== 'boolean') return reply.code(400).send({ error: 'convicted_must_be_boolean' });
-
-            const store = new PoliceStore(pool, audit);
-            const charge = await store.getCharge(grid, chargeId);
-            if (!charge) return reply.code(404).send({ error: 'unknown_charge' });
-            if (charge.status !== 'filed') return reply.code(409).send({ error: 'charge_not_open', status: charge.status });
-            await store.resolveCharge(grid, chargeId, req.body.convicted, govSessionId, tick());
-            return reply.send({ charge_id: chargeId, status: req.body.convicted ? 'convicted' : 'acquitted' });
+            // D-POL-03: the charge goes to a jury of Nous drawn at random (or waits for one).
+            const caseId = services.court ? await services.court.openTrial(chargeId) : null;
+            return reply.code(201).send({ charge_id: chargeId, status: 'filed', case_id: caseId });
         },
     );
 
@@ -243,81 +224,9 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             if (sanction.accused_civic_did !== caller) return reply.code(403).send({ error: 'not_your_sanction' });
 
             const appealId = await store.fileAppeal({ gridName: grid, sanctionId, appellantDid: caller, grounds, tick: tick() });
-            return reply.code(201).send({ appeal_id: appealId, status: 'pending' });
-        },
-    );
-
-    // Government resolves an appeal — uphold or overturn (government_only). On overturn the
-    // material effect is reversed (a freeze is lifted). This is the appeal half of the
-    // separation of powers: the same body that convicts also hears the appeal.
-    app.post<{ Params: { appealId: string }; Body: { overturn?: unknown } }>(
-        '/api/v1/gov/appeal/:appealId/resolve',
-        async (req, reply) => {
-            if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
-            const pool = services.pool; const audit = services.audit;
-            if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
-            const appealId = req.params.appealId;
-            if (!UUID_RE.test(appealId)) return reply.code(400).send({ error: 'invalid_appeal_id' });
-            if (typeof req.body?.overturn !== 'boolean') return reply.code(400).send({ error: 'overturn_must_be_boolean' });
-
-            const store = new PoliceStore(pool, audit);
-            const appeal = await store.getAppeal(grid, appealId);
-            if (!appeal) return reply.code(404).send({ error: 'unknown_appeal' });
-            if (appeal.status !== 'pending') return reply.code(409).send({ error: 'appeal_not_pending', status: appeal.status });
-
-            await store.resolveAppeal(grid, appealId, req.body.overturn, tick());
-            // Reverse the material effect on a successful appeal (freeze is lifted).
-            if (req.body.overturn) {
-                const sanction = await store.getSanction(grid, appeal.sanction_id);
-                if (sanction?.sanction_type === 'freeze' && services.civicDidStore) {
-                    await services.civicDidStore.markUnfrozen(grid, sanction.accused_civic_did);
-                }
-            }
-            return reply.send({ appeal_id: appealId, status: req.body.overturn ? 'overturned' : 'upheld' });
-        },
-    );
-
-    // D-POL-01 — the Polis appoints a Police officer by an enacted law (government_only).
-    app.post<{ Body: { officer_civic_did?: unknown; law_id?: unknown } }>(
-        '/api/v1/police/officers',
-        async (req, reply) => {
-            if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
-            const pool = services.pool; const audit = services.audit;
-            if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
-            const officer = typeof req.body?.officer_civic_did === 'string' ? req.body.officer_civic_did.trim() : '';
-            const lawId = typeof req.body?.law_id === 'string' ? req.body.law_id.trim() : '';
-            if (!CIVIC_DID_RE.test(officer)) return reply.code(400).send({ error: 'invalid_officer_civic_did' });
-            if (!UUID_RE.test(lawId)) return reply.code(400).send({ error: 'invalid_law_id' });
-            // P-POLICE-02: an officer is a Nous holding an active, unfrozen Civic-DID of this Grid.
-            if (isHumanDid(officer)) return reply.code(409).send({ error: 'officer_not_eligible', reason: 'human' });
-            const store = new PoliceStore(pool, audit);
-            if (!(await store.isActiveLaw(grid, lawId))) return reply.code(404).send({ error: 'law_not_active' });
-            const rec = services.civicDidStore ? await services.civicDidStore.get(grid, officer) : null;
-            if (!rec || rec.status !== 'active') return reply.code(409).send({ error: 'officer_not_eligible', reason: 'not_a_citizen' });
-            if (rec.frozen) return reply.code(409).send({ error: 'officer_not_eligible', reason: 'frozen' });
-            const result = await store.appointOfficer({ gridName: grid, officerDid: officer, lawId, tick: tick() });
-            if (result === 'already_officer') return reply.code(409).send({ error: 'already_officer' });
-            return reply.code(201).send({ officer_civic_did: officer, law_id: lawId, status: 'active' });
-        },
-    );
-
-    // D-POL-01 — the Polis removes a Police officer by an enacted law (government_only).
-    app.post<{ Params: { did: string }; Body: { law_id?: unknown } }>(
-        '/api/v1/police/officers/:did/remove',
-        async (req, reply) => {
-            if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
-            const pool = services.pool; const audit = services.audit;
-            if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
-            const officer = req.params.did;
-            const lawId = typeof req.body?.law_id === 'string' ? req.body.law_id.trim() : '';
-            if (!CIVIC_DID_RE.test(officer)) return reply.code(400).send({ error: 'invalid_officer_civic_did' });
-            if (!UUID_RE.test(lawId)) return reply.code(400).send({ error: 'invalid_law_id' });
-            const store = new PoliceStore(pool, audit);
-            if (!(await store.isActiveLaw(grid, lawId))) return reply.code(404).send({ error: 'law_not_active' });
-            if (!(await store.removeOfficer({ gridName: grid, officerDid: officer, lawId, tick: tick() }))) {
-                return reply.code(404).send({ error: 'not_an_officer' });
-            }
-            return reply.send({ officer_civic_did: officer, law_id: lawId, status: 'removed' });
+            // D-POL-03: an appeal jury of 7, none from the first jury, decides it.
+            const caseId = services.court ? await services.court.openAppeal(appealId, sanction.charge_id) : null;
+            return reply.code(201).send({ appeal_id: appealId, status: 'pending', case_id: caseId });
         },
     );
 

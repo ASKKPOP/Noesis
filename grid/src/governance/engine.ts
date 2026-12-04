@@ -11,6 +11,7 @@
 
 import type { AuditChain } from '../audit/chain.js';
 import { onLawEnacted as ringExpansionOnLawEnacted, type RingExpansionDeps } from '../civic/ring-expansion.js';
+import type { PoliceLawDeps } from '../police/police-law.js';
 import type { LogosEngine } from '../logos/engine.js';
 import type { NousRegistry } from '../registry/registry.js';
 import { appendProposalTallied } from './appendProposalTallied.js';
@@ -55,6 +56,7 @@ export class GovernanceEngine {
      * bills (mirror of ringDeps late-wire pattern). NOT a new governance path / clock.onTick.
      */
     private procurementDeps?: ProcurementBridgeDeps;
+    private policeLawDeps?: PoliceLawDeps;
 
     constructor(
         private readonly audit: AuditChain,
@@ -86,6 +88,11 @@ export class GovernanceEngine {
         this.procurementDeps = deps;
     }
 
+    /** D-POL-02: late-wire the officer acts (appoint/remove_police_officer bills). */
+    attachPoliceLaw(deps: PoliceLawDeps): void {
+        this.policeLawDeps = deps;
+    }
+
     /** Late-wire the civic-land check for build-job bills (the parcel registry exists later). */
     attachProcurementParcelCheck(check: (parcelId: string) => boolean): void {
         if (this.procurementDeps) this.procurementDeps.isOpenCivicParcel = check;
@@ -110,6 +117,7 @@ export class GovernanceEngine {
                     logos: this.logos,
                     ringDeps: this.ringDeps,
                     procurementDeps: this.procurementDeps,
+                    policeLawDeps: this.policeLawDeps,
                 });
             }
         }
