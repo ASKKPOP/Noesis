@@ -54,6 +54,8 @@ struct ChatMessage: Codable, Identifiable, Equatable {
     let role: Role
     let text: String
     var date = Date()
+    /// What the Nous did to give this reply (tools it ran); nil for older saved chats.
+    var actions: [ChatAction]? = nil
 }
 
 /// Everything the window shows: settings, the Brain process, and the conversation.
@@ -387,7 +389,8 @@ final class AppModel: ObservableObject {
         Task {
             do {
                 let reply = try await api.chat(text, history: history)
-                messages.append(ChatMessage(role: .nous, text: reply.isEmpty ? "(no reply)" : reply))
+                messages.append(ChatMessage(role: .nous, text: reply.text.isEmpty ? "(no reply)" : reply.text,
+                                            actions: reply.actions.isEmpty ? nil : reply.actions))
             } catch {
                 messages.append(ChatMessage(role: .problem, text: error.localizedDescription))
             }

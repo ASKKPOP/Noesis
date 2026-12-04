@@ -50,6 +50,36 @@ enum JSON: Decodable, Equatable {
     }
 }
 
+/// One thing the Nous did while answering (D-MIND-16): a tool it ran — its own, or the Grid's.
+struct ChatAction: Codable, Equatable {
+    let tool: String
+    /// "read" or "act" for a Grid tool, "own" for the Nous's own tools.
+    let kind: String
+    /// The Grid said no; the Nous's reply says which rule.
+    let refused: Bool
+}
+
+/// The Brain's answer to a chat message: the reply and what the Nous did to give it.
+struct ChatReply: Equatable {
+    let text: String
+    let actions: [ChatAction]
+
+    init(text: String, actions: [ChatAction] = []) {
+        self.text = text
+        self.actions = actions
+    }
+
+    /// Read defensively: a missing or odd `actions` field is no actions.
+    init(_ json: JSON) {
+        text = json["reply"].text
+        actions = json["actions"].items.compactMap { a in
+            let tool = a["tool"].text
+            guard !tool.isEmpty else { return nil }
+            return ChatAction(tool: tool, kind: a["kind"].text, refused: a["refused"] == .bool(true))
+        }
+    }
+}
+
 struct BrainAPIError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
@@ -98,12 +128,12 @@ struct BrainAPI {
 
     /// Say something to the Nous and wait for its reply. `history` is the conversation so
     /// far, oldest first, as (said by the human?, text). Stays on this machine.
-    func chat(_ text: String, history: [(human: Bool, text: String)]) async throws -> String {
+    func chat(_ text: String, history: [(human: Bool, text: String)]) async throws -> ChatReply {
         struct Turn: Encodable { let role: String; let text: String }
         struct Body: Encodable { let text: String; let history: [Turn] }
         let body = Body(text: text, history: history.map { Turn(role: $0.human ? "human" : "nous", text: $0.text) })
         let data = try await request("/local/chat", body: try JSONEncoder().encode(body), timeout: 300)
-        return try JSONDecoder().decode(JSON.self, from: data)["reply"].text
+        return ChatReply(try JSONDecoder().decode(JSON.self, from: data))
     }
 }
 

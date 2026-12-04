@@ -1,10 +1,11 @@
 /-
-The Nous API catalog and relay (D-MIND-16, 2026-12-04). P-CHATCTL-01, -02, -03, -06.
+The Nous API catalog and relay (D-MIND-16, 2026-12-04). P-CHATCTL-01, -02, -03, -06, -07.
 
   grid/src/api/brain-catalog/check.ts          `catalogViolations`          (P-CHATCTL-02)
   brain/src/noesis_brain/tools/grid_catalog.py  `GridTools`, `read_answer`  (P-CHATCTL-01, -03)
   brain-rs/server/src/grid_tools.rs             the same, in Rust
   brain/src/noesis_brain/tools/own.py           `goal_add`, `goal_drop`     (P-CHATCTL-06)
+  apps/nous-mac/Sources/NousMac/BrainAPI.swift  `ChatReply.init`            (P-CHATCTL-07)
 
 Routes are abstract; a policy says who may call a route. The check passes exactly when every
 offered route is one a Nous may call (or public), and every route a Nous may call is offered or
@@ -136,5 +137,32 @@ theorem goal_drop_only_index (gs gs' : List Goal) (i j : Nat) (h : goalDrop gs i
   · cases h
     exact ⟨by simp [List.getElem?_modify, Ne.symm hj], by simp⟩
   · cases h
+
+/-! ### What Chat shows (P-CHATCTL-07) -/
+
+structure Shown where
+  tool : String
+  refused : Bool
+
+/-- `ChatReply.init`: each action with a tool name, in order; the rest are dropped. -/
+def shown (raw : List Shown) : List Shown := raw.filter (fun a => a.tool ≠ "")
+
+/-- P-CHATCTL-07: every action shown has a tool name, and it was in the answer. -/
+theorem shown_named (raw : List Shown) : ∀ a ∈ shown raw, a.tool ≠ "" ∧ a ∈ raw := by
+  intro a ha
+  simp only [shown, List.mem_filter, decide_eq_true_eq] at ha
+  exact ⟨ha.2, ha.1⟩
+
+/-- P-CHATCTL-07: no well-formed action is lost, and order is kept. -/
+theorem shown_keeps_named (raw : List Shown) (h : ∀ a ∈ raw, a.tool ≠ "") : shown raw = raw := by
+  simp only [shown]
+  exact List.filter_eq_self.mpr (fun a ha => by simpa using h a ha)
+
+/-- The refused count in the folded line is the refused actions shown. -/
+def refusedCount (xs : List Shown) : Nat := (xs.filter (·.refused)).length
+
+theorem refused_at_most_shown (raw : List Shown) : refusedCount (shown raw) ≤ (shown raw).length := by
+  simp only [refusedCount]
+  exact List.length_filter_le _ _
 
 end NousApi
