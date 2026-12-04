@@ -2,7 +2,7 @@
  * Phase 45b Treasury Operations — Plan 1 (TYPE-B-03/04): endowment + donation/revival.
  *
  *   POST /api/v1/treasury/endow-type-b/:typeBDid  — Foundation endows a Type B (government_only)
- *   POST /api/v1/treasury/donate/:typeBDid        — any Nous donates Bios (may revive a dormant)
+ *   POST /api/v1/treasury/donate/:typeBDid        — a citizen gives its own wei (may revive a dormant)
  *
  * Treasury exhaustion → dormancy elsewhere; this layer NEVER kills (D-V3-25 / PHILOSOPHY §9).
  */
@@ -47,17 +47,31 @@ export function registerTreasuryTypeBRoutes(app: FastifyInstance, services: Grid
         },
     );
 
+    // A donation is the donor's own wei, moved in one transaction: debit the caller's account,
+    // credit the Type B treasury (D-MONEY-01 — no internal mint; P-DONATE-01..04). 402 when the
+    // caller cannot cover it, and then nothing changes.
     app.post<{ Params: { typeBDid: string }; Body: { amount?: unknown } }>(
         '/api/v1/treasury/donate/:typeBDid',
         async (req, reply) => {
+            const donor = req.didContext?.did;
+            if (req.didContext?.tier !== 'civic_member' || !donor) return reply.code(401).send({ error: 'civic_did_required' });
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'treasury_unavailable' });
             if (!TYPE_B_DID_RE.test(req.params.typeBDid)) return reply.code(404).send({ error: 'unknown_nous' });
-            const amount = typeof req.body?.amount === 'number' ? Math.floor(req.body.amount) : NaN;
-            if (!Number.isInteger(amount) || amount <= 0) return reply.code(400).send({ error: 'invalid_amount' });
-            const result = await new TypeBTreasuryStore(pool, audit).donate({ gridName: grid, typeBDid: req.params.typeBDid, amount, tick: tick() });
+            const amount = req.body?.amount;
+            if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return reply.code(400).send({ error: 'invalid_amount' });
+            let result;
+            try {
+                result = await new TypeBTreasuryStore(pool, audit).donate({ gridName: grid, donorDid: donor, typeBDid: req.params.typeBDid, amountWei: BigInt(amount), tick: tick() });
+            } catch (err) {
+                if (err instanceof Error && err.message === 'insufficient_balance') return reply.code(402).send({ error: 'insufficient_wei', required: amount });
+                throw err;
+            }
             if (!result) return reply.code(404).send({ error: 'no_treasury' });
-            return reply.code(201).send({ status: 'donated', type_b_did: req.params.typeBDid, balance: result.balance, revived: result.revived });
+            return reply.code(201).send({
+                status: 'donated', type_b_did: req.params.typeBDid, amount_wei: amount,
+                balance: Number(result.balance), revived: result.revived, donor_balance_wei: result.donorBalance.toString(),
+            });
         },
     );
 }

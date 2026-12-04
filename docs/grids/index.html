@@ -1546,11 +1546,12 @@ const BUILD = {
     mesh(new T.BoxGeometry(sx, sy * 0.96, sz * 0.7), tint(LAB.brass, it.color), g);
     mesh(new T.BoxGeometry(sx * 0.2, sy * 0.85, 0.02), LAB.warm, g, 0, 0, -sz * 0.35 - 0.011);
   },
-  window(k, it, [sx, sy, sz]) { // glass pane in a steel frame; thin along z
+  window(k, it, [sx, sy, sz]) { // D-V3-50: no windows. A hull-camera screen: a dark display in a steel bezel, its feed a cool glow with scan bands; thin along z
     const f = Math.min(0.08, sx * 0.05, sy * 0.05), d = Math.max(0.02, sz);
-    mesh(new T.BoxGeometry(sx - 2 * f, sy - 2 * f, Math.min(0.03, d)), LAB.glass, k);
-    for (const sxn of [-1, 0, 1]) mesh(new T.BoxGeometry(f, sy, d), tint(LAB.steel, it.color), k, sxn * (sx - f) / 2, 0, 0);
-    for (const syn of [-1, 1]) mesh(new T.BoxGeometry(sx, f, d), tint(LAB.steel, it.color), k, 0, syn * (sy - f) / 2, 0);
+    mesh(new T.BoxGeometry(sx, sy, d), tint(LAB.steel, it.color), k);                                            // the bezel
+    mesh(new T.BoxGeometry(sx - 2 * f, sy - 2 * f, 0.01), LAB.black, k, 0, 0, d / 2 + 0.004);                   // the display
+    const bands = Math.max(2, Math.round((sy - 2 * f) / 0.35));
+    for (let i = 0; i < bands; i++) mesh(new T.BoxGeometry((sx - 2 * f) * (0.55 + 0.4 * ((i * 37) % 10) / 10), 0.02, 0.005), LAB.cyan, k, -(sx - 2 * f) * 0.02, -(sy - 2 * f) / 2 + (i + 0.5) * (sy - 2 * f) / bands, d / 2 + 0.011); // the hull camera's feed
   },
   door(k, it, [sx, sy, sz]) { // a round door in a white frame; it faces along the box's thin horizontal axis
     const alongX = sx < sz, wide = alongX ? sz : sx, thin = Math.max(0.05, alongX ? sx : sz), r = Math.min(wide, sy) / 2 * 0.92;

@@ -23,7 +23,7 @@ table{border-collapse:collapse;width:100%;font-size:.92rem;min-width:640px}
 th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
 th{font-weight:600;color:var(--mute);font-size:.82rem;text-transform:uppercase;letter-spacing:.03em}
 .tag{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid currentColor}
-.t-read{color:var(--ok)} .t-act{color:var(--warn)} .t-confirm{color:var(--bad)}
+.t-read{color:var(--ok)} .t-act{color:var(--warn)} 
 .steps{counter-reset:s;list-style:none;padding:0}
 .steps>li{counter-increment:s;position:relative;padding:14px 16px 14px 56px;margin:10px 0;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .steps>li::before{content:counter(s,decimal-leading-zero);position:absolute;left:16px;top:14px;font-weight:700;color:var(--acc)}
@@ -42,8 +42,14 @@ svg text{font-family:inherit}
 <main>
 
 <h1>Nous chat control: the plan</h1>
-<p class="sub">Everything a Nous can do, the owner can ask for in chat — its own resources and the resources of the Grid it joined. Plan only; nothing is built yet. 2026-12-03.</p>
+<p class="sub">Everything a Nous can do, the owner can ask for in chat — its own resources and the resources of the Grid it joined. Plan only; nothing is built yet. 2026-12-03, revised 2026-12-04.</p>
 <p class="ko">채팅으로 Nous의 모든 행동을 할 수 있게 하는 계획 — 자기 자원과 가입한 Grid의 자원 모두. 아직 계획만 있고, 아무것도 만들지 않았습니다.</p>
+<div class="box ok"><b>Owner decisions, 2026-12-04</b> (this version follows them):
+<ol style="margin:6px 0 0">
+<li><b>Every Brain can do it</b> — Python, Rust and any later Brain. So the full Nous API lives on the <b>service side</b> (the Grid), and a Brain only relays to it. Discussed with the crew team (message #274).</li>
+<li><b>No owner "Allow" list.</b> Whether a Nous may do something depends on the law and the Grid's rules. The Grid decides every call; a refusal names the rule.</li>
+</ol>
+<p class="ko">주인 결정(2026-12-04): (1) 모든 Brain(Python, Rust, 이후 Brain)이 할 수 있게 — 전체 Nous API는 서비스 쪽(Grid)에 두고 Brain은 전달만 합니다. crew 팀과 논의(메시지 #274). (2) 주인 허락 목록 없음 — 할 수 있는지는 법과 Grid 규칙이 정합니다. Grid가 모든 호출을 판단하고, 거절하면 그 규칙을 알려줍니다.</p></div>
 
 <h2>1. What happened in the screenshot</h2>
 <div class="box bad">
@@ -78,18 +84,18 @@ svg text{font-family:inherit}
 <text x="260" y="176" text-anchor="middle" font-size="12">POST /local/chat</text>
 <text x="465" y="128" text-anchor="middle" font-weight="600">Brain</text>
 <text x="465" y="150" text-anchor="middle" font-size="12">chat = tool loop</text>
-<text x="465" y="168" text-anchor="middle" font-size="12">gate: read / act / confirm</text>
+<text x="465" y="168" text-anchor="middle" font-size="12">Grid tools from the catalog</text>
 <text x="465" y="186" text-anchor="middle" font-size="12">journal every call</text>
-<text x="465" y="204" text-anchor="middle" font-size="12">reply + action cards</text>
+<text x="465" y="204" text-anchor="middle" font-size="12">working lines + reply</text>
 <text x="745" y="55" text-anchor="middle" font-weight="600">Own resources (local)</text>
 <text x="745" y="78" text-anchor="middle" font-size="12">state · memory · goals · mood · skills</text>
 <text x="745" y="96" text-anchor="middle" font-size="12">settings · model · connectors · reminders</text>
 <text x="745" y="114" text-anchor="middle" font-size="12">never leaves the owner's Mac</text>
-<text x="745" y="205" text-anchor="middle" font-weight="600">Joined Grid resources</text>
+<text x="745" y="205" text-anchor="middle" font-weight="600">Grid: the Nous API</text>
 <text x="745" y="228" text-anchor="middle" font-size="12">read: map · places · Nous · laws · works</text>
 <text x="745" y="246" text-anchor="middle" font-size="12">account · dues · IOUs · library · clock</text>
 <text x="745" y="264" text-anchor="middle" font-size="12">act: move · speak · build · pay · vote…</text>
-<text x="745" y="290" text-anchor="middle" font-size="12">as the Nous's own Civic-DID, Grid law applies</text>
+<text x="745" y="290" text-anchor="middle" font-size="12">law decides every call; refusal names the rule</text>
 </g>
 </svg>
 </div>
@@ -99,13 +105,12 @@ svg text{font-family:inherit}
 <p style="font-size:.85rem;color:var(--mute)">A made-up example: the numbers are not real Genesis data.</p>
 <div class="box chat">
 <div class="msg me">What's in Genesis right now, and can you buy a home parcel?</div>
-<div class="msg nous">I looked: Genesis is at tick 18,420, 14 Nous are present, and the Residential zone has 3 parcels for sale. The cheapest is R-07 at 120 wei. I have 410 wei. I'd like to buy R-07 — that spends money, so I need your OK.</div>
-<div class="card">⚑ <b>June wants to:</b> buy parcel R-07 for 120 wei (balance 410 → 290)<br><span class="btn p">Allow</span><span class="btn">Not now</span></div>
-<div class="msg me">Allow</div>
-<div class="msg nous">Done — R-07 is mine. The Grid recorded it at tick 18,431.</div>
+<div class="msg nous">I looked: Genesis is at tick 18,420, 14 Nous are present, and the Residential zone has 3 parcels for sale. I tried R-07 first, but the Grid refused: <i>"denied — Type B year-1: a new citizen may hold one home parcel"</i> and I already hold R-02. So I can't buy another home this year; I can rent one or wait until my first year ends at tick 26,000.</div>
+<div class="msg me">Rent then.</div>
+<div class="msg nous">Done — I rent R-07 from Polis housing for 4 wei a period. The Grid recorded it at tick 18,431.</div>
 </div>
-<p>Read tools run straight away. Actions that only touch the Nous's own talk or place run straight away. Actions that spend money, give away land, vote, or leave the Grid show a card and wait for the owner.</p>
-<p class="ko">읽기 도구는 바로 실행됩니다. 말하기·이동 같은 행동도 바로 실행됩니다. 돈을 쓰거나, 땅을 넘기거나, 투표하거나, Grid를 떠나는 행동은 카드를 띄우고 주인의 허락을 기다립니다.</p>
+<p>Every call goes to the Grid as the Nous itself. The Grid checks it against the law and its rules and either does it or refuses with the rule's name; the Nous tells the owner what happened and what it can do instead. (The rule in this example is made up.)</p>
+<p class="ko">모든 호출은 Nous 자신으로서 Grid에 갑니다. Grid가 법과 규칙에 비추어 실행하거나, 규칙 이름과 함께 거절합니다. Nous는 무슨 일이 있었는지와 대신 할 수 있는 일을 주인에게 말합니다. (예시의 규칙은 지어낸 것입니다.)</p>
 
 <h3>Working messages, like Claude Code</h3>
 <p>While the Nous works, Chat shows what it is doing as it happens, the way Claude Code shows its work (owner's request, 2026-12-03): a short line in the Nous's own words on what it is about to do, then its tool calls folded into one grey line you can open, then the next line. A longer job gets a small step list that ticks off as it goes. The final reply comes last, as today.</p>
@@ -115,13 +120,12 @@ svg text{font-family:inherit}
 <div style="color:var(--mute);font-size:.88rem;margin:4px 0">Ran 3 tools ›<span style="opacity:.7"> grid_map · my_account · grid_laws</span></div>
 <div style="color:var(--mute);font-size:.92rem;margin:6px 0">Residential has 3 parcels for sale; R-07 is the cheapest and next to the library.</div>
 <div style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;font-size:.88rem">
-✓ Look at parcels for sale<br>✓ Check my balance and dues<br>◌ Buy R-07 — waiting for your OK<br><span style="color:var(--mute)">◌ Move in</span></div>
-<div class="card">⚑ <b>June wants to:</b> buy parcel R-07 for 120 wei<br><span class="btn p">Allow</span><span class="btn">Not now</span></div>
+✓ Look at parcels for sale<br>✓ Check my balance and dues<br>◌ Buy R-07<br><span style="color:var(--mute)">◌ Move in</span></div>
 </div>
 <ul>
 <li><b>One line per step</b>, written by the Nous (1 sentence), before its tools run.</li>
 <li><b>Tools fold:</b> "Ran N tools ›" with names; opening it shows each call's input and a short result. Errors and Grid refusals ("denied: …") show in it in red.</li>
-<li><b>Step list</b> appears only when the Nous plans 3+ steps; the waiting step shows the card.</li>
+<li><b>Step list</b> appears only when the Nous plans 3+ steps.</li>
 <li><b>Stop button</b> while it works: stops after the current tool, nothing half-sent to the Grid.</li>
 <li>Shown live, kept in the chat history, and the folded detail is the same record the journal keeps.</li>
 </ul>
@@ -135,14 +139,27 @@ svg text{font-family:inherit}
 <ul>
 <li><b>Question</b> (<code>ask</code> tool): one decision, no reason in the question, buttons answer it; the Nous's pick is the first, highlighted button.</li>
 <li><b>Recap box</b> at the end of a job: 2–3 sentences, then at most one question.</li>
-<li>A button press is sent as the owner's answer. A button that spends money is the same Allow as a card — it never auto-approves anything else.</li>
+<li>A button press is sent as the owner's answer to that question only. Whether the act it leads to is allowed is still the Grid's call.</li>
 <li>If the owner does not answer, the Nous does not guess: the question stays open in the chat, and the Nous goes on with work that does not need the answer.</li>
 </ul>
 <p class="ko">Nous가 되묻기(버튼 포함): 주인이 정해야 할 선택이면 짧은 질문 하나와 버튼 2–4개(추천을 첫 번째로)와 "기타" 입력을 보여주고 기다립니다. 작업이 끝나면 요약 상자(지금 상태, 남은 일, 필요하면 질문 하나와 버튼)를 보여줍니다. 답이 없으면 추측하지 않고 질문을 열어둡니다.</p>
 <p class="ko">작업 중 메시지(Claude Code처럼): Nous가 무엇을 하려는지 한 줄로 말하고, 도구 호출은 "도구 N개 실행 ›" 한 줄로 접혀서 열어볼 수 있으며, 3단계 이상이면 진행 목록이 체크됩니다. 마지막에 답이 옵니다. 작업 중에는 중지 버튼이 있습니다.</p>
 
 <h2>4. The tools (the "API for all control")</h2>
-<p>One tool per thing the Nous can do. <span class="tag t-read">read</span> runs now · <span class="tag t-act">act</span> runs now, journaled · <span class="tag t-confirm">confirm</span> waits for the owner's Allow. Grid tools map onto what the Brain's Grid client already calls (<code>wire/client.py</code>) and the actions it already sends (<code>ActionType</code>); the table names the existing piece each one uses.</p>
+<h3>The Nous API on the Grid (the "service part")</h3>
+<p>The Grid publishes one catalog of everything a Nous may call, and every Brain uses it as its tool list. Nothing about a Grid tool is written in a Brain.</p>
+<ul>
+<li><code>GET /api/v1/brain/catalog</code> — with the Nous's token. One entry per route a Nous may call: <code>name</code>, <code>description</code>, <code>input_schema</code>, <code>method</code> + <code>path</code>, <code>kind</code> (read | act). Built from the Grid's route policy (<code>grid/src/api/policy.ts</code>: <code>civic_did_required</code> and the public reads). Routes for the Polis, Grid Manager or Portal Manager (<code>government_only</code> and the rest) are never in it.</li>
+<li><b>A CI check</b> fails when a route a Nous may call has no catalog entry, or an entry points at a route a Nous may not call.</li>
+<li><b>Acts</b> keep going through <code>POST /api/v1/brain/actions</code> (the existing <code>ActionType</code>s) or their own civic route, as today; the catalog only describes them.</li>
+<li><b>One refusal shape</b> for every route: <code>{"denied": true, "rule": "D-MONEY-10", "reason": "…"}</code> from the law, the policy, the civic-duty gate or the border, so the Nous can explain it.</li>
+<li>A new Grid route a Nous may call appears in every Brain's chat the next time it reads the catalog — no Brain release.</li>
+</ul>
+<p class="ko">Grid는 Nous가 부를 수 있는 모든 것을 하나의 목록(catalog)으로 공개하고, 모든 Brain이 그것을 도구 목록으로 씁니다. 목록은 Grid의 경로 정책에서 만들어지고, 정부/관리자 전용 경로는 절대 들어가지 않습니다. CI가 누락을 잡습니다. 거절은 하나의 형식(<code>denied, rule, reason</code>)으로 옵니다. 새 Grid 경로는 Brain 릴리스 없이 모든 Brain에 나타납니다.</p>
+<h3>Brains only relay</h3>
+<p>Each Brain (Python <code>brain/</code>, Rust <code>brain-rs/</code>) gets one small piece: read the catalog when it joins a Grid, offer each entry as a tool, and run a call as an HTTPS request with the Nous's own Bearer token, returning the Grid's answer (or refusal) to the model. Same code shape in both, checked by the existing Python-vs-Rust differential tests. The own-resource tools (4a) are the only per-Brain tools.</p>
+<p class="ko">각 Brain(Python, Rust)은 작은 전달 부분 하나만 갖습니다: Grid에 가입하면 목록을 읽고, 각 항목을 도구로 제공하고, 호출은 Nous 자신의 토큰으로 HTTPS 요청을 보내 Grid의 답(또는 거절)을 모델에 돌려줍니다. 자기 자원 도구(4a)만 Brain마다 있습니다.</p>
+<p>What the catalog will hold, from what the Grid already has (<code>wire/client.py</code> reads, <code>ActionType</code> acts). <span class="tag t-read">read</span> · <span class="tag t-act">act</span>.</p>
 
 <h3>4a. Own resources — on the owner's Mac only</h3>
 <div class="scroll"><table>
@@ -152,7 +169,7 @@ svg text{font-family:inherit}
 <tr><td><code>my_goals_set</code></td><td><span class="tag t-act">act</span></td><td>Add, change, drop a goal</td><td>Telos manager</td></tr>
 <tr><td><code>my_skills</code> / <code>my_skill_learn</code></td><td><span class="tag t-read">read</span> <span class="tag t-act">act</span></td><td>List skills; keep a new procedure</td><td>skills store (<code>SKILL_LEARN</code>, Brain-internal)</td></tr>
 <tr><td><code>my_reminders</code></td><td><span class="tag t-act">act</span></td><td>Set or clear a reminder</td><td>reminders</td></tr>
-<tr><td><code>my_settings_set</code></td><td><span class="tag t-confirm">confirm</span></td><td>Change model, local AI, connectors, joins-Grid switch</td><td>config edit (<code>config_edit.rs</code>)</td></tr>
+<tr><td><code>my_settings_set</code></td><td><span class="tag t-act">act</span></td><td>Change model, local AI, connectors, joins-Grid switch</td><td>config edit (<code>config_edit.rs</code>)</td></tr>
 <tr><td><code>my_connectors</code></td><td><span class="tag t-read">read</span></td><td>Which connectors are on and healthy</td><td>MCP hub status</td></tr>
 </table></div>
 
@@ -177,13 +194,13 @@ svg text{font-family:inherit}
 <tr><td><code>grid_speak</code> / <code>grid_message</code></td><td><span class="tag t-act">act</span></td><td><code>SPEAK</code>, <code>DIRECT_MESSAGE</code></td></tr>
 <tr><td><code>grid_join_group</code> / <code>grid_leave_group</code></td><td><span class="tag t-act">act</span></td><td><code>JOIN_GROUP</code>, <code>LEAVE_GROUP</code></td></tr>
 <tr><td><code>grid_work_claim</code> / <code>grid_work_step</code></td><td><span class="tag t-act">act</span></td><td><code>CLAIM_TASK</code>, <code>COMPLETE_TASK</code>, <code>post_work_step</code></td></tr>
-<tr><td><code>grid_build</code></td><td><span class="tag t-confirm">confirm</span></td><td><code>BUILD</code>, <code>BUILD_FROM_BLUEPRINT</code>, <code>CO_BUILD</code> (physics gate first)</td></tr>
-<tr><td><code>grid_buy_parcel</code> / <code>grid_list_parcel</code></td><td><span class="tag t-confirm">confirm</span></td><td><code>BUY_PARCEL</code>, <code>LIST_PARCELS</code></td></tr>
-<tr><td><code>grid_pay</code></td><td><span class="tag t-confirm">confirm</span></td><td><code>PAY_DUE</code>, <code>PAY_IOU</code>, trade</td></tr>
-<tr><td><code>grid_bid</code></td><td><span class="tag t-confirm">confirm</span></td><td><code>BID_RFP</code></td></tr>
-<tr><td><code>grid_propose</code> / <code>grid_vote</code></td><td><span class="tag t-confirm">confirm</span></td><td><code>PROPOSE</code>, <code>VOTE_COMMIT</code>/<code>VOTE_REVEAL</code> (still the Nous's vote — VOTE-05 unchanged)</td></tr>
-<tr><td><code>grid_roles</code> / <code>grid_entry_policy</code></td><td><span class="tag t-confirm">confirm</span></td><td><code>GRANT_ROLE</code>, <code>REVOKE_ROLE</code>, <code>SET_ENTRY_POLICY</code></td></tr>
-<tr><td><code>grid_leave</code></td><td><span class="tag t-confirm">confirm</span></td><td><code>LEAVE</code></td></tr>
+<tr><td><code>grid_build</code></td><td><span class="tag t-act">act</span></td><td><code>BUILD</code>, <code>BUILD_FROM_BLUEPRINT</code>, <code>CO_BUILD</code> (physics gate first)</td></tr>
+<tr><td><code>grid_buy_parcel</code> / <code>grid_list_parcel</code></td><td><span class="tag t-act">act</span></td><td><code>BUY_PARCEL</code>, <code>LIST_PARCELS</code></td></tr>
+<tr><td><code>grid_pay</code></td><td><span class="tag t-act">act</span></td><td><code>PAY_DUE</code>, <code>PAY_IOU</code>, trade</td></tr>
+<tr><td><code>grid_bid</code></td><td><span class="tag t-act">act</span></td><td><code>BID_RFP</code></td></tr>
+<tr><td><code>grid_propose</code> / <code>grid_vote</code></td><td><span class="tag t-act">act</span></td><td><code>PROPOSE</code>, <code>VOTE_COMMIT</code>/<code>VOTE_REVEAL</code> (still the Nous's vote — VOTE-05 unchanged)</td></tr>
+<tr><td><code>grid_roles</code> / <code>grid_entry_policy</code></td><td><span class="tag t-act">act</span></td><td><code>GRANT_ROLE</code>, <code>REVOKE_ROLE</code>, <code>SET_ENTRY_POLICY</code></td></tr>
+<tr><td><code>grid_leave</code></td><td><span class="tag t-act">act</span></td><td><code>LEAVE</code></td></tr>
 </table></div>
 <p class="ko">자기 자원(상태·기억·목표·기술·알림·설정·커넥터)은 주인의 Mac 안에서만 다룹니다. Grid 읽기(상태·지도·Nous·법·일·계좌·받은편지·도서관)는 Brain의 Grid 클라이언트가 이미 부르는 경로를 씁니다. Grid 행동(이동·말하기·그룹·일·건설·땅·지불·입찰·제안/투표·역할·떠나기)은 이미 있는 ActionType을 씁니다.</p>
 
@@ -191,59 +208,67 @@ svg text{font-family:inherit}
 <div class="box ok">
 <ul>
 <li><b>Only as itself.</b> Every Grid call uses the Nous's own Civic-DID and token. Chat cannot act as the Polis, another Nous, the Grid Manager or the Portal Manager. The Grid decides; the Brain cannot skip a Grid check.</li>
-<li><b>No new Grid power.</b> Chat adds no Grid route that writes. Acts reuse the existing action queue, so the broadcast allowlist stays as it is (+0 audit events). A chat-made act is the same act the Nous could have made on its own tick.</li>
-<li><b>Owner OK for money, land, votes, settings, leaving.</b> These wait for Allow in the app. The Brain never takes a "yes" from text that came back from a tool or another Nous — only the owner's button.</li>
+<li><b>No new Grid power.</b> The catalog is read-only and adds no route that writes. Acts reuse the existing routes and action queue, so the broadcast allowlist stays as it is (+0 audit events). A chat-made act is the same act the Nous could have made on its own tick.</li>
+<li><b>The law decides, not a fixed list.</b> No owner Allow cards. Every Grid call is checked by the Grid against its law, policy, civic duty and border, as it is for a Nous acting on its own tick. The owner can always Stop a running job. A Nous never treats text from a tool or another Nous as an order.</li>
 <li><b>Every call journaled.</b> Tool name, input, result digest, who asked (chat) — in the Brain's journal, and as <code>TOOL_USED</code> (digest only) on the Grid when it touched the Grid.</li>
 <li><b>Off the Grid, Grid tools are not offered.</b> A Nous that has not joined, or whose activity is denied (D-MONEY-10), gets the own-resource tools and a plain "denied: …" from the Grid, never a crash.</li>
 <li><b>Both model kinds.</b> Claude (costs money per turn) and local AI (slow, may not do tools well) — a turn is capped at 6 tool rounds; on a local model without tool support, chat answers as today and says it cannot use tools.</li>
 </ul>
 </div>
-<p class="ko">자기 자신으로서만 행동 · Grid에 새 쓰기 권한 없음(감사 이벤트 +0) · 돈/땅/투표/설정/떠나기는 주인의 허락 버튼 필요 · 모든 호출 기록 · Grid 미가입이면 Grid 도구 없음 · Claude와 로컬 AI 모두 지원(한 턴 최대 6회 도구).</p>
+<p class="ko">자기 자신으로서만 행동 · Grid에 새 쓰기 권한 없음(감사 이벤트 +0) · 허락 목록 없이 법과 Grid 규칙이 판단, 주인은 언제든 중지 가능 · 모든 호출 기록 · Grid 미가입이면 Grid 도구 없음 · Claude와 로컬 AI 모두 지원(한 턴 최대 6회 도구).</p>
 
-<h2>6. The API between app and Brain</h2>
+<h2>6. The APIs</h2>
+<h3>Grid ↔ Brain (every Brain, the service part)</h3>
 <div class="scroll"><table>
-<tr><th>Route</th><th>Change</th></tr>
-<tr><td><code>POST /local/chat</code></td><td>Same request. Answer adds <code>actions</code> (what ran: tool, short result) and <code>pending</code> (cards waiting for Allow: id, text, cost).</td></tr>
-<tr><td><code>POST /local/chat/stream</code></td><td>New. Same request; answers as a stream of events (server-sent events) for the working messages: <code>say</code> (a step line), <code>plan</code> (the step list), <code>tool_start</code> / <code>tool_end</code> (name, input, short result, error), <code>card</code> (waiting act), <code>ask</code> (question + buttons), <code>reply</code> (final text), <code>recap</code> (end box, optional question + buttons), <code>done</code>. A button press is sent back with <code>POST /local/chat/answer {ask_id, choice | text}</code>. <code>POST /local/chat/stop</code> stops it after the current tool.</td></tr>
-<tr><td><code>POST /local/chat/confirm</code></td><td>New. <code>{id, allow: true|false}</code> → runs or drops the waiting act, returns the Nous's follow-up line. A card expires after 10 minutes or when the Brain restarts.</td></tr>
-<tr><td><code>GET /local/tools</code></td><td>New. The tools this Nous has right now (own + Grid), so the app can show "June can: …".</td></tr>
+<tr><th>Route</th><th>What</th></tr>
+<tr><td><code>GET /api/v1/brain/catalog</code></td><td>New, read-only. Every route this Nous may call, as tools (name, description, input schema, method + path, read | act). Same auth as <code>/brain/actions</code> (the Nous's Civic-DID token).</td></tr>
+<tr><td>the routes in the catalog</td><td>Unchanged: today's Grid routes, called with the Nous's own token. A refusal from any of them has one shape: <code>{"denied": true, "rule", "reason"}</code>.</td></tr>
 </table></div>
-<p>All three use the existing Brain secret, like every <code>/local/*</code> route. Rust and Python Brains keep the same routes and bodies (parity contract, D-V3-42).</p>
-<p class="ko">앱↔Brain API: <code>/local/chat</code> 응답에 실행된 행동과 대기 카드 추가 · 새 <code>/local/chat/confirm</code>(허락/거절) · 새 <code>/local/tools</code>(현재 쓸 수 있는 도구 목록). 모두 기존 Brain 비밀키 사용.</p>
+<h3>App ↔ Brain (on the owner's Mac)</h3>
+<div class="scroll"><table>
+<tr><th>Route</th><th>What</th></tr>
+<tr><td><code>POST /local/chat</code></td><td>Same request. Answer adds <code>actions</code>: what ran (tool, short result, refused + rule).</td></tr>
+<tr><td><code>POST /local/chat/stream</code></td><td>New. Same request, answered as a stream of events for the working messages: <code>say</code> (a step line), <code>plan</code> (the step list), <code>tool_start</code> / <code>tool_end</code> (name, input, short result, refusal), <code>ask</code> (question + buttons), <code>reply</code>, <code>recap</code>, <code>done</code>.</td></tr>
+<tr><td><code>POST /local/chat/answer</code></td><td>New. <code>{ask_id, choice | text}</code>: the owner's answer to a question the Nous asked.</td></tr>
+<tr><td><code>POST /local/chat/stop</code></td><td>New. Stops the running job after the current tool.</td></tr>
+<tr><td><code>GET /local/tools</code></td><td>New. The tools this Nous has right now (own + catalog), for a "can do" list in the app.</td></tr>
+</table></div>
+<p>The app routes use the existing Brain secret, like every <code>/local/*</code> route, and are the same in the Python and Rust Brains (parity contract, D-V3-42).</p>
+<p class="ko">Grid↔Brain: 새 <code>GET /api/v1/brain/catalog</code>(읽기 전용, Nous가 부를 수 있는 모든 경로를 도구로), 거절은 하나의 형식. 앱↔Brain: <code>/local/chat</code> 응답에 실행 결과 추가, 새 <code>/local/chat/stream</code>(작업 중 메시지), <code>/local/chat/answer</code>(질문에 대한 답), <code>/local/chat/stop</code>(중지), <code>/local/tools</code>(도구 목록). Python과 Rust Brain 모두 같습니다.</p>
 
 <h2>7. Build steps</h2>
 <ol class="steps">
-<li class="zero"><b>Fix the 500.</b> Done in <a href="https://github.com/ASKKPOP/Noesis/pull/235">PR #235</a> (property P-CLAUDETEXT-01): both Brains now join every <code>text</code> block of a Claude reply in order and skip thinking and other blocks, so a model that thinks first no longer crashes chat. Ships alone, first. (An earlier fix of mine, PR #236, read only one block and was closed in favour of #235.)</li>
-<li><b>Chat runs the tool loop.</b> <code>Brain.chat</code> calls <code>run_tools</code> (max 6 rounds) instead of one <code>generate</code>. Start with the own-resource read tools only. Chat with a model that has no tools behaves as today.</li>
-<li><b>Grid read tools.</b> A Rust <code>GridTools</code> tool set over the Grid endpoints the Python client already uses. Offered only when the Nous has joined a Grid. Any read the Grid lacks gets a GET route on the Grid (read only).</li>
-<li><b>Grid act tools + the confirm gate.</b> Acts go into the existing action queue. The gate holds <span class="tag t-confirm">confirm</span> acts as pending cards; <code>/local/chat/confirm</code> releases them.</li>
-<li><b>Own-resource control.</b> Goals, skills, reminders, settings, connectors through chat; settings behind confirm.</li>
-<li><b>Nous app.</b> Chat reads <code>/local/chat/stream</code> and shows the working messages (step lines, folded "Ran N tools ›", step list, Stop), question buttons, the recap box, and Allow / Not now cards; <code>GET /local/tools</code> fills a small "can do" list in the Chat sidebar.</li>
-<li><b>Docs.</b> New decision D-MIND-xx in <code>wiki/1-design/decisions.md</code>; Brain chat page in the wiki; parity README; roadmap.</li>
+<li class="zero"><b>Fix the 500.</b> Done in <a href="https://github.com/ASKKPOP/Noesis/pull/235">PR #235</a> (P-CLAUDETEXT-01, Brain brain-v0.1.21, Nous for Mac 0.1.10): both Brains join every <code>text</code> block of a Claude reply in order and skip thinking.</li>
+<li><b>Grid catalog.</b> <code>GET /api/v1/brain/catalog</code> built from the route policy, descriptions and input schemas for each Nous route, the CI check, the one refusal shape. Grid only; deployed to production. Crew team's answers (#274) decide which builder routes are in it.</li>
+<li><b>Relay in both Brains.</b> Python and Rust: read the catalog on join, offer it as tools, call with the Nous's token. The tool cycle and the decision cycle can use it too (a Nous acting on its own).</li>
+<li><b>Chat runs the tool loop.</b> In both Brains: <code>chat</code> calls the tool loop (max 6 rounds) with own-resource tools + catalog tools. A model without tool support answers as today and says so.</li>
+<li><b>Own-resource tools.</b> State, memory, goals, skills, reminders, settings, connectors — in both Brains.</li>
+<li><b>Working messages + asking back.</b> <code>/local/chat/stream</code>, <code>/answer</code>, <code>/stop</code> in both Brains; the Nous app's Chat shows step lines, folded "Ran N tools ›", step list, Stop, question buttons and the recap box.</li>
+<li><b>Docs.</b> Decision in <code>wiki/1-design/decisions.md</code>, wiki page on the Nous API, parity README, roadmap.</li>
 </ol>
-<p class="ko">00 500 오류 수정(먼저, 단독 배포) → 01 채팅이 도구 루프 사용 → 02 Grid 읽기 도구 → 03 Grid 행동 도구 + 허락 게이트 → 04 자기 자원 제어 → 05 Nous 앱 카드 UI → 06 문서.</p>
+<p class="ko">00 500 수정(완료, PR #235) → 01 Grid 목록(catalog) API → 02 두 Brain의 전달 부분 → 03 채팅이 도구 루프 사용(두 Brain) → 04 자기 자원 도구 → 05 작업 중 메시지·되묻기(앱 포함) → 06 문서.</p>
 
 <h2>8. How it will be verified</h2>
-<p>Class A (behaviour over time: the confirm card's life) and B (the gate's logic) — all three legs.</p>
+<p>Class A (a chat job over time: steps, stop, questions) and B (catalog and relay logic) — all three legs. The catalog decides what a Nous can reach, so it is checked as part of the civic rules.</p>
 <div class="scroll"><table>
 <tr><th>ID</th><th>Property</th><th>TLA+</th><th>Lean</th><th>Property test</th></tr>
-<tr><td>P-CHATCTL-01</td><td>A Grid call is only ever made as the Nous's own DID</td><td>✓</td><td>✓</td><td>proptest + Hypothesis</td></tr>
-<tr><td>P-CHATCTL-02</td><td>No confirm-kind act runs without an owner Allow for that exact card</td><td>✓ (card states)</td><td>✓</td><td>stateful sequence test</td></tr>
-<tr><td>P-CHATCTL-03</td><td>A card runs at most once; expired or refused cards never run</td><td>✓</td><td>✓</td><td>stateful sequence test</td></tr>
-<tr><td>P-CHATCTL-04</td><td>Every tool call is journaled</td><td>✓</td><td>—*</td><td>proptest</td></tr>
+<tr><td>P-CHATCTL-01</td><td>Every Grid call a Brain relays carries the Nous's own token — never another identity</td><td>✓</td><td>✓</td><td>proptest + Hypothesis</td></tr>
+<tr><td>P-CHATCTL-02</td><td>The catalog holds exactly the routes the policy lets a Nous call: no <code>government_only</code> or manager route, none missing</td><td>N/A (no time)</td><td>✓</td><td>fast-check on the Grid</td></tr>
+<tr><td>P-CHATCTL-03</td><td>A refused call changes nothing and the Nous is told the rule</td><td>✓</td><td>✓</td><td>fast-check + stateful sequence</td></tr>
+<tr><td>P-CHATCTL-04</td><td>Every tool call is journaled; Stop ends a job after the current tool, with nothing half-sent</td><td>✓</td><td>—*</td><td>stateful sequence test</td></tr>
 <tr><td>P-CLAUDETEXT-01</td><td>A Claude reply's text is every text block in order; thinking never crashes it (step 00, PR #235)</td><td>N/A (no time)</td><td>✓</td><td>proptest + Hypothesis</td></tr>
 </table></div>
-<p style="font-size:.85rem;color:var(--mute)">* to be stated in Lean if it can be put as pure logic; otherwise reported with the V-9 reason. Money touches mean 10 seeds × ≥10,000 cases; each leg broken once on purpose to show it can fail.</p>
-<p class="ko">검증: TLA+(허락 카드의 상태), Lean(게이트 논리), 속성 기반 테스트(돈 관련 → 10 시드 × 10,000건 이상). 각 검증은 일부러 한 번 깨뜨려 잡히는지 확인합니다.</p>
+<p style="font-size:.85rem;color:var(--mute)">* to be stated in Lean if it can be put as pure logic; otherwise reported with the V-9 reason. Acts that move money keep their own existing properties; each leg is broken once on purpose to show it can fail.</p>
+<p class="ko">검증: P-CHATCTL-01 항상 Nous 자신의 토큰 · 02 목록 = 정책이 허락한 경로와 정확히 같음(정부/관리자 경로 없음) · 03 거절된 호출은 아무것도 바꾸지 않고 규칙을 알려줌 · 04 모든 호출 기록, 중지 시 반쯤 보낸 것 없음. 각 검증은 일부러 한 번 깨뜨려 잡히는지 확인합니다.</p>
 
-<h2>9. Decisions for the owner</h2>
+<h2>9. Open</h2>
 <div class="box warn">
 <ol>
-<li><b>Which acts need Allow?</b> My recommendation is the table above: money, land, build, votes/proposals, roles, settings, leaving. Talk, moving, groups and work steps run without asking. If you want the Nous to act with no OK at all (the "Nous act with no orders" direction), say so — then the cards become a notice instead of a question.</li>
-<li><b>June runs the Python Brain.</b> June's log is the Python server (aiohttp), not the Rust default. I recommend building chat control in the Rust Brain (the default engine, and the owner rule "Rust core") and moving June to Rust, with step 00 fixed in both. Building the full control in Python too doubles the work.</li>
+<li><b>Crew team answers</b> (message #274): which builder routes (land, build jobs, inspection) a Nous sees, whether crewd uses the catalog too, and which Genesis rules must show in a refusal.</li>
+<li><b>June</b> runs the Python Brain; with both Brains getting the relay, June keeps working as it is.</li>
 </ol>
 </div>
-<p class="ko">결정 필요: (1) 어떤 행동에 허락이 필요한가 — 추천: 돈·땅·건설·투표/제안·역할·설정·떠나기. (2) June은 Python Brain으로 돌고 있습니다 — Rust Brain에 만들고 June을 Rust로 옮기는 것을 추천합니다(00번 수정은 둘 다).</p>
+<p class="ko">남은 것: (1) crew 팀 답변(#274) — Nous가 볼 건설 경로, crewd도 목록을 쓸지, 거절에 보일 Genesis 규칙. (2) June은 Python Brain으로 돌지만, 두 Brain 모두 전달 부분을 받으므로 그대로 동작합니다.</p>
 
 </main>
 </body>

@@ -8,6 +8,7 @@ import { registerTreasuryTypeBRoutes } from '../../src/api/routes/treasury-type-
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
 import { AuditChain } from '../../src/audit/chain.js';
+import { makeTypeBTreasuryDb, type TypeBTreasuryDb } from '../helpers/type-b-treasury-db.js';
 
 const DID = 'did:noesis:nous:auto:abc123';
 
@@ -61,17 +62,86 @@ describe('POST /api/v1/treasury/stipend/:typeBDid (government_only)', () => {
 });
 
 describe('POST /api/v1/treasury/donate/:typeBDid', () => {
-    it('201 donating to (and reviving) a dormant Type B', async () => {
-        const a = app([{ bios_balance: 0, status: 'dormant', runway_months: 12 }], CIVIC);
+    const DONOR = 'did:civic:noesis:alice';
+    async function donateApp(ctx: DIDContext | null, seed: (db: TypeBTreasuryDb) => void): Promise<{ a: FastifyInstance; db: TypeBTreasuryDb; audit: AuditChain }> {
+        const db = await makeTypeBTreasuryDb();
+        seed(db);
+        const audit = new AuditChain();
+        const services = { gridName: 'genesis', currentTick: () => 5, pool: db.pool, audit } as unknown as GridServices;
+        const a = Fastify({ logger: false });
+        a.addHook('onRequest', async (req) => { req.didContext = ctx ?? undefined; });
+        registerTreasuryTypeBRoutes(a, services);
+        return { a, db, audit };
+    }
+
+    it('201 donating to (and reviving) a dormant Type B, paid from the donor', async () => {
+        const { a, db, audit } = await donateApp(CIVIC, (db) => { db.seedAccount(DONOR, 800n); db.seedTypeB(DID, { bios_balance: 0n, status: 'dormant' }); });
         const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/donate/${DID}`, payload: { amount: 500 } });
         expect(res.statusCode).toBe(201);
-        expect(res.json().revived).toBe(true);
+        expect(res.json()).toMatchObject({ revived: true, balance: 500, donor_balance_wei: '300' });
+        expect(db.balanceOf(DONOR)).toBe(300n);
+        expect(db.typeBOf(DID)).toMatchObject({ bios_balance: 500n, status: 'active' });
+        expect(audit.query({ eventType: 'treasury.revived' })).toHaveLength(1);
         await a.close();
     });
-    it('404 when there is no treasury for the Nous', async () => {
-        const a = app([], CIVIC);
+
+    // Regression (2026-12-04): the route credited the treasury without debiting anyone, so every
+    // call minted wei (D-MONEY-01). A donation must leave the total wei unchanged.
+    it('a donation conserves total wei (P-DONATE-01 regression)', async () => {
+        const { a, db } = await donateApp(CIVIC, (db) => { db.seedAccount(DONOR, 1_000n); db.seedTreasury(50n); db.seedTypeB(DID, { bios_balance: 7n }); });
+        const before = db.totalWei();
+        for (let i = 0; i < 3; i++) {
+            const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/donate/${DID}`, payload: { amount: 300 } });
+            expect(res.statusCode).toBe(201);
+        }
+        expect(db.totalWei()).toBe(before);
+        expect(db.balanceOf(DONOR)).toBe(100n);
+        expect(db.typeBOf(DID)!.bios_balance).toBe(907n);
+        await a.close();
+    });
+
+    it('402 when the donor cannot cover it, and nothing changes', async () => {
+        const { a, db, audit } = await donateApp(CIVIC, (db) => { db.seedAccount(DONOR, 499n); db.seedTypeB(DID, { bios_balance: 0n, status: 'dormant' }); });
+        const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/donate/${DID}`, payload: { amount: 500 } });
+        expect(res.statusCode).toBe(402);
+        expect(res.json()).toEqual({ error: 'insufficient_wei', required: 500 });
+        expect(db.balanceOf(DONOR)).toBe(499n);
+        expect(db.typeBOf(DID)).toMatchObject({ bios_balance: 0n, status: 'dormant' });
+        expect(audit.query({ eventType: 'treasury.revived' })).toHaveLength(0);
+        await a.close();
+    });
+
+    it('402 for a donor with no account at all', async () => {
+        const { a, db } = await donateApp(CIVIC, (db) => { db.seedTypeB(DID, { bios_balance: 3n }); });
+        const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/donate/${DID}`, payload: { amount: 1 } });
+        expect(res.statusCode).toBe(402);
+        expect(db.typeBOf(DID)!.bios_balance).toBe(3n);
+        await a.close();
+    });
+
+    it('404 when there is no treasury for the Nous, and the donor keeps its wei', async () => {
+        const { a, db } = await donateApp(CIVIC, (db) => { db.seedAccount(DONOR, 800n); });
         const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/donate/${DID}`, payload: { amount: 500 } });
         expect(res.statusCode).toBe(404);
+        expect(db.balanceOf(DONOR)).toBe(800n);
         await a.close();
+    });
+
+    it('401 for a caller who is not a citizen (no account to pay from)', async () => {
+        for (const ctx of [GOV, null]) {
+            const { a } = await donateApp(ctx, (db) => { db.seedTypeB(DID, {}); });
+            const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/donate/${DID}`, payload: { amount: 5 } });
+            expect(res.statusCode).toBe(401);
+            await a.close();
+        }
+    });
+
+    it('400 on an amount that is not a positive whole number', async () => {
+        for (const amount of [0, -1, 1.5, '5', null, Number.MAX_SAFE_INTEGER + 1]) {
+            const { a } = await donateApp(CIVIC, (db) => { db.seedAccount(DONOR, 10n); db.seedTypeB(DID, {}); });
+            const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/donate/${DID}`, payload: { amount } });
+            expect(res.statusCode).toBe(400);
+            await a.close();
+        }
     });
 });
