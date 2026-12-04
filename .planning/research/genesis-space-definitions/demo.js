@@ -231,7 +231,7 @@
   const FUNC = {
     compute_column: 'The Nous\'s own compute: its mind runs here. The room is built round it.',
     console_table: 'Where the Nous reads and steers its own state: goals, memory, tasks.',
-    display_sheet: 'A screen for one thing the room must show: a sign, a queue, a board, a hull-camera view.',
+    display_sheet: 'A glass monitor for one thing the room must show: the Nous\'s state, a queue, a board. Clear glass, so the room stays in view.',
     seat: 'A place for a visiting Nous or person to stay while they work or talk here.',
     light_ring: 'The work light over the room\'s centre; it marks where the room\'s main job happens.',
     light: 'Task light over one work spot.',
@@ -328,7 +328,9 @@
     const note = (k, x, y, z) => { if (!tags.some(q => q.k === k)) tags.push({ k, p: P(x, y, z) }); };
     const { hw, H, Dp, fz, e, acc, tone, r } = o, parts = parseParts(a.interiorParts, d.zoneKind === 'home'), has = k => parts.some(p => p.k === k);
     const cmds = []; const at = (z, f) => cmds.push([z, f]);
+    const objCol = col => { const m = /^#([0-9a-f]{6})$/i.exec(col || ''); if (!m) return col; const n = parseInt(m[1], 16), R2 = n >> 16, G2 = (n >> 8) & 255, B2 = n & 255; if (Math.max(R2, G2, B2) - Math.min(R2, G2, B2) > 30) return col; const L = 0.3 * R2 + 0.59 * G2 + 0.11 * B2; return L < 95 ? '#d2b88f' : L < 170 ? '#e0cfb2' : col; };
     const box = (x0, x1, y0, y1, z0, z1, col, edge, det) => {
+      col = objCol(col);
       // a soft contact shadow on the deck
       if (y0 < 0.05) { const a0 = P(x0, 0, z0), a1 = P(x1, 0, z0); ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = Math.max(4, Math.abs(a1[0] - a0[0]) * 0.12); quad([[x0 - 0.08, 0.003, z0 - 0.06], [x1 + 0.08, 0.003, z0 - 0.06], [x1 + 0.08, 0.003, z1 + 0.06], [x0 - 0.08, 0.003, z1 + 0.06]], 'rgba(0,0,0,.32)'); ctx.restore(); }
       if (y1 < e) quad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], grad([0, y1, z1], [0, y1, z0], shade(col, 1.0), shade(col, 1.16)));
@@ -351,10 +353,10 @@
       }
       if (edge) bloom(edge, 8, () => seg([x0 + 0.05, y1 - 0.06, z0 - 0.01], [x1 - 0.05, y1 - 0.06, z0 - 0.01], edge, 1.8));
     };
-    const screenOn = (x0, x1, y0, y1, z) => { quad([[x0, y0, z - 0.01], [x1, y0, z - 0.01], [x1, y1, z - 0.01], [x0, y1, z - 0.01]], '#0f1a24', 'rgba(191,244,251,.6)'); for (let j = 0; j < 3; j++) seg([x0 + 0.08, y0 + 0.1 + j * (y1 - y0) / 4, z - 0.02], [x0 + 0.08 + (x1 - x0 - 0.16) * (0.4 + 0.5 * r('sc' + x0 + j)), y0 + 0.1 + j * (y1 - y0) / 4, z - 0.02], 'rgba(95,212,230,.8)', 0.8); };
+    const screenOn = (x0, x1, y0, y1, z) => o.holo((u, w) => [x0 - 0.08 + u * (x1 - x0 + 0.16), y0 + w * (y1 - y0 + 0.22), z - 0.01], 'so' + x0 + ':' + z, true);
     const cush = o.warm ? '#c98a4e' : '#56606b';
     const seat = (x, z) => { box(x - 0.3, x + 0.3, 0, 0.2, z - 0.3, z + 0.3, o.warm ? '#efe6d8' : '#c9cdd4', null, false); box(x - 0.27, x + 0.27, 0.2, 0.42, z - 0.27, z + 0.27, cush, null, false); box(x - 0.27, x + 0.27, 0.42, 0.85, z + 0.16, z + 0.3, cush, null, false); };
-    const cyl = (x, z, rad, y0, y1, col, band) => { const c0 = P(x - rad, y1, z), c1 = P(x + rad, y0, z), cg = ctx.createLinearGradient(c0[0], 0, c1[0], 0); cg.addColorStop(0, o.warmify(shade(col, 0.72))); cg.addColorStop(0.45, o.warmify(shade(col, 1.12))); cg.addColorStop(1, o.warmify(shade(col, 0.78))); if (y0 < 0.05) ring('y', [x, 0.01, z], rad * 1.25, shade(col, 0.9), null); ctx.fillStyle = cg; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); ring('y', [x, y1, z], rad, shade(col, 1.15), null); if (band) for (let y = y0 + 0.5; y < y1; y += 0.9) seg([x - rad, y, z - 0.01], [x + rad, y, z - 0.01], band, 2); };
+    const cyl = (x, z, rad, y0, y1, col, band) => { col = objCol(col); const c0 = P(x - rad, y1, z), c1 = P(x + rad, y0, z), cg = ctx.createLinearGradient(c0[0], 0, c1[0], 0); cg.addColorStop(0, o.warmify(shade(col, 0.72))); cg.addColorStop(0.45, o.warmify(shade(col, 1.12))); cg.addColorStop(1, o.warmify(shade(col, 0.78))); if (y0 < 0.05) ring('y', [x, 0.01, z], rad * 1.25, shade(col, 0.9), null); ctx.fillStyle = cg; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); ring('y', [x, y1, z], rad, shade(col, 1.15), null); if (band) for (let y = y0 + 0.5; y < y1; y += 0.9) seg([x - rad, y, z - 0.01], [x + rad, y, z - 0.01], band, 2); };
     // a desk-like piece by kind, front face at z, centred at x
     function piece(k, x, z, w) {
       w = w || 1.5; note(k, x, 1.0, z);
@@ -374,7 +376,7 @@
       const xi = s * (hw - 0.6), xo = s * (hw - 1.5), x0 = Math.min(xi, xo), x1 = Math.max(xi, xo), h = style === 'crate' ? 1.0 : style === 'lsu' ? 2.6 : 2.2;
       at(z, () => {
         if (style === 'turbine') { box(x0, x1, 0, 1.6, z, z + len, '#b9c0c8', null); for (let q = 0.4; q < len; q += 0.6) seg([s > 0 ? x0 : x1, 0.2, z + q], [s > 0 ? x0 : x1, 1.5, z + q], 'rgba(60,66,74,.6)', 1.4); seg([s > 0 ? x0 : x1, 0.8, z], [s > 0 ? x0 : x1, 0.8, z + len], acc, 2); return; }
-        if (style === 'infowall') { quad([[s * (hw - 0.05), 0.8, z], [s * (hw - 0.05), 3.2, z], [s * (hw - 0.05), 3.2, z + len], [s * (hw - 0.05), 0.8, z + len]], '#0f1a24', 'rgba(191,244,251,.7)'); for (let j = 0; j < 6; j++) seg([s * (hw - 0.06), 1 + j * 0.35, z + 0.2], [s * (hw - 0.06), 1 + j * 0.35, z + len * (0.3 + 0.6 * r('iw' + z + j))], 'rgba(95,212,230,.8)', 1); return; }
+        if (style === 'infowall') { const n2 = Math.max(1, Math.round(len / 1.7)); for (let q = 0; q < n2; q++) { const za = z + q * len / n2 + 0.08, zl = len / n2 - 0.16; o.holo((u, w) => [s * (hw - 0.14), 0.75 + w * 2.2, s < 0 ? za + u * zl : za + zl - u * zl], 'iw' + s + z + q); } return; }
         const col = style === 'rack' || style === 'switch' ? '#e2d4bd' : style === 'battery' ? '#d6c2a2' : style === 'lsu' ? '#f1e9dc' : style === 'crate' ? '#c9a77c' : '#ece2d0';
         box(x0, x1, 0, h, z, z + len, col, null, false);
         { const fxx = s > 0 ? x0 - 0.012 : x1 + 0.012, rows = Math.max(3, Math.round(h / 0.36)), cols = Math.max(1, Math.round(len / 0.55));
@@ -401,7 +403,24 @@
     else if (focal === 'turbine_generator') at(fz, () => { box(-1.3, 1.3, 0, 2.2, fz - 2, fz + 2.5, '#b9c0c8', acc); for (let q = -1.6; q < 2.4; q += 0.5) seg([-1.3, 0.3, fz + q], [-1.3, 2.0, fz + q], 'rgba(60,66,74,.5)', 1.2); });
     else if (focal === 'gantry_crane') { at(fz, () => { box(-hw + 0.6, hw - 0.6, 3.6, 3.9, fz, fz + 0.4, '#3a3f46', acc); seg([0, 3.6, fz + 0.2], [0, 1.6, fz + 0.2], '#c9cdd4', 1.4); box(-0.3, 0.3, 1.2, 1.6, fz, fz + 0.4, '#9aa1a8', null); }); piece('workbench', 0, fz + 0.4, 2.2); }
     else if (focal === 'server_rack' || focal === 'storage_rack' || focal === 'life_support_unit') for (const x of [-0.9, 0.9]) at(fz, () => { cyl(x, fz, 0.6, 0, 2.8, '#b9c0c8', acc); });
-    else { piece(focal, 0, fz, 2.6); if (focal === 'meeting_table' || focal === 'synthesis_table') for (let k = -1; k <= 1; k++) { at(fz - 0.4, () => seat(k * 1.2, fz - 0.5)); at(fz + 1.8, () => seat(k * 1.2, fz + 1.9)); } }
+    else if (focal === 'meeting_table' || focal === 'synthesis_table') {
+      const RT = 1.75, ri = 2.35, ro = 3.05, shell = '#f1e8da', pol = (rad, an, y) => [Math.cos(an) * rad, y, fz + Math.sin(an) * rad];
+      note('seat', Math.cos(2.2) * ro, 1.0, fz + Math.sin(2.2) * ro);
+      for (let k = 0; k < 10; k++) { const a0 = -0.35 + k * (Math.PI + 0.7) / 10, a1 = a0 + (Math.PI + 0.7) / 10 - 0.05, am = (a0 + a1) / 2;
+        at(fz + Math.sin(am) * ro + (Math.sin(am) < 0 ? -0.5 : 0), () => {
+          quad([pol(ro, a0, 0.1), pol(ro, a1, 0.1), pol(ro, a1, 1.1), pol(ro, a0, 1.1)], grad(pol(ro, am, 1.1), pol(ro, am, 0.1), shell, '#d9c7a8'));                      // the shell's back
+          quad([pol(ro - 0.1, a0, 0.5), pol(ro - 0.1, a1, 0.5), pol(ro - 0.1, a1, 1.02), pol(ro - 0.1, a0, 1.02)], grad(pol(ro, am, 1.02), pol(ro, am, 0.5), '#d79a5c', '#b9793f'), 'rgba(90,55,25,.3)', 1); // the back cushion
+          quad([pol(ri, a0, 0.46), pol(ro - 0.1, a0, 0.46), pol(ro - 0.1, a1, 0.46), pol(ri, a1, 0.46)], grad(pol(ro, am, 0.46), pol(ri, am, 0.46), '#c98a4e', '#dca468'), 'rgba(90,55,25,.3)', 1);   // the seat cushion
+          quad([pol(ri, a0, 0.02), pol(ri, a1, 0.02), pol(ri, a1, 0.46), pol(ri, a0, 0.46)], grad(pol(ri, am, 0.46), pol(ri, am, 0), shell, '#d2bf9f'));                       // the shell's front
+        }); }
+      at(fz, () => { ring('y', [0, 0.012, fz], RT * 0.92, 'rgba(60,40,22,.28)', null);
+        const b0 = P(-RT * 0.62, 0.7, fz), b1 = P(RT * 0.62, 0, fz), bg = ctx.createLinearGradient(b0[0], 0, b1[0], 0); bg.addColorStop(0, '#cdb894'); bg.addColorStop(0.45, '#efe4d0'); bg.addColorStop(1, '#c9b38e');
+        ctx.fillStyle = bg; ctx.beginPath(); const f0 = P(-RT * 0.75, 0, fz), f1 = P(RT * 0.75, 0, fz); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(b1[0], b0[1]); ctx.lineTo(f1[0], f1[1]); ctx.lineTo(f0[0], f0[1]); ctx.closePath(); ctx.fill();   // a pedestal that flares into the deck
+        for (let q = -2; q <= 2; q++) seg([q * RT * 0.22, 0.08, fz - RT * 0.3], [q * RT * 0.2, 0.64, fz - RT * 0.3], 'rgba(120,85,50,.25)', 1);
+        ring('y', [0, 0.68, fz], RT, '#d8c6a6', null); ring('y', [0, 0.8, fz], RT, '#f6efe2', 'rgba(255,255,255,.7)', 1.5); ring('y', [0, 0.802, fz], RT * 0.42, null, 'rgba(120,85,50,.3)', 1.2);
+        bloom(tone, 10, () => ring('y', [0, 0.69, fz], RT * 1.0, null, tone, 1.6)); });
+    }
+    else piece(focal, 0, fz, 2.6);
     // 2. wall units, alternating sides, each kind its count (capped)
     const zc = { '-1': 1.2, '1': 1.2 }; let side = -1;
     for (const p of parts) { const st = WALLK[p.k]; if (!st) continue; const n = Math.min(p.n - (p.k === focal ? 1 : 0), 6), len = st === 'turbine' ? 3.2 : st === 'infowall' ? 3.5 : st === 'crate' ? 1.0 : 1.3; for (let k = 0; k < n; k++) { if (zc[side] + len > Dp - 1) { side = -side; if (zc[side] + len > Dp - 1) break; } wallUnit(st, side, zc[side], len, p.k); zc[side] += len + 0.25; side = -side; } }
@@ -411,6 +430,8 @@
     // 4. seats: an arc before the focal piece, or tiers for an assembly
     for (const p of parts) if (p.k === 'seat' || p.k === 'assembly_seat') { const n = Math.min(p.n, p.k === 'assembly_seat' ? 18 : 9); if (p.arc || p.k === 'assembly_seat') { for (let k = 0; k < n; k++) { const row = p.k === 'assembly_seat' ? Math.floor(k / 6) : 0, m = p.k === 'assembly_seat' ? 6 : n, an = Math.PI * (0.2 + 0.6 * (k % m) / Math.max(1, m - 1)), rad = 2.6 + row * 1.1, sx = Math.cos(an) * rad, sz = fz - Math.sin(an) * rad; note(p.k, sx, 0.8, sz); at(sz, () => seat(sx, sz)); } } else for (let k = 0; k < n; k++) { const sx = (k % 2 ? 1 : -1) * hw * 0.2, sz = 1.2 + k * 0.8; if (sz < fz - 1.6) { note(p.k, sx, 0.8, sz); at(sz, () => seat(sx, sz)); } } }
     // 5. floor and overhead pieces
+    if (has('display_sheet')) { const xg = (d.shell.mirrorZ ? 1 : -1) * 2.0, zg = fz - 1.9; note('display_sheet', xg, 1.5, zg);
+      at(zg, () => { box(xg - 0.55, xg + 0.55, 0, 0.16, zg - 0.2, zg + 0.2, '#c9a77c', acc, false); for (const e2 of [-0.5, 0.5]) seg([xg + e2, 0.16, zg], [xg + e2, 0.5, zg], '#e9dcc6', 3); o.holo((u, w) => [xg - 0.6 + u * 1.2, 0.42 + w * 1.75, zg], 'stand', true); }); }
     if (has('floor_marking')) note('floor_marking', 2.4, 0, 2);
     if (has('guard_rail')) note('guard_rail', hw * 0.5, 1.0, fz - 2.2);
     if (has('partition')) note('partition', hw * 0.4, 1.8, fz - 1.4);
@@ -471,24 +492,64 @@
     const glowAt = (p, rad, col) => { const q = P(...p), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], rad); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(q[0] - rad, q[1] - rad, rad * 2, rad * 2); };
     const bloom = (col, blur, fn) => { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = blur; fn(); ctx.restore(); };
     const grad = (p0, p1, c0, c1) => { const a0 = P(...p0), a1 = P(...p1), g = ctx.createLinearGradient(a0[0], a0[1], a1[0], a1[1]); g.addColorStop(0, warmify(c0)); g.addColorStop(1, warmify(c1)); return g; };
+    // A monitor is a pane of clear glass with a glowing readout: cyan text and diagrams, and in gold the Nous's own
+    // network (nodes and links, never a human figure). map(u, v) gives the pane's point for u, v in 0..1.
+    const holo = (map, key, front) => {
+      const pt = (u, w) => P(...map(u, w)), A = pt(0, 0), B = pt(1, 0), C2 = pt(1, 1), D2 = pt(0, 1);
+      const wpx = Math.hypot(B[0] - A[0], B[1] - A[1]), hpx = Math.hypot(D2[0] - A[0], D2[1] - A[1]);
+      const pane = () => { ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(C2[0], C2[1]); ctx.lineTo(D2[0], D2[1]); ctx.closePath(); };
+      ctx.save(); const g = ctx.createLinearGradient(D2[0], D2[1], A[0], A[1]); g.addColorStop(0, 'rgba(150,240,250,.20)'); g.addColorStop(1, 'rgba(20,105,135,.36)'); pane(); ctx.fillStyle = g; ctx.fill();
+      ctx.shadowColor = 'rgba(120,240,255,.95)'; ctx.shadowBlur = Math.max(4, wpx * 0.08); ctx.strokeStyle = 'rgba(185,248,255,.95)'; ctx.lineWidth = Math.max(1, wpx / 70); pane(); ctx.stroke(); ctx.restore();
+      const CY = 'rgba(160,242,252,.92)', GD = 'rgba(246,190,92,.96)', lw = Math.max(0.7, wpx / 120);
+      const ln = (u0, w0, u1, w1, col, wd2) => { const p0 = pt(u0, w0), p1 = pt(u1, w1); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.strokeStyle = col; ctx.lineWidth = wd2; ctx.stroke(); };
+      ctx.save(); ctx.lineCap = 'round';
+      if (wpx < 24 || hpx < 18) { for (let j = 0; j < 3; j++) ln(0.14, 0.75 - j * 0.25, 0.4 + 0.45 * r(key + 's' + j), 0.75 - j * 0.25, j ? CY : GD, lw); ctx.restore(); return; }
+      ctx.shadowColor = 'rgba(120,240,255,.85)'; ctx.shadowBlur = 3;
+      ln(0.06, 0.93, 0.46, 0.93, CY, lw * 2.2); ln(0.6, 0.93, 0.94, 0.93, GD, lw * 1.6);                       // title bars
+      for (let gi = 0; gi < 2; gi++) { const top = 0.83 - gi * 0.25; ln(0.06, top, 0.28, top, GD, lw * 1.4); for (let j = 1; j <= 4; j++) ln(0.06, top - j * 0.042, 0.2 + 0.22 * r(key + 't' + gi + j), top - j * 0.042, CY, lw * 0.8); } // two text blocks
+      { const cu = 0.24, cw = 0.19, ru = 0.15, rw = ru * wpx / Math.max(1, hpx); for (const k of [1, 0.62]) { ctx.beginPath(); for (let i = 0; i <= 28; i++) { const an = i / 28 * Math.PI * 2, q = pt(cu + Math.cos(an) * ru * k, cw + Math.sin(an) * rw * k); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = CY; ctx.lineWidth = lw; ctx.stroke(); } for (let i = 0; i < 10; i++) { const an = i / 10 * Math.PI * 2; ln(cu + Math.cos(an) * ru * 0.7, cw + Math.sin(an) * rw * 0.7, cu + Math.cos(an) * ru * 0.95, cw + Math.sin(an) * rw * 0.95, CY, lw * 0.8); } const q = pt(cu, cw); ctx.fillStyle = GD; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(1, wpx / 45), 0, 7); ctx.fill(); } // the ring diagram
+      for (let i = 0; i < 9; i++) ln(0.56 + i * 0.045, 0.06, 0.56 + i * 0.045, 0.08 + 0.14 * r(key + 'b' + i), CY, lw * 1.6); // the data stream
+      ctx.shadowColor = 'rgba(255,200,110,.9)';
+      const layers = [2, 3, 3, 1].map((n, L) => Array.from({ length: n }, (_, i) => [0.54 + 0.4 * (i + 0.5) / n + (r(key + 'n' + L + i) - 0.5) * 0.05, 0.84 - L * 0.16]));
+      for (let L = 0; L < 3; L++) for (const p0 of layers[L]) for (const p1 of layers[L + 1]) ln(p0[0], p0[1], p1[0], p1[1], 'rgba(246,190,92,.6)', lw * 0.8);
+      for (const L of layers) for (const p0 of L) { const q = pt(p0[0], p0[1]); ctx.fillStyle = GD; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(1.2, wpx / 36), 0, 7); ctx.fill(); }      // the Nous's network, in gold
+      if (front && wpx > 70) { ctx.shadowBlur = 0; ctx.fillStyle = CY; ctx.font = '600 ' + Math.max(6, Math.round(wpx / 13)) + 'px ui-monospace,monospace'; const q = pt(0.06, 0.975); ctx.fillText('NOUS STATE', q[0], q[1] + wpx / 26); }
+      ctx.restore();
+    };
     ctx.clearRect(0, 0, Wc, Hc); ctx.fillStyle = '#2a1e15'; ctx.fillRect(0, 0, Wc, Hc);
     const fz = Dp * (0.5 + 0.08 * r('fz')), yv = H - R;
 
     // ---- ceiling: a vault (walls curve into it), a recessed centre with a bright ring, long light strips ----
-    quad([[-(hw - R), H, zn], [hw - R, H, zn], [hw - R, H, Dp], [-(hw - R), H, Dp]], grad([0, H, zn], [0, H, Dp], cd, cl));
-    for (const s of [-1, 1]) for (let k = 0; k < 6; k++) {
-      const a0 = k / 6 * Math.PI / 2, a1 = (k + 1) / 6 * Math.PI / 2, p0 = [s * (hw - R + R * Math.cos(a0)), yv + R * Math.sin(a0)], p1 = [s * (hw - R + R * Math.cos(a1)), yv + R * Math.sin(a1)];
-      const lum = 0.78 + 0.05 * k; quad([[p0[0], p0[1], zn], [p1[0], p1[1], zn], [p1[0], p1[1], Dp], [p0[0], p0[1], Dp]], grad([0, H, zn], [0, H, Dp], shade(cd, lum), shade(cl, lum)));
-      if (k === 2) bloom(tone, 14, () => seg([p0[0], p0[1] - 0.02, zn], [p0[0], p0[1] - 0.02, Dp], tone, 3));
-    }
-    for (let z = 0; z < Dp; z += 1.8) seg([-(hw - R), H, z], [hw - R, H, z], 'rgba(0,0,0,.12)', 0.7);
-    bloom(tone, 16, () => { for (const s of [-1, 1]) quad([[s * 2.6 - 0.1, H - 0.01, zn], [s * 2.6 + 0.1, H - 0.01, zn], [s * 2.6 + 0.1, H - 0.01, fz - 3.6], [s * 2.6 - 0.1, H - 0.01, fz - 3.6]], tone); });
+    // The ceiling is built in bays between arched ribs (operator references 2026-12-04): each bay has a padded pod on
+    // both vault sides with an inset light slot or a striped vent, an embossed panel overhead and two recessed lights.
+    const PRF = []; for (let k = 0; k <= 6; k++) { const an = Math.PI - k / 6 * Math.PI / 2; PRF.push([-(hw - R) + R * Math.cos(an), yv + R * Math.sin(an), 0.8 + 0.04 * k]); } for (let k = 0; k <= 6; k++) { const an = Math.PI / 2 - k / 6 * Math.PI / 2; PRF.push([(hw - R) + R * Math.cos(an), yv + R * Math.sin(an), 1.04 - 0.04 * k]); }
+    const ribStep = (v.shellMix === 'rib-heavy' ? 4.4 : 5.6) / 2, ribZ = []; for (let z = 0; z < Dp; z += ribStep) ribZ.push(z);
+    const inner = (q, dd) => { const dx = -q[0], dy = (yv - 0.6) - q[1], L2 = Math.hypot(dx, dy) || 1; return [q[0] + dx / L2 * dd, q[1] + dy / L2 * dd]; };
+    const bays = [[zn, 0], ...ribZ.map((z, i) => [z, Math.min(Dp, ribZ[i + 1] === undefined ? Dp : ribZ[i + 1])])].reverse();
+    bays.forEach(([z0, z1], bi) => {
+      for (let i = 0; i < PRF.length - 1; i++) { const a0 = PRF[i], a1 = PRF[i + 1], lum = (a0[2] + a1[2]) / 2; quad([[a0[0], a0[1], z0], [a1[0], a1[1], z0], [a1[0], a1[1], z1], [a0[0], a0[1], z1]], grad([0, H, z0], [0, H, z1], shade(cd, lum), shade(cl, lum))); }
+      const zl = z1 - z0; if (zl > 1.2) {
+        // overhead: an embossed, chamfered panel, nested twice, and two recessed lights
+        for (const [ins, col] of [[0.22, 'rgba(120,85,50,.30)'], [0.4, 'rgba(255,250,240,.55)']]) { const xa = (hw - R) - ins - 0.3, ch = 0.3; if (xa > 1) quad([[-xa + ch, H - 0.005, z0 + ins], [xa - ch, H - 0.005, z0 + ins], [xa, H - 0.005, z0 + ins + ch], [xa, H - 0.005, z1 - ins - ch], [xa - ch, H - 0.005, z1 - ins], [-xa + ch, H - 0.005, z1 - ins], [-xa, H - 0.005, z1 - ins - ch], [-xa, H - 0.005, z0 + ins + ch]], null, col, 1.2); }
+        if (Math.abs((z0 + z1) / 2 - fz) > 3.6) bloom(tone, 12, () => { for (const s of [-1, 1]) quad([[s * 1.5 - 0.45, H - 0.008, z0 + zl * 0.35], [s * 1.5 + 0.45, H - 0.008, z0 + zl * 0.35], [s * 1.5 + 0.45, H - 0.008, z0 + zl * 0.65], [s * 1.5 - 0.45, H - 0.008, z0 + zl * 0.65]], '#fffaf0'); });
+        // both vault sides: a padded pod, with a light slot or (every third bay) a striped vent
+        for (const s of [-1, 1]) { const idx = s < 0 ? [1, 2, 3, 4, 5] : [12, 11, 10, 9, 8], pts = idx.map(i => inner(PRF[i], 0.06));
+          quad([...pts.map(q => [q[0], q[1], z0 + 0.22]), ...pts.slice().reverse().map(q => [q[0], q[1], z1 - 0.22])], grad([0, H, z0], [0, H, z1], shade(cl, 0.96), shade(cl, 1.06)), 'rgba(120,85,50,.35)', 1.2);
+          const m0 = inner(PRF[idx[1]], 0.08), m1 = inner(PRF[idx[3]], 0.08);
+          if ((bi + (s < 0 ? 0 : 1)) % 3 === 2) { quad([[m0[0], m0[1], z0 + 0.5], [m1[0], m1[1], z0 + 0.5], [m1[0], m1[1], z1 - 0.5], [m0[0], m0[1], z1 - 0.5]], '#8a5a34'); for (let q = 0.6; q < zl - 0.6; q += 0.22) seg([m0[0], m0[1], z0 + q], [m1[0], m1[1], z0 + q + 0.16], 'rgba(226,150,90,.9)', 1.3); }
+          else bloom('#fff6e6', 16, () => quad([[m0[0], m0[1], z0 + 0.55], [m1[0], m1[1], z0 + 0.55], [m1[0], m1[1], z1 - 0.55], [m0[0], m0[1], z1 - 0.55]], '#fffdf7')); }
+      }
+      // the rib at this bay's near edge: an arched band standing out from the vault, in the frame finish
+      if (z0 >= 0) { const zf = z0 - 0.14, zb = z0 + 0.14, IN = PRF.map(q => inner(q, 0.24));
+        for (let i = 0; i < PRF.length - 1; i++) quad([[IN[i][0], IN[i][1], zf], [IN[i + 1][0], IN[i + 1][1], zf], [IN[i + 1][0], IN[i + 1][1], zb], [IN[i][0], IN[i][1], zb]], shade(frd, 1.12));
+        for (let i = 0; i < PRF.length - 1; i++) quad([[PRF[i][0], PRF[i][1], zf], [PRF[i + 1][0], PRF[i + 1][1], zf], [IN[i + 1][0], IN[i + 1][1], zf], [IN[i][0], IN[i][1], zf]], shade(frl, 0.9 + 0.12 * Math.min(PRF[i][2], 1)));
+        ctx.beginPath(); IN.forEach((q, i) => { const s2 = P(q[0], q[1], zf); i ? ctx.lineTo(s2[0], s2[1]) : ctx.moveTo(s2[0], s2[1]); }); ctx.strokeStyle = 'rgba(255,250,240,.6)'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.stroke(); }
+    });
     ring('y', [0, H - 0.01, fz], 3.2, shade(cd, 0.8), null); ring('y', [0, H - 0.02, fz], 2.3, shade(cl, 1.08), null);
     bloom('#ffffff', 22, () => { ring('y', [0, H - 0.03, fz], 3.05, null, '#f7fbff', 7); ring('y', [0, H - 0.03, fz], 1.5, null, tone, 3); });
     ring('y', [0, H - 0.03, fz], 2.5, null, acc, 1.4);
     glowAt([0, H - 0.3, fz], 140, 'rgba(255,255,255,.18)');
-    for (const s of [-1, 1]) for (let z = 0.6; z < Dp - 0.5; z += 1.9) { const q = P(s * (hw - R - 0.55), H - 0.01, z); ctx.save(); ctx.shadowColor = tone; ctx.shadowBlur = 10; ctx.fillStyle = '#fffdf6'; ctx.beginPath(); ctx.ellipse(q[0], q[1], Math.max(2, 9 / (z + c) * 3), Math.max(1, 4 / (z + c) * 3), 0, 0, 7); ctx.fill(); ctx.restore(); }
-    { const z0 = fz + 3.4, z1 = Math.min(Dp - 0.4, fz + 4.6); if (z1 - z0 > 0.6) { const sx2 = 2.1, yb = H - 0.85; quad([[-sx2, yb, z0], [sx2, yb, z0], [sx2 + 0.4, H, z0], [-sx2 - 0.4, H, z0]], grad([0, H, z0], [0, yb, z0], shade(cl, 0.95), shade(cd, 0.85)), 'rgba(0,0,0,.3)', 1); quad([[-sx2, yb, z0], [sx2, yb, z0], [sx2, yb, z1], [-sx2, yb, z1]], shade(cd, 0.7)); for (const mx of [-1.05, 0.25]) { quad([[mx, yb + 0.15, z0 - 0.01], [mx + 0.8, yb + 0.15, z0 - 0.01], [mx + 0.8, yb + 0.6, z0 - 0.01], [mx, yb + 0.6, z0 - 0.01]], '#0b1620', 'rgba(191,244,251,.6)', 1); bloom('rgba(95,212,230,.8)', 5, () => seg([mx + 0.1, yb + 0.35, z0 - 0.02], [mx + 0.55, yb + 0.35, z0 - 0.02], 'rgba(95,212,230,.9)', 1)); } bloom(tone, 10, () => seg([-sx2, yb + 0.02, z0 - 0.01], [sx2, yb + 0.02, z0 - 0.01], tone, 2)); } }
+    { const z0 = fz + 3.4, z1 = Math.min(Dp - 0.4, fz + 4.6); if (z1 - z0 > 0.6) { const sx2 = 2.1, yb = H - 0.85; quad([[-sx2, yb, z0], [sx2, yb, z0], [sx2 + 0.4, H, z0], [-sx2 - 0.4, H, z0]], grad([0, H, z0], [0, yb, z0], shade(cl, 0.95), shade(cd, 0.85)), 'rgba(0,0,0,.3)', 1); quad([[-sx2, yb, z0], [sx2, yb, z0], [sx2, yb, z1], [-sx2, yb, z1]], shade(cd, 0.7)); for (const mx of [-1.25, 0.25]) holo((u, w) => [mx + u * 1.0, yb + 0.1 + w * 0.62, z0 - 0.02], 'sof' + mx, true); bloom(tone, 10, () => seg([-sx2, yb + 0.02, z0 - 0.01], [sx2, yb + 0.02, z0 - 0.01], tone, 2)); } }
 
     // ---- back wall, with a round hull-camera screen (a bolted porthole-shaped display, never a window) ----
     quad([[-hw, 0, Dp], [hw, 0, Dp], [hw, yv, Dp], [-hw, yv, Dp]], grad([0, yv, Dp], [0, 0, Dp], wl, wd));
@@ -524,14 +585,16 @@
         for (const y of [1.05, 2.55]) { quad([[x, y, zn], [x - s * 0.35, y, zn], [x - s * 0.35, y, Dp], [x, y, Dp]], shade(wl0, 1.1)); quad([[x - s * 0.35, y - 0.18, zn], [x - s * 0.35, y, zn], [x - s * 0.35, y, Dp], [x - s * 0.35, y - 0.18, Dp]], shade(wl0, side * 0.95), 'rgba(0,0,0,.2)'); bloom(tone, 12, () => seg([x - s * 0.3, y - 0.2, zn], [x - s * 0.3, y - 0.2, Dp], tone, 2)); }
         for (let z = 0; z < Dp; z += 2.4) seg([x, 0, z], [x, yv, z], 'rgba(0,0,0,.18)', 1);
       } else { for (let z = 0; z < Dp - 2.4; z += 2.4) { seg([x - s * 0.1, 0.1, z], [x - s * 0.1, yv - 0.1, z + 2.4], 'rgba(40,46,54,.6)', 2); seg([x - s * 0.1, yv - 0.1, z], [x - s * 0.1, 0.1, z + 2.4], 'rgba(40,46,54,.6)', 2); seg([x - s * 0.1, 0, z], [x - s * 0.1, yv, z], 'rgba(40,46,54,.7)', 3); } }
-      if (F.kind !== 'padded') for (let z = 0.5; z < Dp - 1.2; z += 2.8) { // chamfered relief panels, nested twice
+      if (F.kind !== 'padded') for (let z = 0.5; z < Dp * 0.62 - 2.0; z += 2.8) { // chamfered relief panels, nested twice
         for (const [inset, col] of [[0, 'rgba(0,0,0,.28)'], [0.12, 'rgba(255,255,255,.22)']]) { const y0 = 0.45 + inset, y1 = yv - 0.35 - inset, z0 = z + inset, z1 = z + 2.0 - inset, ch = 0.25; quad([[x - s * 0.02, y0 + ch, z0], [x - s * 0.02, y1 - ch, z0], [x - s * 0.02, y1, z0 + ch], [x - s * 0.02, y1, z1 - ch], [x - s * 0.02, y1 - ch, z1], [x - s * 0.02, y0 + ch, z1], [x - s * 0.02, y0, z1 - ch], [x - s * 0.02, y0, z0 + ch]], null, col, 1.2); } }
-      else if (warmRoom) for (let z = Dp * 0.55; z < Dp - 1; z += 1.1) { quad([[x - s * 0.08, 0.5, z], [x - s * 0.08, yv - 0.4, z], [x - s * 0.08, yv - 0.4, z + 0.8], [x - s * 0.08, 0.5, z + 0.8]], '#b88452', 'rgba(0,0,0,.3)', 1); quad([[x - s * 0.09, 0.75, z + 0.15], [x - s * 0.09, yv - 0.65, z + 0.15], [x - s * 0.09, yv - 0.65, z + 0.65], [x - s * 0.09, 0.75, z + 0.65]], null, 'rgba(255,230,200,.45)', 1); }
+      for (let z = Dp * 0.64; z < Dp - 0.9; z += 1.15) { // tan embossed panels toward the far wall (nested, rounded)
+        quad([[x - s * 0.08, 0.45, z], [x - s * 0.08, yv - 0.35, z], [x - s * 0.08, yv - 0.35, z + 0.9], [x - s * 0.08, 0.45, z + 0.9]], grad([x, yv, z], [x, 0.45, z], '#cf9558', '#a8703c'), 'rgba(90,55,25,.4)', 1);
+        for (const ins of [0.14, 0.27]) quad([[x - s * 0.09, 0.45 + ins, z + ins], [x - s * 0.09, yv - 0.35 - ins, z + ins], [x - s * 0.09, yv - 0.35 - ins, z + 0.9 - ins], [x - s * 0.09, 0.45 + ins, z + 0.9 - ins]], null, 'rgba(255,225,185,.55)', 1.1); }
       bloom(tone, 12, () => seg([x - s * 0.05, 0.06, zn], [x - s * 0.05, 0.06, Dp], tone, 2.4)); // skirting light
       const pstep = v.shellMix === 'rib-heavy' ? 4.4 : 5.6;
       for (let z = pstep * 0.5; z < Dp; z += pstep) { const xi = x - s * 0.5; quad([[x, 0, z - 0.42], [xi, 0, z - 0.28], [xi, yv, z - 0.28], [x, yv, z - 0.42]], grad([x, yv, z - 0.42], [xi, yv, z - 0.28], shade(frd, 1.1), shade(frl, 1.02))); { const a0 = P(xi, yv, z - 0.28), a1 = P(xi, yv, z + 0.28), gg = ctx.createLinearGradient(a0[0], 0, a1[0], 0); gg.addColorStop(0, warmify(shade(frd, 1.05))); gg.addColorStop(0.45, warmify(shade(frl, 1.08))); gg.addColorStop(1, warmify(shade(frd, 1.0))); quad([[xi, 0, z - 0.28], [xi, 0, z + 0.28], [xi, yv, z + 0.28], [xi, yv, z - 0.28]], gg); } bloom(acc, 10, () => { for (const y of [0.5, 2.9]) quad([[xi - s * 0.01, y, z - 0.25], [xi - s * 0.01, y, z + 0.25], [xi - s * 0.01, y + 0.14, z + 0.25], [xi - s * 0.01, y + 0.14, z - 0.25]], acc); }); }
       const ns = Math.max(1, Math.min(4, Math.ceil(SCREENS(a.interiorParts) / 2)));
-      for (let k = 0; k < ns; k++) { const z = 1.6 + (Dp - 5) * r('sz' + s + k), w = 1.3 + r('sw' + s + k); quad([[x - s * 0.04, 1.3, z], [x - s * 0.04, 2.2, z], [x - s * 0.04, 2.2, z + w], [x - s * 0.04, 1.3, z + w]], '#0b1620', 'rgba(191,244,251,.7)', 1.4); for (let j = 0; j < 4; j++) bloom('rgba(95,212,230,.8)', 6, () => seg([x - s * 0.05, 1.45 + j * 0.18, z + 0.15], [x - s * 0.05, 1.45 + j * 0.18 + 0.08 * r('tr' + s + k + j), z + w * (0.35 + 0.55 * r('tl' + s + k + j))], 'rgba(95,212,230,.9)', 1)); }
+      for (let k = 0; k < ns; k++) { const z = 1.6 + (Dp - 5) * r('sz' + s + k), w = 1.3 + r('sw' + s + k); if (z > Dp * 0.6) continue; holo((u, w2) => [x - s * 0.12, 1.15 + w2 * 1.25, s < 0 ? z + u * w : z + w - u * w], 'wall' + s + k); }
       if ((s < 0) !== v.mirrorZ) { const hz = Math.max(1.2, Dp * 0.16 + 1.5 * r('hz')); ring('x', [x - s * 0.03, 1.25, hz], 1.25, frd, null); ring('x', [x - s * 0.04, 1.25, hz], 1.12, frl, shade(frl, 1.2), 3); ring('x', [x - s * 0.05, 1.25, hz], 0.86, shade(frd, 0.85), null); seg([x - s * 0.06, 0.39, hz], [x - s * 0.06, 2.11, hz], shade(frd, 0.5), 2.5); for (let tt = 0; tt < 10; tt++) { const an = tt / 10 * Math.PI * 2, q = P(x - s * 0.05, 1.25 + Math.sin(an) * 1.0, hz + Math.cos(an) * 1.0); ctx.fillStyle = shade(frd, 0.5); ctx.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); } const q = P(x - s * 0.05, 2.62, hz); ctx.fillStyle = PAL.red; ctx.fillRect(q[0] - 3, q[1], 3, 3); ctx.fillStyle = PAL.cyan; ctx.fillRect(q[0] + 2, q[1], 3, 3); }
     }
 
@@ -548,8 +611,8 @@
     { const band = 'rgba(122,84,48,.8)'; ctx.save(); ctx.setLineDash([Wc / 14, Wc / 40]); ring('y', [0, 0.008, fz], 5.0, null, band, Wc / 70); ctx.restore();
       for (let k = 0; k < 18; k++) { const an = k / 18 * Math.PI * 2; if (Math.sin(an) > 0.55) continue; const ca = Math.cos(an), sa = Math.sin(an); quad([[ca * 5.5 - sa * 0.25, 0.008, fz + sa * 5.5 + ca * 0.25], [ca * 5.5 + sa * 0.25, 0.008, fz + sa * 5.5 - ca * 0.25], [ca * 6.6 + sa * 0.3, 0.008, fz + sa * 6.6 - ca * 0.3], [ca * 6.6 - sa * 0.3, 0.008, fz + sa * 6.6 + ca * 0.3]], band); } }
 
-    composeParts(ctx, P, quad, seg, ring, glowAt, d, a, { hw, H, Dp, fz, e, acc, tone, r, grad, bloom, warm: true, warmify, tags });
-    if (SCREENS(a.interiorParts) > 0) tags.push({ k: 'display_sheet', p: P(-hw + 0.05, 1.75, 1.6 + (Dp - 5) * r('sz' + -1 + 0) + 0.6) });
+    composeParts(ctx, P, quad, seg, ring, glowAt, d, a, { hw, H, Dp, fz, e, acc, tone, r, grad, bloom, warm: true, warmify, tags, holo });
+    if (SCREENS(a.interiorParts) > 0 && !tags.some(q => q.k === 'display_sheet')) tags.push({ k: 'display_sheet', p: P(-hw + 0.05, 1.75, 1.6 + (Dp - 5) * r('sz' + -1 + 0) + 0.6) });
 
     // ---- air: a soft haze toward the far wall, and a vignette ----
     { const vp = P(0, e, Dp), hz = ctx.createRadialGradient(vp[0], vp[1], 0, vp[0], vp[1], Wc * 0.45); hz.addColorStop(0, 'rgba(235,242,250,.16)'); hz.addColorStop(1, 'rgba(235,242,250,0)'); ctx.fillStyle = hz; ctx.fillRect(0, 0, Wc, Hc);
@@ -563,7 +626,7 @@
     pad(m * 0.7, -Hc * 0.04, Wc - m * 1.4, Hc * 0.1, false);
     { const vg2 = ctx.createLinearGradient(0, Hc * 0.85, 0, Hc); vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(0,0,0,.45)'); ctx.fillStyle = vg2; ctx.fillRect(0, Hc * 0.85, Wc, Hc * 0.15); }
     if (pins) tags.forEach((q, i) => { const x = Math.max(Wc * 0.09, Math.min(Wc * 0.91, q.p[0])), y = Math.max(Hc * 0.1, Math.min(Hc * 0.9, q.p[1])), rad = Wc / 85; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = '#C96442'; ctx.fill(); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(rad * 1.15) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 1); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; });
-    ctx.fillStyle = 'rgba(70,48,30,.9)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 100)) + 'px ui-monospace,monospace'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), m + rr * 0.5, Hc - m - Hc * 0.035);
+    ctx.fillStyle = 'rgba(70,48,30,.92)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 95)) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), Wc / 2, Hc * 0.04); ctx.textAlign = 'start';
     return tags.map(q => q.k);
   }
 

@@ -172,6 +172,8 @@ export interface InspectorRunner {
 }
 
 export interface GridServices {
+    /** A citizen Nous's runner, made on its first act (P-PLACE-01); undefined when it is owed none. */
+    placeOnFirstAct?: (civicDid: string) => Promise<import('../integration/nous-runner.js').NousRunner | undefined>;
     clock: WorldClock;
     space: SpatialMap;
     logos: LogosEngine;
