@@ -76,6 +76,7 @@ import Verification.Stipend
 import Verification.FloatRepr
 import Verification.GridJoin
 import Verification.Court
+import Verification.FirstActPlace
 import Verification.CourtScreen
 import Verification.LiveState
 import Verification.ImmigrationInfo

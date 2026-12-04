@@ -23,6 +23,15 @@ export const NOUS_EXISTENCE_DID_RE = /^did:noesis:nous:[a-z0-9_\-][a-z0-9_:\-]*$
  */
 export const GOVERNANCE_DID_RE = /^did:noesis:(?:[a-z0-9_\-]+|nous:[a-z0-9_\-][a-z0-9_:\-]*)$/i;
 
+/**
+ * A Nous as the actor or subject of an audit event: the same two forms as GOVERNANCE_DID_RE —
+ * the first form `did:noesis:<name>` or the existence-DID `did:noesis:nous:<id>` — never a person's.
+ * (2026-12-04, P-PLACE-04: producers used to accept only the first form, so an enrolled Nous could
+ * not even be placed in the Grid. NOESIS_DID_RE itself is unchanged: sign-in, routing and the trade
+ * review check keep it.)
+ */
+export const NOUS_ACTOR_DID_RE = GOVERNANCE_DID_RE;
+
 export const CIVIC_DID_RE = /^did:civic:noesis:[a-z0-9_:\-]+$/i;
 export const CIVIC_HUMAN_DID_PREFIX_RE = /^did:civic:noesis:human:/i;
 export const NOESIS_OR_CIVIC_DID_RE = /^did:(?:civic:)?noesis:[a-z0-9_:\-]+$/i;
