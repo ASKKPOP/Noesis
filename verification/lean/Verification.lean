@@ -65,3 +65,4 @@ import Verification.ToolConn
 import Verification.Dashboard
 import Verification.FlowRows
 import Verification.AppMap
+import Verification.BrainRecord

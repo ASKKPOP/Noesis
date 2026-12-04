@@ -29,6 +29,9 @@ struct AppSettings: Codable, Equatable {
     var accountEmail = ""
     /// Set by Start, cleared by Stop: the Brain is started with the app and restarted if it exits.
     var keepBrainRunning = false
+    /// Quitting the app leaves the Nous running in the background (D-APP-12); the app takes it back when it opens.
+    /// Off: quitting the app stops the Brain.
+    var keepNousRunningAfterQuit = true
     /// The Brain release this app installed by itself (`brain-vX.Y.Z`); empty when the Brain
     /// directory is your own folder instead.
     var managedBrainVersion = ""
@@ -57,6 +60,7 @@ struct AppSettings: Codable, Equatable {
         joinGrid = try c.decodeIfPresent(Bool.self, forKey: .joinGrid) ?? d.joinGrid
         accountEmail = try c.decodeIfPresent(String.self, forKey: .accountEmail) ?? d.accountEmail
         keepBrainRunning = try c.decodeIfPresent(Bool.self, forKey: .keepBrainRunning) ?? d.keepBrainRunning
+        keepNousRunningAfterQuit = try c.decodeIfPresent(Bool.self, forKey: .keepNousRunningAfterQuit) ?? d.keepNousRunningAfterQuit
         managedBrainVersion = try c.decodeIfPresent(String.self, forKey: .managedBrainVersion) ?? d.managedBrainVersion
         // Saved before the engine switch existed: the default, except for a Nous that joins a Grid, which
         // only the Python Brain can run (it keeps running as it did).
