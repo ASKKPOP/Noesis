@@ -585,6 +585,13 @@ program yet; nothing deployed (the Brain runs on the operator's Mac, not on noes
   open to all until its gate ships; no home reception rooms or home public/private setting.
   Landed 2026-11-29: round `kobts0rhbac4`, Genesis main `7963ef9`, 906 checks, 0 failed; Arrival dock on the spine at x 583.5; both files live.
   Known: `/map` cannot tell built parcels from the open file until the dashboard reads the inside file (area E).
+- **Immigration info wall, open counts 2026-12-04 (operator: "Do all here", counts only on the open `GET /immigration/info`):** additive
+  fields `laws[].description` (the law's own public text), `homes {parcels, owned, for_sale}` (land counts over home-kind zones),
+  `people {visitors_present, residents_housed}` (distinct DIDs with a live visitor pass here; distinct `active` Civic-DIDs here holding a
+  residence by Civic-DID or existence-DID key). Unreadable → null + named in `unavailable` (`homes`, `visitors`, `residents`).
+  New: `PassStore.countVisitorsPresent` (SQL `COUNT(DISTINCT)` with the isLive condition), `PassService.visitorsPresent`,
+  `ResidenceStore.countResidentsHoused`. Verified P-IMMINFO-01…05 (TLA+ `ImmigrationInfo`, Lean `ImmigrationInfo`, fast-check).
+  Open: the viewer at /grids does not show the new fields yet; a frozen-but-active Civic-DID counts as housed.
 - **Home reception rooms 2026-11-29 (builder PR 29 `a7f3617`):** part `reception_desk`, rule `interior.reception` (desk outside the chamber, a chamber door,
   a seat in reach). Round `fbymr3pjzmo3`: all 12 ready-built homes; Genesis main `99d0f1f`, 918 checks, 0 failed. Open: the home public/private
   setting (Noēsis side, not built); build-yourself homes have no crew interior.

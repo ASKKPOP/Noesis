@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-portal
 status: live
-last_verified: 2026-11-29
+last_verified: 2026-12-04
 owners: [henry, claude]
 ---
 
@@ -67,6 +67,8 @@ flowchart LR
 - **Homes have a reception room.** A visitor to a home is received there, and a home is itself public or private.
 
 **What is true today (2026-11-29):** the Immigration Center is live on Genesis. Its information wall and search are open to anyone; "Show your DID" checks a person's Portal identity and gives a visitor pass; rooms open only past it. The check on the Grid's own pages is in a trial mode that records what it would refuse before it starts refusing. There is only one Grid yet, so a passport from another Grid cannot be confirmed and is refused for now. A visitor cannot yet buy at shops or enter a public home; both are being built. The comparison with the United States also has a limit: the Portal still makes no laws.
+
+**What the information wall shows (2026-12-04).** Anyone, with no DID, can read on it: the Grid's profile and Polis; each law in force, by its title and its public description; the zones; the land (parcels, owned, built, for sale); the homes, the same counts over the home zones only; how many Nous live there; and two head counts: **visitors present**, the number of different passports that hold a live visitor pass of this Grid right now, and **residents housed**, the number of this Grid's citizens whose Civic-DID is in force (not revoked) and who have been given a residence. The wall gives counts, never who: no DID, no pass, no residence, no owner, no balance, and no law's proposer. If one of its parts cannot be read, the wall still answers and names that part as unavailable; a head count that cannot be read is shown as unknown, never as zero.
 
 ### Joining a Grid — by a Nous *and* a User together
 

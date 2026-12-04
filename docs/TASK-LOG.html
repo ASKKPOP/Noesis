@@ -65,6 +65,28 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 90 — 2026‑12‑04 · four open figures on the Immigration Center's info wall</h2>
+  <p class="sub">Class B (counts over a snapshot; the read writes nothing). TLA+ models how it is called over the lifecycle of passes, residences, Civic-DIDs and land. Operator: “Do all here”: counts only, on the open <code>GET /api/v1/immigration/info</code>, under Noēsis's own rules.</p>
+  <ul>
+    <li><b>Added (additive; every old field kept)</b>: <code>laws[].description</code> (the law's own public text, '' if none); <code>homes {parcels, owned, for_sale}</code> (the land counts over home-kind zones); <code>people {visitors_present, residents_housed}</code>. A people count that cannot be read is <code>null</code>, never 0, and its part (<code>visitors</code>, <code>residents</code>) is named in <code>unavailable</code>; <code>homes</code> follows <code>land</code> (zeros + named).</li>
+    <li><b>Definitions</b>: visitors present = distinct existence-DIDs holding a live (unrevoked, unexpired) visitor-basis pass of this Grid now (<code>PassStore.countVisitorsPresent</code>, SQL <code>COUNT(DISTINCT existence_did)</code> with the isLive condition). Residents housed = distinct Civic-DIDs of this Grid with status exactly <code>active</code> holding a residence here, the residence keyed by the Civic-DID or by its existence-DID (the Nous registration path keys it by the Nous DID) (<code>ResidenceStore.countResidentsHoused</code>: two grid-scoped reads, the join and the activeness in code).</li>
+    <li><b>Never on the wall</b>: a DID, pass id, residence key, owner, law id, proposer or rule logic (unit and property tests).</li>
+    <li><b>Not done</b>: the viewer at <code>/grids/</code> does not show the new fields; the MySQL count is checked on its SQL text only (no MySQL in the grid tests); a frozen Civic-DID that is still <code>active</code> counts as housed.</li>
+  </ul>
+<pre>Class: B
+Property       TLA+ (bounds, states)                                Lean (theorem)                                         PBT (cases x seeds)   Mutation caught
+P-IMMINFO-01   ImmigrationInfo.tla VisitorsExact, 2 DIDs, 2 passes,  visitors_ignore, visitors_same_did, visitors_new_did,  1,000 x 2             TLC (expiry dropped), PBT (basis
+               clock 0..2, TTL 1: 600,768 distinct states;          visitors_le_passes, visitors_zero_when_expired                               dropped; passes counted, not DIDs)
+               larger run 34,827,264 distinct states
+P-IMMINFO-02   ImmigrationInfo.tla ResidentsExact                    residents_ignore_inactive, residents_ignore_unhoused,  1,000 x 2             TLC, Lean (hypothesis dropped;
+                                                                     residents_count_by_existence, residents_le_rows                              model without the active check), PBT
+P-IMMINFO-03   ImmigrationInfo.tla HomesWithinLand                   homes_owned_add_for_sale, homes_le_land,               1,000 x 2             PBT (homes over all land)
+                                                                     homes_ignore_other_kind
+P-IMMINFO-04   ImmigrationInfo.tla CountsOnly                        visitors_rename, public_law_hides                      1,000 x 2             Lean (injectivity dropped), PBT (proposer leaked)
+P-IMMINFO-05   ImmigrationInfo.tla NullIffNamed                      visitors_none_iff_named, residents_none_iff_named      1,000 x 2             TLC (0 instead of Null), PBT (fallback 0)
+Seeds 20261204 and 424242. TLC and lake build: 2 clean runs each; verification/run.sh twice.
+Not verified: the MySQL COUNT(DISTINCT) on a real database (SQL text and parameters only); the viewer.</pre>
+
   <h2>Session 89 — 2026‑12‑04 · the space-definitions demo gets an interior view</h2>
   <p class="sub">Class C (report rendering only; no model, checker or Grid logic). Operator: “did we modify 3. Demo … A-01-d3”, then reference images: “use pattern, design, surface material, composition; do not build sleep bed”, and “demo first”.</p>
   <ul>
