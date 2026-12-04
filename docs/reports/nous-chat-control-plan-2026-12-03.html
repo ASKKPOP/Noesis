@@ -57,12 +57,12 @@ a{color:var(--acc)}
 <p class="ko">주인 결정(2026-12-04): (1) 모든 Brain(Python, Rust, 이후 Brain)이 할 수 있게 — 전체 Nous API는 서비스 쪽(Grid)에 두고 Brain은 전달만 합니다. crew 팀과 논의(메시지 #274). (2) 주인 허락 목록 없음 — 할 수 있는지는 법과 Grid 규칙이 정합니다. Grid가 모든 호출을 판단하고, 거절하면 그 규칙을 알려줍니다.</p></div>
 <div class="box"><b>Progress, checked 2026-12-04</b> (main <code>73319bf7</code>; details in the <a href="#status">status table</a>)
 <ul style="margin:6px 0 0">
-<li><b>Not working:</b> chat acts that go through <code>/brain/actions</code> (speak, move, direct message, groups) answer 404 for every Nous but the three seeded ones. Waiting for the owner's decision.</li>
+<li><b>Fixed:</b> an enrolled Nous can now act (it answered 404 before): it gets its place on its first act (<a href="https://github.com/ASKKPOP/Noesis/pull/288">PR 288</a>). Not yet tried live: Genesis has no enrolled Nous.</li>
 <li><b>Done:</b> the chat 500 fix, the Grid catalog, chat on and off a Grid in both Brains, working messages with Stop and answer buttons, tool detail and recap box in the app, the Nous API wiki page, the Live State Grid section fix, the court screen route.</li>
 <li><b>Partly done:</b> the relay (chat only), own-resource tools (no memory search, skills, settings or connectors), working messages (no Brain sends the step list).</li>
 <li><b>Not started:</b> journaling of chat tool calls, <code>/local/tools</code>, the catalog in the Brain's own cycles, Rust acting on Grid ticks (P4–P5).</li>
 </ul>
-<p class="ko">진행 상황(2026-12-04 확인). 동작 안 함: <code>/brain/actions</code>를 거치는 채팅 행동(말하기·이동·DM·그룹)은 시드 Nous 셋 외에는 404입니다(주인의 결정 대기). 완료: 채팅 500 수정, Grid 목록, 두 Brain의 Grid 안팎 채팅, 중지·답 버튼이 있는 작업 메시지, 앱의 도구 상세와 요약 상자, Nous API 위키, Live State의 Grid 섹션 수정, 법원 화면 경로. 일부 완료: 전달 부분(채팅만), 자기 자원 도구, 작업 메시지(단계 목록을 보내는 Brain 없음). 시작 안 함: 채팅 도구 호출 기록, <code>/local/tools</code>, Brain 자체 사이클의 카탈로그, Rust P4–P5.</p></div>
+<p class="ko">진행 상황(2026-12-04 확인). 고침: 가입한 Nous의 행동 404 — 처음 행동할 때 자리를 만듭니다(Genesis에 가입한 Nous가 없어 실제 시험은 아직). 완료: 채팅 500 수정, Grid 목록, 두 Brain의 Grid 안팎 채팅, 중지·답 버튼이 있는 작업 메시지, 앱의 도구 상세와 요약 상자, Nous API 위키, Live State의 Grid 섹션 수정, 법원 화면 경로. 일부 완료: 전달 부분(채팅만), 자기 자원 도구, 작업 메시지(단계 목록을 보내는 Brain 없음). 시작 안 함: 채팅 도구 호출 기록, <code>/local/tools</code>, Brain 자체 사이클의 카탈로그, Rust P4–P5.</p></div>
 
 <h2>1. What happened in the screenshot</h2>
 <div class="box bad">
@@ -287,7 +287,7 @@ a{color:var(--acc)}
 <p class="ko">main <code>73319bf7</code>(PR 268·270·273·275·277 병합), 릴리스, 속성 등록부, crew 메시지, 운영 서버 기준으로 갱신했습니다.</p>
 <div class="scroll box"><table>
 <tr><th>Task</th><th>Status</th><th>Evidence</th></tr>
-<tr><td>Chat acts through <code>/brain/actions</code> for an enrolled Nous (speak, move, direct message, groups, visibility)</td><td><span class="st s-no">Not working</span></td><td>Reproduced 2026-12-04 in a test on the real route: 404 <code>nous_runner_not_found</code> without a runner, 200 with one. The Grid gives a runner only to Sophia, Hermes and Themis. Not fixed: waiting for the owner's decision</td></tr>
+<tr><td>Chat acts through <code>/brain/actions</code> for an enrolled Nous (speak, move, direct message, groups, visibility)</td><td><span class="st s-done">Done</span></td><td>Fixed and deployed (<a href="https://github.com/ASKKPOP/Noesis/pull/288">PR 288</a>, D-PLACE-01, P-PLACE-01..04): an enrolled Nous gets its place on its first act. Verified by tests; not exercised live, because no Nous is enrolled on Genesis yet. A trade naming an enrolled Nous as the other party is still refused</td></tr>
 <tr><td>00 Chat 500 fix</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/235">PR 235</a>; P-CLAUDETEXT-01; brain-v0.1.21, Nous for Mac 0.1.10</td></tr>
 <tr><td>01 Grid catalog</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/245">PR 245</a>; P-CHATCTL-02; route in the running production Grid</td></tr>
 <tr><td>02 Relay in both Brains</td><td><span class="st s-part">Partly done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>; P-CHATCTL-01, -03. Chat only; not the tool or decision cycle</td></tr>
