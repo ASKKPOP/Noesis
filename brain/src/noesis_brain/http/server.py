@@ -126,10 +126,16 @@ class BrainHttpServer:
             return await handle_local_wiki_pages(req, _h, _s)
 
         # Tier-1 chat: the operator talking to their own Nous. Local only — never reaches the Grid.
-        from .local_chat import handle_local_chat  # noqa: PLC0415
+        from .local_chat import handle_local_chat, handle_local_chat_stop, handle_local_chat_stream  # noqa: PLC0415
 
         async def _local_chat_route(req: web.Request) -> web.Response:
             return await handle_local_chat(req, _h, _s)
+
+        async def _local_chat_stream_route(req: web.Request) -> web.StreamResponse:
+            return await handle_local_chat_stream(req, _h, _s)
+
+        async def _local_chat_stop_route(req: web.Request) -> web.Response:
+            return await handle_local_chat_stop(req, _h, _s)
 
         self._app.router.add_get("/cognitive-snapshot/{did}", _cognitive_snapshot_route)
         self._app.router.add_get("/skills/{hash}", _skills_lookup_route)
@@ -139,6 +145,8 @@ class BrainHttpServer:
         self._app.router.add_get("/local/memory/recent", _local_memory_route)
         self._app.router.add_get("/local/wiki/pages", _local_wiki_route)
         self._app.router.add_post("/local/chat", _local_chat_route)
+        self._app.router.add_post("/local/chat/stream", _local_chat_stream_route)
+        self._app.router.add_post("/local/chat/stop", _local_chat_stop_route)
 
         self._runner: web.AppRunner | None = None
         self._site: web.TCPSite | None = None

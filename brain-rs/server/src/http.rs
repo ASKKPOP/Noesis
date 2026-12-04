@@ -32,6 +32,9 @@ pub const READ_ROUTES: [&str; 3] = ["/local/state", "/local/memory/recent", "/lo
 pub const LOCAL_AI_ROUTES: [&str; 2] = ["/local-ai/models", "/local-ai/status"];
 
 pub const CHAT_ROUTE: &str = "/local/chat";
+/// D-MIND-16 working messages: the chat turn as one JSON event per line, and Stop.
+pub const CHAT_STREAM_ROUTE: &str = "/local/chat/stream";
+pub const CHAT_STOP_ROUTE: &str = "/local/chat/stop";
 
 /// The Python Brain's other routes, not in the Rust Brain yet: (prefix of a path with one
 /// more segment, the method aiohttp registered). Both serve a Nous on a Grid.
@@ -40,6 +43,8 @@ const LATER_ROUTES: [(&str, &str); 2] = [("/cognitive-snapshot/", "GET"), ("/ski
 pub struct App {
     pub brain: Arc<Brain>,
     pub secret: String,
+    /// Chat streams running now (`/local/chat/stop` says whether one is).
+    pub streaming: std::sync::atomic::AtomicUsize,
 }
 
 pub fn router(app: Arc<App>) -> Router {
@@ -212,6 +217,31 @@ async fn chat(app: &App, request: Request) -> Response {
     }
 }
 
+/// `POST /local/chat/stream`: the same checks as `/local/chat`; then the turn's events, one JSON
+/// object per line (as the Python Brain writes them with `json.dumps`), ending with `done`.
+async fn chat_stream(app: &App, request: Request) -> Response {
+    let body = match read_body(request).await {
+        Ok(body) => body,
+        Err(answer) => return answer,
+    };
+    let chat = match read_request(&body) {
+        Ok(chat) => chat,
+        Err(why) => return text(StatusCode::BAD_REQUEST, why),
+    };
+    app.streaming.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let answer = app.brain.chat(&chat).await;
+    app.streaming.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    let event = match answer {
+        ChatAnswer::Reply(reply) => obj(vec![("type", Value::Str("reply".into())), ("text", Value::Str(reply))]),
+        ChatAnswer::ModelFailed(why) => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str(format!("The model could not answer: {why}")))]),
+        ChatAnswer::Crash => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str("The Brain could not finish.".into()))]),
+    };
+    let done = obj(vec![("type", Value::Str("done".into()))]);
+    let mut response = Response::new(Body::from(format!("{}\n{}\n", dumps_python(&event), dumps_python(&done))));
+    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/x-ndjson; charset=utf-8"));
+    response
+}
+
 /// `GET /local-ai/models` and `GET /local-ai/status`.
 async fn local_ai(app: &App, path: &str) -> Response {
     let llm = &app.brain.llm;
@@ -242,6 +272,21 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
             return unauthorized();
         }
         return chat(&app, request).await;
+    }
+    if path == CHAT_STREAM_ROUTE || path == CHAT_STOP_ROUTE {
+        if method != Method::POST {
+            return method_not_allowed("POST");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        if path == CHAT_STOP_ROUTE {
+            // The Rust Brain's chat runs no tools yet, so there is nothing to stop between; it
+            // says whether a turn is running, as the Python Brain does.
+            let running = app.streaming.load(std::sync::atomic::Ordering::SeqCst) > 0;
+            return json(&obj(vec![("stopping", Value::Bool(running))]));
+        }
+        return chat_stream(&app, request).await;
     }
     if LOCAL_AI_ROUTES.contains(&path.as_str()) {
         if method != Method::GET && method != Method::HEAD {

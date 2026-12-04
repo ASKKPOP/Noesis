@@ -56,6 +56,8 @@ struct ChatMessage: Codable, Identifiable, Equatable {
     var date = Date()
     /// What the Nous did to give this reply (tools it ran); nil for older saved chats.
     var actions: [ChatAction]? = nil
+    /// The answers the Nous offered when it asked its owner a question (D-MIND-16); nil otherwise.
+    var choices: [String]? = nil
 }
 
 /// Everything the window shows: settings, the Brain process, and the conversation.
@@ -66,6 +68,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var secret: String
     @Published private(set) var messages: [ChatMessage] = []
     @Published private(set) var waitingForReply = false
+    /// What the Nous is doing right now, while it answers (D-MIND-16 working messages).
+    @Published private(set) var liveSteps: [LiveStep] = []
+    /// Stop was pressed for the running turn.
+    @Published private(set) var stopping = false
     @Published var startProblem: String?
     /// Why the Brain is not up right now while it is meant to be, and what the app is doing about it.
     @Published private(set) var brainNotice: String?
@@ -385,22 +391,64 @@ final class AppModel: ObservableObject {
         messages.append(ChatMessage(role: .human, text: text))
         saveMessages()
         waitingForReply = true
+        liveSteps = []
+        stopping = false
         let api = api
         Task {
+            let turn = TurnState()
             do {
-                let reply = try await api.chat(text, history: history)
-                messages.append(ChatMessage(role: .nous, text: reply.text.isEmpty ? "(no reply)" : reply.text,
-                                            actions: reply.actions.isEmpty ? nil : reply.actions))
+                let streamed = try await api.chatStream(text, history: history) { [weak self] event in
+                    guard let self else { return }
+                    self.liveSteps = LiveTurn.apply(self.liveSteps, event)
+                    switch event {
+                    case .ask(_, let offered): turn.choices = offered.isEmpty ? nil : offered
+                    case .stopped: turn.stopped = true
+                    case .reply(let reply):
+                        turn.answered = true
+                        let shown = reply.text.isEmpty ? (turn.stopped ? "(stopped)" : "(no reply)") : reply.text
+                        self.messages.append(ChatMessage(role: .nous, text: shown,
+                                                         actions: reply.actions.isEmpty ? nil : reply.actions, choices: turn.choices))
+                    case .error(let why):
+                        turn.answered = true
+                        self.messages.append(ChatMessage(role: .problem, text: why))
+                    default: break
+                    }
+                }
+                if !streamed {  // an older Brain: no stream, ask the plain way
+                    let reply = try await api.chat(text, history: history)
+                    turn.answered = true
+                    messages.append(ChatMessage(role: .nous, text: reply.text.isEmpty ? "(no reply)" : reply.text,
+                                                actions: reply.actions.isEmpty ? nil : reply.actions))
+                }
+                if !turn.answered { messages.append(ChatMessage(role: .problem, text: "The Brain stopped answering before it replied.")) }
             } catch {
                 messages.append(ChatMessage(role: .problem, text: error.localizedDescription))
             }
+            liveSteps = []
             waitingForReply = false
+            stopping = false
             saveMessages()
         }
+    }
+
+    /// Stop the Nous's running turn after its current tool (D-MIND-16).
+    func stopReply() {
+        guard waitingForReply, !stopping else { return }
+        stopping = true
+        let api = api
+        Task { await api.stopChat() }
     }
 
     func clearChat() {
         messages = []
         saveMessages()
     }
+}
+
+/// What one streamed chat turn has seen so far (D-MIND-16).
+@MainActor
+private final class TurnState {
+    var choices: [String]?
+    var stopped = false
+    var answered = false
 }

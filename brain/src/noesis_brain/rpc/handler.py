@@ -162,6 +162,8 @@ class BrainHandler:
         self._tool_registry: Any = None
         self._grid_tools: Any = None  # D-MIND-16: the Grid's Nous API, read on the first chat turn
         self._last_chat_actions: list[dict[str, Any]] = []
+        self._chat_stop = False
+        self._chat_streaming = False  # a /local/chat/stream turn is running
         # W3b (D-MONEY-09): per-tick economic decision cooldown. A ticking Nous with
         # an outstanding due / an open RFP autonomously decides whether to pay / bid.
         self._last_econ_tick = -10_000
@@ -576,7 +578,9 @@ class BrainHandler:
 
         return result_actions
 
-    async def local_chat(self, text: str, history: list[tuple[str, str]]) -> str:
+    async def local_chat(
+        self, text: str, history: list[tuple[str, str]], *, on_event: Any = None,
+    ) -> str:
         """The operator talking to their own Nous in the Local Nous Manager (Tier 1).
 
         ``history`` is the conversation so far as ``(role, text)`` pairs, role "human" or
@@ -589,7 +593,15 @@ class BrainHandler:
         itself, and the Grid's law decides every call. What ran is kept in
         ``_last_chat_actions``. Off the Grid, or with a model without tools, nothing reaches
         the Grid and the reply is one model call, as before.
+
+        ``on_event`` (the stream, ``/local/chat/stream``) receives the working messages as they
+        happen — ``say``, ``tool_start``, ``tool_end``, ``ask``, ``stopped`` — and makes the
+        ``ask_owner`` tool available: a question to the owner with 2-4 choices, which ends the
+        turn (the owner's answer comes as their next message). ``request_chat_stop`` ends a
+        running turn after its current tool.
         """
+        self._chat_stop = False
+        asked: list[str] = []
         self.thymos.apply_triggers(text)
         if self._hooks is not None:
             self._hooks.fire("ChatReceived", text, max(self._last_tick_seen, 0), {"message": text})
@@ -608,10 +620,16 @@ class BrainHandler:
             from noesis_brain.tools.runner import ToolRunner
             tick = max(self._last_tick_seen, 0)
             from noesis_brain.tools.own import build_own_tools
-            own = build_own_tools(self)
+
+            def ask(question: str, choices: list[str]) -> None:
+                asked.append(question)
+                on_event({"type": "ask", "question": question, "choices": choices})
+
+            own = build_own_tools(self, ask=ask if on_event is not None else None)
             runner = ToolRunner(
                 self.llm, ToolSets(own, grid_tools, tick=lambda: max(self._last_tick_seen, 0)),
                 max_iterations=CHAT_TOOL_TURNS, **self._hook_runner_kwargs(tick),
+                on_event=on_event, should_stop=lambda: self._chat_stop or bool(asked),
             )
             result = await runner.run(
                 system=system_prompt + CHAT_TOOLS_NOTE.format(grid=self.grid_name),
@@ -627,6 +645,10 @@ class BrainHandler:
                 for t in result.trace
             ]
             reply_text = (result.final_text or "").strip()
+            if asked:
+                reply_text = asked[0]
+            elif result.stopped and on_event is not None:
+                on_event({"type": "stopped"})
         else:
             response = await self.llm.generate(
                 f"Your human is talking with you privately, on their own machine. The conversation so far:\n\n"
@@ -646,6 +668,10 @@ class BrainHandler:
                 source_did=self.did, tick=0,
             )
         return reply_text
+
+    def request_chat_stop(self) -> None:
+        """Stop: a running chat turn ends after its current tool (D-MIND-16)."""
+        self._chat_stop = True
 
     async def _chat_grid_tools(self) -> Any:
         """D-MIND-16: the Grid's Nous API tools for a chat turn, or None (off the Grid, a model

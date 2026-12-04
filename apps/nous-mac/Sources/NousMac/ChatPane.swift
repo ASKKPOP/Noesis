@@ -52,11 +52,19 @@ struct ChatPane: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 18) {
-                            ForEach(app.messages) { MessageRow(message: $0, nousName: app.nousName).id($0.id) }
+                            ForEach(app.messages) { m in
+                                MessageRow(message: m, nousName: app.nousName,
+                                           answer: m.id == app.messages.last?.id && !app.waitingForReply ? { app.send($0) } : nil)
+                                    .id(m.id)
+                            }
                             if app.waitingForReply {
-                                HStack(spacing: 8) {
-                                    ProgressView().controlSize(.small)
-                                    Text("\(app.nousName) is thinking…").foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    ForEach(app.liveSteps) { LiveStepRow(step: $0) }
+                                    HStack(spacing: 8) {
+                                        ProgressView().controlSize(.small)
+                                        Text(app.stopping ? "Stopping after this step…" : "\(app.nousName) is working…")
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                                 .id("waiting")
                             }
@@ -85,14 +93,27 @@ struct ChatPane: View {
                 .focused($composing)
                 .onSubmit(send)
                 .accessibilityLabel("Message")
-            Button(action: send) {
-                Image(systemName: "arrow.up.circle.fill").font(.system(size: 24))
+            if app.waitingForReply {
+                // D-MIND-16: Stop ends the Nous's work after its current step.
+                Button { app.stopReply() } label: {
+                    Image(systemName: "stop.circle.fill").font(.system(size: 24))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(app.stopping ? Color.secondary.opacity(0.4) : coral)
+                .disabled(app.stopping)
+                .keyboardShortcut(.escape, modifiers: [])
+                .help("Stop after the current step")
+                .accessibilityLabel("Stop")
+            } else {
+                Button(action: send) {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 24))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(canSend ? coral : Color.secondary.opacity(0.4))
+                .disabled(!canSend)
+                .keyboardShortcut(.return, modifiers: .command)
+                .accessibilityLabel("Send")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(canSend ? coral : Color.secondary.opacity(0.4))
-            .disabled(!canSend)
-            .keyboardShortcut(.return, modifiers: .command)
-            .accessibilityLabel("Send")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -118,6 +139,8 @@ struct ChatPane: View {
 private struct MessageRow: View {
     let message: ChatMessage
     let nousName: String
+    /// Sends a chosen answer to the Nous's question; set only on the latest message.
+    var answer: ((String) -> Void)? = nil
 
     var body: some View {
         switch message.role {
@@ -137,6 +160,20 @@ private struct MessageRow: View {
                     ActionsLine(actions: actions)
                 }
                 Text(message.text).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
+                if let choices = message.choices, !choices.isEmpty {
+                    // D-MIND-16: the Nous asked; the first answer is its own pick.
+                    FlowLayout(spacing: 8) {
+                        ForEach(Array(choices.enumerated()), id: \.offset) { i, choice in
+                            if i == 0 {
+                                Button(choice) { answer?(choice) }.buttonStyle(.borderedProminent).tint(coral)
+                            } else {
+                                Button(choice) { answer?(choice) }.buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                    .disabled(answer == nil)
+                    .padding(.top, 4)
+                }
             }
         case .problem:
             Label(message.text, systemImage: "exclamationmark.triangle")
@@ -177,6 +214,29 @@ private struct ActionsLine: View {
                 }
                 .padding(.leading, 4)
             }
+        }
+    }
+}
+
+/// One line of the live view: what the Nous says it is doing, or a tool running / done / refused.
+private struct LiveStepRow: View {
+    let step: LiveStep
+
+    var body: some View {
+        switch step.kind {
+        case .say(let text):
+            Text(text).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+        case .tool(let tool, let state):
+            HStack(spacing: 6) {
+                switch state {
+                case .running: ProgressView().controlSize(.mini)
+                case .done: Image(systemName: "checkmark").foregroundStyle(.secondary)
+                case .refused: Image(systemName: "xmark.octagon").foregroundStyle(coral)
+                }
+                Text(tool.replacingOccurrences(of: "_", with: " "))
+                    .foregroundStyle(state == .refused ? coral : Color.secondary)
+            }
+            .font(.caption)
         }
     }
 }

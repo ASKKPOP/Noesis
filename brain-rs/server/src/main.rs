@@ -47,7 +47,7 @@ async fn main() {
             None => eprintln!("[Brain:{name}] the tools connector did not start: no tool cycle"),
         }
     }
-    let app = Arc::new(App { brain, secret: launch.secret });
+    let app = Arc::new(App { brain, secret: launch.secret, streaming: Default::default() });
     // The Nous's own clock (D-MIND-10): the only clock a Rust Brain has, since it never joins a Grid.
     if launch.own_clock {
         let period = launch.clock_period;

@@ -61,6 +61,58 @@ final class ChatActionsTests: XCTestCase {
         XCTAssertEqual(round.actions, withActions.actions)
     }
 
+    /// P-CHATCTL-07, the stream: any line is read without failing; the live view has one step per
+    /// tool start and per non-empty say, in order, and a tool's step stops running exactly when an
+    /// end for it arrives (the latest running step of that tool).
+    func testP07LiveViewFollowsAnyStream() {
+        print("[P-CHATCTL-07 stream] seed=\(seed) runs=\(runs)")
+        var g = Gen(state: seed)
+        let tools = ["civic_account", "dues_pay", "goal_add"]
+        for _ in 0..<runs {
+            var lines: [String] = []
+            for _ in 0..<g.int(14) {
+                switch g.int(9) {
+                case 0: lines.append(#"{"type": "say", "text": "\#(g.pick(["Checking.", ""]))"}"#)
+                case 1, 2: lines.append(#"{"type": "tool_start", "tool": "\#(g.pick(tools))", "input": {}}"#)
+                case 3, 4: lines.append(#"{"type": "tool_end", "tool": "\#(g.pick(tools))", "error": \#(g.pick(["true", "false"])), "output": "x"}"#)
+                case 5: lines.append(#"{"type": "ask", "question": "Which?", "choices": ["a", "b"]}"#)
+                case 6: lines.append(g.pick(["", "not json", "{", "[1]", #"{"type": "future_event"}"#, #"{"type": 5}"#]))
+                case 7: lines.append(#"{"type": "stopped"}"#)
+                default: lines.append(#"{"type": "reply", "text": "ok", "actions": []}"#)
+                }
+            }
+            var steps: [LiveStep] = []
+            var model: [(tool: String?, running: Bool)] = []  // the reference: (tool name or nil for say, running)
+            for line in lines {
+                guard let event = ChatEvent.parse(line) else { continue }
+                steps = LiveTurn.apply(steps, event)
+                switch event {
+                case .say(let t) where !t.isEmpty: model.append((nil, false))
+                case .toolStart(let t): model.append((t, true))
+                case .toolEnd(let t, _):
+                    if let i = model.lastIndex(where: { $0.tool == t && $0.running }) { model[i].running = false }
+                default: break
+                }
+            }
+            XCTAssertEqual(steps.count, model.count)
+            for (s, m) in zip(steps, model) {
+                switch s.kind {
+                case .say: XCTAssertNil(m.tool)
+                case .tool(let t, let state): XCTAssertEqual(t, m.tool); XCTAssertEqual(state == .running, m.running)
+                }
+            }
+            XCTAssertEqual(Set(steps.map(\.id)).count, steps.count)
+        }
+    }
+
+    func testStreamLines() {
+        XCTAssertEqual(ChatEvent.parse(#"{"type": "done"}"#), .done)
+        XCTAssertEqual(ChatEvent.parse(#"{"type": "ask", "question": "Q?", "choices": ["a", "b"]}"#), .ask(question: "Q?", choices: ["a", "b"]))
+        XCTAssertEqual(ChatEvent.parse(#"{"type": "tool_end", "tool": "dues_pay", "error": true}"#), .toolEnd("dues_pay", refused: true))
+        XCTAssertNil(ChatEvent.parse(""))
+        XCTAssertNil(ChatEvent.parse(#"{"type": "something_new"}"#))
+    }
+
     func testLines() {
         XCTAssertEqual(ChatActions.summary([ChatAction(tool: "a", kind: "read", refused: false)]), "Ran 1 tool")
         XCTAssertEqual(ChatActions.line(ChatAction(tool: "dues_pay", kind: "act", refused: true)), "dues pay — acted in the Grid — refused by the Grid")

@@ -621,7 +621,7 @@ def _masked(answer: tuple[Any, ...], model: _ModelServer) -> tuple[Any, ...]:
 
 @seed(SEED)
 @pbt
-@given(action=st.sampled_from(["chat", "chat", "chat", "chat", "models", "status"]), body=chat_bodies(), mode=MODES,
+@given(action=st.sampled_from(["chat", "chat", "chat", "chat", "stream", "stream", "stop", "models", "status"]), body=chat_bodies(), mode=MODES,
        secret=st.integers(0, 19).flatmap(lambda n: st.just(SECRET) if n else st.sampled_from([None, "wrong", ""])))
 def test_p_localchat_06_chat_and_local_ai_alike(chat_pair, action, body, mode, secret) -> None:
     """P-LOCALCHAT-06 (and -01 the gate, -02 one memory per answered turn, -03 the request
@@ -633,6 +633,10 @@ def test_p_localchat_06_chat_and_local_ai_alike(chat_pair, action, body, mode, s
     model.reset(mode)
     if action == "chat":
         method, target, payload = "POST", "/local/chat", body
+    elif action == "stream":  # D-MIND-16: the same turn as one JSON event per line (off the Grid: reply, done)
+        method, target, payload = "POST", "/local/chat/stream", body
+    elif action == "stop":
+        method, target, payload = "POST", "/local/chat/stop", body
     else:
         method, target, payload = "GET", f"/local-ai/{action}", None
     py = _masked(_ask(chat_pair["py"], method, target, secret, payload), model)
@@ -644,3 +648,16 @@ def test_p_localchat_06_chat_and_local_ai_alike(chat_pair, action, body, mode, s
         py = _masked(_ask(chat_pair["py"], "GET", check, SECRET), model)
         rs = _masked(_ask(chat_pair["rs"], "GET", check, SECRET), model)
         assert rs == py, f"after {payload!r} mode={mode}: {check}\npython: {py!r}\nrust:   {rs!r}"
+
+
+def test_stream_answers_every_model_failure_alike(chat_pair) -> None:
+    """D-MIND-16: /local/chat/stream off the Grid, for every way the model server can fail (the
+    generated run may not land a stream on each), answers alike: the error event, then done."""
+    model = chat_pair["model"]
+    body = json.dumps({"text": "hello"}).encode("utf-8")
+    for kind in ("fail", "fail_then_reply", "not_found", "down", "number", "garbage", "tags_odd"):
+        model.reset({"text": "Fine.", "kind": kind})
+        py = _masked(_ask(chat_pair["py"], "POST", "/local/chat/stream", SECRET, body), model)
+        rs = _masked(_ask(chat_pair["rs"], "POST", "/local/chat/stream", SECRET, body), model)
+        assert rs == py, f"mode={kind}\npython: {py!r}\nrust:   {rs!r}"
+        assert py[3].endswith('{"type": "done"}\n'), py

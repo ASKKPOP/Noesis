@@ -1,11 +1,12 @@
 /-
-The Nous API catalog and relay (D-MIND-16, 2026-12-04). P-CHATCTL-01, -02, -03, -06, -07.
+The Nous API catalog and relay (D-MIND-16, 2026-12-04). P-CHATCTL-01, -02, -03, -04, -06, -07.
 
   grid/src/api/brain-catalog/check.ts          `catalogViolations`          (P-CHATCTL-02)
   brain/src/noesis_brain/tools/grid_catalog.py  `GridTools`, `read_answer`  (P-CHATCTL-01, -03)
   brain-rs/server/src/grid_tools.rs             the same, in Rust
   brain/src/noesis_brain/tools/own.py           `goal_add`, `goal_drop`     (P-CHATCTL-06)
   apps/nous-mac/Sources/NousMac/BrainAPI.swift  `ChatReply.init`            (P-CHATCTL-07)
+  apps/nous-mac/Sources/NousMac/ChatActions.swift `LiveTurn.apply`          (P-CHATCTL-07, live view)
 
 Routes are abstract; a policy says who may call a route. The check passes exactly when every
 offered route is one a Nous may call (or public), and every route a Nous may call is offered or
@@ -164,5 +165,64 @@ def refusedCount (xs : List Shown) : Nat := (xs.filter (·.refused)).length
 theorem refused_at_most_shown (raw : List Shown) : refusedCount (shown raw) ≤ (shown raw).length := by
   simp only [refusedCount]
   exact List.length_filter_le _ _
+
+/-! ### Stop (P-CHATCTL-04) -/
+
+/-- `ToolRunner.run`'s tool loop: before each tool (the i-th of the run), Stop is checked; the
+number of tools that start. `stop i` = Stop (or a question) is seen at the i-th check. -/
+def started {α : Type} : List α → (Nat → Bool) → Nat → Nat
+  | [], _, _ => 0
+  | _ :: cs, stop, i => if stop i then 0 else 1 + started cs stop (i + 1)
+
+/-- P-CHATCTL-04: once Stop is seen at check k, no tool at or after k starts. -/
+theorem none_after_stop {α : Type} (cs : List α) (stop : Nat → Bool) (i k : Nat)
+    (hk : stop k = true) (hi : i ≤ k) : started cs stop i ≤ k - i := by
+  induction cs generalizing i with
+  | nil => simp [started]
+  | cons c cs ih =>
+    simp only [started]
+    split
+    · omega
+    · rename_i hs
+      have hne : i ≠ k := fun h => by subst h; simp_all
+      have := ih (i + 1) (by omega)
+      omega
+
+/-- Without Stop every tool starts. -/
+theorem all_without_stop {α : Type} (cs : List α) (i : Nat) : started cs (fun _ => false) i = cs.length := by
+  induction cs generalizing i with
+  | nil => rfl
+  | cons c cs ih => simp [started, ih]; omega
+
+/-! ### The live view (P-CHATCTL-07) -/
+
+inductive Ev where
+  | say (nonEmpty : Bool)
+  | toolStart
+  | toolEnd
+  | other
+
+/-- How many lines one event adds to the live view (`LiveTurn.apply`). -/
+def adds : Ev → Nat
+  | .say true => 1
+  | .toolStart => 1
+  | _ => 0
+
+/-- The live view's length after a stream. -/
+def viewLen (evs : List Ev) : Nat := (evs.map adds).sum
+
+/-- P-CHATCTL-07: the live view has exactly one line per tool start and per non-empty say,
+whatever else the stream holds (ends, questions, unknown lines add none). -/
+theorem view_counts (evs : List Ev) :
+    viewLen evs = (evs.filter (fun e => match e with | .say true => true | .toolStart => true | _ => false)).length := by
+  induction evs with
+  | nil => rfl
+  | cons e es ih =>
+    simp only [viewLen, List.map_cons, List.sum_cons] at *
+    cases e with
+    | say b => cases b <;> simp [adds, List.filter, ih] <;> omega
+    | toolStart => simp [adds, List.filter, ih]; omega
+    | toolEnd => simp [adds, List.filter, ih]
+    | other => simp [adds, List.filter, ih]
 
 end NousApi

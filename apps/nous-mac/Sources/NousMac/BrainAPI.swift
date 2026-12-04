@@ -128,6 +128,44 @@ struct BrainAPI {
 
     /// Say something to the Nous and wait for its reply. `history` is the conversation so
     /// far, oldest first, as (said by the human?, text). Stays on this machine.
+    /// The same turn as `chat`, as it happens (D-MIND-16): each event is handed to `onEvent` as it
+    /// arrives. Returns false when this Brain has no stream (an older Brain): then use `chat`.
+    func chatStream(_ text: String, history: [(human: Bool, text: String)],
+                    onEvent: @escaping @MainActor (ChatEvent) -> Void) async throws -> Bool {
+        struct Turn: Encodable { let role: String; let text: String }
+        struct Body: Encodable { let text: String; let history: [Turn] }
+        guard let url = URL(string: "http://127.0.0.1:\(port)/local/chat/stream") else {
+            throw BrainAPIError(message: "Bad address for the Brain.")
+        }
+        var request = URLRequest(url: url, timeoutInterval: 300)
+        request.httpMethod = "POST"
+        request.setValue(secret, forHTTPHeaderField: "X-Brain-Secret")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(Body(text: text, history: history.map { Turn(role: $0.human ? "human" : "nous", text: $0.text) }))
+        let bytes: URLSession.AsyncBytes
+        let response: URLResponse
+        do {
+            (bytes, response) = try await URLSession.shared.bytes(for: request)
+        } catch {
+            throw BrainAPIError(message: "The Brain is not answering on port \(port). Is it running?")
+        }
+        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        case 200: break
+        case 404, 405: return false
+        case 401: throw BrainAPIError(message: "The Brain refused this app's secret. It was probably started outside this app; stop it and start it here.")
+        case let status: throw BrainAPIError(message: "The Brain answered with an error (\(status)).")
+        }
+        for try await line in bytes.lines {
+            if let event = ChatEvent.parse(line) { await onEvent(event) }
+        }
+        return true
+    }
+
+    /// Stop the running turn after its current tool (D-MIND-16).
+    func stopChat() async {
+        _ = try? await request("/local/chat/stop", body: Data("{}".utf8), timeout: 5)
+    }
+
     func chat(_ text: String, history: [(human: Bool, text: String)]) async throws -> ChatReply {
         struct Turn: Encodable { let role: String; let text: String }
         struct Body: Encodable { let text: String; let history: [Turn] }

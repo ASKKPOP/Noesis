@@ -33,8 +33,15 @@ def _text(raw: Any) -> str:
     return raw.strip()
 
 
-def build_own_tools(handler: Any) -> ToolRegistry:
-    """The own-resource tools of one BrainHandler."""
+#: The question to the owner: its length, and how many choices.
+QUESTION_MAX = 300
+CHOICE_MAX = 40
+
+
+def build_own_tools(handler: Any, ask: Any = None) -> ToolRegistry:
+    """The own-resource tools of one BrainHandler. With ``ask`` (a chat stream), also
+    ``ask_owner``: ``ask(question, choices)`` shows the question with its choices and the turn
+    ends; the owner's answer comes as their next message."""
     reg = ToolRegistry()
 
     def my_state(_: dict[str, Any]) -> str:
@@ -83,6 +90,18 @@ def build_own_tools(handler: Any) -> ToolRegistry:
     def reminders_list(_: dict[str, Any]) -> str:
         return _out([{"id": r.id, "note": r.note, "due_tick": r.due_tick} for r in handler._reminders.pending()])
 
+    def ask_owner(inp: dict[str, Any]) -> str:
+        question = inp.get("question")
+        if not isinstance(question, str) or not question.strip() or len(question) > QUESTION_MAX:
+            raise ValueError(f"question is required, at most {QUESTION_MAX} characters")
+        choices = inp.get("choices")
+        if (not isinstance(choices, list) or not 2 <= len(choices) <= 4
+                or not all(isinstance(c, str) and c.strip() and len(c) <= CHOICE_MAX for c in choices)
+                or len({c.strip() for c in choices}) != len(choices)):
+            raise ValueError(f"choices must be 2-4 different texts of at most {CHOICE_MAX} characters")
+        ask(question.strip(), [c.strip() for c in choices])
+        return "Asked. Your human's answer comes in their next message; stop here."
+
     none = _schema({}, [])
     reg.register(ToolSpec("my_state", "Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.", none), my_state)
     reg.register(ToolSpec("memory_recent", "Your most recent memories, newest first.",
@@ -97,4 +116,14 @@ def build_own_tools(handler: Any) -> ToolRegistry:
     reg.register(ToolSpec("reminder_set", "Set yourself a reminder; it fires at due_tick (a Grid tick) if given.",
                           _schema({"note": {"type": "string", "maxLength": TEXT_MAX}, "due_tick": {"type": "integer", "minimum": 0}}, ["note"])), reminder_set)
     reg.register(ToolSpec("reminders_list", "Your reminders that have not fired yet.", none), reminders_list)
+    if ask is not None:
+        reg.register(ToolSpec(
+            "ask_owner",
+            "Ask your human one short question when the choice is theirs to make, with 2-4 answers "
+            "(your pick first). It ends your turn; their answer comes in their next message.",
+            _schema({"question": {"type": "string", "maxLength": QUESTION_MAX},
+                     "choices": {"type": "array", "minItems": 2, "maxItems": 4,
+                                 "items": {"type": "string", "maxLength": CHOICE_MAX}}},
+                    ["question", "choices"]),
+        ), ask_owner)
     return reg

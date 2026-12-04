@@ -30,6 +30,11 @@ class RunResult:
     final_text: str
     trace: list[ToolTrace] = field(default_factory=list)
     truncated: bool = False
+    #: Ended early because ``should_stop`` said so (D-MIND-16: Stop, or a question to the owner).
+    stopped: bool = False
+
+#: How much of a tool's output a ``tool_end`` event shows.
+EVENT_OUTPUT_MAX = 300
 
 
 class ToolRunner:
@@ -43,6 +48,8 @@ class ToolRunner:
         *,
         pre_tool: "Callable[[str, dict], Awaitable[str | None]] | None" = None,
         post_tool: "Callable[[str, dict, str, bool], None] | None" = None,
+        on_event: "Callable[[dict[str, Any]], None] | None" = None,
+        should_stop: "Callable[[], bool] | None" = None,
     ) -> None:
         self._adapter = adapter
         self._registry = registry
@@ -50,6 +57,17 @@ class ToolRunner:
         # Hooks (noesis_brain/hooks): a reason from pre_tool blocks the call; post_tool sees each result.
         self._pre_tool = pre_tool
         self._post_tool = post_tool
+        # D-MIND-16 working messages: what happens, as it happens (none by default), and a way to
+        # end after the current tool (Stop, or a question put to the owner).
+        self._on_event = on_event
+        self._should_stop = should_stop
+
+    def _emit(self, event: dict[str, Any]) -> None:
+        if self._on_event is not None:
+            self._on_event(event)
+
+    def _stopping(self) -> bool:
+        return self._should_stop is not None and self._should_stop()
 
     async def run(self, *, system: str, user: str) -> RunResult:
         messages: list[dict] = [{"role": "user", "content": user}]
@@ -62,6 +80,10 @@ class ToolRunner:
             )
             if resp.stop_reason != "tool_use":
                 return RunResult(final_text=resp.text, trace=trace, truncated=False)
+            if self._stopping():  # stopped while the model was thinking: no new tool starts
+                return RunResult(final_text="", trace=trace, truncated=True, stopped=True)
+            if isinstance(resp.text, str) and resp.text.strip():
+                self._emit({"type": "say", "text": resp.text.strip()})
 
             # Echo the assistant's tool-use turn back into the conversation.
             messages.append(
@@ -75,6 +97,9 @@ class ToolRunner:
             )
             tool_results = []
             for call in resp.tool_calls:
+                if self._stopping():  # checked before every tool start (P-CHATCTL-04)
+                    return RunResult(final_text="", trace=trace, truncated=True, stopped=True)
+                self._emit({"type": "tool_start", "tool": call.name, "input": call.input})
                 blocked = await self._pre_tool(call.name, call.input) if self._pre_tool else None
                 if blocked is not None:
                     output, is_error = f"blocked: {blocked}", True
@@ -87,6 +112,7 @@ class ToolRunner:
                         is_error = True
                     if self._post_tool:
                         self._post_tool(call.name, call.input, output, is_error)
+                self._emit({"type": "tool_end", "tool": call.name, "error": is_error, "output": output[:EVENT_OUTPUT_MAX]})
                 trace.append(
                     ToolTrace(
                         tool_name=call.name,
@@ -103,7 +129,11 @@ class ToolRunner:
                         "is_error": is_error,
                     }
                 )
+                if self._stopping():  # Stop, or a question to the owner: no further tool starts
+                    return RunResult(final_text="", trace=trace, truncated=True, stopped=True)
             messages.append({"role": "user", "content": tool_results})
+            if self._stopping():
+                return RunResult(final_text="", trace=trace, truncated=True, stopped=True)
 
         return RunResult(final_text="", trace=trace, truncated=True)
 
