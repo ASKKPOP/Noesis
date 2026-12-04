@@ -72,3 +72,4 @@ import Verification.Donation
 import Verification.NousApi
 import Verification.Endowment
 import Verification.Stipend
+import Verification.FloatRepr

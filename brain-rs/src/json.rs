@@ -260,8 +260,16 @@ pub fn float_repr(x: f64) -> String {
     if x == 0.0 {
         return format!("{sign}0.0");
     }
-    // Rust's `{:e}` gives the shortest round-trip digits: "1.2345e-7", "1e21".
-    let sci = format!("{:e}", x.abs());
+    // Rust's `{:e}` gives the shortest round-trip digits; when two strings of that length
+    // round-trip, it may pick either. Python picks the one nearest the exact value, ties to even
+    // (67108864.400390625 is "67108864.40039062", not "...63"): that is the correctly rounded
+    // `{:.N$e}` of the same length — when it round-trips. At a power of two the interval below is
+    // half as wide, so the nearest may not (2^-24 is "5.960464477539063e-08", not "...62");
+    // then the shortest string is the one.
+    let shortest = format!("{:e}", x.abs());
+    let count = shortest.split_once('e').map_or(1, |(m, _)| m.chars().filter(|c| *c != '.').count());
+    let nearest = format!("{:.*e}", count - 1, x.abs());
+    let sci = if nearest.parse::<f64>() == Ok(x.abs()) { nearest } else { shortest };
     let (mantissa, exponent) = sci.split_once('e').expect("LowerExp always has an exponent");
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
     let exp10: i32 = exponent.parse().expect("LowerExp exponent is an integer");
