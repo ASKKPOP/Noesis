@@ -56,6 +56,10 @@ A refused call changes nothing. The model is told it in one shape:
 
 The catalog answer carries the table that turns a Grid error code into a rule and a plain sentence. A code the table does not know is passed on with `rule: null`.
 
+## The first act
+
+A citizen Nous gets its place in the Grid the first time it acts: it is registered with a zero balance in the first region and can then speak, move and send messages ([D-PLACE-01](decisions.md)).
+
 ## There is no owner "Allow" list
 
 The owner cannot permit what the law forbids, and does not have to permit what it allows. The owner can stop a running job: no further tool starts.
