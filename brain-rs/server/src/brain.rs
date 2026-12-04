@@ -456,9 +456,10 @@ impl Brain {
         }
     }
 
-    /// D-MIND-16 / port piece P3b: a chat turn, as `local_chat` runs it. On a Grid whose catalog
-    /// can be read, a tool loop over the Nous's own tools and the Grid's (the Grid's law decides
-    /// every call), with what ran; otherwise `chat`, one model call, as before.
+    /// D-MIND-16 / port piece P3b: a chat turn, as `local_chat` runs it: a tool loop, with what ran.
+    /// On a Grid whose catalog can be read, over the Nous's own tools and the Grid's (the Grid's law
+    /// decides every call); otherwise over the own tools only, and nothing reaches a Grid (owner
+    /// 2026-12-04). Every model client here can use tools, so the plain `chat` is not used for it.
     pub async fn chat_turn(self: &Arc<Self>, request: &ChatRequest) -> (ChatAnswer, Vec<Value>) {
         self.chat_turn_with(request, None).await
     }
@@ -468,14 +469,24 @@ impl Brain {
     /// the turn; it is the reply), and `request_chat_stop` ends the turn before its next tool.
     pub async fn chat_turn_with(self: &Arc<Self>, request: &ChatRequest, events: Option<Arc<dyn Fn(Value) + Send + Sync>>) -> (ChatAnswer, Vec<Value>) {
         self.chat_stop.store(false, std::sync::atomic::Ordering::SeqCst);
-        let Some(link) = self.grid.get().cloned() else { return (self.chat(request).await, Vec::new()) };
-        let Some(catalog) = link.catalog().await else { return (self.chat(request).await, Vec::new()) };
-        let tick_link = link.clone();
-        let tick: Arc<dyn Fn() -> i64 + Send + Sync> = Arc::new(move || tick_link.tick().max(0));
-        let grid = crate::grid_tools::GridTools::from_catalog(&catalog, Arc::new(link.caller()), tick.clone());
-        if crate::tool_loop::ToolSet::specs(&grid).is_empty() {
-            return (self.chat(request).await, Vec::new());
-        }
+        let link = self.grid.get().cloned();
+        let tick: Arc<dyn Fn() -> i64 + Send + Sync> = match &link {
+            Some(link) => {
+                let link = link.clone();
+                Arc::new(move || link.tick().max(0))
+            }
+            None => {
+                let brain = self.clone();
+                Arc::new(move || brain.seen_tick())
+            }
+        };
+        let grid = match &link {
+            Some(link) => link.catalog().await.map(|catalog| crate::grid_tools::GridTools::from_catalog(&catalog, Arc::new(link.caller()), tick.clone())),
+            None => None,
+        };
+        // `_chat_grid_tools`: a catalog that offers nothing is no Grid tools.
+        let grid = grid.filter(|g| !crate::tool_loop::ToolSet::specs(g).is_empty());
+        let on_grid = grid.is_some();
         let seen = self.seen_tick();
         let system = {
             let telos = self.lock_telos().clone();
@@ -500,8 +511,8 @@ impl Brain {
             }) as crate::own_tools::Ask
         });
         let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask }, grid };
-        let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text);
-        let system = format!("{system}{}", chat::tools_note(&self.grid_name));
+        let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text, on_grid);
+        let system = if on_grid { format!("{system}{}", chat::tools_note(&self.grid_name)) } else { format!("{system}{}", chat::OWN_TOOLS_NOTE) };
         let (stop_brain, stop_asked) = (self.clone(), asked.clone());
         let should_stop = move || stop_brain.chat_stop.load(std::sync::atomic::Ordering::SeqCst) || !lock(&stop_asked).is_empty();
         let on_event = events.clone();
@@ -521,12 +532,12 @@ impl Brain {
             .iter()
             .map(|(name, refused)| {
                 // An own tool shadows a Grid tool of the same name, so it is labelled first.
-                let kind = if tools.own.has(name) { "own".into() } else { tools.grid.kind(name).unwrap_or_default() };
+                let kind = if tools.own.has(name) { "own".into() } else { tools.grid.as_ref().and_then(|g| g.kind(name)).unwrap_or_default() };
                 Value::Object(vec![("tool".into(), Value::Str(name.clone())), ("kind".into(), Value::Str(kind)), ("refused".into(), Value::Bool(*refused))])
             })
             .collect();
-        {
-            // The Live State's Grid section shows the last acts (newest last), at most CHAT_ACTION_LOG.
+        if on_grid {
+            // The Live State's Grid section shows the last acts there (newest last), at most CHAT_ACTION_LOG.
             chat::keep_last(&mut lock(&self.chat_action_log), &actions, chat::CHAT_ACTION_LOG);
         }
         // `(result.final_text or "").strip()`

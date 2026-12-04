@@ -2,8 +2,9 @@
 over generated turns: the model answers each round with a final text or 1-3 tool calls (any of them
 ask_owner, any of them refused by the Grid), and Stop is pressed after any number of events (or
 never). Checked on the event stream: no tool starts after Stop or after a question; every tool that
-starts ends; one reply; the model is not asked again after a question. Same rules as the TLA+ model
-verification/tla/ChatStream.tla. Seed PBT_SEED; cases PBT_CASES (default 1000).
+starts ends; one reply; the model is not asked again after a question. The turn runs on a Grid or off
+it (owner 2026-12-04: off a Grid chat has the own tools); the rules are the same. Same rules as the
+TLA+ model verification/tla/ChatStream.tla. Seed PBT_SEED; cases PBT_CASES (default 1000).
 """
 from __future__ import annotations
 
@@ -54,10 +55,11 @@ class _Model:
 
 @seed(SEED)
 @SETTINGS
-@given(_turns, st.one_of(st.none(), st.integers(1, 12)), st.lists(st.sampled_from([200, 403]), max_size=12))
-def test_p_chatctl_04_the_stream_keeps_its_rules(rounds: list[Any], stop_after: int | None, statuses: list[int]) -> None:
+@given(_turns, st.one_of(st.none(), st.integers(1, 12)), st.lists(st.sampled_from([200, 403]), max_size=12), st.booleans())
+def test_p_chatctl_04_the_stream_keeps_its_rules(rounds: list[Any], stop_after: int | None, statuses: list[int], on_grid: bool) -> None:
     h = make_handler("did:noesis:nous:june")
-    h._grid_wire_client = _Wire(_Client(CATALOG, [(s, '{"error":"civic_duty_unmet"}' if s == 403 else "{}") for s in statuses]))
+    h._grid_wire_client = (_Wire(_Client(CATALOG, [(s, '{"error":"civic_duty_unmet"}' if s == 403 else "{}") for s in statuses]))
+                           if on_grid else None)
     model = _Model(rounds)
     h.llm = model
     events: list[dict[str, Any]] = []

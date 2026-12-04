@@ -3,8 +3,9 @@
 //! tool calls (any of them a question to the owner, valid or not; a Grid read; an own tool) — with
 //! Stop pressed after any number of events, or never. Checked on the events: every tool that starts
 //! ends, one at a time; no tool starts after Stop or after a question; one question at most, and the
-//! model is not asked again after it; the reply is the question when one was asked. Same rules as the
-//! TLA+ model verification/tla/ChatStream.tla and the Python test.
+//! model is not asked again after it; the reply is the question when one was asked. The turn runs on a
+//! Grid or off it (owner 2026-12-04: off a Grid chat has the own tools); the rules are the same. Same
+//! rules as the TLA+ model verification/tla/ChatStream.tla and the Python test.
 //!
 //! Seed: `PBT_SEED` (printed). Cases: `PBT_CASES` (default 1000).
 
@@ -52,7 +53,7 @@ fn round() -> impl Strategy<Value = serde_json::Value> {
 #[test]
 fn p_chatctl_04_the_stream_keeps_its_rules() {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    runner("P-CHATCTL-04 rust").run(&(prop::collection::vec(round(), 1..6), prop::option::of(1usize..12)), |(rounds, stop_after)| {
+    runner("P-CHATCTL-04 rust").run(&(prop::collection::vec(round(), 1..6), prop::option::of(1usize..12), any::<bool>()), |(rounds, stop_after, on_grid)| {
         let (events, answer, model_calls, asked_at) = rt.block_on(async {
             let replies: Vec<serde_json::Value> = rounds.iter().map(|r| json!({"status": 200, "body": r.to_string()})).collect();
             let stub = Stub::start(&json!({
@@ -70,8 +71,10 @@ fn p_chatctl_04_the_stream_keeps_its_rules() {
                 data_dir: None,
                 llm: LlmSettings { provider: Provider::Ollama { host: stub.url.clone() }, model: "qwen3:4b".into() },
             }).unwrap());
-            let link = Arc::new(GridLink::new(&stub.url, Arc::new(TokenManager::new("did:noesis:nous:june", "did:civic:x", enroll::key_from_seed(&[1; 32])))));
-            let _ = brain.grid.set(link);
+            if on_grid {
+                let link = Arc::new(GridLink::new(&stub.url, Arc::new(TokenManager::new("did:noesis:nous:june", "did:civic:x", enroll::key_from_seed(&[1; 32])))));
+                let _ = brain.grid.set(link);
+            }
             let events: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
             let asked_at: Arc<Mutex<Option<usize>>> = Arc::new(Mutex::new(None));
             let (ev, b2, aa, st) = (events.clone(), brain.clone(), asked_at.clone(), stub.sent_handle());
