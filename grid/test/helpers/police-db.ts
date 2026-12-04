@@ -186,6 +186,17 @@ export function makePoliceDb(): PoliceDb {
             return rows([...cases.values()].filter((c) => c.grid_name === p[0] && c.status === p[1])
                 .sort((a, b) => Number(a.opened_tick) - Number(b.opened_tick) || String(a.case_id).localeCompare(String(b.case_id))).map(caseOut));
         }
+        if (q.startsWith('SELECT c.case_id, c.kind, c.status, c.outcome, c.vote_deadline') && q.endsWith("WHERE c.grid_name = ? AND (c.status <> 'decided' OR c.decided_tick > ?) ORDER BY (c.status = 'decided'), c.decided_tick DESC, c.opened_tick, c.case_id LIMIT 200")) {
+            return rows([...cases.values()].filter((c) => c.grid_name === p[0] && (c.status !== 'decided' || Number(c.decided_tick) > Number(p[1])))
+                .sort((a, b) => Number(a.status === 'decided') - Number(b.status === 'decided') || Number(b.decided_tick ?? 0) - Number(a.decided_tick ?? 0)
+                    || Number(a.opened_tick) - Number(b.opened_tick) || String(a.case_id).localeCompare(String(b.case_id)))
+                .slice(0, 200)
+                .map((c) => {
+                    const js = [...jurors.values()].filter((j) => j.case_id === c.case_id);
+                    return { case_id: c.case_id, kind: c.kind, status: c.status, outcome: c.outcome ?? null, vote_deadline: c.vote_deadline ?? null,
+                        opened_tick: c.opened_tick, decided_tick: c.decided_tick ?? null, jury_size: js.length, votes_cast: js.filter((j) => (j.vote ?? null) !== null).length };
+                }));
+        }
         if (q === 'SELECT case_id, juror_civic_did, vote, voted_tick FROM court_jurors WHERE case_id = ? ORDER BY juror_civic_did') {
             return rows([...jurors.values()].filter((j) => j.case_id === p[0])
                 .sort((a, b) => String(a.juror_civic_did).localeCompare(String(b.juror_civic_did)))

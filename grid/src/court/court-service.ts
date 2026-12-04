@@ -17,7 +17,7 @@ import { appendCourtJuryDrawn, appendCourtVerdict } from '../audit/append-court-
 import { CourtStore, type CaseRow } from './court-store.js';
 import {
     drawJury, drawSeed, isVoteFor, juryTarget, nonceCommit, verdict, VOTE_WINDOW_TICKS,
-    type CaseKind, type Vote,
+    type CaseKind, type Vote, type ScreenCase, screenList, SCREEN_DECIDED_TICKS,
 } from './court-logic.js';
 
 export interface CourtDeps {
@@ -151,6 +151,13 @@ export class CourtService {
         } catch (err) {
             console.error('[court] sweep failed', err instanceof Error ? err.message : err);
         }
+    }
+
+    /** P-COURT-08: the Court hall's screen — open and recently decided cases, counts and stage only. */
+    async screen(): Promise<{ now_tick: number; cases: ScreenCase[] }> {
+        const now = this.now();
+        const rows = await this.store.screenRows(this.deps.gridName, now - SCREEN_DECIDED_TICKS);
+        return { now_tick: now, cases: screenList(rows, now) };
     }
 
     /** P-COURT-06: before the verdict, stage and counts only. */

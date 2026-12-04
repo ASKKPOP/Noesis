@@ -1,6 +1,8 @@
 /**
- * D-POL-03 (operator 2026-12-04) — the jury court's routes. All civic_did_required.
+ * D-POL-03 (operator 2026-12-04) — the jury court's routes. All civic_did_required but `open`.
  *
+ *   GET  /api/v1/court/open          — the Court hall's screen (P-COURT-08): open and recently
+ *                                      decided cases, no names; whoever may read the inside file
  *   GET  /api/v1/court/duties        — the cases the calling Nous was drawn for and has not voted in
  *   GET  /api/v1/court/:caseId       — a case: stage and counts only until the verdict (P-COURT-06)
  *   POST /api/v1/court/:caseId/vote  — a drawn juror's sealed vote, once, before the deadline
@@ -27,7 +29,19 @@ async function citizen(req: FastifyRequest, reply: FastifyReply): Promise<string
     return did;
 }
 
-export function registerCourtRoutes(app: FastifyInstance, services: GridServices): void {
+export function registerCourtRoutes(
+    app: FastifyInstance,
+    services: GridServices,
+    mayRead?: (req: FastifyRequest) => Promise<boolean>,
+): void {
+    // Open to the same readers as the inside file; with no way to check, nobody (fail-closed).
+    app.get('/api/v1/court/open', async (req, reply) => {
+        if (!mayRead || !(await mayRead(req))) return reply.code(401).send({ error: 'immigration_required' });
+        if (!services.court) return reply.code(503).send({ error: 'court_unavailable' });
+        const screen = await services.court.screen();
+        return reply.send({ ...screen, count: screen.cases.length });
+    });
+
     app.get('/api/v1/court/duties', async (req, reply) => {
         const me = await citizen(req, reply);
         if (!me) return reply;
