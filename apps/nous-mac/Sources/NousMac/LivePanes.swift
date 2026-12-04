@@ -10,9 +10,13 @@ final class LiveData: ObservableObject {
     @Published private(set) var problem: String?
 
     func poll(_ path: String, every seconds: UInt64, api: @escaping () -> BrainAPI) async {
+        await poll(every: seconds) { try await api().get(path) }
+    }
+
+    func poll(every seconds: UInt64, load: @escaping () async throws -> JSON) async {
         while !Task.isCancelled {
             do {
-                value = try await api().get(path)
+                value = try await load()
                 problem = nil
             } catch {
                 value = nil
@@ -81,7 +85,7 @@ struct OverviewPane: View {
                     StatTile(label: "Repertoire", value: s["praxis"]["repertoire_size"].text, caption: "verbs it can use")
                     StatTile(label: "Research", value: s["synopsis"]["count"].text, caption: "digests")
                 }
-                GridLifeSection()
+                LiveGridSection()
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                     PaneSection(title: "How it feels") {
                         // The Brain's mood is the strongest emotion at 0.20 or more, else the resting mood.
@@ -169,22 +173,33 @@ struct OverviewPane: View {
     }
 }
 
+/// The Grid section wired to this app's Brain.
+private struct LiveGridSection: View {
+    @EnvironmentObject private var app: AppModel
+    var body: some View {
+        let app = app
+        GridLifeSection { try await app.api.get("/local/grid") }
+    }
+}
+
 /// The Grid this Nous lives in, read from its Brain's `GET /local/grid` (P-LIVESTATE-02): where it
 /// is, its standing, its money and dues as the Grid answered just now, and what it last did there.
-private struct GridLifeSection: View {
-    @EnvironmentObject private var app: AppModel
+struct GridLifeSection: View {
+    /// Reads `GET /local/grid` from the Brain.
+    let load: () async throws -> JSON
     @StateObject private var data = LiveData()
     private let columns = [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)]
 
     var body: some View {
-        Group {
-            if let g = data.value {
-                if g["joined"] != .bool(true) {
-                    PaneSection(title: "Grid") {
-                        Text("Not in a Grid. This Nous runs on its own; join a Grid in Settings to see its life there.")
-                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                } else {
+        // A stack that is always there, with something in it in every state: a `Group` that is empty
+        // until data arrives never runs its `.task`, so the data would never be asked for.
+        VStack(alignment: .leading, spacing: 0) {
+            switch GridLifeText.section(data.value, problem: data.problem) {
+            case .reading: note("Asking the Brain…")
+            case .unknown: note("Not known: the Brain did not say. An older Brain cannot, or it is not answering.")
+            case .offGrid: note("Not in a Grid. This Nous runs on its own; join a Grid in Settings to see its life there.")
+            case .joined:
+                let g = data.value ?? .null
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                         PaneSection(title: "In the Grid") {
                             let standing = GridLifeText.standing(g["standing"].isNull ? nil : g["standing"].text)
@@ -213,10 +228,15 @@ private struct GridLifeSection: View {
                             }
                         }
                     }
-                }
             }
         }
-        .task { await data.poll("/local/grid", every: 5) { app.api } }
+        .task { await data.poll(every: 5, load: load) }
+    }
+
+    private func note(_ text: String) -> some View {
+        PaneSection(title: "Grid") {
+            Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
