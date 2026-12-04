@@ -80,7 +80,7 @@ async fn every_recorded_request_is_answered_as_python_answered_it() {
         if let Some(dir) = &settings.data_dir {
             restore(dir, &scenario["data"]);
         }
-        let app = router(Arc::new(App { brain: Arc::new(brain), secret: secret.to_string() }));
+        let app = router(Arc::new(App { brain: Arc::new(brain), secret: secret.to_string(), streaming: Default::default() }));
         for req in scenario["requests"].as_array().unwrap() {
             let query = req["query"].as_str().map(|q| format!("?{q}")).unwrap_or_default();
             let uri = format!("{}{query}", req["path"].as_str().unwrap());

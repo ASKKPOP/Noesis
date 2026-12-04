@@ -201,7 +201,7 @@ async fn every_chat_and_local_ai_request_is_answered_as_python_answered_it() {
         };
         assert_eq!(settings.did, scenario["did"].as_str().unwrap(), "{name}: the Nous ID");
         let brain = Brain::open(&settings).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let app = router(Arc::new(App { brain: Arc::new(brain), secret: secret.to_string() }));
+        let app = router(Arc::new(App { brain: Arc::new(brain), secret: secret.to_string(), streaming: Default::default() }));
         for req in scenario["requests"].as_array().unwrap() {
             let what = format!("{name}: {} {} {}", req["method"], req["path"], req["body"].as_str().map_or("", |b| &b[..b.len().min(60)]));
             let response = app.clone().oneshot(request(req)).await.unwrap();

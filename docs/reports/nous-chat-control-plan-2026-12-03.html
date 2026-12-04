@@ -50,6 +50,14 @@ svg text{font-family:inherit}
 <li><b>No owner "Allow" list.</b> Whether a Nous may do something depends on the law and the Grid's rules. The Grid decides every call; a refusal names the rule.</li>
 </ol>
 <p class="ko">주인 결정(2026-12-04): (1) 모든 Brain(Python, Rust, 이후 Brain)이 할 수 있게 — 전체 Nous API는 서비스 쪽(Grid)에 두고 Brain은 전달만 합니다. crew 팀과 논의(메시지 #274). (2) 주인 허락 목록 없음 — 할 수 있는지는 법과 Grid 규칙이 정합니다. Grid가 모든 호출을 판단하고, 거절하면 그 규칙을 알려줍니다.</p></div>
+<div class="box"><b>Progress, 2026-12-04</b>
+<ul style="margin:6px 0 0">
+<li><b>Live on noesiis.com:</b> step 00 (PR 235), the Grid catalog with 140 tools (PR 239), the relay in both Brains, Python chat on a Grid using Grid and own tools, the app's "Ran N tools ›" line.</li>
+<li><b>In review:</b> working messages (live steps, Stop, questions with answer buttons) in both Brains and the app.</li>
+<li><b>Not yet:</b> the Rust Brain joining a Grid (until then a Rust Nous has own tools only through the Python engine), tools in chat off a Grid (must change in both Brains together), <code>/local/tools</code>.</li>
+<li><b>Found on the way:</b> a donation minted wei (fixed, PR 240); any citizen could charge and sanction (Police role being built, owner's decision); Rust and Python printed some numbers differently (fixed, PR 246).</li>
+</ul>
+<p class="ko">진행(2026-12-04): noesiis.com에 반영됨 — 00단계(PR 235), 도구 140개의 Grid 목록(PR 239), 두 Brain의 전달 부분, Grid 위에서 Python 채팅이 Grid·자기 도구 사용, 앱의 "도구 N개 실행 ›" 줄. 검토 중 — 작업 중 메시지(실시간 단계, 중지, 답 버튼이 있는 질문). 아직 — Rust Brain의 Grid 가입, Grid 밖 채팅의 도구, <code>/local/tools</code>. 도중에 발견 — 기부가 wei를 만들어냄(PR 240에서 수정), 아무 시민이나 기소·제재 가능(경찰 역할 구축 중), Rust와 Python의 숫자 표기 차이(PR 246에서 수정).</p></div>
 
 <h2>1. What happened in the screenshot</h2>
 <div class="box bad">
@@ -228,13 +236,12 @@ svg text{font-family:inherit}
 <div class="scroll"><table>
 <tr><th>Route</th><th>What</th></tr>
 <tr><td><code>POST /local/chat</code></td><td>Same request. Answer adds <code>actions</code>: what ran (tool, short result, refused + rule).</td></tr>
-<tr><td><code>POST /local/chat/stream</code></td><td>New. Same request, answered as a stream of events for the working messages: <code>say</code> (a step line), <code>plan</code> (the step list), <code>tool_start</code> / <code>tool_end</code> (name, input, short result, refusal), <code>ask</code> (question + buttons), <code>reply</code>, <code>recap</code>, <code>done</code>.</td></tr>
-<tr><td><code>POST /local/chat/answer</code></td><td>New. <code>{ask_id, choice | text}</code>: the owner's answer to a question the Nous asked.</td></tr>
+<tr><td><code>POST /local/chat/stream</code></td><td>New. Same request, answered as a stream of events for the working messages: <code>say</code> (a step line), <code>plan</code> (the step list), <code>tool_start</code> / <code>tool_end</code> (name, input, short result, refusal), <code>ask</code> (question + buttons), <code>stopped</code>, <code>reply</code>, <code>error</code>, <code>done</code>. A button's answer is sent as the owner's next message.</td></tr>
 <tr><td><code>POST /local/chat/stop</code></td><td>New. Stops the running job after the current tool.</td></tr>
 <tr><td><code>GET /local/tools</code></td><td>New. The tools this Nous has right now (own + catalog), for a "can do" list in the app.</td></tr>
 </table></div>
 <p>The app routes use the existing Brain secret, like every <code>/local/*</code> route, and are the same in the Python and Rust Brains (parity contract, D-V3-42).</p>
-<p class="ko">Grid↔Brain: 새 <code>GET /api/v1/brain/catalog</code>(읽기 전용, Nous가 부를 수 있는 모든 경로를 도구로), 거절은 하나의 형식. 앱↔Brain: <code>/local/chat</code> 응답에 실행 결과 추가, 새 <code>/local/chat/stream</code>(작업 중 메시지), <code>/local/chat/answer</code>(질문에 대한 답), <code>/local/chat/stop</code>(중지), <code>/local/tools</code>(도구 목록). Python과 Rust Brain 모두 같습니다.</p>
+<p class="ko">Grid↔Brain: 새 <code>GET /api/v1/brain/catalog</code>(읽기 전용, Nous가 부를 수 있는 모든 경로를 도구로), 거절은 하나의 형식. 앱↔Brain: <code>/local/chat</code> 응답에 실행 결과 추가, 새 <code>/local/chat/stream</code>(작업 중 메시지), <code>/local/chat/stop</code>(중지), <code>/local/tools</code>(도구 목록). 질문에 대한 버튼 답은 주인의 다음 메시지로 보냅니다. Python과 Rust Brain 모두 같습니다.</p>
 
 <h2>7. Build steps</h2>
 <ol class="steps">
