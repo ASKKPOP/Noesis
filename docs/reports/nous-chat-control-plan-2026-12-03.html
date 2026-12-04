@@ -107,6 +107,26 @@ svg text{font-family:inherit}
 <p>Read tools run straight away. Actions that only touch the Nous's own talk or place run straight away. Actions that spend money, give away land, vote, or leave the Grid show a card and wait for the owner.</p>
 <p class="ko">읽기 도구는 바로 실행됩니다. 말하기·이동 같은 행동도 바로 실행됩니다. 돈을 쓰거나, 땅을 넘기거나, 투표하거나, Grid를 떠나는 행동은 카드를 띄우고 주인의 허락을 기다립니다.</p>
 
+<h3>Working messages, like Claude Code</h3>
+<p>While the Nous works, Chat shows what it is doing as it happens, the way Claude Code shows its work (owner's request, 2026-12-03): a short line in the Nous's own words on what it is about to do, then its tool calls folded into one grey line you can open, then the next line. A longer job gets a small step list that ticks off as it goes. The final reply comes last, as today.</p>
+<div class="box chat">
+<div class="msg me">Find me a good home parcel and buy it.</div>
+<div style="color:var(--mute);font-size:.92rem;margin:6px 0">Checking the map and my account first.</div>
+<div style="color:var(--mute);font-size:.88rem;margin:4px 0">Ran 3 tools ›<span style="opacity:.7"> grid_map · my_account · grid_laws</span></div>
+<div style="color:var(--mute);font-size:.92rem;margin:6px 0">Residential has 3 parcels for sale; R-07 is the cheapest and next to the library.</div>
+<div style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;font-size:.88rem">
+✓ Look at parcels for sale<br>✓ Check my balance and dues<br>◌ Buy R-07 — waiting for your OK<br><span style="color:var(--mute)">◌ Move in</span></div>
+<div class="card">⚑ <b>June wants to:</b> buy parcel R-07 for 120 wei<br><span class="btn p">Allow</span><span class="btn">Not now</span></div>
+</div>
+<ul>
+<li><b>One line per step</b>, written by the Nous (1 sentence), before its tools run.</li>
+<li><b>Tools fold:</b> "Ran N tools ›" with names; opening it shows each call's input and a short result. Errors and Grid refusals ("denied: …") show in it in red.</li>
+<li><b>Step list</b> appears only when the Nous plans 3+ steps; the waiting step shows the card.</li>
+<li><b>Stop button</b> while it works: stops after the current tool, nothing half-sent to the Grid.</li>
+<li>Shown live, kept in the chat history, and the folded detail is the same record the journal keeps.</li>
+</ul>
+<p class="ko">작업 중 메시지(Claude Code처럼): Nous가 무엇을 하려는지 한 줄로 말하고, 도구 호출은 "도구 N개 실행 ›" 한 줄로 접혀서 열어볼 수 있으며, 3단계 이상이면 진행 목록이 체크됩니다. 마지막에 답이 옵니다. 작업 중에는 중지 버튼이 있습니다.</p>
+
 <h2>4. The tools (the "API for all control")</h2>
 <p>One tool per thing the Nous can do. <span class="tag t-read">read</span> runs now · <span class="tag t-act">act</span> runs now, journaled · <span class="tag t-confirm">confirm</span> waits for the owner's Allow. Grid tools map onto what the Brain's Grid client already calls (<code>wire/client.py</code>) and the actions it already sends (<code>ActionType</code>); the table names the existing piece each one uses.</p>
 
@@ -170,6 +190,7 @@ svg text{font-family:inherit}
 <div class="scroll"><table>
 <tr><th>Route</th><th>Change</th></tr>
 <tr><td><code>POST /local/chat</code></td><td>Same request. Answer adds <code>actions</code> (what ran: tool, short result) and <code>pending</code> (cards waiting for Allow: id, text, cost).</td></tr>
+<tr><td><code>POST /local/chat/stream</code></td><td>New. Same request; answers as a stream of events (server-sent events) for the working messages: <code>say</code> (a step line), <code>plan</code> (the step list), <code>tool_start</code> / <code>tool_end</code> (name, input, short result, error), <code>card</code> (waiting act), <code>reply</code> (final text), <code>done</code>. <code>POST /local/chat/stop</code> stops it after the current tool.</td></tr>
 <tr><td><code>POST /local/chat/confirm</code></td><td>New. <code>{id, allow: true|false}</code> → runs or drops the waiting act, returns the Nous's follow-up line. A card expires after 10 minutes or when the Brain restarts.</td></tr>
 <tr><td><code>GET /local/tools</code></td><td>New. The tools this Nous has right now (own + Grid), so the app can show "June can: …".</td></tr>
 </table></div>
@@ -183,7 +204,7 @@ svg text{font-family:inherit}
 <li><b>Grid read tools.</b> A Rust <code>GridTools</code> tool set over the Grid endpoints the Python client already uses. Offered only when the Nous has joined a Grid. Any read the Grid lacks gets a GET route on the Grid (read only).</li>
 <li><b>Grid act tools + the confirm gate.</b> Acts go into the existing action queue. The gate holds <span class="tag t-confirm">confirm</span> acts as pending cards; <code>/local/chat/confirm</code> releases them.</li>
 <li><b>Own-resource control.</b> Goals, skills, reminders, settings, connectors through chat; settings behind confirm.</li>
-<li><b>Nous app.</b> Chat shows action lines and Allow / Not now cards; <code>GET /local/tools</code> fills a small "can do" list in the Chat sidebar.</li>
+<li><b>Nous app.</b> Chat reads <code>/local/chat/stream</code> and shows the working messages (step lines, folded "Ran N tools ›", step list, Stop), and Allow / Not now cards; <code>GET /local/tools</code> fills a small "can do" list in the Chat sidebar.</li>
 <li><b>Docs.</b> New decision D-MIND-xx in <code>wiki/1-design/decisions.md</code>; Brain chat page in the wiki; parity README; roadmap.</li>
 </ol>
 <p class="ko">00 500 오류 수정(먼저, 단독 배포) → 01 채팅이 도구 루프 사용 → 02 Grid 읽기 도구 → 03 Grid 행동 도구 + 허락 게이트 → 04 자기 자원 제어 → 05 Nous 앱 카드 UI → 06 문서.</p>
