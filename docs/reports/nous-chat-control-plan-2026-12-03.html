@@ -50,7 +50,7 @@ svg text{font-family:inherit}
 <p><b>June said "I can't access all of it", and the next message failed with 500.</b> Two separate problems:</p>
 <ol>
 <li><b>Chat has no tools.</b> A chat turn is one plain model call: <code>Brain.chat</code> (<code>brain-rs/server/src/brain.rs:321</code>) and <code>local_chat</code> in the Python Brain call <code>generate(prompt)</code> with no tools. The tool loop (<code>tool_loop.rs</code>) exists, but only the curiosity research cycle uses it, and it only has <code>web_search</code>, <code>web_fetch</code>, <code>run_code</code>. So June truly cannot look at the Grid from chat. June's answer was honest.</li>
-<li><b>The 500 is very likely a crash on Claude's thinking block.</b> Both Brains read the reply as <code>response.content[0].text</code> (<code>brain/src/noesis_brain/llm/claude.py:100</code>; the Rust Brain copies it on purpose in <code>llm.rs:418</code>). When Claude sends a <code>thinking</code> block first, that block has no <code>text</code> → <code>AttributeError</code> → 500 "Server got itself in trouble". June's log shows the same error in the decision cycle at 16:02:22: <code>'ThinkingBlock' object has no attribute 'text'</code>. The log was restarted after the chat, so the chat's own line is gone — this is strong evidence, not proof. Step 00 fixes it and a test proves it.</li>
+<li><b>The 500 is very likely a crash on Claude's thinking block.</b> Both Brains read the reply as <code>response.content[0].text</code> (<code>brain/src/noesis_brain/llm/claude.py:100</code>; the Rust Brain copies it on purpose in <code>llm.rs:418</code>). When Claude sends a <code>thinking</code> block first, that block has no <code>text</code> → <code>AttributeError</code> → 500 "Server got itself in trouble". June's log shows the same error in the decision cycle at 16:02:22: <code>'ThinkingBlock' object has no attribute 'text'</code>. The log was restarted after the chat, so the chat's own line is gone — this is strong evidence, not proof. Step 00 (PR #235) fixes it.</li>
 </ol>
 </div>
 <p class="ko">(1) 채팅에는 도구가 없습니다 — 한 번의 모델 호출뿐이라 June은 Grid를 볼 수 없습니다. (2) 500 오류는 Claude의 thinking 블록 때문일 가능성이 큽니다: 두 Brain 모두 <code>content[0].text</code>를 읽는데, 첫 블록이 thinking이면 text가 없어 충돌합니다. 같은 오류가 June의 로그(16:02:22)에 있습니다.</p>
@@ -213,7 +213,7 @@ svg text{font-family:inherit}
 
 <h2>7. Build steps</h2>
 <ol class="steps">
-<li class="zero"><b>Fix the 500.</b> Take the first <code>text</code> block of a Claude reply (skip thinking blocks) in <code>claude.py</code> and <code>llm.rs</code>, together, with a parity fixture. Test: a reply that starts with a thinking block gives the text, not a crash. Ships alone, first.</li>
+<li class="zero"><b>Fix the 500.</b> Done in <a href="https://github.com/ASKKPOP/Noesis/pull/235">PR #235</a> (property P-CLAUDETEXT-01): both Brains now join every <code>text</code> block of a Claude reply in order and skip thinking and other blocks, so a model that thinks first no longer crashes chat. Ships alone, first. (An earlier fix of mine, PR #236, read only one block and was closed in favour of #235.)</li>
 <li><b>Chat runs the tool loop.</b> <code>Brain.chat</code> calls <code>run_tools</code> (max 6 rounds) instead of one <code>generate</code>. Start with the own-resource read tools only. Chat with a model that has no tools behaves as today.</li>
 <li><b>Grid read tools.</b> A Rust <code>GridTools</code> tool set over the Grid endpoints the Python client already uses. Offered only when the Nous has joined a Grid. Any read the Grid lacks gets a GET route on the Grid (read only).</li>
 <li><b>Grid act tools + the confirm gate.</b> Acts go into the existing action queue. The gate holds <span class="tag t-confirm">confirm</span> acts as pending cards; <code>/local/chat/confirm</code> releases them.</li>
@@ -231,7 +231,7 @@ svg text{font-family:inherit}
 <tr><td>P-CHATCTL-02</td><td>No confirm-kind act runs without an owner Allow for that exact card</td><td>✓ (card states)</td><td>✓</td><td>stateful sequence test</td></tr>
 <tr><td>P-CHATCTL-03</td><td>A card runs at most once; expired or refused cards never run</td><td>✓</td><td>✓</td><td>stateful sequence test</td></tr>
 <tr><td>P-CHATCTL-04</td><td>Every tool call is journaled</td><td>✓</td><td>—*</td><td>proptest</td></tr>
-<tr><td>P-CHATCTL-05</td><td>Any reply block order gives text or "" — never a crash</td><td>N/A (no time)</td><td>✓</td><td>proptest + Hypothesis</td></tr>
+<tr><td>P-CLAUDETEXT-01</td><td>A Claude reply's text is every text block in order; thinking never crashes it (step 00, PR #235)</td><td>N/A (no time)</td><td>✓</td><td>proptest + Hypothesis</td></tr>
 </table></div>
 <p style="font-size:.85rem;color:var(--mute)">* to be stated in Lean if it can be put as pure logic; otherwise reported with the V-9 reason. Money touches mean 10 seeds × ≥10,000 cases; each leg broken once on purpose to show it can fail.</p>
 <p class="ko">검증: TLA+(허락 카드의 상태), Lean(게이트 논리), 속성 기반 테스트(돈 관련 → 10 시드 × 10,000건 이상). 각 검증은 일부러 한 번 깨뜨려 잡히는지 확인합니다.</p>
