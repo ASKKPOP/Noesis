@@ -13,7 +13,7 @@
  *        The portal_session proof is a verified noesis_portal_token only — never a pass.
  *   GET  /api/v1/immigration/pass/check  → 204 (a live pass or a citizen) | 401 (nginx auth_request)
  */
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
 import { EXISTENCE_DID_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
 import { admit, type AdmitResult, type RefusalReason } from '../../immigration/border.js';
@@ -45,6 +45,23 @@ const REFUSAL_STATUS: Record<RefusalReason, number> = {
     foreign_unconfirmed: 403,
     not_permitted: 403,
 };
+
+/**
+ * May this request read the inside of this Grid? A live visitor pass of this Grid, or a citizen of
+ * it — the one rule for the crew's inside file (nginx → pass/check) and for what is shown there.
+ */
+export async function mayReadInside(
+    req: FastifyRequest,
+    immigration: GridServices['immigration'],
+    citizenState: (ctx: DIDContext) => Promise<CitizenState>,
+): Promise<boolean> {
+    const ctx = await gateContext(req, req.didContext, immigration?.verifier);
+    let citizen: CitizenState = 'none';
+    if (ctx && needsCitizenState(ctx)) {
+        try { citizen = await citizenState(ctx); } catch { citizen = 'error'; }
+    }
+    return gateDecision({ cls: 'inside', exempt: false, ctx, citizen }).allow;
+}
 
 export function registerImmigrationRoutes(
     app: FastifyInstance,
@@ -109,13 +126,8 @@ export function registerImmigrationRoutes(
         if (asked !== undefined && (typeof asked !== 'string' || asked.toLowerCase() !== services.gridName.toLowerCase())) {
             return reply.code(401).send();
         }
-        const ctx = await gateContext(req, req.didContext, immigration?.verifier);
-        let citizen: CitizenState = 'none';
-        if (ctx && needsCitizenState(ctx)) {
-            try { citizen = await citizenState(ctx); } catch { citizen = 'error'; }
-        }
-        const verdict = gateDecision({ cls: 'inside', exempt: false, ctx, citizen });
-        return reply.code(verdict.allow ? 204 : 401).send();
+        const allow = await mayReadInside(req, immigration, citizenState);
+        return reply.code(allow ? 204 : 401).send();
     });
 }
 
