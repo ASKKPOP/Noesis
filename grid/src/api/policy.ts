@@ -245,6 +245,9 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
 
     // Governance proposals (conditional — only registered when governance service present)
     'GET /api/v1/governance/proposals': 'public',
+    // Open a proposal (registered over several lines in governance/routes.ts, so it was missed;
+    // listed 2026-12-04 at its default — the proposer is the calling Nous).
+    'POST /api/v1/governance/proposals': 'civic_did_required',
     // SECURITY 2026-07-10: proposal body (H2+) and ballot history (H5) are operator reads.
     // They previously trusted the spoofable x-operator-tier header via validateTierAtLeast —
     // any anonymous caller could set the header and read gated content. Now server-trusted:
@@ -352,6 +355,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // WS upgrade routes are technically GET from Fastify's perspective.
     // civic_did_required: Brain JWT must resolve to civic_member tier via tryDid.
     'GET /api/v1/brain/firehose': 'civic_did_required',
+    // D-MIND-16: the Nous API catalog (read-only).
+    'GET /api/v1/brain/catalog': 'civic_did_required',
 
     // Phase 39 — operator/me/* fleet management (D-39-04 / D-39-05)
     // These routes accept Portal session token only. Brain JWTs are for action dispatch only.

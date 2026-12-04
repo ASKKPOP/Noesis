@@ -1,0 +1,207 @@
+"""The Nous API relay (D-MIND-16): the Grid's catalog, offered to the model as tools.
+
+The Grid publishes every route a Nous may call at ``GET /api/v1/brain/catalog``. This module reads
+it, offers each entry as a tool, and runs a call as one HTTPS request made with the Nous's own
+Bearer token. Nothing about a Grid tool is written here: what a tool does, and whether a call is
+allowed, is the Grid's — the law and its gates decide every call, and a refusal comes back to the
+model as ``{"denied": true, "rule": …, "reason": …}`` so the Nous can explain it.
+
+These are Grid calls, not Brain-local tools: the money guard of ``ToolRegistry`` (no local tool
+moves funds) still covers local tools. Any wei a Grid tool moves is moved by the Grid, under its
+money law and audit, as when the Nous pays a due on its own.
+
+``relay_request`` and ``read_answer`` are pure and mirrored byte for byte by the Rust Brain
+(``brain-rs/server/src/grid_tools.rs``; fixture ``brain/parity/fixtures/grid_relay.json``).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+from typing import Any
+from urllib.parse import quote
+
+from noesis_brain.llm.types import ToolSpec
+
+log = logging.getLogger(__name__)
+
+CATALOG_PATH = "/api/v1/brain/catalog"
+#: Longest tool output handed to the model, in characters.
+OUTPUT_MAX = 8000
+#: How long a read catalog is used before it is read again, in seconds.
+CATALOG_TTL_SECONDS = 600.0
+
+_PARAM = re.compile(r":([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _canonical(v: Any) -> str:
+    return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _query_value(v: Any) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float, str)):
+        return str(v)
+    return _canonical(v)
+
+
+def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str, str, list[tuple[str, str]], Any]:
+    """The HTTP call for one tool call: (method, path, query pairs, JSON body or None).
+
+    The route's ``:params`` are taken from the input and filled into the path (URL-quoted). For a
+    ``wire_action`` the body is ``{tick, actions: [{action_type, channel, text, metadata}]}`` with
+    the input's ``channel`` and ``text`` on the action and every other key in ``metadata``. For GET
+    the rest of the input is the query string (sorted by key); otherwise it is the JSON body.
+    Raises ValueError when a path parameter is missing or empty.
+    """
+    method = str(tool.get("method", "GET")).upper()
+    rest: dict[str, Any] = dict(tool_input) if isinstance(tool_input, dict) else {}
+
+    def fill(m: re.Match[str]) -> str:
+        name = m.group(1)
+        value = rest.pop(name, None)
+        if value is None or value == "":
+            raise ValueError(f"missing path parameter {name}")
+        return quote(_query_value(value), safe="")
+
+    path = _PARAM.sub(fill, str(tool.get("path", "")))
+    wire = tool.get("wire_action")
+    if wire:
+        channel = rest.pop("channel", "")
+        text = rest.pop("text", "")
+        action = {
+            "action_type": str(wire),
+            "channel": channel if isinstance(channel, str) else _query_value(channel),
+            "text": text if isinstance(text, str) else _query_value(text),
+            "metadata": rest,
+        }
+        return method, path, [], {"tick": max(int(tick), 0), "actions": [action]}
+    if method == "GET":
+        query = [(k, _query_value(v)) for k, v in sorted(rest.items()) if v is not None]
+        return method, path, query, None
+    return method, path, [], rest
+
+
+def read_answer(status: int, text: str, refusals: dict[str, Any]) -> tuple[str, bool]:
+    """What the model is told: (output, is_error).
+
+    A 2xx answer is passed on as the Grid wrote it (cut to ``OUTPUT_MAX`` characters). Any other is
+    a refusal: ``{"denied": true, "status", "error", "rule", "reason"}`` with the rule and reason
+    from the catalog's refusal table when the Grid's error code is in it.
+    """
+    if 200 <= status < 300:
+        if len(text) > OUTPUT_MAX:
+            return text[:OUTPUT_MAX] + "\n[cut: the answer was longer]", False
+        return text, False
+    try:
+        body = json.loads(text) if text else None
+    except ValueError:
+        body = None
+    code = body.get("error") if isinstance(body, dict) and isinstance(body.get("error"), str) else None
+    known = refusals.get(code) if code is not None and isinstance(refusals, dict) else None
+    if isinstance(known, dict):
+        rule, reason = known.get("rule"), known.get("text")
+    else:
+        rule = None
+        detail = body.get("reason") or body.get("message") if isinstance(body, dict) else None
+        reason = detail if isinstance(detail, str) and detail else (code or text[:500] or f"HTTP {status}")
+    out = {"denied": True, "status": status, "error": code, "rule": rule, "reason": reason}
+    return _canonical(out), True
+
+
+class GridTools:
+    """The catalog's tools for one Nous, called through its wire client (token + HTTP client)."""
+
+    def __init__(self, wire_client: Any, clock: Any = time.monotonic) -> None:
+        self._wire = wire_client
+        self._clock = clock
+        self._tools: dict[str, dict[str, Any]] = {}
+        self._refusals: dict[str, Any] = {}
+        self._read_at: float | None = None
+
+    async def _get(self, method: str, path: str, query: list[tuple[str, str]], body: Any) -> tuple[int, str]:
+        client = await self._wire._get_client()
+        token = self._wire._token_manager.get_valid_token()
+        resp = await client.request(
+            method,
+            f"{self._wire._base_url}{path}",
+            params=query or None,
+            json=body,
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        return resp.status_code, resp.text
+
+    async def refresh(self, force: bool = False) -> None:
+        """Read the catalog when it was never read or is older than the TTL. A failure keeps the old one."""
+        now = self._clock()
+        if not force and self._read_at is not None and now - self._read_at < CATALOG_TTL_SECONDS:
+            return
+        try:
+            status, text = await self._get("GET", CATALOG_PATH, [], None)
+            if status != 200:
+                log.warning("[GridTools] catalog answered %s", status)
+                return
+            data = json.loads(text)
+            tools = {t["name"]: t for t in data.get("tools", []) if isinstance(t, dict) and isinstance(t.get("name"), str)}
+            self._tools = tools
+            self._refusals = data.get("refusals", {}) if isinstance(data.get("refusals"), dict) else {}
+            self._read_at = now
+        except Exception as exc:  # the Grid may be down; chat goes on without Grid tools
+            log.warning("[GridTools] catalog could not be read: %s", exc)
+
+    def specs(self) -> list[ToolSpec]:
+        return [
+            ToolSpec(name=t["name"], description=str(t.get("description", "")), input_schema=t.get("input_schema") or {"type": "object", "properties": {}})
+            for t in self._tools.values()
+        ]
+
+    def has(self, name: str) -> bool:
+        return name in self._tools
+
+    def kind(self, name: str) -> str | None:
+        t = self._tools.get(name)
+        return str(t.get("kind")) if t else None
+
+    async def execute(self, name: str, tool_input: dict[str, Any], tick: int = 0) -> tuple[str, bool]:
+        tool = self._tools[name]
+        method, path, query, body = relay_request(tool, tool_input, tick)
+        status, text = await self._get(method, path, query, body)
+        return read_answer(status, text, self._refusals)
+
+
+class ToolSets:
+    """Local tools (a ToolRegistry) and the Grid's tools, as one registry for ToolRunner.
+
+    A Grid tool whose name a local tool already has is not offered. A refused Grid call is a
+    tool error the model reads, not an exception.
+    """
+
+    def __init__(self, local: Any, grid: GridTools | None, tick: Any = lambda: 0) -> None:
+        self._local = local
+        self._grid = grid
+        self._tick = tick
+
+    def specs(self) -> list[ToolSpec]:
+        local = list(self._local.specs()) if self._local is not None else []
+        names = {s.name for s in local}
+        grid = [s for s in self._grid.specs() if s.name not in names] if self._grid is not None else []
+        return local + grid
+
+    def has(self, name: str) -> bool:
+        return (self._local is not None and self._local.has(name)) or (self._grid is not None and self._grid.has(name))
+
+    async def execute(self, name: str, tool_input: dict[str, Any]) -> str:
+        if self._local is not None and self._local.has(name):
+            return await self._local.execute(name, tool_input)
+        if self._grid is not None and self._grid.has(name):
+            output, is_error = await self._grid.execute(name, tool_input, int(self._tick()))
+            if is_error:
+                raise GridRefused(output)
+            return output
+        raise KeyError(f"unknown tool: {name!r}")
+
+
+class GridRefused(Exception):
+    """A Grid call the Grid refused; ``str(e)`` is the refusal JSON the model reads."""

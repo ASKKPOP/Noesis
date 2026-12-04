@@ -71,4 +71,8 @@ async def handle_local_chat(
         reply = await handler.local_chat(text, history)
     except LLMError as exc:
         return web.json_response({"error": f"The model could not answer: {exc}"}, status=503)
+    actions = getattr(handler, "_last_chat_actions", None)
+    # D-MIND-16: what the Nous did in the Grid this turn; absent when nothing ran.
+    if isinstance(actions, list) and actions:
+        return web.json_response({"reply": reply, "actions": actions})
     return web.json_response({"reply": reply})
