@@ -58,6 +58,8 @@ struct ChatMessage: Codable, Identifiable, Equatable {
     var actions: [ChatAction]? = nil
     /// The answers the Nous offered when it asked its owner a question (D-MIND-16); nil otherwise.
     var choices: [String]? = nil
+    /// The Nous's step list at the end of a longer job (three or more steps); nil otherwise.
+    var plan: [PlanStep]? = nil
 }
 
 /// Everything the window shows: settings, the Brain process, and the conversation.
@@ -70,6 +72,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var waitingForReply = false
     /// What the Nous is doing right now, while it answers (D-MIND-16 working messages).
     @Published private(set) var liveSteps: [LiveStep] = []
+    /// The step list the Nous is working through (D-MIND-16); empty unless the job has three or more steps.
+    @Published private(set) var livePlan: [PlanStep] = []
     /// Stop was pressed for the running turn.
     @Published private(set) var stopping = false
     @Published var startProblem: String?
@@ -392,6 +396,7 @@ final class AppModel: ObservableObject {
         saveMessages()
         waitingForReply = true
         liveSteps = []
+        livePlan = []
         stopping = false
         let api = api
         Task {
@@ -401,13 +406,16 @@ final class AppModel: ObservableObject {
                     guard let self else { return }
                     self.liveSteps = LiveTurn.apply(self.liveSteps, event)
                     switch event {
+                    case .plan(let steps): self.livePlan = PlanStep.shown(steps)
                     case .ask(_, let offered): turn.choices = offered.isEmpty ? nil : offered
                     case .stopped: turn.stopped = true
                     case .reply(let reply):
                         turn.answered = true
                         let shown = reply.text.isEmpty ? (turn.stopped ? "(stopped)" : "(no reply)") : reply.text
+                        let acts = ChatActions.withDetail(reply.actions, self.liveSteps)
                         self.messages.append(ChatMessage(role: .nous, text: shown,
-                                                         actions: reply.actions.isEmpty ? nil : reply.actions, choices: turn.choices))
+                                                         actions: acts.isEmpty ? nil : acts, choices: turn.choices,
+                                                         plan: self.livePlan.isEmpty ? nil : self.livePlan))
                     case .error(let why):
                         turn.answered = true
                         self.messages.append(ChatMessage(role: .problem, text: why))
@@ -425,6 +433,7 @@ final class AppModel: ObservableObject {
                 messages.append(ChatMessage(role: .problem, text: error.localizedDescription))
             }
             liveSteps = []
+            livePlan = []
             waitingForReply = false
             stopping = false
             saveMessages()

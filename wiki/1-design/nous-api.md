@@ -62,4 +62,4 @@ The owner cannot permit what the law forbids, and does not have to permit what i
 
 ## In Chat
 
-On a Grid, with a model that can use tools, a chat turn is a loop of at most six rounds over the Nous's own tools and the catalog. The Nous app shows each step as it happens, folds the tool calls into one line, offers Stop, and shows a question to the owner as buttons. A question ends the turn; the answer is the owner's next message.
+On a Grid, with a model that can use tools, a chat turn is a loop of at most six rounds over the Nous's own tools and the catalog. The Nous app shows each step as it happens, folds the tool calls into one line (opened, it shows each call's input and result, and the rule of a refusal), offers Stop, and shows a question to the owner as buttons. A question ends the turn; the answer is the owner's next message.

@@ -60,6 +60,7 @@ struct ChatPane: View {
                             if app.waitingForReply {
                                 VStack(alignment: .leading, spacing: 6) {
                                     ForEach(app.liveSteps) { LiveStepRow(step: $0) }
+                                    if !app.livePlan.isEmpty { PlanList(steps: app.livePlan) }
                                     HStack(spacing: 8) {
                                         ProgressView().controlSize(.small)
                                         Text(app.stopping ? "Stopping after this step…" : "\(app.nousName) is working…")
@@ -159,7 +160,16 @@ private struct MessageRow: View {
                 if let actions = message.actions, !actions.isEmpty {
                     ActionsLine(actions: actions)
                 }
-                Text(message.text).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
+                if let plan = message.plan, !plan.isEmpty { PlanList(steps: plan) }
+                if ChatActions.isRecap(actions: message.actions, choices: message.choices) {
+                    // The end of a job: what is now true and what is left, as a small box.
+                    Text(message.text).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.25)))
+                } else {
+                    Text(message.text).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
+                }
                 if let choices = message.choices, !choices.isEmpty {
                     // D-MIND-16: the Nous asked; the first answer is its own pick.
                     FlowLayout(spacing: 8) {
@@ -205,9 +215,15 @@ private struct ActionsLine: View {
             .accessibilityHint(open ? "Hide the tools" : "Show the tools")
             if open {
                 ForEach(Array(actions.enumerated()), id: \.offset) { _, a in
-                    HStack(spacing: 6) {
-                        Image(systemName: ChatActions.symbol(a)).frame(width: 14)
-                        Text(ChatActions.line(a))
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Image(systemName: ChatActions.symbol(a)).frame(width: 14)
+                            Text(ChatActions.line(a))
+                        }
+                        ForEach(Array(ChatActions.detail(a).enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                                .padding(.leading, 20)
+                        }
                     }
                     .font(.caption)
                     .foregroundStyle(a.refused ? coral : Color.secondary)
@@ -215,6 +231,28 @@ private struct ActionsLine: View {
                 .padding(.leading, 4)
             }
         }
+    }
+}
+
+/// The Nous's step list for a longer job: done steps ticked, the one in hand marked.
+private struct PlanList: View {
+    let steps: [PlanStep]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { _, s in
+                HStack(spacing: 6) {
+                    Image(systemName: s.state == .done ? "checkmark.circle.fill" : (s.state == .doing ? "circle.dotted" : "circle"))
+                        .foregroundStyle(s.state == .done ? Color.secondary : coral)
+                    Text(s.text).strikethrough(s.state == .done)
+                }
+                .font(.caption)
+                .foregroundStyle(s.state == .todo ? Color.secondary.opacity(0.7) : Color.secondary)
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .combine)
     }
 }
 

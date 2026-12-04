@@ -57,6 +57,10 @@ struct ChatAction: Codable, Equatable {
     let kind: String
     /// The Grid said no; the Nous's reply says which rule.
     let refused: Bool
+    /// What the tool was asked and what it answered, as the stream showed it; nil when not seen
+    /// and for older saved chats.
+    var input: String? = nil
+    var output: String? = nil
 }
 
 /// The Brain's answer to a chat message: the reply and what the Nous did to give it.
