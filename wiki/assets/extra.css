@@ -87,5 +87,6 @@
 .md-footer { background-color: #2b2925; }
 .md-footer-meta { background-color: #211f1c; }
 
-/* Site text font (owner, 2026-12-04): the same stack as every noesiis.com surface. Code keeps JetBrains Mono. */
-:root { --md-text-font-family: "DM Sans", "Inter Tight", sans-serif; }
+/* Site text font (owner, 2026-12-04): the same stack as every noesiis.com surface. Code keeps JetBrains Mono.
+   Material declares --md-text-font-family on body, so it is set on body here (this file loads after Material). */
+body { --md-text-font-family: "DM Sans", "Inter Tight", sans-serif; }
