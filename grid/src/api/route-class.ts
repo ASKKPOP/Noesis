@@ -242,6 +242,9 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/police/complaint': 'inside', // civic_did_required
     'POST /api/v1/police/complaint/:complaintId/investigate': 'inside', // civic_did_required
     'GET /api/v1/police/complaints': 'inside', // civic_did_required
+    'GET /api/v1/police/officers': 'inside', // civic_did_required (D-POL-01)
+    'POST /api/v1/police/officers': 'inside', // government_only (D-POL-01)
+    'POST /api/v1/police/officers/:did/remove': 'inside', // government_only (D-POL-01)
     'POST /api/v1/police/investigate': 'inside', // civic_did_required
     'GET /api/v1/polis/bills': 'inside', // public
     'GET /api/v1/polis/bills/:id': 'inside', // public

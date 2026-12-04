@@ -15,6 +15,7 @@ import { makeIdentityDb } from './identity-db.js';
 const NOUS = 'did:noesis:nous:alpha';
 const CIVIC = 'did:civic:noesis:alpha';
 const CHG = '55555555-5555-4555-8555-555555555555';
+const CHG2 = '66666666-6666-4666-8666-666666666666';   // a second convicted charge (a charge executes once, D-POL-01)
 
 function world() {
     const db = makeIdentityDb();
@@ -42,7 +43,7 @@ describe('exile → portal_sanction_register (A2)', () => {
     it('is idempotent per (did, grid): a second exile keeps one row and its first tick', async () => {
         const { db, police } = world();
         await police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'exile', tick: 5 });
-        await police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'exile', tick: 9 });
+        await police.recordSanction({ gridName: 'genesis', chargeId: CHG2, accusedDid: CIVIC, sanctionType: 'exile', tick: 9 });
         expect(db.register).toEqual([{ existence_did: NOUS, grid_name: 'genesis', kind: 'exile', recorded_at: 5 }]);
     });
 
@@ -87,10 +88,11 @@ describe('exile → portal_sanction_register (A2)', () => {
         expect(db.register).toEqual([]);
         expect(audit.length).toBe(before);
         expect(db.tx).toEqual({ begun: 1, committed: 0, rolledBack: 1 });
-        // the register row is written BEFORE the charge is marked executed
+        // D-POL-01: the charge is claimed first, then the register row is written; the rollback undid both
         const order = db.statements.filter((q) => /portal_sanction_register \(|UPDATE police_charges/.test(q));
-        expect(order).toHaveLength(1);
-        expect(order[0]).toMatch(/^INSERT INTO portal_sanction_register/);
+        expect(order).toHaveLength(2);
+        expect(order[0]).toMatch(/^UPDATE police_charges/);
+        expect(order[1]).toMatch(/^INSERT INTO portal_sanction_register/);
 
         // Retried after the failure, it lands whole.
         await police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'exile', tick: 5 });

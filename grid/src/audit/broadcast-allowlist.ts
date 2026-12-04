@@ -772,6 +772,14 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     //   sole-producer grid/src/audit/append-treasury-founding-grant.ts
     //   closed 4-key {amount_wei, grid_name, law_ref_hash, tick}
     'treasury.founding_grant',             // (168)
+    // D-POL-01 Police officers (operator 2026-12-04, "build police role with crew") — Allowlist
+    // 168 → 170. The Polis appoints and removes Police officers by an enacted law; only an active
+    // officer may open an investigation, file a charge or execute a convicted sanction.
+    // police.officer_appointed (169) / police.officer_removed (170): actorDid = law_id.
+    //   sole-producer grid/src/audit/append-police-officer-changed.ts
+    //   closed 3-key {law_id, officer_did_hash, tick}
+    'police.officer_appointed',            // (169)
+    'police.officer_removed',              // (170)
 ] as const;
 
 /**

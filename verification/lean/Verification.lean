@@ -67,5 +67,6 @@ import Verification.FlowRows
 import Verification.ClaudeText
 import Verification.AppMap
 import Verification.BrainRecord
+import Verification.Police
 import Verification.Donation
 import Verification.NousApi

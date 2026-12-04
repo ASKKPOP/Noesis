@@ -8,12 +8,13 @@
  * direct or operator-direct path (D-V3-18).
  */
 import { randomUUID, createHash } from 'node:crypto';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { appendPoliceComplaintFiled } from '../audit/append-police-complaint-filed.js';
 import { appendPoliceInvestigationOpened } from '../audit/append-police-investigation-opened.js';
 import { appendPoliceChargesFiled } from '../audit/append-police-charges-filed.js';
 import { appendPoliceSanctionExecuted } from '../audit/append-police-sanction-executed.js';
+import { appendPoliceOfficerChanged } from '../audit/append-police-officer-changed.js';
 import type { SanctionType } from './types.js';
 import { recordSanctionOnRegister } from '../portal-identity/register.js';
 
@@ -29,6 +30,29 @@ export interface ChargeRow {
 export interface SanctionRow {
     sanction_id: string; charge_id: string; accused_civic_did: string; sanction_type: SanctionType;
 }
+export interface InvestigationRow {
+    investigation_id: string; source_type: string; source_ref: string; status: string;
+}
+export interface DisputeRow {
+    dispute_status: string; complainant_civic_did_hash: string; buyer_civic_did: string; seller_civic_did: string;
+}
+/** P-POLICE-03 — the party a dispute accuses: the escrow party who did NOT raise it. */
+export function disputeAccused(d: DisputeRow): string | null {
+    const raisedBy = d.complainant_civic_did_hash.toLowerCase();
+    const buyerRaised = sha256Hex(d.buyer_civic_did) === raisedBy;
+    const sellerRaised = sha256Hex(d.seller_civic_did) === raisedBy;
+    if (buyerRaised === sellerRaised) return null;   // neither, or (buyer = seller) both: no one to accuse
+    return buyerRaised ? d.seller_civic_did : d.buyer_civic_did;
+}
+export interface OfficerRow {
+    officer_civic_did: string; law_id: string; appointed_at_tick: number;
+}
+
+/** D-POL-01: a sanction was asked to run on a charge that is not (or no longer) 'convicted'. */
+export class ChargeNotConvictedError extends Error {
+    constructor() { super('charge_not_convicted'); this.name = 'ChargeNotConvictedError'; }
+}
+
 export interface AppealRow {
     appeal_id: string; sanction_id: string; appellant_civic_did: string; status: string;
 }
@@ -148,23 +172,27 @@ export class PoliceStore {
         );
     }
 
-    /** POL-04 — record an executed sanction (the material effect — freeze/fine — is applied
-     *  by the route BEFORE this call). Inserts police_sanctions, marks the charge 'executed',
-     *  emits police.sanction_executed, and puts an exile on the Portal sanction register
-     *  (D-V3-48). Returns sanction_id. The caller MUST have verified the charge is 'convicted'. */
+    /** POL-04 — record an executed sanction (the material effect — freeze — is applied by the
+     *  route BEFORE this call; a freeze is idempotent). One transaction: the charge is CLAIMED
+     *  first ('convicted' → 'executed', P-POLICE-04), then the sanction row and its Portal-register
+     *  row (an exile, D-V3-48) are written; all commit together or not at all. If the claim finds
+     *  the charge no longer 'convicted' (another execution won, or it never was), nothing is
+     *  written and ChargeNotConvictedError is thrown, so a charge is executed at most once however
+     *  many executions race. The audit event is appended only after the commit. */
     async recordSanction(p: {
         gridName: string; chargeId: string; accusedDid: string; sanctionType: SanctionType;
         durationTicks?: number | null; communityId?: string | null; amountWei?: bigint | null; tick: number;
     }): Promise<string> {
         const sanctionId = randomUUID();
-        // D-V3-48: the sanction row, its Portal-register row (an exile) and the charge's
-        // 'executed' mark commit together or not at all; the audit event is appended only after
-        // the commit, so no event is ever on the chain for a sanction whose write rolled back.
-        // The register row is written before the charge is marked: a failure leaves the charge
-        // 'convicted', so the sanction can be executed again.
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
+            const [claim] = await conn.query<ResultSetHeader>(
+                `UPDATE police_charges SET status = 'executed', resolved_at_tick = ?
+                   WHERE grid_name = ? AND charge_id = ? AND status = 'convicted'`,
+                [p.tick, p.gridName, p.chargeId],
+            );
+            if (claim.affectedRows !== 1) throw new ChargeNotConvictedError();
             await conn.query(
                 `INSERT INTO police_sanctions
                    (sanction_id, grid_name, charge_id, accused_civic_did, sanction_type, duration_ticks, community_id, amount_wei, executed_at_tick)
@@ -175,10 +203,6 @@ export class PoliceStore {
             await recordSanctionOnRegister(conn, {
                 gridName: p.gridName, accusedDid: p.accusedDid, sanctionType: p.sanctionType, tick: p.tick,
             });
-            await conn.query(
-                `UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ?`,
-                [p.tick, p.gridName, p.chargeId],
-            );
             await conn.commit();
         } catch (err) {
             try { await conn.rollback(); } catch { /* the original error is what matters */ }
@@ -194,6 +218,95 @@ export class PoliceStore {
             tick: p.tick,
         });
         return sanctionId;
+    }
+
+    /** D-POL-01 — an investigation of this Grid (for the charge checks, P-POLICE-03). */
+    async getInvestigation(gridName: string, investigationId: string): Promise<InvestigationRow | null> {
+        const [rows] = await this.pool.query<(InvestigationRow & RowDataPacket)[]>(
+            `SELECT investigation_id, source_type, source_ref, status
+               FROM police_investigations WHERE grid_name = ? AND investigation_id = ? LIMIT 1`,
+            [gridName, investigationId],
+        );
+        return rows[0] ?? null;
+    }
+
+    /** D-POL-01 — a marketplace dispute of this Grid with its two parties (from the escrow it
+     *  froze) and the hash of the party who raised it. */
+    async getDispute(gridName: string, disputeId: string): Promise<DisputeRow | null> {
+        const [rows] = await this.pool.query<(DisputeRow & RowDataPacket)[]>(
+            `SELECT d.dispute_status, d.complainant_civic_did_hash, e.buyer_civic_did, e.seller_civic_did
+               FROM marketplace_disputes d JOIN marketplace_escrow e ON e.listing_id = d.listing_id AND e.grid_name = d.grid_name
+              WHERE d.grid_name = ? AND d.dispute_id = ? LIMIT 1`,
+            [gridName, disputeId],
+        );
+        return rows[0] ?? null;
+    }
+
+    /** D-POL-01 — is this law an active law of this Grid? (An appointment or removal cites one.) */
+    async isActiveLaw(gridName: string, lawId: string): Promise<boolean> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT law_id FROM gov_laws WHERE grid_name = ? AND law_id = ? AND status = 'active' LIMIT 1`,
+            [gridName, lawId],
+        );
+        return rows.length > 0;
+    }
+
+    /** D-POL-01 / P-POLICE-01 — is this Civic-DID an active Police officer of this Grid? */
+    async isActiveOfficer(gridName: string, civicDid: string): Promise<boolean> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT officer_civic_did FROM police_officers
+              WHERE grid_name = ? AND officer_civic_did = ? AND status = 'active' LIMIT 1`,
+            [gridName, civicDid],
+        );
+        return rows.length > 0;
+    }
+
+    /** D-POL-01 — the Polis appoints an officer by law. Re-activates a removed officer, or adds
+     *  a new one; an officer already active is left as is ('already_officer', no event). */
+    async appointOfficer(p: { gridName: string; officerDid: string; lawId: string; tick: number }): Promise<'appointed' | 'already_officer'> {
+        const [re] = await this.pool.query<ResultSetHeader>(
+            `UPDATE police_officers SET status = 'active', law_id = ?, appointed_at_tick = ?, removed_at_tick = NULL, removed_by_law_id = NULL
+              WHERE grid_name = ? AND officer_civic_did = ? AND status = 'removed'`,
+            [p.lawId, p.tick, p.gridName, p.officerDid],
+        );
+        let changed = re.affectedRows === 1;
+        if (!changed) {
+            const [ins] = await this.pool.query<ResultSetHeader>(
+                `INSERT IGNORE INTO police_officers (grid_name, officer_civic_did, status, law_id, appointed_at_tick)
+                 VALUES (?, ?, 'active', ?, ?)`,
+                [p.gridName, p.officerDid, p.lawId, p.tick],
+            );
+            changed = ins.affectedRows === 1;
+        }
+        if (!changed) return 'already_officer';
+        appendPoliceOfficerChanged(this.audit, 'police.officer_appointed', {
+            law_id: p.lawId, officer_did_hash: sha256Hex(p.officerDid), tick: p.tick,
+        });
+        return 'appointed';
+    }
+
+    /** D-POL-01 — the Polis removes an officer by law. Returns false when no active officer had that DID. */
+    async removeOfficer(p: { gridName: string; officerDid: string; lawId: string; tick: number }): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE police_officers SET status = 'removed', removed_at_tick = ?, removed_by_law_id = ?
+              WHERE grid_name = ? AND officer_civic_did = ? AND status = 'active'`,
+            [p.tick, p.lawId, p.gridName, p.officerDid],
+        );
+        if (res.affectedRows !== 1) return false;
+        appendPoliceOfficerChanged(this.audit, 'police.officer_removed', {
+            law_id: p.lawId, officer_did_hash: sha256Hex(p.officerDid), tick: p.tick,
+        });
+        return true;
+    }
+
+    /** D-POL-01 — the active officers of this Grid (public record of who holds police power). */
+    async listOfficers(gridName: string): Promise<OfficerRow[]> {
+        const [rows] = await this.pool.query<(OfficerRow & RowDataPacket)[]>(
+            `SELECT officer_civic_did, law_id, appointed_at_tick FROM police_officers
+              WHERE grid_name = ? AND status = 'active' ORDER BY appointed_at_tick, officer_civic_did`,
+            [gridName],
+        );
+        return rows;
     }
 
     async getSanction(gridName: string, sanctionId: string): Promise<SanctionRow | null> {

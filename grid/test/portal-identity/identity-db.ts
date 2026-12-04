@@ -28,10 +28,11 @@ export const IDENTITY_SQL = {
     civicFreeze: "UPDATE civic_did_registry SET frozen = 1, presence_status = 'presumed_departed', last_seen_tick = ? WHERE grid_name = ? AND civic_did = ?",
     civicUnfreeze: "UPDATE civic_did_registry SET frozen = 0, presence_status = 'awake' WHERE grid_name = ? AND civic_did = ?",
     civicRevoke: "UPDATE civic_did_registry SET status='revoked', revoked_at_tick = ?, court_conviction_ref = ? WHERE grid_name = ? AND civic_did = ? AND status = 'active'",
-    // PoliceStore.recordSanction (unchanged statements)
+    // PoliceStore.recordSanction — since D-POL-01 (2026-12-04) the charge is claimed first,
+    // 'convicted' → 'executed' only; a charge not 'convicted' affects no row.
     sanctionInsert: 'INSERT INTO police_sanctions (sanction_id, grid_name, charge_id, accused_civic_did, sanction_type, duration_ticks, community_id, amount_wei, executed_at_tick) '
         + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    chargeExecuted: "UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ?",
+    chargeExecuted: "UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ? AND status = 'convicted'",
 } as const;
 
 export interface IdentityDb {
@@ -116,9 +117,12 @@ export function makeIdentityDb(): IdentityDb {
             case IDENTITY_SQL.sanctionInsert:
                 db.sanctions.push({ grid_name: p[1] as string, accused_civic_did: p[3] as string, sanction_type: p[4] as string });
                 return done(1);
-            case IDENTITY_SQL.chargeExecuted:
-                db.charges.set(`${String(p[1])} ${String(p[2])}`, 'executed');
+            case IDENTITY_SQL.chargeExecuted: {
+                const key = `${String(p[1])} ${String(p[2])}`;
+                if ((db.charges.get(key) ?? 'convicted') !== 'convicted') return done(0);
+                db.charges.set(key, 'executed');
                 return done(1);
+            }
             default:
                 throw new Error(`identity-db: unexpected statement: ${q}`);
         }

@@ -1,162 +1,87 @@
 /**
- * Phase 44 Plan 04 — Police stub route tests (D-44-05).
- *
- * POST /api/v1/police/investigate — civic_did_required
+ * POST /api/v1/police/investigate — a Police officer opens an investigation into a marketplace
+ * dispute (Phase 44 D-44-05 stub, made real by D-POL-01 on 2026-12-04).
  *
  * Verifies:
- *  - 401 without civic DID
- *  - 400 for invalid source (wrong source_type, missing source_ref, non-UUID source_ref)
- *  - 201 with investigation_id for valid marketplace_dispute input
- *  - DB row inserted with status='pending'
+ *  - 401 without a Civic-DID; 403 for a citizen who is not an active officer
+ *  - 400 for an invalid source (wrong source_type, missing or non-UUID source_ref)
+ *  - 404 for an unknown dispute; 409 for a dispute no longer pending_police
+ *  - 201: an OPEN investigation row and police.investigation_opened (dispute_id set)
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import Fastify from 'fastify';
 import { AuditChain } from '../src/audit/chain.js';
 import { registerMarketRoutes } from '../src/api/routes/market.js';
 import type { GridServices } from '../src/api/server.js';
 import type { DIDContext } from '../src/api/preHandlers/types.js';
+import { makePoliceDb, type PoliceDb } from './helpers/police-db.js';
 import '../src/api/preHandlers/types.js';
 
 const ALICE_DID = 'did:civic:noesis:alice';
-const VALID_SOURCE_REF = '44444444-4444-4444-4444-444444444444';
+const DISPUTE = '44444444-4444-4444-8444-444444444444';
+const aliceCtx = (): DIDContext => ({ did: ALICE_DID, tier: 'civic_member' });
 
-function makeAliceCtx(): DIDContext {
-    return { did: ALICE_DID, tier: 'civic_member' };
-}
-
-async function buildPoliceApp(opts: {
-    authedCtx?: DIDContext | null;
-    captureInsert?: { called: boolean; params: unknown[] };
-}) {
-    const audit = new AuditChain();
-    const captureInsert = opts.captureInsert ?? { called: false, params: [] };
-
-    const mockPool = {
-        query: vi.fn(async (sql: unknown, params: unknown[]) => {
-            if (typeof sql === 'string' && sql.includes('police_investigations')) {
-                captureInsert.called = true;
-                captureInsert.params = params;
-                return [{ affectedRows: 1 }];
-            }
-            return [[]];
-        }),
-        getConnection: vi.fn(),
-    };
-
+async function build(db: PoliceDb, ctx: DIDContext | null, audit = new AuditChain()) {
     const app = Fastify({ logger: false });
-    if (opts.authedCtx !== undefined) {
-        app.addHook('onRequest', async (req) => { req.didContext = opts.authedCtx; });
-    }
-
+    app.addHook('onRequest', async (req) => { req.didContext = ctx ?? undefined; });
     await registerMarketRoutes(app, {
-        audit,
-        gridName: 'Genesis',
-        currentTick: () => 200,
-        pool: mockPool as unknown as import('mysql2/promise').Pool,
-        businessDidStore: { listByCivicDid: vi.fn(async () => []) } as unknown as import('../src/civic-registry/business-did-store.js').BusinessDidStore,
+        audit, gridName: 'genesis', currentTick: () => 200, pool: db.pool,
+        businessDidStore: { listByCivicDid: async () => [] } as unknown as import('../src/civic-registry/business-did-store.js').BusinessDidStore,
     } as GridServices);
     await app.ready();
-    return { app, captureInsert };
+    return app;
 }
+const officerDb = () => {
+    const db = makePoliceDb(); db.seedOfficer(ALICE_DID);
+    db.seedDispute({ dispute_id: DISPUTE, buyer: 'did:civic:noesis:bob', seller: 'did:civic:noesis:carol', complainant_hash: 'a'.repeat(64) });
+    return db;
+};
+const post = (payload: unknown) => ({ method: 'POST' as const, url: '/api/v1/police/investigate', payload: payload as Record<string, unknown> });
 
-describe('POST /api/v1/police/investigate — D-44-05 stub', () => {
-    it('returns 401 without civic-DID token', async () => {
-        const { app } = await buildPoliceApp({ authedCtx: null });
-        const res = await app.inject({
-            method: 'POST', url: '/api/v1/police/investigate',
-            payload: { source_type: 'marketplace_dispute', source_ref: VALID_SOURCE_REF },
-        });
-        expect(res.statusCode).toBe(401);
+describe('POST /api/v1/police/investigate — officer only (D-POL-01)', () => {
+    it('401 without a Civic-DID', async () => {
+        const app = await build(officerDb(), null);
+        expect((await app.inject(post({ source_type: 'marketplace_dispute', source_ref: DISPUTE }))).statusCode).toBe(401);
         await app.close();
     });
-
-    it('returns 400 invalid_source for source_type other than marketplace_dispute', async () => {
-        const { app } = await buildPoliceApp({ authedCtx: makeAliceCtx() });
-        const res = await app.inject({
-            method: 'POST', url: '/api/v1/police/investigate',
-            payload: { source_type: 'something_else', source_ref: VALID_SOURCE_REF },
-        });
-        expect(res.statusCode).toBe(400);
-        expect(res.json()).toMatchObject({ error: 'invalid_source' });
+    it('🔒 403 police_officer_required for a citizen who is not an officer', async () => {
+        const db = officerDb(); db.officers.clear();
+        const app = await build(db, aliceCtx());
+        const res = await app.inject(post({ source_type: 'marketplace_dispute', source_ref: DISPUTE }));
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe('police_officer_required');
+        expect(db.investigations.size).toBe(0);
         await app.close();
     });
-
-    it('returns 400 invalid_source for non-UUID source_ref', async () => {
-        const { app } = await buildPoliceApp({ authedCtx: makeAliceCtx() });
-        const res = await app.inject({
-            method: 'POST', url: '/api/v1/police/investigate',
-            payload: { source_type: 'marketplace_dispute', source_ref: 'not-a-uuid' },
-        });
-        expect(res.statusCode).toBe(400);
-        expect(res.json()).toMatchObject({ error: 'invalid_source' });
+    it('400 invalid_source for a source_type other than marketplace_dispute, a non-UUID or a missing source_ref', async () => {
+        const app = await build(officerDb(), aliceCtx());
+        for (const body of [{ source_type: 'something_else', source_ref: DISPUTE }, { source_type: 'marketplace_dispute', source_ref: 'not-a-uuid' }, { source_type: 'marketplace_dispute' }]) {
+            const res = await app.inject(post(body));
+            expect(res.statusCode).toBe(400);
+            expect(res.json()).toMatchObject({ error: 'invalid_source' });
+        }
         await app.close();
     });
-
-    it('returns 400 invalid_source when source_ref is missing', async () => {
-        const { app } = await buildPoliceApp({ authedCtx: makeAliceCtx() });
-        const res = await app.inject({
-            method: 'POST', url: '/api/v1/police/investigate',
-            payload: { source_type: 'marketplace_dispute' },
-        });
-        expect(res.statusCode).toBe(400);
-        expect(res.json()).toMatchObject({ error: 'invalid_source' });
+    it('404 unknown_dispute; 409 dispute_not_pending', async () => {
+        const db = officerDb();
+        const app = await build(db, aliceCtx());
+        expect((await app.inject(post({ source_type: 'marketplace_dispute', source_ref: '55555555-5555-4555-8555-555555555555' }))).statusCode).toBe(404);
+        db.disputes.get(DISPUTE)!.dispute_status = 'resolved';
+        const res = await app.inject(post({ source_type: 'marketplace_dispute', source_ref: DISPUTE }));
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('dispute_not_pending');
         await app.close();
     });
-
-    it('returns 201 with investigation_id for valid marketplace_dispute input', async () => {
-        const capture = { called: false, params: [] as unknown[] };
-        const { app } = await buildPoliceApp({ authedCtx: makeAliceCtx(), captureInsert: capture });
-        const res = await app.inject({
-            method: 'POST', url: '/api/v1/police/investigate',
-            payload: { source_type: 'marketplace_dispute', source_ref: VALID_SOURCE_REF },
-        });
+    it('201 — an open investigation of the dispute, and police.investigation_opened', async () => {
+        const db = officerDb(); const audit = new AuditChain();
+        const app = await build(db, aliceCtx(), audit);
+        const res = await app.inject(post({ source_type: 'marketplace_dispute', source_ref: DISPUTE }));
         expect(res.statusCode).toBe(201);
-        const body = res.json() as { investigation_id: string };
-        expect(body.investigation_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-        await app.close();
-    });
-
-    it('inserts police_investigations row with status=pending', async () => {
-        const capture = { called: false, params: [] as unknown[] };
-        const { app } = await buildPoliceApp({ authedCtx: makeAliceCtx(), captureInsert: capture });
-        await app.inject({
-            method: 'POST', url: '/api/v1/police/investigate',
-            payload: { source_type: 'marketplace_dispute', source_ref: VALID_SOURCE_REF },
-        });
-        expect(capture.called).toBe(true);
-        // SQL: INSERT INTO police_investigations (investigation_id, grid_name, source_type, source_ref, status, opened_at_tick)
-        // VALUES (?, ?, ?, ?, 'pending', ?)
-        // params array: [investigationId, gridName, source_type, source_ref, tick]
-        // 'pending' is a SQL literal, not a param
-        expect(capture.params[2]).toBe('marketplace_dispute');
-        expect(capture.params[3]).toBe(VALID_SOURCE_REF);
-        // investigation_id is a UUID
-        expect(String(capture.params[0])).toMatch(/^[0-9a-f]{8}-/i);
-        await app.close();
-    });
-
-    it('emits no audit event (police stub does not touch audit chain)', async () => {
-        const audit = new AuditChain();
-        const appendSpy = vi.spyOn(audit, 'append');
-        const mockPool = {
-            query: vi.fn(async () => [{ affectedRows: 1 }]),
-            getConnection: vi.fn(),
-        };
-        const app = Fastify({ logger: false });
-        app.addHook('onRequest', async (req) => { req.didContext = makeAliceCtx(); });
-        await registerMarketRoutes(app, {
-            audit,
-            gridName: 'Genesis',
-            currentTick: () => 200,
-            pool: mockPool as unknown as import('mysql2/promise').Pool,
-            businessDidStore: { listByCivicDid: vi.fn(async () => []) } as unknown as import('../src/civic-registry/business-did-store.js').BusinessDidStore,
-        } as GridServices);
-        await app.ready();
-        await app.inject({
-            method: 'POST', url: '/api/v1/police/investigate',
-            payload: { source_type: 'marketplace_dispute', source_ref: VALID_SOURCE_REF },
-        });
-        expect(appendSpy).not.toHaveBeenCalled();
+        const id = res.json().investigation_id as string;
+        expect(db.investigations.get(id)).toMatchObject({ source_type: 'marketplace_dispute', source_ref: DISPUTE, status: 'open' });
+        const ev = audit.query({ eventType: 'police.investigation_opened' });
+        expect(ev).toHaveLength(1);
+        expect(ev[0].payload).toMatchObject({ dispute_id: DISPUTE, complaint_id: null, investigation_id: id });
         await app.close();
     });
 });

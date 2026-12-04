@@ -40,9 +40,9 @@ describe('GET /api/v1/civic/catalog', () => {
         expect(res.statusCode).toBe(200);
         const body = res.json();
         expect(body.grid).toBe('genesis');
-        expect(body.core_version).toBe('1.0.0');
-        expect(body.counts).toEqual({ material: 16, finish: 12, shell_element: 14, kind: 59, algorithm: 20, starter_set: 4 });
-        expect(body.entries).toHaveLength(125);
+        expect(body.core_version).toBe('1.1.0');
+        expect(body.counts).toEqual({ material: 16, finish: 12, shell_element: 14, kind: 60, algorithm: 20, starter_set: 4 });
+        expect(body.entries).toHaveLength(126);
         const desk = body.entries.find((e: { entry_id: string }) => e.entry_id === 'core:work_desk');
         expect(desk).toMatchObject({ tier: 0, type: 'kind', level: 'standard' });
         expect(desk.body).toMatchObject({ id: 'work_desk', class: 'functional', placeable: true });
@@ -57,7 +57,7 @@ describe('GET /api/v1/civic/catalog', () => {
         expect(body.entries.map((e: { entry_id: string }) => e.entry_id).sort()).toEqual([
             'core:starter_set:home', 'core:starter_set:shop', 'core:starter_set:venue', 'core:starter_set:workshop',
         ]);
-        expect(body.counts.kind).toBe(59);
+        expect(body.counts.kind).toBe(60);
     });
 
     it('400 for an unknown type', async () => {

@@ -9,11 +9,12 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-    ALGORITHMS, FINISHES, KINDS, MATERIALS, NOT_YET_PLACEABLE, SHELL_ELEMENTS, STARTER_SETS,
+    ALGORITHMS, CIVIC_ZONE_ONLY, FINISHES, KINDS, MATERIALS, NOT_YET_PLACEABLE, SHELL_ELEMENTS, STARTER_SETS,
     GENESIS_CATALOG_VERSION, canonicalJson, catalogEnvironment, genesisCatalogEntries, genesisKind,
 } from '../../src/civic/genesis-catalog.js';
 import { validateFormDoc } from '../../src/civic/form-dsl.js';
 import { createHash } from 'node:crypto';
+import { isValidFurniture } from '../../src/civic/furniture.js';
 
 const DRAFT = fileURLToPath(new URL('../../../docs/plans/2026-11-21-genesis-catalog-seed.draft.yaml', import.meta.url));
 
@@ -37,13 +38,13 @@ function readDraft(): { ids: Record<string, string[]>; kindClass: Record<string,
 }
 
 describe('Genesis catalog — Tier 0 contents', () => {
-    it('has the counts the sheet names: 18 · 12 · 14 · 59 (18 mirror + 41 functional) · 20 · 4', () => {
+    it('has the counts the sheet names: 18 · 12 · 14 · 60 (18 mirror + 42 functional) · 20 · 4 (catalog 1.1.0: + police_desk)', () => {
         expect(MATERIALS).toHaveLength(18);
         expect(FINISHES).toHaveLength(12);
         expect(SHELL_ELEMENTS).toHaveLength(14);
-        expect(KINDS).toHaveLength(59);
+        expect(KINDS).toHaveLength(60);
         expect(KINDS.filter((k) => k.class === 'mirror')).toHaveLength(18);
-        expect(KINDS.filter((k) => k.class === 'functional')).toHaveLength(41);
+        expect(KINDS.filter((k) => k.class === 'functional')).toHaveLength(42);
         expect(ALGORITHMS).toHaveLength(20);
         expect(STARTER_SETS).toHaveLength(4);
     });
@@ -104,10 +105,21 @@ describe('Genesis catalog — placement and starter sets', () => {
     });
 
     it('exactly 8 kinds wait: the 7 functional kinds with a new subsystem, and display_case', () => {
-        const waiting = KINDS.filter((k) => !k.placeable).map((k) => k.id).sort();
+        const waiting = KINDS.filter((k) => !k.placeable && !CIVIC_ZONE_ONLY.has(k.id)).map((k) => k.id).sort();
         expect(waiting).toEqual([...NOT_YET_PLACEABLE].sort());
         expect(waiting).toHaveLength(8);
         expect(KINDS.filter((k) => k.placeable)).toHaveLength(51);
+    });
+
+    it('D-POL-01: police_desk is civic zone only — seeded, but never placed by a Nous through the furnishing routes', () => {
+        expect([...CIVIC_ZONE_ONLY]).toEqual(['police_desk']);
+        const k = genesisKind('police_desk')!;
+        expect(k.class).toBe('functional');
+        expect(k.group).toBe('civic');
+        expect(k.affordances).toEqual(['open_investigation', 'file_charge', 'execute_sanction']);
+        expect(k.placeable).toBe(false);
+        for (const st of ['home', 'shop', 'workshop', 'venue']) expect(isValidFurniture('police_desk', st)).toBe(false);
+        for (const s of STARTER_SETS) expect(s.kinds).not.toContain('police_desk');
     });
 
     it('starter sets offer only placeable kinds and leave out exactly the three the sheet names', () => {
@@ -171,8 +183,8 @@ describe('Genesis catalog — seed rows', () => {
         expect(mats('moon')).not.toContain('core:sulfur_concrete');
         expect(mats('mars')).toEqual(expect.arrayContaining(['core:sintered_regolith', 'core:sulfur_concrete']));
         expect(mats('mars')).toHaveLength(18);
-        // 16 + 12 + 14 + 59 + 20 + 4 = 125 rows in orbit.
-        expect(genesisCatalogEntries('earth_orbit')).toHaveLength(125);
+        // 16 + 12 + 14 + 60 + 20 + 4 = 126 rows in orbit.
+        expect(genesisCatalogEntries('earth_orbit')).toHaveLength(126);
     });
 
     it('maps Grid environment names to catalog environments, Genesis by default', () => {
@@ -211,6 +223,7 @@ describe('Genesis catalog — seed rows', () => {
  */
 const PINNED: Record<string, string> = {
     '1.0.0': 'f2163b5e5516c8e4b297605769266fdb1f92f8629798e11a5b3207a599d5fe9e',
+    '1.1.0': 'd3ad49716009a1d03afd01e3c0d48d82b2a66e95c73d0bbf24a52cae5122d8e8',   // + police_desk (D-POL-01)
 };
 
 describe('Genesis catalog — pinned per version', () => {

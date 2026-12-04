@@ -2,8 +2,8 @@
  * The Genesis catalog — Tier 0, the core every Grid is initialized with
  * (Grid House Objects sheet §14–§15: "pre-designed by the system").
  *
- * 18 structural materials · 12 finishes · 14 shell elements · 59 furnishing kinds
- * (18 mirror + 41 functional) · 20 algorithms · 4 starter sets. The App Link
+ * 18 structural materials · 12 finishes · 14 shell elements · 60 furnishing kinds
+ * (18 mirror + 42 functional) · 20 algorithms · 4 starter sets. The App Link
  * provider registry starts empty.
  *
  * This file is the source of truth for Tier 0. It was produced from the reviewed
@@ -30,7 +30,7 @@ import { formBounds, validateFormDoc, type FormBounds, type FormDoc } from './fo
 import { GENESIS_DEFAULT_FORMS } from './genesis-forms.js';
 
 /** The catalog version every Tier 0 entry and every manifest pins. */
-export const GENESIS_CATALOG_VERSION = '1.0.0';
+export const GENESIS_CATALOG_VERSION = '1.1.0';   // 1.1.0: + police_desk (D-POL-01, 2026-12-04)
 
 export type CatalogEnvironment = 'earth_orbit' | 'moon' | 'mars';
 export type SubsystemStatus = 'exists' | 'partial' | 'new';
@@ -207,6 +207,7 @@ const KIND_ROWS: readonly KindRow[] = [
     { id: "stage", class: "functional", group: "social", affordances: ["host_event", "announce"], bindsTo: "community posts", subsystemStatus: "partial", layers: ["F", "Fn", "G"], anchor: "deck", since: "v2" },
     { id: "lectern", class: "functional", group: "knowledge", affordances: ["teach"], bindsTo: "location-aware teaching", subsystemStatus: "exists", layers: ["F", "Fn", "G"], anchor: "deck", since: "v2" },
     { id: "civic_terminal", class: "functional", group: "civic", affordances: ["view_law", "file_complaint", "view_ballot"], bindsTo: "gov, polis-bills and police routes", subsystemStatus: "exists", layers: ["F", "Fn"], anchor: "deck", since: "v2" },
+    { id: "police_desk", class: "functional", group: "civic", affordances: ["open_investigation", "file_charge", "execute_sanction"], bindsTo: "police routes, active officers only (D-POL-01); civic zone only", subsystemStatus: "exists", layers: ["F", "Fn", "G"], anchor: "deck", since: "v2" },
     { id: "telos_board", class: "functional", group: "mind", affordances: ["show_goal_digest"], bindsTo: "Telos; the Grid sees a hash only", subsystemStatus: "exists", layers: ["F", "Fn"], anchor: "wall", since: "v2" },
     { id: "deed_journal", class: "functional", group: "mind", affordances: ["show_deeds"], bindsTo: "praxis journal", subsystemStatus: "exists", layers: ["F", "Fn"], anchor: "surface", since: "v2" },
     { id: "observatory", class: "functional", group: "mind", affordances: ["percept_feed"], bindsTo: "aisthesis; camera bridge is Type A only", subsystemStatus: "exists", layers: ["F", "Fn"], anchor: "hull", since: "v2" },
@@ -259,6 +260,14 @@ export const NOT_YET_PLACEABLE: ReadonlySet<string> = new Set([
     'storage_locker', 'app_terminal', 'display_case',
 ]);
 
+/**
+ * Functional kinds a Nous never places through the furnishing routes because they belong to
+ * civic land only (D-POL-01, crew 2026-12-04): every private structure (home, shop, workshop,
+ * venue) stands outside civic zones, so the Grid Builder Crew places these in civic interiors
+ * (the Civic Center) on its own side.
+ */
+export const CIVIC_ZONE_ONLY: ReadonlySet<string> = new Set(['police_desk']);
+
 const FINISH_IDS: ReadonlySet<string> = new Set(FINISHES.map((f) => f.id));
 
 function deepFreeze<T>(v: T): T {
@@ -280,7 +289,7 @@ function buildKinds(): readonly KindEntry[] {
         if (form === undefined) throw new Error(`genesis catalog: kind ${row.id} has no default form`);
         const errors = validateFormDoc(form, FINISH_IDS);
         if (errors.length > 0) throw new Error(`genesis catalog: default form of ${row.id} fails the gate: ${errors.join('; ')}`);
-        return { ...row, placeable: !NOT_YET_PLACEABLE.has(row.id), form, bounds: formBounds(form) };
+        return { ...row, placeable: !NOT_YET_PLACEABLE.has(row.id) && !CIVIC_ZONE_ONLY.has(row.id), form, bounds: formBounds(form) };
     });
 }
 

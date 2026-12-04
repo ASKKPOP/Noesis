@@ -14,6 +14,7 @@ import { AuditChain } from '../../src/audit/chain.js';
 import { registerPoliceRoutes } from '../../src/api/routes/police.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
+import { makePoliceDb, type PoliceDb } from '../helpers/police-db.js';
 
 const ALICE = 'did:civic:noesis:alice';
 const BOB = 'did:civic:noesis:bob';
@@ -29,6 +30,22 @@ function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; markFrozen?: Ret
     const services = { gridName: 'genesis', currentTick: () => 5, pool, audit: new AuditChain(), civicDidStore } as unknown as GridServices;
     const a = Fastify({ logger: false });
     if (opts.ctx !== undefined) a.addHook('onRequest', async (req) => { req.didContext = opts.ctx ?? undefined; });
+    registerPoliceRoutes(a, services);
+    return a;
+}
+/** D-POL-01: an app over the fake Police database, so officers, investigations and charges are real rows. */
+function dbApp(db: PoliceDb, ctx: DIDContext | null, opts: { markFrozen?: ReturnType<typeof vi.fn>; civic?: Record<string, { status: string; frozen?: boolean }> } = {}): FastifyInstance {
+    const civicDidStore = {
+        markFrozen: opts.markFrozen ?? vi.fn(async () => true),
+        markUnfrozen: vi.fn(async () => true),
+        get: vi.fn(async (_g: string, did: string) => {
+            const c = opts.civic?.[did];
+            return c ? { civicDid: did, status: c.status, frozen: c.frozen ?? false } : null;
+        }),
+    };
+    const services = { gridName: 'genesis', currentTick: () => 5, pool: db.pool, audit: new AuditChain(), civicDidStore } as unknown as GridServices;
+    const a = Fastify({ logger: false });
+    a.addHook('onRequest', async (req) => { req.didContext = ctx ?? undefined; });
     registerPoliceRoutes(a, services);
     return a;
 }
@@ -72,23 +89,36 @@ describe('POST /api/v1/police/complaint (POL-01)', () => {
     });
 });
 
-describe('POST /api/v1/police/complaint/:id/investigate (POL-02)', () => {
+describe('POST /api/v1/police/complaint/:id/investigate (POL-02, officer only — D-POL-01)', () => {
     const CID = '22222222-2222-4222-8222-222222222222';
-    it('201 opening an investigation on a filed complaint', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [{ complaint_id: CID, accused_civic_did: BOB, cited_law_id: LAW, status: 'filed', filed_at_tick: 1 }] });
+    const officerDb = () => { const db = makePoliceDb(); db.seedOfficer(ALICE); return db; };
+    it('201 — an officer opens an investigation on a filed complaint', async () => {
+        const db = officerDb(); db.seedComplaint({ complaint_id: CID, accused: BOB });
+        const a = dbApp(db, aliceCtx());
         const res = await a.inject({ method: 'POST', url: `/api/v1/police/complaint/${CID}/investigate` });
         expect(res.statusCode).toBe(201);
         expect(res.json().investigation_id).toMatch(/^[0-9a-f-]{36}$/i);
+        expect(db.complaints.get(CID)?.status).toBe('investigating');
+        await a.close();
+    });
+    it('🔒 403 police_officer_required — a citizen who is not an officer cannot open an investigation', async () => {
+        const db = makePoliceDb(); db.seedComplaint({ complaint_id: CID, accused: BOB });
+        const a = dbApp(db, aliceCtx());
+        const res = await a.inject({ method: 'POST', url: `/api/v1/police/complaint/${CID}/investigate` });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe('police_officer_required');
+        expect(db.investigations.size).toBe(0);
         await a.close();
     });
     it('404 for an unknown complaint', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [] });
+        const a = dbApp(officerDb(), aliceCtx());
         const res = await a.inject({ method: 'POST', url: `/api/v1/police/complaint/${CID}/investigate` });
         expect(res.statusCode).toBe(404);
         await a.close();
     });
     it('409 when the complaint is not in filed status', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [{ complaint_id: CID, status: 'investigating' }] });
+        const db = officerDb(); db.seedComplaint({ complaint_id: CID, accused: BOB, status: 'investigating' });
+        const a = dbApp(db, aliceCtx());
         const res = await a.inject({ method: 'POST', url: `/api/v1/police/complaint/${CID}/investigate` });
         expect(res.statusCode).toBe(409);
         await a.close();
@@ -111,17 +141,66 @@ describe('GET /api/v1/police/complaints', () => {
     });
 });
 
-describe('POST /api/v1/police/charge (POL-03)', () => {
-    it('201 filing charges', async () => {
-        const a = app({ ctx: aliceCtx() });
-        const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: { investigation_id: INV, accused_civic_did: BOB, alleged_law_id: LAW, recommended_sanction: 'freeze', evidence_event_ids: ['e1'] } });
+describe('POST /api/v1/police/charge (POL-03, officer only — D-POL-01)', () => {
+    const CID = '22222222-2222-4222-8222-222222222222';
+    const body = (accused = BOB, inv = INV) => ({ investigation_id: inv, accused_civic_did: accused, alleged_law_id: LAW, recommended_sanction: 'freeze', evidence_event_ids: ['e1'] });
+    const ready = () => {
+        const db = makePoliceDb(); db.seedOfficer(ALICE);
+        db.seedComplaint({ complaint_id: CID, accused: BOB, status: 'investigating' });
+        db.seedInvestigation({ investigation_id: INV, source_type: 'complaint', source_ref: CID });
+        return db;
+    };
+    it('201 — an officer files charges on an open investigation of the same accused', async () => {
+        const db = ready();
+        const a = dbApp(db, aliceCtx());
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: body() });
         expect(res.statusCode).toBe(201);
         expect(res.json().charge_id).toMatch(/^[0-9a-f-]{36}$/i);
+        expect(db.charges.size).toBe(1);
+        await a.close();
+    });
+    it('🔒 403 police_officer_required — a citizen who is not an officer cannot file charges', async () => {
+        const db = ready(); db.officers.clear();
+        const a = dbApp(db, aliceCtx());
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: body() });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe('police_officer_required');
+        expect(db.charges.size).toBe(0);
+        await a.close();
+    });
+    it('401 without a Civic-DID', async () => {
+        const a = dbApp(ready(), null);
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: body() });
+        expect(res.statusCode).toBe(401);
+        await a.close();
+    });
+    it('🔒 404 unknown_investigation — a charge must cite a real investigation', async () => {
+        const a = dbApp(ready(), aliceCtx());
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: body(BOB, '99999999-9999-4999-8999-999999999999') });
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe('unknown_investigation');
+        await a.close();
+    });
+    it('🔒 409 accused_not_in_investigation — a charge cannot name someone the investigation is not about', async () => {
+        const db = ready();
+        const a = dbApp(db, aliceCtx());
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: body('did:civic:noesis:carol') });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('accused_not_in_investigation');
+        expect(db.charges.size).toBe(0);
+        await a.close();
+    });
+    it('🔒 409 investigation_not_open — a closed investigation cannot be charged on', async () => {
+        const db = ready(); db.investigations.get(INV)!.status = 'closed';
+        const a = dbApp(db, aliceCtx());
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: body() });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('investigation_not_open');
         await a.close();
     });
     it('400 on an invalid recommended_sanction', async () => {
-        const a = app({ ctx: aliceCtx() });
-        const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: { investigation_id: INV, accused_civic_did: BOB, alleged_law_id: LAW, recommended_sanction: 'execute' } });
+        const a = dbApp(ready(), aliceCtx());
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: { ...body(), recommended_sanction: 'execute' } });
         expect(res.statusCode).toBe(400);
         await a.close();
     });
@@ -144,9 +223,14 @@ describe('POST /api/v1/police/charge/:id/convict (Government only)', () => {
     });
 });
 
-describe('POST /api/v1/police/charge/:id/execute-sanction (POL-04)', () => {
+describe('POST /api/v1/police/charge/:id/execute-sanction (POL-04, officer only — D-POL-01)', () => {
+    const seeded = (sanction = 'freeze', status = 'convicted') => {
+        const db = makePoliceDb(); db.seedOfficer(ALICE);
+        db.seedCharge({ charge_id: CHG, accused: BOB, sanction, status });
+        return db;
+    };
     it('🔒 403 no_conviction — a sanction CANNOT be executed without a Government conviction', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [{ ...convictedCharge, status: 'filed' }] }); // not convicted
+        const a = dbApp(seeded('freeze', 'filed'), aliceCtx());
         const res = await a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/execute-sanction`, payload: { sanction_type: 'freeze' } });
         expect(res.statusCode).toBe(403);
         expect(res.json().error).toBe('no_conviction');
@@ -154,25 +238,49 @@ describe('POST /api/v1/police/charge/:id/execute-sanction (POL-04)', () => {
     });
     it('201 executing a freeze on a convicted charge — and the accused DID is frozen', async () => {
         const markFrozen = vi.fn(async () => true);
-        const a = app({ ctx: aliceCtx(), rows: [convictedCharge], markFrozen });
+        const db = seeded();
+        const a = dbApp(db, aliceCtx(), { markFrozen });
         const res = await a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/execute-sanction`, payload: { sanction_type: 'freeze', duration_ticks: 1000 } });
         expect(res.statusCode).toBe(201);
         expect(res.json().sanction_type).toBe('freeze');
         expect(markFrozen).toHaveBeenCalledWith('genesis', BOB, 5);
+        expect(db.charges.get(CHG)?.status).toBe('executed');
+        await a.close();
+    });
+    it('🔒 403 police_officer_required — a citizen who is not an officer cannot execute a sanction', async () => {
+        const markFrozen = vi.fn(async () => true);
+        const db = seeded(); db.officers.clear();
+        const a = dbApp(db, aliceCtx(), { markFrozen });
+        const res = await a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/execute-sanction` });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe('police_officer_required');
+        expect(markFrozen).not.toHaveBeenCalled();
+        expect(db.sanctions.size).toBe(0);
+        await a.close();
+    });
+    it('🔒 P-POLICE-04: two executions at once — exactly one sanction, the other 409', async () => {
+        const db = seeded();
+        const a = dbApp(db, aliceCtx());
+        const [r1, r2] = await Promise.all([
+            a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/execute-sanction` }),
+            a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/execute-sanction` }),
+        ]);
+        expect([r1.statusCode, r2.statusCode].sort()).toEqual([201, 409]);
+        expect(db.sanctions.size).toBe(1);
         await a.close();
     });
     it('404 for an unknown charge', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [] });
+        const db = makePoliceDb(); db.seedOfficer(ALICE);
+        const a = dbApp(db, aliceCtx());
         const res = await a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/execute-sanction`, payload: { sanction_type: 'warning' } });
         expect(res.statusCode).toBe(404);
         await a.close();
     });
     it('🔒 SECURITY (D-SEC-07): the executed sanction is BOUND to the convicted charge — a body sanction_type/amount is IGNORED', async () => {
-        // The charge was convicted as a mild 'warning'; the caller tries to escalate to a
-        // 'freeze' (and inject a huge fine) via the body. Post-fix the body is ignored.
+        // The charge was convicted as a mild 'warning'; the officer tries to escalate to a
+        // 'freeze' (and inject a huge fine) via the body. The body is ignored.
         const markFrozen = vi.fn(async () => true);
-        const warningCharge = { ...convictedCharge, recommended_sanction: 'warning' };
-        const a = app({ ctx: aliceCtx(), rows: [warningCharge], markFrozen });
+        const a = dbApp(seeded('warning'), aliceCtx(), { markFrozen });
         const res = await a.inject({
             method: 'POST',
             url: `/api/v1/police/charge/${CHG}/execute-sanction`,
@@ -181,6 +289,69 @@ describe('POST /api/v1/police/charge/:id/execute-sanction (POL-04)', () => {
         expect(res.statusCode).toBe(201);
         expect(res.json().sanction_type).toBe('warning'); // bound to the charge, NOT the body
         expect(markFrozen).not.toHaveBeenCalled();          // the freeze escalation is blocked
+        await a.close();
+    });
+});
+
+describe('Police officers — the Polis appoints and removes by law (D-POL-01)', () => {
+    const LAW2 = '99999999-9999-4999-8999-999999999990';
+    const civic = { [BOB]: { status: 'active' } };
+    it('201 — the Polis appoints a citizen by an active law; an event is emitted; listed', async () => {
+        const db = makePoliceDb(); db.seedLaw(LAW);
+        const a = dbApp(db, govCtx(), { civic });
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: BOB, law_id: LAW } });
+        expect(res.statusCode).toBe(201);
+        expect(db.officers.get(`genesis|${BOB}`)?.status).toBe('active');
+        const again = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: BOB, law_id: LAW } });
+        expect(again.statusCode).toBe(409);
+        expect(again.json().error).toBe('already_officer');
+        await a.close();
+        const reader = dbApp(db, aliceCtx());
+        const list = await reader.inject({ method: 'GET', url: '/api/v1/police/officers' });
+        expect(list.json().officers.map((o: { officer_civic_did: string }) => o.officer_civic_did)).toEqual([BOB]);
+        await reader.close();
+    });
+    it('🔒 403 — a citizen (even an officer) cannot appoint or remove officers', async () => {
+        const db = makePoliceDb(); db.seedLaw(LAW); db.seedOfficer(ALICE);
+        const a = dbApp(db, aliceCtx(), { civic });
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: BOB, law_id: LAW } });
+        expect(res.statusCode).toBe(403);
+        const rm = await a.inject({ method: 'POST', url: `/api/v1/police/officers/${ALICE}/remove`, payload: { law_id: LAW } });
+        expect(rm.statusCode).toBe(403);
+        expect(db.officers.get(`genesis|${ALICE}`)?.status).toBe('active');
+        await a.close();
+    });
+    it('404 law_not_active — an appointment must cite an active law of this Grid', async () => {
+        const db = makePoliceDb(); db.seedLaw(LAW, 'repealed');
+        const a = dbApp(db, govCtx(), { civic });
+        const res = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: BOB, law_id: LAW } });
+        expect(res.statusCode).toBe(404);
+        expect(db.officers.size).toBe(0);
+        await a.close();
+    });
+    it('409 officer_not_eligible — not a citizen, frozen, or a person', async () => {
+        const db = makePoliceDb(); db.seedLaw(LAW);
+        const a = dbApp(db, govCtx(), { civic: { [BOB]: { status: 'active', frozen: true } } });
+        for (const did of [BOB, 'did:civic:noesis:carol', 'did:civic:noesis:human:dave']) {
+            const res = await a.inject({ method: 'POST', url: '/api/v1/police/officers', payload: { officer_civic_did: did, law_id: LAW } });
+            expect(res.statusCode).toBe(409);
+            expect(res.json().error).toBe('officer_not_eligible');
+        }
+        expect(db.officers.size).toBe(0);
+        await a.close();
+    });
+    it('the Polis removes an officer by law; a removed officer can no longer file charges', async () => {
+        const db = makePoliceDb(); db.seedLaw(LAW2); db.seedOfficer(ALICE);
+        const gov = dbApp(db, govCtx());
+        const rm = await gov.inject({ method: 'POST', url: `/api/v1/police/officers/${ALICE}/remove`, payload: { law_id: LAW2 } });
+        expect(rm.statusCode).toBe(200);
+        const rm2 = await gov.inject({ method: 'POST', url: `/api/v1/police/officers/${ALICE}/remove`, payload: { law_id: LAW2 } });
+        expect(rm2.statusCode).toBe(404);
+        await gov.close();
+        db.seedCharge({ charge_id: CHG, accused: BOB, sanction: 'warning', status: 'convicted' });
+        const a = dbApp(db, aliceCtx());
+        const res = await a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/execute-sanction` });
+        expect(res.statusCode).toBe(403);
         await a.close();
     });
 });

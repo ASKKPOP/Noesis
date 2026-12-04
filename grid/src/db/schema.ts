@@ -2092,4 +2092,26 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `ALTER TABLE procurement_contracts DROP COLUMN inspection_ts, DROP COLUMN inspection_sig, DROP COLUMN inspector_ref`,
     },
+    {
+        // D-POL-01 (operator 2026-12-04, "build police role with crew") — Police officers.
+        // The Polis appoints and removes officers by an enacted law (government_only); only an
+        // active officer may open an investigation, file a charge or execute a convicted
+        // sanction. One row per Civic-DID per Grid; a removal keeps the row ('removed').
+        version: 89,
+        name: 'create_police_officers',
+        up: `
+            CREATE TABLE IF NOT EXISTS police_officers (
+                grid_name          VARCHAR(63)  NOT NULL,
+                officer_civic_did  VARCHAR(255) NOT NULL,
+                status             ENUM('active','removed') NOT NULL DEFAULT 'active',
+                law_id             CHAR(36)     NOT NULL,
+                appointed_at_tick  BIGINT       NOT NULL,
+                removed_at_tick    BIGINT       NULL,
+                removed_by_law_id  CHAR(36)     NULL,
+                PRIMARY KEY (grid_name, officer_civic_did),
+                INDEX idx_officer_status (grid_name, status)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS police_officers`,
+    },
 ];
