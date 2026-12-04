@@ -1,7 +1,8 @@
 /**
  * Phase 45b Treasury Operations — Plan 1 (TYPE-B-03/04): endowment + donation/revival.
  *
- *   POST /api/v1/treasury/endow-type-b/:typeBDid  — Foundation endows a Type B (government_only)
+ *   POST /api/v1/treasury/endow-type-b/:typeBDid  — the Polis endows a Type B out of the civic
+ *                                                   treasury (government_only; 402 when short)
  *   POST /api/v1/treasury/donate/:typeBDid        — a citizen gives its own wei (may revive a dormant)
  *
  * Treasury exhaustion → dormancy elsewhere; this layer NEVER kills (D-V3-25 / PHILOSOPHY §9).
@@ -22,11 +23,20 @@ export function registerTreasuryTypeBRoutes(app: FastifyInstance, services: Grid
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'treasury_unavailable' });
             if (!TYPE_B_DID_RE.test(req.params.typeBDid)) return reply.code(404).send({ error: 'unknown_nous' });
-            const amount = typeof req.body?.amount === 'number' ? Math.floor(req.body.amount) : NaN;
-            if (!Number.isInteger(amount) || amount <= 0) return reply.code(400).send({ error: 'invalid_amount' });
+            const amount = req.body?.amount;
+            if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return reply.code(400).send({ error: 'invalid_amount' });
             const runwayMonths = typeof req.body?.runway_months === 'number' ? Math.floor(req.body.runway_months) : undefined;
-            await new TypeBTreasuryStore(pool, audit).endow({ gridName: grid, typeBDid: req.params.typeBDid, amount, runwayMonths, tick: tick() });
-            return reply.code(201).send({ status: 'endowed', type_b_did: req.params.typeBDid, endowment_amount: amount });
+            let result;
+            try {
+                result = await new TypeBTreasuryStore(pool, audit).endow({ gridName: grid, typeBDid: req.params.typeBDid, amountWei: BigInt(amount), runwayMonths, tick: tick() });
+            } catch (err) {
+                if (err instanceof Error && err.message === 'insufficient_treasury_wei') return reply.code(402).send({ error: 'insufficient_treasury_wei', required: amount });
+                throw err;
+            }
+            return reply.code(201).send({
+                status: 'endowed', type_b_did: req.params.typeBDid, endowment_amount: amount,
+                balance: Number(result.balance), treasury_balance_wei: result.treasuryBalance.toString(),
+            });
         },
     );
 

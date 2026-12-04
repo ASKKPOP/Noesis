@@ -45,6 +45,13 @@ export async function makeTypeBTreasuryDb(): Promise<TypeBTreasuryDb> {
                 if (r) rows.set(key(g, d), { ...r, bios_balance: BigInt(balance), status });
                 return [{ affectedRows: r ? 1 : 0 }, {}];
             }
+            if (/^INSERT INTO type_b_treasury .* ON DUPLICATE KEY UPDATE bios_balance = bios_balance \+ VALUES\(bios_balance\)/i.test(s)) {
+                // endow: create the row active, or add to it and make it active.
+                const [g, d, amount, runway] = params as [string, string, string, number];
+                const r = rows.get(key(g, d));
+                rows.set(key(g, d), { bios_balance: (r?.bios_balance ?? 0n) + BigInt(amount), status: 'active', runway_months: runway });
+                return [{ affectedRows: r ? 2 : 1 }, {}];
+            }
             throw new Error(`type-b-treasury-db: unexpected SQL: ${s}`);
         },
     });

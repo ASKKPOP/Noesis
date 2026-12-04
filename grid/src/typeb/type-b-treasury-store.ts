@@ -14,7 +14,8 @@ import { appendTreasuryStipendPaid } from '../audit/append-treasury-stipend-paid
 import { appendTreasuryLowPowerEntered } from '../audit/append-treasury-low-power-entered.js';
 import { ENDOWMENT_RUNWAY_MONTHS, LOW_POWER_THRESHOLD_MONTHS, splitTypeBEarning } from './types.js';
 import { planDonation, type TreasuryStatus } from './donation.js';
-import { debitAccountOnConn } from '../economy/wei-ops.js';
+import { planEndowment } from './endowment.js';
+import { debitAccountOnConn, debitTreasuryWeiOnConn } from '../economy/wei-ops.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -23,17 +24,51 @@ export interface TypeBTreasuryRow { bios_balance: number; status: string; runway
 export class TypeBTreasuryStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain) {}
 
-    /** Foundation endows a new Type B Nous at birth. */
-    async endow(p: { gridName: string; typeBDid: string; amount: number; runwayMonths?: number; tick: number }): Promise<void> {
+    /** The Polis endows a Type B Nous out of the civic treasury (D-MONEY-01: no internal mint).
+     *  One transaction: lock the Type B's treasury row (it may not exist yet), lock the civic
+     *  treasury, debit it, then create or credit the Type B row (status active). Throws
+     *  'insufficient_treasury_wei' when the civic treasury cannot cover the amount, and then
+     *  nothing changes. treasury.endowment_granted is emitted only after the commit.
+     *  P-ENDOW-01..04. */
+    async endow(p: { gridName: string; typeBDid: string; amountWei: bigint; runwayMonths?: number; tick: number }): Promise<{ balance: bigint; treasuryBalance: bigint }> {
+        if (p.amountWei <= 0n) throw new Error('invalid_amount');
         const runway = p.runwayMonths ?? ENDOWMENT_RUNWAY_MONTHS;
-        await this.pool.query(
-            `INSERT INTO type_b_treasury (grid_name, type_b_did, bios_balance, runway_months, status, endowed_tick)
-             VALUES (?, ?, ?, ?, 'active', ?)
-             ON DUPLICATE KEY UPDATE bios_balance = bios_balance + VALUES(bios_balance),
-               runway_months = VALUES(runway_months), status = 'active'`,
-            [p.gridName, p.typeBDid, p.amount, runway, p.tick],
-        );
-        appendTreasuryEndowmentGranted(this.audit, { endowment_amount: p.amount, runway_months: runway, tick: p.tick, type_b_did_hash: sha256Hex(p.typeBDid) });
+        const conn = await this.pool.getConnection();
+        let result: { balance: bigint; treasuryBalance: bigint };
+        try {
+            await conn.beginTransaction();
+            const [tRows] = await conn.query<RowDataPacket[]>(
+                `SELECT bios_balance, status FROM type_b_treasury WHERE grid_name = ? AND type_b_did = ? FOR UPDATE`,
+                [p.gridName, p.typeBDid],
+            );
+            const [cRows] = await conn.query<RowDataPacket[]>(
+                `SELECT balance_wei FROM civic_treasury WHERE grid_name = ? FOR UPDATE`,
+                [p.gridName],
+            );
+            const plan = planEndowment({
+                civicBalance: BigInt(String(cRows[0]?.balance_wei ?? 0)),
+                typeBBalance: BigInt(String(tRows[0]?.bios_balance ?? 0)),
+                amount: p.amountWei,
+            });
+            if (!plan.ok) throw new Error(plan.reason);
+            await debitTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: p.amountWei, currentTick: p.tick });
+            await conn.query(
+                `INSERT INTO type_b_treasury (grid_name, type_b_did, bios_balance, runway_months, status, endowed_tick)
+                 VALUES (?, ?, ?, ?, 'active', ?)
+                 ON DUPLICATE KEY UPDATE bios_balance = bios_balance + VALUES(bios_balance),
+                   runway_months = VALUES(runway_months), status = 'active'`,
+                [p.gridName, p.typeBDid, p.amountWei.toString(), runway, p.tick],
+            );
+            await conn.commit();
+            result = { balance: plan.typeBAfter, treasuryBalance: plan.civicAfter };
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* ignore rollback error */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
+        appendTreasuryEndowmentGranted(this.audit, { endowment_amount: Number(p.amountWei), runway_months: runway, tick: p.tick, type_b_did_hash: sha256Hex(p.typeBDid) });
+        return result;
     }
 
     async get(gridName: string, typeBDid: string): Promise<TypeBTreasuryRow | null> {

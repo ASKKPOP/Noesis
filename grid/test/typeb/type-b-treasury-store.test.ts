@@ -14,14 +14,33 @@ function pool(rows: unknown[] = []): Pool {
 const DID = 'did:noesis:nous:auto:abc123';
 
 describe('TypeBTreasuryStore.endow', () => {
-    it('credits the treasury + emits treasury.endowment_granted (hashed DID)', async () => {
-        const p = pool(); const audit = new AuditChain();
-        await new TypeBTreasuryStore(p, audit).endow({ gridName: 'genesis', typeBDid: DID, amount: 12000, tick: 5 });
+    it('moves the wei from the civic treasury + emits treasury.endowment_granted (hashed DID)', async () => {
+        const db = await makeTypeBTreasuryDb(); const audit = new AuditChain();
+        db.seedTreasury(20_000n);
+        const r = await new TypeBTreasuryStore(db.pool, audit).endow({ gridName: 'genesis', typeBDid: DID, amountWei: 12_000n, tick: 5 });
+        expect(r).toEqual({ balance: 12_000n, treasuryBalance: 8_000n });
+        expect(db.treasuryOf()).toBe(8_000n);
+        expect(db.typeBOf(DID)).toMatchObject({ bios_balance: 12_000n, status: 'active', runway_months: 12 });
         const ev = audit.query({ eventType: 'treasury.endowment_granted' });
         expect(ev).toHaveLength(1);
         expect((ev[0].payload as Record<string, unknown>).endowment_amount).toBe(12000);
         expect((ev[0].payload as Record<string, unknown>).runway_months).toBe(12);
         expect(JSON.stringify(ev[0].payload)).not.toContain(DID);
+    });
+    it('adds to an existing treasury and makes a dormant one active', async () => {
+        const db = await makeTypeBTreasuryDb(); const audit = new AuditChain();
+        db.seedTreasury(500n); db.seedTypeB(DID, { bios_balance: 30n, status: 'dormant' });
+        const r = await new TypeBTreasuryStore(db.pool, audit).endow({ gridName: 'genesis', typeBDid: DID, amountWei: 500n, runwayMonths: 6, tick: 5 });
+        expect(r).toEqual({ balance: 530n, treasuryBalance: 0n });
+        expect(db.typeBOf(DID)).toMatchObject({ bios_balance: 530n, status: 'active', runway_months: 6 });
+    });
+    it('throws insufficient_treasury_wei and changes nothing when the civic treasury is short', async () => {
+        const db = await makeTypeBTreasuryDb(); const audit = new AuditChain();
+        db.seedTreasury(99n); db.seedTypeB(DID, { bios_balance: 4n, status: 'dormant' });
+        await expect(new TypeBTreasuryStore(db.pool, audit).endow({ gridName: 'genesis', typeBDid: DID, amountWei: 100n, tick: 1 })).rejects.toThrow('insufficient_treasury_wei');
+        expect(db.treasuryOf()).toBe(99n);
+        expect(db.typeBOf(DID)).toMatchObject({ bios_balance: 4n, status: 'dormant' });
+        expect(audit.query({ eventType: 'treasury.endowment_granted' })).toHaveLength(0);
     });
 });
 
