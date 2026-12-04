@@ -1422,6 +1422,71 @@ function pollTraffic() {
 }
 pollTraffic();
 
+// ---------- the Court's case screen (D-POL-03, first #343) ----------
+// The display sheet labelled COURT_LABEL in the Court hall (exactly one, P-COURTSCREEN-01) shows the open cases from
+// GET /api/v1/court/open, read with the viewer's Genesis pass (credentials: include). Only the agreed fields are ever
+// shown: case number, trial or appeal, stage, jury size, votes cast (a count) and the time left; after a verdict the
+// outcome only. Never a name, a charge or a vote. No pass: a sign-in note. Nothing is invented while it cannot be read.
+const COURT_URL = 'https://api.noesiis.com/api/v1/court/open', COURT_LABEL = 'Court: cases before the jury', COURT_TICK_S = 30, COURT_MAX = 8;
+const COURT = { status: 'waiting', body: null, boards: [], polling: false };
+const COURT_STAGE = { jury_pending: 'jury being drawn', voting: 'voting', decided: 'decided' };
+const COURT_OUTCOME = { convicted: 'convicted', not_convicted: 'not convicted', overturned: 'overturned', stands: 'stands' };
+const nat = v => (Number.isInteger(v) && v >= 0 ? v : null);
+function courtLines(status, body) { // -> lines of text for the screen; reads only the agreed fields
+  if (status === 'signin') return ['Shown to people with a Genesis pass.'];
+  if (status === 'error') return ['The court could not be read just now.'];
+  if (status !== 'ok' || !body || !Array.isArray(body.cases)) return ['Reading the court ...'];
+  const now = nat(body.now_tick), out = [];
+  for (const c of body.cases.slice(0, COURT_MAX)) {
+    if (!c || typeof c !== 'object') continue;
+    const no = nat(c.case_no), kind = c.kind === 'trial' || c.kind === 'appeal' ? c.kind : null, stage = Object.hasOwn(COURT_STAGE, c.stage) ? c.stage : null;
+    if (no === null || !kind || !stage) continue; // not the agreed shape: not shown
+    let s = 'Case ' + no + ' · ' + kind + ' · ' + COURT_STAGE[stage];
+    if (stage === 'decided') { if (Object.hasOwn(COURT_OUTCOME, c.outcome)) s += ' · ' + COURT_OUTCOME[c.outcome]; }
+    else {
+      const n = nat(c.jury_size), v = nat(c.votes_cast), dl = nat(c.vote_deadline);
+      if (n !== null && v !== null) s += ' · ' + Math.min(v, n) + ' of ' + n + ' votes in';
+      if (dl !== null && now !== null) { const min = Math.max(0, Math.ceil((dl - now) * COURT_TICK_S / 60)); s += ' · ' + (min >= 120 ? Math.round(min / 60) + ' h' : min + ' min') + ' left'; }
+    }
+    out.push(s);
+  }
+  if (!out.length) return ['No cases before the jury.'];
+  const more = body.cases.length - COURT_MAX; if (more > 0) out.push('and ' + more + ' more');
+  return out;
+}
+function drawCourtBoard(b) {
+  const c = b.canvas, x = c.getContext('2d'), lines = courtLines(COURT.status, COURT.body);
+  x.fillStyle = '#071018'; x.fillRect(0, 0, c.width, c.height);
+  x.strokeStyle = 'rgba(111,216,255,.8)'; x.lineWidth = 4; x.strokeRect(6, 6, c.width - 12, c.height - 12);
+  x.fillStyle = '#bff4fb'; x.font = '600 44px system-ui, sans-serif'; x.fillText(COURT_LABEL, 34, 74);
+  x.fillStyle = 'rgba(111,216,255,.6)'; x.fillRect(34, 96, c.width - 68, 3);
+  x.fillStyle = '#e8f6fa'; x.font = '34px system-ui, sans-serif';
+  lines.forEach((l, i) => x.fillText(l.length > 52 ? l.slice(0, 51) + '…' : l, 34, 150 + i * 46));
+  x.fillStyle = 'rgba(191,244,251,.55)'; x.font = '24px system-ui, sans-serif'; x.fillText('Votes stay sealed until the verdict. Names are never shown here.', 34, c.height - 26);
+  b.tex.needsUpdate = true;
+}
+function setCourt(r) { // r: the route's JSON, or { status: 401 | 'error' | <http code> }
+  if (r && r.status === undefined && Array.isArray(r.cases)) { COURT.status = 'ok'; COURT.body = r; }
+  else { COURT.status = r && r.status === 401 ? 'signin' : 'error'; COURT.body = null; }
+  COURT.boards.forEach(drawCourtBoard);
+}
+function pollCourt() {
+  if (typeof window === 'undefined' || typeof window.fetch !== 'function' || window.GRID_COURT === false) return;
+  window.fetch(COURT_URL, { credentials: 'include' })
+    .then(r => (r.ok ? r.json() : { status: r.status }), () => ({ status: 'error' }))
+    .then(setCourt, () => setCourt({ status: 'error' }));
+  setTimeout(pollCourt, COURT_TICK_S * 1000);
+}
+function attachCourtBoard(k, size) { // a live board on the case screen's face; polling starts with the first board
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  const m = new T.Mesh(new T.PlaneGeometry(size[0] * 0.96, Math.min(size[1] * 0.96, size[0] * 0.48)), new T.MeshBasicMaterial({ map: tex }));
+  m.position.z = 0.012; k.add(m);
+  const b = { canvas: c, tex, mesh: m }; COURT.boards.push(b); drawCourtBoard(b);
+  if (!COURT.polling) { COURT.polling = true; pollCourt(); }
+  return b;
+}
+
 // craft round the station (in Earth orbit with it, not turning with it): only the craft of the model's fleet
 // (craft/fleet.json), each a Grid object with an owner and a purpose. Nothing else flies here.
 const CRAFT_LOOK = { cargo_tug: [[7, 3, 3], 0x9aa1a8], maintenance_pod: [[3.5, 2.2, 2.2], 0xeef0f2], patrol_craft: [[5.5, 2, 2.6], 0x8fb4d9] };
@@ -2009,7 +2074,7 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
     if (!round && !fn) return; // not a catalog kind (also keeps out __proto__, valueOf, …)
     const size = it.size.map(v => Math.max(0.01, Math.abs(v))), k = new T.Group(); k.position.set(it.pos[0], it.pos[1], it.pos[2]); g.add(k);
     const nLights = ctx.lights.length;
-    try { if (fn) { k.rotation.y = it.rotY || 0; fn(k, it, size, ctx); } else roundWall(k, it, size, items, it.color); }
+    try { if (fn) { k.rotation.y = it.rotY || 0; fn(k, it, size, ctx); if (p.id === 'court' && it.kind === 'display_sheet' && it.label === COURT_LABEL) attachCourtBoard(k, size); } else roundWall(k, it, size, items, it.color); }
     catch (e) { g.remove(k); ctx.lights.length = nLights; console.warn('item ' + it.kind + ' skipped: ' + (e && e.message)); return; } // one bad item never takes the room down
     built++;
     if (it.kind === 'compute_column' && !target) { target = new T.Vector3(it.pos[0], 1.4, it.pos[2]); envPos = k.userData.envPos.clone().add(k.position).setY(1.8); }
@@ -2396,7 +2461,7 @@ function frame(now) {
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { earth: { GEO, subsolar, geoWorld, sunWorld, EARTH_ROT, EARTH_STATE, EARTH_IMG, SUN, EC, RE, ALT, orbitGroup, earthTilt }, traffic: { setTraffic, TRAFFIC, trafficLines, trafficPlan, TRAFFIC_URL, TRAFFIC_MINUTES, TRAFFIC_MAX }, controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
+window.__gridScene = { earth: { GEO, subsolar, geoWorld, sunWorld, EARTH_ROT, EARTH_STATE, EARTH_IMG, SUN, EC, RE, ALT, orbitGroup, earthTilt }, traffic: { setTraffic, TRAFFIC, trafficLines, trafficPlan, TRAFFIC_URL, TRAFFIC_MINUTES, TRAFFIC_MAX }, court: { setCourt, COURT, courtLines, attachCourtBoard, COURT_URL, COURT_LABEL }, controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
 
       })();
       embedBridge(grid, data.commit);
