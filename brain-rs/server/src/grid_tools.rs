@@ -1,0 +1,251 @@
+//! The Nous API relay (D-MIND-16), as the Python Brain's `noesis_brain.tools.grid_catalog` runs it:
+//! the Grid's catalog (`GET /api/v1/brain/catalog`) offered to the model as tools, each call one
+//! HTTPS request made with the Nous's own Bearer token. What a tool does, and whether a call is
+//! allowed, is the Grid's; a refusal comes back as `{"denied":true,"rule",…,"reason",…}`.
+//!
+//! `relay_request` and `read_answer` are pure and give what Python gives, byte for byte
+//! (`brain/parity/fixtures/grid_relay.json`). The Rust Brain does not join a Grid yet (no
+//! enrollment, no token): [`GridTools`] takes the HTTP call as a [`GridCaller`], and nothing in the
+//! running Brain builds one until that port step lands. Until then a Rust Nous has no Grid tools.
+
+use std::sync::Arc;
+
+use noesis_brain::json::{self, dumps_canonical, float_repr, Object, Value};
+
+use crate::hooks::BoxFuture;
+use crate::llm::ToolSpec;
+use crate::tool_loop::ToolSet;
+
+pub const CATALOG_PATH: &str = "/api/v1/brain/catalog";
+/// Longest tool output handed to the model, in characters (`OUTPUT_MAX`).
+pub const OUTPUT_MAX: usize = 8000;
+pub const CUT_NOTE: &str = "\n[cut: the answer was longer]";
+
+/// One HTTP call: method, path, query pairs, JSON body (`None` for GET).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Request {
+    pub method: String,
+    pub path: String,
+    pub query: Vec<(String, String)>,
+    pub body: Option<Value>,
+}
+
+fn canonical(v: &Value) -> String {
+    dumps_canonical(v, false)
+}
+
+/// `_query_value`: a scalar as `str()` writes it, anything else as canonical JSON.
+pub fn query_value(v: &Value) -> String {
+    match v {
+        Value::Bool(b) => (if *b { "true" } else { "false" }).to_string(),
+        Value::Int(n) => n.to_string(),
+        Value::BigInt(t) => t.clone(),
+        Value::Float(x) => float_repr(*x),
+        Value::Str(s) => s.clone(),
+        other => canonical(other),
+    }
+}
+
+/// `urllib.parse.quote(text, safe="")`: everything but letters, digits and `_.-~` is %XX (UTF-8).
+pub fn quote(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"_.-~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+fn str_field<'a>(tool: &'a Object, key: &str) -> Option<&'a str> {
+    match json::get(tool, key) {
+        Some(Value::Str(s)) => Some(s.as_str()),
+        _ => None,
+    }
+}
+
+/// Take a key out of the input, keeping the rest in order (`dict.pop`).
+fn pop(rest: &mut Object, key: &str) -> Option<Value> {
+    let at = rest.iter().position(|(k, _)| k == key)?;
+    Some(rest.remove(at).1)
+}
+
+/// `relay_request(tool, tool_input, tick)`. `Err` is the ValueError's text.
+pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request, String> {
+    let method = str_field(tool, "method").unwrap_or("GET").to_uppercase();
+    let mut rest: Object = match input {
+        Value::Object(o) => o.clone(),
+        _ => Object::new(),
+    };
+    let template = str_field(tool, "path").unwrap_or("");
+    let mut path = String::new();
+    let chars: Vec<char> = template.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let starts = c == ':' && chars.get(i + 1).is_some_and(|n| n.is_ascii_alphabetic() || *n == '_');
+        if !starts {
+            path.push(c);
+            i += 1;
+            continue;
+        }
+        let mut j = i + 1;
+        while j < chars.len() && (chars[j].is_ascii_alphanumeric() || chars[j] == '_') {
+            j += 1;
+        }
+        let name: String = chars[i + 1..j].iter().collect();
+        match pop(&mut rest, &name) {
+            None | Some(Value::Null) => return Err(format!("missing path parameter {name}")),
+            Some(Value::Str(s)) if s.is_empty() => return Err(format!("missing path parameter {name}")),
+            Some(v) => path.push_str(&quote(&query_value(&v))),
+        }
+        i = j;
+    }
+    if let Some(wire) = json::get(tool, "wire_action").filter(|w| noesis_brain::pytext::truthy(Some(w))) {
+        let text_of = |v: Option<Value>| match v {
+            None => String::new(),
+            Some(Value::Str(s)) => s,
+            Some(other) => query_value(&other),
+        };
+        let channel = text_of(pop(&mut rest, "channel"));
+        let text = text_of(pop(&mut rest, "text"));
+        let action = Value::Object(vec![
+            ("action_type".into(), Value::Str(query_value(wire))),
+            ("channel".into(), Value::Str(channel)),
+            ("text".into(), Value::Str(text)),
+            ("metadata".into(), Value::Object(rest)),
+        ]);
+        let body = Value::Object(vec![("tick".into(), Value::Int(tick.max(0))), ("actions".into(), Value::List(vec![action]))]);
+        return Ok(Request { method, path, query: Vec::new(), body: Some(body) });
+    }
+    if method == "GET" {
+        let mut pairs: Vec<(String, String)> =
+            rest.iter().filter(|(_, v)| !matches!(v, Value::Null)).map(|(k, v)| (k.clone(), query_value(v))).collect();
+        pairs.sort_by(|a, b| a.0.cmp(&b.0));
+        return Ok(Request { method, path, query: pairs, body: None });
+    }
+    Ok(Request { method, path, query: Vec::new(), body: Some(Value::Object(rest)) })
+}
+
+/// `read_answer(status, text, refusals)`: (output, is_error).
+pub fn read_answer(status: i64, text: &str, refusals: &Value) -> (String, bool) {
+    if (200..300).contains(&status) {
+        if text.chars().count() > OUTPUT_MAX {
+            let cut: String = text.chars().take(OUTPUT_MAX).collect();
+            return (format!("{cut}{CUT_NOTE}"), false);
+        }
+        return (text.to_string(), false);
+    }
+    let body = if text.is_empty() { None } else { json::parse(text) };
+    let body_obj = match &body {
+        Some(Value::Object(o)) => Some(o),
+        _ => None,
+    };
+    let code = body_obj.and_then(|o| match json::get(o, "error") {
+        Some(Value::Str(s)) => Some(s.clone()),
+        _ => None,
+    });
+    let known = match (&code, refusals) {
+        (Some(c), Value::Object(r)) => json::get(r, c),
+        _ => None,
+    };
+    let (rule, reason) = if let Some(Value::Object(k)) = known {
+        (json::get(k, "rule").cloned().unwrap_or(Value::Null), json::get(k, "text").cloned().unwrap_or(Value::Null))
+    } else {
+        // `(body.get("reason") or body.get("message")) if isinstance(body, dict) else None`
+        let detail = body_obj.and_then(|o| {
+            let r = json::get(o, "reason");
+            if noesis_brain::pytext::truthy(r) { r.cloned() } else { json::get(o, "message").cloned() }
+        });
+        let reason = match detail {
+            Some(Value::Str(s)) if !s.is_empty() => s,
+            _ => match &code {
+                Some(c) if !c.is_empty() => c.clone(),
+                _ => {
+                    let head: String = text.chars().take(500).collect();
+                    if head.is_empty() { format!("HTTP {status}") } else { head }
+                }
+            },
+        };
+        (Value::Null, Value::Str(reason))
+    };
+    let out = Value::Object(vec![
+        ("denied".into(), Value::Bool(true)),
+        ("status".into(), Value::Int(status)),
+        ("error".into(), code.map_or(Value::Null, Value::Str)),
+        ("rule".into(), rule),
+        ("reason".into(), reason),
+    ]);
+    (canonical(&out), true)
+}
+
+/// Makes one HTTP call to the Grid with the Nous's own token: (status, body text). `Err` is a
+/// transport failure.
+pub trait GridCaller: Send + Sync {
+    fn call(&self, request: Request) -> BoxFuture<Result<(i64, String), String>>;
+}
+
+/// The catalog's tools for one Nous.
+pub struct GridTools {
+    caller: Arc<dyn GridCaller>,
+    tools: Vec<Object>,
+    refusals: Value,
+    tick: Arc<dyn Fn() -> i64 + Send + Sync>,
+}
+
+impl GridTools {
+    /// From the catalog's JSON (what `GET /api/v1/brain/catalog` answers).
+    pub fn from_catalog(catalog: &Value, caller: Arc<dyn GridCaller>, tick: Arc<dyn Fn() -> i64 + Send + Sync>) -> GridTools {
+        let (mut tools, mut refusals) = (Vec::new(), Value::Object(Object::new()));
+        if let Value::Object(c) = catalog {
+            if let Some(Value::List(list)) = json::get(c, "tools") {
+                for t in list {
+                    if let Value::Object(o) = t {
+                        if matches!(json::get(o, "name"), Some(Value::Str(_))) {
+                            tools.push(o.clone());
+                        }
+                    }
+                }
+            }
+            if let Some(r @ Value::Object(_)) = json::get(c, "refusals") {
+                refusals = r.clone();
+            }
+        }
+        GridTools { caller, tools, refusals, tick }
+    }
+
+    fn find(&self, name: &str) -> Option<&Object> {
+        self.tools.iter().find(|t| str_field(t, "name") == Some(name))
+    }
+
+    pub fn kind(&self, name: &str) -> Option<String> {
+        self.find(name).and_then(|t| str_field(t, "kind")).map(str::to_string)
+    }
+}
+
+impl ToolSet for GridTools {
+    fn specs(&self) -> Vec<ToolSpec> {
+        self.tools
+            .iter()
+            .map(|t| ToolSpec {
+                name: str_field(t, "name").unwrap_or("").to_string(),
+                description: str_field(t, "description").unwrap_or("").to_string(),
+                input_schema: json::get(t, "input_schema").cloned().unwrap_or_else(|| Value::Object(vec![("type".into(), Value::Str("object".into())), ("properties".into(), Value::Object(Object::new()))])),
+            })
+            .collect()
+    }
+
+    fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
+        let tool = self.find(&name).cloned();
+        let (caller, refusals, tick) = (self.caller.clone(), self.refusals.clone(), (self.tick)());
+        Box::pin(async move {
+            let tool = tool.ok_or_else(|| format!("unknown tool: '{name}'"))?;
+            let request = relay_request(&tool, &input, tick)?;
+            let (status, text) = caller.call(request).await?;
+            let (output, is_error) = read_answer(status, &text, &refusals);
+            if is_error { Err(output) } else { Ok(output) }
+        })
+    }
+}

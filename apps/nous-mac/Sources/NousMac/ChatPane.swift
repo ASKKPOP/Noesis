@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Talk with your own Nous. The conversation stays on this machine: the Brain answers
-/// through its local port and nothing is sent to a Grid.
+/// Talk with your own Nous. The conversation stays on this machine: the Brain answers through
+/// its local port. When the Nous lives in a Grid it may read and act there as itself while
+/// answering (D-MIND-16); what it did shows under its reply, and the Grid's law decides each act.
 struct ChatPane: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
@@ -132,6 +133,9 @@ private struct MessageRow: View {
         case .nous:
             VStack(alignment: .leading, spacing: 4) {
                 Text(nousName).font(.caption.weight(.semibold)).foregroundStyle(coral)
+                if let actions = message.actions, !actions.isEmpty {
+                    ActionsLine(actions: actions)
+                }
                 Text(message.text).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
             }
         case .problem:
@@ -139,6 +143,40 @@ private struct MessageRow: View {
                 .font(.callout)
                 .foregroundStyle(coral)
                 .textSelection(.enabled)
+        }
+    }
+}
+
+/// "Ran 3 tools ›", folded; opened, one line per tool, a refused one in coral. Like the work
+/// lines Claude Code shows (owner, 2026-12-03).
+private struct ActionsLine: View {
+    let actions: [ChatAction]
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Button { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
+                HStack(spacing: 4) {
+                    Text(ChatActions.summary(actions))
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).rotationEffect(.degrees(open ? 90 : 0))
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(ChatActions.summary(actions))
+            .accessibilityHint(open ? "Hide the tools" : "Show the tools")
+            if open {
+                ForEach(Array(actions.enumerated()), id: \.offset) { _, a in
+                    HStack(spacing: 6) {
+                        Image(systemName: ChatActions.symbol(a)).frame(width: 14)
+                        Text(ChatActions.line(a))
+                    }
+                    .font(.caption)
+                    .foregroundStyle(a.refused ? coral : Color.secondary)
+                }
+                .padding(.leading, 4)
+            }
         }
     }
 }

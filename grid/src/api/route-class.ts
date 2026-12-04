@@ -81,6 +81,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/brain/actions': 'inside', // civic_did_required
     'POST /api/v1/brain/events/batch': 'inside', // civic_did_required
     'GET /api/v1/brain/firehose': 'inside', // civic_did_required
+    'GET /api/v1/brain/catalog': 'inside', // civic_did_required (D-MIND-16)
     'POST /api/v1/brain/token/revoke': 'inside', // government_only
     'GET /api/v1/civic-map/state': 'inside', // public
     'GET /api/v1/civic-map/zone/:zone_id': 'inside', // public
@@ -151,6 +152,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/governance/laws': 'inside', // public
     'GET /api/v1/governance/laws/:id': 'inside', // public
     'GET /api/v1/governance/proposals': 'inside', // public
+    'POST /api/v1/governance/proposals': 'inside', // civic_did_required (listed 2026-12-04 at its default)
     'POST /api/v1/governance/proposals/:id/ballots/commit': 'inside', // civic_did_required
     'GET /api/v1/governance/proposals/:id/ballots/history': 'inside', // operator_only
     'POST /api/v1/governance/proposals/:id/ballots/reveal': 'inside', // civic_did_required

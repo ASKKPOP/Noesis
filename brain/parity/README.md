@@ -170,3 +170,4 @@ The tool cycle and the other LLM loops of a Nous on a Grid (economic, property, 
 conversation), the model clients' tool-use calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the chat's and the
 local mind's, the RPC and wire surface, and P2P. Those need recorded request/response fixtures;
 the order they are ported in is `docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md`.
+- `grid_relay.json` (D-MIND-16): the Nous API relay — the request built for a tool call (path parameters URL-quoted as `quote(safe="")`, GET query sorted by key, a `wire_action` wrapped as `{tick, actions:[…]}`) and how an answer is read (2xx cut at 8,000 characters; anything else a refusal in canonical JSON, `sort_keys` and `","`/`":"`). 400 requests and 300 answers from a fixed seed.
