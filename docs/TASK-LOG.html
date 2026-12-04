@@ -64,6 +64,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 87 — 2026‑12‑04 · Police desk in place; every interior window is now a hull-camera screen</h2>
+  <p class="sub">Builder catalog change is Class B (property test P-POLICEDESK-01, 1,000 generated cases × 2 seeds, shown to fail when broken; suite 667/667 twice); the Genesis edits are model data, every land checked. Operator: “keep going genesis building until tomorrow in the morning 11 am”; “Yes, replace the interior windows”.</p>
+  <ul>
+    <li><b>Interior windows</b> (run <code>9dyxhfy06wpe</code>, 144 lands, last <code>4da0c41</code>, 0 of 2,868 checks failed): all 280 windows in 144 rooms became <code>display_sheet</code> “Hull camera screen” flat on the wall, turned square into the room. The 15 on round chamber walls face the chamber centre and sit inside the curve, which closes the openings the viewer cut. A geometry check (orientation, ends inside the curve) found 4 bad screens in a first draft, was fixed, then passed twice. Live: 0 window parts, 280 screens, checked twice. Wiki D-V3-50 status updated.</li>
+    <li><b>Police desk</b> (D-POL-01): builder PR 94 adds <code>police_desk</code> (civic only, 400 W, one screen facing the officer). Genesis run <code>lssbakxg7a53</code> (<code>0224ef9</code>) swapped the Civic Center “Police” service desk in place after <code>first</code> deployed catalog 1.1.0.</li>
+    <li><b>Archive link</b> (run <code>14baszxf89fo</code>, <code>f2ff748</code>): the sanctions cabinet reads “Records: Court and Police, sanctions and officer appointments”.</li>
+    <li><b>Sessions</b>: answered <code>first</code>’s police-role review (#298: desk takes the service desk’s 3.0 × 0.9 × 1.1 m and finish, no names until a law appoints one, link officer events in the archive); reminded them of the step 4 shape question (#299, still open) and withdrew the Earth home-furniture kinds of #256 under D-V3-50. Builder PRs 93, 94, 95 merged.</li>
+    <li><b>Not done</b>: the new desk and screens were not checked by eye in a viewer (the crew viewer needs a password); step 4 (new hull kinds) waits on <code>first</code>.</li>
+  </ul>
   <h2>Session 86 — 2026‑12‑03 · wing C refit as AI trade bays</h2>
   <p class="sub">Class C (no logic changed: model labels only; the land guard and checker passed every land). Operator: “Yes, refurnish”.</p>
   <ul>
