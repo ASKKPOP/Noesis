@@ -55,6 +55,11 @@ def _say(text: str) -> dict[str, Any]:
 
 
 TAGS = _j(200, '{"models": [{"name": "qwen3:4b"}]}')
+
+
+def _stream(body: Any) -> dict[str, Any]:
+    """The same turn as `/local/chat`, on the stream: the working messages, one JSON per line."""
+    return {**_chat(body), "path": "/local/chat/stream"}
 CAT = _j(200, json.dumps(CATALOG))
 
 SCENARIOS: list[dict[str, Any]] = [
@@ -95,6 +100,28 @@ SCENARIOS: list[dict[str, Any]] = [
         "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
         "POST /api/chat": [_j(500, '{"error": "model crashed"}')]},
      "requests": [_chat({"text": "Hi"})]},
+    {"name": "stream_tools", "tick": 77, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "GET /api/v1/civic/account": [_j(200, '{"balance_wei": "' + "9" * 400 + '"}')],
+        "POST /api/v1/civic/dues/due-2/pay": [_j(403, '{"error": "civic_duty_unmet"}')],
+        "POST /api/chat": [_calls(("civic_account", {}), ("goals_list", {}), content="  Checking my account first.  "),
+                           _calls(("dues_pay", {"dueId": "due-2"})), _say("I could not pay: civic duty unmet.")]},
+     "requests": [_stream({"text": "Check and pay."})]},
+    {"name": "stream_ask", "tick": 8, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "POST /api/chat": [_calls(("ask_owner", {"question": " Which parcel? ", "choices": [" R-07 ", "R-11"]}), ("civic_account", {})),
+                           _say("never reached")]},
+     "requests": [_stream({"text": "Buy me a home."}), _chat({"text": "R-07"})]},
+    {"name": "stream_bad_ask", "tick": 8, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "POST /api/chat": [_calls(("ask_owner", {"question": "Which?", "choices": ["a", "a "]}), ("ask_owner", {"question": "", "choices": ["a", "b"]}),
+                                  ("ask_owner", {"question": "Q", "choices": ["only one"]})),
+                           _say("Let me ask differently.")]},
+     "requests": [_stream({"text": "Choose for me."})]},
+    {"name": "stream_off_catalog", "tick": 1, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [_j(500, "{}")],
+        "POST /api/chat": [_say("Plain.")]},
+     "requests": [_stream({"text": "Hi"})]},
     {"name": "turn_limit", "tick": 2, "script": {
         "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
         "GET /api/v1/civic/account": [_j(200, '{"balance_wei": "1"}')],

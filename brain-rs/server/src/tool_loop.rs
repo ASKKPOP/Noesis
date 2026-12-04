@@ -39,6 +39,30 @@ pub struct RunResult {
     pub truncated: bool,
     /// The calls made, in order: (name, is_error).
     pub calls: Vec<(String, bool)>,
+    /// Ended early because `should_stop` said so (D-MIND-16: Stop, or a question to the owner).
+    pub stopped: bool,
+}
+
+/// `EVENT_OUTPUT_MAX`: how much of a tool's output a `tool_end` event shows, in characters.
+pub const EVENT_OUTPUT_MAX: usize = 300;
+
+/// `ToolRunner`'s `on_event` and `should_stop` (D-MIND-16 working messages); none by default.
+#[derive(Default)]
+pub struct RunHooks<'a> {
+    pub on_event: Option<&'a (dyn Fn(Value) + Send + Sync)>,
+    pub should_stop: Option<&'a (dyn Fn() -> bool + Send + Sync)>,
+}
+
+impl RunHooks<'_> {
+    fn emit(&self, event: Value) {
+        if let Some(f) = self.on_event {
+            f(event);
+        }
+    }
+
+    fn stopping(&self) -> bool {
+        self.should_stop.is_some_and(|f| f())
+    }
 }
 
 fn o(entries: Vec<(&str, Value)>) -> Value {
@@ -55,6 +79,14 @@ fn name_text(v: &Value) -> String {
 
 /// `ToolRunner.run(system=…, user=…)`.
 pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64) -> Result<RunResult, Failure> {
+    run_tools_with(brain, router, tools, system, user, max_iterations, tick, &RunHooks::default()).await
+}
+
+/// `ToolRunner.run` with its `on_event` / `should_stop` hooks, in the Python runner's order: a stop
+/// check after the model answers, a `say` line, then for each call a stop check, `tool_start`, the
+/// call, `tool_end`, and a stop check after it.
+#[allow(clippy::too_many_arguments)]
+pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>) -> Result<RunResult, Failure> {
     let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
     let options = Options { system_prompt: Some(system.into()), ..Options::default() };
     let specs = tools.specs();
@@ -63,7 +95,16 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
     for _ in 0..max_iterations {
         let reply = router.generate_with_tools(&Value::List(messages.clone()), &specs, &options).await?;
         if reply.stop_reason != Value::Str("tool_use".into()) {
-            return Ok(RunResult { final_text: reply.text, truncated: false, calls });
+            return Ok(RunResult { final_text: reply.text, truncated: false, calls, stopped: false });
+        }
+        if hooks.stopping() {
+            return Ok(RunResult { final_text: Value::Str(String::new()), truncated: true, calls, stopped: true });
+        }
+        if let Value::Str(t) = &reply.text {
+            let said = noesis_brain::pytext::strip(t);
+            if !said.is_empty() {
+                hooks.emit(o(vec![("type", Value::Str("say".into())), ("text", Value::Str(said.into()))]));
+            }
         }
         messages.push(o(vec![
             ("role", Value::Str("assistant".into())),
@@ -80,6 +121,10 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
         ]));
         let mut results = Vec::new();
         for call in &reply.tool_calls {
+            if hooks.stopping() {
+                return Ok(RunResult { final_text: Value::Str(String::new()), truncated: true, calls, stopped: true });
+            }
+            hooks.emit(o(vec![("type", Value::Str("tool_start".into())), ("tool", call.name.clone()), ("input", call.input.clone())]));
             let name = name_text(&call.name);
             let blocked = match brain.hooks.get() {
                 Some(hooks) => hooks.pre_tool(&name, call.input.clone(), tick).await,
@@ -103,6 +148,12 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
                     (output, is_error)
                 }
             };
+            hooks.emit(o(vec![
+                ("type", Value::Str("tool_end".into())),
+                ("tool", call.name.clone()),
+                ("error", Value::Bool(is_error)),
+                ("output", Value::Str(output.chars().take(EVENT_OUTPUT_MAX).collect())),
+            ]));
             calls.push((name, is_error));
             results.push(o(vec![
                 ("type", Value::Str("tool_result".into())),
@@ -110,10 +161,13 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
                 ("content", Value::Str(output)),
                 ("is_error", Value::Bool(is_error)),
             ]));
+            if hooks.stopping() {
+                return Ok(RunResult { final_text: Value::Str(String::new()), truncated: true, calls, stopped: true });
+            }
         }
         messages.push(o(vec![("role", Value::Str("user".into())), ("content", Value::List(results))]));
     }
-    Ok(RunResult { final_text: Value::Str(String::new()), truncated: true, calls })
+    Ok(RunResult { final_text: Value::Str(String::new()), truncated: true, calls, stopped: false })
 }
 
 impl Brain {

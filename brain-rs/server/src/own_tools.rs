@@ -19,6 +19,12 @@ use crate::tool_loop::ToolSet;
 
 pub const TEXT_MAX: usize = 500;
 pub const MEMORY_MAX: i64 = 20;
+/// `QUESTION_MAX`, `CHOICE_MAX`: the question to the owner and each of its answers.
+pub const QUESTION_MAX: usize = 300;
+pub const CHOICE_MAX: usize = 40;
+
+/// `ask(question, choices)`: shows the question (a stream turn only).
+pub type Ask = Arc<dyn Fn(String, Vec<String>) + Send + Sync>;
 
 fn out(v: &Value) -> String {
     dumps_canonical(v, false)
@@ -60,11 +66,18 @@ pub struct OwnTools {
     pub brain: Arc<Brain>,
     /// The tick the chat turn uses (`max(_last_tick_seen, 0)`): the Grid's tick on a Grid.
     pub tick: Arc<dyn Fn() -> i64 + Send + Sync>,
+    /// With a chat stream, `ask_owner` is offered and shows its question through this.
+    pub ask: Option<Ask>,
 }
 
 impl OwnTools {
     pub fn names() -> [&'static str; 7] {
         ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list"]
+    }
+
+    /// Whether `name` is one of these tools (`ask_owner` only on a stream).
+    pub fn has(&self, name: &str) -> bool {
+        Self::names().contains(&name) || (self.ask.is_some() && name == "ask_owner")
     }
 
     fn run(&self, name: &str, input: &Value) -> Result<String, String> {
@@ -163,6 +176,32 @@ impl OwnTools {
                         .collect(),
                 )))
             }
+            "ask_owner" if self.ask.is_some() => {
+                let question = match get("question") {
+                    Some(Value::Str(q)) if !noesis_brain::pytext::strip(q).is_empty() && q.chars().count() <= QUESTION_MAX => noesis_brain::pytext::strip(q).to_string(),
+                    _ => return Err(format!("question is required, at most {QUESTION_MAX} characters")),
+                };
+                let bad = || format!("choices must be 2-4 different texts of at most {CHOICE_MAX} characters");
+                let Some(Value::List(raw)) = get("choices") else { return Err(bad()) };
+                if !(2..=4).contains(&raw.len()) {
+                    return Err(bad());
+                }
+                let mut choices = Vec::new();
+                for c in raw {
+                    match c {
+                        Value::Str(c) if !noesis_brain::pytext::strip(c).is_empty() && c.chars().count() <= CHOICE_MAX => choices.push(noesis_brain::pytext::strip(c).to_string()),
+                        _ => return Err(bad()),
+                    }
+                }
+                let mut unique = choices.clone();
+                unique.sort();
+                unique.dedup();
+                if unique.len() != choices.len() {
+                    return Err(bad());
+                }
+                (self.ask.as_ref().expect("checked"))(question, choices);
+                Ok("Asked. Your human's answer comes in their next message; stop here.".into())
+            }
             other => Err(format!("unknown tool: {other}")),
         }
     }
@@ -214,6 +253,19 @@ impl ToolSet for OwnTools {
             },
             ToolSpec { name: "reminders_list".into(), description: "Your reminders that have not fired yet.".into(), input_schema: { let _ = s; none() } },
         ]
+        .into_iter()
+        .chain(self.ask.is_some().then(|| ToolSpec {
+            name: "ask_owner".into(),
+            description: "Ask your human one short question when the choice is theirs to make, with 2-4 answers (your pick first). It ends your turn; their answer comes in their next message.".into(),
+            input_schema: schema(
+                vec![
+                    ("question", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(QUESTION_MAX as i64))])),
+                    ("choices", obj(vec![("type", Value::Str("array".into())), ("minItems", Value::Int(2)), ("maxItems", Value::Int(4)), ("items", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(CHOICE_MAX as i64))]))])),
+                ],
+                &["question", "choices"],
+            ),
+        }))
+        .collect()
     }
 
     fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
@@ -233,11 +285,12 @@ impl ToolSet for ChatTools {
     fn specs(&self) -> Vec<ToolSpec> {
         let own = self.own.specs();
         let names: Vec<String> = own.iter().map(|s| s.name.clone()).collect();
+        // `ToolSets`: a Grid tool an own tool shares a name with is not offered.
         own.into_iter().chain(self.grid.specs().into_iter().filter(|s| !names.contains(&s.name))).collect()
     }
 
     fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
-        if OwnTools::names().contains(&name.as_str()) {
+        if self.own.has(&name) {
             self.own.execute(name, input)
         } else {
             self.grid.execute(name, input)

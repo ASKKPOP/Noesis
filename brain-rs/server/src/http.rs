@@ -220,8 +220,9 @@ async fn chat(app: &App, request: Request) -> Response {
 }
 
 /// `POST /local/chat/stream`: the same checks as `/local/chat`; then the turn's events, one JSON
-/// object per line (as the Python Brain writes them with `json.dumps`), ending with `done`.
-async fn chat_stream(app: &App, request: Request) -> Response {
+/// object per line as the Python Brain writes them (`json.dumps`), each sent as it happens, ending
+/// with `done`. On a Grid they include the working messages (D-MIND-16).
+async fn chat_stream(app: &Arc<App>, request: Request) -> Response {
     let body = match read_body(request).await {
         Ok(body) => body,
         Err(answer) => return answer,
@@ -230,19 +231,39 @@ async fn chat_stream(app: &App, request: Request) -> Response {
         Ok(chat) => chat,
         Err(why) => return text(StatusCode::BAD_REQUEST, why),
     };
-    app.streaming.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let (answer, actions) = app.brain.chat_turn(&chat).await;
-    app.streaming.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
-    let event = match answer {
-        ChatAnswer::Reply(reply) if !actions.is_empty() => obj(vec![("type", Value::Str("reply".into())), ("text", Value::Str(reply)), ("actions", Value::List(actions))]),
-        ChatAnswer::Reply(reply) => obj(vec![("type", Value::Str("reply".into())), ("text", Value::Str(reply))]),
-        ChatAnswer::ModelFailed(why) => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str(format!("The model could not answer: {why}")))]),
-        ChatAnswer::Crash => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str("The Brain could not finish.".into()))]),
-    };
-    let done = obj(vec![("type", Value::Str("done".into()))]);
-    let mut response = Response::new(Body::from(format!("{}\n{}\n", dumps_python(&event), dumps_python(&done))));
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Result<String, std::convert::Infallible>>();
+    let app = app.clone();
+    tokio::spawn(async move {
+        app.streaming.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let line = |v: &Value| format!("{}\n", dumps_python(v));
+        let events_tx = tx.clone();
+        let events: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |e: Value| {
+            let _ = events_tx.send(Ok(format!("{}\n", dumps_python(&e))));
+        });
+        let (answer, actions) = app.brain.chat_turn_with(&chat, Some(events)).await;
+        app.streaming.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        let event = match answer {
+            ChatAnswer::Reply(reply) if !actions.is_empty() => obj(vec![("type", Value::Str("reply".into())), ("text", Value::Str(reply)), ("actions", Value::List(actions))]),
+            ChatAnswer::Reply(reply) => obj(vec![("type", Value::Str("reply".into())), ("text", Value::Str(reply))]),
+            ChatAnswer::ModelFailed(why) => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str(format!("The model could not answer: {why}")))]),
+            ChatAnswer::Crash => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str("The Brain could not finish.".into()))]),
+        };
+        let _ = tx.send(Ok(line(&event)));
+        let _ = tx.send(Ok(line(&obj(vec![("type", Value::Str("done".into()))]))));
+    });
+    let mut response = Response::new(Body::from_stream(Lines(rx)));
     response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/x-ndjson; charset=utf-8"));
     response
+}
+
+/// The stream's lines, as body chunks, as they are sent.
+struct Lines(tokio::sync::mpsc::UnboundedReceiver<Result<String, std::convert::Infallible>>);
+
+impl futures_core::Stream for Lines {
+    type Item = Result<String, std::convert::Infallible>;
+    fn poll_next(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Option<Self::Item>> {
+        self.0.poll_recv(cx)
+    }
 }
 
 /// `GET /local-ai/models` and `GET /local-ai/status`.
@@ -284,9 +305,11 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
             return unauthorized();
         }
         if path == CHAT_STOP_ROUTE {
-            // The Rust Brain's chat runs no tools yet, so there is nothing to stop between; it
-            // says whether a turn is running, as the Python Brain does.
+            // Stop the running turn before its next tool (`request_chat_stop`); say whether one runs.
             let running = app.streaming.load(std::sync::atomic::Ordering::SeqCst) > 0;
+            if running {
+                app.brain.chat_stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
             return json(&obj(vec![("stopping", Value::Bool(running))]));
         }
         return chat_stream(&app, request).await;

@@ -286,6 +286,8 @@ pub struct Brain {
     pub hooks: std::sync::OnceLock<crate::hooks::HookEngine>,
     /// The tools the Nous may use (`tool_loop.rs`); none, no tool cycle.
     pub tools: std::sync::OnceLock<std::sync::Arc<dyn crate::tool_loop::ToolSet>>,
+    /// D-MIND-16: Stop was pressed for the running chat turn (`request_chat_stop`).
+    pub chat_stop: AtomicBool,
     /// D-MIND-16 / port piece P3: the Grid this Nous lives in (token, HTTP, the Grid's tick), or none.
     pub grid: std::sync::OnceLock<std::sync::Arc<crate::grid::GridLink>>,
 }
@@ -317,6 +319,7 @@ impl Brain {
             hooks: std::sync::OnceLock::new(),
             tools: std::sync::OnceLock::new(),
             grid: std::sync::OnceLock::new(),
+            chat_stop: AtomicBool::new(false),
             nous,
             did: settings.did.clone(),
             grid_name: settings.grid_name.clone(),
@@ -409,6 +412,14 @@ impl Brain {
     /// can be read, a tool loop over the Nous's own tools and the Grid's (the Grid's law decides
     /// every call), with what ran; otherwise `chat`, one model call, as before.
     pub async fn chat_turn(self: &Arc<Self>, request: &ChatRequest) -> (ChatAnswer, Vec<Value>) {
+        self.chat_turn_with(request, None).await
+    }
+
+    /// `chat_turn` for `/local/chat/stream`: the working messages go to `events` as they happen
+    /// (`say`, `tool_start`, `tool_end`, `ask`, `stopped`), `ask_owner` is offered (a question ends
+    /// the turn; it is the reply), and `request_chat_stop` ends the turn before its next tool.
+    pub async fn chat_turn_with(self: &Arc<Self>, request: &ChatRequest, events: Option<Arc<dyn Fn(Value) + Send + Sync>>) -> (ChatAnswer, Vec<Value>) {
+        self.chat_stop.store(false, std::sync::atomic::Ordering::SeqCst);
         let Some(link) = self.grid.get().cloned() else { return (self.chat(request).await, Vec::new()) };
         let Some(catalog) = link.catalog().await else { return (self.chat(request).await, Vec::new()) };
         let tick_link = link.clone();
@@ -428,10 +439,31 @@ impl Brain {
             input.location = &self.location;
             build_system_prompt(&input)
         };
-        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick }, grid };
+        let asked: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let ask: Option<crate::own_tools::Ask> = events.clone().map(|ev| {
+            let asked = asked.clone();
+            Arc::new(move |question: String, choices: Vec<String>| {
+                lock(&asked).push(question.clone());
+                ev(Value::Object(vec![
+                    ("type".into(), Value::Str("ask".into())),
+                    ("question".into(), Value::Str(question)),
+                    ("choices".into(), Value::List(choices.into_iter().map(Value::Str).collect())),
+                ]));
+            }) as crate::own_tools::Ask
+        });
+        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask }, grid };
         let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text);
         let system = format!("{system}{}", chat::tools_note(&self.grid_name));
-        let result = match crate::tool_loop::run_tools(self, &self.llm, &tools, &system, &user, chat::CHAT_TOOL_TURNS, seen).await {
+        let (stop_brain, stop_asked) = (self.clone(), asked.clone());
+        let should_stop = move || stop_brain.chat_stop.load(std::sync::atomic::Ordering::SeqCst) || !lock(&stop_asked).is_empty();
+        let on_event = events.clone();
+        let emit = move |e: Value| {
+            if let Some(f) = &on_event {
+                f(e);
+            }
+        };
+        let hooks = crate::tool_loop::RunHooks { on_event: events.as_ref().map(|_| &emit as &(dyn Fn(Value) + Send + Sync)), should_stop: Some(&should_stop) };
+        let result = match crate::tool_loop::run_tools_with(self, &self.llm, &tools, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await {
             Ok(r) => r,
             Err(Failure::Llm(why)) => return (ChatAnswer::ModelFailed(why), Vec::new()),
             Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
@@ -441,16 +473,24 @@ impl Brain {
             .iter()
             .map(|(name, refused)| {
                 // An own tool shadows a Grid tool of the same name, so it is labelled first.
-                let kind = if crate::own_tools::OwnTools::names().contains(&name.as_str()) { "own".into() } else { tools.grid.kind(name).unwrap_or_default() };
+                let kind = if tools.own.has(name) { "own".into() } else { tools.grid.kind(name).unwrap_or_default() };
                 Value::Object(vec![("tool".into(), Value::Str(name.clone())), ("kind".into(), Value::Str(kind)), ("refused".into(), Value::Bool(*refused))])
             })
             .collect();
         // `(result.final_text or "").strip()`
-        let reply_text = match &result.final_text {
+        let mut reply_text = match &result.final_text {
             Value::Str(t) => strip(t).to_string(),
             v if !noesis_brain::pytext::truthy(Some(v)) => String::new(),
             _ => return (ChatAnswer::Crash, actions),
         };
+        let first_question = lock(&asked).first().cloned();
+        if let Some(question) = first_question {
+            reply_text = question;
+        } else if result.stopped {
+            if let Some(f) = &events {
+                f(Value::Object(vec![("type".into(), Value::Str("stopped".into()))]));
+            }
+        }
         lock(&self.thymos).decay();
         if !reply_text.is_empty() {
             let content = chat::memory_content(&request.text, &reply_text);
