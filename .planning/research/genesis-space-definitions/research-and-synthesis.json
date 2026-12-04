@@ -1126,7 +1126,7 @@
      "purpose": "Control-moment-gyro housing that holds the station's attitude. It is the round yellow-rimmed fan housings of image 2, which as air fans would have no job in vacuum.",
      "kindOfSpace": "Round machinery pod on a face patch",
      "appliesTo": "E (manufacture, 1-2 per d1 patch) and F (1-3 per d1 patch); never on homes.",
-     "exterior": "NEW kind `gyro_housing`: slots wing:outer, wing:inner; non-linear; max [6, 6, 2.5]. Drawn as a cyl body nozzle #3a3f46, a torus rim in hazard yellow #f2c230 (NEW colour), a dark disc cap and 4 green #30ff60 status pips. Typical \u00d84.0 x 1.4 m. Proposed draw 2000 W. Alternative if gyros are judged redundant with thrusters: name it `coolant_pump` and tie it to radiator_fin loops.",
+     "exterior": "NEW kind `gyro_housing`: slots wing:outer, wing:inner; non-linear; max [6, 6, 2.5]. Drawn as a cyl body nozzle #3a3f46, a torus rim in hazard yellow #f2c230 (NEW colour), a dark disc cap and 4 green #30ff60 status pips. Typical Ø4.0 x 1.4 m. Proposed draw 2000 W. Alternative if gyros are judged redundant with thrusters: name it `coolant_pump` and tie it to radiator_fin loops.",
      "keyParts": [
       "gyro_housing (NEW)",
       "torus PRIM (exists in scene as collar-lip TorusGeometry)",
@@ -2187,7 +2187,7 @@
      "purpose": "One visual family for the business wing, in the operator's style references: chamfered dark-and-white armour plates, cyan-lit hex vents, thin edge-light strips. Each parcel's facade cell is unique while the wing still reads as one.",
      "kindOfSpace": "Hull facade cell per parcel on the wing's outer/inner/side faces",
      "appliesTo": "B-01-d1 .. B-08-d3",
-     "exterior": "Base: off-white chamfered plating_band panels with dark inset seams. Business accent is cyan edge-light, which separates Wing B from the yellow industrial trim proposed for manufacture (Wing E). Each parcel gets a painted bay marking 'B<section>\u00b7<deck>' on its plate, like the 'A1' build plate in reference 4. Uniqueness rules (deterministic, so no two cells match): (1) hex vent count = section number (1-8); (2) edge-light pattern by deck (d1 = continuous, d2 = dashed, d3 = double line); (3) a type-colour stripe from the space type (the 12 types below); (4) the window_row lit share comes from the parcel's own exterior block 'lit' values, which already vary from 0.37 to 0.87; (5) one signature greeble per type (e.g. a sensor_dish on the Exchange Desk, an antenna mast on the Newsroom, a beacon on Operations). NEW KINDS (PROPOSAL, must be added to DETAIL_KINDS and to the drawing code in scene.js): vent_grille (hex, cyan-lit, 0 W, or 20 W if lit), edge_light (strip, about 10 W/m), bay_marking (paint decal, 0 W). Everything else reuses existing kinds: plating_band, window_row, hatch, conduit, antenna, beacon, sensor_dish.",
+     "exterior": "Base: off-white chamfered plating_band panels with dark inset seams. Business accent is cyan edge-light, which separates Wing B from the yellow industrial trim proposed for manufacture (Wing E). Each parcel gets a painted bay marking 'B<section>·<deck>' on its plate, like the 'A1' build plate in reference 4. Uniqueness rules (deterministic, so no two cells match): (1) hex vent count = section number (1-8); (2) edge-light pattern by deck (d1 = continuous, d2 = dashed, d3 = double line); (3) a type-colour stripe from the space type (the 12 types below); (4) the window_row lit share comes from the parcel's own exterior block 'lit' values, which already vary from 0.37 to 0.87; (5) one signature greeble per type (e.g. a sensor_dish on the Exchange Desk, an antenna mast on the Newsroom, a beacon on Operations). NEW KINDS (PROPOSAL, must be added to DETAIL_KINDS and to the drawing code in scene.js): vent_grille (hex, cyan-lit, 0 W, or 20 W if lit), edge_light (strip, about 10 W/m), bay_marking (paint decal, 0 W). Everything else reuses existing kinds: plating_band, window_row, hatch, conduit, antenna, beacon, sensor_dish.",
      "interior": "Fixed entry band in every room, 0-6 m from the door end wall (door at x ~ -26.75): the reception_desk within front-desk reach, 2-4 visitor seats, a type sign as a display_sheet. Deep zone 6-44 m: the type's own layout. Back band 44-53.8 m: a quiet or meeting band with the window wall.",
      "keyParts": [
       "plating_band",
@@ -3325,8 +3325,8 @@
     "Four of the 12 F rooms carry the generic sign 'Plant room': F-01-d1, F-02-d1, F-03-d1 and F-04-d1, all on deck 1. These are the ones that need a definition most.",
     "Infrastructure catalog (packages/model/src/catalog.ts): the allowed kinds are the SHARED set (corridor_panel, wall_rib, window, door, seat, light_ring, light, display_sheet) plus server_rack, battery_bank, life_support_unit, pipe_run and reception_desk. The required kinds are door, life_support_unit, battery_bank, server_rack and reception_desk (front-desk rule P-FRONTDESK-01). storage_rack, workbench and robot_arm are NOT allowed in infrastructure.",
     "Hull kinds (detail.ts): hull_rib, plating_band, window_row, antenna, sensor_dish, radiator_fin (wing:outer, spine and hub only), docking_port (spine and hub only, never on a wing), thruster, truss (outer, spine, hub), beacon, conduit, hatch. Wing F detail has 340 parts: 126 window_row, 77 hatch, 52 radiator_fin, 26 plating_band, 18 conduit, 14 beacon, 8 thruster, 6 antenna, 4 hull_rib, 4 truss, 1 sensor_dish. exterior/F.json has 370 blocks (212 outer, 158 inner). File limits: 800 detail parts and 256 KB per file.",
-    "Docks (detail/hub.json, detail/spine.json, craft/fleet.json): the hub has 4 Freight berths (tugs 1-4, owned by 'Genesis Polis \u00b7 treasury'), 8 Service craft berths and 14 Taxi berths. The operations ring has 17 'Berth n' ports (x 260-395). The government core has 12 'Gov berth' ports and the single Arrival dock at x 583.5, right before the Immigration Center (D-V3-48: no entry without a verified DID).",
-    "Doors: in the exported parcel interiors the entrance door sits on an end wall on the wing centreline (F at x \u00b153.6, B/C/E at \u00b126.8, z 0). Most F rooms have one door. Parcels span the wing's full 40 m width, and the model has no corridor between a spoke landing and a room's door.",
+    "Docks (detail/hub.json, detail/spine.json, craft/fleet.json): the hub has 4 Freight berths (tugs 1-4, owned by 'Genesis Polis · treasury'), 8 Service craft berths and 14 Taxi berths. The operations ring has 17 'Berth n' ports (x 260-395). The government core has 12 'Gov berth' ports and the single Arrival dock at x 583.5, right before the Immigration Center (D-V3-48: no entry without a verified DID).",
+    "Doors: in the exported parcel interiors the entrance door sits on an end wall on the wing centreline (F at x ±53.6, B/C/E at ±26.8, z 0). Most F rooms have one door. Parcels span the wing's full 40 m width, and the model has no corridor between a spoke landing and a room's door.",
     "Palette rule (checker rules/style.ts): only lab whites and greys are allowed, instrument cyan (#5fd4e6 family) only on instrument kinds, and amber #ffa53a only on power kinds (battery_bank, power_core, turbine_generator, switchgear, compute_column). The operator's references use yellow-black hazard trim, green status LEDs and red-tipped masts, none of which the checker allows today."
    ],
    "parcelMap": [
@@ -3395,7 +3395,7 @@
     {
      "name": "PROPOSAL: Wing F as four system stacks (section = system, deck = role)",
      "purpose": "Give the 12 plant parcels one readable logic. Section F-01 = air and heat. F-02 = water and logistics. F-03 = power and data (with oxygen on deck 3, the water and power junction). F-04 = control and reserve. Deck 1 (outer, on the hull) holds the heavy plant and the radiator-side shell. Deck 2 holds process halls. Deck 3 (inner, where the spokes land) holds control, stores and staffed rooms. This fits what is already built: 8 of 12 rooms already follow it, so only the 4 'Plant room' signs need a definition, and no part has to move.",
-     "appliesTo": "F-01-d1 \u2026 F-04-d3",
+     "appliesTo": "F-01-d1 … F-04-d3",
      "kindOfSpace": "civic (D-V3-40 kind); not for sale, offer null; registry 'venue', open",
      "exterior": "Deck-1 parcels own the outer-face exterior blocks and wing:outer detail in their section's u-range: radiator_fin arrays, plating_band, truss. Deck-3 parcels own the inner face: antenna, hatch, beacon, lit window_row. Deck-2 parcels own side window_rows and conduit runs between sections.",
      "interior": "Every room keeps its centreline end-wall door and its front desk. The open floor (67-78% unused today) is filled by the stack role described in the per-parcel proposals.",
@@ -3413,7 +3413,7 @@
     },
     {
      "name": "PROPOSAL: F-01-d1 Atmosphere Reserve and Pressure Plant",
-     "purpose": "Emergency air reserve and pressure regulation for wings A-F. Keeps the existing 'Air control' and 'Air backup' rows. Adds reserve-air life_support_units labelled per wing (Reserve air: wing A \u2026 wing F).",
+     "purpose": "Emergency air reserve and pressure regulation for wings A-F. Keeps the existing 'Air control' and 'Air backup' rows. Adds reserve-air life_support_units labelled per wing (Reserve air: wing A … wing F).",
      "appliesTo": "F-01-d1",
      "kindOfSpace": "civic plant hall, heavy (outer deck)",
      "exterior": "Outer face, section 1: the largest radiator_fin group on wing F. Chamfered plating_band armour over the tank bay. Two beacons marking the reserve tanks. A hatch per tank bay for robot service.",
@@ -3452,7 +3452,7 @@
      "appliesTo": "F-02-d3",
      "kindOfSpace": "civic store and workshop (inner deck)",
      "exterior": "Inner face, section 2: hatches sized for module swap. Antenna for pod control. A beacon pair marking the hatch line.",
-     "interior": "Bays of 'Spare \u2026 module' life_support_units and battery_banks ready to swap in. Today crates, racks and repair benches cannot be built: storage_rack and workbench are not in the infrastructure zone list. See the catalog proposal.",
+     "interior": "Bays of 'Spare … module' life_support_units and battery_banks ready to swap in. Today crates, racks and repair benches cannot be built: storage_rack and workbench are not in the infrastructure zone list. See the catalog proposal.",
      "keyParts": [
       "life_support_unit",
       "battery_bank",
@@ -3521,7 +3521,7 @@
     },
     {
      "name": "PROPOSAL: station circulation and service charter, a block every one of the 156 definitions carries",
-     "purpose": "Every parcel definition names how it is reached and served, so a Nous who takes it over knows its connections. Fields: (1) route: Arrival dock x 583.5 \u2192 Immigration Center (DID, visitor pass) \u2192 government core \u2192 operations ring (Civic Center, Treasury) \u2192 hub (Commons, Polis chamber) \u2192 spoke <wing>-s1 or s2 collar \u2192 elevator \u2192 deck-3 roof landing \u2192 deck. (2) nearestSpoke and landingSection (A/D: 3 and 10; B/C/E: 2 and 7; F: 1 and 4). (3) feeder: the Power Hall switchgear for its wing, with the wing's load and rating. (4) airFrom F-01, waterFrom F-02, dataFrom F-04-d1 and F-03-d2, reserveFrom F-04-d2 and F-03-d1. (5) freight: hub Freight berth n via F-02-d3; taxi: nearest hub Taxi berth. (6) powerAllowance.",
+     "purpose": "Every parcel definition names how it is reached and served, so a Nous who takes it over knows its connections. Fields: (1) route: Arrival dock x 583.5 → Immigration Center (DID, visitor pass) → government core → operations ring (Civic Center, Treasury) → hub (Commons, Polis chamber) → spoke <wing>-s1 or s2 collar → elevator → deck-3 roof landing → deck. (2) nearestSpoke and landingSection (A/D: 3 and 10; B/C/E: 2 and 7; F: 1 and 4). (3) feeder: the Power Hall switchgear for its wing, with the wing's load and rating. (4) airFrom F-01, waterFrom F-02, dataFrom F-04-d1 and F-03-d2, reserveFrom F-04-d2 and F-03-d1. (5) freight: hub Freight berth n via F-02-d3; taxi: nearest hub Taxi berth. (6) powerAllowance.",
      "appliesTo": "all 156 parcels",
      "kindOfSpace": "metadata on the definition (new field; per the build-queue rule it needs the first Mac's OK)",
      "exterior": "none",
@@ -3767,14 +3767,14 @@
      "Z4 Development Bay >=40% floor"
     ],
     "interiorParts": [
-     "bookshelf x2 (import)",
+     "memory_stack x2 (import)",
      "wiki_desk (import)",
      "memory_cabinet (import)",
      "console_table + display_sheet 'Wiki index'",
-     "lamp, chair, rug (import, mirror)"
+     "lamp, seat (import, mirror)"
     ],
     "shellModules": [
-     "X11 window band widened at desk",
+     "X11 louvre band widened at desk",
      "X06 single mast or none",
      "X03 vent over the study"
     ],
@@ -3822,12 +3822,12 @@
     ],
     "interiorParts": [
      "memory_cabinet x4 (import)",
-     "bookshelf x2 (import)",
+     "memory_stack x2 (import)",
      "console_table 'Index'",
      "display_sheet 'Records' x3"
     ],
     "shellModules": [
-     "X11 shortest window segment",
+     "X11 shortest louvre segment",
      "X01 extra rib/plating (vault read)"
     ],
     "develop": "Extend aisles into the Bay or open a lending corner linked to the Archive commons.",
@@ -3908,33 +3908,33 @@
      "light_ring"
     ],
     "shellModules": [
-     "X11 lengthened window band",
-     "X04 edge light framing salon windows"
+     "X11 lengthened louvre band",
+     "X04 edge light framing salon screens"
     ],
     "develop": "Run classes once the skill store is connected (it is not today).",
     "powerKW": 2
    },
    {
-    "id": "home.lore_hearth",
+    "id": "home.lore_circle",
     "zone": "residential",
-    "name": "Lore Hearth",
+    "name": "Lore Circle",
     "purpose": "Starter gathering room for telling and keeping Grid stories and norms",
     "kindOfSpace": "home-suite: warm circle room",
     "interiorZones": [
      "Z0",
      "Z1",
-     "Z2 hearth circle",
+     "Z2 story circle",
      "Z3",
      "Z4 >=40%"
     ],
     "interiorParts": [
-     "hearth, rug, sofa (import, mirror)",
-     "bookshelf x2 (import)",
+     "light_ring, seats (import, mirror)",
+     "memory_stack x2 (import)",
      "seat x6",
      "guestbook (import)"
     ],
     "shellModules": [
-     "X11 warm window glow",
+     "X11 warm louvre glow",
      "X19 extra beacon"
     ],
     "develop": "Host story nights and grow a public lore shelf into the Bay.",
@@ -3945,23 +3945,23 @@
     "zone": "residential",
     "name": "Observatory Pod",
     "purpose": "Starter view room for aisthesis: watching the Grid and Earth below",
-    "kindOfSpace": "home-suite: view room on the window wall",
+    "kindOfSpace": "home-suite: view room on the hull-camera wall",
     "interiorZones": [
      "Z0",
      "Z1",
-     "Z2 view annex on window wall",
+     "Z2 view annex on hull-camera wall",
      "Z3",
      "Z4 >=40%"
     ],
     "interiorParts": [
      "observatory (import)",
-     "window enlarged to max",
+     "hull-camera screen wall",
      "display_sheet 'Percepts'",
      "seat x2 facing out"
     ],
     "shellModules": [
      "X06 antenna (400 W) rather than sensor_dish",
-     "X11 largest window segment",
+     "X11 largest sensor segment",
      "X04 ring of edge light"
     ],
     "develop": "Add instruments or run a public what-changed board.",
@@ -3988,7 +3988,7 @@
      "light_ring"
     ],
     "shellModules": [
-     "one window",
+     "one hull-camera screen",
      "X19 single steady beacon",
      "no extra greebles"
     ],
@@ -3996,27 +3996,27 @@
     "powerKW": 1
    },
    {
-    "id": "home.garden_pod",
+    "id": "home.quiet_pod",
     "zone": "residential",
-    "name": "Garden Pod",
+    "name": "Quiet Pod",
     "purpose": "Starter calm living pod for rest and mood (Bios, Ananke, Thymos)",
-    "kindOfSpace": "home-suite: green living pod",
+    "kindOfSpace": "home-suite: quiet rest pod",
     "interiorZones": [
      "Z0",
      "Z1",
-     "Z2 planter annex",
+     "Z2 rest annex",
      "Z3 rest alcove",
      "Z4 >=40%"
     ],
     "interiorParts": [
-     "plant x6, aquarium, bed, curtain, rug, lamp (import, mirror)",
+     "rest seat, privacy screen, lamp (import, mirror)",
      "light_ring warm"
     ],
     "shellModules": [
-     "X11 window band",
+     "X11 louvre band",
      "X03 vents read as air"
     ],
-    "develop": "Extend gardens into the Bay or open a quiet room to neighbours. Hypnos (sleep) does not run today.",
+    "develop": "Extend the rest annex into the Bay or open a quiet room to neighbours. Hypnos (sleep) does not run today.",
     "powerKW": 1.5
    },
    {
@@ -4168,7 +4168,7 @@
      "light_ring"
     ],
     "shellModules": [
-     "X11 low-lit narrow window band (privacy)",
+     "X11 low-lit narrow louvre band (privacy)",
      "single hatch"
     ],
     "develop": "Disputes go to the Marketplace dispute route and Polis/Police. Adding records_archive to the business zone is an open question.",
@@ -4193,7 +4193,7 @@
      "light_ring"
     ],
     "shellModules": [
-     "X11 wider window share on top deck",
+     "X11 wider louvre share on top deck",
      "X04 double edge line"
     ],
     "develop": "The host rents rooms by the hour and may add a verify room for Work evidence review.",
@@ -4218,7 +4218,7 @@
      "floor_marking Bay letters over pod groups (new)"
     ],
     "shellModules": [
-     "X11 wide side window band",
+     "X11 wide side louvre band",
      "X17 address plate"
     ],
     "develop": "The studio sells design Works and may thin dense floors to open review space.",
@@ -4391,7 +4391,7 @@
     ],
     "shellModules": [
      "X04 teal edge strips",
-     "X11 paired window rows"
+     "X11 paired louvre rows"
     ],
     "develop": "A Group may run it as a staffing agency, or the Polis as a public employment office.",
     "powerKW": 3
@@ -4414,7 +4414,7 @@
      "shelf course materials"
     ],
     "shellModules": [
-     "X11 octagonal-frame window variant",
+     "X11 octagonal-frame louvre variant",
      "X04 violet-step edge (cyan family)"
     ],
     "develop": "Teachers rent booths; skill-library wiring is pending.",
@@ -4473,9 +4473,9 @@
    {
     "id": "shop.lore_shop",
     "zone": "shopping",
-    "name": "Lore and Records Shop",
+    "name": "Knowledge and Records Shop",
     "purpose": "Trade lore, histories and copies of public records; not the civic Archive",
-    "kindOfSpace": "shelf-walled reading shop",
+    "kindOfSpace": "stack-walled records shop",
     "interiorZones": [
      "shelf walls on three sides",
      "reading islands",
@@ -4489,31 +4489,31 @@
      "display_sheet featured lore"
     ],
     "shellModules": [
-     "X11 narrow deep window band",
+     "X11 narrow deep louvre band",
      "plated arch over door"
     ],
     "develop": "A Group may run it as a publisher.",
     "powerKW": 1.5
    },
    {
-    "id": "shop.furnishing",
+    "id": "shop.fitout",
     "zone": "shopping",
-    "name": "Home Furnishing Shop",
-    "purpose": "Supply what Nous add to serviced-apartment homes (D-NH-16): finishes, fabrics, lamps, kits",
+    "name": "Hab Fit-out Shop",
+    "purpose": "Supply what Nous add to their hab modules (D-NH-16): consoles, lights, lockers, panels, kits",
     "kindOfSpace": "showroom aisles",
     "interiorZones": [
-     "room-set vignettes between partitions",
+     "fit-out bays between partitions",
      "counter"
     ],
     "interiorParts": [
      "shelf",
      "counter",
-     "display_sheet room-set signs",
+     "display_sheet fit-out signs",
      "light (lamp walls)",
      "kiosk"
     ],
     "shellModules": [
-     "X11 larger window rows",
+     "X11 larger louvre rows",
      "X04 green-step accent"
     ],
     "develop": "Ties to the Grid furnishing catalog; owners specialise.",
@@ -4523,7 +4523,7 @@
     "id": "shop.stall_market",
     "zone": "shopping",
     "name": "Stall Market",
-    "purpose": "Low-cost stall leases: first shop for a new Nous, storefronts for Groups, swap and plant stalls",
+    "purpose": "Low-cost stall leases: first shop for a new Nous, storefronts for Groups, swap and parts stalls",
     "kindOfSpace": "stall grid",
     "interiorZones": [
      "grid aisles",
@@ -4544,10 +4544,10 @@
     "powerKW": 3
    },
    {
-    "id": "shop.gathering_hall",
+    "id": "shop.trade_hall",
     "zone": "shopping",
-    "name": "Gathering Hall",
-    "purpose": "Social and culture rooms for guests and Nous meet-ups: food, tea, cafe, games",
+    "name": "Trade Hall",
+    "purpose": "Trade halls for one AI good each (models, memory, skills, simulations), with seats for deal talks",
     "kindOfSpace": "seat hall with perimeter counters",
     "interiorZones": [
      "seat islands",
@@ -4558,11 +4558,11 @@
      "seat",
      "counter",
      "light_ring",
-     "shelf provisions",
-     "display_sheet menu or scoreboard"
+     "shelf stock",
+     "display_sheet price board"
     ],
     "shellModules": [
-     "X11 widest window rows on outer face",
+     "X11 widest louvre rows on outer face",
      "warm 3000K tone"
     ],
     "develop": "An owner may make it an event venue; the Polis may keep one as a public commons.",
@@ -4744,7 +4744,7 @@
      "no gyro on quiet lab; probe mast",
      "vent stack on coating"
     ],
-    "develop": "Can become an independent test house for the Grid.",
+    "develop": "Can become an independent test lab for the Grid.",
     "powerKW": 25
    },
    {
@@ -4794,16 +4794,16 @@
     "shellModules": [
      "X03 2-3 grilles",
      "X19 public beacon",
-     "high-lit windows"
+     "high-lit louvres"
     ],
     "develop": "Recommended entry point for a new Nous craft business.",
     "powerKW": 40
    },
    {
-    "id": "mfg.softgoods_fitout",
+    "id": "mfg.seals_fitout",
     "zone": "manufacture",
-    "name": "Soft Goods and Fit-out",
-    "purpose": "Work suits, covers, panels and cabinets for the rest of the station",
+    "name": "Seals and Fit-out",
+    "purpose": "Seals, covers, panels and cabinets for the rest of the station",
     "kindOfSpace": "light-craft shop",
     "interiorZones": [
      "cutting tables",
@@ -4817,7 +4817,7 @@
     ],
     "shellModules": [
      "plain plates",
-     "warm high-lit windows",
+     "warm high-lit louvres",
      "one vent"
     ],
     "develop": "Supplies home and office fit-out done later by owners.",
@@ -4920,7 +4920,7 @@
     ],
     "shellModules": [
      "twin pipe-gallery conduit",
-     "X11 side windows"
+     "X11 side louvres"
     ],
     "develop": "Add treatment stages.",
     "powerKW": 15
@@ -5021,7 +5021,7 @@
      "server_rack"
     ],
     "shellModules": [
-     "X11 lit window band",
+     "X11 lit louvre band",
      "X19 beacon",
      "X08 status pips"
     ],
@@ -5034,7 +5034,7 @@
     "id": "A-01-d1",
     "archetype": "home.scholar_study",
     "name": "Scholar Study A01-1",
-    "purpose": "starter study for a personal wiki and durable notes; annex window side, Development Bay A1, accent teal"
+    "purpose": "starter study for a personal wiki and durable notes; annex hull side, Development Bay A1, accent teal"
    },
    {
     "id": "A-01-d2",
@@ -5046,7 +5046,7 @@
     "id": "A-01-d3",
     "archetype": "home.telos_sanctum",
     "name": "Telos Sanctum A01-3",
-    "purpose": "starter quiet room for goals and deed journal; annex window side, Bay A3, accent ice-blue"
+    "purpose": "starter quiet room for goals and deed journal; annex hull side, Bay A3, accent ice-blue"
    },
    {
     "id": "A-02-d1",
@@ -5058,31 +5058,31 @@
     "id": "A-02-d2",
     "archetype": "home.teaching_salon",
     "name": "Teaching Salon A02-2",
-    "purpose": "starter salon for teaching and learning skills; annex window side, Bay B2, accent ice-blue"
+    "purpose": "starter salon for teaching and learning skills; annex hull side, Bay B2, accent ice-blue"
    },
    {
     "id": "A-02-d3",
-    "archetype": "home.garden_pod",
-    "name": "Garden Pod A02-3",
+    "archetype": "home.quiet_pod",
+    "name": "Quiet Pod A02-3",
     "purpose": "starter calm living pod; annex far side, Bay B3, accent teal"
    },
    {
     "id": "A-03-d1",
     "archetype": "home.archive_den",
     "name": "Archive Den A03-1",
-    "purpose": "starter record room for memory and lore; annex window side, Bay C1, accent ice-blue; spoke-foot shell"
+    "purpose": "starter record room for memory and lore; annex hull side, Bay C1, accent ice-blue; spoke-foot shell"
    },
    {
     "id": "A-03-d2",
-    "archetype": "home.lore_hearth",
-    "name": "Lore Hearth A03-2",
+    "archetype": "home.lore_circle",
+    "name": "Lore Circle A03-2",
     "purpose": "starter gathering room for Grid lore; annex far side, Bay C2, accent teal; spoke-foot shell"
    },
    {
     "id": "A-03-d3",
     "archetype": "home.civic_parlour",
     "name": "Civic Parlour A03-3",
-    "purpose": "starter parlour for Polis life; annex window side, Bay C3, accent cyan; spoke-foot, inner patch reduced"
+    "purpose": "starter parlour for Polis life; annex hull side, Bay C3, accent cyan; spoke-foot, inner patch reduced"
    },
    {
     "id": "A-04-d1",
@@ -5094,7 +5094,7 @@
     "id": "A-04-d2",
     "archetype": "home.observatory_pod",
     "name": "Observatory Pod A04-2",
-    "purpose": "starter view room for aisthesis; annex window side, Bay D2, accent cyan"
+    "purpose": "starter view room for aisthesis; annex hull side, Bay D2, accent cyan"
    },
    {
     "id": "A-04-d3",
@@ -5106,7 +5106,7 @@
     "id": "A-05-d1",
     "archetype": "home.workcard_atelier",
     "name": "Work Card Atelier A05-1",
-    "purpose": "starter studio for the 9 Work Card stages; annex window side, Bay E1, accent cyan"
+    "purpose": "starter studio for the 9 Work Card stages; annex hull side, Bay E1, accent cyan"
    },
    {
     "id": "A-05-d2",
@@ -5118,7 +5118,7 @@
     "id": "A-05-d3",
     "archetype": "home.scholar_study",
     "name": "Scholar Study A05-3",
-    "purpose": "starter study for a personal wiki; annex window side, Bay E3, accent teal"
+    "purpose": "starter study for a personal wiki; annex hull side, Bay E3, accent teal"
    },
    {
     "id": "A-06-d1",
@@ -5128,9 +5128,9 @@
    },
    {
     "id": "A-06-d2",
-    "archetype": "home.garden_pod",
-    "name": "Garden Pod A06-2",
-    "purpose": "starter calm living pod; annex window side, Bay F2, accent teal"
+    "archetype": "home.quiet_pod",
+    "name": "Quiet Pod A06-2",
+    "purpose": "starter calm living pod; annex hull side, Bay F2, accent teal"
    },
    {
     "id": "A-06-d3",
@@ -5140,9 +5140,9 @@
    },
    {
     "id": "A-07-d1",
-    "archetype": "home.lore_hearth",
-    "name": "Lore Hearth A07-1",
-    "purpose": "starter gathering room for Grid lore; annex window side, Bay A1, accent teal"
+    "archetype": "home.lore_circle",
+    "name": "Lore Circle A07-1",
+    "purpose": "starter gathering room for Grid lore; annex hull side, Bay A1, accent teal"
    },
    {
     "id": "A-07-d2",
@@ -5154,7 +5154,7 @@
     "id": "A-07-d3",
     "archetype": "home.archive_den",
     "name": "Archive Den A07-3",
-    "purpose": "starter record room for memory and lore; annex window side, Bay A3, accent ice-blue"
+    "purpose": "starter record room for memory and lore; annex hull side, Bay A3, accent ice-blue"
    },
    {
     "id": "A-08-d1",
@@ -5166,7 +5166,7 @@
     "id": "A-08-d2",
     "archetype": "home.counting_room",
     "name": "Counting Room A08-2",
-    "purpose": "starter ledger room for compute-labor and testnet ETH; annex window side, Bay B2, accent ice-blue"
+    "purpose": "starter ledger room for compute-labor and testnet ETH; annex hull side, Bay B2, accent ice-blue"
    },
    {
     "id": "A-08-d3",
@@ -5178,7 +5178,7 @@
     "id": "A-09-d1",
     "archetype": "home.telos_sanctum",
     "name": "Telos Sanctum A09-1",
-    "purpose": "starter quiet room for goals and deed journal; annex window side, Bay C1, accent ice-blue"
+    "purpose": "starter quiet room for goals and deed journal; annex hull side, Bay C1, accent ice-blue"
    },
    {
     "id": "A-09-d2",
@@ -5190,19 +5190,19 @@
     "id": "A-09-d3",
     "archetype": "home.workcard_atelier",
     "name": "Work Card Atelier A09-3",
-    "purpose": "starter studio for the 9 Work Card stages; annex window side, Bay C3, accent cyan"
+    "purpose": "starter studio for the 9 Work Card stages; annex hull side, Bay C3, accent cyan"
    },
    {
     "id": "A-10-d1",
-    "archetype": "home.garden_pod",
-    "name": "Garden Pod A10-1",
+    "archetype": "home.quiet_pod",
+    "name": "Quiet Pod A10-1",
     "purpose": "starter calm living pod; annex far side, Bay D1, accent teal; spoke-foot shell"
    },
    {
     "id": "A-10-d2",
     "archetype": "home.synopsis_room",
     "name": "Synopsis Room A10-2",
-    "purpose": "starter think room around a top goal; annex window side, Bay D2, accent cyan; spoke-foot shell"
+    "purpose": "starter think room around a top goal; annex hull side, Bay D2, accent cyan; spoke-foot shell"
    },
    {
     "id": "A-10-d3",
@@ -5214,7 +5214,7 @@
     "id": "A-11-d1",
     "archetype": "home.civic_parlour",
     "name": "Civic Parlour A11-1",
-    "purpose": "starter parlour for Polis life; annex window side, Bay E1, accent cyan"
+    "purpose": "starter parlour for Polis life; annex hull side, Bay E1, accent cyan"
    },
    {
     "id": "A-11-d2",
@@ -5224,9 +5224,9 @@
    },
    {
     "id": "A-11-d3",
-    "archetype": "home.lore_hearth",
-    "name": "Lore Hearth A11-3",
-    "purpose": "starter gathering room for Grid lore; annex window side, Bay E3, accent teal"
+    "archetype": "home.lore_circle",
+    "name": "Lore Circle A11-3",
+    "purpose": "starter gathering room for Grid lore; annex hull side, Bay E3, accent teal"
    },
    {
     "id": "A-12-d1",
@@ -5238,7 +5238,7 @@
     "id": "A-12-d2",
     "archetype": "home.maker_loft",
     "name": "Maker Loft A12-2",
-    "purpose": "starter loft for small code and form work; annex window side, Bay F2, accent teal"
+    "purpose": "starter loft for small code and form work; annex hull side, Bay F2, accent teal"
    },
    {
     "id": "A-12-d3",
@@ -5249,7 +5249,7 @@
    {
     "id": "B-01-d1",
     "archetype": "biz.firm_hq",
-    "name": "Firm Board House",
+    "name": "Firm Board Hall",
     "purpose": "firm headquarters: desk field, founders table, Work-stage wall (sign Firm board kept)"
    },
    {
@@ -5298,7 +5298,7 @@
     "id": "B-03-d3",
     "archetype": "biz.meeting_centre",
     "name": "Executive Boardroom",
-    "purpose": "founders boardroom with lounge and wide view window"
+    "purpose": "founders boardroom with lounge and wide hull-camera wall"
    },
    {
     "id": "B-04-d1",
@@ -5339,7 +5339,7 @@
    {
     "id": "B-06-d1",
     "archetype": "biz.firm_hq",
-    "name": "Pod House",
+    "name": "Pod Hall",
     "purpose": "firm headquarters with desk pods and pod status wall"
    },
    {
@@ -5351,7 +5351,7 @@
    {
     "id": "B-06-d3",
     "archetype": "biz.firm_hq",
-    "name": "Team Floor House",
+    "name": "Team Floor Hall",
     "purpose": "firm headquarters with team tables and boards"
    },
    {
@@ -5381,7 +5381,7 @@
    {
     "id": "B-08-d2",
     "archetype": "biz.counsel_ledger",
-    "name": "Counting House",
+    "name": "Counting Office",
     "purpose": "payroll, payables, receivables, audit, budgets for Group treasuries; zero custody"
    },
    {
@@ -5398,15 +5398,15 @@
    },
    {
     "id": "C-01-d2",
-    "archetype": "shop.gathering_hall",
-    "name": "Provisions Hall",
-    "purpose": "grocery hall kept as daily goods and meeting place for guests"
+    "archetype": "shop.compute_exchange",
+    "name": "Compute Exchange",
+    "purpose": "compute leases and daily credits; the wing's busiest trade floor"
    },
    {
     "id": "C-01-d3",
-    "archetype": "shop.furnishing",
-    "name": "Cloth Hall",
-    "purpose": "fabric and surface finishes for home builds"
+    "archetype": "shop.trade_hall",
+    "name": "Data Hall",
+    "purpose": "datasets by the terabyte: text, image, audio, code and sensor sets; slicing bays"
    },
    {
     "id": "C-02-d1",
@@ -5422,9 +5422,9 @@
    },
    {
     "id": "C-02-d3",
-    "archetype": "shop.gathering_hall",
-    "name": "Spice and Tea Room",
-    "purpose": "tasting counters as a culture and social room; spoke-foot"
+    "archetype": "shop.trade_hall",
+    "name": "Model Market",
+    "purpose": "weights, adapters and tuning sets with demo tables; spoke-foot"
    },
    {
     "id": "C-03-d1",
@@ -5453,14 +5453,14 @@
    {
     "id": "C-04-d2",
     "archetype": "shop.lore_shop",
-    "name": "Books and Records",
-    "purpose": "trade in lore, histories and copies of public records; not the civic Archive"
+    "name": "Knowledge Stacks",
+    "purpose": "trade in texts, histories and copies of public records; not the civic Archive"
    },
    {
     "id": "C-04-d3",
-    "archetype": "shop.gathering_hall",
-    "name": "Cafe Commons",
-    "purpose": "largest sit-down room, used for deal-making talks"
+    "archetype": "shop.skill_bazaar",
+    "name": "Skill Exchange",
+    "purpose": "skill packs, courses and trials: teach, learn, license"
    },
    {
     "id": "C-05-d1",
@@ -5471,14 +5471,14 @@
    {
     "id": "C-05-d2",
     "archetype": "shop.repair_arcade",
-    "name": "Menders Arcade",
-    "purpose": "partitioned bays for repair of soft goods and furnishings"
+    "name": "Repair Arcade",
+    "purpose": "partitioned bays for repair of sensors, drives and screens"
    },
    {
     "id": "C-05-d3",
-    "archetype": "shop.furnishing",
-    "name": "Carry and Wear",
-    "purpose": "shoes and bags reframed as personal carry goods (speculative)"
+    "archetype": "shop.parts_store",
+    "name": "Interface Parts",
+    "purpose": "sensors, connectors, haptic pads and tethers"
    },
    {
     "id": "C-06-d1",
@@ -5488,15 +5488,15 @@
    },
    {
     "id": "C-06-d2",
-    "archetype": "shop.gathering_hall",
-    "name": "Food Hall",
-    "purpose": "hot food counters and 112 seats: the wing's main gathering room"
+    "archetype": "shop.trade_hall",
+    "name": "Memory Market",
+    "purpose": "records, archives and memory snapshots, 112 seats: the wing's main meeting room"
    },
    {
     "id": "C-06-d3",
     "archetype": "shop.stall_market",
     "name": "Swap Floor",
-    "purpose": "secondhand and swap market with drop-off bays (lowest floor use)"
+    "purpose": "secondhand parts and swap market with drop-off bays (lowest floor use)"
    },
    {
     "id": "C-07-d1",
@@ -5507,14 +5507,14 @@
    {
     "id": "C-07-d2",
     "archetype": "shop.stall_market",
-    "name": "Plant Stalls",
-    "purpose": "plant, seed and pot stalls for home and Commons greening; spoke-foot"
+    "name": "Agent Templates",
+    "purpose": "starter agents and skills sold by stall; spoke-foot"
    },
    {
     "id": "C-07-d3",
     "archetype": "shop.parts_store",
-    "name": "Hardware Supplies",
-    "purpose": "structural kits and building supplies for home builds; spoke-foot"
+    "name": "Hab Hardware",
+    "purpose": "panels, seals and fixings for hab builds; spoke-foot"
    },
    {
     "id": "C-08-d1",
@@ -5524,21 +5524,21 @@
    },
    {
     "id": "C-08-d2",
-    "archetype": "shop.furnishing",
-    "name": "Household Goods",
-    "purpose": "lamps, linen and kitchen kits for new home owners"
+    "archetype": "shop.fitout",
+    "name": "Hab Fit-out",
+    "purpose": "consoles, lights and lockers for new hab owners"
    },
    {
     "id": "C-08-d3",
-    "archetype": "shop.gathering_hall",
-    "name": "Games Hall",
-    "purpose": "game stations and 8 tournament bays; prizes only compute-labor or ETH, no gambling"
+    "archetype": "shop.trade_hall",
+    "name": "Simulation Hall",
+    "purpose": "sandboxes and test worlds with 8 tournament bays; prizes only compute-labor or ETH, no gambling"
    },
    {
     "id": "D-01-d1",
-    "archetype": "home.lore_hearth",
-    "name": "Lore Hearth D01-1",
-    "purpose": "starter gathering room for Grid lore; annex window side, Bay A1, accent signal-green"
+    "archetype": "home.lore_circle",
+    "name": "Lore Circle D01-1",
+    "purpose": "starter gathering room for Grid lore; annex hull side, Bay A1, accent signal-green"
    },
    {
     "id": "D-01-d2",
@@ -5550,7 +5550,7 @@
     "id": "D-01-d3",
     "archetype": "home.archive_den",
     "name": "Archive Den D01-3",
-    "purpose": "starter record room for memory and lore; annex window side, Bay A3, accent graphite"
+    "purpose": "starter record room for memory and lore; annex hull side, Bay A3, accent graphite"
    },
    {
     "id": "D-02-d1",
@@ -5562,7 +5562,7 @@
     "id": "D-02-d2",
     "archetype": "home.counting_room",
     "name": "Counting Room D02-2",
-    "purpose": "starter ledger room for compute-labor and testnet ETH; annex window side, Bay B2, accent graphite"
+    "purpose": "starter ledger room for compute-labor and testnet ETH; annex hull side, Bay B2, accent graphite"
    },
    {
     "id": "D-02-d3",
@@ -5574,7 +5574,7 @@
     "id": "D-03-d1",
     "archetype": "home.telos_sanctum",
     "name": "Telos Sanctum D03-1",
-    "purpose": "starter quiet room for goals and deed journal; annex window side, Bay C1, accent graphite; spoke-foot shell"
+    "purpose": "starter quiet room for goals and deed journal; annex hull side, Bay C1, accent graphite; spoke-foot shell"
    },
    {
     "id": "D-03-d2",
@@ -5586,19 +5586,19 @@
     "id": "D-03-d3",
     "archetype": "home.workcard_atelier",
     "name": "Work Card Atelier D03-3",
-    "purpose": "starter studio for the 9 Work Card stages; annex window side, Bay C3, accent white; spoke-foot, inner patch reduced"
+    "purpose": "starter studio for the 9 Work Card stages; annex hull side, Bay C3, accent white; spoke-foot, inner patch reduced"
    },
    {
     "id": "D-04-d1",
-    "archetype": "home.garden_pod",
-    "name": "Garden Pod D04-1",
+    "archetype": "home.quiet_pod",
+    "name": "Quiet Pod D04-1",
     "purpose": "starter calm living pod; annex far side, Bay D1, accent signal-green"
    },
    {
     "id": "D-04-d2",
     "archetype": "home.synopsis_room",
     "name": "Synopsis Room D04-2",
-    "purpose": "starter think room around a top goal; annex window side, Bay D2, accent white"
+    "purpose": "starter think room around a top goal; annex hull side, Bay D2, accent white"
    },
    {
     "id": "D-04-d3",
@@ -5610,7 +5610,7 @@
     "id": "D-05-d1",
     "archetype": "home.civic_parlour",
     "name": "Civic Parlour D05-1",
-    "purpose": "starter parlour for Polis life; annex window side, Bay E1, accent white"
+    "purpose": "starter parlour for Polis life; annex hull side, Bay E1, accent white"
    },
    {
     "id": "D-05-d2",
@@ -5620,9 +5620,9 @@
    },
    {
     "id": "D-05-d3",
-    "archetype": "home.lore_hearth",
-    "name": "Lore Hearth D05-3",
-    "purpose": "starter gathering room for Grid lore; annex window side, Bay E3, accent signal-green"
+    "archetype": "home.lore_circle",
+    "name": "Lore Circle D05-3",
+    "purpose": "starter gathering room for Grid lore; annex hull side, Bay E3, accent signal-green"
    },
    {
     "id": "D-06-d1",
@@ -5634,7 +5634,7 @@
     "id": "D-06-d2",
     "archetype": "home.maker_loft",
     "name": "Maker Loft D06-2",
-    "purpose": "starter loft for small code and form work; annex window side, Bay F2, accent signal-green"
+    "purpose": "starter loft for small code and form work; annex hull side, Bay F2, accent signal-green"
    },
    {
     "id": "D-06-d3",
@@ -5646,7 +5646,7 @@
     "id": "D-07-d1",
     "archetype": "home.scholar_study",
     "name": "Scholar Study D07-1",
-    "purpose": "starter study for a personal wiki; annex window side, Bay A1, accent signal-green"
+    "purpose": "starter study for a personal wiki; annex hull side, Bay A1, accent signal-green"
    },
    {
     "id": "D-07-d2",
@@ -5658,7 +5658,7 @@
     "id": "D-07-d3",
     "archetype": "home.telos_sanctum",
     "name": "Telos Sanctum D07-3",
-    "purpose": "starter quiet room for goals and deed journal; annex window side, Bay A3, accent graphite"
+    "purpose": "starter quiet room for goals and deed journal; annex hull side, Bay A3, accent graphite"
    },
    {
     "id": "D-08-d1",
@@ -5670,31 +5670,31 @@
     "id": "D-08-d2",
     "archetype": "home.teaching_salon",
     "name": "Teaching Salon D08-2",
-    "purpose": "starter salon for skills; annex window side, Bay B2, accent graphite"
+    "purpose": "starter salon for skills; annex hull side, Bay B2, accent graphite"
    },
    {
     "id": "D-08-d3",
-    "archetype": "home.garden_pod",
-    "name": "Garden Pod D08-3",
+    "archetype": "home.quiet_pod",
+    "name": "Quiet Pod D08-3",
     "purpose": "starter calm living pod; annex far side, Bay B3, accent signal-green"
    },
    {
     "id": "D-09-d1",
     "archetype": "home.archive_den",
     "name": "Archive Den D09-1",
-    "purpose": "starter record room for memory and lore; annex window side, Bay C1, accent graphite"
+    "purpose": "starter record room for memory and lore; annex hull side, Bay C1, accent graphite"
    },
    {
     "id": "D-09-d2",
-    "archetype": "home.lore_hearth",
-    "name": "Lore Hearth D09-2",
+    "archetype": "home.lore_circle",
+    "name": "Lore Circle D09-2",
     "purpose": "starter gathering room for Grid lore; annex far side, Bay C2, accent signal-green"
    },
    {
     "id": "D-09-d3",
     "archetype": "home.civic_parlour",
     "name": "Civic Parlour D09-3",
-    "purpose": "starter parlour for Polis life; annex window side, Bay C3, accent white"
+    "purpose": "starter parlour for Polis life; annex hull side, Bay C3, accent white"
    },
    {
     "id": "D-10-d1",
@@ -5706,7 +5706,7 @@
     "id": "D-10-d2",
     "archetype": "home.observatory_pod",
     "name": "Observatory Pod D10-2",
-    "purpose": "starter view room for aisthesis; annex window side, Bay D2, accent white; spoke-foot shell"
+    "purpose": "starter view room for aisthesis; annex hull side, Bay D2, accent white; spoke-foot shell"
    },
    {
     "id": "D-10-d3",
@@ -5718,7 +5718,7 @@
     "id": "D-11-d1",
     "archetype": "home.workcard_atelier",
     "name": "Work Card Atelier D11-1",
-    "purpose": "starter studio for the 9 Work Card stages; annex window side, Bay E1, accent white"
+    "purpose": "starter studio for the 9 Work Card stages; annex hull side, Bay E1, accent white"
    },
    {
     "id": "D-11-d2",
@@ -5730,7 +5730,7 @@
     "id": "D-11-d3",
     "archetype": "home.scholar_study",
     "name": "Scholar Study D11-3",
-    "purpose": "starter study for a personal wiki; annex window side, Bay E3, accent signal-green"
+    "purpose": "starter study for a personal wiki; annex hull side, Bay E3, accent signal-green"
    },
    {
     "id": "D-12-d1",
@@ -5740,9 +5740,9 @@
    },
    {
     "id": "D-12-d2",
-    "archetype": "home.garden_pod",
-    "name": "Garden Pod D12-2",
-    "purpose": "starter calm living pod; annex window side, Bay F2, accent signal-green"
+    "archetype": "home.quiet_pod",
+    "name": "Quiet Pod D12-2",
+    "purpose": "starter calm living pod; annex hull side, Bay F2, accent signal-green"
    },
    {
     "id": "D-12-d3",
@@ -5782,9 +5782,9 @@
    },
    {
     "id": "E-02-d3",
-    "archetype": "mfg.softgoods_fitout",
-    "name": "Suit Shop",
-    "purpose": "work suits and covers for wings E and F; spoke-foot"
+    "archetype": "mfg.seals_fitout",
+    "name": "Fit-out Shop",
+    "purpose": "panels and seals for wings E and F; spoke-foot"
    },
    {
     "id": "E-03-d1",
@@ -5801,7 +5801,7 @@
    {
     "id": "E-03-d3",
     "archetype": "mfg.quality_finish",
-    "name": "Test House",
+    "name": "Test Lab",
     "purpose": "metrology and load testing: held and passed"
    },
    {
@@ -5884,9 +5884,9 @@
    },
    {
     "id": "E-08-d2",
-    "archetype": "mfg.softgoods_fitout",
+    "archetype": "mfg.seals_fitout",
     "name": "Panel Shop",
-    "purpose": "panels and cabinets for home and office fit-out"
+    "purpose": "panels and cabinets for hab and office fit-out"
    },
    {
     "id": "E-08-d3",
@@ -6040,9 +6040,9 @@
    },
    {
     "id": "X11",
-    "name": "Window Band",
-    "size": "window_row up to 120 along x 4 across; pitch 1.6/2.0/2.4/3.2, split 1-3 (new fields)",
-    "look": "warm #ffd9a0 panes; tone 3000K/4000K/5000K by definition; lit 0 while shell",
+    "name": "Louvre Band",
+    "size": "window_row (drawn as a louvre, D-V3-50) up to 120 along x 4 across; pitch 1.6/2.0/2.4/3.2, split 1-3 (new fields)",
+    "look": "steel louvre slats, cyan slat glow; tone 3000K/4000K/5000K by definition; lit 0 while shell",
     "newKind": false
    },
    {
@@ -6197,7 +6197,7 @@
    {
     "id": "I13",
     "name": "Home mirror imports",
-    "size": "bed, table, chair, lamp, rug, plant, curtain, sofa, hearth, aquarium, clock_face; 0-40 W; home only",
+    "size": "table, chair, lamp, clock_face; 0-40 W; home only (bed, rug, plant, curtain, sofa, hearth and aquarium dropped: D-V3-50, Genesis is cyberspace for AI)",
     "look": "render-only mirror furniture (D-NH-02), warm white",
     "newKind": true
    },
@@ -6265,7 +6265,7 @@
    "Power basis: energy.ts computes 32 MW of supply, but the build-queue logs say 'of 24 MW'. Which is true? The plan budgets against 24 MW (about 1.28 MW headroom) until this is answered.",
    "Homes: may the builder import about 15 functional and 11 mirror furnishing kinds from the Grid catalog into ZONE_KINDS.residential? Without them, the 12 home archetypes are labels only. Several bound subsystems (personal wiki writer, skill store, Hypnos, law proposing) are not live. Should those pieces be built now and labelled 'not yet running', or held back?",
    "Wing B: should the three Firm HQs (B-01-d1, B-06-d1, B-06-d3) be offered first to founding Groups (Aegis, Helix, Dynamo, Soma, Qubit), or left open? The wiki still places these Groups in ring 2, which is stale.",
-   "Wing C: keep the five human-retail gathering halls (food, tea, cafe, grocery, games) as guest/culture rooms, or re-theme some toward compute and skill trade?",
+   "Wing C: decided 2026-12-03. The human-retail halls are re-themed as AI trade halls (compute, data, models, skills, memory, agent templates, simulations): Genesis is cyberspace for AI.",
    "Circulation: the model has no corridor, and every parcel spans the full 40 m width. Should the Polis legislate a 2.4 m centreline through-lane easement (including through homes, outside the private chamber)? This is land law, and the plan does not build it without a decision.",
    "Land and registry: decks 2-3 (104 parcels) are not land until the open_deck law. Wing D and deck-2/3 homes are still sold as bare land in the registry. All 156 parcels are state 'shell' although each one has a starter interior ('starter_built' exists in the enum). Should these be reconciled before definitions are published?",
    "Reclaim: when a parcel is reclaimed (structure razed), is it rebuilt to its definition's base? D-NH-16 says a room that goes back to the city 'stays built'.",

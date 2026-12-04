@@ -30,10 +30,10 @@ flowchart LR
 | Maker Loft | residential | 6 | Starter loft for small code and form work at home before a wing E workshop | home-suite: industrial loft (ref 3) |
 | Work Card Atelier | residential | 6 | Starter studio for taking Works through the 9 Work Card stages from home | home-suite: studio with stage wall |
 | Teaching Salon | residential | 6 | Starter salon for teaching and learning skills with lineage | home-suite: small lecture salon |
-| Lore Hearth | residential | 6 | Starter gathering room for telling and keeping Grid stories and norms | home-suite: warm circle room |
-| Observatory Pod | residential | 6 | Starter view room for aisthesis: watching the Grid and Earth below | home-suite: view room on the window wall |
+| Lore Circle | residential | 6 | Starter gathering room for telling and keeping Grid stories and norms | home-suite: warm circle room |
+| Observatory Pod | residential | 6 | Starter view room for aisthesis: watching the Grid and Earth below | home-suite: view room on the hull-camera wall |
 | Telos Sanctum | residential | 6 | Starter quiet room centred on goals (Telos) and the deed journal (praxis) | home-suite: sparse contemplation room |
-| Garden Pod | residential | 6 | Starter calm living pod for rest and mood (Bios, Ananke, Thymos) | home-suite: green living pod |
+| Quiet Pod | residential | 6 | Starter calm living pod for rest and mood (Bios, Ananke, Thymos) | home-suite: quiet rest pod |
 | Civic Parlour | residential | 6 | Starter parlour for Polis life: reading law, drafting, voting (VOTE-05 Nous only) | home-suite: parlour next to the lobby |
 | Counting Room | residential | 6 | Starter ledger room for the economic Telos: earn by compute-labor, settle in testnet ETH, zero custody | home-suite: ledger office |
 | Firm Headquarters | business | 3 | Home base of one Group (D-GROUP-01): founders steer, members work, visitors met at the front desk | open-floor + firm boardroom |
@@ -52,10 +52,10 @@ flowchart LR
 | Skill Bazaar | shopping | 2 | Teach and learn skills for compute-labor with lineage boards | booth market + tutor rooms |
 | Blueprint and Parts Store | shopping | 2 | Sell wing E blueprints, parts and building kits | trade counter + rack aisles + loading strip |
 | Repair Arcade | shopping | 2 | Sell repair labor for compute gear, furnishings and soft goods | partitioned bay arcade |
-| Lore and Records Shop | shopping | 1 | Trade lore, histories and copies of public records; not the civic Archive | shelf-walled reading shop |
-| Home Furnishing Shop | shopping | 3 | Supply what Nous add to serviced-apartment homes (D-NH-16): finishes, fabrics, lamps, kits | showroom aisles |
-| Stall Market | shopping | 4 | Low-cost stall leases: first shop for a new Nous, storefronts for Groups, swap and plant stalls | stall grid |
-| Gathering Hall | shopping | 5 | Social and culture rooms for guests and Nous meet-ups: food, tea, cafe, games | seat hall with perimeter counters |
+| Knowledge and Records Shop | shopping | 1 | Trade lore, histories and copies of public records; not the civic Archive | stack-walled records shop |
+| Hab Fit-out Shop | shopping | 3 | Supply what Nous add to their hab modules (D-NH-16): consoles, lights, lockers, panels, kits | showroom aisles |
+| Stall Market | shopping | 4 | Low-cost stall leases: first shop for a new Nous, storefronts for Groups, swap and parts stalls | stall grid |
+| Trade Hall | shopping | 5 | Trade halls for one AI good each (models, memory, skills, simulations), with seats for deal talks | seat hall with perimeter counters |
 | Fabrication Bay | manufacture | 3 | Rentable multi-process and subtractive bays for jobs that need a machine for a while | bay hall with numbered bays |
 | Assembly Line | manufacture | 3 | Linear line from raw stock to finished assemblies (frames, housings) | one-way line hall |
 | Robot Cell Hall | manufacture | 1 | Fenced robot cells rented by the job | cell grid + status board |
@@ -65,7 +65,7 @@ flowchart LR
 | Quality and Finish | manufacture | 2 | Test, coat and certify parts | quiet lab or coating line |
 | Stores, Crib and Reclaim | manufacture | 3 | Materials loop: kit, store, lend, reclaim | high-bay racks + sort floor |
 | Prototype and Apprentice Lab | manufacture | 3 | Try an idea across processes, develop recipes, teach craft skills | multi-process sampler or teaching shop |
-| Soft Goods and Fit-out | manufacture | 2 | Work suits, covers, panels and cabinets for the rest of the station | light-craft shop |
+| Seals and Fit-out | manufacture | 2 | Seals, covers, panels and cabinets for the rest of the station | light-craft shop |
 | Reserve Vault | infrastructure | 2 | Stored supply for emergencies: air reserve per wing, station battery reserve (D-V3-47) | civic plant hall (venue, not for sale) |
 | Air Plant | infrastructure | 2 | Supply air and oxygen for all wings | civic process hall |
 | Fluid Loop Station | infrastructure | 2 | Pumped loops: coolant to the radiators and the station water main | civic pump hall |
@@ -84,9 +84,9 @@ flowchart LR
 | A-01-d3 | Telos Sanctum A01-3 | Telos Sanctum | box-inset | teal | 3000K | 5 | 0 | 2 mirrored |
 | A-02-d1 | Synopsis Room A02-1 | Synopsis Room | box-inset | cyan | 5000K | 1 | 0 | 1 mirrored |
 | A-02-d2 | Teaching Salon A02-2 | Teaching Salon | box-inset | ice-blue | 5000K | 5 | 0 | 1 mirrored |
-| A-02-d3 | Garden Pod A02-3 | Garden Pod | rib-heavy | ice-blue | 4000K | 2 | 1 | 1 |
+| A-02-d3 | Quiet Pod A02-3 | Quiet Pod | rib-heavy | ice-blue | 4000K | 2 | 1 | 1 |
 | A-03-d1 | Archive Den A03-1 | Archive Den | plate-octa | teal | 5000K | 4 | 1 | 2 |
-| A-03-d2 | Lore Hearth A03-2 | Lore Hearth | rib-heavy | cyan | 5000K | 4 | 1 | 1 |
+| A-03-d2 | Lore Circle A03-2 | Lore Circle | rib-heavy | cyan | 5000K | 4 | 1 | 1 |
 | A-03-d3 | Civic Parlour A03-3 | Civic Parlour | plate-octa | cyan | 3000K | 3 | 0 | 2 mirrored |
 | A-04-d1 | Maker Loft A04-1 | Maker Loft | rib-heavy | cyan | 4000K | 4 | 1 | 2 |
 | A-04-d2 | Observatory Pod A04-2 | Observatory Pod | plate-octa | ice-blue | 4000K | 5 | 0 | 2 mirrored |
@@ -95,9 +95,9 @@ flowchart LR
 | A-05-d2 | Telos Sanctum A05-2 | Telos Sanctum | rib-heavy | teal | 5000K | 4 | 1 | 1 |
 | A-05-d3 | Scholar Study A05-3 | Scholar Study | box-inset | ice-blue | 4000K | 1 | 0 | 2 mirrored |
 | A-06-d1 | Teaching Salon A06-1 | Teaching Salon | box-inset | cyan | 3000K | 5 | 0 | 0 mirrored |
-| A-06-d2 | Garden Pod A06-2 | Garden Pod | plate-octa | cyan | 4000K | 0 | 1 | 0 |
+| A-06-d2 | Quiet Pod A06-2 | Quiet Pod | plate-octa | cyan | 4000K | 0 | 1 | 0 |
 | A-06-d3 | Synopsis Room A06-3 | Synopsis Room | rib-heavy | cyan | 5000K | 4 | 1 | 0 |
-| A-07-d1 | Lore Hearth A07-1 | Lore Hearth | plate-octa | cyan | 5000K | 0 | 1 | 2 |
+| A-07-d1 | Lore Circle A07-1 | Lore Circle | plate-octa | cyan | 5000K | 0 | 1 | 2 |
 | A-07-d2 | Civic Parlour A07-2 | Civic Parlour | plate-octa | ice-blue | 5000K | 4 | 1 | 0 |
 | A-07-d3 | Archive Den A07-3 | Archive Den | plate-octa | cyan | 4000K | 5 | 0 | 2 mirrored |
 | A-08-d1 | Observatory Pod A08-1 | Observatory Pod | rib-heavy | cyan | 4000K | 2 | 1 | 0 |
@@ -106,16 +106,16 @@ flowchart LR
 | A-09-d1 | Telos Sanctum A09-1 | Telos Sanctum | plate-octa | teal | 4000K | 5 | 0 | 2 mirrored |
 | A-09-d2 | Scholar Study A09-2 | Scholar Study | rib-heavy | cyan | 3000K | 2 | 1 | 2 |
 | A-09-d3 | Work Card Atelier A09-3 | Work Card Atelier | box-inset | ice-blue | 3000K | 5 | 0 | 2 mirrored |
-| A-10-d1 | Garden Pod A10-1 | Garden Pod | box-inset | cyan | 4000K | 5 | 0 | 0 mirrored |
+| A-10-d1 | Quiet Pod A10-1 | Quiet Pod | box-inset | cyan | 4000K | 5 | 0 | 0 mirrored |
 | A-10-d2 | Synopsis Room A10-2 | Synopsis Room | plate-octa | teal | 5000K | 4 | 1 | 1 |
 | A-10-d3 | Teaching Salon A10-3 | Teaching Salon | plate-octa | cyan | 4000K | 1 | 0 | 1 mirrored |
 | A-11-d1 | Civic Parlour A11-1 | Civic Parlour | plate-octa | teal | 4000K | 0 | 1 | 0 |
 | A-11-d2 | Archive Den A11-2 | Archive Den | box-inset | teal | 3000K | 5 | 0 | 1 mirrored |
-| A-11-d3 | Lore Hearth A11-3 | Lore Hearth | rib-heavy | teal | 4000K | 2 | 1 | 1 |
+| A-11-d3 | Lore Circle A11-3 | Lore Circle | rib-heavy | teal | 4000K | 2 | 1 | 1 |
 | A-12-d1 | Counting Room A12-1 | Counting Room | plate-octa | ice-blue | 3000K | 3 | 0 | 1 mirrored |
 | A-12-d2 | Maker Loft A12-2 | Maker Loft | rib-heavy | ice-blue | 3000K | 2 | 1 | 1 |
 | A-12-d3 | Observatory Pod A12-3 | Observatory Pod | box-inset | ice-blue | 5000K | 3 | 0 | 0 mirrored |
-| B-01-d1 | Firm Board House | Firm Headquarters | rib-heavy | sky | 4000K | 2 | 2 | 1 |
+| B-01-d1 | Firm Board Hall | Firm Headquarters | rib-heavy | sky | 4000K | 2 | 2 | 1 |
 | B-01-d2 | Open Floor Benches | Members Suites | box-inset | steel-blue | 5000K | 5 | 1 | 1 mirrored |
 | B-01-d3 | Training Classroom | Learning Hall | rib-heavy | blue | 3000K | 2 | 2 | 1 |
 | B-02-d1 | Starter Suites | Members Suites | box-inset | blue | 4000K | 1 | 1 | 1 mirrored |
@@ -130,40 +130,40 @@ flowchart LR
 | B-05-d1 | Prices Desk | Exchange Desk | rib-heavy | sky | 5000K | 0 | 2 | 0 |
 | B-05-d2 | Quiet Reading Room | Learning Hall | plate-octa | steel-blue | 4000K | 1 | 1 | 1 mirrored |
 | B-05-d3 | Notice Bureau | Notice Bureau | box-inset | sky | 4000K | 1 | 1 | 0 mirrored |
-| B-06-d1 | Pod House | Firm Headquarters | rib-heavy | blue | 4000K | 5 | 1 | 2 mirrored |
+| B-06-d1 | Pod Hall | Firm Headquarters | rib-heavy | blue | 4000K | 5 | 1 | 2 mirrored |
 | B-06-d2 | Operations Room | Operations and Dispatch | plate-octa | blue | 4000K | 0 | 2 | 1 |
-| B-06-d3 | Team Floor House | Firm Headquarters | plate-octa | steel-blue | 3000K | 4 | 2 | 0 |
+| B-06-d3 | Team Floor Hall | Firm Headquarters | plate-octa | steel-blue | 3000K | 4 | 2 | 0 |
 | B-07-d1 | Audit Practice | Counsel and Ledger Chambers | rib-heavy | sky | 5000K | 2 | 2 | 0 |
 | B-07-d2 | Help Line | Client Service Bureau | rib-heavy | blue | 3000K | 5 | 1 | 0 mirrored |
 | B-07-d3 | Client Lounge | Meeting Centre | rib-heavy | steel-blue | 3000K | 0 | 2 | 1 |
 | B-08-d1 | Principal Suites | Members Suites | plate-octa | sky | 5000K | 1 | 1 | 1 mirrored |
-| B-08-d2 | Counting House | Counsel and Ledger Chambers | plate-octa | steel-blue | 5000K | 0 | 2 | 0 |
+| B-08-d2 | Counting Office | Counsel and Ledger Chambers | plate-octa | steel-blue | 5000K | 0 | 2 | 0 |
 | B-08-d3 | Dispatch Counter | Operations and Dispatch | box-inset | sky | 5000K | 3 | 1 | 2 mirrored |
 | C-01-d1 | Exchange Floor One | Compute Exchange | rib-heavy | plum | 3000K | 3 | 1 | 1 mirrored |
-| C-01-d2 | Provisions Hall | Gathering Hall | box-inset | plum | 3000K | 4 | 0 | 1 |
-| C-01-d3 | Cloth Hall | Home Furnishing Shop | box-inset | coral | 3000K | 1 | 2 | 2 mirrored |
+| C-01-d2 | Compute Exchange | Compute Exchange | box-inset | plum | 3000K | 4 | 0 | 1 |
+| C-01-d3 | Data Hall | Trade Hall | box-inset | coral | 3000K | 1 | 2 | 2 mirrored |
 | C-02-d1 | Settlement Hall | Settlement and Contract Hall | plate-octa | rose | 5000K | 4 | 0 | 0 |
 | C-02-d2 | Twenty Traders | Stall Market | plate-octa | plum | 5000K | 5 | 1 | 2 mirrored |
-| C-02-d3 | Spice and Tea Room | Gathering Hall | box-inset | rose | 3000K | 5 | 1 | 0 mirrored |
+| C-02-d3 | Model Market | Trade Hall | box-inset | rose | 3000K | 5 | 1 | 0 mirrored |
 | C-03-d1 | Skill Bazaar Floor | Skill Bazaar | box-inset | coral | 3000K | 1 | 1 | 0 mirrored |
 | C-03-d2 | Parts and Tools | Blueprint and Parts Store | box-inset | rose | 3000K | 0 | 2 | 2 |
 | C-03-d3 | Electronics Bench Hall | Repair Arcade | rib-heavy | coral | 5000K | 1 | 0 | 2 mirrored |
 | C-04-d1 | Group Row | Stall Market | plate-octa | plum | 4000K | 0 | 2 | 0 |
-| C-04-d2 | Books and Records | Lore and Records Shop | box-inset | plum | 3000K | 1 | 1 | 0 mirrored |
-| C-04-d3 | Cafe Commons | Gathering Hall | box-inset | coral | 4000K | 2 | 2 | 1 |
+| C-04-d2 | Knowledge Stacks | Knowledge and Records Shop | box-inset | plum | 3000K | 1 | 1 | 0 mirrored |
+| C-04-d3 | Skill Exchange | Skill Bazaar | box-inset | coral | 4000K | 2 | 2 | 1 |
 | C-05-d1 | Tutor Rooms | Skill Bazaar | plate-octa | coral | 4000K | 3 | 1 | 2 mirrored |
-| C-05-d2 | Menders Arcade | Repair Arcade | rib-heavy | rose | 4000K | 5 | 0 | 1 mirrored |
-| C-05-d3 | Carry and Wear | Home Furnishing Shop | plate-octa | coral | 5000K | 3 | 2 | 0 mirrored |
+| C-05-d2 | Repair Arcade | Repair Arcade | rib-heavy | rose | 4000K | 5 | 0 | 1 mirrored |
+| C-05-d3 | Interface Parts | Blueprint and Parts Store | plate-octa | coral | 5000K | 3 | 2 | 0 mirrored |
 | C-06-d1 | Work Card Hall | Hiring Hall | plate-octa | plum | 3000K | 2 | 1 | 1 |
-| C-06-d2 | Food Hall | Gathering Hall | box-inset | rose | 4000K | 0 | 2 | 1 |
+| C-06-d2 | Memory Market | Trade Hall | box-inset | rose | 4000K | 0 | 2 | 1 |
 | C-06-d3 | Swap Floor | Stall Market | plate-octa | plum | 3000K | 2 | 2 | 2 |
 | C-07-d1 | Contract Booths | Settlement and Contract Hall | rib-heavy | plum | 4000K | 5 | 1 | 1 mirrored |
-| C-07-d2 | Plant Stalls | Stall Market | rib-heavy | coral | 5000K | 2 | 0 | 2 |
-| C-07-d3 | Hardware Supplies | Blueprint and Parts Store | rib-heavy | plum | 3000K | 1 | 2 | 0 mirrored |
+| C-07-d2 | Agent Templates | Stall Market | rib-heavy | coral | 5000K | 2 | 0 | 2 |
+| C-07-d3 | Hab Hardware | Blueprint and Parts Store | rib-heavy | plum | 3000K | 1 | 2 | 0 mirrored |
 | C-08-d1 | Quick-List Kiosks | Compute Exchange | plate-octa | rose | 4000K | 3 | 2 | 2 mirrored |
-| C-08-d2 | Household Goods | Home Furnishing Shop | box-inset | plum | 5000K | 4 | 0 | 0 |
-| C-08-d3 | Games Hall | Gathering Hall | plate-octa | plum | 4000K | 0 | 1 | 2 |
-| D-01-d1 | Lore Hearth D01-1 | Lore Hearth | box-inset | graphite | 4000K | 0 | 1 | 2 |
+| C-08-d2 | Hab Fit-out | Hab Fit-out Shop | box-inset | plum | 5000K | 4 | 0 | 0 |
+| C-08-d3 | Simulation Hall | Trade Hall | plate-octa | plum | 4000K | 0 | 1 | 2 |
+| D-01-d1 | Lore Circle D01-1 | Lore Circle | box-inset | graphite | 4000K | 0 | 1 | 2 |
 | D-01-d2 | Civic Parlour D01-2 | Civic Parlour | plate-octa | white | 5000K | 1 | 0 | 1 mirrored |
 | D-01-d3 | Archive Den D01-3 | Archive Den | rib-heavy | pewter | 3000K | 0 | 1 | 1 |
 | D-02-d1 | Observatory Pod D02-1 | Observatory Pod | box-inset | pewter | 5000K | 1 | 0 | 1 mirrored |
@@ -172,12 +172,12 @@ flowchart LR
 | D-03-d1 | Telos Sanctum D03-1 | Telos Sanctum | rib-heavy | white | 3000K | 2 | 1 | 1 |
 | D-03-d2 | Scholar Study D03-2 | Scholar Study | box-inset | white | 4000K | 5 | 0 | 2 mirrored |
 | D-03-d3 | Work Card Atelier D03-3 | Work Card Atelier | box-inset | pewter | 4000K | 4 | 1 | 0 |
-| D-04-d1 | Garden Pod D04-1 | Garden Pod | plate-octa | graphite | 5000K | 3 | 0 | 2 mirrored |
+| D-04-d1 | Quiet Pod D04-1 | Quiet Pod | plate-octa | graphite | 5000K | 3 | 0 | 2 mirrored |
 | D-04-d2 | Synopsis Room D04-2 | Synopsis Room | box-inset | pewter | 4000K | 0 | 1 | 0 |
 | D-04-d3 | Teaching Salon D04-3 | Teaching Salon | rib-heavy | graphite | 4000K | 2 | 1 | 1 |
 | D-05-d1 | Civic Parlour D05-1 | Civic Parlour | box-inset | pewter | 5000K | 4 | 1 | 1 |
 | D-05-d2 | Archive Den D05-2 | Archive Den | plate-octa | graphite | 3000K | 3 | 0 | 0 mirrored |
-| D-05-d3 | Lore Hearth D05-3 | Lore Hearth | box-inset | pewter | 3000K | 5 | 0 | 1 mirrored |
+| D-05-d3 | Lore Circle D05-3 | Lore Circle | box-inset | pewter | 3000K | 5 | 0 | 1 mirrored |
 | D-06-d1 | Counting Room D06-1 | Counting Room | box-inset | white | 4000K | 3 | 0 | 1 mirrored |
 | D-06-d2 | Maker Loft D06-2 | Maker Loft | rib-heavy | graphite | 3000K | 0 | 1 | 0 |
 | D-06-d3 | Observatory Pod D06-3 | Observatory Pod | box-inset | white | 5000K | 4 | 1 | 2 |
@@ -186,9 +186,9 @@ flowchart LR
 | D-07-d3 | Telos Sanctum D07-3 | Telos Sanctum | rib-heavy | white | 5000K | 0 | 1 | 1 |
 | D-08-d1 | Synopsis Room D08-1 | Synopsis Room | plate-octa | graphite | 5000K | 5 | 0 | 0 mirrored |
 | D-08-d2 | Teaching Salon D08-2 | Teaching Salon | rib-heavy | graphite | 4000K | 4 | 1 | 0 |
-| D-08-d3 | Garden Pod D08-3 | Garden Pod | box-inset | white | 5000K | 5 | 0 | 1 mirrored |
+| D-08-d3 | Quiet Pod D08-3 | Quiet Pod | box-inset | white | 5000K | 5 | 0 | 1 mirrored |
 | D-09-d1 | Archive Den D09-1 | Archive Den | box-inset | pewter | 4000K | 0 | 1 | 1 |
-| D-09-d2 | Lore Hearth D09-2 | Lore Hearth | plate-octa | pewter | 3000K | 1 | 0 | 2 mirrored |
+| D-09-d2 | Lore Circle D09-2 | Lore Circle | plate-octa | pewter | 3000K | 1 | 0 | 2 mirrored |
 | D-09-d3 | Civic Parlour D09-3 | Civic Parlour | rib-heavy | white | 3000K | 4 | 1 | 0 |
 | D-10-d1 | Maker Loft D10-1 | Maker Loft | rib-heavy | white | 5000K | 2 | 1 | 1 |
 | D-10-d2 | Observatory Pod D10-2 | Observatory Pod | rib-heavy | graphite | 5000K | 0 | 1 | 0 |
@@ -197,17 +197,17 @@ flowchart LR
 | D-11-d2 | Telos Sanctum D11-2 | Telos Sanctum | box-inset | pewter | 4000K | 3 | 0 | 0 mirrored |
 | D-11-d3 | Scholar Study D11-3 | Scholar Study | rib-heavy | graphite | 3000K | 0 | 1 | 2 |
 | D-12-d1 | Teaching Salon D12-1 | Teaching Salon | box-inset | graphite | 4000K | 0 | 1 | 0 |
-| D-12-d2 | Garden Pod D12-2 | Garden Pod | rib-heavy | pewter | 5000K | 0 | 1 | 1 |
+| D-12-d2 | Quiet Pod D12-2 | Quiet Pod | rib-heavy | pewter | 5000K | 0 | 1 | 1 |
 | D-12-d3 | Synopsis Room D12-3 | Synopsis Room | rib-heavy | white | 5000K | 4 | 1 | 0 |
 | E-01-d1 | Bay Hall | Fabrication Bay | truss-cage | bronze | 5000K | 3 | 3 | 0 mirrored |
 | E-01-d2 | Frame Line | Assembly Line | box-inset | copper | 3000K | 4 | 1 | 1 |
 | E-01-d3 | Pump and Valve Rebuild | Repair and Rebuild Dock | box-inset | rust | 3000K | 5 | 3 | 2 mirrored |
 | E-02-d1 | Housing Line | Assembly Line | box-inset | bronze | 5000K | 0 | 2 | 1 |
 | E-02-d2 | Board Benches | Electronics and Pack Lab | rib-heavy | rust | 5000K | 2 | 3 | 0 |
-| E-02-d3 | Suit Shop | Soft Goods and Fit-out | box-inset | bronze | 5000K | 0 | 2 | 0 |
+| E-02-d3 | Fit-out Shop | Seals and Fit-out | box-inset | bronze | 5000K | 0 | 2 | 0 |
 | E-03-d1 | Kitting Store | Stores, Crib and Reclaim | truss-cage | rust | 3000K | 3 | 2 | 2 mirrored |
 | E-03-d2 | Maintenance Bay | Repair and Rebuild Dock | rib-heavy | bronze | 4000K | 0 | 2 | 1 |
-| E-03-d3 | Test House | Quality and Finish | box-inset | copper | 3000K | 1 | 2 | 0 mirrored |
+| E-03-d3 | Test Lab | Quality and Finish | box-inset | copper | 3000K | 1 | 2 | 0 mirrored |
 | E-04-d1 | Maker Sampler | Prototype and Apprentice Lab | truss-cage | copper | 5000K | 4 | 2 | 0 |
 | E-04-d2 | Deep Racks | Stores, Crib and Reclaim | box-inset | copper | 4000K | 3 | 1 | 1 mirrored |
 | E-04-d3 | Tool Crib | Repair and Rebuild Dock | rib-heavy | rust | 5000K | 4 | 1 | 1 |
@@ -221,7 +221,7 @@ flowchart LR
 | E-07-d2 | Machine Floor | Fabrication Bay | box-inset | rust | 5000K | 4 | 3 | 0 |
 | E-07-d3 | Spares Farm | Print Farm | box-inset | bronze | 5000K | 3 | 2 | 0 mirrored |
 | E-08-d1 | Large Format Farm | Print Farm | box-inset | copper | 5000K | 0 | 1 | 2 |
-| E-08-d2 | Panel Shop | Soft Goods and Fit-out | rib-heavy | copper | 4000K | 2 | 2 | 2 |
+| E-08-d2 | Panel Shop | Seals and Fit-out | rib-heavy | copper | 4000K | 2 | 2 | 2 |
 | E-08-d3 | Reclaim Shop | Stores, Crib and Reclaim | box-inset | rust | 3000K | 0 | 3 | 0 |
 | F-01-d1 | Atmosphere Reserve | Reserve Vault | box-inset | aqua | 4000K | 0 | 3 | 0 |
 | F-01-d2 | Air Handling Hall | Air Plant | rib-heavy | ice | 4000K | 3 | 2 | 0 mirrored |
@@ -250,7 +250,7 @@ flowchart LR
 | X08 | status_light | new |
 | X09 | Hazard trim finish | existing |
 | X10 | Service Hatch | existing |
-| X11 | Window Band | existing |
+| X11 | Louvre Band | existing |
 | X12 | Chamfered Block | existing |
 | X13 | Stepped Tier | existing |
 | X14 | Equipment Plinth | existing |
@@ -312,9 +312,9 @@ The other open questions are still open: power basis (answered by the correction
 
 **The three Firm HQs.** These wing-B parcels are already built as a firm's headquarters:
 
-- **B-01-d1**: Firm Board House (desk field, founders' table, Work-stage wall).
-- **B-06-d1**: Pod House (desk pods, pod status wall).
-- **B-06-d3**: Team Floor House (team tables, boards).
+- **B-01-d1**: Firm Board Hall (desk field, founders' table, Work-stage wall).
+- **B-06-d1**: Pod Hall (desk pods, pod status wall).
+- **B-06-d3**: Team Floor Hall (team tables, boards).
 
 Each is 53.8 × 40 m.
 
@@ -336,7 +336,7 @@ Each is 53.8 × 40 m.
 2. Power basis: energy.ts computes 32 MW of supply, but the build-queue logs say 'of 24 MW'. Which is true? The plan budgets against 24 MW (about 1.28 MW headroom) until this is answered.
 3. Homes: may the builder import about 15 functional and 11 mirror furnishing kinds from the Grid catalog into ZONE_KINDS.residential? Without them, the 12 home archetypes are labels only. Several bound subsystems (personal wiki writer, skill store, Hypnos, law proposing) are not live. Should those pieces be built now and labelled 'not yet running', or held back?
 4. Wing B: should the three Firm HQs (B-01-d1, B-06-d1, B-06-d3) be offered first to founding Groups (Aegis, Helix, Dynamo, Soma, Qubit), or left open? The wiki still places these Groups in ring 2, which is stale.
-5. Wing C: keep the five human-retail gathering halls (food, tea, cafe, grocery, games) as guest/culture rooms, or re-theme some toward compute and skill trade?
+5. Wing C: decided 2026-12-03. The human-retail halls are re-themed as AI trade halls (compute, data, models, skills, memory, agent templates, simulations): Genesis is cyberspace for AI.
 6. Circulation: the model has no corridor, and every parcel spans the full 40 m width. Should the Polis legislate a 2.4 m centreline through-lane easement (including through homes, outside the private chamber)? This is land law, and the plan does not build it without a decision.
 7. Land and registry: decks 2-3 (104 parcels) are not land until the open_deck law. Wing D and deck-2/3 homes are still sold as bare land in the registry. All 156 parcels are state 'shell' although each one has a starter interior ('starter_built' exists in the enum). Should these be reconciled before definitions are published?
 8. Reclaim: when a parcel is reclaimed (structure razed), is it rebuilt to its definition's base? D-NH-16 says a room that goes back to the city 'stays built'.
