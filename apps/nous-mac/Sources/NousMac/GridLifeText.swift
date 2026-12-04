@@ -7,6 +7,19 @@ import Foundation
 /// not answer is "not known", never 0 or "met": a balance the Grid did not give is not an empty
 /// wallet, and a standing it did not give is not good standing.
 enum GridLifeText {
+    enum Section: Equatable { case reading, unknown, offGrid, joined }
+
+    /// What the section is, from the Brain's last answer: in or outside a Grid only when the Brain
+    /// said so; an older Brain, an error or an odd answer is not known — never hidden.
+    static func section(_ value: JSON?, problem: String?) -> Section {
+        guard let value else { return problem == nil ? .reading : .unknown }
+        switch value["joined"] {
+        case .bool(true): return .joined
+        case .bool(false): return .offGrid
+        default: return .unknown
+        }
+    }
+
     /// `standing` from `/api/v1/civic/dues` (D-MONEY-10: "met" or "denied").
     static func standing(_ value: String?) -> (text: String, denied: Bool) {
         switch value {
