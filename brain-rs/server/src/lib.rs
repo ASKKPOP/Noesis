@@ -20,6 +20,7 @@ pub mod grid_tools;
 pub mod home;
 pub mod hooks;
 pub mod http;
+pub mod journal;
 pub mod llm;
 pub mod mcp;
 pub mod mind;

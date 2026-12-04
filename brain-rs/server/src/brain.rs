@@ -264,6 +264,8 @@ pub struct Brain {
     pub bridge: BridgeGate,
     /// `None` when the Brain was started without a data folder (nothing persists).
     pub db: Option<Mutex<Databases>>,
+    /// The data folder, for the chat's journal (`journal.rs`).
+    pub data_dir: Option<PathBuf>,
     /// Without a data folder, memories live here until the Brain stops (`:memory:`).
     pub scratch: Option<Mutex<Connection>>,
     /// The mood: chat moves it, `/local/state` reports it.
@@ -329,6 +331,7 @@ impl Brain {
             location: settings.location.clone(),
             bridge,
             db,
+            data_dir: settings.data_dir.clone(),
             scratch,
             llm,
         })
@@ -510,6 +513,7 @@ impl Brain {
                 ]));
             }) as crate::own_tools::Ask
         });
+        let journal_tick = tick.clone();
         let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask }, grid };
         let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text, on_grid);
         let system = if on_grid { format!("{system}{}", chat::tools_note(&self.grid_name)) } else { format!("{system}{}", chat::OWN_TOOLS_NOTE) };
@@ -521,7 +525,17 @@ impl Brain {
                 f(e);
             }
         };
-        let hooks = crate::tool_loop::RunHooks { on_event: events.as_ref().map(|_| &emit as &(dyn Fn(Value) + Send + Sync)), should_stop: Some(&should_stop) };
+        let journal_dir = self.data_dir.clone();
+        let record = move |c: crate::tool_loop::Call<'_>| {
+            if let Some(dir) = &journal_dir {
+                crate::journal::record(dir, journal_tick(), c.tool, c.input, c.output_sha256, c.is_error);
+            }
+        };
+        let hooks = crate::tool_loop::RunHooks {
+            on_event: events.as_ref().map(|_| &emit as &(dyn Fn(Value) + Send + Sync)),
+            should_stop: Some(&should_stop),
+            on_call: Some(&record),
+        };
         let result = match crate::tool_loop::run_tools_with(self, &self.llm, &tools, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await {
             Ok(r) => r,
             Err(Failure::Llm(why)) => return (ChatAnswer::ModelFailed(why), Vec::new()),

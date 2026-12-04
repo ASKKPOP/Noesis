@@ -16,6 +16,7 @@ use noesis_brain_server::brain::{Brain, Settings};
 use noesis_brain_server::env::llm_settings;
 use noesis_brain_server::grid::{GridLink, TokenManager};
 use noesis_brain_server::http::{router, App};
+use noesis_brain_server::journal::JOURNAL_FILE;
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
 use stub::{mask_now, Stub};
@@ -36,6 +37,14 @@ fn request(req: &J) -> Request<Body> {
         .header("Content-Length", body.len())
         .body(Body::from(body))
         .unwrap()
+}
+
+/// A journal line's time as the fixture writes it, after checking its form (UTC, `isoformat()`).
+fn mask_time(line: &str) -> String {
+    let rest = line.strip_prefix("{\"time\": \"").expect("time first");
+    let (time, tail) = rest.split_once('"').expect("a closed string");
+    assert!((time.len() == 25 || time.len() == 32) && time.ends_with("+00:00") && &time[10..11] == "T", "{time}");
+    format!("{{\"time\": \"<now>\"{tail}")
 }
 
 #[tokio::test]
@@ -102,6 +111,12 @@ async fn chat_on_a_grid_is_python_s() {
         assert_eq!(J::Array(goals), scenario["goals"], "{name}: the goals");
         let reminders: Vec<J> = brain.lock_mind().reminders.pending().iter().map(|r| json!({"id": r.id, "note": r.note, "due_tick": r.due_tick})).collect();
         assert_eq!(J::Array(reminders), scenario["reminders"], "{name}: the reminders");
+        // the chat's journal, line for line (no file where no tool ran)
+        let journal = std::fs::read_to_string(tmp.path().join("brain-data").join(JOURNAL_FILE)).ok().map(|text| {
+            assert!(text.ends_with('\n'), "{name}: the journal ends with a newline");
+            J::Array(text.lines().map(|l| J::String(mask_time(l))).collect())
+        });
+        assert_eq!(journal.unwrap_or(J::Null), scenario["journal"], "{name}: the journal");
     }
     assert!(checked >= 8, "only {checked} requests replayed");
 }

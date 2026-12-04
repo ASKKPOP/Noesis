@@ -471,6 +471,8 @@ def create_brain_app(
         # O1b — the self-scheduled task queue persists next to nous.db (disabled when
         # data_dir is None) so pending tasks survive a Brain restart.
         scheduler_db_dir=data_dir,
+        # What chat's tools ran, one line each (chat-journal.jsonl).
+        journal_dir=data_dir,
     )
 
     # Build RPC server
