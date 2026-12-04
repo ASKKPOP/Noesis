@@ -51,6 +51,7 @@ from types import SimpleNamespace
 from scripts.parity_local import local_http_fixture, pyyaml_fixture, sqlite_fixture
 from scripts.parity_chat import llm_wire_fixture, local_chat_fixture
 from scripts.parity_grid_relay import grid_relay_fixture
+from scripts.parity_enrollment import enrollment_fixture
 from scripts.parity_float_repr import float_repr_fixture
 from scripts.parity_ticks import ticks_quiet_fixture
 from scripts.parity_clock import own_clock_fixture
@@ -856,6 +857,7 @@ FIXTURES = {
     "hooks_wired": hooks_wired_fixture,
     "hooks": hooks_fixture,
     "grid_relay": grid_relay_fixture,
+    "enrollment": enrollment_fixture,
     "float_repr": float_repr_fixture,
 }
 

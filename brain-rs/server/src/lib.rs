@@ -15,6 +15,7 @@ pub mod chat;
 pub mod clock;
 pub mod compact;
 pub mod env;
+pub mod grid;
 pub mod grid_tools;
 pub mod home;
 pub mod hooks;

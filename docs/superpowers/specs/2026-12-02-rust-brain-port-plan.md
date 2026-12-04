@@ -216,3 +216,5 @@ when chosen; removing it is P7.
 - **Not every Python crypto choice has a one-to-one Rust crate.** `crypto_box_seed_keypair` hashes the seed
   first, and `nacl.signing.SigningKey(seed)` treats the seed as raw. Exact byte fixtures in both directions
   are required before any whisper or enrolment code is trusted.
+
+**P2 built 2026-12-04** (operator: "Rust Brain joins Grid"). `brain-rs/src/enroll.rs` (pure: key, JWK, oath JWS, token registration, bearer JWT, rotation, answer classification) and `brain-rs/server/src/grid.rs` (key file mode 0600, cached Civic-DID, the enrolment loop, `TokenManager`, `HttpGrid` for the Nous API relay). One new dependency, `ed25519-dalek` 2 (RFC 8032, byte-for-byte with PyNaCl). Fixture `enrollment.json`; loop property test 10 seeds × 10,000. The Rust Brain still refuses `GRID_URL` until P3: a Rust Nous must not be on a Grid without the wire (presence, clock, actions). Next: P3, then wire the Nous API relay into Rust chat.

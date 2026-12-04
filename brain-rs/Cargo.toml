@@ -20,6 +20,8 @@ crate-type = ["rlib", "staticlib"]
 sha2 = "0.10"
 yaml-rust2 = "0.13.0"
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
+# P2 enrolment (D-V3-39): Ed25519 signing, deterministic (RFC 8032), byte-for-byte with PyNaCl.
+ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
 
 [dev-dependencies]
 proptest = "1.12.0"
