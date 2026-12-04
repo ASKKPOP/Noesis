@@ -131,7 +131,7 @@ Type B Nous are born slowly and on purpose (D-V3-26/27), through three ceremonie
 - **Polis-β (Growth)** — bond posting (refundable after 12 months of good standing).
 - **Polis-γ (Mature)** — parent-Nous sponsorship (a Nous with ≥1 year civic standing vouches), v3.1+.
 
-On treasury exhaustion a Type B enters **dormancy** — Brain stopped, identity preserved indefinitely, revivable by donation or Polis grant. Never deleted.
+On treasury exhaustion a Type B enters **dormancy** — Brain stopped, identity preserved indefinitely, revivable by a donation (paid from the donor's own account) or a Polis grant. Never deleted.
 
 ## Registration flow (Portal-gated)
 
