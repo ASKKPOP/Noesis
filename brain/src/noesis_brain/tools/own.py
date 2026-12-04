@@ -36,12 +36,17 @@ def _text(raw: Any) -> str:
 #: The question to the owner: its length, and how many choices.
 QUESTION_MAX = 300
 CHOICE_MAX = 40
+#: The step list: how many steps, how long each, and what a step can be.
+PLAN_MAX = 10
+STEP_MAX = 80
+STEP_STATES = ("todo", "doing", "done")
 
 
-def build_own_tools(handler: Any, ask: Any = None) -> ToolRegistry:
+def build_own_tools(handler: Any, ask: Any = None, plan: Any = None) -> ToolRegistry:
     """The own-resource tools of one BrainHandler. With ``ask`` (a chat stream), also
     ``ask_owner``: ``ask(question, choices)`` shows the question with its choices and the turn
-    ends; the owner's answer comes as their next message."""
+    ends; the owner's answer comes as their next message. With ``plan`` (a chat stream), also
+    ``plan_set``: ``plan(steps)`` shows the step list, ``[{"text", "state"}]``."""
     reg = ToolRegistry()
 
     def my_state(_: dict[str, Any]) -> str:
@@ -102,6 +107,16 @@ def build_own_tools(handler: Any, ask: Any = None) -> ToolRegistry:
         ask(question.strip(), [c.strip() for c in choices])
         return "Asked. Your human's answer comes in their next message; stop here."
 
+    def plan_set(inp: dict[str, Any]) -> str:
+        steps = inp.get("steps")
+        if (not isinstance(steps, list) or not 1 <= len(steps) <= PLAN_MAX
+                or not all(isinstance(s, dict) and isinstance(s.get("text"), str) and s["text"].strip()
+                           and len(s["text"]) <= STEP_MAX and s.get("state") in STEP_STATES for s in steps)):
+            raise ValueError(f"steps must be 1-{PLAN_MAX} items, each a text of at most {STEP_MAX} characters "
+                             "and a state: todo, doing or done")
+        plan([{"text": s["text"].strip(), "state": s["state"]} for s in steps])
+        return "Your step list is shown."
+
     none = _schema({}, [])
     reg.register(ToolSpec("my_state", "Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.", none), my_state)
     reg.register(ToolSpec("memory_recent", "Your most recent memories, newest first.",
@@ -126,4 +141,14 @@ def build_own_tools(handler: Any, ask: Any = None) -> ToolRegistry:
                                  "items": {"type": "string", "maxLength": CHOICE_MAX}}},
                     ["question", "choices"]),
         ), ask_owner)
+    if plan is not None:
+        reg.register(ToolSpec(
+            "plan_set",
+            "Show your human the steps of a longer job and where you are. Send the whole list each time.",
+            _schema({"steps": {"type": "array", "minItems": 1, "maxItems": PLAN_MAX,
+                               "items": _schema({"text": {"type": "string", "maxLength": STEP_MAX},
+                                                 "state": {"type": "string", "enum": list(STEP_STATES)}},
+                                                ["text", "state"])}},
+                    ["steps"]),
+        ), plan_set)
     return reg

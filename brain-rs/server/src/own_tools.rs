@@ -23,9 +23,15 @@ pub const MEMORY_MAX: i64 = 20;
 /// `QUESTION_MAX`, `CHOICE_MAX`: the question to the owner and each of its answers.
 pub const QUESTION_MAX: usize = 300;
 pub const CHOICE_MAX: usize = 40;
+/// `PLAN_MAX`, `STEP_MAX`, `STEP_STATES`: the step list.
+pub const PLAN_MAX: usize = 10;
+pub const STEP_MAX: usize = 80;
+pub const STEP_STATES: [&str; 3] = ["todo", "doing", "done"];
 
 /// `ask(question, choices)`: shows the question (a stream turn only).
 pub type Ask = Arc<dyn Fn(String, Vec<String>) + Send + Sync>;
+/// `plan(steps)`: shows the step list, `[{"text", "state"}]` (a stream turn only).
+pub type Plan = Arc<dyn Fn(Value) + Send + Sync>;
 
 fn out(v: &Value) -> String {
     dumps_canonical(v, false)
@@ -69,6 +75,8 @@ pub struct OwnTools {
     pub tick: Arc<dyn Fn() -> i64 + Send + Sync>,
     /// With a chat stream, `ask_owner` is offered and shows its question through this.
     pub ask: Option<Ask>,
+    /// With a chat stream, `plan_set` is offered and shows the step list through this.
+    pub plan: Option<Plan>,
 }
 
 impl OwnTools {
@@ -76,9 +84,9 @@ impl OwnTools {
         ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list"]
     }
 
-    /// Whether `name` is one of these tools (`ask_owner` only on a stream).
+    /// Whether `name` is one of these tools (`ask_owner` and `plan_set` only on a stream).
     pub fn has(&self, name: &str) -> bool {
-        Self::names().contains(&name) || (self.ask.is_some() && name == "ask_owner")
+        Self::names().contains(&name) || (self.ask.is_some() && name == "ask_owner") || (self.plan.is_some() && name == "plan_set")
     }
 
     fn run(&self, name: &str, input: &Value) -> Result<String, String> {
@@ -203,6 +211,25 @@ impl OwnTools {
                 (self.ask.as_ref().expect("checked"))(question, choices);
                 Ok("Asked. Your human's answer comes in their next message; stop here.".into())
             }
+            "plan_set" if self.plan.is_some() => {
+                let bad = || format!("steps must be 1-{PLAN_MAX} items, each a text of at most {STEP_MAX} characters and a state: todo, doing or done");
+                let Some(Value::List(raw)) = get("steps") else { return Err(bad()) };
+                if !(1..=PLAN_MAX).contains(&raw.len()) {
+                    return Err(bad());
+                }
+                let mut steps = Vec::new();
+                for step in raw {
+                    let Value::Object(s) = step else { return Err(bad()) };
+                    let (Some(Value::Str(text)), Some(Value::Str(state))) = (json::get(s, "text"), json::get(s, "state")) else { return Err(bad()) };
+                    let stripped = noesis_brain::pytext::strip(text);
+                    if stripped.is_empty() || text.chars().count() > STEP_MAX || !STEP_STATES.contains(&state.as_str()) {
+                        return Err(bad());
+                    }
+                    steps.push(obj(vec![("text", Value::Str(stripped.into())), ("state", Value::Str(state.clone()))]));
+                }
+                (self.plan.as_ref().expect("checked"))(Value::List(steps));
+                Ok("Your step list is shown.".into())
+            }
             other => Err(format!("unknown tool: {other}")),
         }
     }
@@ -264,6 +291,31 @@ impl ToolSet for OwnTools {
                     ("choices", obj(vec![("type", Value::Str("array".into())), ("minItems", Value::Int(2)), ("maxItems", Value::Int(4)), ("items", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(CHOICE_MAX as i64))]))])),
                 ],
                 &["question", "choices"],
+            ),
+        }))
+        .chain(self.plan.is_some().then(|| ToolSpec {
+            name: "plan_set".into(),
+            description: "Show your human the steps of a longer job and where you are. Send the whole list each time.".into(),
+            input_schema: schema(
+                vec![(
+                    "steps",
+                    obj(vec![
+                        ("type", Value::Str("array".into())),
+                        ("minItems", Value::Int(1)),
+                        ("maxItems", Value::Int(PLAN_MAX as i64)),
+                        (
+                            "items",
+                            schema(
+                                vec![
+                                    ("text", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(STEP_MAX as i64))])),
+                                    ("state", obj(vec![("type", Value::Str("string".into())), ("enum", Value::List(STEP_STATES.iter().map(|s| Value::Str((*s).into())).collect()))])),
+                                ],
+                                &["text", "state"],
+                            ),
+                        ),
+                    ]),
+                )],
+                &["steps"],
             ),
         }))
         .collect()

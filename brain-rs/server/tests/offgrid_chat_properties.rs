@@ -4,7 +4,7 @@
 //! /local/chat or the stream, and each round the model calls any mix of own tools, the catalog's tools,
 //! names nobody offers and ask_owner. Checked after every turn:
 //!
-//! - the tools offered are exactly the own tools (plus ask_owner on a stream) without a usable catalog,
+//! - the tools offered are exactly the own tools (plus ask_owner and plan_set on a stream) without a usable catalog,
 //!   and the own tools then the catalog's unshadowed tools with one, every round;
 //! - without a usable catalog nothing reaches a Grid but the catalog read (nothing at all off a Grid);
 //!   with one, the Grid is asked once for each Grid tool that ran unrefused, and for nothing else;
@@ -147,6 +147,7 @@ fn p_chatctl_08_where_the_turn_runs() {
                 let mut own: Vec<String> = OWN.iter().map(|s| s.to_string()).collect();
                 if *streamed {
                     own.push("ask_owner".into());
+                    own.push("plan_set".into());
                 }
                 let mut want = own.clone();
                 if usable {

@@ -167,6 +167,19 @@ SCENARIOS: list[dict[str, Any]] = [
                    ("nobody", {"z": 1, "a": [1.0, -0.0, 1e-07, 1e+21, 100000000000000000.0, True, None, {"k": ""}]})),
             _say("Noted.")]},
      "requests": [_chat({"text": "Note these."})]},
+    {"name": "off_grid_stream_plan", "tick": 3, "off_grid": True, "script": {
+        "GET /api/tags": [TAGS],
+        "POST /api/chat": [
+            _calls(("plan_set", {"steps": [{"text": "  Look at my goals ", "state": "doing", "extra": 1},
+                                           {"text": "Add one", "state": "todo"}, {"text": "Étude \u2603", "state": "todo"}]}),
+                   ("goals_list", {})),
+            _calls(("plan_set", {"steps": []}), ("plan_set", {"steps": "no"}), ("plan_set", {}),
+                   ("plan_set", {"steps": [{"text": " ", "state": "todo"}]}), ("plan_set", {"steps": [{"text": "x" * 81, "state": "todo"}]}),
+                   ("plan_set", {"steps": [{"text": "a", "state": "maybe"}]}), ("plan_set", {"steps": [{"text": "a"}]}),
+                   ("plan_set", {"steps": ["a"]}), ("plan_set", {"steps": [{"text": "a", "state": "done"}] * 11}),
+                   ("plan_set", {"steps": [{"text": "x" * 80, "state": "done"}] * 10})),
+            _say("Done. One goal looked at; nothing added.")]},
+     "requests": [_stream({"text": "Plan it out."}), _chat({"text": "And without a screen?"})]},
     {"name": "off_grid_stream_ask", "tick": 2, "off_grid": True, "script": {
         "GET /api/tags": [TAGS],
         "POST /api/chat": [_calls(("memory_recent", {"limit": 2}), content="Let me remember."),
