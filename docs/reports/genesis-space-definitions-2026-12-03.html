@@ -645,7 +645,9 @@ svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-si
     const note = (k, x, y, z) => { if (!tags.some(q => q.k === k)) tags.push({ k, p: P(x, y, z) }); };
     const { hw, H, Dp, fz, e, acc, tone, r } = o, parts = parseParts(a.interiorParts, d.zoneKind === 'home'), has = k => parts.some(p => p.k === k);
     const cmds = []; const at = (z, f) => cmds.push([z, f]);
+    const objCol = col => { const m = /^#([0-9a-f]{6})$/i.exec(col || ''); if (!m) return col; const n = parseInt(m[1], 16), R2 = n >> 16, G2 = (n >> 8) & 255, B2 = n & 255; if (Math.max(R2, G2, B2) - Math.min(R2, G2, B2) > 30) return col; const L = 0.3 * R2 + 0.59 * G2 + 0.11 * B2; return L < 95 ? '#d2b88f' : L < 170 ? '#e0cfb2' : col; };
     const box = (x0, x1, y0, y1, z0, z1, col, edge, det) => {
+      col = objCol(col);
       // a soft contact shadow on the deck
       if (y0 < 0.05) { const a0 = P(x0, 0, z0), a1 = P(x1, 0, z0); ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = Math.max(4, Math.abs(a1[0] - a0[0]) * 0.12); quad([[x0 - 0.08, 0.003, z0 - 0.06], [x1 + 0.08, 0.003, z0 - 0.06], [x1 + 0.08, 0.003, z1 + 0.06], [x0 - 0.08, 0.003, z1 + 0.06]], 'rgba(0,0,0,.32)'); ctx.restore(); }
       if (y1 < e) quad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], grad([0, y1, z1], [0, y1, z0], shade(col, 1.0), shade(col, 1.16)));
@@ -671,7 +673,7 @@ svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-si
     const screenOn = (x0, x1, y0, y1, z) => o.holo((u, w) => [x0 - 0.08 + u * (x1 - x0 + 0.16), y0 + w * (y1 - y0 + 0.22), z - 0.01], 'so' + x0 + ':' + z, true);
     const cush = o.warm ? '#c98a4e' : '#56606b';
     const seat = (x, z) => { box(x - 0.3, x + 0.3, 0, 0.2, z - 0.3, z + 0.3, o.warm ? '#efe6d8' : '#c9cdd4', null, false); box(x - 0.27, x + 0.27, 0.2, 0.42, z - 0.27, z + 0.27, cush, null, false); box(x - 0.27, x + 0.27, 0.42, 0.85, z + 0.16, z + 0.3, cush, null, false); };
-    const cyl = (x, z, rad, y0, y1, col, band) => { const c0 = P(x - rad, y1, z), c1 = P(x + rad, y0, z), cg = ctx.createLinearGradient(c0[0], 0, c1[0], 0); cg.addColorStop(0, o.warmify(shade(col, 0.72))); cg.addColorStop(0.45, o.warmify(shade(col, 1.12))); cg.addColorStop(1, o.warmify(shade(col, 0.78))); if (y0 < 0.05) ring('y', [x, 0.01, z], rad * 1.25, shade(col, 0.9), null); ctx.fillStyle = cg; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); ring('y', [x, y1, z], rad, shade(col, 1.15), null); if (band) for (let y = y0 + 0.5; y < y1; y += 0.9) seg([x - rad, y, z - 0.01], [x + rad, y, z - 0.01], band, 2); };
+    const cyl = (x, z, rad, y0, y1, col, band) => { col = objCol(col); const c0 = P(x - rad, y1, z), c1 = P(x + rad, y0, z), cg = ctx.createLinearGradient(c0[0], 0, c1[0], 0); cg.addColorStop(0, o.warmify(shade(col, 0.72))); cg.addColorStop(0.45, o.warmify(shade(col, 1.12))); cg.addColorStop(1, o.warmify(shade(col, 0.78))); if (y0 < 0.05) ring('y', [x, 0.01, z], rad * 1.25, shade(col, 0.9), null); ctx.fillStyle = cg; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); ring('y', [x, y1, z], rad, shade(col, 1.15), null); if (band) for (let y = y0 + 0.5; y < y1; y += 0.9) seg([x - rad, y, z - 0.01], [x + rad, y, z - 0.01], band, 2); };
     // a desk-like piece by kind, front face at z, centred at x
     function piece(k, x, z, w) {
       w = w || 1.5; note(k, x, 1.0, z);
@@ -691,7 +693,7 @@ svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-si
       const xi = s * (hw - 0.6), xo = s * (hw - 1.5), x0 = Math.min(xi, xo), x1 = Math.max(xi, xo), h = style === 'crate' ? 1.0 : style === 'lsu' ? 2.6 : 2.2;
       at(z, () => {
         if (style === 'turbine') { box(x0, x1, 0, 1.6, z, z + len, '#b9c0c8', null); for (let q = 0.4; q < len; q += 0.6) seg([s > 0 ? x0 : x1, 0.2, z + q], [s > 0 ? x0 : x1, 1.5, z + q], 'rgba(60,66,74,.6)', 1.4); seg([s > 0 ? x0 : x1, 0.8, z], [s > 0 ? x0 : x1, 0.8, z + len], acc, 2); return; }
-        if (style === 'infowall') { quad([[s * (hw - 0.05), 0.8, z], [s * (hw - 0.05), 3.2, z], [s * (hw - 0.05), 3.2, z + len], [s * (hw - 0.05), 0.8, z + len]], '#0f1a24', 'rgba(191,244,251,.7)'); for (let j = 0; j < 6; j++) seg([s * (hw - 0.06), 1 + j * 0.35, z + 0.2], [s * (hw - 0.06), 1 + j * 0.35, z + len * (0.3 + 0.6 * r('iw' + z + j))], 'rgba(95,212,230,.8)', 1); return; }
+        if (style === 'infowall') { const n2 = Math.max(1, Math.round(len / 1.7)); for (let q = 0; q < n2; q++) { const za = z + q * len / n2 + 0.08, zl = len / n2 - 0.16; o.holo((u, w) => [s * (hw - 0.14), 0.75 + w * 2.2, s < 0 ? za + u * zl : za + zl - u * zl], 'iw' + s + z + q); } return; }
         const col = style === 'rack' || style === 'switch' ? '#e2d4bd' : style === 'battery' ? '#d6c2a2' : style === 'lsu' ? '#f1e9dc' : style === 'crate' ? '#c9a77c' : '#ece2d0';
         box(x0, x1, 0, h, z, z + len, col, null, false);
         { const fxx = s > 0 ? x0 - 0.012 : x1 + 0.012, rows = Math.max(3, Math.round(h / 0.36)), cols = Math.max(1, Math.round(len / 0.55));
@@ -718,7 +720,24 @@ svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-si
     else if (focal === 'turbine_generator') at(fz, () => { box(-1.3, 1.3, 0, 2.2, fz - 2, fz + 2.5, '#b9c0c8', acc); for (let q = -1.6; q < 2.4; q += 0.5) seg([-1.3, 0.3, fz + q], [-1.3, 2.0, fz + q], 'rgba(60,66,74,.5)', 1.2); });
     else if (focal === 'gantry_crane') { at(fz, () => { box(-hw + 0.6, hw - 0.6, 3.6, 3.9, fz, fz + 0.4, '#3a3f46', acc); seg([0, 3.6, fz + 0.2], [0, 1.6, fz + 0.2], '#c9cdd4', 1.4); box(-0.3, 0.3, 1.2, 1.6, fz, fz + 0.4, '#9aa1a8', null); }); piece('workbench', 0, fz + 0.4, 2.2); }
     else if (focal === 'server_rack' || focal === 'storage_rack' || focal === 'life_support_unit') for (const x of [-0.9, 0.9]) at(fz, () => { cyl(x, fz, 0.6, 0, 2.8, '#b9c0c8', acc); });
-    else { piece(focal, 0, fz, 2.6); if (focal === 'meeting_table' || focal === 'synthesis_table') for (let k = -1; k <= 1; k++) { at(fz - 0.4, () => seat(k * 1.2, fz - 0.5)); at(fz + 1.8, () => seat(k * 1.2, fz + 1.9)); } }
+    else if (focal === 'meeting_table' || focal === 'synthesis_table') {
+      const RT = 1.75, ri = 2.35, ro = 3.05, shell = '#f1e8da', pol = (rad, an, y) => [Math.cos(an) * rad, y, fz + Math.sin(an) * rad];
+      note('seat', Math.cos(2.2) * ro, 1.0, fz + Math.sin(2.2) * ro);
+      for (let k = 0; k < 10; k++) { const a0 = -0.35 + k * (Math.PI + 0.7) / 10, a1 = a0 + (Math.PI + 0.7) / 10 - 0.05, am = (a0 + a1) / 2;
+        at(fz + Math.sin(am) * ro + (Math.sin(am) < 0 ? -0.5 : 0), () => {
+          quad([pol(ro, a0, 0.1), pol(ro, a1, 0.1), pol(ro, a1, 1.1), pol(ro, a0, 1.1)], grad(pol(ro, am, 1.1), pol(ro, am, 0.1), shell, '#d9c7a8'));                      // the shell's back
+          quad([pol(ro - 0.1, a0, 0.5), pol(ro - 0.1, a1, 0.5), pol(ro - 0.1, a1, 1.02), pol(ro - 0.1, a0, 1.02)], grad(pol(ro, am, 1.02), pol(ro, am, 0.5), '#d79a5c', '#b9793f'), 'rgba(90,55,25,.3)', 1); // the back cushion
+          quad([pol(ri, a0, 0.46), pol(ro - 0.1, a0, 0.46), pol(ro - 0.1, a1, 0.46), pol(ri, a1, 0.46)], grad(pol(ro, am, 0.46), pol(ri, am, 0.46), '#c98a4e', '#dca468'), 'rgba(90,55,25,.3)', 1);   // the seat cushion
+          quad([pol(ri, a0, 0.02), pol(ri, a1, 0.02), pol(ri, a1, 0.46), pol(ri, a0, 0.46)], grad(pol(ri, am, 0.46), pol(ri, am, 0), shell, '#d2bf9f'));                       // the shell's front
+        }); }
+      at(fz, () => { ring('y', [0, 0.012, fz], RT * 0.92, 'rgba(60,40,22,.28)', null);
+        const b0 = P(-RT * 0.62, 0.7, fz), b1 = P(RT * 0.62, 0, fz), bg = ctx.createLinearGradient(b0[0], 0, b1[0], 0); bg.addColorStop(0, '#cdb894'); bg.addColorStop(0.45, '#efe4d0'); bg.addColorStop(1, '#c9b38e');
+        ctx.fillStyle = bg; ctx.beginPath(); const f0 = P(-RT * 0.75, 0, fz), f1 = P(RT * 0.75, 0, fz); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(b1[0], b0[1]); ctx.lineTo(f1[0], f1[1]); ctx.lineTo(f0[0], f0[1]); ctx.closePath(); ctx.fill();   // a pedestal that flares into the deck
+        for (let q = -2; q <= 2; q++) seg([q * RT * 0.22, 0.08, fz - RT * 0.3], [q * RT * 0.2, 0.64, fz - RT * 0.3], 'rgba(120,85,50,.25)', 1);
+        ring('y', [0, 0.68, fz], RT, '#d8c6a6', null); ring('y', [0, 0.8, fz], RT, '#f6efe2', 'rgba(255,255,255,.7)', 1.5); ring('y', [0, 0.802, fz], RT * 0.42, null, 'rgba(120,85,50,.3)', 1.2);
+        bloom(tone, 10, () => ring('y', [0, 0.69, fz], RT * 1.0, null, tone, 1.6)); });
+    }
+    else piece(focal, 0, fz, 2.6);
     // 2. wall units, alternating sides, each kind its count (capped)
     const zc = { '-1': 1.2, '1': 1.2 }; let side = -1;
     for (const p of parts) { const st = WALLK[p.k]; if (!st) continue; const n = Math.min(p.n - (p.k === focal ? 1 : 0), 6), len = st === 'turbine' ? 3.2 : st === 'infowall' ? 3.5 : st === 'crate' ? 1.0 : 1.3; for (let k = 0; k < n; k++) { if (zc[side] + len > Dp - 1) { side = -side; if (zc[side] + len > Dp - 1) break; } wallUnit(st, side, zc[side], len, p.k); zc[side] += len + 0.25; side = -side; } }
@@ -924,7 +943,7 @@ svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-si
     pad(m * 0.7, -Hc * 0.04, Wc - m * 1.4, Hc * 0.1, false);
     { const vg2 = ctx.createLinearGradient(0, Hc * 0.85, 0, Hc); vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(0,0,0,.45)'); ctx.fillStyle = vg2; ctx.fillRect(0, Hc * 0.85, Wc, Hc * 0.15); }
     if (pins) tags.forEach((q, i) => { const x = Math.max(Wc * 0.09, Math.min(Wc * 0.91, q.p[0])), y = Math.max(Hc * 0.1, Math.min(Hc * 0.9, q.p[1])), rad = Wc / 85; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = '#C96442'; ctx.fill(); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(rad * 1.15) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 1); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; });
-    ctx.fillStyle = 'rgba(70,48,30,.9)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 100)) + 'px ui-monospace,monospace'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), m + rr * 0.5, Hc - m - Hc * 0.035);
+    ctx.fillStyle = 'rgba(70,48,30,.92)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 95)) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), Wc / 2, Hc * 0.04); ctx.textAlign = 'start';
     return tags.map(q => q.k);
   }
 
