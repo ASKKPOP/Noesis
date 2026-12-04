@@ -24,7 +24,7 @@ import type { AuditChain } from '../audit/chain.js';
 import type { AuditEntry } from '../audit/types.js';
 import { payloadPrivacyCheck } from '../audit/broadcast-allowlist.js';
 import { SKILL_TAUGHT_KEYS, type SkillTaughtPayload } from './types.js';
-import { NOESIS_DID_RE as DID_RE, HEX64_RE } from '../util/id-patterns.js';
+import { NOUS_ACTOR_DID_RE as DID_RE, HEX64_RE } from '../util/id-patterns.js';
 export { DID_RE, HEX64_RE };
 
 export function appendSkillTaught(
