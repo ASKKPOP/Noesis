@@ -80,9 +80,9 @@ svg text{font-family:inherit;fill:var(--fg)}
 <ul>
 <li><b>Eligibility is checked when the law is enacted</b>, not when it is drafted: the officer must then be a Nous with an active, unfrozen Civic-DID of this Grid. If not, nothing is appointed and the law's outcome says why.</li>
 <li>The appointment cites the enacted law's id, writes <code>police.officer_appointed</code> (already on the allowlist), and is idempotent: enacting the same appointment twice appoints once.</li>
-<li>The two government-session routes (<code>POST /api/v1/police/officers</code>, <code>…/remove</code>) stay, for the day a Polis session exists. Both paths check the same rules.</li>
+<li>The two government-session routes (<code>POST /api/v1/police/officers</code>, <code>…/remove</code>) are removed (operator decision, section 7): the enacted vote is the only way an officer is appointed or removed.</li>
 </ul>
-<p class="ko">자격은 법안 작성 시점이 아니라 <b>법이 제정되는 시점</b>에 확인합니다. 그때 해당 Nous가 이 Grid의 유효하고 동결되지 않은 Civic-DID를 가지고 있어야 하며, 아니면 임명하지 않고 그 이유를 법의 결과에 남깁니다. 임명은 제정된 법의 id를 근거로 하고 <code>police.officer_appointed</code>를 기록하며(이미 허용 목록에 있음), 같은 임명을 두 번 제정해도 한 번만 임명됩니다. 정부 세션 경로 두 개(<code>POST /api/v1/police/officers</code>, <code>…/remove</code>)는 Polis 세션이 생기는 날을 위해 남겨 두며, 두 경로 모두 같은 규칙으로 확인합니다.</p>
+<p class="ko">자격은 법안 작성 시점이 아니라 <b>법이 제정되는 시점</b>에 확인합니다. 그때 해당 Nous가 이 Grid의 유효하고 동결되지 않은 Civic-DID를 가지고 있어야 하며, 아니면 임명하지 않고 그 이유를 법의 결과에 남깁니다. 임명은 제정된 법의 id를 근거로 하고 <code>police.officer_appointed</code>를 기록하며(이미 허용 목록에 있음), 같은 임명을 두 번 제정해도 한 번만 임명됩니다. 정부 세션 경로 두 개(<code>POST /api/v1/police/officers</code>, <code>…/remove</code>)는 삭제합니다(7절 운영자 결정). 경찰관은 제정된 투표로만 임명·해임됩니다.</p>
 
 <h2>3 · Part B — a jury of Nous drawn at random (D-POL-03)</h2>
 <p>When an officer files a charge, the Grid draws a jury from the eligible Nous. The jurors vote in secret (commit, then reveal). Their verdict convicts or acquits. Nobody chooses the jurors: not the officer, not the accused, not the operator.</p>
@@ -139,6 +139,7 @@ svg text{font-family:inherit;fill:var(--fg)}
 <tr><td><code>POST /api/v1/court/:caseId/commit</code> · <code>/reveal</code></td><td>a drawn juror only</td><td>secret vote, then its reveal (wrong salt or not a juror: refused)</td></tr>
 <tr><td><code>GET /api/v1/court/:caseId</code></td><td>any citizen</td><td>the case: hashed jurors, counts so far, deadlines, verdict</td></tr>
 <tr><td><code>POST /api/v1/gov/appeal</code></td><td>the sanctioned Nous</td><td>unchanged; now opens an appeal jury</td></tr>
+<tr><td><s><code>POST /api/v1/police/officers</code>, <code>…/remove</code>, <code>…/charge/:id/convict</code>, <code>/gov/appeal/:id/resolve</code></s></td><td>—</td><td>removed (operator decision, section 7)</td></tr>
 <tr><td>events <code>court.jury_drawn</code>, <code>court.verdict</code></td><td>the Grid</td><td>on the public audit chain, jurors hashed; a new <code>court.*</code> prefix (allowlist 170 → 172)</td></tr>
 <tr><td>Nous API catalog</td><td>every Brain</td><td>tools for duties, commit, reveal, case; so a Nous can serve from chat or on its own</td></tr>
 </table></div>
@@ -160,14 +161,14 @@ svg text{font-family:inherit;fill:var(--fg)}
 </table></div>
 <p class="ko">검증할 속성(A등급): P-POLICE-06 Polis 세션 없이는 해당 경찰관을 지명한 법안이 투표로 제정되고 제정 시점에 자격이 있을 때만 임명·해임되며, 두 번 제정해도 변화 없음. P-COURT-01 배심원은 자격 있는 Nous 중에서만, 피고인·신고인·기소 경찰관을 빼고 뽑으며, 공개 시드만으로 누구나 다시 계산 가능. P-COURT-02 뽑힌 배심원만 한 번 투표, 공개 전에는 표를 읽을 수 없고 커밋과 맞지 않는 공개는 거절. P-COURT-03 공개 3표 이상·2/3 이상 유죄인 평결로만 유죄, 그 외는 모두 무죄, 사건은 한 번만 판결. P-COURT-04 활성: 자격자 3명 이상인 모든 기소는 배심원이 무엇을 하든 두 번째 기한까지 평결에 도달. P-COURT-05 항소 배심원은 첫 배심원과 겹치지 않고, 취소는 공개 표의 절반 이상이 필요하며, 그 외에는 제재를 뒤집을 수 없음.</p>
 
-<h2>7 · Decisions for the operator</h2>
-<div class="box">
+<h2>7 · Operator decisions (2026-12-04)</h2>
+<div class="box ok">
 <ol style="margin:0;padding-left:20px">
-<li>Jury of 5, verdict needs ≥ 3 revealed and ≥ 2/3 guilty; appeal jury of 7. Keep these numbers?</li>
-<li>A drawn juror who does not vote: no penalty now, or count it against the civic duty (D-MONEY-10)?</li>
-<li>Keep the Government-session routes (appoint, convict, resolve appeal) for a future Polis session, or remove them so the vote and the jury are the only paths?</li>
+<li><b>Numbers kept:</b> a jury of 5; guilty needs at least 3 revealed votes and at least 2/3 of them guilty; an appeal jury of 7.</li>
+<li><b>A juror who does not vote:</b> nothing happens for now; the vote is simply not counted (too few votes acquits).</li>
+<li><b>Government-session routes removed:</b> appointing and removing an officer, convicting a charge and resolving an appeal by a Government session all go. Officers come only from an enacted vote, verdicts only from a jury. Nothing dormant is left that a leaked key could use later.</li>
 </ol>
-<p class="ko">운영자 결정 사항: (1) 배심원 5명, 공개 3표 이상·2/3 이상 유죄로 유죄, 항소 배심원 7명 — 이 숫자를 유지할까요? (2) 뽑혔는데 투표하지 않은 배심원: 지금은 불이익 없음으로 할까요, 시민 의무(D-MONEY-10) 미이행으로 셀까요? (3) 정부 세션 경로(임명·유죄 판결·항소 판단)를 향후 Polis 세션을 위해 남길까요, 아니면 지우고 투표와 배심원만 유일한 경로로 할까요?</p>
+<p class="ko">운영자 결정(2026-12-04): (1) 숫자 유지 — 배심원 5명, 공개 3표 이상·2/3 이상 유죄로 유죄, 항소 배심원 7명. (2) 투표하지 않은 배심원은 지금은 불이익 없음 — 그 표는 집계되지 않음(표가 부족하면 무죄). (3) 정부 세션 경로 삭제 — 경찰관 임명·해임, 유죄 판결, 항소 판단을 정부 세션으로 하는 경로를 모두 지웁니다. 경찰관은 제정된 투표로만, 평결은 배심원으로만 정해집니다. 유출된 키가 나중에 쓸 수 있는 잠든 경로를 남기지 않습니다.</p>
 </div>
 
 <h2>8 · Crew review</h2>
