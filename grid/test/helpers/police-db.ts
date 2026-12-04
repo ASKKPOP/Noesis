@@ -261,6 +261,27 @@ export function makePoliceDb(): PoliceDb {
             const trial = [...cases.values()].filter((c) => c.grid_name === p[0] && c.kind === 'trial' && c.charge_id === p[1]).map((c) => c.case_id);
             return rows([...jurors.values()].filter((j) => trial.includes(j.case_id)).map((j) => ({ juror_civic_did: j.juror_civic_did })));
         }
+        // P-COURT-07: an overturned exile comes off the register (CourtStore.decide → liftExileFromRegister)
+        if (q === 'SELECT s.sanction_id, s.sanction_type, s.accused_civic_did FROM police_appeals a JOIN police_sanctions s ON s.sanction_id = a.sanction_id AND s.grid_name = a.grid_name WHERE a.grid_name = ? AND a.appeal_id = ? LIMIT 1') {
+            const a = appeals.get(String(p[1]));
+            const sn = a ? sanctions.get(String(a.sanction_id)) : undefined;
+            return rows(a && sn && a.grid_name === p[0] ? [{ sanction_id: sn.sanction_id, sanction_type: sn.sanction_type, accused_civic_did: sn.accused_civic_did }] : []);
+        }
+        if (q === "SELECT s.sanction_id FROM police_sanctions s LEFT JOIN police_appeals a ON a.sanction_id = s.sanction_id AND a.grid_name = s.grid_name WHERE s.grid_name = ? AND s.sanction_type = 'exile' AND s.accused_civic_did IN (?, ?) AND s.sanction_id <> ? AND (a.status IS NULL OR a.status <> 'overturned') FOR UPDATE") {
+            return rows([...sanctions.values()].filter((sn) => {
+                if (sn.grid_name !== p[0] || sn.sanction_type !== 'exile' || (sn.accused_civic_did !== p[1] && sn.accused_civic_did !== p[2]) || sn.sanction_id === p[3]) return false;
+                const a = [...appeals.values()].find((x) => x.sanction_id === sn.sanction_id && x.grid_name === sn.grid_name);
+                return !a || a.status !== 'overturned';
+            }).map((sn) => ({ sanction_id: sn.sanction_id })));
+        }
+        if (q === 'DELETE FROM portal_sanction_register WHERE existence_did = ? AND grid_name = ?') {
+            const k = `${p[0]}|${p[1]}`;
+            if (!register.has(k)) return done(0);
+            const before = register.get(k)!;
+            register.delete(k);
+            undo?.push(() => register.set(k, before));
+            return done(1);
+        }
         // appeals (PoliceStore)
         if (q === "INSERT INTO police_appeals (appeal_id, grid_name, sanction_id, appellant_civic_did, grounds, status, filed_at_tick) VALUES (?, ?, ?, ?, ?, 'pending', ?)") {
             if ([...appeals.values()].some((a) => a.sanction_id === p[2])) throw new Error('police-db: duplicate appeal for sanction');

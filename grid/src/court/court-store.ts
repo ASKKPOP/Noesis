@@ -5,6 +5,7 @@
  */
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { CaseKind, Outcome, Vote } from './court-logic.js';
+import { liftExileFromRegister } from '../portal-identity/register.js';
 
 export interface CaseRow {
     case_id: string; grid_name: string; kind: CaseKind; subject_id: string; charge_id: string;
@@ -156,6 +157,19 @@ export class CourtStore {
                       WHERE grid_name = ? AND appeal_id = ? AND status = 'pending'`,
                     [p.outcome, p.tick, p.gridName, p.subjectId],
                 );
+                // P-COURT-07: an overturned exile comes off the Portal register in the same
+                // transaction, unless another exile of that Nous here still stands.
+                if (p.outcome === 'overturned') {
+                    const [rows] = await conn.query<({ sanction_id: string; sanction_type: string; accused_civic_did: string } & RowDataPacket)[]>(
+                        `SELECT s.sanction_id, s.sanction_type, s.accused_civic_did FROM police_appeals a
+                           JOIN police_sanctions s ON s.sanction_id = a.sanction_id AND s.grid_name = a.grid_name
+                          WHERE a.grid_name = ? AND a.appeal_id = ? LIMIT 1`, [p.gridName, p.subjectId],
+                    );
+                    const s = rows[0];
+                    if (s && s.sanction_type === 'exile') {
+                        await liftExileFromRegister(conn, { gridName: p.gridName, accusedDid: s.accused_civic_did, sanctionId: s.sanction_id });
+                    }
+                }
             }
             return true;
         });

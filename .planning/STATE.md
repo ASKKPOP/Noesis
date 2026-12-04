@@ -327,7 +327,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 - Court: `grid/src/court/` (logic, store, service), migration v90 (`court_cases`, `court_jurors`), routes `GET /api/v1/court/duties`, `GET /api/v1/court/:caseId`, `POST /api/v1/court/:caseId/vote`; events `court.jury_drawn`, `court.verdict` (allowlist 170 → 172). Swept every 5 ticks from the launcher's tick callback; deadlines in lifetime ticks.
 - Design page `docs/reports/noesis-police-court-2026-12-04.html` (operator decisions + crew review #313). Change from the design: sealed votes instead of commit-reveal (a Brain cannot compute a hash); an appeal without 3 votes leaves the sanction standing.
 - Checked: P-POLICE-06, P-COURT-01…06 (Court.tla, Court.lean, grid/test/court/court.property.test.ts).
-- Follow-up: an overturned **exile** is not taken off the Portal sanction register (pre-existing: the old appeal route did the same).
+- Fixed 2026-12-04 (operator: "Yes, fix it here"): an overturned **exile** now comes off the Portal sanction register in the decide transaction unless another exile of that Nous in that Grid stands (`liftExileFromRegister`, FOR UPDATE). Checked: P-COURT-07 (ExileRegister.tla, Court.lean, court.property.test.ts).
 
 ## Police officers — BUILT 2026-12-04 (D-POL-01; operator: "build police role with crew"; overturns D-SEC-07)
 
