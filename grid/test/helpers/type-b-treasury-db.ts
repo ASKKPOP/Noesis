@@ -37,6 +37,13 @@ export async function makeTypeBTreasuryDb(): Promise<TypeBTreasuryDb> {
                 if (r) rows.set(key(g, d), { ...r, bios_balance: r.bios_balance + BigInt(amount), status });
                 return [{ affectedRows: r ? 1 : 0 }, {}];
             }
+            if (/^UPDATE type_b_treasury SET bios_balance = bios_balance - \?, status = \?/i.test(s)) {
+                // payStipend: take the amount moved and set the new status.
+                const [amount, status, g, d] = params as [string, TypeBRow['status'], string, string];
+                const r = rows.get(key(g, d));
+                if (r) rows.set(key(g, d), { ...r, bios_balance: r.bios_balance - BigInt(amount), status });
+                return [{ affectedRows: r ? 1 : 0 }, {}];
+            }
             if (/^UPDATE type_b_treasury SET bios_balance = \?, status = \?/i.test(s)) {
                 // An absolute write (the shape the pre-2026-12-04 donate used): kept so a
                 // regression test can show what such a write does to the total.

@@ -91,12 +91,50 @@ describe('POST /api/v1/treasury/endow-type-b/:typeBDid (government_only)', () =>
 });
 
 describe('POST /api/v1/treasury/stipend/:typeBDid (government_only)', () => {
-    it('200 deducting the daily stipend', async () => {
-        const a = app([{ bios_balance: 1_000_000, status: 'active', runway_months: 12 }], GOV);
+    async function stipendApp(seed: (db: TypeBTreasuryDb) => void): Promise<{ a: FastifyInstance; db: TypeBTreasuryDb }> {
+        const db = await makeTypeBTreasuryDb();
+        seed(db);
+        const services = { gridName: 'genesis', currentTick: () => 5, pool: db.pool, audit: new AuditChain() } as unknown as GridServices;
+        const a = Fastify({ logger: false });
+        a.addHook('onRequest', async (req) => { req.didContext = GOV; });
+        registerTreasuryTypeBRoutes(a, services);
+        return { a, db };
+    }
+    it('200 paying the daily stipend to the civic treasury', async () => {
+        const { a, db } = await stipendApp((db) => { db.seedTreasury(10n); db.seedTypeB(DID, { bios_balance: 1_000_000n }); });
         const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/stipend/${DID}`, payload: { stipend_amount: 100 } });
         expect(res.statusCode).toBe(200);
-        expect(res.json().status).toBe('active');
+        expect(res.json()).toMatchObject({ status: 'active', balance: 999_900, paid_wei: '100' });
+        expect(db.treasuryOf()).toBe(110n);
         await a.close();
+    });
+    // Regression (2026-12-04): the stipend was taken from the Type B treasury and given to no one,
+    // so every call destroyed wei (D-MONEY-01).
+    it('a stipend conserves total wei (P-STIPEND-01 regression)', async () => {
+        const { a, db } = await stipendApp((db) => { db.seedTreasury(10n); db.seedTypeB(DID, { bios_balance: 250n }); });
+        const before = db.totalWei();
+        for (let i = 0; i < 3; i++) {
+            const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/stipend/${DID}`, payload: { stipend_amount: 100 } });
+            expect(res.statusCode).toBe(200);
+        }
+        expect(db.totalWei()).toBe(before);
+        expect(db.typeBOf(DID)).toMatchObject({ bios_balance: 0n, status: 'dormant' });
+        expect(db.treasuryOf()).toBe(260n);
+        await a.close();
+    });
+    it('404 when the Nous has no treasury', async () => {
+        const { a } = await stipendApp(() => {});
+        const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/stipend/${DID}`, payload: { stipend_amount: 100 } });
+        expect(res.statusCode).toBe(404);
+        await a.close();
+    });
+    it('400 on an amount that is not a positive whole number', async () => {
+        for (const stipend_amount of [0, -1, 1.5, '5', null, Number.MAX_SAFE_INTEGER + 1]) {
+            const { a } = await stipendApp((db) => { db.seedTypeB(DID, {}); });
+            const res = await a.inject({ method: 'POST', url: `/api/v1/treasury/stipend/${DID}`, payload: { stipend_amount } });
+            expect(res.statusCode).toBe(400);
+            await a.close();
+        }
     });
     it('403 for a non-Government caller', async () => {
         const a = app([], CIVIC);

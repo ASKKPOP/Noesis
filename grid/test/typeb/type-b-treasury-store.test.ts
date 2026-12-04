@@ -86,27 +86,50 @@ describe('TypeBTreasuryStore.donate', () => {
     });
 });
 
-describe('TypeBTreasuryStore.payStipend (Plan 2)', () => {
-    it('comfortable balance → stays active, only treasury.stipend_paid', async () => {
-        const p = pool([{ bios_balance: 1_000_000, status: 'active', runway_months: 12 }]); const audit = new AuditChain();
-        const r = await new TypeBTreasuryStore(p, audit).payStipend({ gridName: 'genesis', typeBDid: DID, stipendAmount: 100, tick: 7 });
-        expect(r).toEqual({ balance: 999_900, status: 'active' });
-        expect(audit.query({ eventType: 'treasury.stipend_paid' })).toHaveLength(1);
+describe('TypeBTreasuryStore.payStipend (Plan 2; paid to the civic treasury, D-MONEY-13)', () => {
+    async function stipend(seed: { bal: bigint; status: 'active' | 'low_power' | 'dormant'; civic?: bigint }, amount: bigint) {
+        const db = await makeTypeBTreasuryDb(); const audit = new AuditChain();
+        if (seed.civic !== undefined) db.seedTreasury(seed.civic);
+        db.seedTypeB(DID, { bios_balance: seed.bal, status: seed.status });
+        const before = db.totalWei();
+        const r = await new TypeBTreasuryStore(db.pool, audit).payStipend({ gridName: 'genesis', typeBDid: DID, stipendWei: amount, tick: 7 });
+        expect(db.totalWei()).toBe(before);
+        return { db, audit, r };
+    }
+    it('comfortable balance → stays active, the stipend goes to the civic treasury', async () => {
+        const { db, audit, r } = await stipend({ bal: 1_000_000n, status: 'active', civic: 5n }, 100n);
+        expect(r).toEqual({ balance: 999_900n, status: 'active', paid: 100n });
+        expect(db.treasuryOf()).toBe(105n);
+        const ev = audit.query({ eventType: 'treasury.stipend_paid' });
+        expect(ev).toHaveLength(1);
+        expect((ev[0].payload as Record<string, unknown>).stipend_amount).toBe(100);
         expect(audit.query({ eventType: 'treasury.low_power_entered' })).toHaveLength(0);
+    });
+    it('creates the civic treasury row when the Grid has none', async () => {
+        const { db, r } = await stipend({ bal: 1_000_000n, status: 'active' }, 100n);
+        expect(r?.paid).toBe(100n);
+        expect(db.treasuryOf()).toBe(100n);
     });
     it('runway below threshold → low_power + treasury.low_power_entered (once, on crossing)', async () => {
         // 3 months × 100/day × 30 = 9000 threshold; balance 5000 is under it.
-        const p = pool([{ bios_balance: 5000, status: 'active', runway_months: 12 }]); const audit = new AuditChain();
-        const r = await new TypeBTreasuryStore(p, audit).payStipend({ gridName: 'genesis', typeBDid: DID, stipendAmount: 100, tick: 7 });
+        const { audit, r } = await stipend({ bal: 5000n, status: 'active' }, 100n);
         expect(r?.status).toBe('low_power');
         expect(audit.query({ eventType: 'treasury.low_power_entered' })).toHaveLength(1);
+        const again = await stipend({ bal: 5000n, status: 'low_power' }, 100n);
+        expect(again.audit.query({ eventType: 'treasury.low_power_entered' })).toHaveLength(0);
     });
-    it('exhaustion → dormancy (treasury.dormancy_entered) and NEVER bios.death', async () => {
-        const p = pool([{ bios_balance: 50, status: 'low_power', runway_months: 12 }]); const audit = new AuditChain();
-        const r = await new TypeBTreasuryStore(p, audit).payStipend({ gridName: 'genesis', typeBDid: DID, stipendAmount: 100, tick: 7 });
-        expect(r).toEqual({ balance: 0, status: 'dormant' });
+    it('exhaustion → dormancy, only what was there is paid, and NEVER bios.death', async () => {
+        const { db, audit, r } = await stipend({ bal: 50n, status: 'low_power', civic: 0n }, 100n);
+        expect(r).toEqual({ balance: 0n, status: 'dormant', paid: 50n });
+        expect(db.treasuryOf()).toBe(50n);
+        expect((audit.query({ eventType: 'treasury.stipend_paid' })[0].payload as Record<string, unknown>).stipend_amount).toBe(50);
         expect(audit.query({ eventType: 'treasury.dormancy_entered' })).toHaveLength(1);
         expect(audit.query({ eventType: 'bios.death' })).toHaveLength(0);
+    });
+    it('returns null when there is no treasury, and nothing moves', async () => {
+        const db = await makeTypeBTreasuryDb(); db.seedTreasury(9n);
+        expect(await new TypeBTreasuryStore(db.pool, new AuditChain()).payStipend({ gridName: 'genesis', typeBDid: DID, stipendWei: 5n, tick: 1 })).toBeNull();
+        expect(db.treasuryOf()).toBe(9n);
     });
 });
 
