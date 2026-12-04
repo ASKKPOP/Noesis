@@ -116,7 +116,7 @@ th,td{{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vert
 .cell .nm{{position:absolute;left:5px;bottom:3px;right:5px;font:10.5px var(--sans);color:#cfd6df;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 #detail{{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;scroll-margin-top:12px}}
 #detail h3{{font-size:24px;margin:4px 0}} .dgrid{{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}} @media (max-width:860px){{.dgrid{{grid-template-columns:1fr}}}}
-figure{{margin:0}} figure canvas{{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}} figcaption{{font-size:12.5px;color:var(--muted);margin-top:4px}}
+figure{{margin:0}} figure canvas{{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}} figcaption{{font-size:12.5px;color:var(--muted);margin-top:4px}} figure.wide{{margin-top:14px}}
 .kv th{{width:38%}} .sw{{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2)}}
 .chips{{list-style:none;padding:0;margin:4px 0;display:flex;flex-wrap:wrap;gap:6px}} .chips li{{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12.5px}}
 .pal{{list-style:none;padding:0}} .pal li{{margin:6px 0;font-size:13.5px}}
@@ -155,7 +155,7 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 {"".join(f'<div class="zhead"><i style="background:{ZCOL[z]}"></i><b>{t}</b><span class="muted small">{s}</span></div><div class="cards">{archcards(z)}</div>' for z, t, s in ZN)}
 
 <h2>3. Demo: all 156 parcels, each a little different</h2>
-<p class="muted">Rows are decks (d3 on top), columns are sections. Each tile is that parcel's outer shell, drawn from its definition: shell mix (chamfered armour plates, inset boxes, rib-heavy or truss cage), accent trim, window rhythm and light tone, hex vent pattern, edge light by deck, masts, beacon, hatch position and the painted address plate. Click a tile for its full definition, a larger shell drawing and its interior starter plan. Try {", ".join(f'<a href="#{i}" data-go="{i}">{i}</a>' for i in samples)}.</p>
+<p class="muted">Rows are decks (d3 on top), columns are sections. Each tile is that parcel's outer shell, drawn from its definition: shell mix (chamfered armour plates, inset boxes, rib-heavy or truss cage), accent trim, louvre rhythm and light tone, hex vent pattern, edge light by deck, masts, beacon, hatch position and the painted address plate. Click a tile for its full definition, a larger shell drawing, its interior starter plan and an interior view: the room seen from its hatch, with panel walls by shell mix, cove and ceiling light rings, a glossy deck with grilles and light rails, pillars with accent bands, a bolted round hatch, wall screens and a hull-camera screen, and the centrepiece its starter parts call for (operator references 2026-12-04, style only; no bed, kitchen or restroom). Try {", ".join(f'<a href="#{i}" data-go="{i}">{i}</a>' for i in samples)}.</p>
 <div class="tools"><input id="filter" placeholder="Filter: an id, a type, 'plate-octa', 'teal', 'workshop' …" aria-label="Filter parcels"><span class="muted small">Dimmed tiles do not match.</span></div>
 <div id="gallery"></div>
 <div id="detail"></div>
