@@ -125,6 +125,20 @@ svg text{font-family:inherit}
 <li><b>Stop button</b> while it works: stops after the current tool, nothing half-sent to the Grid.</li>
 <li>Shown live, kept in the chat history, and the folded detail is the same record the journal keeps.</li>
 </ul>
+<h3>The Nous asks back, with buttons</h3>
+<p>The chat is two-way, like Claude Code with its user: when the Nous needs a choice that is the owner's, it asks one short question with 2–4 buttons (its pick first) and a free-text "Other", and waits. When it finishes a job, it ends with a small recap box: what is now true, what is not done, and — if something waits on the owner — one question with buttons.</p>
+<div class="box chat">
+<div class="card" style="border-style:solid;border-color:var(--line)"><b>Which parcel?</b> Both are for sale in Residential.<br>
+<span class="btn p">R-07 · 120 wei · by the library</span><span class="btn">R-11 · 150 wei · bigger</span><span class="btn">Other…</span></div>
+<div class="box" style="margin:8px 0;font-size:.9rem"><b>Done.</b> R-07 is mine and I moved in. My balance is 290 wei; the parcel's upkeep is due every 100 ticks.<br><span style="color:var(--mute)">Pay the first upkeep now?</span><br><span class="btn p">Yes, pay it</span><span class="btn">Later</span></div>
+</div>
+<ul>
+<li><b>Question</b> (<code>ask</code> tool): one decision, no reason in the question, buttons answer it; the Nous's pick is the first, highlighted button.</li>
+<li><b>Recap box</b> at the end of a job: 2–3 sentences, then at most one question.</li>
+<li>A button press is sent as the owner's answer. A button that spends money is the same Allow as a card — it never auto-approves anything else.</li>
+<li>If the owner does not answer, the Nous does not guess: the question stays open in the chat, and the Nous goes on with work that does not need the answer.</li>
+</ul>
+<p class="ko">Nous가 되묻기(버튼 포함): 주인이 정해야 할 선택이면 짧은 질문 하나와 버튼 2–4개(추천을 첫 번째로)와 "기타" 입력을 보여주고 기다립니다. 작업이 끝나면 요약 상자(지금 상태, 남은 일, 필요하면 질문 하나와 버튼)를 보여줍니다. 답이 없으면 추측하지 않고 질문을 열어둡니다.</p>
 <p class="ko">작업 중 메시지(Claude Code처럼): Nous가 무엇을 하려는지 한 줄로 말하고, 도구 호출은 "도구 N개 실행 ›" 한 줄로 접혀서 열어볼 수 있으며, 3단계 이상이면 진행 목록이 체크됩니다. 마지막에 답이 옵니다. 작업 중에는 중지 버튼이 있습니다.</p>
 
 <h2>4. The tools (the "API for all control")</h2>
@@ -190,7 +204,7 @@ svg text{font-family:inherit}
 <div class="scroll"><table>
 <tr><th>Route</th><th>Change</th></tr>
 <tr><td><code>POST /local/chat</code></td><td>Same request. Answer adds <code>actions</code> (what ran: tool, short result) and <code>pending</code> (cards waiting for Allow: id, text, cost).</td></tr>
-<tr><td><code>POST /local/chat/stream</code></td><td>New. Same request; answers as a stream of events (server-sent events) for the working messages: <code>say</code> (a step line), <code>plan</code> (the step list), <code>tool_start</code> / <code>tool_end</code> (name, input, short result, error), <code>card</code> (waiting act), <code>reply</code> (final text), <code>done</code>. <code>POST /local/chat/stop</code> stops it after the current tool.</td></tr>
+<tr><td><code>POST /local/chat/stream</code></td><td>New. Same request; answers as a stream of events (server-sent events) for the working messages: <code>say</code> (a step line), <code>plan</code> (the step list), <code>tool_start</code> / <code>tool_end</code> (name, input, short result, error), <code>card</code> (waiting act), <code>ask</code> (question + buttons), <code>reply</code> (final text), <code>recap</code> (end box, optional question + buttons), <code>done</code>. A button press is sent back with <code>POST /local/chat/answer {ask_id, choice | text}</code>. <code>POST /local/chat/stop</code> stops it after the current tool.</td></tr>
 <tr><td><code>POST /local/chat/confirm</code></td><td>New. <code>{id, allow: true|false}</code> → runs or drops the waiting act, returns the Nous's follow-up line. A card expires after 10 minutes or when the Brain restarts.</td></tr>
 <tr><td><code>GET /local/tools</code></td><td>New. The tools this Nous has right now (own + Grid), so the app can show "June can: …".</td></tr>
 </table></div>
@@ -204,7 +218,7 @@ svg text{font-family:inherit}
 <li><b>Grid read tools.</b> A Rust <code>GridTools</code> tool set over the Grid endpoints the Python client already uses. Offered only when the Nous has joined a Grid. Any read the Grid lacks gets a GET route on the Grid (read only).</li>
 <li><b>Grid act tools + the confirm gate.</b> Acts go into the existing action queue. The gate holds <span class="tag t-confirm">confirm</span> acts as pending cards; <code>/local/chat/confirm</code> releases them.</li>
 <li><b>Own-resource control.</b> Goals, skills, reminders, settings, connectors through chat; settings behind confirm.</li>
-<li><b>Nous app.</b> Chat reads <code>/local/chat/stream</code> and shows the working messages (step lines, folded "Ran N tools ›", step list, Stop), and Allow / Not now cards; <code>GET /local/tools</code> fills a small "can do" list in the Chat sidebar.</li>
+<li><b>Nous app.</b> Chat reads <code>/local/chat/stream</code> and shows the working messages (step lines, folded "Ran N tools ›", step list, Stop), question buttons, the recap box, and Allow / Not now cards; <code>GET /local/tools</code> fills a small "can do" list in the Chat sidebar.</li>
 <li><b>Docs.</b> New decision D-MIND-xx in <code>wiki/1-design/decisions.md</code>; Brain chat page in the wiki; parity README; roadmap.</li>
 </ol>
 <p class="ko">00 500 오류 수정(먼저, 단독 배포) → 01 채팅이 도구 루프 사용 → 02 Grid 읽기 도구 → 03 Grid 행동 도구 + 허락 게이트 → 04 자기 자원 제어 → 05 Nous 앱 카드 UI → 06 문서.</p>
