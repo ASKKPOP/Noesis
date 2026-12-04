@@ -28,6 +28,12 @@ SKILL_LIST_MAX = 20
 SKILL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 SKILL_DESCRIPTION_MAX = 200
 SKILL_INSTRUCTIONS_MAX = 1000
+#: The settings a chat may ask to change (the app applies them, after the owner's yes), how each is
+#: said, the answer that confirms, and the other one.
+SETTINGS = {"provider": "what I think with", "model": "my model", "join_grid": "joining the Grid"}
+SETTING_YES = "Yes, change it"
+SETTING_NO = "No"
+MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}")
 #: A connector's name in NOUS_HOME/mcp.json.
 CONNECTOR_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 
@@ -75,11 +81,13 @@ def configured_connectors(home: str | Path | None) -> list[str]:
         return []
 
 
-def build_own_tools(handler: Any, ask: Any = None, plan: Any = None) -> ToolRegistry:
+def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: Any = None) -> ToolRegistry:
     """The own-resource tools of one BrainHandler. With ``ask`` (a chat stream), also
     ``ask_owner``: ``ask(question, choices)`` shows the question with its choices and the turn
     ends; the owner's answer comes as their next message. With ``plan`` (a chat stream), also
-    ``plan_set``: ``plan(steps)`` shows the step list, ``[{"text", "state"}]``."""
+    ``plan_set``: ``plan(steps)`` shows the step list, ``[{"text", "state"}]``. With ``propose``
+    (a chat stream), also ``my_settings_set``: ``propose(setting, value, question)`` asks the owner;
+    nothing changes unless their next message confirms."""
     reg = ToolRegistry()
 
     def my_state(_: dict[str, Any]) -> str:
@@ -203,6 +211,19 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None) -> ToolRegi
         plan([{"text": s["text"].strip(), "state": s["state"]} for s in steps])
         return "Your step list is shown."
 
+    def my_settings_set(inp: dict[str, Any]) -> str:
+        setting, value = inp.get("setting"), inp.get("value")
+        if not isinstance(setting, str) or setting not in SETTINGS:
+            raise ValueError("setting must be provider, model or join_grid")
+        allowed = {"provider": ("ollama", "claude"), "join_grid": ("on", "off")}.get(setting)
+        if allowed is not None:
+            if value not in allowed:
+                raise ValueError(f"value for {setting} must be {allowed[0]} or {allowed[1]}")
+        elif not isinstance(value, str) or not MODEL_NAME.fullmatch(value):
+            raise ValueError("value must be a model name of at most 100 characters")
+        propose(setting, value, f"Change {SETTINGS[setting]} to {value}? Your Brain restarts to apply it.")
+        return "Asked. Your human's answer comes in their next message; stop here."
+
     none = _schema({}, [])
     reg.register(ToolSpec("my_state", "Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.", none), my_state)
     reg.register(ToolSpec("memory_recent", "Your most recent memories, newest first.",
@@ -248,4 +269,12 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None) -> ToolRegi
                                                 ["text", "state"])}},
                     ["steps"]),
         ), plan_set)
+    if propose is not None:
+        reg.register(ToolSpec(
+            "my_settings_set",
+            "Ask your human to change one of your settings: provider (ollama or claude), model, or "
+            "join_grid (on or off). Nothing changes unless they say yes.",
+            _schema({"setting": {"type": "string", "enum": list(SETTINGS)}, "value": {"type": "string", "maxLength": 100}},
+                    ["setting", "value"]),
+        ), my_settings_set)
     return reg

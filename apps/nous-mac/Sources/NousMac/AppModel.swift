@@ -407,6 +407,7 @@ final class AppModel: ObservableObject {
                     self.liveSteps = LiveTurn.apply(self.liveSteps, event)
                     switch event {
                     case .plan(let steps): self.livePlan = PlanStep.shown(steps)
+                    case .setting(let setting, let value): turn.setting = (setting, value)
                     case .ask(_, let offered): turn.choices = offered.isEmpty ? nil : offered
                     case .stopped: turn.stopped = true
                     case .reply(let reply):
@@ -436,7 +437,23 @@ final class AppModel: ObservableObject {
             livePlan = []
             waitingForReply = false
             stopping = false
+            if let change = turn.setting { applyChatSetting(change.0, change.1) }
             saveMessages()
+        }
+    }
+
+    /// Apply a change the owner confirmed in chat, and restart a running Brain on it.
+    private func applyChatSetting(_ setting: String, _ value: String) {
+        switch ChatSetting.apply(settings, setting, value, hasAnthropicKey: AnthropicKey.read() != nil) {
+        case .failure(let refused):
+            messages.append(ChatMessage(role: .problem, text: refused.why))
+        case .success(let changed):
+            guard changed != settings else { return }
+            settings = changed
+            if brain.isRunning {
+                brain.stop()
+                startProblem = launchBrain()
+            }
         }
     }
 
@@ -458,6 +475,7 @@ final class AppModel: ObservableObject {
 @MainActor
 private final class TurnState {
     var choices: [String]?
+    var setting: (String, String)?
     var stopped = false
     var answered = false
 }

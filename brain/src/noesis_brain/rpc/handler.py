@@ -146,6 +146,8 @@ class BrainHandler:
         self.memory = memory
         self.did = did
         self._journal_dir = journal_dir
+        # a setting change my_settings_set asked about; the next chat message answers it
+        self._pending_setting: tuple[str, str] | None = None
         self._nous_home = nous_home
         # v3.3 Mind — aisthesis: in-world perception (input edge). Self-constructs
         # when not injected so every call site keeps working (additive, D-10).
@@ -627,6 +629,20 @@ class BrainHandler:
         """
         self._chat_stop = False
         asked: list[str] = []
+        from noesis_brain.tools.own import SETTING_NO, SETTING_YES, SETTINGS, build_own_tools
+        pending, self._pending_setting = self._pending_setting, None
+        if pending is not None and on_event is not None and text == SETTING_YES:
+            # the owner's own words confirm it; no model call, the app applies it
+            setting, value = pending
+            self._last_chat_actions = []
+            on_event({"type": "setting", "setting": setting, "value": value})
+            reply_text = f"I asked the app to change {SETTINGS[setting]} to {value}."
+            if self.memory is not None and hasattr(self.memory, "record_event"):
+                self.memory.record_event(
+                    content=f"My human told me: \"{text}\" — I answered: \"{reply_text}\"",
+                    source_did=self.did, tick=0,
+                )
+            return reply_text
         self.thymos.apply_triggers(text)
         if self._hooks is not None:
             self._hooks.fire("ChatReceived", text, max(self._last_tick_seen, 0), {"message": text})
@@ -645,7 +661,6 @@ class BrainHandler:
             from noesis_brain.tools.journal import chat_journal
             from noesis_brain.tools.runner import ToolRunner
             tick = max(self._last_tick_seen, 0)
-            from noesis_brain.tools.own import build_own_tools
 
             def ask(question: str, choices: list[str]) -> None:
                 asked.append(question)
@@ -654,8 +669,13 @@ class BrainHandler:
             def plan(steps: list[dict[str, str]]) -> None:
                 on_event({"type": "plan", "steps": steps})
 
+            def propose(setting: str, value: str, question: str) -> None:
+                self._pending_setting = (setting, value)
+                ask(question, [SETTING_YES, SETTING_NO])
+
             streamed = on_event is not None
-            own = build_own_tools(self, ask=ask if streamed else None, plan=plan if streamed else None)
+            own = build_own_tools(self, ask=ask if streamed else None, plan=plan if streamed else None,
+                                  propose=propose if streamed else None)
             runner = ToolRunner(
                 self.llm, ToolSets(own, grid_tools, tick=lambda: max(self._last_tick_seen, 0)),
                 max_iterations=CHAT_TOOL_TURNS, **self._hook_runner_kwargs(tick),

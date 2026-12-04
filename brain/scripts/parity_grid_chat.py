@@ -203,6 +203,22 @@ SCENARIOS: list[dict[str, Any]] = [
             _calls(("my_skills", {}), ("my_skills", {"name": "water_garden"}), ("my_skills", {"name": "nothing"}), ("my_skills", {"name": 3}), ("my_skills", {"name": None})),
             _say("Kept.")]},
      "requests": [_chat({"text": "Remember the blue garden and the stars."}), _chat({"text": "What do you keep?"})]},
+    # a setting change: asked, then confirmed by the owner's words; asked, then answered otherwise;
+    # and refused values. Nothing is offered without a screen.
+    {"name": "off_grid_stream_setting", "tick": 2, "off_grid": True, "script": {
+        "GET /api/tags": [TAGS],
+        "POST /api/chat": [
+            _calls(("my_settings_set", {"setting": "colour", "value": "red"}), ("my_settings_set", {"setting": "provider", "value": "gpt"}),
+                   ("my_settings_set", {"setting": "join_grid", "value": True}), ("my_settings_set", {"setting": "model", "value": "-x"}),
+                   ("my_settings_set", {"setting": "model", "value": "a" * 101}), ("my_settings_set", {}),
+                   ("my_settings_set", {"setting": "model", "value": "qwen3:8b"}), ("goals_list", {})),
+            _calls(("my_settings_set", {"setting": "join_grid", "value": "on"})),
+            _say("All right, nothing changes."),
+            _calls(("my_settings_set", {"setting": "provider", "value": "claude"})),
+            _say("Plainly: no screen, no question.")]},
+     "requests": [_stream({"text": "Use the bigger model."}), _stream({"text": "Yes, change it"}),
+                  _stream({"text": "Join the Grid."}), _stream({"text": "yes, change it"}), _stream({"text": "Yes, change it"}),
+                  _stream({"text": "Use Claude."}), _chat({"text": "Yes, change it"}), _stream({"text": "Yes, change it"})]},
     {"name": "off_grid_stream_ask", "tick": 2, "off_grid": True, "script": {
         "GET /api/tags": [TAGS],
         "POST /api/chat": [_calls(("memory_recent", {"limit": 2}), content="Let me remember."),
