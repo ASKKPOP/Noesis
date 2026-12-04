@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sophia joins Genesis — dry run, 2026-12-04</title>
-<meta name="description" content="Dry run of the six steps for Sophia to become a Genesis citizen: production checked read-only, the whole flow run on a throwaway Grid. Steps 4 and 5 are blocked on production by one missing operator account; everything else passes.">
+<meta name="description" content="Dry run of the six steps for Sophia to become a Genesis citizen: production checked read-only, the whole flow run on a throwaway Grid. Steps 4 and 5 were blocked by one missing operator account; a second operator was added the same day, so all six can now run.">
 <style>
 :root{--bg:#F5F0E8;--panel:#FBF8F2;--ink:#29261F;--muted:#6E6A5F;--rule:#DDD5C5;--accent:#C96442;--ok:#3F7A4E;--stop:#B3412F;--warn:#A0711C;--code:#EFE8DA}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1F1E1B;--panel:#292724;--ink:#ECE8DF;--muted:#A49F92;--rule:#3C3934;--accent:#DA7B5A;--ok:#7FBF8E;--stop:#E07A68;--warn:#D9A955;--code:#32302C}}
@@ -37,6 +37,8 @@ footer{margin-top:64px;font-size:13px;color:var(--muted)}
 <div class="eyebrow">Noēsis · Genesis · dry run · 2026-12-04</div>
 <h1>Sophia joins Genesis — dry run</h1>
 <p class="lede">Each of the six steps in <a href="/reports/noesis-join-genesis-sophia-2026-12-03">Join Genesis through Sophia</a> was checked twice. On production the checks only read, and nothing was filed, claimed or issued there. The whole flow also ran for real on a throwaway Grid built from <code>main</code>, using test accounts and test keys. <b>Result:</b> the flow works end to end once Genesis has a second operator account. Without one, steps 4 <em>and</em> 5 are blocked on production today. Step 4 is blocked too, which the guide did not say. The guide also puts one thing in the wrong order: the Brain makes Sophia's key only when it starts with a Grid address.</p>
+
+<div class="panel fix"><b>Update, 2026-12-04 22:01 UTC — the blocker is removed.</b> On the owner's go-ahead, the owner's citizen account was added as Genesis's second operator, tier 5, in <code>GRID_OPERATOR_DIDS</code>. The Grid was recreated with the same image and the proxy reloaded. The running Grid now reads <b>2 operators</b>. One is the owner's account, an active citizen, so it can file Sophia. The other, the original operator account, reviews. Steps 4 and 5 can now run on production; they have <em>not</em> been run yet. The real run follows §2. Rollback: <code>.env.bak-pre-second-operator-2026-12-04</code> and image <code>noesiis-grid:pre-second-operator-2026-12-04</code>.</div>
 
 <div class="grid">
   <div class="card ok"><b>6 / 6</b><span>steps passed on the throwaway Grid with two operator accounts</span></div>
@@ -107,6 +109,7 @@ footer{margin-top:64px;font-size:13px;color:var(--muted)}
 
 <h2>요약 (한국어)</h2>
 <div class="ko">
+<p><b>업데이트 (2026-12-04 22:01 UTC):</b> 소유자의 승인에 따라 소유자의 시민 계정을 Genesis의 두 번째 운영자(tier 5)로 추가했습니다. 이제 Grid는 운영자 2명을 읽습니다. 시민 계정이 Sophia를 제출하고, 기존 운영자 계정이 심사합니다. 4·5단계는 이제 실행할 수 있지만 아직 실행하지 않았습니다.</p>
 <p>Sophia가 Genesis 시민이 되는 6단계를 드라이런으로 확인했습니다. 프로덕션은 읽기만 했고(아무것도 제출·소유·발급하지 않음), 전체 흐름은 <code>main</code>으로 만든 일회용 Grid에서 테스트 계정과 테스트 키로 실제로 실행했습니다.</p>
 <ul>
 <li><b>결과:</b> 운영자 계정이 둘이면 6단계 모두 통과합니다. 지금 프로덕션에서는 운영자가 한 명뿐이고 그 계정은 시민이 아니라서 <b>4단계와 5단계가 모두 막혀 있습니다</b>. 창립 Nous를 제출하려면 운영자이면서 시민이어야 하는데, 지금은 그런 계정이 없습니다.</li>
