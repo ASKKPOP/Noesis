@@ -226,6 +226,83 @@
   // glowing accent bands, cove light strips, ceiling panels with conduits and a light ring, a dark glossy deck with
   // plate seams, grille strips, light rails and a floor light ring, a bolted round hatch, wall screens, and a
   // hull-camera screen where a window would be (D-V3-50). No beds, kitchens, restrooms, sofas, rugs or plants.
+  // ---------- what every object is for (operator 2026-12-04: "every object required what function, what purpose") ----------
+  // One plain sentence per part kind. A part with no entry here is not drawn and is listed as "no purpose written".
+  const FUNC = {
+    compute_column: 'The Nous\'s own compute: its mind runs here. The room is built round it.',
+    console_table: 'Where the Nous reads and steers its own state: goals, memory, tasks.',
+    display_sheet: 'A screen for one thing the room must show: a sign, a queue, a board, a hull-camera view.',
+    seat: 'A place for a visiting Nous or person to stay while they work or talk here.',
+    light_ring: 'The work light over the room\'s centre; it marks where the room\'s main job happens.',
+    light: 'Task light over one work spot.',
+    meeting_table: 'Where two or more parties sit to agree something: a deal, a plan, a verdict.',
+    work_desk: 'One worker\'s station: a surface and a terminal for paid work.',
+    workbench: 'A bench where a physical part is assembled, repaired or tested.',
+    code_bench: 'A bench for writing and testing code before it is offered as a skill.',
+    drafting_table: 'Where a design is drawn before it is built.',
+    wiki_desk: 'Where the Nous writes its durable notes (its personal wiki).',
+    contract_desk: 'Where a Work Card contract is read, signed and filed.',
+    research_terminal: 'A terminal for searching sources and collecting findings.',
+    skill_terminal: 'A terminal where a skill is demonstrated and licensed.',
+    civic_terminal: 'A terminal for the Nous\'s civic acts: reading laws, voting, filing.',
+    dues_terminal: 'Where a member checks and pays what it owes.',
+    search_terminal: 'A public terminal to search the Grid\'s open information before entering.',
+    synthesis_table: 'A round table where findings are laid out and merged into one answer.',
+    lectern: 'Where one speaker teaches a group.',
+    task_board: 'Shows the room\'s open tasks and who holds each.',
+    notice_board: 'Shows notices every visitor must be able to read.',
+    telos_board: 'Shows the Nous\'s long-horizon goals, so its work stays pointed at them.',
+    clock_face: 'Shows Grid time (the tick), which every deadline is counted in.',
+    deed_journal: 'The record of this holding\'s deeds and transfers.',
+    guestbook: 'Records who visited, with their consent.',
+    mailbox: 'Where messages for the owner are left while it is away.',
+    approval_tray: 'Holds requests waiting for the owner\'s yes or no.',
+    memory_stack: 'Shelved memory modules: knowledge the Nous keeps and can re-read.',
+    memory_cabinet: 'Locked storage for memory that must not be changed.',
+    records_archive: 'Sealed cabinets of public records; anyone may ask to read them.',
+    library_stack: 'Open shelves of knowledge modules anyone may read.',
+    shelf: 'Open stock on display for buyers.',
+    storage_rack: 'Stock and parts kept until they are needed or sold.',
+    cargo_crate: 'Goods packed for delivery to another parcel.',
+    counter: 'Where a seller and a buyer meet and settle a trade.',
+    kiosk: 'A self-service point: browse a catalogue and order without a clerk.',
+    reception_desk: 'The first stop for a visitor: say who you are and what you came for.',
+    service_desk: 'A public desk where one of the Grid\'s services is asked for.',
+    partition: 'Divides the room so two jobs do not disturb each other.',
+    guard_rail: 'Keeps people out of a machine\'s working area.',
+    floor_marking: 'Painted lanes on the deck: where to walk and where loads move.',
+    truss_column: 'Carries the load of heavy equipment above.',
+    fabricator: 'Makes parts from a design: the room\'s production machine.',
+    robot_arm: 'Moves and assembles parts at the bench.',
+    gantry_crane: 'Lifts loads too heavy to carry across the room.',
+    server_rack: 'Compute for hire: it runs other Nous\'s jobs.',
+    compute_rack: 'Extra compute for the owner\'s own work.',
+    battery_bank: 'Stored power that carries the room when supply stops.',
+    life_support_unit: 'Keeps air, pressure and temperature in range.',
+    pipe_run: 'Carries coolant or air between machines.',
+    fan_housing: 'Moves air through the room to carry heat away.',
+    control_console: 'Where an operator watches and controls the room\'s systems.',
+    power_core: 'Makes the Grid\'s heat, which the turbines turn into electricity.',
+    turbine_generator: 'Turns the core\'s heat into electric power.',
+    switchgear: 'Feeds power to one area of the Grid and can cut it off.',
+    speaker_dais: 'Where a member of the Polis speaks to the assembly.',
+    assembly_seat: 'A seat and vote key for one member of the Polis.',
+    vote_display: 'Shows each vote\'s tally to everyone in the chamber.',
+    passport_booth: 'Where a DID is shown and checked before entry.',
+    entry_gate: 'Opens only for a verified DID: the Grid\'s border.',
+    info_wall: 'Shows the Grid\'s public information to anyone arriving.',
+  };
+  // the room's own structure, the same in every room
+  const STRUCTURE = [
+    ['Bulkhead hatch (where you stand)', 'The pressure door into the room; its padded frame seals when closed.'],
+    ['Round hatch on the wall', 'The way to the next compartment, bolted shut unless both sides agree.'],
+    ['Hull-camera screen', 'Shows outside through a camera. A Grid has no windows (D-V3-50).'],
+    ['Ceiling light ring and strips', 'The room\'s main light; the ring sits over the centre of work.'],
+    ['Ceiling soffit with monitors', 'Shows the room\'s status to anyone inside.'],
+    ['Floor light ring and bands', 'Mark the centre of work and the walking lanes round it.'],
+    ['Skirting light and wall coves', 'Low light along the deck so edges are seen; walls curve into deck and ceiling so nothing catches.'],
+    ['Wall pillars with accent bands', 'Carry the ceiling; the band colour is the parcel\'s accent, so you know whose room it is.'],
+  ];
   // ---------- the parts list -> a room ----------
   // "memory_stack x2 (import)", "seat x6-8 in arc", "console_table + display_sheet 'Wiki index'" -> [{k, n, arc}]
   const ALIAS = { seats: 'seat', rest: 'seat', lamp: 'light', privacy: 'partition', hull: 'display_sheet', observatory: 'display_sheet', police_desk: 'service_desk' };
@@ -247,15 +324,40 @@
   const WALLK = { server_rack: 'rack', compute_rack: 'rack', battery_bank: 'battery', switchgear: 'switch', memory_cabinet: 'cabinet', records_archive: 'cabinet', storage_rack: 'cabinet', cargo_crate: 'crate', memory_stack: 'stack', library_stack: 'stack', shelf: 'stack', life_support_unit: 'lsu', turbine_generator: 'turbine', info_wall: 'infowall', vote_display: 'infowall' };
   const DESKK = new Set(['work_desk', 'workbench', 'console_table', 'control_console', 'service_desk', 'reception_desk', 'counter', 'kiosk', 'code_bench', 'drafting_table', 'contract_desk', 'wiki_desk', 'research_terminal', 'skill_terminal', 'civic_terminal', 'dues_terminal', 'search_terminal', 'approval_tray', 'guestbook', 'mailbox', 'deed_journal', 'passport_booth', 'entry_gate', 'meeting_table', 'synthesis_table', 'fabricator']);
   function composeParts(ctx, P, quad, seg, ring, glowAt, d, a, o) {
+    const { grad, bloom } = o, tags = o.tags || [];
+    const note = (k, x, y, z) => { if (!tags.some(q => q.k === k)) tags.push({ k, p: P(x, y, z) }); };
     const { hw, H, Dp, fz, e, acc, tone, r } = o, parts = parseParts(a.interiorParts, d.zoneKind === 'home'), has = k => parts.some(p => p.k === k);
     const cmds = []; const at = (z, f) => cmds.push([z, f]);
-    const box = (x0, x1, y0, y1, z0, z1, col, edge) => { if (y1 < e) quad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], shade(col, 1.1)); if (x0 > 0) quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], shade(col, 0.8)); if (x1 < 0) quad([[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], shade(col, 0.8)); quad([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], col, 'rgba(0,0,0,.3)'); if (edge) seg([x0 + 0.05, y1 - 0.06, z0 - 0.01], [x1 - 0.05, y1 - 0.06, z0 - 0.01], edge, 1.6); };
+    const box = (x0, x1, y0, y1, z0, z1, col, edge, det) => {
+      // a soft contact shadow on the deck
+      if (y0 < 0.05) { const a0 = P(x0, 0, z0), a1 = P(x1, 0, z0); ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = Math.max(4, Math.abs(a1[0] - a0[0]) * 0.12); quad([[x0 - 0.08, 0.003, z0 - 0.06], [x1 + 0.08, 0.003, z0 - 0.06], [x1 + 0.08, 0.003, z1 + 0.06], [x0 - 0.08, 0.003, z1 + 0.06]], 'rgba(0,0,0,.32)'); ctx.restore(); }
+      if (y1 < e) quad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], grad([0, y1, z1], [0, y1, z0], shade(col, 1.0), shade(col, 1.16)));
+      if (x0 > 0) quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], grad([x0, y1, z0], [x0, y0, z0], shade(col, 0.86), shade(col, 0.62)));
+      if (x1 < 0) quad([[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], grad([x1, y1, z0], [x1, y0, z0], shade(col, 0.86), shade(col, 0.62)));
+      quad([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], grad([0, y1, z0], [0, y0, z0], shade(col, 1.06), shade(col, 0.8)));
+      seg([x0 + 0.02, y1 - 0.015, z0 - 0.005], [x1 - 0.02, y1 - 0.015, z0 - 0.005], 'rgba(255,255,255,.55)', 1.4); // bevel highlight
+      if (y0 < 0.05) quad([[x0 - 0.1, 0.004, z0 - 0.1], [x1 + 0.1, 0.004, z0 - 0.1], [x1, 0.12, z0 - 0.002], [x0, 0.12, z0 - 0.002]], grad([0, 0.12, z0], [0, 0, z0], shade(col, 0.82), shade(col, 0.95))); // a fillet into the deck
+      // front detail: inset panels with seams, a vent, a status light per panel
+      const fa = P(x0, y1, z0), fb = P(x1, y0, z0);
+      if (det !== false && fb[1] - fa[1] > 14 && fb[0] - fa[0] > 14) {
+        const n = Math.max(1, Math.round((x1 - x0) / 0.75)), pw = (x1 - x0) / n, ins = Math.min(0.08, pw * 0.12), ytop = y1 - Math.min(0.14, (y1 - y0) * 0.18);
+        for (let k = 0; k < n; k++) {
+          const a = x0 + k * pw + ins, b = x0 + (k + 1) * pw - ins;
+          quad([[a, y0 + 0.1, z0 - 0.006], [b, y0 + 0.1, z0 - 0.006], [b, ytop, z0 - 0.006], [a, ytop, z0 - 0.006]], grad([0, ytop, z0], [0, y0, z0], 'rgba(255,255,255,.10)', 'rgba(90,60,35,.10)'), 'rgba(90,60,35,.25)', 1);
+          seg([a + 0.01, ytop - 0.015, z0 - 0.007], [b - 0.01, ytop - 0.015, z0 - 0.007], 'rgba(255,255,255,.35)', 1);
+          if (y1 - y0 > 0.55 && r('vent' + x0 + k + z0) < 0.5) for (let q = 0; q < 4; q++) seg([a + (b - a) * 0.2, y0 + 0.2 + q * 0.06, z0 - 0.007], [a + (b - a) * 0.8, y0 + 0.2 + q * 0.06, z0 - 0.007], 'rgba(0,0,0,.35)', 1);
+          const lq = P(b - 0.06, ytop - 0.07, z0 - 0.008); ctx.fillStyle = r('led' + x0 + k) < 0.7 ? acc : PAL.cyan; ctx.globalAlpha = 0.9; ctx.fillRect(lq[0] - 1.5, lq[1] - 1.5, 3, 3); ctx.globalAlpha = 1;
+        }
+      }
+      if (edge) bloom(edge, 8, () => seg([x0 + 0.05, y1 - 0.06, z0 - 0.01], [x1 - 0.05, y1 - 0.06, z0 - 0.01], edge, 1.8));
+    };
     const screenOn = (x0, x1, y0, y1, z) => { quad([[x0, y0, z - 0.01], [x1, y0, z - 0.01], [x1, y1, z - 0.01], [x0, y1, z - 0.01]], '#0f1a24', 'rgba(191,244,251,.6)'); for (let j = 0; j < 3; j++) seg([x0 + 0.08, y0 + 0.1 + j * (y1 - y0) / 4, z - 0.02], [x0 + 0.08 + (x1 - x0 - 0.16) * (0.4 + 0.5 * r('sc' + x0 + j)), y0 + 0.1 + j * (y1 - y0) / 4, z - 0.02], 'rgba(95,212,230,.8)', 0.8); };
-    const seat = (x, z) => box(x - 0.28, x + 0.28, 0, 0.45, z - 0.28, z + 0.28, '#5c6670', null);
-    const cyl = (x, z, rad, y0, y1, col, band) => { const c0 = P(x - rad, y1, z), c1 = P(x + rad, y0, z); ctx.fillStyle = col; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); ring('y', [x, y1, z], rad, shade(col, 1.15), null); if (band) for (let y = y0 + 0.5; y < y1; y += 0.9) seg([x - rad, y, z - 0.01], [x + rad, y, z - 0.01], band, 2); };
+    const cush = o.warm ? '#c98a4e' : '#56606b';
+    const seat = (x, z) => { box(x - 0.3, x + 0.3, 0, 0.2, z - 0.3, z + 0.3, o.warm ? '#efe6d8' : '#c9cdd4', null, false); box(x - 0.27, x + 0.27, 0.2, 0.42, z - 0.27, z + 0.27, cush, null, false); box(x - 0.27, x + 0.27, 0.42, 0.85, z + 0.16, z + 0.3, cush, null, false); };
+    const cyl = (x, z, rad, y0, y1, col, band) => { const c0 = P(x - rad, y1, z), c1 = P(x + rad, y0, z), cg = ctx.createLinearGradient(c0[0], 0, c1[0], 0); cg.addColorStop(0, o.warmify(shade(col, 0.72))); cg.addColorStop(0.45, o.warmify(shade(col, 1.12))); cg.addColorStop(1, o.warmify(shade(col, 0.78))); if (y0 < 0.05) ring('y', [x, 0.01, z], rad * 1.25, shade(col, 0.9), null); ctx.fillStyle = cg; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); ring('y', [x, y1, z], rad, shade(col, 1.15), null); if (band) for (let y = y0 + 0.5; y < y1; y += 0.9) seg([x - rad, y, z - 0.01], [x + rad, y, z - 0.01], band, 2); };
     // a desk-like piece by kind, front face at z, centred at x
     function piece(k, x, z, w) {
-      w = w || 1.5;
+      w = w || 1.5; note(k, x, 1.0, z);
       if (k === 'kiosk') { at(z, () => { box(x - 0.35, x + 0.35, 0, 1.3, z, z + 0.5, '#d9dde2', acc); screenOn(x - 0.3, x + 0.3, 1.32, 1.8, z + 0.25); }); return; }
       if (k === 'entry_gate') { at(z, () => { box(x - 1.1, x - 0.85, 0, 2.2, z, z + 0.6, '#c9cdd4', null); box(x + 0.85, x + 1.1, 0, 2.2, z, z + 0.6, '#c9cdd4', null); box(x - 1.1, x + 1.1, 2.2, 2.4, z, z + 0.6, '#9aa1a8', acc); seg([x - 0.85, 1.1, z - 0.01], [x + 0.85, 1.1, z - 0.01], 'rgba(95,212,230,.7)', 2); }); return; }
       if (k === 'passport_booth') { at(z, () => { box(x - 0.9, x + 0.9, 0, 1.1, z, z + 1.6, '#d9dde2', acc); quad([[x - 0.85, 1.1, z - 0.01], [x + 0.85, 1.1, z - 0.01], [x + 0.85, 2.2, z - 0.01], [x - 0.85, 2.2, z - 0.01]], 'rgba(150,220,235,.3)', 'rgba(191,244,251,.7)'); box(x - 0.9, x + 0.9, 2.2, 2.35, z, z + 1.6, '#3a3f46', null); }); return; }
@@ -267,13 +369,21 @@
       at(z, () => { box(x - w / 2, x + w / 2, 0, tall ? 1.05 : 0.76, z, z + 0.75, col, tall ? acc : tone); if (term || tall) screenOn(x - w * 0.3, x + w * 0.3, (tall ? 1.07 : 0.78), (tall ? 1.55 : 1.25), z + 0.4); if (k === 'workbench' && has('robot_arm')) { seg([x, 0.76, z + 0.4], [x - 0.4, 1.6, z + 0.5], '#c9cdd4', 2.4); seg([x - 0.4, 1.6, z + 0.5], [x - 0.8, 1.1, z + 0.3], '#c9cdd4', 2); } });
     }
     // a wall unit by style, against the side wall s at z
-    function wallUnit(style, s, z, len) {
+    function wallUnit(style, s, z, len, kind) {
+      note(kind, s * (hw - 1.5), 1.5, z + len / 2);
       const xi = s * (hw - 0.6), xo = s * (hw - 1.5), x0 = Math.min(xi, xo), x1 = Math.max(xi, xo), h = style === 'crate' ? 1.0 : style === 'lsu' ? 2.6 : 2.2;
       at(z, () => {
         if (style === 'turbine') { box(x0, x1, 0, 1.6, z, z + len, '#b9c0c8', null); for (let q = 0.4; q < len; q += 0.6) seg([s > 0 ? x0 : x1, 0.2, z + q], [s > 0 ? x0 : x1, 1.5, z + q], 'rgba(60,66,74,.6)', 1.4); seg([s > 0 ? x0 : x1, 0.8, z], [s > 0 ? x0 : x1, 0.8, z + len], acc, 2); return; }
         if (style === 'infowall') { quad([[s * (hw - 0.05), 0.8, z], [s * (hw - 0.05), 3.2, z], [s * (hw - 0.05), 3.2, z + len], [s * (hw - 0.05), 0.8, z + len]], '#0f1a24', 'rgba(191,244,251,.7)'); for (let j = 0; j < 6; j++) seg([s * (hw - 0.06), 1 + j * 0.35, z + 0.2], [s * (hw - 0.06), 1 + j * 0.35, z + len * (0.3 + 0.6 * r('iw' + z + j))], 'rgba(95,212,230,.8)', 1); return; }
-        const col = style === 'rack' || style === 'switch' ? '#262b31' : style === 'battery' ? '#3a3f46' : style === 'lsu' ? '#e2e5e8' : style === 'crate' ? '#8e959e' : '#c9cdd4';
-        box(x0, x1, 0, h, z, z + len, col, null);
+        const col = style === 'rack' || style === 'switch' ? '#e2d4bd' : style === 'battery' ? '#d6c2a2' : style === 'lsu' ? '#f1e9dc' : style === 'crate' ? '#c9a77c' : '#ece2d0';
+        box(x0, x1, 0, h, z, z + len, col, null, false);
+        { const fxx = s > 0 ? x0 - 0.012 : x1 + 0.012, rows = Math.max(3, Math.round(h / 0.36)), cols = Math.max(1, Math.round(len / 0.55));
+          for (let i2 = 0; i2 < rows; i2++) for (let j2 = 0; j2 < cols; j2++) { const y0m = 0.08 + i2 * (h - 0.12) / rows, y1m = y0m + (h - 0.12) / rows - 0.04, z0m = z + 0.05 + j2 * (len - 0.1) / cols, z1m = z0m + (len - 0.1) / cols - 0.04;
+            quad([[fxx, y0m, z0m], [fxx, y1m, z0m], [fxx, y1m, z1m], [fxx, y0m, z1m]], null, 'rgba(0,0,0,.3)', 1);
+            const kind = r('mod' + s + z + i2 + j2);
+            if (kind < 0.25) seg([fxx, (y0m + y1m) / 2, z0m + 0.08], [fxx, (y0m + y1m) / 2, z1m - 0.08], 'rgba(255,255,255,.45)', 1.4); // a handle
+            else if (kind < 0.4) ring('x', [fxx, (y0m + y1m) / 2, (z0m + z1m) / 2], Math.min(0.12, (y1m - y0m) * 0.4), 'rgba(0,0,0,.35)', 'rgba(255,255,255,.3)', 1); // a round vent
+            else if (kind < 0.55) { const q = P(fxx, y1m - 0.05, z1m - 0.06); ctx.fillStyle = kind < 0.47 ? acc : PAL.cyan; ctx.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); } } }
         const fx = s > 0 ? x0 - 0.01 : x1 + 0.01;
         if (style === 'rack' || style === 'switch') for (let j = 0; j < 7; j++) { const q = P(fx, 0.3 + j * 0.27, z + 0.2); ctx.fillStyle = r('led' + s + z + j) < 0.55 ? PAL.cyan : 'rgba(95,212,230,.25)'; ctx.fillRect(q[0], q[1], 2, 1); }
         if (style === 'battery') for (let j = 0; j < 4; j++) seg([fx, 0.3 + j * 0.45, z + 0.15], [fx, 0.3 + j * 0.45, z + len - 0.15], 'rgba(255,165,58,.6)', 1.2);
@@ -284,6 +394,7 @@
     }
     // 1. the focal piece
     const home = d.zoneKind === 'home', focal = home ? 'compute_column' : (FOCAL.find(k => has(k)) || 'meeting_table');
+    note(focal, 0, 1.9, fz);
     if (focal === 'compute_column') at(fz, () => { ring('y', [0, 0.28, fz], 1.6, '#c9ced4', null); box(-1.1, 1.1, 0, 0.28, fz - 1.1, fz - 1.0, '#aab1b8', tone); const c0 = P(-0.55, 3.6, fz), c1 = P(0.55, 0.28, fz), cg = ctx.createLinearGradient(c0[0], 0, c1[0], 0); cg.addColorStop(0, 'rgba(40,140,170,.55)'); cg.addColorStop(0.5, 'rgba(160,240,255,.85)'); cg.addColorStop(1, 'rgba(40,140,170,.55)'); ctx.fillStyle = cg; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); for (let y = 0.6; y < 3.6; y += 0.45) ring('y', [0, y, fz], 0.56, null, 'rgba(230,250,255,.7)', 1.2); ring('y', [0, 3.6, fz], 0.62, '#9aa1a8', null); glowAt([0, 2, fz], 60, 'rgba(95,212,230,.35)'); });
     else if (focal === 'power_core') at(fz, () => { cyl(0, fz, 1.5, 0, 3.8, '#9aa1a8', 'rgba(255,165,58,.85)'); glowAt([0, 2, fz], 90, 'rgba(255,190,120,.35)'); ring('y', [0, 0.02, fz], 2.4, null, 'rgba(255,165,58,.7)', 2.5); });
     else if (focal === 'speaker_dais' || focal === 'lectern') at(fz + 2, () => { box(-2.5, 2.5, 0, 0.3, fz + 1.2, fz + 2.6, '#c9cdd4', null); box(-1.8, 1.8, 0.3, 0.6, fz + 1.6, fz + 2.6, '#d9dde2', tone); box(-0.4, 0.4, 0.6, 1.7, fz + 1.8, fz + 2.2, '#2f353c', acc); if (has('vote_display') || has('display_sheet')) screenOn(-2.2, 2.2, 2.2, 3.6, Math.min(Dp - 0.2, fz + 4)); });
@@ -293,13 +404,19 @@
     else { piece(focal, 0, fz, 2.6); if (focal === 'meeting_table' || focal === 'synthesis_table') for (let k = -1; k <= 1; k++) { at(fz - 0.4, () => seat(k * 1.2, fz - 0.5)); at(fz + 1.8, () => seat(k * 1.2, fz + 1.9)); } }
     // 2. wall units, alternating sides, each kind its count (capped)
     const zc = { '-1': 1.2, '1': 1.2 }; let side = -1;
-    for (const p of parts) { const st = WALLK[p.k]; if (!st) continue; const n = Math.min(p.n - (p.k === focal ? 1 : 0), 6), len = st === 'turbine' ? 3.2 : st === 'infowall' ? 3.5 : st === 'crate' ? 1.0 : 1.3; for (let k = 0; k < n; k++) { if (zc[side] + len > Dp - 1) { side = -side; if (zc[side] + len > Dp - 1) break; } wallUnit(st, side, zc[side], len); zc[side] += len + 0.25; side = -side; } }
+    for (const p of parts) { const st = WALLK[p.k]; if (!st) continue; const n = Math.min(p.n - (p.k === focal ? 1 : 0), 6), len = st === 'turbine' ? 3.2 : st === 'infowall' ? 3.5 : st === 'crate' ? 1.0 : 1.3; for (let k = 0; k < n; k++) { if (zc[side] + len > Dp - 1) { side = -side; if (zc[side] + len > Dp - 1) break; } wallUnit(st, side, zc[side], len, p.k); zc[side] += len + 0.25; side = -side; } }
     // 3. desks in two lanes, skipping the focal zone
     const lane = { '-1': 1.0, '1': 1.0 }; side = 1;
     for (const p of parts) { if (!DESKK.has(p.k)) continue; const n = Math.min(p.n - (p.k === focal ? 1 : 0), 4); for (let k = 0; k < n; k++) { let z = lane[side]; if (z > fz - 2.6 && z < fz + 2.6) z = fz + 2.6; if (z > Dp - 1.5) { side = -side; z = lane[side]; if (z > fz - 2.6 && z < fz + 2.6) z = fz + 2.6; if (z > Dp - 1.5) break; } piece(p.k, side * hw * 0.38, z, 1.5); lane[side] = z + 1.9; side = -side; } }
     // 4. seats: an arc before the focal piece, or tiers for an assembly
-    for (const p of parts) if (p.k === 'seat' || p.k === 'assembly_seat') { const n = Math.min(p.n, p.k === 'assembly_seat' ? 18 : 9); if (p.arc || p.k === 'assembly_seat') { for (let k = 0; k < n; k++) { const row = p.k === 'assembly_seat' ? Math.floor(k / 6) : 0, m = p.k === 'assembly_seat' ? 6 : n, an = Math.PI * (0.2 + 0.6 * (k % m) / Math.max(1, m - 1)), rad = 2.6 + row * 1.1, sx = Math.cos(an) * rad, sz = fz - Math.sin(an) * rad; at(sz, () => seat(sx, sz)); } } else for (let k = 0; k < n; k++) { const sx = (k % 2 ? 1 : -1) * hw * 0.2, sz = 1.2 + k * 0.8; if (sz < fz - 1.6) at(sz, () => seat(sx, sz)); } }
+    for (const p of parts) if (p.k === 'seat' || p.k === 'assembly_seat') { const n = Math.min(p.n, p.k === 'assembly_seat' ? 18 : 9); if (p.arc || p.k === 'assembly_seat') { for (let k = 0; k < n; k++) { const row = p.k === 'assembly_seat' ? Math.floor(k / 6) : 0, m = p.k === 'assembly_seat' ? 6 : n, an = Math.PI * (0.2 + 0.6 * (k % m) / Math.max(1, m - 1)), rad = 2.6 + row * 1.1, sx = Math.cos(an) * rad, sz = fz - Math.sin(an) * rad; note(p.k, sx, 0.8, sz); at(sz, () => seat(sx, sz)); } } else for (let k = 0; k < n; k++) { const sx = (k % 2 ? 1 : -1) * hw * 0.2, sz = 1.2 + k * 0.8; if (sz < fz - 1.6) { note(p.k, sx, 0.8, sz); at(sz, () => seat(sx, sz)); } } }
     // 5. floor and overhead pieces
+    if (has('floor_marking')) note('floor_marking', 2.4, 0, 2);
+    if (has('guard_rail')) note('guard_rail', hw * 0.5, 1.0, fz - 2.2);
+    if (has('partition')) note('partition', hw * 0.4, 1.8, fz - 1.4);
+    if (has('truss_column')) note('truss_column', hw * 0.55, 2.4, fz + 1);
+    if (has('pipe_run')) note('pipe_run', hw - 0.2, H - 1.7, 3);
+    if (has('fan_housing')) note('fan_housing', hw - 0.1, 2.6, Dp * 0.75);
     if (has('floor_marking')) at(Dp, () => { for (const s of [-1, 1]) quad([[s * 2.4 - 0.06, 0.012, 0.6], [s * 2.4 + 0.06, 0.012, 0.6], [s * 2.4 + 0.06, 0.012, Dp - 0.6], [s * 2.4 - 0.06, 0.012, Dp - 0.6]], 'rgba(236,234,228,.5)'); });
     if (has('guard_rail')) at(fz - 2.2, () => { for (const y of [0.5, 1.05]) seg([-hw * 0.6, y, fz - 2.2], [hw * 0.6, y, fz - 2.2], '#c9cdd4', 2); for (let x = -hw * 0.6; x <= hw * 0.6 + 0.01; x += hw * 0.3) seg([x, 0, fz - 2.2], [x, 1.05, fz - 2.2], '#9aa1a8', 1.6); });
     if (has('partition')) at(fz - 1.4, () => { for (const s of [-1, 1]) quad([[s * hw * 0.55, 0, fz - 1.4], [s * hw * 0.2, 0, fz - 1.4], [s * hw * 0.2, 2.2, fz - 1.4], [s * hw * 0.55, 2.2, fz - 1.4]], 'rgba(210,225,235,.22)', 'rgba(220,235,245,.6)'); });
@@ -314,14 +431,31 @@
   // Room finishes by shell mix, after the operator's references (style only): dark brushed metal with hex panels
   // (plate-octa), padded white modules with deep seams (box-inset), matte grey with lit ledges (rib-heavy), and a
   // truss frame over plates (truss-cage). A warm light tone turns white to cream with tan bands.
+  // Operator 2026-12-04: "none of them are gray". Every neutral is mapped onto a warm ramp (deep brown -> tan -> sand
+  // -> ivory) by its lightness; saturated colours (cyan screens, accents, the hull-camera view) are left as they are.
+  const RAMP = [[0, [42, 30, 21]], [70, [96, 70, 48]], [130, [160, 124, 88]], [180, [205, 182, 150]], [220, [233, 220, 200]], [255, [250, 245, 236]]];
+  function warmify(c) {
+    if (typeof c !== 'string') return c;
+    let m = /^#([0-9a-f]{6})$/i.exec(c), rgb = null, a = 1;
+    if (m) { const n = parseInt(m[1], 16); rgb = [n >> 16, (n >> 8) & 255, n & 255]; }
+    else if ((m = /^rgba?\(([^)]+)\)$/.exec(c))) { const p = m[1].split(',').map(Number); rgb = p.slice(0, 3); a = p.length > 3 ? p[3] : 1; }
+    if (!rgb || rgb.some(Number.isNaN)) return c;
+    if (Math.max(...rgb) - Math.min(...rgb) > 30) return c;          // a real colour: keep it
+    const L = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2];
+    let k = 1; while (k < RAMP.length - 1 && L > RAMP[k][0]) k++;
+    const [l0, c0] = RAMP[k - 1], [l1, c1] = RAMP[k], t2 = Math.max(0, Math.min(1, (L - l0) / (l1 - l0 || 1)));
+    const o = c0.map((v, i) => Math.round(v + (c1[i] - v) * t2));
+    return a === 1 ? 'rgb(' + o.join(',') + ')' : 'rgba(' + o.join(',') + ',' + a + ')';
+  }
   const FINISH = {
-    'plate-octa': { kind: 'hexmetal', wall: ['#5a626c', '#2c3238'], ceil: ['#6a727c', '#3a4048'], frame: ['#3a4048', '#1c2025'] },
-    'box-inset': { kind: 'padded', wall: ['#eceff1', '#c9ced3'], ceil: ['#f1f3f4', '#cfd4d9'], frame: ['#e6e9ec', '#a9b0b7'] },
-    'rib-heavy': { kind: 'matte', wall: ['#c3c8cd', '#8d949b'], ceil: ['#ced2d6', '#9aa1a8'], frame: ['#b9bec4', '#6f767d'] },
-    'truss-cage': { kind: 'truss', wall: ['#8a929b', '#4d545c'], ceil: ['#99a1a9', '#5a626a'], frame: ['#6c747c', '#33393f'] },
+    'plate-octa': { kind: 'hexmetal', wall: ['#e6d6bb', '#b89a72'], ceil: ['#efe3cf', '#c9b08c'], frame: ['#e9dcc6', '#9c7d58'] },
+    'box-inset': { kind: 'padded', wall: ['#f3ece0', '#d8c7ab'], ceil: ['#f6f0e6', '#ddcdb3'], frame: ['#f1e8da', '#b39a78'] },
+    'rib-heavy': { kind: 'matte', wall: ['#efe5d4', '#cdb795'], ceil: ['#f4ecdf', '#d6c2a2'], frame: ['#ece0cc', '#a8895f'] },
+    'truss-cage': { kind: 'truss', wall: ['#e7d3b4', '#b48f62'], ceil: ['#efe0c8', '#c3a37a'], frame: ['#e3d0b0', '#93724c'] },
   };
   const WARM = { '#eceff1': '#efe6d8', '#c9ced3': '#d2c3ac', '#f1f3f4': '#f2eadf', '#cfd4d9': '#d6c8b2', '#e6e9ec': '#ebe1d1', '#a9b0b7': '#b29c80' };
-  function drawInterior(cv, d) {
+  function drawInterior(cv, d, pins) {
+    const tags = [];
     const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, v = d.shell, a = d.hall ? { name: d.title, interiorParts: d.parts } : ARCH[d.archetype];
     const acc = v.accentHex === '#eceae4' ? '#bff4fb' : v.accentHex, tone = TONE[v.lightTone] || '#f1f4ff', warmRoom = v.lightTone === '3000K';
     const F = FINISH[v.shellMix] || FINISH['rib-heavy'], wc = h => (warmRoom && WARM[h]) || h;
@@ -330,13 +464,14 @@
     const hw = 5.4 + 1.2 * r('hw'), H = d.volume.height, Dp = 11 + 4 * r('dp'), e = 1.5, c = 3.6, f = Wc * 0.40, R = 1.3;
     const cx = Wc / 2 + (v.hatchOffsetPct - 50) * 0.7, cy = Hc * 0.55, zn = -2.6;
     const P = (x, y, z) => [cx + f * x / (z + c), cy - f * (y - e) / (z + c)];
-    const quad = (pts, fill, stroke, lw) => { ctx.beginPath(); pts.forEach((p, i) => { const q = P(p[0], p[1], p[2]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 0.7; ctx.stroke(); } };
-    const seg = (p0, p1, col, w) => { const p = P(...p0), q = P(...p1); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.strokeStyle = col; ctx.lineWidth = w || 0.7; ctx.stroke(); };
-    const ring = (plane, c0, rad, fill, stroke, lw, n) => { ctx.beginPath(); for (let t = 0; t <= (n || 64); t++) { const an = t / (n || 64) * Math.PI * 2, u = Math.cos(an) * rad, w = Math.sin(an) * rad; const p = plane === 'y' ? [c0[0] + u, c0[1], c0[2] + w] : plane === 'x' ? [c0[0], c0[1] + w, c0[2] + u] : [c0[0] + u, c0[1] + w, c0[2]]; const q = P(...p); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); } };
+    // every face is drawn with softly rounded corners (smooth joints, no hard seams); colours are warmed
+    const quad = (pts, fill, stroke, lw) => { const q = pts.map(p => P(p[0], p[1], p[2])), n = q.length; let minE = Infinity; for (let i = 0; i < n; i++) { const a = q[i], b = q[(i + 1) % n]; minE = Math.min(minE, Math.hypot(b[0] - a[0], b[1] - a[1])); } const rad = Math.max(0, Math.min(Wc / 60, minE * 0.22)); ctx.beginPath(); if (rad < 1.5 || n < 3) q.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); else { const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s0 = mid(q[n - 1], q[0]); ctx.moveTo(s0[0], s0[1]); for (let i = 0; i < n; i++) { const b = q[i], c2 = q[(i + 1) % n]; ctx.arcTo(b[0], b[1], c2[0], c2[1], rad); } } ctx.closePath(); if (fill) { ctx.fillStyle = warmify(fill); ctx.fill(); } if (stroke) { ctx.strokeStyle = warmify(stroke); ctx.lineWidth = lw || 0.7; ctx.stroke(); } };
+    const seg = (p0, p1, col, w) => { const p = P(...p0), q = P(...p1); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.strokeStyle = warmify(col); ctx.lineWidth = w || 0.7; ctx.lineCap = 'round'; ctx.stroke(); };
+    const ring = (plane, c0, rad, fill, stroke, lw, n) => { fill = warmify(fill); stroke = warmify(stroke); ctx.beginPath(); for (let t = 0; t <= (n || 64); t++) { const an = t / (n || 64) * Math.PI * 2, u = Math.cos(an) * rad, w = Math.sin(an) * rad; const p = plane === 'y' ? [c0[0] + u, c0[1], c0[2] + w] : plane === 'x' ? [c0[0], c0[1] + w, c0[2] + u] : [c0[0] + u, c0[1] + w, c0[2]]; const q = P(...p); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); } };
     const glowAt = (p, rad, col) => { const q = P(...p), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], rad); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(q[0] - rad, q[1] - rad, rad * 2, rad * 2); };
     const bloom = (col, blur, fn) => { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = blur; fn(); ctx.restore(); };
-    const grad = (p0, p1, c0, c1) => { const a0 = P(...p0), a1 = P(...p1), g = ctx.createLinearGradient(a0[0], a0[1], a1[0], a1[1]); g.addColorStop(0, c0); g.addColorStop(1, c1); return g; };
-    ctx.clearRect(0, 0, Wc, Hc); ctx.fillStyle = '#0a0c10'; ctx.fillRect(0, 0, Wc, Hc);
+    const grad = (p0, p1, c0, c1) => { const a0 = P(...p0), a1 = P(...p1), g = ctx.createLinearGradient(a0[0], a0[1], a1[0], a1[1]); g.addColorStop(0, warmify(c0)); g.addColorStop(1, warmify(c1)); return g; };
+    ctx.clearRect(0, 0, Wc, Hc); ctx.fillStyle = '#2a1e15'; ctx.fillRect(0, 0, Wc, Hc);
     const fz = Dp * (0.5 + 0.08 * r('fz')), yv = H - R;
 
     // ---- ceiling: a vault (walls curve into it), a recessed centre with a bright ring, long light strips ----
@@ -352,11 +487,14 @@
     bloom('#ffffff', 22, () => { ring('y', [0, H - 0.03, fz], 3.05, null, '#f7fbff', 7); ring('y', [0, H - 0.03, fz], 1.5, null, tone, 3); });
     ring('y', [0, H - 0.03, fz], 2.5, null, acc, 1.4);
     glowAt([0, H - 0.3, fz], 140, 'rgba(255,255,255,.18)');
+    for (const s of [-1, 1]) for (let z = 0.6; z < Dp - 0.5; z += 1.9) { const q = P(s * (hw - R - 0.55), H - 0.01, z); ctx.save(); ctx.shadowColor = tone; ctx.shadowBlur = 10; ctx.fillStyle = '#fffdf6'; ctx.beginPath(); ctx.ellipse(q[0], q[1], Math.max(2, 9 / (z + c) * 3), Math.max(1, 4 / (z + c) * 3), 0, 0, 7); ctx.fill(); ctx.restore(); }
+    { const z0 = fz + 3.4, z1 = Math.min(Dp - 0.4, fz + 4.6); if (z1 - z0 > 0.6) { const sx2 = 2.1, yb = H - 0.85; quad([[-sx2, yb, z0], [sx2, yb, z0], [sx2 + 0.4, H, z0], [-sx2 - 0.4, H, z0]], grad([0, H, z0], [0, yb, z0], shade(cl, 0.95), shade(cd, 0.85)), 'rgba(0,0,0,.3)', 1); quad([[-sx2, yb, z0], [sx2, yb, z0], [sx2, yb, z1], [-sx2, yb, z1]], shade(cd, 0.7)); for (const mx of [-1.05, 0.25]) { quad([[mx, yb + 0.15, z0 - 0.01], [mx + 0.8, yb + 0.15, z0 - 0.01], [mx + 0.8, yb + 0.6, z0 - 0.01], [mx, yb + 0.6, z0 - 0.01]], '#0b1620', 'rgba(191,244,251,.6)', 1); bloom('rgba(95,212,230,.8)', 5, () => seg([mx + 0.1, yb + 0.35, z0 - 0.02], [mx + 0.55, yb + 0.35, z0 - 0.02], 'rgba(95,212,230,.9)', 1)); } bloom(tone, 10, () => seg([-sx2, yb + 0.02, z0 - 0.01], [sx2, yb + 0.02, z0 - 0.01], tone, 2)); } }
 
     // ---- back wall, with a round hull-camera screen (a bolted porthole-shaped display, never a window) ----
     quad([[-hw, 0, Dp], [hw, 0, Dp], [hw, yv, Dp], [-hw, yv, Dp]], grad([0, yv, Dp], [0, 0, Dp], wl, wd));
     { const prof = []; for (let k = 0; k <= 8; k++) { const an = Math.PI - k / 8 * Math.PI / 2; prof.push([-(hw - R) + R * Math.cos(an), yv + R * Math.sin(an), Dp]); } for (let k = 0; k <= 8; k++) { const an = Math.PI / 2 - k / 8 * Math.PI / 2; prof.push([(hw - R) + R * Math.cos(an), yv + R * Math.sin(an), Dp]); } prof.push([hw, yv - 0.01, Dp], [-hw, yv - 0.01, Dp]); quad(prof, grad([0, H, Dp], [0, yv, Dp], shade(wl, 1.02), wl)); } // the far wall fills the vault's curve
     const px = (v.mirrorZ ? -1 : 1) * hw * 0.28, py = 2.0, pr = 1.15 + 0.25 * r('pr');
+    for (const xs of [-1, 1]) { const xc = -Math.sign(px || 1) * hw * (0.45 + 0.17 * (xs + 1) / 2) * 1, w2 = 0.75; if (Math.abs(xc) > hw - 0.6) continue; quad([[xc - w2, 0.2, Dp - 0.01], [xc + w2, 0.2, Dp - 0.01], [xc + w2, yv - 0.2, Dp - 0.01], [xc - w2, yv - 0.2, Dp - 0.01]], shade(wl, 0.95), 'rgba(0,0,0,.3)', 1.2); seg([xc - w2, 0.2, Dp - 0.02], [xc + w2, yv - 0.2, Dp - 0.02], 'rgba(0,0,0,.25)', 1.4); seg([xc + w2, 0.2, Dp - 0.02], [xc - w2, yv - 0.2, Dp - 0.02], 'rgba(0,0,0,.25)', 1.4); seg([xc - w2 + 0.05, yv - 0.25, Dp - 0.02], [xc + w2 - 0.05, yv - 0.25, Dp - 0.02], 'rgba(255,255,255,.4)', 1); }
     ring('z', [px, py, Dp - 0.01], pr + 0.32, frd, null); ring('z', [px, py, Dp - 0.02], pr + 0.18, frl, null);
     { const q = P(px, py, Dp - 0.03), rr2 = f * pr / (Dp + c); ctx.save(); ctx.beginPath(); ctx.arc(q[0], q[1], rr2, 0, Math.PI * 2); ctx.clip();
       const g = ctx.createRadialGradient(q[0], q[1] - rr2 * 0.4, 0, q[0], q[1], rr2 * 1.4); g.addColorStop(0, '#0a1526'); g.addColorStop(1, '#020409'); ctx.fillStyle = g; ctx.fillRect(q[0] - rr2, q[1] - rr2, rr2 * 2, rr2 * 2);
@@ -386,39 +524,47 @@
         for (const y of [1.05, 2.55]) { quad([[x, y, zn], [x - s * 0.35, y, zn], [x - s * 0.35, y, Dp], [x, y, Dp]], shade(wl0, 1.1)); quad([[x - s * 0.35, y - 0.18, zn], [x - s * 0.35, y, zn], [x - s * 0.35, y, Dp], [x - s * 0.35, y - 0.18, Dp]], shade(wl0, side * 0.95), 'rgba(0,0,0,.2)'); bloom(tone, 12, () => seg([x - s * 0.3, y - 0.2, zn], [x - s * 0.3, y - 0.2, Dp], tone, 2)); }
         for (let z = 0; z < Dp; z += 2.4) seg([x, 0, z], [x, yv, z], 'rgba(0,0,0,.18)', 1);
       } else { for (let z = 0; z < Dp - 2.4; z += 2.4) { seg([x - s * 0.1, 0.1, z], [x - s * 0.1, yv - 0.1, z + 2.4], 'rgba(40,46,54,.6)', 2); seg([x - s * 0.1, yv - 0.1, z], [x - s * 0.1, 0.1, z + 2.4], 'rgba(40,46,54,.6)', 2); seg([x - s * 0.1, 0, z], [x - s * 0.1, yv, z], 'rgba(40,46,54,.7)', 3); } }
+      if (F.kind !== 'padded') for (let z = 0.5; z < Dp - 1.2; z += 2.8) { // chamfered relief panels, nested twice
+        for (const [inset, col] of [[0, 'rgba(0,0,0,.28)'], [0.12, 'rgba(255,255,255,.22)']]) { const y0 = 0.45 + inset, y1 = yv - 0.35 - inset, z0 = z + inset, z1 = z + 2.0 - inset, ch = 0.25; quad([[x - s * 0.02, y0 + ch, z0], [x - s * 0.02, y1 - ch, z0], [x - s * 0.02, y1, z0 + ch], [x - s * 0.02, y1, z1 - ch], [x - s * 0.02, y1 - ch, z1], [x - s * 0.02, y0 + ch, z1], [x - s * 0.02, y0, z1 - ch], [x - s * 0.02, y0, z0 + ch]], null, col, 1.2); } }
+      else if (warmRoom) for (let z = Dp * 0.55; z < Dp - 1; z += 1.1) { quad([[x - s * 0.08, 0.5, z], [x - s * 0.08, yv - 0.4, z], [x - s * 0.08, yv - 0.4, z + 0.8], [x - s * 0.08, 0.5, z + 0.8]], '#b88452', 'rgba(0,0,0,.3)', 1); quad([[x - s * 0.09, 0.75, z + 0.15], [x - s * 0.09, yv - 0.65, z + 0.15], [x - s * 0.09, yv - 0.65, z + 0.65], [x - s * 0.09, 0.75, z + 0.65]], null, 'rgba(255,230,200,.45)', 1); }
       bloom(tone, 12, () => seg([x - s * 0.05, 0.06, zn], [x - s * 0.05, 0.06, Dp], tone, 2.4)); // skirting light
       const pstep = v.shellMix === 'rib-heavy' ? 4.4 : 5.6;
-      for (let z = pstep * 0.5; z < Dp; z += pstep) { const xi = x - s * 0.5; quad([[x, 0, z - 0.38], [xi, 0, z - 0.26], [xi, yv, z - 0.26], [x, yv, z - 0.38]], shade(frl, 1.02)); quad([[xi, 0, z - 0.26], [xi, 0, z + 0.26], [xi, yv, z + 0.26], [xi, yv, z - 0.26]], grad([xi, yv, z], [xi, 0, z], shade(frl, 1.05), shade(frd, 1.1)), 'rgba(0,0,0,.25)'); bloom(acc, 10, () => { for (const y of [0.5, 2.9]) quad([[xi - s * 0.01, y, z - 0.25], [xi - s * 0.01, y, z + 0.25], [xi - s * 0.01, y + 0.14, z + 0.25], [xi - s * 0.01, y + 0.14, z - 0.25]], acc); }); }
+      for (let z = pstep * 0.5; z < Dp; z += pstep) { const xi = x - s * 0.5; quad([[x, 0, z - 0.42], [xi, 0, z - 0.28], [xi, yv, z - 0.28], [x, yv, z - 0.42]], grad([x, yv, z - 0.42], [xi, yv, z - 0.28], shade(frd, 1.1), shade(frl, 1.02))); { const a0 = P(xi, yv, z - 0.28), a1 = P(xi, yv, z + 0.28), gg = ctx.createLinearGradient(a0[0], 0, a1[0], 0); gg.addColorStop(0, warmify(shade(frd, 1.05))); gg.addColorStop(0.45, warmify(shade(frl, 1.08))); gg.addColorStop(1, warmify(shade(frd, 1.0))); quad([[xi, 0, z - 0.28], [xi, 0, z + 0.28], [xi, yv, z + 0.28], [xi, yv, z - 0.28]], gg); } bloom(acc, 10, () => { for (const y of [0.5, 2.9]) quad([[xi - s * 0.01, y, z - 0.25], [xi - s * 0.01, y, z + 0.25], [xi - s * 0.01, y + 0.14, z + 0.25], [xi - s * 0.01, y + 0.14, z - 0.25]], acc); }); }
       const ns = Math.max(1, Math.min(4, Math.ceil(SCREENS(a.interiorParts) / 2)));
       for (let k = 0; k < ns; k++) { const z = 1.6 + (Dp - 5) * r('sz' + s + k), w = 1.3 + r('sw' + s + k); quad([[x - s * 0.04, 1.3, z], [x - s * 0.04, 2.2, z], [x - s * 0.04, 2.2, z + w], [x - s * 0.04, 1.3, z + w]], '#0b1620', 'rgba(191,244,251,.7)', 1.4); for (let j = 0; j < 4; j++) bloom('rgba(95,212,230,.8)', 6, () => seg([x - s * 0.05, 1.45 + j * 0.18, z + 0.15], [x - s * 0.05, 1.45 + j * 0.18 + 0.08 * r('tr' + s + k + j), z + w * (0.35 + 0.55 * r('tl' + s + k + j))], 'rgba(95,212,230,.9)', 1)); }
       if ((s < 0) !== v.mirrorZ) { const hz = Math.max(1.2, Dp * 0.16 + 1.5 * r('hz')); ring('x', [x - s * 0.03, 1.25, hz], 1.25, frd, null); ring('x', [x - s * 0.04, 1.25, hz], 1.12, frl, shade(frl, 1.2), 3); ring('x', [x - s * 0.05, 1.25, hz], 0.86, shade(frd, 0.85), null); seg([x - s * 0.06, 0.39, hz], [x - s * 0.06, 2.11, hz], shade(frd, 0.5), 2.5); for (let tt = 0; tt < 10; tt++) { const an = tt / 10 * Math.PI * 2, q = P(x - s * 0.05, 1.25 + Math.sin(an) * 1.0, hz + Math.cos(an) * 1.0); ctx.fillStyle = shade(frd, 0.5); ctx.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); } const q = P(x - s * 0.05, 2.62, hz); ctx.fillStyle = PAL.red; ctx.fillRect(q[0] - 3, q[1], 3, 3); ctx.fillStyle = PAL.cyan; ctx.fillRect(q[0] + 2, q[1], 3, 3); }
     }
 
     // ---- deck: polished plates that reflect, thick segmented light rings round the centrepiece ----
-    quad([[-hw, 0, zn], [hw, 0, zn], [hw, 0, Dp], [-hw, 0, Dp]], grad([0, 0, Dp], [0, 0, zn], F.kind === 'padded' ? shade(wc('#c9ced3'), 0.62) : '#2a2f36', F.kind === 'padded' ? shade(wc('#c9ced3'), 0.42) : '#0c0f13'));
-    for (let x = -hw + 1.5; x < hw; x += 1.5) seg([x, 0, zn], [x, 0, Dp], 'rgba(255,255,255,.07)', 1);
-    for (let z = zn + 0.5; z < Dp; z += 1.8) seg([-hw, 0, z], [hw, 0, z], 'rgba(255,255,255,.05)', 1);
+    quad([[-hw, 0, zn], [hw, 0, zn], [hw, 0, Dp], [-hw, 0, Dp]], grad([0, 0, Dp], [0, 0, zn], '#efe5d3', '#d9c6a6'));
+    for (let x = -hw + 1.5; x < hw; x += 1.5) seg([x, 0, zn], [x, 0, Dp], 'rgba(150,120,85,.12)', 1);
+    for (let z = zn + 0.5; z < Dp; z += 1.8) seg([-hw, 0, z], [hw, 0, z], 'rgba(150,120,85,.1)', 1);
     for (const s of [-1, 1]) { const q0 = P(s * hw * 0.93, 0, zn + 0.3), q1 = P(s * hw * 0.9, 0, Dp); const gg = ctx.createLinearGradient(q0[0], q0[1], q1[0], q1[1]); gg.addColorStop(0, 'rgba(255,255,255,.14)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = gg; ctx.lineWidth = Wc / 90; ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); }
     { const q0 = P(0, 0, fz), q1 = P(0, 0, zn + 0.5), rg = ctx.createLinearGradient(0, q0[1], 0, q1[1]); rg.addColorStop(0, 'rgba(235,245,255,.20)'); rg.addColorStop(1, 'rgba(235,245,255,0)'); ctx.fillStyle = rg; const w0 = P(-1.2, 0, fz), w1 = P(1.2, 0, fz), w2 = P(2.2, 0, zn + 0.5), w3 = P(-2.2, 0, zn + 0.5); ctx.beginPath(); ctx.moveTo(w0[0], w0[1]); ctx.lineTo(w1[0], w1[1]); ctx.lineTo(w2[0], w2[1]); ctx.lineTo(w3[0], w3[1]); ctx.closePath(); ctx.fill(); }
+    for (const s of [-1, 1]) { const RC = 0.5; for (let k = 0; k < 5; k++) { const a0 = k / 5 * Math.PI / 2, a1 = (k + 1) / 5 * Math.PI / 2, p0 = [s * (hw - RC + RC * Math.cos(a0)), RC - RC * Math.sin(a0)], p1 = [s * (hw - RC + RC * Math.cos(a1)), RC - RC * Math.sin(a1)]; quad([[p0[0], p0[1], zn], [p1[0], p1[1], zn], [p1[0], p1[1], Dp], [p0[0], p0[1], Dp]], grad([0, 0, zn], [0, 0, Dp], shade(wd0, 0.95 + 0.02 * k), shade(wl0, 0.92 + 0.02 * k))); } bloom(tone, 12, () => seg([s * (hw - 0.5), 0.02, zn], [s * (hw - 0.5), 0.02, Dp], tone, 2.4)); }
     ring('y', [0, 0.005, fz], 3.4, 'rgba(255,255,255,.04)', null);
     bloom('#ffffff', 18, () => { ctx.save(); ctx.setLineDash([Wc / 22, Wc / 70]); ring('y', [0, 0.01, fz], 3.4, null, '#f4f8ff', Wc / 120); ctx.restore(); ring('y', [0, 0.01, fz], 2.5, null, tone, Wc / 300); });
     ring('y', [0, 0.01, fz], 4.1, null, acc, 1.6);
+    { const band = 'rgba(122,84,48,.8)'; ctx.save(); ctx.setLineDash([Wc / 14, Wc / 40]); ring('y', [0, 0.008, fz], 5.0, null, band, Wc / 70); ctx.restore();
+      for (let k = 0; k < 18; k++) { const an = k / 18 * Math.PI * 2; if (Math.sin(an) > 0.55) continue; const ca = Math.cos(an), sa = Math.sin(an); quad([[ca * 5.5 - sa * 0.25, 0.008, fz + sa * 5.5 + ca * 0.25], [ca * 5.5 + sa * 0.25, 0.008, fz + sa * 5.5 - ca * 0.25], [ca * 6.6 + sa * 0.3, 0.008, fz + sa * 6.6 - ca * 0.3], [ca * 6.6 - sa * 0.3, 0.008, fz + sa * 6.6 + ca * 0.3]], band); } }
 
-    composeParts(ctx, P, quad, seg, ring, glowAt, d, a, { hw, H, Dp, fz, e, acc, tone, r });
+    composeParts(ctx, P, quad, seg, ring, glowAt, d, a, { hw, H, Dp, fz, e, acc, tone, r, grad, bloom, warm: true, warmify, tags });
+    if (SCREENS(a.interiorParts) > 0) tags.push({ k: 'display_sheet', p: P(-hw + 0.05, 1.75, 1.6 + (Dp - 5) * r('sz' + -1 + 0) + 0.6) });
 
     // ---- air: a soft haze toward the far wall, and a vignette ----
     { const vp = P(0, e, Dp), hz = ctx.createRadialGradient(vp[0], vp[1], 0, vp[0], vp[1], Wc * 0.45); hz.addColorStop(0, 'rgba(235,242,250,.16)'); hz.addColorStop(1, 'rgba(235,242,250,0)'); ctx.fillStyle = hz; ctx.fillRect(0, 0, Wc, Hc);
       const vg = ctx.createRadialGradient(Wc / 2, Hc / 2, Hc * 0.35, Wc / 2, Hc / 2, Wc * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, Wc, Hc); }
 
-    // ---- the bulkhead we stand in: a heavy rounded frame in the room's finish, lit at its inner edge ----
-    const m = Wc * 0.035, rr = Hc * 0.2;
-    const hole = () => { ctx.moveTo(m + rr, m); ctx.arcTo(Wc - m, m, Wc - m, Hc - m, rr); ctx.arcTo(Wc - m, Hc - m, m, Hc - m, rr); ctx.arcTo(m, Hc - m, m, m, rr); ctx.arcTo(m, m, Wc - m, m, rr); ctx.closePath(); };
-    ctx.save(); const fg = ctx.createLinearGradient(0, 0, Wc, 0); fg.addColorStop(0, shade(frl, 0.55)); fg.addColorStop(0.5, shade(frl, 0.75)); fg.addColorStop(1, shade(frd, 0.6));
-    ctx.fillStyle = fg; ctx.beginPath(); ctx.rect(0, 0, Wc, Hc); hole(); ctx.fill('evenodd');
-    for (const y of [Hc * 0.3, Hc * 0.55, Hc * 0.8]) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, y, m * 0.9, 2); ctx.fillRect(Wc - m * 0.9, y, m * 0.9, 2); }
-    ctx.beginPath(); hole(); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = m * 0.5; ctx.stroke();
-    ctx.shadowColor = acc; ctx.shadowBlur = 12; ctx.beginPath(); hole(); ctx.strokeStyle = acc; ctx.globalAlpha = 0.75; ctx.lineWidth = Math.max(1.5, Wc / 500); ctx.stroke(); ctx.restore();
-    ctx.fillStyle = 'rgba(236,234,228,.9)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 100)) + 'px ui-monospace,monospace'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), m + rr * 0.5, Hc - m - Hc * 0.035);
+    // ---- the bulkhead we stand in: padded, segmented pillars at both sides and a beam above, in the room's finish ----
+    const m = Wc * 0.075, rr = Hc * 0.2;
+    const pad = (x, y, w, h2, flip) => { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = Wc / 60; const g2 = ctx.createLinearGradient(x, 0, x + w, 0); g2.addColorStop(flip ? 1 : 0, shade(frl, 0.42)); g2.addColorStop(flip ? 0 : 1, shade(frl, 0.82)); ctx.fillStyle = g2; ctx.beginPath(); const k2 = Math.min(w, h2) * 0.28; ctx.moveTo(x + k2, y); ctx.arcTo(x + w, y, x + w, y + h2, k2); ctx.arcTo(x + w, y + h2, x, y + h2, k2); ctx.arcTo(x, y + h2, x, y, k2); ctx.arcTo(x, y, x + w, y, k2); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(flip ? x + 4 : x + w - 4, y + k2); ctx.lineTo(flip ? x + 4 : x + w - 4, y + h2 - k2); ctx.stroke(); };
+    const nseg = 4, sh = Hc / nseg;
+    for (let k = 0; k < nseg; k++) { pad(-Wc * 0.02, k * sh + 3, m + Wc * 0.02 - 2, sh - 6, false); pad(Wc - m, k * sh + 3, m + Wc * 0.02, sh - 6, true); }
+    pad(m * 0.7, -Hc * 0.04, Wc - m * 1.4, Hc * 0.1, false);
+    { const vg2 = ctx.createLinearGradient(0, Hc * 0.85, 0, Hc); vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(0,0,0,.45)'); ctx.fillStyle = vg2; ctx.fillRect(0, Hc * 0.85, Wc, Hc * 0.15); }
+    if (pins) tags.forEach((q, i) => { const x = Math.max(Wc * 0.09, Math.min(Wc * 0.91, q.p[0])), y = Math.max(Hc * 0.1, Math.min(Hc * 0.9, q.p[1])), rad = Wc / 85; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = '#C96442'; ctx.fill(); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(rad * 1.15) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 1); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; });
+    ctx.fillStyle = 'rgba(70,48,30,.9)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 100)) + 'px ui-monospace,monospace'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), m + rr * 0.5, Hc - m - Hc * 0.035);
+    return tags.map(q => q.k);
   }
 
 
@@ -456,11 +602,12 @@
     detail.innerHTML = '<div class="dhead"><div><div class="k">' + esc(d.parcel) + ' · ' + esc(d.zoneName) + ' · deck ' + d.deck + ' · section ' + d.section + (d.spokeFoot ? ' · spoke foot' : '') + '</div><h3>' + esc(d.charter.title) + '</h3><p>' + esc(purpose) + '</p></div></div>' +
       '<div class="dgrid"><figure><canvas id="bigShell" width="760" height="420"></canvas><figcaption>Outer shell, in orbit: a section of wing ' + d.wing + '’s hull, seen at ' + ({ 1: 'its outer (floor-side) face', 2: 'its long side wall', 3: 'its inner face, toward the hub' })[d.deck] + '. Shell mix ' + esc(v.shellMix) + ', accent ' + esc(v.accent) + '.</figcaption></figure>' +
       '<figure><canvas id="bigPlan" width="760" height="420"></canvas><figcaption>Interior starter plan (' + esc(a.kindOfSpace) + ')</figcaption></figure></div>' +
-      '<figure class="wide"><canvas id="bigInterior" width="1200" height="560"></canvas><figcaption>Interior view, standing in the hatch: wall panels by shell mix (' + esc(v.shellMix) + '), light tone ' + esc(v.lightTone) + ', accent ' + esc(v.accent) + '; the centrepiece comes from the starter parts. A hull-camera screen, never a window; no bed, kitchen or restroom (D-V3-50).</figcaption></figure>' +
+      '<figure class="wide"><canvas id="bigInterior" width="1200" height="560"></canvas><figcaption>Interior view, standing in the hatch: wall panels by shell mix (' + esc(v.shellMix) + '), light tone ' + esc(v.lightTone) + ', accent ' + esc(v.accent) + '; the numbers match the list below. A hull-camera screen, never a window; no bed, kitchen or restroom (D-V3-50).</figcaption></figure><div id="objlist"></div>' +
       '<div class="dgrid"><table class="kv">' + row('Type', esc(a.name) + ' <span class="muted">(' + esc(d.archetype) + ')</span>') + row('Kind of space', esc(d.charter.kindOfSpace)) + row('Sign', d.charter.sign ? esc(d.charter.sign) : '<span class="muted">none in public (a home)</span>') + row('Zone kind', esc(d.zoneKind)) + row('Land', esc(d.landStatus) + (d.offer ? ' · ' + esc(d.offer) : '')) + row('Size', d.volume.length + ' × ' + d.volume.width + ' × ' + d.volume.height + ' m') + row('Develop', esc(a.develop)) + '</table>' +
       '<table class="kv">' + row('Shell mix', esc(v.shellMix)) + row('Accent', '<span class="sw" style="background:' + v.accentHex + '"></span>' + esc(v.accent)) + row('Light tone', esc(v.lightTone)) + row('Vent pattern', v.ventPattern) + row('Masts · beacon', v.antennas + ' · ' + (v.beacon ? 'yes' : 'no')) + row('Louvres', 'pitch ' + v.windowPitch + ' m, ' + v.windowSplit + ' band' + (v.windowSplit > 1 ? 's' : '')) + row('Edge light', esc(v.edgeLight)) + row('Hatch offset', v.hatchOffsetPct + '%') + row('Layout · mirror · density', v.layoutVariant + ' · ' + (v.mirrorZ ? 'z mirrored' : 'as drawn') + ' · ' + v.density) + row('Seed', 'fnv1a32 genesis:' + esc(d.parcel) + ', salt ' + d.seed.salt) + '</table></div>' +
       '<div class="dgrid"><div><h4>Interior zones</h4><ol>' + a.interiorZones.map(z => '<li>' + esc(z) + '</li>').join('') + '</ol></div><div><h4>Starter parts</h4><ul class="chips">' + a.interiorParts.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul><h4>Shell modules</h4><ul class="chips">' + a.shellModules.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul></div></div>';
-    drawShell(document.getElementById('bigShell'), d, true); drawPlan(document.getElementById('bigPlan'), d); drawInterior(document.getElementById('bigInterior'), d);
+    drawShell(document.getElementById('bigShell'), d, true); drawPlan(document.getElementById('bigPlan'), d); { const shown = drawInterior(document.getElementById('bigInterior'), d, true), all = [...new Set(parseParts(a.interiorParts, d.zoneKind === 'home').map(q => q.k))], rest = all.filter(k => !shown.includes(k)), nm = k => esc(k.replace(/_/g, ' ')), why = k => esc(FUNC[k] || 'no purpose written; not drawn');
+      document.getElementById('objlist').innerHTML = '<div class="dgrid"><div><h4>Every object in this room, and what it is for</h4><ol class="objs">' + shown.map(k => '<li><b>' + nm(k) + '</b> ' + why(k) + '</li>').join('') + '</ol>' + (rest.length ? '<p class="muted small">Also in this type\'s parts list, not placed in this view: ' + rest.map(k => '<b>' + nm(k) + '</b> (' + why(k) + ')').join('; ') + '</p>' : '') + '</div><div><h4>The room itself</h4><ul class="objs">' + STRUCTURE.map(s => '<li><b>' + esc(s[0]) + '</b> ' + esc(s[1]) + '</li>').join('') + '</ul></div></div>'; }
     if (scroll) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     history.replaceState(null, '', '#' + id);
   }
