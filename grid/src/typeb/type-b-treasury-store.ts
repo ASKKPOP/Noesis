@@ -12,7 +12,9 @@ import { appendTreasuryDormancyEntered } from '../audit/append-treasury-dormancy
 import { appendTreasuryRevived } from '../audit/append-treasury-revived.js';
 import { appendTreasuryStipendPaid } from '../audit/append-treasury-stipend-paid.js';
 import { appendTreasuryLowPowerEntered } from '../audit/append-treasury-low-power-entered.js';
-import { ENDOWMENT_RUNWAY_MONTHS, REVIVAL_THRESHOLD_BIOS, LOW_POWER_THRESHOLD_MONTHS, splitTypeBEarning } from './types.js';
+import { ENDOWMENT_RUNWAY_MONTHS, LOW_POWER_THRESHOLD_MONTHS, splitTypeBEarning } from './types.js';
+import { planDonation, type TreasuryStatus } from './donation.js';
+import { debitAccountOnConn } from '../economy/wei-ops.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -49,19 +51,50 @@ export class TypeBTreasuryStore {
         appendTreasuryDormancyEntered(this.audit, { tick: p.tick, type_b_did_hash: sha256Hex(p.typeBDid) });
     }
 
-    /** Donate Bios to a Type B treasury. If it was dormant and crosses the revival threshold,
-     *  the Nous is revived (status active + treasury.revived). Returns the new balance + flag. */
-    async donate(p: { gridName: string; typeBDid: string; amount: number; tick: number }): Promise<{ balance: number; revived: boolean } | null> {
-        const before = await this.get(p.gridName, p.typeBDid);
-        if (!before) return null;
-        const balance = before.bios_balance + p.amount;
-        const revived = before.status === 'dormant' && balance >= REVIVAL_THRESHOLD_BIOS;
-        await this.pool.query(
-            `UPDATE type_b_treasury SET bios_balance = ?, status = ? WHERE grid_name = ? AND type_b_did = ?`,
-            [balance, revived ? 'active' : before.status, p.gridName, p.typeBDid],
-        );
-        if (revived) appendTreasuryRevived(this.audit, { tick: p.tick, type_b_did_hash: sha256Hex(p.typeBDid) });
-        return { balance, revived };
+    /** Donate the donor's own wei to a Type B treasury (D-MONEY-01: no internal mint).
+     *  One transaction: lock the treasury row, lock and debit the donor's account, credit the
+     *  treasury. If it was dormant and now reaches the revival threshold, the Nous is revived
+     *  (status active + treasury.revived, emitted only after the commit). Returns null when the
+     *  Type B has no treasury; throws 'insufficient_balance' when the donor cannot cover the
+     *  amount, and then nothing changes. P-DONATE-01..04. */
+    async donate(p: { gridName: string; donorDid: string; typeBDid: string; amountWei: bigint; tick: number }): Promise<{ balance: bigint; revived: boolean; donorBalance: bigint } | null> {
+        if (p.amountWei <= 0n) throw new Error('invalid_amount');
+        const conn = await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            const [tRows] = await conn.query<RowDataPacket[]>(
+                `SELECT bios_balance, status FROM type_b_treasury WHERE grid_name = ? AND type_b_did = ? FOR UPDATE`,
+                [p.gridName, p.typeBDid],
+            );
+            if (tRows.length === 0) {
+                await conn.rollback();
+                return null;
+            }
+            const [aRows] = await conn.query<RowDataPacket[]>(
+                `SELECT balance_wei FROM nous_accounts WHERE grid_name = ? AND civic_did = ? FOR UPDATE`,
+                [p.gridName, p.donorDid],
+            );
+            const plan = planDonation({
+                donorBalance: BigInt(String(aRows[0]?.balance_wei ?? 0)),
+                treasuryBalance: BigInt(String(tRows[0]!.bios_balance)),
+                status: tRows[0]!.status as TreasuryStatus,
+                amount: p.amountWei,
+            });
+            if (!plan.ok) throw new Error(plan.reason);
+            const donorBalance = await debitAccountOnConn(conn, { gridName: p.gridName, civicDid: p.donorDid, amountWei: p.amountWei, currentTick: p.tick });
+            await conn.query(
+                `UPDATE type_b_treasury SET bios_balance = bios_balance + ?, status = ? WHERE grid_name = ? AND type_b_did = ?`,
+                [p.amountWei.toString(), plan.status, p.gridName, p.typeBDid],
+            );
+            await conn.commit();
+            if (plan.revived) appendTreasuryRevived(this.audit, { tick: p.tick, type_b_did_hash: sha256Hex(p.typeBDid) });
+            return { balance: plan.treasuryAfter, revived: plan.revived, donorBalance };
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* ignore rollback error */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
     }
 
     /** Deduct the daily infrastructure (compute) stipend. Always emits treasury.stipend_paid.
