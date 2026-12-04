@@ -199,3 +199,113 @@ impl GridCaller for HttpGrid {
         })
     }
 }
+
+/// Port piece P3a: what a Brain on a Grid holds — the Grid's address, the token manager, and the
+/// last Grid tick it has seen (the Grid is the only clock; the Brain never invents a tick).
+pub struct GridLink {
+    pub base_url: String,
+    pub tokens: Arc<TokenManager>,
+    pub client: reqwest::Client,
+    /// The last Grid tick read from `GET /api/v1/grid/clock`; -1 before the first.
+    pub tick: std::sync::atomic::AtomicI64,
+}
+
+/// `HEARTBEAT_SECONDS`: the presence keep-alive (Phase 41 SLEEP-01).
+pub const HEARTBEAT_SECONDS: u64 = 60;
+/// How often the clock is read (several times a tick, as the Python follower does).
+pub const CLOCK_SECONDS: u64 = 7;
+
+impl GridLink {
+    pub fn new(base_url: &str, tokens: Arc<TokenManager>) -> GridLink {
+        GridLink { base_url: base_url.trim_end_matches('/').to_string(), tokens, client: reqwest::Client::new(), tick: std::sync::atomic::AtomicI64::new(-1) }
+    }
+
+    pub fn caller(&self) -> HttpGrid {
+        HttpGrid { base_url: self.base_url.clone(), tokens: self.tokens.clone(), client: self.client.clone() }
+    }
+
+    pub fn tick(&self) -> i64 {
+        self.tick.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    async fn get(&self, path: &str) -> Result<(u16, String), String> {
+        let response = self
+            .client
+            .get(format!("{}{path}", self.base_url))
+            .bearer_auth(self.tokens.token())
+            .timeout(REQUEST_TIMEOUT)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        let status = response.status().as_u16();
+        Ok((status, response.text().await.unwrap_or_default()))
+    }
+
+    /// `_fetch_operator_settings`: the owner's settings for this Brain. `Err` stops the start, as
+    /// the Python Brain exits when the Grid does not answer 200.
+    pub async fn operator_settings(&self) -> Result<noesis_brain::json::Object, String> {
+        let path = "/api/v1/operator/me/brain-settings";
+        match self.get(path).await {
+            Ok((200, text)) => Ok(enroll::read_body(&text)),
+            Ok((status, _)) => Err(format!("settings_fetch_failed: http_{status} {}{path}", self.base_url)),
+            Err(e) => Err(format!("settings_fetch_failed: {e} {}{path}", self.base_url)),
+        }
+    }
+
+    /// `post_presence_heartbeat`: keep this Nous present. Errors are said, never raised: the Grid's
+    /// grace timer is the safety net.
+    pub async fn heartbeat(&self, say: &(dyn Fn(String) + Send + Sync)) {
+        let sent = self
+            .client
+            .post(format!("{}/api/v1/civic/presence", self.base_url))
+            .bearer_auth(self.tokens.token())
+            .header("content-type", "application/json")
+            .body("{}")
+            .timeout(REQUEST_TIMEOUT)
+            .send()
+            .await;
+        match sent {
+            Ok(r) if r.status().is_success() => {}
+            Ok(r) => say(format!("[Brain] presence heartbeat non-2xx: status={}", r.status().as_u16())),
+            Err(e) => say(format!("[Brain] presence heartbeat error: {e}")),
+        }
+    }
+
+    /// Read the Grid's clock once; the new tick when it changed. A Grid that restarted (its tick
+    /// went back) is followed too. `None` on any error or an unreadable clock.
+    pub async fn read_clock(&self) -> Option<i64> {
+        let (status, text) = self.get("/api/v1/grid/clock").await.ok()?;
+        if status != 200 {
+            return None;
+        }
+        let body = enroll::read_body(&text);
+        let tick = match noesis_brain::json::get(&body, "tick") {
+            Some(noesis_brain::json::Value::Int(t)) if *t >= 0 => *t,
+            _ => return None,
+        };
+        let old = self.tick.swap(tick, std::sync::atomic::Ordering::SeqCst);
+        (old != tick).then_some(tick)
+    }
+}
+
+/// The heartbeat and clock loops of a Brain on a Grid (until the process ends).
+pub fn spawn_loops(link: Arc<GridLink>, say: Arc<dyn Fn(String) + Send + Sync>) {
+    let (hb, s1) = (link.clone(), say.clone());
+    tokio::spawn(async move {
+        loop {
+            hb.heartbeat(s1.as_ref()).await;
+            tokio::time::sleep(Duration::from_secs(HEARTBEAT_SECONDS)).await;
+        }
+    });
+    tokio::spawn(async move {
+        loop {
+            let before = link.tick();
+            if let Some(tick) = link.read_clock().await {
+                if before > tick {
+                    say(format!("[Brain] Grid clock went back ({before} -> {tick}): the Grid restarted"));
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(CLOCK_SECONDS)).await;
+        }
+    });
+}

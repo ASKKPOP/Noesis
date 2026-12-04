@@ -134,6 +134,32 @@ pub struct Settings {
 /// The models for the small, primary and large tiers, as `create_brain_app` picks them for a
 /// Nous that is not on a Grid: `LLM_MODEL` for every tier, else the configuration's
 /// `llm.models`, else the provider's defaults. For Claude, `qwen3:4b` means "not chosen".
+/// On a Grid, `create_brain_app` takes the Grid's model choice (`models_for_provider`) as the
+/// tier overrides: an override that Python reads as false (`""`, `None`) — or, for Claude, the
+/// sentinel `qwen3:4b` — falls back to the configuration's `llm.models`, else the defaults.
+pub fn grid_tier_models(llm: &LlmSettings, section: &Object, overrides: &[Value; 3]) -> Result<[Value; 3], String> {
+    let models = match json::get(section, "models") {
+        None => None,
+        Some(Value::Object(m)) => Some(m),
+        Some(_) => return Err("llm.models must be a mapping".to_string()),
+    };
+    let (claude, defaults) = match llm.provider {
+        Provider::Ollama { .. } => (false, [DEFAULT_MODEL; 3]),
+        Provider::Claude { .. } => (true, ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"]),
+    };
+    let mut out = [Value::Null, Value::Null, Value::Null];
+    for (i, tier) in ["small", "primary", "large"].into_iter().enumerate() {
+        let o = &overrides[i];
+        let usable = noesis_brain::pytext::truthy(Some(o)) && !(claude && *o == Value::Str(DEFAULT_MODEL.into()));
+        out[i] = if usable {
+            o.clone()
+        } else {
+            models.and_then(|m| json::get(m, tier)).cloned().unwrap_or_else(|| Value::Str(defaults[i].to_string()))
+        };
+    }
+    Ok(out)
+}
+
 pub fn tier_models(llm: &LlmSettings, section: &Object) -> Result<[Value; 3], String> {
     let models = || match json::get(section, "models") {
         None => Ok(None),
@@ -179,13 +205,21 @@ fn py_int_ok(v: &Value) -> bool {
 
 /// The router `create_brain_app` builds: one model per tier on one server.
 pub fn build_router(llm: &LlmSettings, config: &Object) -> Result<Router, String> {
+    build_router_with(llm, config, None)
+}
+
+/// `build_router`, with the Grid's model choice when the Brain is on a Grid.
+pub fn build_router_with(llm: &LlmSettings, config: &Object, grid_tiers: Option<&[Value; 3]>) -> Result<Router, String> {
     let empty = Object::new();
     let section = match json::get(config, "llm") {
         None => &empty,
         Some(Value::Object(section)) => section,
         Some(_) => return Err("the llm section must be a mapping".into()),
     };
-    let [small, primary, large] = tier_models(llm, section)?;
+    let [small, primary, large] = match grid_tiers {
+        Some(overrides) => grid_tier_models(llm, section, overrides)?,
+        None => tier_models(llm, section)?,
+    };
     if json::get(section, "temperature").is_some_and(|t| !py_float_ok(t)) {
         return Err("llm.temperature is not a number".into());
     }
@@ -252,14 +286,21 @@ pub struct Brain {
     pub hooks: std::sync::OnceLock<crate::hooks::HookEngine>,
     /// The tools the Nous may use (`tool_loop.rs`); none, no tool cycle.
     pub tools: std::sync::OnceLock<std::sync::Arc<dyn crate::tool_loop::ToolSet>>,
+    /// D-MIND-16 / port piece P3: the Grid this Nous lives in (token, HTTP, the Grid's tick), or none.
+    pub grid: std::sync::OnceLock<std::sync::Arc<crate::grid::GridLink>>,
 }
 
 impl Brain {
     pub fn open(settings: &Settings) -> Result<Brain, String> {
+        Brain::open_with(settings, None)
+    }
+
+    /// `open`, on a Grid: the models are the Grid's choice (`grid_tier_models`).
+    pub fn open_with(settings: &Settings, grid_tiers: Option<&[Value; 3]>) -> Result<Brain, String> {
         let nous = spawn(&settings.yaml)?;
         let config = parse_yaml(&settings.yaml)?;
         let bridge = BridgeGate::from_config(json::get(&config, "bridge"))?;
-        let llm = build_router(&settings.llm, &config)?;
+        let llm = build_router_with(&settings.llm, &config, grid_tiers)?;
         let (db, scratch) = match &settings.data_dir {
             Some(dir) => (Some(Mutex::new(Databases::open(dir, &settings.did).map_err(|Fault(e)| e)?)), None),
             None => (None, Some(Mutex::new(store::memory_only().map_err(|Fault(e)| e)?))),
@@ -275,6 +316,7 @@ impl Brain {
             background: Mutex::new(Vec::new()),
             hooks: std::sync::OnceLock::new(),
             tools: std::sync::OnceLock::new(),
+            grid: std::sync::OnceLock::new(),
             nous,
             did: settings.did.clone(),
             grid_name: settings.grid_name.clone(),

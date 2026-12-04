@@ -73,3 +73,4 @@ import Verification.NousApi
 import Verification.Endowment
 import Verification.Stipend
 import Verification.FloatRepr
+import Verification.GridJoin

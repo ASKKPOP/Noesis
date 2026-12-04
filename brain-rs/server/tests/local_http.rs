@@ -203,7 +203,17 @@ fn launch_reads_the_environment_like_the_python_brain() {
     assert_eq!(launch(base(&[("BRAIN_HTTP_HOST", " 0.0.0.0 ")])).unwrap().host, "0.0.0.0");
     assert_eq!(launch(base(&[("BRAIN_HTTP_HOST", "  ")])).unwrap().host, "127.0.0.1");
     assert_eq!(launch(base(&[("NOUS_DID", "did:noesis:nous:x")])).unwrap().settings.did, "did:noesis:nous:x");
-    assert!(launch(base(&[("GRID_URL", "https://noesiis.com")])).is_err(), "joining a Grid is a later piece");
+    // Port piece P3a: joining a Grid, checked as validate_grid_url checks it; the key needs a data dir.
+    assert!(launch(base(&[("GRID_URL", "https://noesiis.com")])).is_err(), "no BRAIN_DATA_DIR for the key");
+    let on = launch(base(&[("GRID_URL", "https://api.noesiis.com/"), ("BRAIN_DATA_DIR", "/tmp/x"), ("BRAIN_OWN_CLOCK", "on")])).unwrap();
+    let g = on.grid.expect("on a Grid");
+    assert_eq!((g.url.as_str(), g.civic_did), ("https://api.noesiis.com", None));
+    assert!(!on.own_clock, "on a Grid the Grid is the only clock");
+    assert!(launch(base(&[("GRID_URL", "http://api.noesiis.com"), ("BRAIN_DATA_DIR", "/tmp/x")])).is_err(), "https or wss only");
+    assert!(launch(base(&[("GRID_URL", "https://"), ("BRAIN_DATA_DIR", "/tmp/x")])).is_err(), "a host is required");
+    assert_eq!(launch(base(&[("GRID_URL", "  ")])).unwrap().grid, None);
+    let given = launch(base(&[("GRID_URL", "wss://g.example"), ("BRAIN_DATA_DIR", "/tmp/x"), ("CIVIC_DID", " did:civic:x ")])).unwrap();
+    assert_eq!(given.grid.unwrap().civic_did.as_deref(), Some("did:civic:x"));
     assert!(launch(base(&[("BRAIN_HTTP_SECRET", "  ")])).is_err());
     assert!(launch(base(&[("BRAIN_HTTP_PORT", "http")])).is_err());
 }
