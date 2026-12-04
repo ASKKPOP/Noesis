@@ -415,8 +415,9 @@ fn jitter() -> f64 {
 }
 
 /// How the SDK reads a 2xx body and `ClaudeAdapter.generate` takes its text:
-/// `response.content[0].text if response.content else ""`. The SDK builds the message without
-/// validating it, so only what is touched decides the outcome.
+/// `_reply_text(response.content)`: the first block after any leading thinking blocks, `""` when
+/// `content` is falsy or holds only thinking. The SDK builds the message without validating it, so
+/// only what is touched decides the outcome.
 pub fn read_claude_message(body: &[u8], model: &Value) -> Outcome<Reply> {
     // Block types the SDK knows that have no `text` field.
     const NOT_TEXT: [&str; 11] = [
@@ -438,15 +439,17 @@ pub fn read_claude_message(body: &[u8], model: &Value) -> Outcome<Reply> {
         s("")
     } else {
         match content {
-            Some(Value::List(blocks)) => match &blocks[0] {
-                Value::Object(block) => match json::get(block, "text") {
+            // `_reply_text`: leading thinking blocks hold no reply and are skipped.
+            Some(Value::List(blocks)) => match blocks.iter().find(|b| !is_thinking(b)) {
+                None => s(""),
+                Some(Value::Object(block)) => match json::get(block, "text") {
                     Some(text) => text.clone(),
                     None => match json::get(block, "type") {
                         Some(Value::Str(kind)) if NOT_TEXT.contains(&kind.as_str()) => return Err(Failure::Crash("AttributeError")),
                         _ => Value::Null,
                     },
                 },
-                _ => return Err(Failure::Crash("AttributeError")),
+                Some(_) => return Err(Failure::Crash("AttributeError")),
             },
             Some(Value::Object(_)) => return Err(Failure::Crash("KeyError")),
             Some(Value::Str(_)) => return Err(Failure::Crash("AttributeError")),
@@ -462,6 +465,14 @@ pub fn read_claude_message(body: &[u8], model: &Value) -> Outcome<Reply> {
         _ => return Err(Failure::Crash("AttributeError")),
     };
     Ok(Reply { text, model: model.clone(), provider: "claude", usage })
+}
+
+/// A block a thinking model sends before its answer (`_THINKING` in `claude.py`).
+fn is_thinking(block: &Value) -> bool {
+    match block {
+        Value::Object(b) => matches!(json::get(b, "type"), Some(Value::Str(t)) if t == "thinking" || t == "redacted_thinking"),
+        _ => false,
+    }
 }
 
 /// `rejects_temperature`: a 400 whose message names `temperature`.

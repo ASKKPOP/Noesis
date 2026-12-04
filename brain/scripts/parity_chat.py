@@ -301,6 +301,8 @@ CLAUDE_BODY_SHAPES: dict[str, str] = {
     "empty_block": '{"content": [{}], %s}' % _U,
     "thinking_first": '{"content": [{"type": "thinking", "thinking": "hm", "signature": "s"}, {"type": "text", "text": "x"}], %s}' % _U,
     "thinking_with_text": '{"content": [{"type": "thinking", "text": "x"}], %s}' % _U,
+    "thinking_only": '{"content": [{"type": "thinking", "thinking": "hm", "signature": "s"}, {"type": "redacted_thinking", "data": "d"}], %s}' % _U,
+    "thinking_then_tool_use": '{"content": [{"type": "thinking", "thinking": "hm", "signature": "s"}, {"type": "tool_use", "id": "t", "name": "n", "input": {}}], %s}' % _U,
     "tool_use_with_text": '{"content": [{"type": "tool_use", "text": "x", "id": "a", "name": "n", "input": {}}], %s}' % _U,
     "container_upload": '{"content": [{"type": "container_upload", "file_id": "f"}], %s}' % _U,
     "block_null": '{"content": [null], %s}' % _U,

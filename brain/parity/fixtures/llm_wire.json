@@ -2947,7 +2947,15 @@
     ],
     "results": [
      {
-      "crash": "AttributeError"
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
      }
     ]
    },
@@ -2982,7 +2990,7 @@
     "results": [
      {
       "ok": {
-       "text": "x",
+       "text": "",
        "model": "claude-sonnet-4-6",
        "provider": "claude",
        "usage": {
@@ -2990,6 +2998,82 @@
         "completion_tokens": 1
        }
       }
+     }
+    ]
+   },
+   {
+    "name": "shape_thinking_only",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"thinking\", \"thinking\": \"hm\", \"signature\": \"s\"}, {\"type\": \"redacted_thinking\", \"data\": \"d\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_thinking_then_tool_use",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"thinking\", \"thinking\": \"hm\", \"signature\": \"s\"}, {\"type\": \"tool_use\", \"id\": \"t\", \"name\": \"n\", \"input\": {}}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "AttributeError"
      }
     ]
    },

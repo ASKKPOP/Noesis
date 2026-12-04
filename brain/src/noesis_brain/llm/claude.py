@@ -14,6 +14,28 @@ if TYPE_CHECKING:
 
 _FIXTURE_MODE_VAR = "NOESIS_FIXTURE_MODE"
 
+# Blocks that come before the answer when the model thinks first. They hold no reply.
+_THINKING = ("thinking", "redacted_thinking")
+
+
+def _reply_text(content: Any) -> Any:
+    """The reply's text: the first block after any leading thinking blocks.
+
+    A model that thinks first sends ``thinking`` blocks before the ``text`` block; reading
+    ``content[0].text`` then failed the request (500). Only thinking is skipped: any other
+    shape is read as before.
+    """
+    if not content:
+        return ""
+    if isinstance(content, list):
+        i = 0
+        while i < len(content) and getattr(content[i], "type", None) in _THINKING:
+            i += 1
+        if i == len(content):
+            return ""
+        return content[i].text
+    return content[0].text
+
 
 def rejects_temperature(error: Exception) -> bool:
     """Does this API error say the model does not take `temperature` (P-CLAUDETEMP-01)?
@@ -97,7 +119,7 @@ class ClaudeAdapter(LLMAdapter):
         response = await self._create(client, kwargs)
 
         elapsed = (time.monotonic() - start) * 1000
-        text = response.content[0].text if response.content else ""
+        text = _reply_text(response.content)
         usage = {}
         if response.usage:
             usage["prompt_tokens"] = response.usage.input_tokens
