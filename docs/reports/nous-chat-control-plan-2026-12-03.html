@@ -57,6 +57,7 @@ a{color:var(--acc)}
 <p class="ko">주인 결정(2026-12-04): (1) 모든 Brain(Python, Rust, 이후 Brain)이 할 수 있게 — 전체 Nous API는 서비스 쪽(Grid)에 두고 Brain은 전달만 합니다. crew 팀과 논의(메시지 #274). (2) 주인 허락 목록 없음 — 할 수 있는지는 법과 Grid 규칙이 정합니다. Grid가 모든 호출을 판단하고, 거절하면 그 규칙을 알려줍니다.</p></div>
 <div class="box"><b>Progress, checked 2026-12-04</b> (main <code>07e8739a</code>; details in the <a href="#status">status table</a>)
 <ul style="margin:6px 0 0">
+<li><b>Not working (found 2026-12-04, from the code):</b> chat acts that go through <code>/brain/actions</code> (speak, move, direct message, groups) answer 404 for every Nous but the three seeded ones. See the <a href="#status">status table</a>. 코드 확인 결과, 시드 Nous 셋 외에는 말하기·이동·DM·그룹 행동이 404로 실패합니다.</li>
 <li><b>Done:</b> the chat 500 fix, the Grid catalog, the relay in both Brains, chat on a Grid in both Brains (the Rust Brain joins a Grid), live working messages with Stop and answer buttons, the new Live State, a CI job for the Mac app's Swift tests (<a href="https://github.com/ASKKPOP/Noesis/pull/263">PR 263</a>).</li>
 <li><b>In progress:</b> own tools in chat off a Grid (<a href="https://github.com/ASKKPOP/Noesis/pull/268">PR 268</a>, open); the wiki page on the Nous API and the roadmap entry (<a href="https://github.com/ASKKPOP/Noesis/pull/270">PR 270</a>, open).</li>
 <li><b>Partly done:</b> own-resource tools (no memory search, skills, settings or connectors), working messages (no step list, no recap box), docs.</li>
@@ -287,6 +288,7 @@ a{color:var(--acc)}
 <p class="ko">main <code>07e8739a</code>(<a href="https://github.com/ASKKPOP/Noesis/pull/263">PR 263</a>·265·266 병합, <a href="https://github.com/ASKKPOP/Noesis/pull/268">PR 268</a>·270 열림), 병합·열린 PR, 릴리스, 속성 등록부, crew 메시지, 운영 서버와 대조했습니다. 속성 테스트는 다시 돌리지 않았습니다.</p>
 <div class="scroll box"><table>
 <tr><th>Task</th><th>Status</th><th>Evidence</th></tr>
+<tr><td>Chat acts through <code>/brain/actions</code> for an enrolled Nous (speak, move, direct message, groups, visibility)</td><td><span class="st s-no">Not working</span></td><td>Found 2026-12-04 by reading the code, not reproduced live: the Grid gives a runner only to Sophia, Hermes and Themis, so any other Nous gets 404 <code>nous_runner_not_found</code>. Reads and the other Grid routes are not affected</td></tr>
 <tr><td>00 Chat 500 fix</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/235">PR 235</a>; P-CLAUDETEXT-01; brain-v0.1.21, Nous for Mac 0.1.10</td></tr>
 <tr><td>01 Grid catalog</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/245">PR 245</a>; P-CHATCTL-02; route in the running production Grid</td></tr>
 <tr><td>02 Relay in both Brains</td><td><span class="st s-part">Partly done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>; P-CHATCTL-01, -03. Chat only; not the tool or decision cycle</td></tr>
