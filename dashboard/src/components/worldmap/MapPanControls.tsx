@@ -67,7 +67,7 @@ const S: Record<string, React.CSSProperties> = {
         border: '1px solid #2b3650',
         background: 'rgba(18, 26, 43, 0.82)',
         color: '#e8ecf4',
-        font: '600 20px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+        font: '600 20px/1 "DM Sans", "Inter Tight", sans-serif',
         cursor: 'pointer',
         touchAction: 'none',
         WebkitTapHighlightColor: 'transparent',

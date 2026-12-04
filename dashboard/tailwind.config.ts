@@ -22,7 +22,7 @@ const config: Config = {
                 'firehose-row': '28px',
             },
             fontFamily: {
-                sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                sans: ['"DM Sans"', '"Inter Tight"', 'sans-serif'],
                 mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
             },
             colors: {

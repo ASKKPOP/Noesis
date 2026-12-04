@@ -7,8 +7,8 @@
  * Editorial portal theme tokens from nexus.eklotho.com/docs/design-theme-showcase.html
  */
 
-/* ── Google Fonts: Cormorant Garamond + Inter Tight + JetBrains Mono ── */
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@900&display=swap');
+/* ── Google Fonts: DM Sans + Inter Tight (site text) · Cormorant Garamond · JetBrains Mono ── */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@900&display=swap');
 
 @import "tailwindcss";
 
@@ -29,7 +29,8 @@
 
     --spacing-firehose-row: 28px;
 
-    --font-family-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "DM Sans", "Inter Tight", sans-serif;
+    --font-family-sans: "DM Sans", "Inter Tight", sans-serif;
     --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -68,7 +69,7 @@ body {
     --rule:         rgba(11,18,32,0.12);
     --muted:        rgba(11,18,32,0.50);
     --serif:        "Cormorant Garamond", Georgia, serif;
-    --sans-portal:  "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+    --sans-portal:  "DM Sans", "Inter Tight", sans-serif;
     --mono-portal:  "JetBrains Mono", ui-monospace, monospace;
 
     font-family: var(--sans-portal);

@@ -186,7 +186,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
 
 
 const S: Record<string, React.CSSProperties> = {
-    page: { display: 'flex', flexWrap: 'wrap', minHeight: '100vh', background: '#05070d', color: '#e8ecf4', font: '14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
+    page: { display: 'flex', flexWrap: 'wrap', minHeight: '100vh', background: '#05070d', color: '#e8ecf4', font: '14px/1.5 "DM Sans", "Inter Tight", sans-serif' },
     view: { flex: '1 1 640px', minWidth: 0, minHeight: '60vh', position: 'relative' },
     bevy: { position: 'absolute', inset: 0, background: '#000' },
     frame: { border: 0, width: '100%', height: '100%', minHeight: '60vh', display: 'block', background: '#03050a' },

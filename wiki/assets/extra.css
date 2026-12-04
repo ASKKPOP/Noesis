@@ -86,3 +86,6 @@
 /* Footer: muted, not a heavy dark slab. */
 .md-footer { background-color: #2b2925; }
 .md-footer-meta { background-color: #211f1c; }
+
+/* Site text font (owner, 2026-12-04): the same stack as every noesiis.com surface. Code keeps JetBrains Mono. */
+:root { --md-text-font-family: "DM Sans", "Inter Tight", sans-serif; }

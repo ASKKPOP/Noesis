@@ -147,7 +147,7 @@ export const RegionMap = memo(function RegionMap({
                                 textAnchor="middle"
                                 fill="rgba(11,18,32,0.50)"
                                 fontSize={11}
-                                fontFamily="Inter Tight, Inter, system-ui, sans-serif"
+                                fontFamily='"DM Sans", "Inter Tight", sans-serif'
                             >
                                 {r.name}
                             </text>
