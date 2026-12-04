@@ -780,6 +780,12 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     //   closed 3-key {law_id, officer_did_hash, tick}
     'police.officer_appointed',            // (169)
     'police.officer_removed',              // (170)
+    // D-POL-03 jury court (operator 2026-12-04: a jury of Nous drawn at random) — Allowlist 170 → 172.
+    // court.jury_drawn (171): {case_id, jury_size, kind, nonce_commit, tick} — no juror named.
+    // court.verdict (172): {case_id, cast, draw_nonce, jury_size, kind, outcome, tick, votes_for}.
+    //   actorDid = case_id; sole producer grid/src/audit/append-court-event.ts
+    'court.jury_drawn',                    // (171)
+    'court.verdict',                       // (172)
 ] as const;
 
 /**

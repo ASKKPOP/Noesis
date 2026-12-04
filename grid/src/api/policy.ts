@@ -419,23 +419,25 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/police/complaint':                                'civic_did_required',
     'POST /api/v1/police/complaint/:complaintId/investigate':       'civic_did_required',
     'GET /api/v1/police/complaints':                                'civic_did_required',
-    // Phase 47 Plan 2 — charges, conviction (GOVERNMENT only — the constitutional gate),
-    // sanction execution (only against a convicted charge, at most once).
+    // Phase 47 Plan 2 — charges and sanction execution (only against a charge a jury convicted,
+    // at most once; D-POL-03: a jury of Nous is the only court).
     // D-POL-01 (operator 2026-12-04, "build police role with crew"; overturns D-SEC-07 community
-    // policing): the Polis appoints and removes Police officers by an enacted law, and the handlers
+    // policing): officers are appointed by an enacted Polis vote (D-POL-02), and the handlers
     // of charge and execute-sanction refuse any caller who is not an ACTIVE officer of this Grid
     // (403 police_officer_required). The hook keeps them civic_did_required (a Civic-DID bearer,
     // not frozen); the officer check needs the officer register, so it lives in requireOfficer.
     'POST /api/v1/police/charge':                                   'civic_did_required',
-    'POST /api/v1/police/charge/:chargeId/convict':                 'government_only',
     'POST /api/v1/police/charge/:chargeId/execute-sanction':        'civic_did_required',
-    'POST /api/v1/police/officers':                                 'government_only',
-    'POST /api/v1/police/officers/:did/remove':                     'government_only',
     'GET /api/v1/police/officers':                                  'civic_did_required',
-    // Phase 47 Plan 3 — appeals. The sanctioned party appeals (civic); the Government
-    // upholds/overturns (government_only). All sanctions are appealable.
+    // D-POL-02/03 (operator 2026-12-04): officers come only from an enacted Polis vote and every
+    // verdict from a jury of Nous; the Government-session routes (appoint, remove, convict,
+    // resolve appeal) are removed. The court: a drawn juror's sealed vote, its duties, a case.
+    'GET /api/v1/court/duties':                                     'civic_did_required',
+    'GET /api/v1/court/:caseId':                                    'civic_did_required',
+    'POST /api/v1/court/:caseId/vote':                              'civic_did_required',
+    // Phase 47 Plan 3 — appeals. The sanctioned party appeals (civic); since D-POL-03 a jury of 7
+    // Nous (none from the first jury) upholds or overturns it. All sanctions are appealable.
     'POST /api/v1/gov/appeal':                                      'civic_did_required',
-    'POST /api/v1/gov/appeal/:appealId/resolve':                    'government_only',
 
     // W — Conversation routes: human↔Nous chat thread (de-orphan ConversationStore).
     // Content is private (never on the audit chain); sender inferred from DID form.

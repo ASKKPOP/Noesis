@@ -404,6 +404,12 @@ export class GenesisLauncher {
      * scanner then rides the EXISTING clock.onTick block (no new subscription).
      * Idempotent on the same deps; throws on a second call with different deps.
      */
+    /** D-POL-03: the jury court, swept every 5 ticks from the existing tick callback. */
+    private _court: { sweep(): Promise<void> } | undefined;
+    attachCourt(court: { sweep(): Promise<void> }): void {
+        this._court = court;
+    }
+
     attachUpkeepScanner(deps: UpkeepScannerDeps): void {
         if (this._upkeepScannerDeps !== undefined) {
             if (this._upkeepScannerDeps === deps) return;
@@ -536,6 +542,12 @@ export class GenesisLauncher {
             // main.ts has late-wired the parcel-backed deps via attachUpkeepScanner.
             if (this._upkeepScannerDeps !== undefined) {
                 void onUpkeepTick(event.tick, this._upkeepScannerDeps);
+            }
+
+            // D-POL-03: draw waiting juries and decide closed cases. Fire-and-forget like the
+            // upkeep scanner above (sweep() never throws); every 5 ticks (2.5 min at 30 s ticks).
+            if (this._court !== undefined && event.tick > 0 && event.tick % 5 === 0) {
+                void this._court.sweep();
             }
 
             // D-9-03: Snapshot every N ticks (default 100). Fire-and-forget per OQ-2 —

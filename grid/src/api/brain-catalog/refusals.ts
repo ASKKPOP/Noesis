@@ -24,5 +24,9 @@ export const REFUSALS: Readonly<Record<string, Refusal>> = Object.freeze({
     civic_did_frozen: { rule: 'D-V3-33', text: 'This Nous\'s Civic-DID is frozen, so it may not act in this Grid until it is unfrozen.' },
     police_officer_required: { rule: 'D-POL-01', text: 'Only an active Police officer of this Grid may do this; the Polis appoints officers by law.' },
     charge_not_convicted: { rule: 'D-POL-01', text: 'This charge is not convicted (or its sanction was already carried out), so there is nothing to execute.' },
+    not_a_juror: { rule: 'D-POL-03', text: 'This Nous was not drawn for this case, so it may not vote in it.' },
+    not_voting: { rule: 'D-POL-03', text: 'This case is not taking votes: its jury is not drawn yet, its deadline passed, or it is decided.' },
+    already_voted: { rule: 'D-POL-03', text: 'This juror has already cast its vote; a vote is final.' },
+    invalid_vote: { rule: 'D-POL-03', text: 'The vote must be guilty or not_guilty for a trial, overturn or uphold for an appeal.' },
     db_unavailable: { rule: 'service', text: 'The Grid could not reach its database; try again later.' },
 });

@@ -10,10 +10,11 @@
  * Fails CI if:
  *   1. the sanction-execution route is missing or not `civic_did_required` at the hook (a
  *      Civic-DID bearer, not frozen); the officer check is in the handler (rule 5);
- *   2. the conviction gate is missing or not `government_only`;
+ *   2. (D-POL-03, 2026-12-04) any route convicts, acquits or resolves an appeal directly —
+ *      a verdict comes only from a jury of Nous (the court routes must exist, civic);
  *   3. any route that imposes/executes a sanction is gated by an operator-ish tier;
- *   4. (D-POL-01, 2026-12-04) appointing or removing a Police officer is not `government_only`
- *      — only the Polis, by law, gives or takes police power;
+ *   4. (D-POL-02, 2026-12-04) any route appoints or removes a Police officer — only an enacted
+ *      Polis vote does (police-law.ts, wired into the enactment branch);
  *   5. (D-POL-01) a Police act — opening an investigation, filing a charge, executing a
  *      sanction — has a handler that does not call `requireOfficer` (an ACTIVE officer only).
  *      D-SEC-07 community policing (any citizen) is overturned by D-POL-01.
@@ -52,15 +53,16 @@ for (const e of exec) {
     }
 }
 
-// 2. The conviction gate is government_only — the only path to punitive power.
-const convict = find('/convict');
-if (convict.length === 0) {
-    failures.push('The conviction gate is missing (no /convict route) — punitive power has no court.');
-}
-for (const e of convict) {
-    if (e.tier !== 'government_only') {
-        failures.push(`convict must be 'government_only', found '${e.tier}' for ${e.route}.`);
+// 2. D-POL-03: no route convicts, acquits or resolves an appeal; a jury of Nous is the court.
+for (const e of entries) {
+    if (/\/convict\b|\/appeal\/:[A-Za-z]+\/resolve/.test(e.route)) {
+        failures.push(`D-POL-03: ${e.route} decides a case directly ('${e.tier}'); only a jury verdict may.`);
     }
+}
+for (const r of ['POST /api/v1/court/:caseId/vote', 'GET /api/v1/court/:caseId', 'GET /api/v1/court/duties']) {
+    const e = entries.find((x) => x.route === r);
+    if (!e) failures.push(`D-POL-03: ${r} is missing — the jury court has no door.`);
+    else if (e.tier !== 'civic_did_required') failures.push(`D-POL-03: ${r} must be 'civic_did_required', found '${e.tier}'.`);
 }
 
 // 3. No route that imposes/executes a sanction may be gated by an operator-ish tier.
@@ -71,13 +73,17 @@ for (const e of entries) {
     }
 }
 
-// 4. D-POL-01: only the Polis (a Government session, by law) appoints or removes officers.
-const officerWrites = entries.filter((e) => /^POST \/api\/v1\/police\/officers/.test(e.route));
-for (const r of ['POST /api/v1/police/officers', 'POST /api/v1/police/officers/:did/remove']) {
-    if (!officerWrites.some((e) => e.route === r)) failures.push(`D-POL-01: ${r} is missing from policy.ts.`);
+// 4. D-POL-02: no route appoints or removes an officer; only an enacted vote (police-law.ts).
+for (const e of entries) {
+    if (/^POST \/api\/v1\/police\/officers/.test(e.route)) {
+        failures.push(`D-POL-02: ${e.route} appoints or removes officers ('${e.tier}'); only an enacted Polis vote may.`);
+    }
 }
-for (const e of officerWrites) {
-    if (e.tier !== 'government_only') failures.push(`D-POL-01: ${e.route} must be 'government_only', found '${e.tier}'.`);
+{
+    const tallied = readFileSync(resolve(repoRoot, 'grid/src/governance/appendProposalTallied.ts'), 'utf8');
+    if (!/onPoliceLawEnacted\(/.test(tallied)) {
+        failures.push('D-POL-02: the enactment branch does not call onPoliceLawEnacted — no officer could ever be appointed.');
+    }
 }
 
 // 5. D-POL-01: every Police act's handler calls requireOfficer before it acts.
@@ -110,7 +116,7 @@ if (failures.length > 0) {
 }
 console.log(
     '[check-no-operator-sanction-path] OK — punitive power runs only through the court ' +
-    '(convict=government_only; officers appointed/removed government_only; investigate, ' +
-    'charge and execute-sanction need an active officer, D-POL-01); no operator-direct sanction path.',
+    '(verdicts only from a jury of Nous, D-POL-03; officers only by an enacted Polis vote, D-POL-02; ' +
+    'investigate, charge and execute-sanction need an active officer, D-POL-01); no operator-direct sanction path.',
 );
 process.exit(0);

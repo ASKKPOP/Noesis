@@ -33,6 +33,12 @@ export interface PoliceDb {
     seedInvestigation(row: { investigation_id: string; source_type: string; source_ref: string; status?: string; grid?: string }): void;
     seedDispute(row: { dispute_id: string; buyer: string; seller: string; complainant_hash: string; status?: string; grid?: string }): void;
     seedCharge(row: { charge_id: string; accused: string; sanction: string; status: string; investigation_id?: string; grid?: string }): void;
+    // D-POL-03 court
+    cases: Map<string, Row>;
+    jurors: Map<string, Row>;          // key case|did
+    appeals: Map<string, Row>;
+    citizens: Map<string, Row>;        // civic_did → {grid_name, status, frozen}
+    seedCitizen(did: string, opts?: { frozen?: boolean; status?: string; grid?: string }): void;
 }
 
 export function makePoliceDb(): PoliceDb {
@@ -45,6 +51,14 @@ export function makePoliceDb(): PoliceDb {
     const laws = new Map<string, Row>();
     const register = new Map<string, Row>();
     const existence = new Map<string, string>();
+    const cases = new Map<string, Row>();
+    const jurors = new Map<string, Row>();
+    const appeals = new Map<string, Row>();
+    const citizens = new Map<string, Row>();
+    const CASE_KEYS = ['case_id', 'grid_name', 'kind', 'subject_id', 'charge_id', 'status', 'jury_target', 'nonce_commit', 'draw_nonce',
+        'chain_head', 'pool_json', 'vote_deadline', 'outcome', 'votes_cast', 'votes_for', 'opened_tick', 'decided_tick'];
+    const caseOut = (c: Row) => Object.fromEntries(CASE_KEYS.map((k) => [k, c[k] ?? null]));
+    const CASE_SELECT = 'SELECT case_id, grid_name, kind, subject_id, charge_id, status, jury_target, nonce_commit, draw_nonce, chain_head, pool_json, vote_deadline, outcome, votes_cast, votes_for, opened_tick, decided_tick FROM court_cases';
 
     /** Run one statement. `undo` collects the inverse of every write when inside a transaction. */
     function run(sqlRaw: string, p: unknown[], undo: (() => void)[] | null): [unknown, unknown] {
@@ -155,6 +169,108 @@ export function makePoliceDb(): PoliceDb {
             if (!register.has(k)) setRow(register, k, { existence_did: p[0], grid_name: p[1], kind: 'exile' });
             return done(1);
         }
+        // ── D-POL-03 court ─────────────────────────────────────────────────────────────────
+        if (q === "INSERT IGNORE INTO court_cases (case_id, grid_name, kind, subject_id, charge_id, status, jury_target, opened_tick) VALUES (?, ?, ?, ?, ?, 'jury_pending', ?, ?)") {
+            if ([...cases.values()].some((c) => c.grid_name === p[1] && c.kind === p[2] && c.subject_id === p[3])) return done(0);
+            setRow(cases, String(p[0]), { case_id: p[0], grid_name: p[1], kind: p[2], subject_id: p[3], charge_id: p[4], status: 'jury_pending', jury_target: p[5], opened_tick: p[6] });
+            return done(1);
+        }
+        if (q === `${CASE_SELECT} WHERE grid_name = ? AND case_id = ? LIMIT 1`) {
+            const c = cases.get(String(p[1]));
+            return rows(c && c.grid_name === p[0] ? [caseOut(c)] : []);
+        }
+        if (q === `${CASE_SELECT} WHERE grid_name = ? AND kind = ? AND subject_id = ? LIMIT 1`) {
+            return rows([...cases.values()].filter((c) => c.grid_name === p[0] && c.kind === p[1] && c.subject_id === p[2]).slice(0, 1).map(caseOut));
+        }
+        if (q === `${CASE_SELECT} WHERE grid_name = ? AND status = ? ORDER BY opened_tick, case_id LIMIT 200`) {
+            return rows([...cases.values()].filter((c) => c.grid_name === p[0] && c.status === p[1])
+                .sort((a, b) => Number(a.opened_tick) - Number(b.opened_tick) || String(a.case_id).localeCompare(String(b.case_id))).map(caseOut));
+        }
+        if (q === 'SELECT case_id, juror_civic_did, vote, voted_tick FROM court_jurors WHERE case_id = ? ORDER BY juror_civic_did') {
+            return rows([...jurors.values()].filter((j) => j.case_id === p[0])
+                .sort((a, b) => String(a.juror_civic_did).localeCompare(String(b.juror_civic_did)))
+                .map((j) => ({ case_id: j.case_id, juror_civic_did: j.juror_civic_did, vote: j.vote ?? null, voted_tick: j.voted_tick ?? null })));
+        }
+        if (q === "SELECT civic_did FROM civic_did_registry WHERE grid_name = ? AND status = 'active' AND frozen = 0 AND civic_did NOT LIKE 'did:civic:noesis:human:%' ORDER BY civic_did") {
+            return rows([...citizens.entries()].filter(([d, c]) => c.grid_name === p[0] && c.status === 'active' && !c.frozen && !d.startsWith('did:civic:noesis:human:'))
+                .map(([d]) => d).sort().map((d) => ({ civic_did: d })));
+        }
+        if (q === "SELECT officer_civic_did FROM police_officers WHERE grid_name = ? AND status = 'active'") {
+            return rows([...officers.values()].filter((o) => o.grid_name === p[0] && o.status === 'active').map((o) => ({ officer_civic_did: o.officer_civic_did })));
+        }
+        if (q === 'SELECT c.accused_civic_did, i.source_type, i.source_ref FROM police_charges c LEFT JOIN police_investigations i ON i.investigation_id = c.investigation_id AND i.grid_name = c.grid_name WHERE c.grid_name = ? AND c.charge_id = ? LIMIT 1') {
+            const c = charges.get(String(p[1]));
+            if (!c || c.grid_name !== p[0]) return rows([]);
+            const i = investigations.get(String(c.investigation_id));
+            const ok = i && i.grid_name === c.grid_name;
+            return rows([{ accused_civic_did: c.accused_civic_did, source_type: ok ? i.source_type : null, source_ref: ok ? i.source_ref : null }]);
+        }
+        if (q === 'SELECT complainant_civic_did FROM police_complaints WHERE grid_name = ? AND complaint_id = ? LIMIT 1') {
+            const c = complaints.get(String(p[1]));
+            return rows(c && c.grid_name === p[0] ? [{ complainant_civic_did: c.complainant_civic_did ?? null }] : []);
+        }
+        if (q === 'SELECT e.buyer_civic_did, e.seller_civic_did FROM marketplace_disputes d JOIN marketplace_escrow e ON e.listing_id = d.listing_id AND e.grid_name = d.grid_name WHERE d.grid_name = ? AND d.dispute_id = ? LIMIT 1') {
+            const d = disputes.get(String(p[1]));
+            return rows(d && d.grid_name === p[0] ? [{ buyer_civic_did: d.buyer_civic_did, seller_civic_did: d.seller_civic_did }] : []);
+        }
+        if (q === "UPDATE court_cases SET status = 'voting', nonce_commit = ?, draw_nonce = ?, chain_head = ?, pool_json = ?, vote_deadline = ? WHERE case_id = ? AND status = 'jury_pending'") {
+            const c = cases.get(String(p[5]));
+            if (!c || c.status !== 'jury_pending') return done(0);
+            patch(cases, String(p[5]), { status: 'voting', nonce_commit: p[0], draw_nonce: p[1], chain_head: p[2], pool_json: p[3], vote_deadline: p[4] });
+            return done(1);
+        }
+        if (q === 'INSERT INTO court_jurors (case_id, juror_civic_did) VALUES (?, ?)') {
+            const k = `${p[0]}|${p[1]}`;
+            if (jurors.has(k)) throw new Error('police-db: duplicate juror');
+            setRow(jurors, k, { case_id: p[0], juror_civic_did: p[1], vote: null, voted_tick: null });
+            return done(1);
+        }
+        if (q === "UPDATE court_jurors j JOIN court_cases c ON c.case_id = j.case_id SET j.vote = ?, j.voted_tick = ? WHERE j.case_id = ? AND j.juror_civic_did = ? AND j.vote IS NULL AND c.status = 'voting'") {
+            const k = `${p[2]}|${p[3]}`; const j = jurors.get(k); const c = cases.get(String(p[2]));
+            if (!j || j.vote !== null || !c || c.status !== 'voting') return done(0);
+            patch(jurors, k, { vote: p[0], voted_tick: p[1] });
+            return done(1);
+        }
+        if (q === "UPDATE court_cases SET status = 'decided', outcome = ?, votes_cast = ?, votes_for = ?, decided_tick = ? WHERE case_id = ? AND status = 'voting'") {
+            const c = cases.get(String(p[4]));
+            if (!c || c.status !== 'voting') return done(0);
+            patch(cases, String(p[4]), { status: 'decided', outcome: p[0], votes_cast: p[1], votes_for: p[2], decided_tick: p[3] });
+            return done(1);
+        }
+        if (q === "UPDATE police_appeals SET status = ?, resolved_at_tick = ? WHERE grid_name = ? AND appeal_id = ? AND status = 'pending'") {
+            const a = appeals.get(String(p[3]));
+            if (!a || a.grid_name !== p[2] || a.status !== 'pending') return done(0);
+            patch(appeals, String(p[3]), { status: p[0] });
+            return done(1);
+        }
+        if (q.startsWith('SELECT c.case_id, c.grid_name, c.kind') && q.includes('FROM court_cases c JOIN court_jurors j ON j.case_id = c.case_id WHERE c.grid_name = ? AND j.juror_civic_did = ?')) {
+            return rows([...cases.values()].filter((c) => c.grid_name === p[0] && c.status === 'voting'
+                && jurors.get(`${c.case_id}|${p[1]}`)?.vote === null)
+                .sort((a, b) => Number(a.vote_deadline) - Number(b.vote_deadline) || String(a.case_id).localeCompare(String(b.case_id))).map(caseOut));
+        }
+        if (q === 'SELECT accused_civic_did, alleged_law_id, recommended_sanction, evidence_summary_hash FROM police_charges WHERE grid_name = ? AND charge_id = ? LIMIT 1') {
+            const c = charges.get(String(p[1]));
+            return rows(c && c.grid_name === p[0] ? [{ accused_civic_did: c.accused_civic_did, alleged_law_id: c.alleged_law_id, recommended_sanction: c.recommended_sanction, evidence_summary_hash: 'e'.repeat(64) }] : []);
+        }
+        if (q === 'SELECT s.sanction_type, s.accused_civic_did FROM police_appeals a JOIN police_sanctions s ON s.sanction_id = a.sanction_id AND s.grid_name = a.grid_name WHERE a.grid_name = ? AND a.appeal_id = ? LIMIT 1') {
+            const a = appeals.get(String(p[1]));
+            const sn = a ? sanctions.get(String(a.sanction_id)) : undefined;
+            return rows(a && sn && a.grid_name === p[0] ? [{ sanction_type: sn.sanction_type, accused_civic_did: sn.accused_civic_did }] : []);
+        }
+        if (q === "SELECT j.juror_civic_did FROM court_jurors j JOIN court_cases c ON c.case_id = j.case_id WHERE c.grid_name = ? AND c.kind = 'trial' AND c.charge_id = ?") {
+            const trial = [...cases.values()].filter((c) => c.grid_name === p[0] && c.kind === 'trial' && c.charge_id === p[1]).map((c) => c.case_id);
+            return rows([...jurors.values()].filter((j) => trial.includes(j.case_id)).map((j) => ({ juror_civic_did: j.juror_civic_did })));
+        }
+        // appeals (PoliceStore)
+        if (q === "INSERT INTO police_appeals (appeal_id, grid_name, sanction_id, appellant_civic_did, grounds, status, filed_at_tick) VALUES (?, ?, ?, ?, ?, 'pending', ?)") {
+            if ([...appeals.values()].some((a) => a.sanction_id === p[2])) throw new Error('police-db: duplicate appeal for sanction');
+            setRow(appeals, String(p[0]), { appeal_id: p[0], grid_name: p[1], sanction_id: p[2], appellant_civic_did: p[3], status: 'pending' });
+            return done(1);
+        }
+        if (q === 'SELECT sanction_id, charge_id, accused_civic_did, sanction_type FROM police_sanctions WHERE grid_name = ? AND sanction_id = ? LIMIT 1') {
+            const sn = sanctions.get(String(p[1]));
+            return rows(sn && sn.grid_name === p[0] ? [{ sanction_id: sn.sanction_id, charge_id: sn.charge_id, accused_civic_did: sn.accused_civic_did, sanction_type: sn.sanction_type }] : []);
+        }
         throw new Error(`police-db: unrecognised statement: ${q}`);
     }
 
@@ -177,6 +293,8 @@ export function makePoliceDb(): PoliceDb {
 
     return {
         pool, officers, complaints, investigations, disputes, charges, sanctions, laws, register, existence,
+        cases, jurors, appeals, citizens,
+        seedCitizen: (did, { frozen = false, status = 'active', grid = 'genesis' } = {}) => { citizens.set(did, { grid_name: grid, status, frozen }); },
         seedLaw: (lawId, status = 'active', grid = 'genesis') => { laws.set(lawId, { law_id: lawId, grid_name: grid, status }); },
         seedOfficer: (did, grid = 'genesis') => { officers.set(`${grid}|${did}`, { grid_name: grid, officer_civic_did: did, status: 'active', law_id: 'seed', appointed_at_tick: 0 }); },
         seedComplaint: ({ complaint_id, accused, status = 'filed', grid = 'genesis' }) => {

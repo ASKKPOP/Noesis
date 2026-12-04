@@ -247,9 +247,9 @@ function checkAllowlistCount() {
   }
   const arrayBody = arrayMatch[1];
   const members = arrayBody.match(/^\s+'[a-z][a-z0-9_.]+'/gm) ?? [];
-  if (members.length !== 170) {
+  if (members.length !== 172) {
     failures.push(
-      `ALLOWLIST_MEMBERS count mismatch: expected 170 entries, found ${members.length}.\n` +
+      `ALLOWLIST_MEMBERS count mismatch: expected 172 entries, found ${members.length}.\n` +
       `  Phase 48b reached 86; the Economic Reality Loop / Organs / Loop-Wiring programs grew it\n` +
       `  to 120 (due.* / procurement.* / orbital.* / human.approval.*); W4 adds\n` +
       `  portal.account_endowed (121, D-MONEY-09); W-C3 adds orbital.object_upgraded (158);\n` +
@@ -260,10 +260,15 @@ function checkAllowlistCount() {
       `  D-V3-48 Immigration Center adds the five immigration.* events (163-167).\n` +
       `  D-MONEY-11 founding base adds treasury.founding_grant (168).\n` +
       `  D-POL-01 Police officers adds police.officer_appointed + police.officer_removed (169-170).\n` +
+      `  D-POL-03 jury court adds court.jury_drawn + court.verdict (171-172).\n` +
       `  Bump this literal + append below when extending.`,
     );
   }
 
+  // D-POL-03: the two court events at positions 171-172.
+  for (const name of ['court.jury_drawn', 'court.verdict']) {
+    if (!text.includes(`'${name}'`)) failures.push(`ALLOWLIST_MEMBERS missing ${name} (D-POL-03, positions 171-172).`);
+  }
   // D-POL-01: the two police officer events at positions 169-170.
   for (const name of ['police.officer_appointed', 'police.officer_removed']) {
     if (!text.includes(`'${name}'`)) failures.push(`ALLOWLIST_MEMBERS missing ${name} (D-POL-01, positions 169-170).`);
