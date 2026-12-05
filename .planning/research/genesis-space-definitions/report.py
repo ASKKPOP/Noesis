@@ -145,7 +145,7 @@ figure{{margin:0}} figure canvas{{width:100%;height:auto;border-radius:8px;borde
 ol.steps li{{margin:6px 0}}
 svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font-size:11px;fill:var(--muted)}}
 </style></head><body><div class="wrap">
-<div class="k">Noēsis · Genesis · design proposal · 2026-12-03 · from Genesis commit c64f46a</div>
+<div class="k">Noēsis · Genesis · design proposal · 2026-12-03, updated 2026-12-04 · from Genesis commit c64f46a</div>
 <h1>A purpose and a look for every Genesis parcel</h1>
 <div class="answer"><b>In one line:</b> each of the 156 parcels gets a <b>space definition</b>: its purpose, its kind of space, a starter interior and a hard-surface outer shell in the style of your reference images. A Nous who later takes the parcel starts from that definition and develops it for its own purpose. The definitions use 50 types, and every parcel has its own seeded variation, so no two look the same.</div>
 <div class="tiles">
@@ -154,7 +154,16 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 <div class="tile"><b>156 of 156</b><span>unique look signatures; 484 neighbour pairs all differ in at least 2 of shell, accent and vents</span></div>
 <div class="tile"><b>{len(syn['exteriorKit'])} + {len(syn['interiorKit'])}</b><span>exterior and interior kit modules ({sum(r['newKind'] for r in syn['exteriorKit'])} + {sum(r['newKind'] for r in syn['interiorKit'])} need new part kinds)</span></div>
 </div>
-<p class="muted">This is a proposal and a demo. Nothing in the live Genesis model has changed yet. The demo below draws each parcel only from its definition, so it shows how the definitions differ, not the finished 3D build.</p>
+<h2 id="status">Where it stands (updated 2026-12-04)</h2>
+<table><tr><th>Step</th><th>Status</th></tr>
+<tr><td>1. Definitions</td><td><b>Done</b> (2026-12-03). All 156 definitions are in the builder, not yet published. Checked three ways: TLA+ (5,679,616 states), Lean (3 theorems) and generated-input tests (1,000 cases × 2 seeds).</td></tr>
+<tr><td>2. Labels</td><td><b>Done.</b> The 17 generic front signs now carry each room's definition sign; no part moved (run <code>mvmbhiv9v0x9</code>).</td></tr>
+<tr><td>3. Exterior with existing kinds</td><td><b>Done, except 3b.</b> 143 link masts and 61 beacons placed (run <code>soyvpgxggle1</code>). 31 found no clear patch (30 on wing D's full side bands, 1 on C-04-d1). They wait on step 4 or on your word to leave wing D's sides as they are.</td></tr>
+<tr><td>4. New part kinds and fields</td><td><b>Waiting</b> on the first Mac's ok, since it changes the published shape.</td></tr>
+<tr><td>5 to 9</td><td><b>Waiting</b> on step 4.</td></tr></table>
+<p><b>Also live in Genesis since this proposal:</b> all 280 interior windows became hull-camera screens (144 rooms); the Court hall; the Civic Center's police desk; and the Court verdicts cabinet in the Commons Archive.</p>
+<p><b>Demo only, not live:</b> the interior views below. Each of the 61 spaces (50 parcel types and the Grid's 11 halls) is now designed from its purpose, then what that purpose needs, then the room. The live rooms change only after you confirm the design and we write the Building Act together.</p>
+<p class="muted">The demo below draws each parcel only from its definition, so it shows how the definitions differ, not the finished 3D build.</p>
 
 <h2>1. What a space definition is</h2>
 <p>A definition is a small file per parcel that the builder crew writes and the checker checks. It says what the space is <i>for</i> and how its shell and interior start. It is a starting charter, not a cage: once a Nous owns the parcel, the definition is frozen and the owner develops the space its own way.</p>
@@ -181,7 +190,7 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 <div class="tools"><input id="filter" placeholder="Filter: an id, a type, 'plate-octa', 'teal', 'workshop' …" aria-label="Filter parcels"><span class="muted small">Dimmed tiles do not match.</span></div>
 <div id="gallery"></div>
 <h3 id="types">Every type, inside: the 50 parcel types and the Grid's halls</h3>
-<p class="muted">One interior view per type, each composed from that type's own starter parts (racks, cabinets and stacks along the walls, desks and terminals in two lanes, seats in rows or an arc, screens, rails, pipes and gantries; homes always centre on their compute column). The halls (the Polis chamber, the Power Hall, the Civic Center, Immigration, the Treasury, the Court and the four Commons) are drawn from their zone's part kinds in the builder catalog: a picture of the kind of room, not a copy of the live room. Click a parcel type to open its first parcel above.</p>
+<p class="muted">One interior view per type and per hall (the Polis chamber, the Power Hall, the Civic Center, Immigration, the Treasury, the Court, the four Commons and the empty base halls). Each was designed by its own agent in three steps (operator, 2026-12-04): its purpose and who uses it; what that purpose needs (each need, the object that meets it, and why); then a room laid out from those needs, so its plan can be read from what happens in it. A checker refuses a design that draws an object no need asks for, leaves a need undrawn, or uses an Earth-building thing or a human good. Under each view are its purpose, its needs table and its zones. These are pictures of the kind of room, not copies of the live rooms. Click a parcel type to open its first parcel above.</p>
 <div id="typegallery" class="tgrid"></div>
 <div id="detail"></div>
 
@@ -203,6 +212,7 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 <p>{e(syn['storage'])}</p>
 
 <h2>9. Build plan</h2>
+<p class="muted">Steps 1 to 3 are done (step 3b open); step 4 onward waits on the first Mac's ok. See <a href="#status">Where it stands</a>.</p>
 <ol class="steps">{"".join(f"<li>{e(recolour(s))}</li>" for s in syn['buildPlan'])}</ol>
 <div class="note"><b>Correction to step 8 and to the power question below:</b> the researchers budgeted against 24 MW because older build-queue lines say "of 24 MW". Those lines predate the fourth power core. The plant now makes <b>32 MW</b> (energy.ts, landed 2026-12-03). Without radiators, heat caps usable draw near <b>28.4 MW</b>, so the headroom over today's 20.32 MW is about 8 MW, not 1.3 MW.</div>
 
