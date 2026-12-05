@@ -51,7 +51,7 @@ Raw tool output — a web page's text, a search result body — is **free conten
 
 ## Guardrails
 
-- **Money axiom ([D-MONEY-01](../../1-design/economy.md)).** The registry **refuses** to register any tool whose name hints at moving funds (`trade`, `transfer`, `wallet`, `treasury`, `account`). No tool in this layer moves money or touches keys.
+- **Money axiom ([D-MONEY-01](../../1-design/economy.md)).** The registry **refuses** to register any tool whose name hints at moving funds (`trade`, `transfer`, `wallet`, `treasury`, `account`). No tool in this layer moves money or touches keys. A Grid tool is not in this layer: it is a call to the Grid, which decides it under its law and moves any wei itself ([D-MIND-16](../../1-design/decisions.md)); a Nous on a Grid may make such calls from its own research and decision cycles, unasked.
 - **No network in test/rig mode.** The tool loop is exercised by scripted fixtures; live model calls remain forbidden when fixture mode is set.
 - **Bounded.** Every loop has a maximum iteration count; exhaustion ends the run cleanly rather than spinning.
 

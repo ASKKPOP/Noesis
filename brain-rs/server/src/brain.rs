@@ -579,6 +579,7 @@ impl Brain {
         });
         let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan, propose }, grid };
         let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text, on_grid);
+        let plain_system = system.clone();
         let system = if on_grid { format!("{system}{}", chat::tools_note(&self.grid_name)) } else { format!("{system}{}", chat::OWN_TOOLS_NOTE) };
         let system = format!("{system}{}{}", chat::RECAP_NOTE, if streamed { chat::PLAN_NOTE } else { "" });
         let (stop_brain, stop_asked) = (self.clone(), asked.clone());
@@ -590,7 +591,9 @@ impl Brain {
             }
         };
         let journal_dir = self.data_dir.clone();
-        let record = move |c: crate::tool_loop::Call<'_>| {
+        let ran = std::sync::atomic::AtomicBool::new(false);
+        let record = |c: crate::tool_loop::Call<'_>| {
+            ran.store(true, std::sync::atomic::Ordering::SeqCst);
             if let Some(dir) = &journal_dir {
                 crate::journal::record(dir, journal_tick(), c.tool, c.input, c.output_sha256, c.is_error);
             }
@@ -602,6 +605,8 @@ impl Brain {
         };
         let result = match crate::tool_loop::run_tools_with(self, &self.llm, &tools, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await {
             Ok(r) => r,
+            // a model without tools talks on, and says so; only if nothing has run
+            Err(Failure::Llm(why)) if !ran.load(std::sync::atomic::Ordering::SeqCst) && why.contains(crate::llm::NO_TOOLS) => return self.chat_without_tools(request, plain_system).await,
             Err(Failure::Llm(why)) => return (ChatAnswer::ModelFailed(why), Vec::new()),
             Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
         };
@@ -640,6 +645,34 @@ impl Brain {
             }
         }
         (ChatAnswer::Reply(reply_text), actions)
+    }
+
+    /// The plain chat of a model that cannot use tools: one reply, with `NO_TOOLS_NOTE` under it.
+    async fn chat_without_tools(&self, request: &ChatRequest, system: String) -> (ChatAnswer, Vec<Value>) {
+        let prompt = chat::prompt(&self.nous.psyche.name, &request.history, &request.text);
+        let options = Options {
+            system_prompt: Some(system),
+            temperature: CHAT_TEMPERATURE,
+            max_tokens: CHAT_MAX_TOKENS,
+            think: Some(true),
+            ..Options::default()
+        };
+        let reply = match self.llm.generate(&prompt, &options).await {
+            Ok(reply) => reply,
+            Err(Failure::Llm(why)) => return (ChatAnswer::ModelFailed(why), Vec::new()),
+            Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
+        };
+        let Value::Str(text) = &reply.text else { return (ChatAnswer::Crash, Vec::new()) };
+        let reply_text = match strip(text) {
+            "" => chat::NO_TOOLS_NOTE.to_string(),
+            said => format!("{said}\n\n{}", chat::NO_TOOLS_NOTE),
+        };
+        lock(&self.thymos).decay();
+        let content = chat::memory_content(&request.text, &reply_text);
+        if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
+            return (ChatAnswer::Crash, Vec::new());
+        }
+        (ChatAnswer::Reply(reply_text), Vec::new())
     }
 
     /// `BrainHandler.get_state()`. Only the memory part may fail quietly (an empty list),

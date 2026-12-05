@@ -643,6 +643,9 @@ impl Router {
 // Fixed by `brain/parity/fixtures/llm_tools.json`. The loop's messages are Anthropic-style: text,
 // `tool_use` and `tool_result` blocks; the Ollama client turns them into its own shape.
 
+/// `NO_TOOLS`: the error of a model that cannot use tools (Ollama says "… does not support tools").
+pub const NO_TOOLS: &str = "model does not support tools";
+
 /// `ToolSpec`: a tool the model may call.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolSpec {
@@ -769,6 +772,9 @@ pub fn ollama_tools_body(model: &Value, messages: &Value, tools: &[ToolSpec], op
 
 /// How `OllamaAdapter.generate_with_tools` reads what `/api/chat` answered.
 pub fn read_ollama_tools(answer: &Answer, url: &str, model: &Value) -> Outcome<ToolReply> {
+    if answer.status == 400 && String::from_utf8_lossy(&answer.body).contains("does not support tools") {
+        return Err(Failure::Llm(format!("[ollama] {NO_TOOLS}")));
+    }
     if let Some(message) = ollama_status_error(answer, url) {
         return Err(Failure::Llm(format!("[ollama] HTTP error: {message}")));
     }

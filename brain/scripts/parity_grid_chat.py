@@ -77,6 +77,8 @@ def _tools(method: str = "GET", secret: str = SECRET) -> dict[str, Any]:
     return {"method": method, "path": "/local/tools", "secret": secret, "content_type": "application/json", "body": ""}
 
 
+NO_TOOLS_400 = _j(400, '{"error": "registry.ollama.ai/library/qwen3:4b does not support tools"}')
+
 DUES = _j(200, '{"dues": [{"due_id": "due-1", "period": 3, "amount_wei": "20", "status": "open", "due_tick": 40}], "count": 1, "standing": "met"}')
 
 SCENARIOS: list[dict[str, Any]] = [
@@ -230,6 +232,15 @@ SCENARIOS: list[dict[str, Any]] = [
      "requests": [_tools(), _tools(), _tools("POST"), _tools(secret="wrong")]},
     {"name": "tools_list_no_catalog", "tick": 5, "script": {"GET /api/v1/brain/catalog": [_j(503, "{}")]}, "requests": [_tools()]},
     {"name": "tools_list_off_grid", "tick": 6, "off_grid": True, "script": {}, "requests": [_tools()]},
+    # a model without tools (both of the router's tries refuse): it talks, says so, and nothing runs;
+    # another 400 is a failure
+    {"name": "no_tools_model", "tick": 4, "off_grid": True, "script": {
+        "GET /api/tags": [TAGS],
+        "POST /api/chat": [
+            NO_TOOLS_400, NO_TOOLS_400, _say("  Hello from a plain model.  "),
+            NO_TOOLS_400, NO_TOOLS_400, _say(""),
+            _j(400, '{"error": "bad request"}')]},
+     "requests": [_chat({"text": "Add a goal."}), _stream({"text": "Add a goal."}), _chat({"text": "Again."})]},
     {"name": "off_grid_stream_ask", "tick": 2, "off_grid": True, "script": {
         "GET /api/tags": [TAGS],
         "POST /api/chat": [_calls(("memory_recent", {"limit": 2}), content="Let me remember."),

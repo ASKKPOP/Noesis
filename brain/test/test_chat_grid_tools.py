@@ -10,6 +10,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 from noesis_brain.llm.types import LLMResponse, ToolCall
+from noesis_brain.rpc.handler import CHAT_NO_TOOLS_NOTE
 from noesis_brain.tools.grid_catalog import CATALOG_PATH
 
 from test.peer_inbox_support import make_handler
@@ -102,7 +103,7 @@ def test_a_model_without_tools_off_the_grid_is_one_model_call() -> None:
     h = make_handler("did:noesis:nous:june")
     h._grid_wire_client = None
     h.llm.generate = AsyncMock(return_value=LLMResponse(text=" hello ", model="m", provider="mock", usage={}))
-    assert asyncio.run(h.local_chat("hi", [])) == "hello"
+    assert asyncio.run(h.local_chat("hi", [])) == f"hello\n\n{CHAT_NO_TOOLS_NOTE}"
     assert h._last_chat_actions == []
     h.llm.generate.assert_awaited_once()
 
@@ -113,5 +114,5 @@ def test_a_model_without_tools_does_not_reach_the_grid() -> None:
     h._grid_wire_client = _Wire(client)
     h.llm.supports_tools = False
     h.llm.generate = AsyncMock(return_value=LLMResponse(text="hello", model="m", provider="mock", usage={}))
-    assert asyncio.run(h.local_chat("hi", [])) == "hello"
+    assert asyncio.run(h.local_chat("hi", [])) == f"hello\n\n{CHAT_NO_TOOLS_NOTE}"
     assert client.calls == []

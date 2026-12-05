@@ -15,6 +15,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from noesis_brain.http.local_chat import CHAT_HISTORY_MAX, CHAT_TEXT_MAX
 from noesis_brain.http.server import BrainHttpServer
 from noesis_brain.llm.base import LLMError
+from noesis_brain.rpc.handler import CHAT_NO_TOOLS_NOTE
 from noesis_brain.psyche.loader import load_psyche
 from noesis_brain.rpc.handler import BrainHandler
 from noesis_brain.telos.manager import TelosManager
@@ -112,7 +113,7 @@ async def test_the_nous_is_shown_the_earlier_messages_in_order():
     h = _real_handler()
     reply = await h.local_chat("and what next?", [("human", "I like maps."), ("nous", "So do I.")])
 
-    assert reply == "I am well."
+    assert reply == f"I am well.\n\n{CHAT_NO_TOOLS_NOTE}"
     prompt = h.llm.generate.await_args[0][0]
     assert prompt.index("Your human: I like maps.") < prompt.index("Sophia: So do I.") < prompt.index("Your human: and what next?")
     options = h.llm.generate.await_args[0][1]
@@ -139,7 +140,7 @@ async def test_nothing_is_remembered_when_the_model_fails_and_the_error_surfaces
 async def test_local_chat_works_without_memory():
     h = _real_handler()
     h.memory = None
-    assert await h.local_chat("hello", []) == "I am well."
+    assert await h.local_chat("hello", []) == f"I am well.\n\n{CHAT_NO_TOOLS_NOTE}"
 
 
 async def test_local_chat_never_touches_the_grid():

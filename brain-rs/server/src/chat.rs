@@ -122,6 +122,8 @@ pub fn tool_prompt(name: &str, history: &[(Role, String)], text: &str, on_grid: 
 /// catalog cannot be read) in place of [`tools_note`].
 /// `CHAT_RECAP_NOTE`, `CHAT_PLAN_NOTE`: added after either note on a turn with tools.
 pub const RECAP_NOTE: &str = " When you finish a job you did with tools, end with a short recap: what is now true and what is not done.";
+/// `CHAT_NO_TOOLS_NOTE`: added under the reply when the model cannot use tools.
+pub const NO_TOOLS_NOTE: &str = "(My model cannot use tools, so I only talked: I looked nothing up and did nothing.)";
 pub const PLAN_NOTE: &str = " For a job of three or more steps, show them with plan_set before you start (in the same turn as your first tool is fine) and send the list again as steps finish.";
 
 pub const OWN_TOOLS_NOTE: &str = "\n\nYou can look after your own goals, memories and reminders with your own tools. Your Grid tools \

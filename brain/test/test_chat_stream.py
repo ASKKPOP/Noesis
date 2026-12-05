@@ -11,6 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from noesis_brain.http.server import BrainHttpServer
 from noesis_brain.llm.types import LLMResponse, ToolCall
+from noesis_brain.rpc.handler import CHAT_NO_TOOLS_NOTE
 
 from test.peer_inbox_support import make_handler
 from test.test_grid_relay_properties import CATALOG, _Client, _Wire
@@ -101,7 +102,7 @@ async def test_off_the_grid_the_stream_is_the_reply() -> None:
     h._grid_wire_client = None
     h.llm.generate = AsyncMock(return_value=LLMResponse(text=" hello ", model="m", provider="mock", usage={}))
     async with TestClient(TestServer(BrainHttpServer(handler=h, secret=SECRET, port=0)._app)) as client:
-        assert await _events(client) == [{"type": "reply", "text": "hello"}, {"type": "done"}]
+        assert await _events(client) == [{"type": "reply", "text": f"hello\n\n{CHAT_NO_TOOLS_NOTE}"}, {"type": "done"}]
         stop = await client.post("/local/chat/stop", headers=AUTH)
         assert (await stop.json()) == {"stopping": False}
         assert (await client.post("/local/chat/stop")).status == 401

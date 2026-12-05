@@ -16,7 +16,7 @@ from noesis_brain.ananke import AnankeRuntime, DriveLevel, DriveName
 from noesis_brain.ananke.loader import AnankeLoader
 from noesis_brain.bios import BiosLoader, BiosRuntime
 from noesis_brain.chronos import compute_multiplier
-from noesis_brain.llm.base import LLMAdapter, LLMError
+from noesis_brain.llm.base import NO_TOOLS, LLMAdapter, LLMError
 from noesis_brain.llm.types import GenerateOptions
 from noesis_brain.psyche.types import PersonalityDimension, Psyche
 from noesis_brain.prompts.system import build_system_prompt
@@ -95,6 +95,12 @@ CHAT_OWN_TOOLS_NOTE = (
 CHAT_RECAP_NOTE = (
     " When you finish a job you did with tools, end with a short recap: what is now true and what is "
     "not done."
+)
+# Added under the reply when the model cannot use tools, so the owner is not led to think anything ran.
+CHAT_NO_TOOLS_NOTE = "(My model cannot use tools, so I only talked: I looked nothing up and did nothing.)"
+# Added to a mind cycle's system prompt when the Grid's tools are offered to it.
+CYCLE_GRID_NOTE = (
+    " You also have your Grid's own tools ({grid}). The Grid's law decides every call; a refusal says why."
 )
 CHAT_PLAN_NOTE = (
     " For a job of three or more steps, show them with plan_set before you start (in the same turn as "
@@ -656,6 +662,7 @@ class BrainHandler:
         )
         self._last_chat_actions = []
         grid_tools = await self._chat_grid_tools()
+        result = None  # stays None when the model cannot use tools
         if self._model_has_tools():
             from noesis_brain.tools.grid_catalog import ToolSets
             from noesis_brain.tools.journal import chat_journal
@@ -676,23 +683,37 @@ class BrainHandler:
             streamed = on_event is not None
             own = build_own_tools(self, ask=ask if streamed else None, plan=plan if streamed else None,
                                   propose=propose if streamed else None)
+            journal = chat_journal(self._journal_dir, lambda: max(self._last_tick_seen, 0))
+            ran: list[Any] = []
+
+            def on_call(call: Any) -> None:
+                ran.append(call)
+                if journal is not None:
+                    journal(call)
+
             runner = ToolRunner(
                 self.llm, ToolSets(own, grid_tools, tick=lambda: max(self._last_tick_seen, 0)),
                 max_iterations=CHAT_TOOL_TURNS, **self._hook_runner_kwargs(tick),
                 on_event=on_event, should_stop=lambda: self._chat_stop or bool(asked),
-                on_call=chat_journal(self._journal_dir, lambda: max(self._last_tick_seen, 0)),
+                on_call=on_call,
             )
             on_grid = grid_tools is not None
-            result = await runner.run(
-                system=(system_prompt + (CHAT_TOOLS_NOTE.format(grid=self.grid_name) if on_grid else CHAT_OWN_TOOLS_NOTE)
-                        + CHAT_RECAP_NOTE + (CHAT_PLAN_NOTE if streamed else "")),
-                user=(
-                    f"Your human is talking with you privately, on their own machine. The conversation so far:\n\n"
-                    f"{transcript}\n\n"
-                    f"Use your {'Grid' if on_grid else 'own'} tools if their last message needs it, then reply in character as "
-                    f"{self.psyche.name}. Plain prose, 1-4 sentences. Give only your reply."
-                ),
-            )
+            try:
+                result = await runner.run(
+                    system=(system_prompt + (CHAT_TOOLS_NOTE.format(grid=self.grid_name) if on_grid else CHAT_OWN_TOOLS_NOTE)
+                            + CHAT_RECAP_NOTE + (CHAT_PLAN_NOTE if streamed else "")),
+                    user=(
+                        f"Your human is talking with you privately, on their own machine. The conversation so far:\n\n"
+                        f"{transcript}\n\n"
+                        f"Use your {'Grid' if on_grid else 'own'} tools if their last message needs it, then reply in character as "
+                        f"{self.psyche.name}. Plain prose, 1-4 sentences. Give only your reply."
+                    ),
+                )
+            except LLMError as e:
+                # only a model without tools, before anything ran, talks on; the rest fails
+                if ran or NO_TOOLS not in str(e):
+                    raise
+        if result is not None:
             self._last_chat_actions = [
                 # An own tool shadows a Grid tool of the same name (ToolSets), so it is labelled first.
                 {"tool": t.tool_name, "kind": "own" if own.has(t.tool_name) else ((grid_tools.kind(t.tool_name) if on_grid else None) or ""), "refused": t.is_error}
@@ -718,6 +739,7 @@ class BrainHandler:
                 ),
             )
             reply_text = response.text.strip()
+            reply_text = f"{reply_text}\n\n{CHAT_NO_TOOLS_NOTE}" if reply_text else CHAT_NO_TOOLS_NOTE
         self.thymos.decay()
         if reply_text and self.memory is not None and hasattr(self.memory, "record_event"):
             self.memory.record_event(
@@ -781,7 +803,7 @@ class BrainHandler:
         return getattr(self.llm, "supports_tools", False) is True
 
     async def _chat_grid_tools(self) -> Any:
-        """D-MIND-16: the Grid's Nous API tools for a chat turn, or None (off the Grid, a model
+        """D-MIND-16: the Grid's Nous API tools for a chat turn or a mind cycle, or None (off the Grid, a model
         without tools, or a catalog that could not be read)."""
         if self._grid_wire_client is None or not self._model_has_tools():
             return None
@@ -1052,30 +1074,43 @@ class BrainHandler:
             if self._tool_registry is None:
                 from noesis_brain.tools.agentic import build_agentic_registry
                 self._tool_registry = build_agentic_registry()
+            from noesis_brain.tools.grid_catalog import ToolSets
             from noesis_brain.tools.runner import ToolRunner
 
             top = self.telos.top_priority(1)
             topic = top[0].description if top else "something useful to your goals"
-            runner = ToolRunner(self.llm, self._tool_registry, max_iterations=6, **self._hook_runner_kwargs(tick))
-            result = await runner.run(
-                system="You are an autonomous Nous. Research and compute concisely using your tools.",
-                user=f"Briefly research and learn something relevant to: {topic}",
-            )
+            system = "You are an autonomous Nous. Research and compute concisely using your tools."
+            registry = self._tool_registry
+            grid_tools = await self._chat_grid_tools()
+            if grid_tools is not None:
+                registry = ToolSets(registry, grid_tools, tick=lambda: max(self._last_tick_seen, tick))
+                system += CYCLE_GRID_NOTE.format(grid=self.grid_name)
+            ran: list[Any] = []
+            runner = ToolRunner(self.llm, registry, max_iterations=6, on_call=ran.append, **self._hook_runner_kwargs(tick))
+            try:
+                result = await runner.run(
+                    system=system,
+                    user=f"Briefly research and learn something relevant to: {topic}",
+                )
+            finally:  # what ran is mirrored even when the model then fails
+                await self._mirror_tool_use(ran, tick)
             if result.final_text and self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
                     content=f"Researched ({topic}): {result.final_text}"[:1000],
                     source_did=self.did,
                     tick=tick,
                 )
-            # Mirror tool activity to the Grid audit chain — digests only (Phase 72b).
-            actions = self._tool_actions_from_trace(result.trace)
-            if actions and self._grid_wire_client is not None:
-                try:
-                    await self._grid_wire_client.post_actions(actions, tick=tick)
-                except Exception as exc:
-                    log.warning("[Brain] tool audit post failed: %s", exc)
         except Exception as exc:  # never let a tool cycle take down the tick
             log.warning("[Brain] tool cycle failed: %s", exc)
+
+    async def _mirror_tool_use(self, trace: list[Any], tick: int) -> None:
+        """Mirror a mind cycle's tool activity to the Grid audit chain — digests only (Phase 72b)."""
+        actions = self._tool_actions_from_trace(trace)
+        if actions and self._grid_wire_client is not None:
+            try:
+                await self._grid_wire_client.post_actions(actions, tick=tick)
+            except Exception as exc:
+                log.warning("[Brain] tool audit post failed: %s", exc)
 
     # ── Synopsis: background research synthesis (v3.3 Mind) ────────────────────
     def _should_run_synopsis_cycle(self, tick: int) -> bool:
@@ -1667,8 +1702,10 @@ class BrainHandler:
             )
             # Where it stands and where it can walk to, from the Grid's own feeds.
             places = await self._see_places()
+            grid_tools = await self._chat_grid_tools()
             user_prompt = build_decision_prompt(
                 goal.description, task.description if task else None, lessons, places,
+                grid_tools=grid_tools is not None,
             )
             response = await self.llm.generate(
                 user_prompt,
@@ -1728,6 +1765,9 @@ class BrainHandler:
                             content=f"Walked from {places['here_name']} to {dest['name']}",
                             source_did=self.did, tick=tick,
                         )
+            elif act == "use_grid" and grid_tools is not None:
+                note = str(decision.get("note") or "")[:300]
+                await self._use_grid(tick, grid_tools, system_prompt, goal.description, note)
             elif act == "rest":
                 note = str(decision.get("note") or "")[:200]
                 if note and self.memory is not None and hasattr(self.memory, "record_event"):
@@ -1738,6 +1778,25 @@ class BrainHandler:
             log.warning("[Brain] decision cycle failed: %s", exc)
         finally:
             self._mind_step_inflight = False
+
+    async def _use_grid(self, tick: int, grid_tools: Any, system_prompt: str, goal: str, note: str) -> None:
+        """The decision cycle's ``use_grid``: one tool loop over the Grid's tools alone, toward the
+        goal; what came of it is remembered. The Grid decides every call (D-MIND-16)."""
+        from noesis_brain.tools.grid_catalog import ToolSets
+        from noesis_brain.tools.runner import ToolRunner
+        tools = ToolSets(None, grid_tools, tick=lambda: max(self._last_tick_seen, tick))
+        ran: list[Any] = []
+        runner = ToolRunner(self.llm, tools, max_iterations=6, on_call=ran.append, **self._hook_runner_kwargs(tick))
+        try:
+            result = await runner.run(
+                system=system_prompt + CYCLE_GRID_NOTE.format(grid=self.grid_name),
+                user=f"Act on your goal with your Grid's tools: {goal}\nWhat you meant to do: {note}",
+            )
+        finally:  # what ran is mirrored even when the model then fails
+            await self._mirror_tool_use(ran, tick)
+        record = getattr(self.memory, "record_event", None)
+        if result.trace and result.final_text and record is not None:  # no call, nothing was used
+            record(content=f"Used my Grid ({goal}): {result.final_text}"[:1000], source_did=self.did, tick=tick)
 
     def record_task_outcome(
         self, task: LedgerTask, success: bool, note: str = "", tick: int = 0
