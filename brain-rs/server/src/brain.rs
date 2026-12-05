@@ -296,6 +296,8 @@ pub struct Brain {
     pub reflection_inflight: AtomicBool,
     /// `_conversation_inflight`.
     pub conversation_inflight: AtomicBool,
+    /// `_work_inflight`.
+    pub work_inflight: AtomicBool,
     /// The mind's background steps still running (`mind.rs`).
     pub background: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     /// The Nous's hooks (D-MIND-11), from `NOUS_HOME/hooks.json`; none without a valid file.
@@ -337,6 +339,7 @@ impl Brain {
             mind_step_inflight: AtomicBool::new(false),
             reflection_inflight: AtomicBool::new(false),
             conversation_inflight: AtomicBool::new(false),
+            work_inflight: AtomicBool::new(false),
             background: Mutex::new(Vec::new()),
             hooks: std::sync::OnceLock::new(),
             tools: std::sync::OnceLock::new(),

@@ -228,6 +228,9 @@ fn p_conv_02_two_threads_a_cycle_and_memory_only_of_what_the_grid_took() {
                 }))
                 .await;
                 let brain = open(tmp.path(), &stub.url);
+                // The work cycle (PR 6b) asks whether the model is up too; held back here so
+                // that every model request counted is the conversation cycle's.
+                brain.lock_mind().last_work_tick = 1;
                 brain.tick(1).await;
                 brain.settle().await;
                 assert!(!brain.conversation_inflight.load(Ordering::SeqCst));

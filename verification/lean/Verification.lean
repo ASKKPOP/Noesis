@@ -97,3 +97,4 @@ import Verification.GridTick
 import Verification.WorldSight
 import Verification.GridMind
 import Verification.GridTalk
+import Verification.GridWork

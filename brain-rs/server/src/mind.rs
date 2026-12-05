@@ -134,10 +134,12 @@ impl Brain {
     pub(crate) async fn start_mind(self: &Arc<Self>, tick: i64, due: MindDue) {
         let converse = self.conversation_due(tick);
         let inbox = self.inbox_due(tick);
-        let wanted = due.tool || due.plan || due.decide || due.reflect;
+        let work = self.work_due(tick);
+        let wanted = due.tool || due.plan || due.decide || due.reflect || work.is_some();
         let awake = if wanted { Some(self.llm.is_available().await) } else { None };
         // With no model the Nous rests; the body went on without it.
         let due = if awake == Some(true) { due } else { MindDue::default() };
+        let work = work.filter(|_| awake == Some(true));
         let mut started = Vec::new();
         if due.tool {
             self.lock_mind().last_tool_tick = tick;
@@ -187,6 +189,11 @@ impl Brain {
         if let Some(link) = converse {
             let brain = self.clone();
             started.push(tokio::spawn(async move { brain.conversation_cycle(tick, link, awake).await }));
+        }
+        if let Some(link) = work {
+            self.start_work(tick);
+            let brain = self.clone();
+            started.push(tokio::spawn(async move { brain.work_cycle(tick, link).await }));
         }
         if let Some(link) = inbox {
             let brain = self.clone();
@@ -294,6 +301,7 @@ impl Brain {
             Some(t) => format!("{goal} \u{2192} {}", t.description),
             None => goal.clone(),
         };
+        self.lock_mind().intent = intent.clone(); // the work cycle's prompt names it too
         let location = self.place(); // as it stands now, before this step looks again
         let system = {
             let telos = self.lock_telos().clone();
