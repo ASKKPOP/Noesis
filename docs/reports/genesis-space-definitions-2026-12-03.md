@@ -1564,6 +1564,10 @@ The shape: a round ring would bend the rooms (a 107.5 m room on a 70 m ring sits
 
 Open questions: (1) wing F once empty: remove it (five wings) or keep it and give its 12 parcels a new purpose by Polis law; (2) keep the ids F-01-d1 … F-04-d3 or give new ids; (3) the Life Support Watch: in its module, or in a base hall round the hub; (4) the 616 outer hull hatches: keep or draw as plating.
 
+## The centre's halls in the demo (2026-12-04)
+
+Operator: "include public, gov, police, library … all design". The demo's parcel gallery now starts with a Centre group: the 11 halls (the Polis chamber in the hub; the Civic Center with the Police desk and the public library of lore and law, the Court and the Treasury on the operations ring; the Immigration Center in the government core's sphere; the Power Hall in the power plant's sphere; the four Commons including the Archive in the hub; the base halls round the hub). Each opens its own page, addressed like a parcel (for example #civic-center, #court, #commons-archive): where it is, marked in the centre view; its interior in its colour theme; its purpose, needs and zones. Its purpose and needs are listed in the section "Every space" above.
+
 ## Exterior kit
 
 | Id | Module | New kind? |
