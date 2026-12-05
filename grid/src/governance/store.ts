@@ -7,10 +7,19 @@
  * Schema: governance_proposals + governance_ballots (migration v6, D-12-08).
  *
  * All methods are async (mysql2/promise). No wall-clock reads (D-12-11).
+ *
+ * Ticks (P-VOTEKEEP-02): callers speak this boot's clock ticks; the Grid clock restarts from 0
+ * on every boot, so the tables hold lifetime ticks (ticks of earlier boots + clock tick). A tick
+ * read back from an earlier boot can be negative.
+ *
+ * Order (P-VOTEKEEP-03): a database call takes time, so a vote operation (read, check, write,
+ * audit append) runs inside `exclusive`, one at a time.
  * No Date.now, no Math.random — tick comes from caller.
  *
  * Phase 12 Wave 2 — VOTE-01..04 / D-12-08 / CONTEXT-12.
  */
+
+import { GovernanceError } from './errors.js';
 
 // ── in-memory record shapes ────────────────────────────────────────────────────
 
@@ -84,14 +93,55 @@ export interface GovernanceDb {
 
 // ── GovernanceStore ────────────────────────────────────────────────────────────
 
+/** The largest tick the tables' INT UNSIGNED columns hold. */
+export const MAX_STORED_TICK = 4_294_967_295;
+
 export class GovernanceStore {
+    private queue: Promise<unknown> = Promise.resolve();
+
     constructor(
         private readonly db: GovernanceDb,
         private readonly gridName: string,
+        /** Ticks the Grid ran before this boot. */
+        private readonly ticksBeforeStart: () => number = () => 0,
     ) {}
+
+    /** Run one vote operation after every earlier one has finished. Never call it from inside `op`. */
+    exclusive<T>(op: () => Promise<T>): Promise<T> {
+        const run = this.queue.then(op);
+        this.queue = run.catch(() => undefined);
+        return run;
+    }
+
+    private stored(clockTick: number): number {
+        return this.ticksBeforeStart() + clockTick;
+    }
+
+    private read(storedTick: number): number {
+        return storedTick - this.ticksBeforeStart();
+    }
+
+    private proposal(row: ProposalRow): ProposalRow {
+        return {
+            ...row,
+            deadline_tick: this.read(row.deadline_tick),
+            opened_at_tick: this.read(row.opened_at_tick),
+            tallied_at_tick: row.tallied_at_tick === null ? null : this.read(row.tallied_at_tick),
+        };
+    }
+
+    private ballot(row: BallotRow): BallotRow {
+        return {
+            ...row,
+            committed_tick: this.read(row.committed_tick),
+            revealed_tick: row.revealed_tick === null ? null : this.read(row.revealed_tick),
+        };
+    }
 
     /** INSERT a new proposal (status='open'). */
     async insertProposal(input: InsertProposalInput): Promise<void> {
+        const deadline = this.stored(input.deadline_tick);
+        if (deadline > MAX_STORED_TICK) throw new GovernanceError('invalid_deadline_tick', 400);
         await this.db.execute(
             `INSERT INTO governance_proposals
                (grid_name, proposal_id, proposer_did, title_hash, body_text,
@@ -105,26 +155,32 @@ export class GovernanceStore {
                 input.body_text,
                 input.quorum_pct,
                 input.supermajority_pct,
-                input.deadline_tick,
-                input.opened_at_tick,
+                deadline,
+                this.stored(input.opened_at_tick),
             ],
         );
     }
 
     /** INSERT a ballot commit (revealed=0). */
     async insertBallotCommit(input: InsertBallotCommitInput): Promise<void> {
-        await this.db.execute(
-            `INSERT INTO governance_ballots
-               (grid_name, proposal_id, voter_did, commit_hash, revealed, committed_tick)
-             VALUES (?, ?, ?, ?, 0, ?)`,
-            [
-                this.gridName,
-                input.proposal_id,
-                input.voter_did,
-                input.commit_hash,
-                input.committed_tick,
-            ],
-        );
+        try {
+            await this.db.execute(
+                `INSERT INTO governance_ballots
+                   (grid_name, proposal_id, voter_did, commit_hash, revealed, committed_tick)
+                 VALUES (?, ?, ?, ?, 0, ?)`,
+                [
+                    this.gridName,
+                    input.proposal_id,
+                    input.voter_did,
+                    input.commit_hash,
+                    this.stored(input.committed_tick),
+                ],
+            );
+        } catch (err) {
+            // One Nous, one vote: the primary key is the last guard.
+            if ((err as { code?: string }).code === 'ER_DUP_ENTRY') throw new GovernanceError('duplicate_ballot', 409);
+            throw err;
+        }
     }
 
     /** UPDATE ballot on reveal: set revealed=1, choice, nonce, revealed_tick. */
@@ -136,7 +192,7 @@ export class GovernanceStore {
             [
                 input.choice,
                 input.nonce,
-                input.revealed_tick,
+                this.stored(input.revealed_tick),
                 this.gridName,
                 input.proposal_id,
                 input.voter_did,
@@ -152,7 +208,7 @@ export class GovernanceStore {
              WHERE grid_name = ? AND proposal_id = ?`,
             [
                 input.outcome,
-                input.tallied_at_tick,
+                this.stored(input.tallied_at_tick),
                 this.gridName,
                 input.proposal_id,
             ],
@@ -176,10 +232,11 @@ export class GovernanceStore {
                     quorum_pct, supermajority_pct, deadline_tick, status, outcome,
                     opened_at_tick, tallied_at_tick
              FROM governance_proposals
-             WHERE grid_name = ? AND status = 'open'`,
+             WHERE grid_name = ? AND status = 'open'
+             ORDER BY opened_at_tick, proposal_id`,
             [this.gridName],
         );
-        return rows;
+        return rows.map(r => this.proposal(r));
     }
 
     /** Returns all revealed ballots for a proposal. */
@@ -191,7 +248,7 @@ export class GovernanceStore {
              WHERE grid_name = ? AND proposal_id = ? AND revealed = 1`,
             [this.gridName, proposal_id],
         );
-        return rows;
+        return rows.map(r => this.ballot(r));
     }
 
     /** Returns all committed (revealed or not) voter_dids for a proposal. */
@@ -214,7 +271,7 @@ export class GovernanceStore {
              WHERE grid_name = ? AND proposal_id = ?`,
             [this.gridName, proposal_id],
         );
-        return rows[0] ?? null;
+        return rows[0] ? this.proposal(rows[0]) : null;
     }
 
     /** Returns the stored commit_hash for (proposal_id, voter_did), or null. */
@@ -226,7 +283,7 @@ export class GovernanceStore {
              WHERE grid_name = ? AND proposal_id = ? AND voter_did = ?`,
             [this.gridName, proposal_id, voter_did],
         );
-        return rows[0] ?? null;
+        return rows[0] ? this.ballot(rows[0]) : null;
     }
 }
 
