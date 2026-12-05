@@ -27,6 +27,7 @@ import {
 import { AuditReconcile } from './db/audit-reconcile.js';
 import { CivicDidStore, BusinessDidStore } from './civic-registry/index.js';
 import { BrainTokenStore } from './db/stores/brain-token-store.js';
+import { GovernanceStore } from './governance/store.js';
 import { PresenceStore } from './civic-presence/presence-store.js';
 import { MessageQueueStore } from './civic-presence/message-queue-store.js';
 import { PeerMessageRouter, registeredCivicDidOf } from './integration/peer-messages.js';
@@ -128,9 +129,18 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         );
     }
 
+    // Ticks the Grid ran in every earlier boot (the clock restarts from 0): read from the audit
+    // chain once it is restored below. Stored vote ticks are counted from it (P-VOTEKEEP-02);
+    // nothing reads or writes a vote before the clock starts or the server listens.
+    let ticksBeforeStart = 0;
+    // P-VOTEKEEP-01: open proposals and ballots live in MySQL, so they survive a restart.
+    const governanceStore = dbConn
+        ? new GovernanceStore(dbConn, config.genesisConfig.gridName, () => ticksBeforeStart)
+        : undefined;
+
     const launcher = new GenesisLauncher(
         config.genesisConfig,
-        chain ? { audit: chain, auditReconcile } : undefined,
+        chain ? { audit: chain, auditReconcile, governanceStore } : undefined,
     );
 
     // Bootstrap infra (regions, connections, laws) — skip Nous for now
@@ -171,6 +181,9 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     if (store) {
         restored = await restoreGrid(config.genesisConfig.gridName, launcher, store);
     }
+    // The chain is restored and the clock has not started: these are the ticks of earlier boots.
+    if (chain) ticksBeforeStart = ticksRecorded(chain.all());
+    if (governanceStore) console.log(`[governance] votes are kept in MySQL, counted from lifetime tick ${ticksBeforeStart}`);
 
     if (!restored) {
         // First boot — spawn seed Nous whose regions exist in this Grid's config
@@ -356,9 +369,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // via NousAccountStore.chargeToTreasury (Phase 62.6-02 — nous_accounts →
         // civic_treasury), retiring the last upkeep writer to the did:noesis:system:treasury
         // record. treasuryDid is retained for the reclaim path (ownerDid = treasury).
-        // The chain was restored above and the clock has not started: these are the
-        // ticks of every earlier run. Upkeep periods are counted from here on.
-        const ticksBeforeStart = ticksRecorded(chain!.all());
+        // Upkeep periods are counted from the lifetime tick (read after the chain restore above).
         console.log(`[civic] upkeep counts from lifetime tick ${ticksBeforeStart}`);
         // D-MONEY-10: the civic duty's periods are counted from the same lifetime tick.
         launcher.setCivicDutyLifetimeStart(ticksBeforeStart);

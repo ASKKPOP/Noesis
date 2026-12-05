@@ -65,7 +65,7 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
-  <h2>Session 92 — 2026‑12‑05 · the Rust Brain acts on Grid ticks (P4 PR 1)</h2>
+  <h2>Session 93 — 2026‑12‑05 · the Rust Brain acts on Grid ticks (P4 PR 1)</h2>
   <p class="sub">Class A (behaviour over time). Operator: “Approve, start PR 1” of the Rust Grid ticks design, with all its recommended answers.</p>
   <ul>
     <li><b>Built</b>: on a Grid the Rust Brain looks at the clock about four times a tick, runs the tick body on each new number, posts that tick’s actions once with its own token, and starts the cycle markers over when the clock goes back. <code>BRAIN_CLOCK_FOLLOW=off</code> stops it. The Mac app’s text says it does not think by itself on a Grid yet.</li>
@@ -92,6 +92,26 @@ A one-off larger TLC run (ticks 0..4, 85,290 distinct states) was also clean; tw
 verification/run.sh twice: 61 TLA+ specs, 569 Lean theorems, standard axioms only. Brain: ruff clean, 1720 passed, 18 skipped.
 Parity: grid_tick_parity.rs replays ticks_grid_body.json byte for byte.
 Not verified: a real Grid; production; a restart the Brain never sees; a panic inside a tick.</pre>
+
+  <h2>Session 92 — 2026‑12‑05 · open votes survive a Grid restart (D‑VOTE‑02)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (voting). Follow-up of Session 91.</p>
+  <ul>
+    <li><b>Cause</b>: <code>launcher.ts</code> kept proposals and ballots in memory, so every restart or deploy dropped every open vote.</li>
+    <li><b>Fixed</b>: with a database, <code>main.ts</code> gives the MySQL <code>GovernanceStore</code> to routes, runners and engine. The tables hold lifetime ticks, so a restart neither shortens nor lengthens a vote. Vote operations run one at a time (database awaits would otherwise let a reveal race the tally). A failed sweep retries next tick. Migration 91 makes ids and DIDs byte-exact.</li>
+    <li><b>Gate</b>: <code>grid/scripts/check-governance-real-mysql.ts</code> runs the real app across two restarts on MySQL 8.0.</li>
+    <li><b>Follow-ups seen, not changed</b>: laws passed by vote are not reloaded at boot (found by reading); a stop between marking a proposal tallied and appending its event loses the event.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ (bounds, states)                             Lean (theorem)                                    PBT (cases x seeds)  Mutation caught
+P-VOTEKEEP-01  VoteKeep.tla Kept; 1 proposal, 2 voters,          kept                                              10,000 x 10          PBT (sweep rethrows)
+               7 lifetime ticks, 2 restarts: 39,908 distinct
+P-VOTEKEEP-02  DeadlineStable, NotEarly, OnTime, liveness        read_stored, phase_lifetime, restart_keeps_time,  10,000 x 10          TLC, Lean, PBT (boot-local ticks)
+                                                                 deadline_kept, overdue_is_tallied
+P-VOTEKEEP-03  TalliedOnce, CountedAll; larger safety run        tallied_frozen, tallied_at_most_once              10,000 x 10          TLC, PBT (no lock), Lean (guards removed)
+               2,264,409 distinct
+P-VOTEKEEP-04  OnlyTallyCloses (up to 2 failed writes)           only_tally_closes                                 10,000 x 10          Lean (a reveal closes), PBT (duplicate unmapped)
+Seeds 1 2 3 5 8 13 21 34 55 89. TLC and lake build: 2 clean runs each.
+Not verified: a live vote on production (Genesis had no Nous citizens); a stop between the tally mark and its event.</pre>
 
   <h2>Session 91 — 2026‑12‑05 · a Nous’ own vote reaches the Grid (D‑VOTE‑01)</h2>
   <p class="sub">Class A (behaviour over time). Task from the chat-control status session; found by reading code, reproduced with failing tests first. Owner decision: “A: 1 h window”.</p>

@@ -33,6 +33,16 @@ flowchart TD
 
 `entrypoint.ts` is the thin env-driven wrapper; `createGridApp` is the testable factory.
 
+## Votes are kept in MySQL (D-VOTE-02)
+
+With a database, `main.ts` hands one `GovernanceStore` (tables `governance_proposals`, `governance_ballots`; migration 6, and 91 for byte-for-byte ids) to the launcher, so the HTTP routes, every runner's `governanceDeps` and the `GovernanceEngine` share it. Without a database the store stays in memory.
+
+- **Ticks.** The tables hold *lifetime* ticks (ticks of earlier boots + clock tick). The store adds and subtracts the base set after `restoreGrid` (`ticksRecorded`), so the API and the Brains keep seeing this boot's clock ticks. A vote opened in an earlier boot can show a negative `opened_at_tick`.
+- **One at a time.** `store.exclusive()` serialises open, commit, reveal and each proposal's tally: their database reads and writes would otherwise interleave.
+- **Failures.** A sweep that cannot read or write logs and leaves the proposal open for the next tick; the Grid clock never sees the error.
+- **Gate.** `grid/scripts/check-governance-real-mysql.ts` (workflow `real-mysql-migrations`).
+- **Not covered.** A process stopped between marking a proposal tallied and appending `proposal.tallied` (or enacting the law) loses that step.
+
 ## Module map (`grid/src/`)
 
 | Area | Modules | Responsibility |

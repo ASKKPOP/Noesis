@@ -60,7 +60,6 @@ private struct LiveScreen<Content: View>: View {
 
 /// What the running Nous is right now, straight from its Brain.
 struct OverviewPane: View {
-    private let tiles = [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)]
     private let columns = [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)]
 
     var body: some View {
@@ -77,13 +76,13 @@ struct OverviewPane: View {
                         Badge(text: s["grid_name"].text, tint: .green)
                     }
                 }
-                LazyVGrid(columns: tiles, alignment: .leading, spacing: 12) {
-                    StatTile(label: "Goals", value: String(s["telos"]["active_goals"].items.count))
-                    StatTile(label: "World size", value: s["aisthesis"]["world_size"].text, caption: "objects seen")
-                    StatTile(label: "Percepts", value: s["aisthesis"]["percept_count"].text)
-                    StatTile(label: "Deeds", value: s["praxis"]["total_deeds"].text)
-                    StatTile(label: "Repertoire", value: s["praxis"]["repertoire_size"].text, caption: "verbs it can use")
-                    StatTile(label: "Research", value: s["synopsis"]["count"].text, caption: "digests")
+                TileStrip {
+                    StatTile(label: "Goals", value: String(s["telos"]["active_goals"].items.count), caption: "active", accent: .blue)
+                    StatTile(label: "World size", value: s["aisthesis"]["world_size"].text, caption: "objects seen", accent: .teal)
+                    StatTile(label: "Percepts", value: s["aisthesis"]["percept_count"].text, caption: "from the Grid", accent: .indigo)
+                    StatTile(label: "Deeds", value: s["praxis"]["total_deeds"].text, caption: "done so far", accent: coral)
+                    StatTile(label: "Repertoire", value: s["praxis"]["repertoire_size"].text, caption: "verbs it can use", accent: .purple)
+                    StatTile(label: "Research", value: s["synopsis"]["count"].text, caption: "digests", accent: .green)
                 }
                 LiveGridSection()
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
@@ -262,7 +261,6 @@ struct MemoryPane: View {
     @State private var kind: String?
     @State private var query = ""
     @State private var order = PaneLogic.Order.newest
-    private let tiles = [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)]
 
     var body: some View {
         LiveScreen(path: "/local/memory/recent?limit=100", every: 4) { data in
@@ -272,11 +270,11 @@ struct MemoryPane: View {
             let counts = PaneLogic.counts(items.map(\.kind))
             VStack(alignment: .leading, spacing: 20) {
                 PaneHeader(title: "Memory", subtitle: "What the Nous has kept, newest first. The \(rows.count) most recent are shown.")
-                LazyVGrid(columns: tiles, alignment: .leading, spacing: 12) {
-                    StatTile(label: "Memories", value: String(rows.count))
-                    StatTile(label: "Average importance", value: items.isEmpty ? "" : String(format: "%.1f", items.map(\.weight).reduce(0, +) / Double(items.count)), caption: "out of 10")
-                    StatTile(label: "Reflections", value: String(items.filter { $0.kind == "reflection" }.count), caption: "its own insights")
-                    StatTile(label: "Latest", value: rows.first.map { ago($0["created_at"].text) } ?? "", caption: rows.first?["location"].text ?? "")
+                TileStrip {
+                    StatTile(label: "Memories", value: String(rows.count), caption: "most recent", accent: .blue)
+                    StatTile(label: "Average importance", value: items.isEmpty ? "" : String(format: "%.1f", items.map(\.weight).reduce(0, +) / Double(items.count)), caption: "out of 10", accent: .orange)
+                    StatTile(label: "Reflections", value: String(items.filter { $0.kind == "reflection" }.count), caption: "its own insights", accent: .green)
+                    StatTile(label: "Latest", value: rows.first.map { ago($0["created_at"].text) } ?? "", caption: rows.first?["location"].text ?? "", accent: .purple)
                 }
                 if !counts.isEmpty {
                     PaneSection(title: "By kind") {

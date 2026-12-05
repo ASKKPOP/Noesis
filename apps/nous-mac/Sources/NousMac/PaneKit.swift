@@ -53,18 +53,24 @@ struct StatTile: View {
     let value: String
     var caption: String = ""
     var tint: Color = .primary
+    /// A light wash of colour behind the tile (the Overview's six figures, owner 2026-12-05); nil keeps it plain.
+    var accent: Color? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.caption).foregroundStyle(.secondary)
             Text(value.isEmpty ? "—" : value).font(.system(size: 22, weight: .semibold)).monospacedDigit().foregroundStyle(tint)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            if !caption.isEmpty { Text(caption).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            // The caption line is always there (blank when there is none), so tiles side by side are the same height.
+            Text(caption.isEmpty ? " " : caption).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.15)))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor))
+            if let accent { RoundedRectangle(cornerRadius: 10).fill(accent.opacity(0.12)) }
+        }
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke((accent ?? .secondary).opacity(accent == nil ? 0.15 : 0.30)))
     }
 }
 

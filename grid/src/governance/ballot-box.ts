@@ -6,6 +6,9 @@
  * The caller names the acting Nous from what it authenticated (never from the body or metadata,
  * VOTE-05); the tick is always the Grid's clock. The sole producers (appendProposalOpened etc.)
  * still emit every event.
+ *
+ * Each operation runs inside the store's `exclusive`, so no other commit, reveal or tally runs
+ * between its reads and its write, and the clock is read after the wait (P-VOTEKEEP-03).
  */
 import type { AuditChain } from '../audit/chain.js';
 import {
@@ -63,22 +66,24 @@ export async function openProposal(
     if (typeof body !== 'string' || body.length === 0) refuse('body_text_required');
     if (Buffer.byteLength(body, 'utf8') > MAX_BODY_TEXT_BYTES) refuse('body_text_too_large');
 
-    const now = deps.currentTick();
     const deadline = input.deadline_tick;
     if (typeof deadline !== 'number' || !Number.isInteger(deadline) || deadline <= 0) refuse('invalid_deadline_tick');
-    if (deadline <= now) refuse('deadline_before_open');
 
     const quorum = checkPct(input.quorum_pct, 'quorum', GOVERNANCE_CONFIG.quorumPctDefault);
     const supermajority = checkPct(input.supermajority_pct, 'supermajority', GOVERNANCE_CONFIG.supermajorityPctDefault);
 
-    const result = await appendProposalOpened(deps.audit, {
-        proposer_did: nousDid,
-        body_text: body,
-        quorum_pct: quorum,
-        supermajority_pct: supermajority,
-        deadline_tick: deadline,
-        currentTick: now,
-        store: deps.store,
+    const result = await deps.store.exclusive(async () => {
+        const now = deps.currentTick();
+        if (deadline <= now) refuse('deadline_before_open');
+        return appendProposalOpened(deps.audit, {
+            proposer_did: nousDid,
+            body_text: body,
+            quorum_pct: quorum,
+            supermajority_pct: supermajority,
+            deadline_tick: deadline,
+            currentTick: now,
+            store: deps.store,
+        });
     });
     return { proposal_id: result.proposal_id, title_hash: result.title_hash, deadline_tick: deadline };
 }
@@ -91,17 +96,19 @@ export async function commitBallot(
 ): Promise<void> {
     checkVoter(deps, nousDid);
     if (typeof commitHash !== 'string' || !COMMIT_HASH_RE.test(commitHash)) refuse('invalid_commit_hash');
-    const now = deps.currentTick();
-    const proposal = await deps.store.getProposal(proposalId);
-    if (!proposal) refuse('proposal_not_found', 404);
-    if (proposal.status !== 'open') refuse('proposal_tallied', 422);
-    if (votePhase(now, proposal.deadline_tick) !== 'voting') refuse('deadline_passed', 422);
-    await appendBallotCommitted(deps.audit, {
-        proposal_id: proposalId,
-        voter_did: nousDid,
-        commit_hash: commitHash,
-        currentTick: now,
-        store: deps.store,
+    await deps.store.exclusive(async () => {
+        const now = deps.currentTick();
+        const proposal = await deps.store.getProposal(proposalId);
+        if (!proposal) refuse('proposal_not_found', 404);
+        if (proposal.status !== 'open') refuse('proposal_tallied', 422);
+        if (votePhase(now, proposal.deadline_tick) !== 'voting') refuse('deadline_passed', 422);
+        await appendBallotCommitted(deps.audit, {
+            proposal_id: proposalId,
+            voter_did: nousDid,
+            commit_hash: commitHash,
+            currentTick: now,
+            store: deps.store,
+        });
     });
 }
 
@@ -116,21 +123,23 @@ export async function revealBallot(
     if (!VALID_CHOICES.has(choice)) refuse('invalid_choice');
     if (typeof nonce !== 'string' || !NONCE_RE.test(nonce)) refuse('invalid_nonce');
     // D-VOTE-01: only in the reveal window, once, and never after the tally.
-    const now = deps.currentTick();
-    const proposal = await deps.store.getProposal(proposalId);
-    const ballot = proposal ? await deps.store.getBallot(proposalId, nousDid) : null;
-    if (!proposal || !ballot) refuse('ballot_not_found', 404);
-    if (proposal.status !== 'open') refuse('proposal_tallied', 422);
-    const phase = votePhase(now, proposal.deadline_tick);
-    if (phase === 'voting') refuse('reveal_too_early', 422);
-    if (phase === 'closed') refuse('reveal_window_closed', 422);
-    if (ballot.revealed) refuse('already_revealed', 409);
-    await appendBallotRevealed(deps.audit, {
-        proposal_id: proposalId,
-        voter_did: nousDid,
-        choice: choice as BallotChoice,
-        nonce,
-        currentTick: now,
-        store: deps.store,
+    await deps.store.exclusive(async () => {
+        const now = deps.currentTick();
+        const proposal = await deps.store.getProposal(proposalId);
+        const ballot = proposal ? await deps.store.getBallot(proposalId, nousDid) : null;
+        if (!proposal || !ballot) refuse('ballot_not_found', 404);
+        if (proposal.status !== 'open') refuse('proposal_tallied', 422);
+        const phase = votePhase(now, proposal.deadline_tick);
+        if (phase === 'voting') refuse('reveal_too_early', 422);
+        if (phase === 'closed') refuse('reveal_window_closed', 422);
+        if (ballot.revealed) refuse('already_revealed', 409);
+        await appendBallotRevealed(deps.audit, {
+            proposal_id: proposalId,
+            voter_did: nousDid,
+            choice: choice as BallotChoice,
+            nonce,
+            currentTick: now,
+            store: deps.store,
+        });
     });
 }
