@@ -8,7 +8,7 @@ import time
 
 import httpx
 
-from noesis_brain.llm.base import LLMAdapter, LLMError
+from noesis_brain.llm.base import LLMAdapter, LLMError, NO_TOOLS
 from noesis_brain.llm.types import GenerateOptions, LLMResponse, ToolCall, ToolSpec
 
 _FIXTURE_MODE_VAR = "NOESIS_FIXTURE_MODE"
@@ -163,6 +163,8 @@ class OllamaAdapter(LLMAdapter):
         }
         try:
             resp = await self._client.post("/api/chat", json=payload)
+            if resp.status_code == 400 and "does not support tools" in resp.text:
+                raise LLMError("ollama", NO_TOOLS)
             resp.raise_for_status()
         except httpx.HTTPError as e:
             raise LLMError("ollama", f"HTTP error: {e}") from e

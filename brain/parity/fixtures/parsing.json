@@ -6,6 +6,7 @@
    "move",
    "rest",
    "speak",
+   "use_grid",
    "work_task"
   ],
   "social_actions": [

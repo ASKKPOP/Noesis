@@ -18,7 +18,7 @@ import re
 from typing import Any
 
 _MAX_TASKS = 4
-_DECISION_ACTIONS = {"work_task", "speak", "move", "rest"}
+_DECISION_ACTIONS = {"work_task", "speak", "move", "rest", "use_grid"}
 _SOCIAL_ACTIONS = {"message_peer", "share_skill", "contribute_lore", "vote", "join_group", "none"}
 
 _JSON_RE = re.compile(r"\{.*\}", re.DOTALL)
@@ -99,6 +99,7 @@ def build_decision_prompt(
     task_desc: str | None,
     lessons: list[str] | None = None,
     places: dict[str, Any] | None = None,
+    grid_tools: bool = False,
 ) -> str:
     lines = [
         "Decide what to do right now, in one small step.",
@@ -123,6 +124,8 @@ def build_decision_prompt(
     option_lines.append('- {"action": "speak", "text": "<something short worth saying publicly>"}')
     if reachable:
         option_lines.append('- {"action": "move", "to": "<id of one place listed above>"}')
+    if grid_tools:  # D-MIND-16: act through the Grid's own API; the Grid's law decides each call
+        option_lines.append('- {"action": "use_grid", "note": "<what to find out or do with your Grid\'s tools>"}')
     option_lines.append('- {"action": "rest", "note": "<why>"}')
     options = "\n".join(option_lines)
     lines += [
