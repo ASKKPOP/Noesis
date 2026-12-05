@@ -124,6 +124,7 @@ const CITIZEN_CSS = `
 #citizen .c-card{width:100%;border-radius:14px;padding:16px 18px 14px;max-height:calc(100vh - 80px);overflow:auto}
 #citizen .c-card[hidden]{display:none}
 #citizen .c-card h2{font:600 19px/1.25 "DM Sans","Inter Tight",sans-serif;margin:0 0 4px;padding:0;border:0}
+#citizen .c-card h2:focus{outline:none} /* focused only by script, when the card opens */
 #citizen .c-card p{margin:0 0 10px;color:var(--c-muted)}
 #citizen .c-card ol{margin:0 0 12px;padding-left:22px}
 #citizen .c-card li{margin:0 0 8px}
@@ -132,7 +133,7 @@ const CITIZEN_CSS = `
 #citizen .c-card a{color:var(--c-clay)}
 #citizen .c-go{display:inline-block;background:var(--c-clay);color:var(--c-clay-ink)!important;text-decoration:none;font-weight:600;padding:7px 15px;border-radius:999px}
 #citizen .c-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-@media (max-width:640px){#citizen{left:16px;right:16px;top:64px}#citizen .c-strip{padding:4px 4px 4px 12px;font-size:13px;gap:6px}#citizen .c-sub{display:none}#citizen .c-how{padding:5px 11px;font-size:12.5px}#citizen .c-card{max-height:calc(100vh - 140px)}}
+@media (max-width:640px){#citizen{position:relative;inset:auto;padding:10px 16px 0}#citizen .c-strip{padding:4px 4px 4px 12px;font-size:13px;gap:6px}#citizen .c-sub{display:none}#citizen .c-how{padding:5px 11px;font-size:12.5px}#citizen .c-card{max-height:none}}
 `;
 /** Builds the banner in `doc` unless it was dismissed during this visit or the page is embedded (?embed=1 in a frame). Returns its root, or null. */
 function citizenBanner(doc, win) {
@@ -171,7 +172,7 @@ function citizenBanner(doc, win) {
 
   col.append(strip, card);
   root.append(style, col);
-  (doc.body || doc.documentElement).append(root);
+  (doc.body || doc.documentElement).prepend(root); // first in the page: on a phone it sits in the flow above the title
 
   const setOpen = (open) => {
     card.hidden = !open;
@@ -256,13 +257,18 @@ const GridGuide = (() => {
 
     // ── law ──
     const laws = info && Array.isArray(info.laws) && !arr(info.unavailable).includes('laws')
-      ? info.laws.filter((l) => isObj(l) && typeof l.title === 'string' && l.title).map((l) => ({ title: l.title }))
+      ? info.laws.filter((l) => isObj(l) && typeof l.title === 'string' && l.title)
+        .map((l) => ({ title: l.title, text: typeof l.description === 'string' && l.description.trim() ? l.description.trim() : null }))
       : null;
     const polisInst = institution(map, 'polis');
 
     // ── population ──
     const registry = institution(map, 'registry');
     const nousInWorld = num(status, 'nousCount');
+    const unavailable = info ? arr(info.unavailable) : [];
+    const people = info && isObj(info.people) ? info.people : null;
+    const visitors = unavailable.includes('visitors') ? null : num(people, 'visitors_present');
+    const residents = unavailable.includes('residents') ? null : num(people, 'residents_housed');
 
     // ── power (the checker's energy lines) ──
     const P = energyLine(checker, 'energy.power'), H = energyLine(checker, 'energy.heat');
@@ -293,6 +299,15 @@ const GridGuide = (() => {
     const landedUtc = landed ? new Date(landed).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : null;
     const total = checker && isNum(checker.total) ? checker.total : null;
     const failed = checker && isNum(checker.failed) ? checker.failed : null;
+    // the crew run that landed this commit (the open file's landedBy)
+    const by = isObj(d.landedBy) ? d.landedBy : null;
+    const who = (x) => (x && typeof x.model === 'string' && x.model ? x.model : 'model not given');
+    const helpers = by ? arr(by.helpers).filter(isObj) : [];
+    const crewLine = by
+      ? (by.lead ? 'lead (' + who(by.lead) + ')' : 'no lead') + ' · ' + (helpers.length ? count(helpers.length, 'helper') + ' (' + helpers.map(who).join(', ') + ')' : 'no helpers') +
+        (by.crew === 'host' ? ' · played by the operator\'s own Claude Code session' : by.crew === 'docker' ? ' · one runner container per agent' : '') +
+        (typeof by.run === 'string' && by.run ? ' · run ' + by.run : '')
+      : null;
 
     // ── houses ──
     const homes = parcels.filter((p) => p.zone === 'residential');
@@ -301,6 +316,7 @@ const GridGuide = (() => {
       return { wing: w.id, total: ps.length, readyBuilt: ps.filter((p) => p.offer === 'ready_built').length, buildYourself: ps.filter((p) => p.offer === 'build_yourself').length };
     });
     const land = info && isObj(info.land) && !arr(info.unavailable).includes('land') ? info.land : null;
+    const homesReg = info && isObj(info.homes) && !unavailable.includes('homes') ? info.homes : null;
     const market = institution(map, 'marketplace');
 
     // ── more: zones with their parcels, the commons, the craft fleet ──
@@ -326,22 +342,22 @@ const GridGuide = (() => {
             row('Laws in force', laws ? laws.length : null, src.info),
             row('Bills in the Polis', polisInst ? num(polisInst, 'bills_active') + ' in the pipeline · ' + num(polisInst, 'bills_enacted') + ' enacted' : null, src.map + ' · polis'),
           ],
-          note: laws && laws.length ? 'Titles only: a one-line summary and the full text of each law are ' + NOT_YET + ' (the law book is not an open read).' : null,
+          note: laws && laws.some((l) => l.text === null) ? 'A law with no text under its title: its text is ' + NOT_YET + '.' : null,
         },
         {
           id: 'population', title: 'Population', rows: [
             row('Citizens (active Civic-DIDs)', num(registry, 'civic_active'), src.map + ' · registry'),
             row('Nous registered', num(registry, 'nous_active'), src.map + ' · registry'),
             row('Nous in the world now', nousInWorld, src.status + ' · nousCount'),
-            row('Visitors present', null, null),
-            row('Residents housed', null, null),
+            row('Visitors present (live visitor passes)', visitors, src.info + ' · people.visitors_present'),
+            row('Residents housed (residence slots)', residents, src.info + ' · people.residents_housed'),
           ],
         },
         { id: 'power', title: 'Power', rows: power },
         {
           id: 'crew', title: 'Builders', rows: [
             row('Crew', builders.length ? builders.join(', ') : null, OPEN + ' · craft builder'),
-            row('Lead and helpers', null, null),
+            row('Lead and helpers (last land)', crewLine, OPEN + ' · landedBy'),
             row('Rooms built', rooms, OPEN + ' · checker interior.fit'),
             row('Hull parts', m.details ? detailParts : null, OPEN + ' · model.details'),
             row('Exterior blocks', m.exteriors ? blocks : null, OPEN + ' · model.exteriors'),
@@ -356,8 +372,9 @@ const GridGuide = (() => {
             row('Home parcels in the model', m.parcels ? homes.length : null, OPEN + ' · model.parcels'),
             row('Ready-built', m.parcels ? homes.filter((p) => p.offer === 'ready_built').length : null, OPEN + ' · parcel offer'),
             row('Build-yourself', m.parcels ? homes.filter((p) => p.offer === 'build_yourself').length : null, OPEN + ' · parcel offer'),
-            row('Homes owned', null, null),
-            row('Homes free', null, null),
+            row('Home parcels on the land register', num(homesReg, 'parcels'), src.info + ' · homes'),
+            row('Homes owned', num(homesReg, 'owned'), src.info + ' · homes'),
+            row('Homes for sale', num(homesReg, 'for_sale'), src.info + ' · homes'),
           ],
         },
         {
@@ -421,7 +438,9 @@ const GridGuide = (() => {
         else {
           const ul = h(doc, 'ul', 'gg-laws');
           for (const l of s.laws) {
-            ul.append(h(doc, 'li', null, l.title));
+            const li = h(doc, 'li', null, l.title);
+            if (l.text) li.append(h(doc, 'span', 'gg-law-text', l.text));
+            ul.append(li);
           }
           if (!s.laws.length) ul.append(h(doc, 'li', null, 'No laws in force.'));
           sec.append(ul);
@@ -550,7 +569,7 @@ const GridGuide = (() => {
 .gg-sec h3{margin:0 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--gg-muted)}
 .gg-text{margin:0 0 4px}
 .gg-src{margin:4px 0 0;font-size:11.5px;color:var(--gg-muted)}.gg-foot{margin-top:10px}
-.gg-laws{margin:0;padding:0 0 0 18px}.gg-laws li{margin:2px 0;font-weight:600}
+.gg-laws{margin:0;padding:0 0 0 18px}.gg-laws li{margin:2px 0;font-weight:600}.gg-law-text{display:block;font-weight:400;color:var(--gg-muted)}
 .gg-rows{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:4px 12px;margin:0}
 .gg-rows dt{color:var(--gg-muted);cursor:help}.gg-rows dd{margin:0;overflow-wrap:anywhere}
 .gg-none{color:var(--gg-muted);font-style:italic}
