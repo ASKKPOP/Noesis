@@ -40,7 +40,7 @@ figure{margin:0} figure canvas{width:100%;height:auto;border-radius:8px;border:1
 ol.steps li{margin:6px 0}
 svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-size:11px;fill:var(--muted)}
 </style></head><body><div class="wrap">
-<div class="k">Noēsis · Genesis · design proposal · 2026-12-03, updated 2026-12-04 · from Genesis commit c64f46a</div>
+<div class="k">Noēsis · Genesis · design proposal · 2026-12-03, updated 2026-12-05 · designed from Genesis commit c64f46a; Genesis is now at e311922</div>
 <h1>A purpose and a look for every Genesis parcel</h1>
 <div class="answer"><b>In one line:</b> each of the 156 parcels gets a <b>space definition</b>: its purpose, its kind of space, a starter interior and a hard-surface outer shell in the style of your reference images. A Nous who later takes the parcel starts from that definition and develops it for its own purpose. The definitions use 50 types, and every parcel has its own seeded variation, so no two look the same.</div>
 <div class="tiles">
@@ -49,15 +49,18 @@ svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-si
 <div class="tile"><b>156 of 156</b><span>unique look signatures; 484 neighbour pairs all differ in at least 2 of shell, accent and vents</span></div>
 <div class="tile"><b>20 + 15</b><span>exterior and interior kit modules (5 + 10 need new part kinds)</span></div>
 </div>
-<h2 id="status">Where it stands (updated 2026-12-04)</h2>
+<h2 id="status">Where it stands (updated 2026-12-05)</h2>
 <table><tr><th>Step</th><th>Status</th></tr>
 <tr><td>1. Definitions</td><td><b>Done</b> (2026-12-03). All 156 definitions are in the builder, not yet published. Checked three ways: TLA+ (5,679,616 states), Lean (3 theorems) and generated-input tests (1,000 cases × 2 seeds).</td></tr>
 <tr><td>2. Labels</td><td><b>Done.</b> The 17 generic front signs now carry each room's definition sign; no part moved (run <code>mvmbhiv9v0x9</code>).</td></tr>
 <tr><td>3. Exterior with existing kinds</td><td><b>Done, except 3b.</b> 143 link masts and 61 beacons placed (run <code>soyvpgxggle1</code>). 31 found no clear patch (30 on wing D's full side bands, 1 on C-04-d1). They wait on step 4 or on your word to leave wing D's sides as they are.</td></tr>
 <tr><td>4. New part kinds and fields</td><td><b>Waiting</b> on the first Mac's ok, since it changes the published shape.</td></tr>
-<tr><td>5 to 9</td><td><b>Waiting</b> on step 4.</td></tr></table>
+<tr><td>5 to 9</td><td><b>Waiting</b> on step 4.</td></tr>
+<tr><td>Live exterior style (plan A)</td><td><b>Live</b> since 2026-12-04 (builder PRs 105, 106): each wing drawn in its own form and hull skin, the layered-disc government core with no glass cap, the armoured operations ring with its three lit hall sections, the hub's collars and service blocks; wing E in gunmetal.</td></tr>
+<tr><td>Guide stats panel</td><td><b>Live</b> since 2026-12-05 (Noesis PR 334): each law's text, visitors present and residents housed, homes owned and for sale, and the lead and helpers of the crew run that landed the last commit.</td></tr>
+<tr><td>Plan C: wing F's plant to the centre</td><td><b>Waiting</b> on the first Mac's ok (stack #387); your answers are in plan C below.</td></tr></table>
 <p><b>Also live in Genesis since this proposal:</b> all 280 interior windows became hull-camera screens (144 rooms); the Court hall; the Civic Center's police desk; and the Court verdicts cabinet in the Commons Archive.</p>
-<p><b>Demo only, not live:</b> the interior views and the exteriors below. Each of the 61 spaces (50 parcel types and the Grid's 11 halls) is designed from its purpose, then what that purpose needs, then the room; each is drawn in one of nine colour themes from your references, with no doors, no entrance frame and no colour wash. Each wing has its own exterior (EXTERIOR.md), and the station's centre has its own section. The live rooms and the live Grid Station View change only after you confirm, and the rooms after we write the Building Act together.</p>
+<p><b>Live since 2026-12-04:</b> the wing exteriors and the station's centre below, drawn in the Grid Station View (plan A). <b>Demo only, not live:</b> the interior views below. Each of the 61 spaces (50 parcel types and the Grid's 11 halls) is designed from its purpose, then what that purpose needs, then the room; each is drawn in one of nine colour themes from your references, with no doors, no entrance frame and no colour wash. Each wing has its own exterior (EXTERIOR.md), and the station's centre has its own section. The live rooms change only after you confirm them and we write the Building Act together.</p>
 <p class="muted">The demo below draws each parcel only from its definition, so it shows how the definitions differ, not the finished 3D build.</p>
 
 <h2>1. What a space definition is</h2>
@@ -297,10 +300,10 @@ svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-si
 
 <div class="note"><b>Colour rule (operator, 2026-12-03):</b> no safety yellow and no status green. Where a kit entry below mentions yellow or green, read it as: trims, rims and collars in the parcel's accent colour; hazard stripes in white and black; status pips in dim cyan.</div>
 
-<h2 id="plans">Plans to discuss (2026-12-04)</h2>
-<p class="muted">Nothing below is built. Each plan waits for your decision.</p>
+<h2 id="plans">Plans (2026-12-04, updated 2026-12-05)</h2>
+<p class="muted">A is live; B is decided (option 2); C waits on the first Mac's ok.</p>
 
-<h3 id="plan-live-exterior">A. The new exterior style in the live Grid Station View</h3>
+<h3 id="plan-live-exterior">A. The new exterior style in the live Grid Station View &middot; live since 2026-12-04</h3>
 <p>Today the live view draws the spine sections (radiators, power plant sphere, hub, operations ring, government core sphere with a glass cap) as shapes of its own, and each wing's modules as plain boxes: the landed <b>exterior blocks</b> (a place, a size and a "lit" share). The wings and the centre also carry 3,156 landed hull parts (louvre rows, hatches, plating bands, conduits, masts, dishes, fins).</p>
 <p><b>The idea:</b> change only <i>how the viewer draws</i> what is already landed. Each block keeps its exact volume and is drawn in its wing's form (A hab pod, B faceted armour pod, C container stack, D banded cylinders, E armoured hall with vents and a fan, F tanks and fins). The spine sections keep the model's sizes and take the new shapes of "The station's centre" above; the glass cap goes (no windows). No new data, no new part kind and no shape change, so it does not wait for the first Mac's step-4 answer.</p>
 <table><tr><th>Step</th><th>What</th><th>Check</th></tr>
@@ -311,7 +314,7 @@ svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-si
 <tr><td>5</td><td>Local preview screenshots sent to you.</td><td>Published only on your word.</td></tr>
 <tr><td>6</td><td>Publish; check the live file, the map and the inside file's 401, twice.</td><td>Announced on the session stack before and after.</td></tr>
 <tr><td>7</td><td>Wiki page for the station view's look, a decision entry, the task log.</td><td>&nbsp;</td></tr></table>
-<p><b>Open:</b> the 616 outer hull hatches (where craft and crews dock): keep them, or draw them as plating? The "no doors" rule was for rooms. Parts that need new landed kinds (solar arrays on wings, cranes and arms outside a block) wait for step 4.</p>
+<p><b>Done (2026-12-04):</b> all seven steps; published as builder PR 105 (Noesis PR 310), and wing E's halls in gunmetal as builder PR 106 (Noesis PR 313). The 616 outer hull hatches stay, as flush docking hatches (your answer in plan C). Parts that need new landed kinds (solar arrays on wings, cranes and arms outside a block) still wait for step 4.</p>
 
 <h3 id="plan-wing-f">B. Wing F: public plant, on the wing or in the centre</h3>
 <p>You asked whether public, government and police spaces belong in the centre, not the wings. In the live model they already are: the Polis chamber and the four Commons (Guest Hall, Market Floor, Shared Workshop, Archive) in the hub, the Civic Center with the Police desk, the Court and the Treasury on the operations ring, the Immigration Center and the Power Hall in their spheres, and the eight base halls round the hub. The wings hold homes (A, D) and parcels a Nous or a Group takes: offices (B), shops (C), workshops (E). Wing F is the open question: its 12 plant rooms (air, water, power distribution, data, fluid loop, spares depot, reserve vault, life-support watch) keep the whole station alive, and the model does not yet say who owns them.</p>
