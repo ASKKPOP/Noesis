@@ -12,6 +12,10 @@ pub const INSTRUCTIONS_MAX: usize = 2000;
 pub const BACKOFF_MAX: u64 = 300;
 pub const SECRET_PREFIX: &str = "NOUS_SECRET_";
 pub const TOOL_SEARCH: &str = "ToolSearch";
+/// What a model server takes as a tool (P-CONNRUN-04).
+pub const NAME_MAX: usize = 64;
+pub const DESCRIPTION_MAX: usize = 2000;
+pub const SCHEMA_MAX: usize = 8000;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Server {
@@ -144,6 +148,22 @@ pub struct Tool {
 
 fn words(s: &str) -> Vec<String> {
     s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| w.to_lowercase()).collect()
+}
+
+/// A found tool as the model may be offered it (P-CONNRUN-04), so that one connector cannot make the
+/// model server refuse a whole turn: None when its name is not `[A-Za-z0-9_-]{1,64}`; the description
+/// is capped; a schema that is not an object schema, or is over 8,000 bytes, becomes `{"type":"object"}`.
+pub fn offered(tool: &Tool) -> Option<(String, String, Value)> {
+    let name = &tool.name;
+    if name.is_empty() || name.len() > NAME_MAX || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-') {
+        return None;
+    }
+    let any = || Value::Object(vec![("type".into(), Value::Str("object".into()))]);
+    let schema = match (tool.schema.len() <= SCHEMA_MAX).then(|| json::parse(&tool.schema)).flatten() {
+        Some(Value::Object(o)) if json::get(&o, "type") == Some(&Value::Str("object".into())) => Value::Object(o),
+        _ => any(),
+    };
+    Some((name.clone(), first(&tool.description, DESCRIPTION_MAX).to_string(), schema))
 }
 
 /// `ToolSearch`: up to 5 tools, most query words found in name + description first, then by name; a tool

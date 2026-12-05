@@ -32,7 +32,7 @@ struct ConnectorsPane: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Kept in \(home.appendingPathComponent("mcp.json").path). Secrets are in this Mac's Keychain only.")
-                    Text("Changes apply the next time the Brain starts. Connectors are used by the Rust Brain once its thinking loop ships; the Python Brain does not use them.")
+                    Text("Changes apply the next time the Brain starts. The Rust Brain runs them; the Python Brain does not use them.")
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }

@@ -77,7 +77,7 @@ fn a_python_connector_round_trip() {
     rt().block_on(async {
         let hub = McpHub::start_with(home.path(), Some(data.path()), None, &secrets, FAST).await.expect("hub");
         assert_eq!(hub.status().await, vec![("echo".to_string(), true, 0)]);
-        assert!(hub.prompt_section().await.unwrap().contains("Echo tools for tests."));
+        assert!(hub.prompt_section().unwrap().contains("Echo tools for tests."));
         let mut conv = Conversation::default();
         // P-MCP-03: not callable before a search found it
         let input = obj(&[("text", Value::Str("hello ✓".into()))]);

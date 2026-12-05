@@ -93,6 +93,14 @@ The Mac app's screen for adding connectors and secrets (a follow-up in the app: 
 `mcp.json` and keeps secrets in the Keychain through the app's next release); HTTP/SSE transport; resources,
 prompts, sampling; MCP in the Python Brain.
 
+### 3.7 Run in the Brain (2026-12-04)
+
+The server starts the servers of `mcp.json` in a background task (serving waits for none), tries a downed one
+again with the same backoff, and stops every process, one still starting included, when the Brain stops. Each
+chat turn and tool cycle has its own session: `ToolSearch` first, then only what its searches returned; a tool
+whose name a model could not take is left out. `my_connectors` and `GET /local/tools` report which are up.
+`mcp.json` is read at start only. Properties P-CONNRUN-01…05 (`verification/PROPERTIES.md`).
+
 ## 4. Verification (class A)
 
 - P-MCP-01 Off by default: no `NOUS_HOME`, no `mcp.json`, or no valid server → no process is started and the

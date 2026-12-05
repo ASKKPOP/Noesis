@@ -6,7 +6,7 @@
 //!
 //! On a Grid the chat also offers the Grid's tools ([`ChatTools`]): own tools first, then the
 //! catalog's, a catalog name that an own tool already has left out (`ToolSets`). Off a Grid it
-//! offers the own tools only.
+//! offers the own tools only. With connectors (`connectors.rs`), `ToolSearch` and what it found come last.
 
 use std::sync::Arc;
 
@@ -293,11 +293,7 @@ impl OwnTools {
                 })?;
                 Ok(out(&obj(vec![("learned", Value::Str(name))])))
             }
-            "my_connectors" => {
-                // no Brain starts the owner's connectors yet, so none is running
-                let names = configured_connectors(self.brain.nous_home.get().map(|p| p.as_path()));
-                Ok(out(&Value::List(names.into_iter().map(|n| obj(vec![("name", Value::Str(n)), ("running", Value::Bool(false))])).collect())))
-            }
+            "my_connectors" => Ok(out(&self.brain.connector_status())),
             "ask_owner" if self.ask.is_some() => {
                 let question = match get("question") {
                     Some(Value::Str(q)) if !noesis_brain::pytext::strip(q).is_empty() && q.chars().count() <= QUESTION_MAX => noesis_brain::pytext::strip(q).to_string(),
@@ -502,6 +498,21 @@ impl ToolSet for OwnTools {
 pub struct ChatTools {
     pub own: OwnTools,
     pub grid: Option<crate::grid_tools::GridTools>,
+    /// The owner's connectors in this turn, or none.
+    pub connectors: Option<crate::connectors::Session>,
+}
+
+impl ChatTools {
+    /// `own`, `connector`, or the Grid catalog's kind. An own tool shadows any other of its name.
+    pub fn kind(&self, name: &str) -> String {
+        if self.own.has(name) {
+            "own".into()
+        } else if self.connectors.is_some() && crate::connectors::Session::has(name) {
+            "connector".into()
+        } else {
+            self.grid.as_ref().and_then(|g| g.kind(name)).unwrap_or_default()
+        }
+    }
 }
 
 impl ToolSet for ChatTools {
@@ -510,10 +521,18 @@ impl ToolSet for ChatTools {
         let names: Vec<String> = own.iter().map(|s| s.name.clone()).collect();
         // `ToolSets`: a Grid tool an own tool shares a name with is not offered.
         let grid = self.grid.as_ref().map(|g| g.specs()).unwrap_or_default();
-        own.into_iter().chain(grid.into_iter().filter(|s| !names.contains(&s.name))).collect()
+        // A Grid tool by a connector's name is not offered either. What a search finds comes last.
+        let connectors = self.connectors.as_ref().map(|c| c.specs());
+        let taken = |name: &str| names.iter().any(|n| n == name) || (connectors.is_some() && crate::connectors::Session::has(name));
+        let grid: Vec<ToolSpec> = grid.into_iter().filter(|s| !taken(&s.name)).collect();
+        own.into_iter().chain(grid).chain(connectors.into_iter().flatten()).collect()
     }
 
     fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
+        match &self.connectors {
+            Some(c) if !self.own.has(&name) && crate::connectors::Session::has(&name) => return c.execute(name, input),
+            _ => {}
+        }
         match &self.grid {
             _ if self.own.has(&name) => self.own.execute(name, input),
             Some(grid) => grid.execute(name, input),

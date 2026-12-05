@@ -87,4 +87,5 @@ import Verification.ChatSetting
 import Verification.LocalTools
 import Verification.ChatNoTools
 import Verification.CycleGrid
+import Verification.ConnectorRun
 import Verification.ChatMirror

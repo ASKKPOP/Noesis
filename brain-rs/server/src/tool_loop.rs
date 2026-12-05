@@ -102,10 +102,11 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
 pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>) -> Result<RunResult, Failure> {
     let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
     let options = Options { system_prompt: Some(system.into()), ..Options::default() };
-    let specs = tools.specs();
-    let known: Vec<String> = specs.iter().map(|s| s.name.clone()).collect();
     let mut calls = Vec::new();
     for _ in 0..max_iterations {
+        // Read each turn: a connector's tool is offered once a `ToolSearch` returned it.
+        let specs = tools.specs();
+        let known: Vec<String> = specs.iter().map(|s| s.name.clone()).collect();
         let reply = router.generate_with_tools(&Value::List(messages.clone()), &specs, &options).await?;
         if reply.stop_reason != Value::Str("tool_use".into()) {
             return Ok(RunResult { final_text: reply.text, truncated: false, calls, stopped: false });
@@ -190,8 +191,9 @@ pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet,
 impl Brain {
     /// `_should_run_tool_cycle`: tools to use, 50 ticks since the last cycle, and curiosity at 0.6 or
     /// more (as the drives stood before this tick moves them).
-    pub(crate) fn tool_cycle_due(&self, tick: i64) -> bool {
-        if self.tools.get().is_none() {
+    pub fn tool_cycle_due(&self, tick: i64) -> bool {
+        // With no built-in tools, only a running connector is worth a cycle (model calls).
+        if self.tools.get().is_none() && !self.connectors.get().is_some_and(|c| c.any_running()) {
             return false;
         }
         let mind = self.lock_mind();
@@ -206,9 +208,14 @@ impl Brain {
 
     /// `_run_tool_cycle`: research the topic and keep what was learned. Never fails the tick.
     pub async fn tool_cycle(self: &Arc<Self>, tick: i64, topic: String) {
-        let Some(tools) = self.tools.get().cloned() else { return };
+        let connectors = self.connectors.get();
+        if self.tools.get().is_none() && connectors.is_none() {
+            return;
+        }
+        let system = format!("{TOOL_SYSTEM}{}", connectors.map(|c| c.section()).unwrap_or_default());
+        let tools = CycleTools { builtin: self.tools.get().cloned(), connectors: connectors.map(|c| c.session()) };
         let user = format!("Briefly research and learn something relevant to: {topic}");
-        let Ok(result) = run_tools(self, &self.llm, tools.as_ref(), TOOL_SYSTEM, &user, TOOL_TURNS, tick).await else { return };
+        let Ok(result) = run_tools(self, &self.llm, &tools, &system, &user, TOOL_TURNS, tick).await else { return };
         if truthy(Some(&result.final_text)) {
             let text = match &result.final_text {
                 Value::Str(t) => t.clone(),
@@ -216,6 +223,32 @@ impl Brain {
             };
             let content: String = format!("Researched ({topic}): {text}").chars().take(1000).collect();
             let _ = self.with_memory(|conn| crate::store::record_event(conn, &content, &self.did, tick, &crate::brain::now_isoformat()));
+        }
+    }
+}
+
+/// The cycle's tools: the built-in ones, then the owner's connectors.
+struct CycleTools {
+    builtin: Option<Arc<dyn ToolSet>>,
+    connectors: Option<crate::connectors::Session>,
+}
+
+impl ToolSet for CycleTools {
+    fn specs(&self) -> Vec<ToolSpec> {
+        let mut specs = self.builtin.as_ref().map(|b| b.specs()).unwrap_or_default();
+        if let Some(c) = &self.connectors {
+            specs.retain(|s| !crate::connectors::Session::has(&s.name));
+            specs.extend(c.specs());
+        }
+        specs
+    }
+
+    fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
+        match (&self.connectors, &self.builtin) {
+            (Some(c), _) if crate::connectors::Session::has(&name) => c.execute(name, input),
+            (_, Some(b)) => b.execute(name, input),
+            // The tool loop offers only `specs()`, so an unknown name never gets here.
+            _ => Box::pin(async move { Err(format!("unknown tool: '{name}'")) }),
         }
     }
 }
