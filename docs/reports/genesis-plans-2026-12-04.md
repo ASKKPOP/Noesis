@@ -73,7 +73,7 @@ The viewer draws what is already landed in a new way: each exterior block keeps 
 | 6 | Publish; live checks twice. | Announced on the stack. |
 | 7 | Wiki, decision entry, task log. | |
 
-Order: A can start now (it needs only the operator's go-ahead); C waits for the first Mac. If C is approved first, A draws the plant modules in the same pass.
+**State (2026-12-05): plan A is built and published.** Builder PR 105; tests P-VIEW-01..03 (1,000 cases × 2 seeds each, each shown to fail), full builder suite 687 passed twice; the live page changed by plan A only (its scene.js swapped, proven byte for byte). Wing E's halls still read light grey in full sun; a darker gunmetal needs a shader change. C still waits for the first Mac.
 
 ## 4. What waits on whom
 
