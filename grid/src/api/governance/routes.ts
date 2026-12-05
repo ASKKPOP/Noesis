@@ -34,6 +34,7 @@ import type { GovernanceStore } from '../../governance/store.js';
 import type { LogosEngine } from '../../logos/engine.js';
 import { openProposal, commitBallot, revealBallot, type BallotBoxDeps } from '../../governance/ballot-box.js';
 import { GovernanceError } from '../../governance/errors.js';
+import { revealDeadline, votePhase } from '../../governance/vote-phase.js';
 import type { GovernanceRegistry } from './_validation.js';
 
 import type { DIDContext } from '../preHandlers/types.js';
@@ -83,7 +84,7 @@ export async function registerGovernanceRoutes(
     fastify: FastifyInstance,
     deps: GovernanceRouteDeps,
 ): Promise<void> {
-    const { store } = deps;
+    const { store, currentTick } = deps;
 
     // ─────────────────────────────────────────────────────────────────────────
     // POST /api/v1/governance/proposals — open a proposal
@@ -204,9 +205,12 @@ export async function registerGovernanceRoutes(
                 const reveals = await store.getRevealsForProposal(p.proposal_id);
                 return {
                     proposal_id: p.proposal_id,
-                    status: p.status,
+                    // D-VOTE-01: 'open' takes ballots, 'reveal' takes reveals. By the Grid's clock,
+                    // so a Brain never has to compare ticks of its own.
+                    status: p.status === 'open' && votePhase(currentTick(), p.deadline_tick) !== 'voting' ? 'reveal' : p.status,
                     opened_at_tick: p.opened_at_tick,
                     deadline_tick: p.deadline_tick,
+                    reveal_deadline_tick: revealDeadline(p.deadline_tick),
                     commit_count: allBallots.length,
                     reveal_count: reveals.length,
                     outcome: p.outcome ?? null,

@@ -22,7 +22,8 @@ Sole-producer invariant:
     'proposal.tallied' audit events are emitted ONLY by
     grid/src/governance/append*.ts files (Grid side, Wave 2).
     Brain never calls audit.append directly — it emits PROPOSE /
-    VOTE_COMMIT / VOTE_REVEAL actions that the Grid router processes.
+    VOTE_COMMIT actions that the Grid router processes, and posts its
+    reveal to the Grid's ballot route (D-VOTE-01).
     D-12-01.
 """
 
@@ -47,9 +48,7 @@ from noesis_brain.governance.commit_reveal import (
 from noesis_brain.governance.state import CommittedBallot, GovernanceState
 from noesis_brain.governance.proposer import build_propose_action
 from noesis_brain.governance.voter import (
-    NoCommittedBallotError,
     build_commit_action,
-    build_reveal_action,
     evaluate_choice,
 )
 
@@ -72,8 +71,6 @@ __all__ = [
     "CommittedBallot",
     "GovernanceState",
     "build_propose_action",
-    "NoCommittedBallotError",
     "build_commit_action",
-    "build_reveal_action",
     "evaluate_choice",
 ]

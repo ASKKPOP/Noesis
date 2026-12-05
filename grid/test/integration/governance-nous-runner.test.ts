@@ -307,7 +307,7 @@ describe('NousRunner governance vote_reveal', () => {
             audit,
             registry: makeRegistry(),
             economy: makeEconomy(),
-            governanceDeps: { audit, store, registry: makeRegistry(), currentTick: () => 1 },
+            governanceDeps: { audit, store, registry: makeRegistry(), currentTick: () => 101 },
         });
 
         await runner.tick(3, 0);
@@ -358,7 +358,7 @@ describe('NousRunner governance vote_reveal', () => {
             audit,
             registry: makeRegistry(),
             economy: makeEconomy(),
-            governanceDeps: { audit, store, registry: makeRegistry(), currentTick: () => 1 },
+            governanceDeps: { audit, store, registry: makeRegistry(), currentTick: () => 101 },
         });
 
         await runner.tick(3, 0);

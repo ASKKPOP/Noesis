@@ -40,11 +40,7 @@ from noesis_brain.prompts.decision import (
     parse_task_list,
 )
 from noesis_brain.governance.state import GovernanceState
-from noesis_brain.governance.voter import (
-    NoCommittedBallotError,
-    build_commit_action,
-    build_reveal_action,
-)
+from noesis_brain.governance.voter import build_commit_action
 from noesis_brain.lore.types import LORE_CATEGORIES, LoreEntry
 from noesis_brain.telos.ledger import GoalLedger, LedgerTask
 from noesis_brain.memory.reflection import ReflectionEngine
@@ -142,6 +138,7 @@ class BrainHandler:
         scheduler_db_dir: str | Path | None = None,  # O1b — self-scheduled task queue (optional-dep)
         journal_dir: str | Path | None = None,  # chat tool-call journal (tools/journal.py)
         nous_home: str | Path | None = None,  # NOUS_HOME, for my_connectors
+        governance_db_dir: str | Path | None = None,  # D-VOTE-01 — ballots awaiting reveal
     ) -> None:
         self.psyche = psyche
         self.thymos = thymos
@@ -243,13 +240,16 @@ class BrainHandler:
         self._pending_distill: list[str] = []
         # W-B: social/civic cycle — outreach, teaching, lore, commit-reveal voting.
         self._last_social_tick = -10_000
+        self._last_reveal_tick = -10_000
         self._last_conversation_tick = -10_000
         self._last_peer_inbox_tick = -10_000
         self._hot_ties: frozenset[str] = frozenset()
         self._last_hot_ties_tick = -10_000
         self._last_work_tick = -10_000
         self._work_cycle: Any = None
-        self._governance_state = GovernanceState()
+        self._governance_state = GovernanceState(
+            Path(governance_db_dir) / "ballots.json" if governance_db_dir is not None else None
+        )
         # Duplicate-action guards (surfaced by the 2026-07-02 liveness run: the
         # real model bid the SAME open RFP every cycle and re-joined the same
         # group repeatedly → audit-chain spam). Track what's already been acted
@@ -2187,6 +2187,43 @@ class BrainHandler:
             return False
         return (tick - self._last_social_tick) >= self._SOCIAL_COOLDOWN_TICKS
 
+    # ── Reveal cycle: the second half of a vote (D-VOTE-01) ──────────────────
+    _REVEAL_CHECK_TICKS = 10  # the Grid's reveal window is 120 ticks
+
+    def _should_run_reveal_cycle(self, tick: int) -> bool:
+        """Only while holding a ballot. No model and no rest gate: the choice was
+        made at commit, and the window closes whether or not the mind is awake."""
+        if self._grid_wire_client is None or not self._governance_state.all_committed():
+            return False
+        return (tick - self._last_reveal_tick) >= self._REVEAL_CHECK_TICKS
+
+    async def _run_reveal_cycle(self, tick: int) -> None:
+        """Reveal each held ballot whose proposal the Grid lists as 'reveal' — by the
+        Grid's word, not this Brain's tick. A ballot is kept until the Grid has it, or
+        a list read successfully no longer holds its proposal. Background; never fatal."""
+        wire = self._grid_wire_client
+        if wire is None:
+            return
+        try:
+            # Taken before the read, so a ballot committed meanwhile is not judged by an older list.
+            held = self._governance_state.all_committed()
+            proposals = await wire.fetch_proposal_list()
+            if proposals is None:
+                return
+            status = {str(p.get("proposal_id")): p.get("status") for p in proposals if isinstance(p, dict)}
+            for pid, ballot in held.items():
+                if pid not in status:
+                    self._governance_state.forget(pid)  # tallied or gone
+                elif status[pid] == "reveal" and await wire.reveal_ballot(pid, ballot.choice, ballot.nonce):
+                    self._governance_state.forget(pid)
+                    if self.memory is not None and hasattr(self.memory, "record_event"):
+                        self.memory.record_event(
+                            content=f"Revealed my ballot on proposal {pid}",
+                            source_did=self.did, tick=tick,
+                        )
+        except Exception as exc:
+            log.warning("[Brain] reveal cycle error: %s", exc)
+
     async def _run_social_cycle(self, tick: int) -> None:
         """W-B — one small social/civic act per cycle: message a trusted peer,
         teach a skill (__skill_share DM), contribute lore to the commons, or
@@ -2201,24 +2238,7 @@ class BrainHandler:
         try:
             proposals = await wire.fetch_open_proposals()
 
-            # 1. Reveal sweep (no LLM): any past-deadline proposal we committed on.
-            for p in proposals:
-                pid = p.get("proposal_id")
-                deadline = int(p.get("deadline_tick", 0) or 0)
-                if pid and tick >= deadline:
-                    try:
-                        self._pending_actions.append(
-                            build_reveal_action(pid, self.did, self._governance_state)
-                        )
-                        if self.memory is not None and hasattr(self.memory, "record_event"):
-                            self.memory.record_event(
-                                content=f"Revealed my ballot on proposal {pid}",
-                                source_did=self.did, tick=tick,
-                            )
-                    except NoCommittedBallotError:
-                        pass
-
-            # 2. Offerable context — only what actually exists.
+            # Offerable context — only what actually exists.
             # Nothing pushes relationship weights to a live-wired mind, so read
             # our own ties from the Grid's public relationships route (a warmth
             # bucket, never a number). A failed read just means no ties.
@@ -2587,6 +2607,11 @@ class BrainHandler:
             self._last_social_tick = tick
             import asyncio as _asyncio
             _asyncio.create_task(self._run_social_cycle(tick))
+        # The second half of a vote: no model, no rest gate (D-VOTE-01).
+        if self._should_run_reveal_cycle(tick):
+            self._last_reveal_tick = tick
+            import asyncio as _asyncio
+            _asyncio.create_task(self._run_reveal_cycle(tick))
         # Brain inbox: answer humans waiting in the Portal. The awake-probe happens
         # inside the cycle, only when a thread is actually waiting.
         if self._should_run_conversation_cycle(tick):

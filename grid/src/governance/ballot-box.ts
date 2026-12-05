@@ -19,6 +19,7 @@ import { GOVERNANCE_CONFIG } from './config.js';
 import { GovernanceError } from './errors.js';
 import type { GovernanceStore } from './store.js';
 import type { BallotChoice } from './types.js';
+import { votePhase } from './vote-phase.js';
 
 export const MAX_BODY_TEXT_BYTES = 32 * 1024; // 32 KiB
 const VALID_CHOICES: ReadonlySet<unknown> = new Set(['yes', 'no', 'abstain']);
@@ -93,7 +94,8 @@ export async function commitBallot(
     const now = deps.currentTick();
     const proposal = await deps.store.getProposal(proposalId);
     if (!proposal) refuse('proposal_not_found', 404);
-    if (now > proposal.deadline_tick) refuse('deadline_passed', 422);
+    if (proposal.status !== 'open') refuse('proposal_tallied', 422);
+    if (votePhase(now, proposal.deadline_tick) !== 'voting') refuse('deadline_passed', 422);
     await appendBallotCommitted(deps.audit, {
         proposal_id: proposalId,
         voter_did: nousDid,
@@ -113,12 +115,22 @@ export async function revealBallot(
     checkVoter(deps, nousDid);
     if (!VALID_CHOICES.has(choice)) refuse('invalid_choice');
     if (typeof nonce !== 'string' || !NONCE_RE.test(nonce)) refuse('invalid_nonce');
+    // D-VOTE-01: only in the reveal window, once, and never after the tally.
+    const now = deps.currentTick();
+    const proposal = await deps.store.getProposal(proposalId);
+    const ballot = proposal ? await deps.store.getBallot(proposalId, nousDid) : null;
+    if (!proposal || !ballot) refuse('ballot_not_found', 404);
+    if (proposal.status !== 'open') refuse('proposal_tallied', 422);
+    const phase = votePhase(now, proposal.deadline_tick);
+    if (phase === 'voting') refuse('reveal_too_early', 422);
+    if (phase === 'closed') refuse('reveal_window_closed', 422);
+    if (ballot.revealed) refuse('already_revealed', 409);
     await appendBallotRevealed(deps.audit, {
         proposal_id: proposalId,
         voter_did: nousDid,
         choice: choice as BallotChoice,
         nonce,
-        currentTick: deps.currentTick(),
+        currentTick: now,
         store: deps.store,
     });
 }

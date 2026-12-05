@@ -163,9 +163,10 @@ describe("'ballot.committed' sole-producer boundary (VOTE-02 / D-12-01)", () => 
 const SOLE_EMITTER_BALLOT_REVEALED = 'governance/appendBallotRevealed.ts';
 
 // Known consumers: governance/types.ts references it in SYNC docblock.
-// A Brain's vote_reveal action reaches the emitter through governance/ballot-box.ts.
+// governance/ballot-box.ts matches only because it reads the row's `ballot.revealed` flag.
 const KNOWN_CONSUMERS_BALLOT_REVEALED: string[] = [
     GOVERNANCE_TYPES_FILE,
+    'governance/ballot-box.ts',
 ];
 
 describe("'ballot.revealed' sole-producer boundary (VOTE-03 / D-12-01)", () => {

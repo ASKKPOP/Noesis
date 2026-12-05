@@ -80,13 +80,24 @@ const op = fc.oneof(
         choice: mostly(fc.oneof({ weight: 4, arbitrary: fc.constant(CHOICE[0]) }, { weight: 1, arbitrary: fc.constantFrom(...CHOICE) })),
         nonce: mostly(fc.oneof({ weight: 4, arbitrary: fc.constant(NONCE[0]!) }, { weight: 1, arbitrary: fc.constant(NONCE[1]!) })),
     }) },
-    { weight: 1, arbitrary: fc.record({ kind: fc.constant('wait' as const), by: fc.integer({ min: 1, max: 6 }) }) },
+    { weight: 1, arbitrary: fc.record({ kind: fc.constant('wait' as const), by: fc.oneof(fc.integer({ min: 1, max: 6 }), fc.constantFrom(119, 120, 121)) }) },
+    // to just past the first proposal's deadline, where reveals are taken
+    { weight: 3, arbitrary: fc.constant({ kind: 'close' as const }) },
 );
 type Op = typeof op extends fc.Arbitrary<infer T> ? T : never;
 
+// A vote's shape with anything allowed anywhere: usually a good proposal, then acts, the clock
+// moving past its deadline, then more acts. A third of the runs are any ops in any order.
+const opening: Op = { kind: 'propose', who: 0, body_text: 'a library', ahead: 8, quorum_pct: undefined, supermajority_pct: undefined } as Op;
+const some = fc.array(op, { maxLength: 11, size: 'max' });
+const sequence: fc.Arbitrary<Op[]> = fc.oneof(
+    { weight: 2, arbitrary: fc.tuple(some, some).map(([a, b]) => [opening, ...a, { kind: 'close' } as Op, ...b]) },
+    { weight: 1, arbitrary: fc.array(op, { minLength: 1, maxLength: 24, size: 'max' }) },
+);
+
 
 /** The action's fields for one world (its own proposal ids). */
-function fields(o: Exclude<Op, { kind: 'wait' }>, w: World): Record<string, unknown> {
+function fields(o: Exclude<Op, { kind: 'wait' } | { kind: 'close' }>, w: World): Record<string, unknown> {
     if (o.kind === 'propose') {
         return { body_text: o.body_text, deadline_tick: w.clock.tick + o.ahead, quorum_pct: o.quorum_pct, supermajority_pct: o.supermajority_pct };
     }
@@ -105,11 +116,16 @@ describe('P-NOUSVOTE-01..03: the Brain-action path and the HTTP routes keep one 
         console.warn = () => {};
         try {
             await fc.assert(
-                fc.asyncProperty(fc.array(op, { minLength: 1, maxLength: 14, size: 'max' }), fc.array(fc.nat(10_000), { minLength: 14, maxLength: 14 }), fc.constantFrom(...NOUS), async (ops, brainTicks, spoof) => {
+                fc.asyncProperty(sequence, fc.array(fc.nat(10_000), { minLength: 24, maxLength: 24 }), fc.constantFrom(...NOUS), async (ops, brainTicks, spoof) => {
                     const r = world(), n = world();
                     const app = await routesOf(r);
                     for (const [i, o] of ops.entries()) {
                         if (o.kind === 'wait') { r.clock.tick += o.by; n.clock.tick += o.by; continue; }
+                        if (o.kind === 'close') {
+                            const first = r.ids[0] ? await r.deps.store.getProposal(r.ids[0]) : null;
+                            if (first) r.clock.tick = n.clock.tick = Math.max(r.clock.tick, first.deadline_tick + 1);
+                            continue;
+                        }
                         const did = NOUS[o.who]!;
                         const url = o.kind === 'propose'
                             ? '/api/v1/governance/proposals'
