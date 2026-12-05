@@ -7,6 +7,10 @@ with its steps, checks and open questions, is in the space-definitions report, s
 Summary: four straight plant modules round the power plant (one per wing-F section, three decks each), rooms moved
 unchanged in their local frames; a round ring was ruled out (a 107.5 m room on a 70 m ring sits ~20 m off flat).
 
-Blocked on: the operator's four answers (wing F once empty; ids; Life Support Watch; outer hull hatches) and the first
+Operator's answers (2026-12-04, all four as recommended): wing F stays, its 12 parcels unzoned empty shells until the
+Polis zones them; plant ids P-01-d1 … P-04-d3 with an old-to-new table; Life Support Watch stays with the plant; outer
+hull hatches stay as flush docking hatches.
+
+Blocked on: the first
 Mac's ok on the published-shape change (new structure, parcel addresses; the Grid's parcel registry is theirs).
 Verification class A (a move that must lose nothing): TLA+, Lean, generated-input tests at 10 seeds.
