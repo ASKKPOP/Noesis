@@ -6,6 +6,9 @@ found = json.load(open(f'{S}/wf_result.json'))['found']
 defs = json.load(open(f'{S}/defs/defs.json'))
 arch = {a['id']: a for a in syn['archetypes']}
 demo = open(f'{S}/defs/demo.js').read()
+import glob as _glob, os as _os
+_SPACES_DIR = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'spaces')
+spaces_js = 'window.SPACE_DESIGNS = {}; function SPACE(id, def) { window.SPACE_DESIGNS[id] = def; }\n' + '\n'.join(open(f).read() for f in sorted(_glob.glob(_os.path.join(_SPACES_DIR, '*.js'))))
 def _rc(t):
     t = re.sub(r'(?i)green-step', 'step', t); t = re.sub(r'(?i)yellow-black', 'white-black', t)
     t = re.sub(r'(?i)safety[- ]yellow|yellow', 'accent-colour', t); return re.sub(r'(?i)status green|green LED', 'cyan LED', t)
@@ -135,7 +138,7 @@ th,td{{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vert
 .cell .nm{{position:absolute;left:5px;bottom:3px;right:5px;font:10.5px var(--sans);color:#cfd6df;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 #detail{{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;scroll-margin-top:12px}}
 #detail h3{{font-size:24px;margin:4px 0}} .dgrid{{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}} @media (max-width:860px){{.dgrid{{grid-template-columns:1fr}}}}
-figure{{margin:0}} figure canvas{{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}} figcaption{{font-size:12.5px;color:var(--muted);margin-top:4px}} figure.wide{{margin-top:14px}} .objs{{margin:6px 0;padding-left:22px;font-size:14px}} .objs li{{margin:3px 0}} .objs b{{text-transform:capitalize}} .tgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px}} .tcell{{background:none;border:1px solid var(--line);border-radius:8px;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit}} .tcell canvas{{display:block;width:100%;height:auto;border-radius:8px 8px 0 0}} .tcell span{{display:block;padding:5px 8px;font-size:12.5px}} .tcell small{{color:var(--muted)}}
+figure{{margin:0}} figure canvas{{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}} figcaption{{font-size:12.5px;color:var(--muted);margin-top:4px}} figure.wide{{margin-top:14px}} .objs{{margin:6px 0;padding-left:22px;font-size:14px}} table.needs{{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}} table.needs th,table.needs td{{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}} table.needs td.n{{text-align:center;font-weight:700;color:var(--accent);white-space:nowrap}} .tcell em{{display:block;padding:0 8px 7px;font-size:12px;font-style:normal;color:var(--muted);line-height:1.35}} .objs li{{margin:3px 0}} .objs b{{text-transform:capitalize}} .tgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px}} .tcell{{background:none;border:1px solid var(--line);border-radius:8px;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit}} .tcell canvas{{display:block;width:100%;height:auto;border-radius:8px 8px 0 0}} .tcell span{{display:block;padding:5px 8px;font-size:12.5px}} .tcell small{{color:var(--muted)}}
 .kv th{{width:38%}} .sw{{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2)}}
 .chips{{list-style:none;padding:0;margin:4px 0;display:flex;flex-wrap:wrap;gap:6px}} .chips li{{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12.5px}}
 .pal{{list-style:none;padding:0}} .pal li{{margin:6px 0;font-size:13.5px}}
@@ -222,6 +225,7 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 <p class="muted small">Ten research agents each took one angle: what is in Genesis now; Noēsis canon and land law; exterior style; interior style; homes; business; shopping; manufacture; infrastructure and circulation; variation and storage. A lead designer merged their reports into this design. Sources they read: the Genesis model at <code>c64f46a</code>, the builder repo (schemas, energy.ts, checker rules, scene.js, build queue) and the Noēsis wiki and planning notes. I then generated the 156 definitions from the designer's assignment with a seeded hash and checked them twice. Researcher sources (repo-relative): {e(", ".join(SRC))}.</p>
 </div>
 <script>window.SPACE_DATA = {json.dumps({"defs": defs, "archetypes": arch, "halls": halls_js}, separators=(",", ":"))};</script>
+<script>{spaces_js}</script>
 <script>{demo}</script>
 <script>document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', ev => {{ ev.preventDefault(); const b = document.querySelector('.cell[data-id="' + a.dataset.go + '"]'); if (b) b.click(); }}));</script>
 </body></html>'''
