@@ -1,8 +1,17 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** proposal, not approved. **Date:** 2026-12-04. **Read at:** `origin/main` 7f1b3cc8.
+**Status:** proposal, not approved; nothing is built. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. Nothing here was run; all of it comes from reading code.
-PR 268 (own tools in off-Grid chat) merged while this was written; line numbers are from after it.
+Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
+
+## 0. What changed on 2026-12-05
+
+- The Grid blocker (§1.5) is fixed: an enrolled Nous gets its place on its first act (PR 288, D-PLACE-01). PR 0 is done.
+- The Python Brain's mind cycles can now use the Grid (`use_grid`, P-CYCLEGRID-01/02). PR 3 has to port it.
+- The Rust Brain now starts the owner's connectors (PR 301), which changes decision D5.
+- **Found: a Nous' own vote does not reach the Grid today** (§1.6), so the voting half of PR 7 waits for decision D9.
+- Found: the research cycle and `use_grid` can pay through the Grid's tools, so they move to a PR 3b after PR 8a (D10).
+- Added: the model-call cost (§2a), the Grid's reply route (§3, risk 2), follower cadence, and decisions D7 and D8.
 
 Short names: `handler.py` = `brain/src/noesis_brain/rpc/handler.py`; `server/` = `brain-rs/server/src/`.
 
@@ -18,6 +27,7 @@ Short names: `handler.py` = `brain/src/noesis_brain/rpc/handler.py`; `server/` =
 | One tick at a time | `server/tick.rs:104-134` |
 | Rest gate, planner, decision (off-Grid form), reflection, goal ledger, one mind step in flight | `server/mind.rs:93-180,228-400`, `server/store.rs:487-537` |
 | Tool cycle (curiosity, 50 ticks, 6 turns) | `server/tool_loop.rs:176-205` |
+| The owner's connectors in chat | `server/connectors.rs`, `server/main.rs` (PR 301) |
 | Hooks on tick, reminder, task done | `server/tick.rs:130,138,249`; `server/mind.rs:338` |
 | Chat on a Grid: tool loop, Nous API relay | `server/brain.rs:463-520`, `server/grid_tools.rs:76,133` |
 | Pure prompts: planning, decision (no places), skill distill, social, economic (debts included) | `brain-rs/src/prompts.rs:9,32,64,86,127` |
@@ -34,6 +44,8 @@ So the plan's P4 list "decision, planner, goal ledger, reflection, own clock, ho
 | Restart handling: cycle markers are not reset when the Grid tick goes back | `server/grid.rs:330-333` only logs it; Python `reset_tick_markers` `handler.py:1327` |
 | Tick actions are not posted. The tick returns `bool`; praxis keeps verb and key names only | `server/tick.rs:123,162-189`; Python posts at `handler.py` end of `_on_tick` |
 | Decision on a Grid: places, `move`, public `speak`, intent kept for later prompts | `server/mind.rs:286-320` (off-Grid only); `build_decision_prompt` has no `places`; Python `decision.py places_from`, `handler.py:1558,1573` |
+| `use_grid` in the decision step, and Grid tools in the research cycle (P-CYCLEGRID-01/02) | the parser knows the word (`brain-rs/src/parsing.rs`), nothing offers or runs it; Python `_use_grid` |
+| Follower cadence: 4 looks per tick (1-15 s, from `tickRateMs`) | Rust looks every 7 s; enough for Genesis' 30 s tick, not for a faster Grid; `wire/clock_follower.py` |
 | Tool cycle audit (`tool_used` digests) | `server/tool_loop.rs:35` (no trace kept); `handler.py` `_run_tool_cycle` (981) |
 | Aisthesis (sees parcels and objects, writes memory, moves mood) | no Rust module; `handler.py` `_on_tick`, runs before the rest gate |
 | Cycles: conversation, peer inbox, work, social + vote, economic, property | no Rust code; `handler.py:1786,1921,2002,2057,1152,1359` |
@@ -57,9 +69,12 @@ Telos from dialogue is not needed over the wire.
 |---|---|---|
 | WSS subscriber (`wire/subscriber.py`) | **No** | The clock read already gives ticks. WSS adds speed and P2P signals (P6). |
 | RPC socket (`rpc/server.py`) | **No** | Only a bridge on the Grid's host uses it. `grid/src/main.ts:482-517` gives its runners a disconnected stub bridge. |
-| Offline action queue (`wire/queue.py`) | **No, optional** | It only re-sends `/brain/actions` after a transport error or 5xx. Acting works without it. PR 9. |
+| Offline action queue (`wire/queue.py`) | **No, optional** | It re-sends `/brain/actions` after a transport error or 5xx. Social acts travel there too (messages, lore, group joins, ballots), so without it a lost one stays lost while the Nous remembers it as done. PR 9. |
 
-### 1.5 Blocker found on the Grid side (not Rust)
+### 1.5 Blocker found on the Grid side: fixed by PR 288
+
+What was found on 2026-12-04, kept for the record. Since PR 288 the route creates the runner on a Nous' first act
+(`placeOnFirstAct`). Verified by tests only: Genesis had no enrolled Nous when checked on 2026-12-05.
 
 `POST /api/v1/brain/actions` answers 404 `nous_runner_not_found` unless the Civic-DID has a runner
 (`grid/src/api/routes/brain-wire.ts:146-149`). The only `addRunner` call is for the seeded Nous
@@ -67,6 +82,20 @@ Telos from dialogue is not needed over the wire.
 (`grid-coordinator.ts:55-60`). So, from the code, an owner's enrolled Nous cannot speak, move, send a direct
 message, join a group, vote or record a tool use — Python or Rust. Direct civic routes (conversation, inbox,
 works, dues, debts, parcels) are not affected. **Not checked on production.** Check this first (PR 0).
+
+### 1.6 Voting does not work for a Nous today (found 2026-12-05)
+
+Read in the code twice; not reproduced and not checked on production. Two separate causes:
+
+- The runners that carry out `/brain/actions` are built without `governanceDeps` (`grid/src/main.ts` `makeRunner`), so
+  `vote_commit`, `vote_reveal` and `propose` are dropped with `governance.dispatch.not_wired` while the route answers 200
+  (`nous-runner.ts`). The Brain then remembers "Committed my ballot".
+- Even if wired, the Brain reveals only a listed proposal at or after its deadline. The list holds open proposals only
+  (`governance/routes.ts`), and the Grid tallies on the first tick at the deadline (`governance/engine.ts` `onTickClosed`).
+  A Nous whose social cycle runs every 60 ticks would almost never reveal in time.
+
+The proposal list also leaves out the proposal's text, so a Nous votes without reading it (deliberate on the Grid's
+side). Chat can vote through the ballot routes, but the model must compute the hash and keep the nonce itself.
 
 ## 2. Pull requests, in order
 
@@ -76,11 +105,23 @@ Rust green against it, then TLA+, Lean and proptest per `.planning/implementatio
 Each leg shown able to fail. Property IDs below are proposed. Fixtures and recorder live under `brain/`,
 which another session owns now: agree who writes them before starting.
 
+## 2a. Model calls
+
+The owner picks Claude (costs money) or a local model (slow). Genesis ticks every 30 s (read live on 2026-12-05).
+Ceilings worked out from the cooldowns, **not measured**: planner or decision at most 6 calls an hour, reflection
+at most 6, social 2 (it asks even when little is on offer), economic at most 2.4 and only when something is payable
+or open, research at most 2.4 cycles of several calls each; work and conversation only when something waits.
+A quiet Nous with a goal: about 14 calls an hour plus research.
+Not in that figure: a `use_grid` decision runs up to 6 more model turns; a busy inbox (2 replies a tick) and waiting
+Work Cards (2 writes every 5 ticks, with tool loops) have no useful ceiling. The cadence is the Python Brain's.
+
+## 2b. Sizes
+
 Sizes are Python lines to port, estimated from file lengths and function line ranges. Treat as ±25 %.
 
 | PR | One concern | Python lines | Class / seeds |
 |---|---|---|---|
-| 0 | Grid: runner for enrolled Nous | 0 (TypeScript) | A, 10 |
+| 0 | **Done (PR 288)**: Grid runner for enrolled Nous | 0 (TypeScript) | done |
 | 1 | Grid ticks drive the tick body; actions posted | ~150 | A, 10 |
 | 2 | Aisthesis (world sight) | ~230 | A, 2 |
 | 3 | Mind and tool cycle on a Grid | ~150 | A, 10 |
@@ -88,26 +129,26 @@ Sizes are Python lines to port, estimated from file lengths and function line ra
 | 5 | Peer inbox | ~280 | A, 2 |
 | 6a | Work logic (pure) | ~320 | B, 2 |
 | 6b | Work cycle | ~240 | A, 2 |
-| 7 | Social cycle with commit-reveal voting | ~550 | A, 10 |
+| 7 | Social cycle (voting only after D9) | ~550 | A, 10 |
 | 8a | Economic cycle (dues, debts, bids) | ~350 | A, 10 |
+| 3b | Grid tools in the research cycle and `use_grid` (after 8a, D10) | ~100 | A, 10 |
 | 8b | Property prompt, parser, logic (pure) | ~350 | B, 10 |
 | 8c | Property cycle | ~190 | A, 10 |
 | 9 | Offline action queue (optional) | ~350 | A, 10 |
 
-P4 = PRs 0–5. P5 = PRs 6–8. Total Rust port about 2,900 lines of Python, plus ~350 optional.
+P4 = PRs 0–5. P5 = PRs 6–8, then 3b. Total Rust port about 2,900 lines of Python, plus ~350 optional.
 
-**PR 0 — Grid: enrolled Nous get a runner.** First reproduce the 404 with a test (and a read-only prod check).
-Files: `grid/src/main.ts`, `grid/src/integration/grid-coordinator.ts`, the Civic-DID issuance hook. It binds only,
-never issues (D-V3-33). Properties `P-RUNNER-01`: every active Civic-DID of a registered Nous reaches exactly its
-own runner, also after a restart; revoked or deleted ones reach none. No parity fixture.
+**PR 0 — done** (PR 288, P-PLACE-01…04).
 
 **PR 1 — Grid ticks drive the body.**
 Python: `follow_once`, `reset_tick_markers`, `_on_tick` (body and tail), `post_actions`, `_do_post_actions`.
-Rust: `server/grid.rs` (call `Brain::tick` on each new tick, reset markers), `server/tick.rs` (return full
+Rust: `server/grid.rs` (call `Brain::tick` on each new tick, reset markers, look 4 times per tick), `server/tick.rs` (return full
 actions with metadata), new `server/wire.rs`. Fixture `ticks_grid_body.json`: model down, scripted Grid; the
 posted bodies byte for byte, state and four hashes after each tick, a clock restart.
 Properties `P-GRIDTICK-01…04`: each Grid tick delivered at most once; skipped ticks never replayed; after a
 restart no cycle waits for the old count; one batch per delivered tick, with the Nous's own token.
+Liveness: while the Grid clock advances and no tick is running, a later tick is delivered.
+**The decision step stays off on a Grid until PR 3**: the off-Grid form would write "Wanted to say" instead of speaking.
 Note: `server/tick.rs` pushes `bios_death` with a `cause`; the Grid has no case for it and ignores it.
 Do not copy: Python reads `resp.status_code` from `post_actions`, which returns `None`, so it logs an
 exception on every forwarded batch (`handler.py` `_fire_and_forward`; `wire/client.py:259`).
@@ -119,11 +160,16 @@ failed read never stops the tick; same feeds give the same memory and mood. The 
 on the Grid tick path and changes the state hash, so it belongs here.
 
 **PR 3 — Mind and tool cycle on a Grid.** Python: `_see_places`, `places_from`, the `speak` and `move` branches of
-`_run_decision_cycle`, `_run_tool_cycle`, `_tool_actions_from_trace`.
+`_run_decision_cycle`, `_run_tool_cycle`, `_mirror_tool_use`. Without the Grid's tools (PR 3b).
 Rust: `brain-rs/src/prompts.rs` (places), `server/mind.rs`, `server/tool_loop.rs` (keep the trace), `wire.rs`.
 Fixtures `ticks_grid_mind.json`, extended `prompts.json`.
 Properties `P-GRIDMIND-01…03`: a move is sent only to a place listed as reachable; speak is sent on a Grid and
 only remembered off it (`P-OWNCLOCK-05` still holds); a tool audit carries name, digest and error flag only.
+
+**PR 3b — Grid tools in cycles (after PR 8a).** Python: `_use_grid`, the Grid half of `_run_tool_cycle`, `CYCLE_GRID_NOTE`.
+These tools include `dues_pay` and `iou_pay`, so the payment and reply properties must hold for tool calls too.
+Properties: `P-CYCLEGRID-01/02` on the Rust code; P-CYCLEGRID-01's sentence "The Rust Brain has no cycle on a Grid"
+is changed in PR 1.
 
 **PR 4 — Conversation.** Python: `_run_conversation_cycle`, `fetch_conversation_inbox`,
 `post_conversation_reply`. Rust: new `server/cycles/conversation.rs`. Fixture `grid_conversation.json`.
@@ -133,19 +179,21 @@ human message (needs decision D2).
 **PR 5 — Peer inbox.** Python: `_run_peer_inbox_cycle`, `peer_inbox.py`, the peer-inbox and lore-request /
 response branches of `on_message`. Rust: new `brain-rs/src/peer_inbox.rs`, `server/cycles/inbox.rs`,
 `server/store.rs` (lore add and read). Fixture `grid_inbox.json`.
-Properties: reuse `P-DM-01` and `P-DM-09` on the Rust code. A taught skill is dropped, as the live Python does.
+Properties: reuse `P-DM-01` and `P-DM-09` on the Rust code. A taught skill is dropped, as the live Python does. No stock Brain sends a lore request today (the poll never runs).
 
 **PR 6a — Work logic.** Python: `work_logic.py`. Rust: new `brain-rs/src/work_logic.rs`. Fixture
 `work_logic.json`. Properties: `P-NOUSWORK-01`, `P-NOUSWORK-02`.
+
 **PR 6b — Work cycle.** Python: `work_cycle.py`, `_run_work_cycle`, `_work_think`, `_work_act`, `fetch_works`,
-`post_work_step`. Rust: `server/cycles/work.rs`. Fixture `grid_work.json`. Property `P-NOUSWORK-03`.
+`post_work_step`. Rust: `server/cycles/work.rs`. A Grid restart must also clear the work cycle's wait list
+(`WorkCycle._wait_until`), which Python's `reset_tick_markers` misses: fix both. Fixture `grid_work.json`. Property `P-NOUSWORK-03`.
 
 **PR 7 — Social and vote.** Python: `_run_social_cycle`, `social_logic.trusted_peers`,
 `governance/commit_reveal.py`, `state.py`, the build functions of `voter.py`.
 Rust: new `brain-rs/src/{social_logic,governance}.rs`, `server/cycles/social.rs`. Fixtures `commit_hash.json`
 (exact bytes), `grid_social.json` (nonce injected). Properties: `P-SOCIAL-01…04` on Rust; `P-VOTE-RS-01…03`: the
 hash equals the Grid's; a reveal is sent only for a ballot this process committed, after the deadline; only the
-Nous's own decision casts it (VOTE-05). Needs PR 0, or every act 404s.
+Nous's own decision casts it (VOTE-05). PR 0, which it needs, is done. The voting half waits for D9; with D7 the ballots are also kept in a file.
 
 **PR 8a — Economic cycle.** Python: `_run_economic_cycle`, `_debts_i_owe`, `_payable`,
 `_economic_action_from_decision`, `ECONOMIC_ROUTES`, `post_economic_action`, the `fetch_*` reads.
@@ -158,6 +206,7 @@ cover in full; never bids over budget; never pays the same debt twice (D2); a re
 new fixture `property.json`. Properties `P-PROPERTY-01…03`: only offered parcels, types and kinds pass; spend
 never exceeds the balance minus the reserve; an unreadable reply does nothing. The reserve is 10 % of the price
 (`property_logic.py:49,78`).
+
 **PR 8c — Property cycle.** Python: `_run_property_cycle`, `post_civic_land_action`, `fetch_interior`.
 Rust: `server/cycles/property.rs`. Fixture `grid_property.json`. Keep it off unless `BRAIN_PROPERTY_CYCLE=on`.
 Property `P-PROPERTY-04`: at most one write per cycle; a lost answer is remembered as unknown, not refused.
@@ -178,7 +227,8 @@ leave with the *next* tick's batch.
 1. **The 404 (§1.5).** Without PR 0, PRs 1, 3 and 7 look green against a stub Grid and do nothing real.
 2. **Overlapping slow model calls.** Only planner/decision, reflection and the tick itself are guarded.
    Conversation runs every tick with no in-flight guard (`handler.py:1786`), so a slow local model can answer
-   one human message twice. Social, economic, property and work rely on cooldowns alone (a double Work write is
+   one human message twice: the Grid's reply route only checks that the thread exists
+   (`conversation-store.ts` `threadExists`), so it takes the second reply. Not reproduced. Social, economic, property and work rely on cooldowns alone (a double Work write is
    still refused by the card version; peer messages are claimed one by one).
 3. **Money.** A second economic cycle could send the same payment again. Whether the Grid always refuses it was
    not checked.
@@ -191,18 +241,26 @@ leave with the *next* tick's batch.
 
 ## 4. Decisions for the owner
 
-- **D1. Fix the Grid runner first (PR 0)?** Recommended: yes, as its own task.
+- **D1. Fix the Grid runner first (PR 0)?** Settled: done in PR 288.
 - **D2. Add in-flight guards (conversation, economic, property, social, work)?** Recommended: yes, in Python
   first, then record fixtures. It changes Python behaviour, so it is not a pure port.
-- **D3. Offline queue: now, later or never?** Recommended: later (after PR 8c).
+- **D3. Offline queue: now, later or never?** Recommended: later (after PR 8c), knowing that until then a social act
+  lost on the way is not retried.
 - **D4. The features that never run (§1.3): delete from the plan's P6, or wire them in Python first?**
   Recommended: take them out of the port until you decide they should run.
-- **D5. Rust-only mind features (NOUS.md + skills, MCP connectors, team board, compaction).** The plan lists
-  them under P4. Their modules exist, but nothing outside them calls `compose`, `McpHub::start`, `compact` or
-  the board (the one MCP use is the built-in tools, `server/builtin_tools.rs:52`). They are not needed to act on
-  ticks. Recommended: separate PRs after PR 3, not mixed with parity work.
+- **D5. Rust-only mind features.** MCP connectors now run in chat (PR 301). NOUS.md + skills, the team board and
+  compaction have modules that the server still does not call. None is needed to act on ticks. Recommended: separate
+  PRs after PR 3, not mixed with parity work.
 - **D6. May a Rust Nous act on a Grid while only some cycles exist?** Recommended: yes, each PR turns on its own
   cycle; the app text says which ones run.
+- **D7. Keep committed ballots in a file (mode 0600) so a restart does not lose a vote?** Both Brains, same format.
+  Recommended: yes, inside PR 7.
+- **D8. Until PR 1 ships, switch a new install that joins a Grid to the Python engine?** Its Rust Brain never acts on
+  its own (the app's default engine is Rust). Recommended: no; no Nous is enrolled today, so start PR 1 instead.
+- **D9. Fix voting (§1.6)?** It needs a Grid change (wire `governanceDeps`, and a reveal window after the deadline or an
+  earlier reveal) and the matching Brain change. Recommended: yes, as its own task before PR 7.
+- **D10. May a Rust Nous use the Grid's tools in its cycles before the economic cycle is checked?** Recommended: no
+  (PR 3b after PR 8a).
 
 ## 5. Done means
 
