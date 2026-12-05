@@ -245,7 +245,8 @@ export default function MapSidebar({ store, border, snap, grid, gridOrigin }: { 
     );
 }
 
-const NARROW = '@media (max-width: 900px){.map-sidebar{position:static!important;height:auto!important;flex:1 1 100%!important;width:100%!important;border-left:0!important;border-top:1px solid #1f2738}}';
+// the map is no longer pinned either, or it would cover the panel scrolled up under it
+const NARROW = '@media (max-width: 900px){.map-sidebar{position:static!important;height:auto!important;flex:1 1 100%!important;width:100%!important;border-left:0!important;border-top:1px solid #1f2738}.map-view{position:relative!important;height:70vh!important}}';
 
 const button: React.CSSProperties = { font: 'inherit', fontSize: 12.5, textAlign: 'left', padding: '5px 9px', borderRadius: 7, border: '1px solid #1f2738', background: '#121a2b', color: '#e8ecf4', cursor: 'pointer', textDecoration: 'none', display: 'inline-block' };
 
