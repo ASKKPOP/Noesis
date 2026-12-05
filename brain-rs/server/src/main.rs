@@ -34,7 +34,7 @@ async fn main() {
             Some(did) => did.clone(),
             None => {
                 let say = |line: String| eprintln!("{line}");
-                match noesis_brain_server::grid::enroll_with(&reqwest::Client::new(), &g.url, &launch.settings.did, &data_dir, &key,
+                match noesis_brain_server::grid::enroll_with(&noesis_brain_server::tls::client(), &g.url, &launch.settings.did, &data_dir, &key,
                     std::time::Duration::from_secs(noesis_brain::enroll::APPROVAL_POLL_SECONDS), &say).await
                 {
                     Ok(did) => did,

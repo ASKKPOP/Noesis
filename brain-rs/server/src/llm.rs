@@ -153,12 +153,12 @@ async fn receive(response: reqwest::Response) -> Result<Answer, reqwest::Error> 
 }
 
 fn client(timeout: Duration, connect: Duration) -> reqwest::Client {
-    reqwest::Client::builder()
+    crate::tls::client_builder()
         .redirect(reqwest::redirect::Policy::none()) // neither httpx nor the SDK follows redirects
         .connect_timeout(connect)
         .read_timeout(timeout)
         .build()
-        .expect("a client with no TLS settings of its own always builds")
+        .expect("a client with only timeouts and a TLS config always builds")
 }
 
 // ── Ollama ────────────────────────────────────────────────────────────────────

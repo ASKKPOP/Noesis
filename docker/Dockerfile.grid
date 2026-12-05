@@ -1,5 +1,5 @@
 # ── Stage 1: Builder ─────────────────────────────────────────────────────────
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -8,8 +8,13 @@ COPY package.json package-lock.json* ./
 COPY grid/package.json ./grid/
 COPY protocol/package.json ./protocol/
 
-# Install all dependencies (including devDependencies for tsc)
-RUN npm ci --workspaces --include-workspace-root
+# Install all dependencies (including devDependencies for tsc). Node 24 (D-PQC-01 P0: Node 20 is
+# end of life and its OpenSSL 3.0 has no ML-KEM / ML-DSA). better-sqlite3 has no prebuilt binary for
+# every Node 24 platform (none for linux/arm64 musl), so the native build tools are present and
+# node-gyp compiles it when prebuild-install finds nothing.
+RUN apk add --no-cache --virtual .gyp python3 make g++ \
+    && npm ci --workspaces --include-workspace-root \
+    && apk del .gyp
 
 # Copy source
 COPY grid/tsconfig.json ./grid/
@@ -24,7 +29,7 @@ RUN npm run build --workspace=@noesis/protocol
 RUN npm run build --workspace=@noesis/grid
 
 # ── Stage 2: Runtime ─────────────────────────────────────────────────────────
-FROM node:20-alpine AS runtime
+FROM node:24-alpine AS runtime
 
 WORKDIR /app
 
@@ -35,8 +40,10 @@ COPY package.json package-lock.json* ./
 COPY grid/package.json ./grid/
 COPY protocol/package.json ./protocol/
 
-# Production-only install
-RUN npm ci --workspaces --include-workspace-root --omit=dev
+# Production-only install (build tools only for the duration of the install, as above)
+RUN apk add --no-cache --virtual .gyp python3 make g++ \
+    && npm ci --workspaces --include-workspace-root --omit=dev \
+    && apk del .gyp
 
 # Copy compiled output
 COPY --from=builder /app/grid/dist ./grid/dist

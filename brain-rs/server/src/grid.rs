@@ -222,7 +222,7 @@ pub const HEARTBEAT_SECONDS: u64 = 60;
 
 impl GridLink {
     pub fn new(base_url: &str, tokens: Arc<TokenManager>) -> GridLink {
-        GridLink { base_url: base_url.trim_end_matches('/').to_string(), tokens, client: reqwest::Client::new(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None) }
+        GridLink { base_url: base_url.trim_end_matches('/').to_string(), tokens, client: crate::tls::client(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None) }
     }
 
     pub fn caller(&self) -> HttpGrid {

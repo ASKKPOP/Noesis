@@ -7,17 +7,19 @@ then POSTs the ciphertext to the Grid's /whisper/send endpoint.
 
 Steps in send_whisper():
     0. trade_guard.assert_no_trade_keywords(plaintext)  — T-10-06 defense-depth
-    1. Derive recipient's public key from recipient_did.
-    2. Derive sender's keypair from sender_did.
-    3. Derive 32-byte seed = sha256(sender_did).
-    4. Derive 24-byte nonce = derive_nonce(seed, tick, counter).
-    5. Encrypt: ciphertext = crypto_box(plaintext, nonce, recipient_pub, sender_priv).
-    6. POST { to_did, ciphertext_blob_b64, nonce_b64, tick } to Grid.
-    7. Return { envelope_id, ciphertext_hash } from Grid response.
+    1. Look up the recipient's public key in the KeyDirectory (D-PQC-01);
+       an unknown recipient is refused before anything is encrypted.
+    2. The sender's key pair is its own Keyring (a secret the Brain holds).
+    3. Derive the 24-byte nonce = derive_nonce(sender_secret, recipient_pub,
+       tick, counter, message bytes).
+    4. Encrypt: ciphertext = crypto_box(message, nonce, recipient_pub, sender_priv).
+    5. POST { to_did, ciphertext_blob_b64, nonce_b64, tick } to Grid.
+    6. Return { envelope_id, ciphertext_hash } from Grid response.
 
-D-11-06: uses sender's stable DERIVED keypair (NOT ephemeral). ephemeral_pub_b64
-in the Envelope is populated with sender's derived public key as a schema
-reservation for future forward-secrecy (WHISPER-FS-01, deferred).
+D-11-06 / D-PQC-01: uses the sender's own long-term key pair (NOT ephemeral), a
+secret the Brain holds; no key is ever derived from a DID. ephemeral_pub_b64 in
+the Envelope carries the sender's public key as a schema reservation for future
+forward-secrecy (WHISPER-FS-01, deferred).
 
 D-11-19: field sent to Grid is `ciphertext_blob_b64` (Brain encrypts BEFORE POST).
 The older name `plaintext_blob_b64` is deprecated as of Wave 3.
@@ -35,28 +37,24 @@ See: 11-CONTEXT.md D-11-06, D-11-19, T-10-06. WHISPER-01.
 """
 
 import base64
-import hashlib
 
 import httpx
 
+from noesis_brain.whisper.key_directory import KeyDirectory, UnknownWhisperKey
 from noesis_brain.whisper.keyring import Keyring
 from noesis_brain.whisper.nonce import derive_nonce
 from noesis_brain.whisper.trade_guard import assert_no_trade_keywords
 
 __all__ = ["send_whisper"]
 
-_keyring = Keyring()
-
 # WR-03: Per-(sender_did, tick) counter state to enforce nonce monotonicity.
 #
-# The nonce formula is blake2b(seed ‖ tick_le64 ‖ counter_le32). For a given
-# (sender_did, tick) pair, nonce uniqueness depends entirely on counter being
-# distinct per call.  Reusing the same (tick, counter) pair for two different
-# plaintexts encrypted to the same key is a catastrophic AEAD failure that
-# leaks the XOR of the two plaintexts under XSalsa20-Poly1305.
+# The nonce is keyed blake2b(recipient_pub ‖ tick_le64 ‖ counter_le32 ‖ message)
+# (D-PQC-01). Because the message is an input, a repeated (tick, counter) — after
+# a Grid or Brain restart — yields the same nonce only for the same message, i.e.
+# the same ciphertext. The counter still keeps two equal messages in one tick apart.
 #
-# This dict auto-increments the counter and resets it when tick advances,
-# eliminating any risk of accidental caller-side reuse within a process lifetime.
+# This dict auto-increments the counter and resets it when tick advances.
 # Callers that pass an explicit counter= argument take manual responsibility;
 # callers that omit counter (use the default sentinel -1) get automatic tracking.
 _counter_state: dict[tuple[str, int], int] = {}
@@ -66,7 +64,8 @@ _COUNTER_AUTO = -1  # sentinel: use automatic per-(sender, tick) tracking
 
 async def send_whisper(
     *,
-    sender_did: str,
+    keyring: Keyring,
+    directory: KeyDirectory,
     recipient_did: str,
     plaintext: str,
     tick: int,
@@ -78,7 +77,8 @@ async def send_whisper(
     """Encrypt plaintext and POST to Grid /whisper/send.
 
     Args:
-        sender_did: the sending Nous's DID.
+        keyring: the sending Nous's own Keyring (its DID is keyring.did).
+        directory: public keys of other Nous; the recipient must be in it.
         recipient_did: the target Nous's DID.
         plaintext: the message text to encrypt. NEVER sent in plaintext over wire.
         tick: current world-clock tick (deterministic nonce input).
@@ -89,9 +89,8 @@ async def send_whisper(
             ONLY when you need deterministic counters for testing — in that case
             YOU are responsible for ensuring (tick, counter) uniqueness.
 
-            CRITICAL: reusing the same (tick, counter) pair for two different
-            plaintexts causes nonce reuse under XSalsa20-Poly1305 — an AEAD
-            catastrophe that can reveal the XOR of both plaintexts.
+            A repeated (tick, counter) gives a repeated nonce only for the same
+            message to the same recipient (D-PQC-01).
         grid_base_url: base URL of the local Grid instance.
         http_client: optional injected httpx.AsyncClient (for testing).
         iris_runtime: optional IrisRuntime (Phase 17). If provided, elicit()
@@ -103,8 +102,10 @@ async def send_whisper(
 
     Raises:
         TradeKeywordRejected: if plaintext contains trade keywords (T-10-06).
+        UnknownWhisperKey: if the recipient's public key is not in the directory.
         httpx.HTTPStatusError: if Grid returns non-2xx.
     """
+    sender_did = keyring.did
     # WR-03: Resolve counter — auto-increment if caller did not supply one.
     if counter == _COUNTER_AUTO:
         key = (sender_did, tick)
@@ -113,26 +114,24 @@ async def send_whisper(
     # Step 0: T-10-06 defense-depth — trade keyword gate BEFORE any crypto.
     assert_no_trade_keywords(plaintext)
 
-    # Step 1: Derive recipient's public key.
-    recipient_pub = _keyring.pub_for(recipient_did)
+    # Step 1: The recipient's public key comes from the directory, never from its DID.
+    recipient_pub = directory.pub_for(recipient_did)
+    if recipient_pub is None:
+        raise UnknownWhisperKey(f"no whisper key for {recipient_did}")
 
-    # Step 2: Derive sender's keypair (private key via internal Keyring).
-    # sender_pub is populated in ephemeral_pub_b64 as schema reservation (D-11-06).
-    sender_pub = _keyring.pub_for(sender_did)
+    # Step 2: sender_pub is populated in ephemeral_pub_b64 as schema reservation (D-11-06).
+    sender_pub = keyring.public_key
 
-    # Step 3: Derive 32-byte seed = sha256(sender_did).
-    sender_seed = hashlib.sha256(sender_did.encode("utf-8")).digest()  # 32 bytes
-
-    # Step 4: Derive deterministic 24-byte nonce.
-    nonce = derive_nonce(sender_seed, tick, counter)
-
-    # Step 5: Encrypt using sender's private key and recipient's public key.
-    # crypto_box produces MAC-prepended ciphertext (plaintext.len + 16 bytes).
+    # Step 3: Derive the 24-byte nonce (keyed by the sender's secret, D-PQC-01).
     # local var 'plaintext' acceptable — never sent to wire or logged.
     pt_bytes = plaintext.encode("utf-8")
-    ct = _keyring.encrypt_for(sender_did, recipient_pub, pt_bytes, nonce)
+    nonce = derive_nonce(keyring.nonce_key(), recipient_pub, tick, counter, pt_bytes)
 
-    # Step 6: POST to Grid.
+    # Step 4: Encrypt using sender's private key and recipient's public key.
+    # crypto_box produces MAC-prepended ciphertext (plaintext.len + 16 bytes).
+    ct = keyring.encrypt_for(recipient_pub, pt_bytes, nonce)
+
+    # Step 5: POST to Grid.
     body = {
         "to_did": recipient_did,
         "ciphertext_blob_b64": base64.b64encode(ct).decode("ascii"),
