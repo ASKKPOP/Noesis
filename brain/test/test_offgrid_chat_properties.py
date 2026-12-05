@@ -4,7 +4,7 @@ read (404, 500, not JSON) or offers nothing, or on a Grid with a catalog. Each r
 any mix of own tools, the catalog's tools, names nobody offers and ask_owner, on /local/chat or the
 stream. Checked after every turn:
 
-- the tools offered are exactly the own tools (plus ask_owner and plan_set on a stream) without a usable catalog,
+- the tools offered are exactly the own tools (plus ask_owner, plan_set and my_settings_set on a stream) without a usable catalog,
   and the own tools then the catalog's unshadowed tools with one, own tools first, every round;
 - without a usable catalog nothing is asked of a Grid but the catalog read (and nothing at all off a
   Grid); with one, the Grid is asked once for each offered Grid tool that ran, and for nothing else;
@@ -104,7 +104,7 @@ def test_p_chatctl_08_where_the_turn_runs(turns: list[Any]) -> None:
         log_before = list(h._chat_action_log)
         asyncio.run(h.local_chat("hi", [], on_event=(lambda e: None) if streamed else None))
         usable = place == "catalog"
-        own = OWN + (["ask_owner", "plan_set"] if streamed else [])
+        own = OWN + (["ask_owner", "plan_set", "my_settings_set"] if streamed else [])
         want = own + ([n for n in GRID if n not in own] if usable else [])
         # what was offered, every round
         assert model.offered and all(o == want for o in model.offered), (place, model.offered, want)

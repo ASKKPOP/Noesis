@@ -22,6 +22,11 @@ pub const TEXT_MAX: usize = 500;
 pub const MEMORY_MAX: i64 = 20;
 /// `SEARCH_SCAN`: how many of the newest memories a search reads.
 pub const SEARCH_SCAN: i64 = 2000;
+/// The settings a chat may ask to change (the app applies them, after the owner's yes) and how each
+/// is said; the answer that confirms, and the other one.
+pub const SETTINGS: [(&str, &str); 3] = [("provider", "what I think with"), ("model", "my model"), ("join_grid", "joining the Grid")];
+pub const SETTING_YES: &str = "Yes, change it";
+pub const SETTING_NO: &str = "No";
 const SEARCH_TRIM: [char; 12] = ['.', ',', ';', ':', '!', '?', '"', '\'', '(', ')', '[', ']'];
 /// The skill library: its size, how many a list shows, and a skill's field lengths.
 pub const SKILLS_MAX: i64 = 100;
@@ -39,6 +44,8 @@ pub const STEP_STATES: [&str; 3] = ["todo", "doing", "done"];
 
 /// `ask(question, choices)`: shows the question (a stream turn only).
 pub type Ask = Arc<dyn Fn(String, Vec<String>) + Send + Sync>;
+/// `propose(setting, value, question)`: asks the owner about a setting change (a stream turn only).
+pub type Propose = Arc<dyn Fn(String, String, String) + Send + Sync>;
 /// `plan(steps)`: shows the step list, `[{"text", "state"}]` (a stream turn only).
 pub type Plan = Arc<dyn Fn(Value) + Send + Sync>;
 
@@ -110,6 +117,12 @@ fn field(raw: Option<&Value>, max: usize) -> Option<String> {
     }
 }
 
+/// `MODEL_NAME`: `[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}`.
+fn model_name(v: &str) -> bool {
+    let b = v.as_bytes();
+    (1..=100).contains(&b.len()) && b[0].is_ascii_alphanumeric() && b.iter().all(|c| c.is_ascii_alphanumeric() || b"._:/-".contains(c))
+}
+
 pub struct OwnTools {
     pub brain: Arc<Brain>,
     /// The tick the chat turn uses (`max(_last_tick_seen, 0)`): the Grid's tick on a Grid.
@@ -118,6 +131,8 @@ pub struct OwnTools {
     pub ask: Option<Ask>,
     /// With a chat stream, `plan_set` is offered and shows the step list through this.
     pub plan: Option<Plan>,
+    /// With a chat stream, `my_settings_set` is offered and asks through this.
+    pub propose: Option<Propose>,
 }
 
 impl OwnTools {
@@ -127,7 +142,7 @@ impl OwnTools {
 
     /// Whether `name` is one of these tools (`ask_owner` and `plan_set` only on a stream).
     pub fn has(&self, name: &str) -> bool {
-        Self::names().contains(&name) || (self.ask.is_some() && name == "ask_owner") || (self.plan.is_some() && name == "plan_set")
+        Self::names().contains(&name) || (self.ask.is_some() && name == "ask_owner") || (self.plan.is_some() && name == "plan_set") || (self.propose.is_some() && name == "my_settings_set")
     }
 
     fn run(&self, name: &str, input: &Value) -> Result<String, String> {
@@ -328,6 +343,26 @@ impl OwnTools {
                 (self.plan.as_ref().expect("checked"))(Value::List(steps));
                 Ok("Your step list is shown.".into())
             }
+            "my_settings_set" if self.propose.is_some() => {
+                let Some((setting, said)) = get("setting").and_then(|v| match v {
+                    Value::Str(s) => SETTINGS.iter().find(|(n, _)| n == s).copied(),
+                    _ => None,
+                }) else { return Err("setting must be provider, model or join_grid".into()) };
+                let allowed = match setting {
+                    "provider" => Some(["ollama", "claude"]),
+                    "join_grid" => Some(["on", "off"]),
+                    _ => None,
+                };
+                let value = match (allowed, get("value")) {
+                    (Some(a), Some(Value::Str(v))) if a.contains(&v.as_str()) => v.clone(),
+                    (Some(a), _) => return Err(format!("value for {setting} must be {} or {}", a[0], a[1])),
+                    (None, Some(Value::Str(v))) if model_name(v) => v.clone(),
+                    (None, _) => return Err("value must be a model name of at most 100 characters".into()),
+                };
+                let question = format!("Change {said} to {value}? Your Brain restarts to apply it.");
+                (self.propose.as_ref().expect("checked"))(setting.into(), value, question);
+                Ok("Asked. Your human's answer comes in their next message; stop here.".into())
+            }
             other => Err(format!("unknown tool: {other}")),
         }
     }
@@ -439,6 +474,17 @@ impl ToolSet for OwnTools {
                     ]),
                 )],
                 &["steps"],
+            ),
+        }))
+        .chain(self.propose.is_some().then(|| ToolSpec {
+            name: "my_settings_set".into(),
+            description: "Ask your human to change one of your settings: provider (ollama or claude), model, or join_grid (on or off). Nothing changes unless they say yes.".into(),
+            input_schema: schema(
+                vec![
+                    ("setting", obj(vec![("type", Value::Str("string".into())), ("enum", Value::List(SETTINGS.iter().map(|(n, _)| Value::Str((*n).into())).collect()))])),
+                    ("value", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(100))])),
+                ],
+                &["setting", "value"],
             ),
         }))
         .collect()

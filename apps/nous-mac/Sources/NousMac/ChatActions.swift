@@ -98,6 +98,7 @@ enum ChatEvent: Equatable {
     case toolStart(String, input: String)
     case toolEnd(String, refused: Bool, output: String)
     case plan([PlanStep])
+    case setting(String, value: String)
     case ask(question: String, choices: [String])
     case stopped
     case reply(ChatReply)
@@ -112,6 +113,7 @@ enum ChatEvent: Equatable {
         case "tool_start": return .toolStart(json["tool"].text, input: json["input"] == .null ? "" : json["input"].text)
         case "tool_end": return .toolEnd(json["tool"].text, refused: json["error"] == .bool(true), output: json["output"].text)
         case "plan": return .plan(PlanStep.read(json["steps"]))
+        case "setting": return .setting(json["setting"].text, value: json["value"].text)
         case "ask":
             let choices = json["choices"].items.map(\.text).filter { !$0.isEmpty }
             return .ask(question: json["question"].text, choices: choices)
@@ -152,6 +154,33 @@ struct PlanStep: Codable, Equatable {
 
     /// The list is shown only for a job of three or more steps; a shorter one is no list.
     static func shown(_ steps: [PlanStep]) -> [PlanStep] { steps.count >= 3 ? steps : [] }
+}
+
+/// A setting change the owner confirmed in chat (`my_settings_set`, D-MIND-16). Pure: the settings,
+/// the change and whether an Anthropic key is saved in; the changed settings, or why not, out. The app
+/// changes only these three, and only to a value it knows how to run (P-CHATSET-02).
+enum ChatSetting {
+    struct Refused: Error, Equatable { let why: String }
+
+    static func apply(_ settings: AppSettings, _ setting: String, _ value: String, hasAnthropicKey: Bool) -> Result<AppSettings, Refused> {
+        var s = settings
+        switch (setting, value) {
+        case ("provider", "ollama"): s.brainProvider = .ollama
+        case ("provider", "claude"):
+            guard hasAnthropicKey else { return .failure(Refused(why: "No Anthropic API key is saved. Add it in Settings → Brain, then ask again.")) }
+            s.brainProvider = .claude
+        case ("join_grid", "on"):
+            guard s.grid != nil else { return .failure(Refused(why: "No Grid address is set. Set it in Grid Access, then ask again.")) }
+            s.joinGrid = true
+        case ("join_grid", "off"): s.joinGrid = false
+        case ("model", _) where s.brainProvider == .claude:
+            guard !value.isEmpty, ClaudeModel.known(value) else { return .failure(Refused(why: "“\(value)” is not a Claude model this app knows.")) }
+            s.claudeModel = value
+        case ("model", _) where !value.isEmpty && !value.hasPrefix("claude-"): s.model = value
+        default: return .failure(Refused(why: "This app cannot change “\(setting)” to “\(value)”."))
+        }
+        return .success(s)
+    }
 }
 
 enum LiveTurn {

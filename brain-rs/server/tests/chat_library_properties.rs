@@ -46,7 +46,7 @@ fn brain() -> Arc<Brain> {
 }
 
 fn run(rt: &tokio::runtime::Runtime, brain: &Arc<Brain>, name: &str, input: &J) -> Result<J, String> {
-    let tools = OwnTools { brain: brain.clone(), tick: Arc::new(|| 3), ask: None, plan: None };
+    let tools = OwnTools { brain: brain.clone(), tick: Arc::new(|| 3), ask: None, plan: None, propose: None };
     let input: Value = json::parse(&input.to_string()).unwrap();
     rt.block_on(tools.execute(name.into(), input)).map(|out| serde_json::from_str(&out).unwrap())
 }

@@ -83,3 +83,4 @@ import Verification.ImmigrationInfo
 import Verification.ChatJournal
 import Verification.ChatPlan
 import Verification.ChatLibrary
+import Verification.ChatSetting
