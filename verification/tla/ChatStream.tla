@@ -10,7 +10,9 @@
    P-CHATCTL-08 (owner 2026-12-04): the turn runs where the Nous is (`place`): off a Grid, on a Grid
    whose catalog could not be read or offers nothing, or on a Grid with a catalog. Only the last
    offers Grid tools; elsewhere no tool call reaches a Grid, and only a turn with Grid tools adds to
-   the Live State's list of acts in the Grid. *)
+   the Live State's list of acts in the Grid.
+   P-CHATPLAN-01/02: a tool call may be plan_set (own_tools.plan_set), which shows the step list: a `plan`
+   event stands only right after that call's tool_start, so none follows Stop or a question. *)
 EXTENDS Integers, Sequences
 
 CONSTANTS MaxRounds, MaxCalls
@@ -25,7 +27,7 @@ Places == {"off", "noCatalog", "catalog"}
 Offered(p) == IF p = "catalog" THEN {"own", "grid"} ELSE {"own"}
 Kinds == {"own", "grid", "unknown"}
 
-Events == {"say", "tool_start", "tool_end", "ask", "stopped", "reply", "done"}
+Events == {"say", "tool_start", "tool_end", "plan", "ask", "stopped", "reply", "done"}
 Never == 1000
 
 Init == /\ pc = "thinking" /\ rounds = 0 /\ pending = 0 /\ inTool = FALSE
@@ -64,7 +66,9 @@ StartTool ==
           /\ IF isAsk
              THEN /\ asked' = TRUE /\ askAt' = Len(events) + 1
                   /\ events' = events \o <<"tool_start", "ask">>
-             ELSE /\ events' = Append(events, "tool_start") /\ UNCHANGED <<asked, askAt>>
+             ELSE /\ \/ events' = Append(events, "tool_start")
+                     \/ events' = events \o <<"tool_start", "plan">>     \* plan_set took the list
+                  /\ UNCHANGED <<asked, askAt>>
           \* A Grid tool reaches the Grid only if it was offered; any other call stays on the machine.
           /\ gridCalls' = IF ~isAsk /\ kind = "grid" /\ kind \in Offered(place) THEN gridCalls + 1 ELSE gridCalls
     /\ UNCHANGED <<pc, rounds, pending, stopReq, stopAt, place, logged>>
@@ -107,6 +111,8 @@ TypeOK == /\ pc \in {"thinking", "tools", "replied", "done"} /\ rounds \in 0..Ma
 \* No tool starts after Stop was pressed, nor after a question to the owner.
 NoToolAfterStop == \A i \in 1..Len(events) : events[i] = "tool_start" => i <= stopAt
 NoToolAfterAsk == \A i \in 1..Len(events) : events[i] = "tool_start" => i <= askAt
+\* P-CHATPLAN-02: a step list is shown only from inside a tool call that started before any Stop seen.
+PlanInsideTool == \A i \in 1..Len(events) : events[i] = "plan" => i > 1 /\ events[i - 1] = "tool_start"
 \* Every tool that starts ends before the reply.
 ToolsPaired == pc \in {"replied", "done"} => Count("tool_start", events) = Count("tool_end", events)
 \* One reply, and done comes once, last.

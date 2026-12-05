@@ -514,9 +514,14 @@ impl Brain {
             }) as crate::own_tools::Ask
         });
         let journal_tick = tick.clone();
-        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask }, grid };
+        let plan: Option<crate::own_tools::Plan> = events.clone().map(|ev| {
+            Arc::new(move |steps: Value| ev(Value::Object(vec![("type".into(), Value::Str("plan".into())), ("steps".into(), steps)]))) as crate::own_tools::Plan
+        });
+        let streamed = events.is_some();
+        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan }, grid };
         let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text, on_grid);
         let system = if on_grid { format!("{system}{}", chat::tools_note(&self.grid_name)) } else { format!("{system}{}", chat::OWN_TOOLS_NOTE) };
+        let system = format!("{system}{}{}", chat::RECAP_NOTE, if streamed { chat::PLAN_NOTE } else { "" });
         let (stop_brain, stop_asked) = (self.clone(), asked.clone());
         let should_stop = move || stop_brain.chat_stop.load(std::sync::atomic::Ordering::SeqCst) || !lock(&stop_asked).is_empty();
         let on_event = events.clone();

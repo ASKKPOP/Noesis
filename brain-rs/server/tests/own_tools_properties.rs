@@ -63,7 +63,7 @@ fn p_chatctl_06_own_tools_change_only_what_they_say() {
             data_dir: None,
             llm: LlmSettings { provider: Provider::Ollama { host: "http://127.0.0.1:9".into() }, model: "qwen3:4b".into() },
         }).unwrap());
-        let tools = OwnTools { brain: brain.clone(), tick: Arc::new(|| 3), ask: None };
+        let tools = OwnTools { brain: brain.clone(), tick: Arc::new(|| 3), ask: None, plan: None };
         for (name, input) in calls {
             let before = snapshot(&brain);
             let ok = rt.block_on(tools.execute(name.clone(), input.clone())).is_ok();
