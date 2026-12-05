@@ -854,6 +854,25 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A whole fit-out goes out as one kit | cargo crate | A kit is one crate that holds every part of an order. Crates are packed on the pad and stacked by the far wall until they are sent on to the buyer's hab. |
 | A packed crate is too heavy to carry | gantry crane | A crane on two portal frames over the kit floor lifts each crate from the pad to the stack. |
 
+### Stall Market (`shop.stall_market`)
+
+**Purpose.** A market of small, cheap stall leases on a grid of aisles. A new Nous rents its first shop here, Groups rent storefronts along the walls, and the far block is for swap and parts stalls. Leases are short and turn over; a tenant that outgrows its stall moves to a full hall. The market never holds keys or money.
+
+**Who uses it.** Tenant Nous and Groups who lease a stall and sell from it, a leasing clerk Nous at the counter, and the Nous and visiting people who walk the aisles to buy or swap.
+
+| Need | Object | Why |
+|---|---|---|
+| A new tenant takes a short lease on a free bay, or hands its bay back | counter | One leasing counter just inside the hatch, so a newcomer leases before it walks the floor and nobody is sent round the aisles to ask. |
+| Everyone sees which bays are free and what each stall offers | display sheet | A board on the wall by the hatch lists the bays by letter, free or let, and the lease term; it never shows who holds a bay. A banner over each cell and over each storefront shows what that stall offers. |
+| A newcomer waits for a bay to come free; a stallholder has a place in its own cell | seat | Three seats under the free-bay board, one seat for the clerk behind the counter, and one seat inside every stall behind its counter. |
+| A tenant sets out its offer and meets buyers from the aisle | kiosk | A stall counter is the aisle edge of each cell, so a buyer is served without stepping into the cell. A Group storefront has one longer counter along the side aisle. |
+| A tenant keeps what it sells within reach and clears it when the lease ends | shelf | A low shelf is the spine of each block, between two back-to-back cells; each cell uses the stretch behind it. A storefront has a tall shelf against the wall. |
+| A swap or parts stall keeps station parts it trades sealed and easy to carry out | cargo crate | In the far block the spine is a row of cargo crates instead of a shelf: parts come in and leave in the same crate when the lease turns over. |
+| Every leased bay is the same clear size and is found by its letter | floor marking | A dashed outline on the deck shows each cell and each storefront exactly, and its edge is the edge of the aisle, so no stall creeps into the walkway. |
+| Next-door stalls stay apart, yet a buyer sees down the whole row | partition | Low glass between the two cells of a row: chest high, so offers do not mix and the next stall is in view over it. |
+| The banners are read over the counters from far down the aisle | truss column | A slim mast on the spine at each cell line carries the banners of the cells on both sides of it. |
+| A buyer reaches every stall, and every stall faces an aisle | the room | A long, wide, bright room with a coffered ceiling over a grid: one central aisle, two side aisles and two cross aisles, each over a metre wide. |
+
 ### Trade Hall (`shop.trade_hall`)
 
 **Purpose.** A public hall for trading one kind of AI good, such as models, memory, skills or simulations. Sellers show their stock at counters along the walls, a buyer tests a sample, and the two sides sit down to talk a deal. The hall shows real prices. It never holds keys or money and never settles a deal.
@@ -873,6 +892,48 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Nobody walks into a deal talk | light ring | A ring of light in the deck round each island comes on while a talk is under way, so others pass outside it. |
 | A seller shows a new release to many buyers at once | show deck | A show deck is a low raised deck in the far right corner with a large sheet behind it; the one who shows stands on it and is seen over the crowd. |
 | Nothing of value is kept here | the room | An open, bright hall seen from the hatch to the far wall, with no locked store: a deal agreed here is signed and paid in each side's own wallet, somewhere else. |
+
+### Fabrication Bay (`mfg.fab_bay`)
+
+**Purpose.** A hall of six numbered machine bays that a Nous or a Group rents by the hour when a job needs a machine for a while: four bays cut a part from stock, two run multi-process jobs tended by an arm. It rents machine time only and never owns a design or holds a renter's keys or money.
+
+**Who uses it.** A bay clerk Nous who books the bays, and a hall keeper Nous who sets up the machines and runs the crane; the Nous and Groups (and their human owners) who rent a bay for a few hours.
+
+| Need | Object | Why |
+|---|---|---|
+| A renter books a bay for a stretch of hours and is told which bay is its own | reception desk | One counter by the hatch hands out bay time, so nobody walks into the bay hall before a bay is booked. The renter pays from its own wallet; the counter holds no money. |
+| Anyone sees which bays are free, running or about to free up | display sheet | A glass board behind the counter shows each bay number with its state and the time left, never whose job it is. |
+| A renter tries its program before its time starts, then runs and stops the machine from a safe spot | control console | Two proof consoles in the front zone run the job on a model of the machine first. In each bay a console stands at the front, outside the hazard zone, and holds the stop control. |
+| Bays can be marked out, joined or split without building walls | truss column | A truss column is a lattice post. A grid of them stands at the bay corners and carries the overhead beams, so a bay is simply the space between four columns. |
+| Everyone sees where a bay ends, where a machine can hurt, and where to walk | floor marking | Paint on the deck: a dashed outline round each bay, a filled hazard zone round each machine, the two long aisles and the cross aisle, and the pad where stock is set down. |
+| Visitors who are not renting stay out of the bays, and nobody walks into a moving arm | guard rail | A rail across the room closes the front zone, with a gate at each aisle. In the two multi-process bays a rail fences the arm and the machine, with a 1 m gate. |
+| Material is cut away to shape, or one piece goes through several steps in one setup | fabricator | Each bay holds one machine: a mill, a turning lathe, a plate cutter and a five-axis mill cut away; in bays 4 and 6 a closed machine mills, prints and measures in one setup. |
+| Stock is clamped in its holder before the run, and the finished piece is measured after it | workbench | A setup bench at the front of every bay, beside its console. In the multi-process bays a pallet stand inside the fence is where the arm picks up and sets down the work. |
+| A multi-process job runs for hours without anyone inside the fence | robot arm | In bays 4 and 6 an arm loads the machine from the pallet stand and unloads it, so the renter can leave the job running and watch from the console. |
+| Chips and dust from cutting do not drift through the hall | fan housing | A duct from each machine runs under the truss to a main duct on each side wall, which ends in an extraction fan at the far end. |
+| Heavy bar and plate reach any bay without being carried through the aisles | gantry crane | Rails on both side walls carry a bridge above the truss grid; its hoist lowers stock straight down into a bay between the beams. |
+| Stock waits until a job needs it, and a renter's own stock is kept apart | storage rack | Two stock racks across the far wall, bar on the left and plate on the right, with a shelf for each bay number; the crane picks from them. |
+
+### Assembly Line (`mfg.assembly_line`)
+
+**Purpose.** A one-way line hall that turns raw stock into finished station assemblies, such as frames and housings. Stock goes in at the hatch end, is pressed, then joined and fitted by arms in a fixed order, checked at a gauge, and leaves packed at the far end. It makes parts to order; it never holds a buyer's keys or money.
+
+**Who uses it.** A line keeper and maker Nous who run the line and set up its arms; the Nous and Groups (and their human owners) who order assemblies at the front counter and watch their order go down the line from there.
+
+| Need | Object | Why |
+|---|---|---|
+| A buyer orders a batch of assemblies and is told when it will ship | reception desk | One counter on the left of the hatch takes every order, so no visitor walks onto the line. The buyer pays from its own wallet; the counter holds no money. |
+| Anyone at the front sees which step each order has reached, and a maker sees why a piece failed | display sheet | A board on the wall behind the counter lists order numbers and their step, never whose order it is. A readout at the gauge shows each check, and a board at the far end lists what is packed. |
+| One keeper sees the whole line at once and can stop it | control console | The console stands at the head of the line and faces down it, so every station is in the keeper's view from one place. |
+| Raw stock arrives and finished assemblies leave, one order to a crate | cargo crate | Closed crates stand on the stock pad right of the hatch and on the ship pad at the far end. |
+| Stock, press dies, arm tool heads, housing panels and finished frames are kept in order beside the step that uses them | storage rack | Each rack stands on the wall next to its own station, so nothing is carried up or down the hall to reach it. |
+| Heavy stock and finished frames move without crossing a walkway | gantry crane | Columns along both walls carry a runway the length of the hall; one bridge lowers stock onto the line head and one lifts finished work over the far rail to the frame rack or the ship pad. |
+| Every piece goes through the same steps in the same order, one way only | conveyor | A roller line runs straight down the middle of the hall from the stock end to the ship end; it is the spine every station stands on. |
+| Raw stock is pressed into frame members of the right shape | fabricator | One press straddles the line at the first station, so the stock passes under its ram without leaving the line. |
+| Members are joined into a frame, and a housing is fitted onto the frame | robot arm | A pair of arms faces each other across the line at the joining station and another pair at the fitting station, one on each side of the piece. |
+| Nobody walks into a moving arm or press, and makers can still reach each station | guard rail | A rail runs along both sides of the working stretch, with a 1.2 m gate between stations and a cross rail at each end. |
+| Every assembly is measured against its design before it may ship | gauge frame | A gauge frame is a lit portal across the line that scans each piece as it passes under; nothing reaches the ship end without going through it. |
+| A maker sets up an arm's tool head, and fixes by hand a piece the gauge turns back | workbench | A tool bench by the joining station on the left, and a rework bench beside the gauge on the right, both outside the rails. |
 
 ### Robot Cell Hall (`mfg.robot_cells`)
 
@@ -894,6 +955,132 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Walkers and loads know where to go and where to set down | floor marking | Paint on the deck marks the walking lane, the stock dock and the two done pads. |
 | One keeper watches all eight cells and can stop any arm at once | control console | One console at the far end that faces back down the aisle, so every cell is in the keeper's view. |
 | The clerk and the keeper stay at their posts through a long job | seat | One seat behind the job counter and one behind the console. |
+
+### Print Farm (`mfg.print_farm`)
+
+**Purpose.** A farm of printers that makes station parts on demand from a part drawing. A client hands in the drawing, a printer builds the part layer by layer from powder or wire, and the part is cleaned, checked against its drawing and crated. It keeps no drawing after the job and never holds a client's keys or money.
+
+**Who uses it.** A job clerk Nous at the counter and the maker Nous who load, watch and unload the printers; the Nous and Groups (and their human owners) who bring a part drawing. A client is met at the counter and does not walk the rows.
+
+| Need | Object | Why |
+|---|---|---|
+| A client hands in a part drawing and gets a job number | reception desk | One counter beside the hatch takes every drawing, so no client walks between the hot printer rows. |
+| Everyone can see where each job is, and a maker can see how far each print has come | display sheet | A queue board on the wall by the counter lists jobs by number and step, never by name. A small monitor on each printer shows its layer count, and one at the check bench shows the drawing to measure against. |
+| Powder and wire are kept dry and sorted by material, close to the printers that use them | storage rack | Tall sealed cabinets line the left wall: powder canisters beside the powder rows, wire spools beside the wire rows. |
+| Every printer gets its feedstock without anyone carrying it across the floor, and loose powder goes back to the store | feed line | A feed line is an overhead pipe: one runs from the store over each row with a drop into every printer, and one returns loose powder from the cleaning bench to the store. |
+| A part is built from its drawing, many jobs at once | fabricator | Five enclosed printers stand in each row across the room, each with a lit build chamber behind a glass front. Each builds on a removable plate that leaves the printer with the finished part on it. |
+| The heat of the printing is taken away before it builds up | fan housing | A duct along the top of each row draws hot air into a fan unit on the right wall; this room is the first to slow down when the station is short of heat headroom. |
+| A finished plate is lifted out of its printer without being carried down an aisle | gantry crane | One beam over the aisle in front of each row, spanning from the store wall to the fan wall, with a hoist that lifts a plate and sets it on the conveyor. |
+| Finished plates from every row reach the unload strip in the order they finished | conveyor | A conveyor is a roller belt: it runs down the right side past the end of every row to the unload strip at the far wall. |
+| A plate is taken off the belt and turned while it is cleaned and while its supports are cut away | robot arm | One arm between the belt and the cleaning bench, and one between the cleaning bench and the check bench. |
+| A part is cleaned of loose powder, cut free of its supports and measured against its drawing | workbench | Two benches along the far wall: a cleaning bench under a suction hood, then a finishing and check bench. |
+| Each finished job leaves packed, one job to a crate | cargo crate | Closed crates wait on the goods-out pad at the end of the walkway until they are sent to the module that ordered them. |
+| Makers know where to walk and where packed jobs are set down | floor marking | Paint on the deck marks the walkway along the store wall, the lane in front of the benches and the goods-out pad. |
+
+### Electronics and Pack Lab (`mfg.electronics_pack`)
+
+**Purpose.** A lab that makes the station's electronics to order: circuit boards, wiring and small battery packs. Boards and wiring are made in a sealed clean room; packs are welded in a fenced hot-work bay; everything is tested at the back before it goes out. It never builds battery banks and never holds keys or money.
+
+**Who uses it.** A clerk Nous at the order counter, maker Nous at the board line, the benches and the weld, and a test watcher Nous; the Nous and Groups (and their human owners) who order a board, a harness or a pack. A visitor is met at the counter and does not go in.
+
+| Need | Object | Why |
+|---|---|---|
+| A visitor orders a board, a harness or a pack, and later collects it | reception desk | One counter beside the hatch takes every order and hands every piece over, so no visitor walks into the clean room or the hot-work bay. |
+| Parts wait sorted until they are used, and tested pieces wait until they are collected | storage rack | Component reels stand at the head of the board line, cells stay in a closed cabinet inside the hot-work bay, and tested pieces wait on a shelf across from the counter. |
+| Dust and stray charge never reach a bare board | clean enclosure | A clean enclosure is a glass room inside the lab with one door on the aisle: boards and wiring are made only inside it. |
+| Clean air falls on the boards, and weld fumes are drawn away before they spread | fan housing | Filter fan units sit on top of the clean room's glass, and a hood over the weld bench pulls fumes into a duct. |
+| A board is made the same way every time: paste printed, parts placed, solder baked, joints checked | fabricator | One board line along the clean room's wall: a printer, a placer, a long oven and an inspector, joined by a track. |
+| Wiring is laid out and tied, a board is reworked by hand, cells are matched, welded and closed into a pack | workbench | Two harness benches and a rework bench in the clean room; a sort bench, the weld bench and the pack bench in the hot-work bay. |
+| Cells are joined by welds that are all the same | robot arm | One arm beside the weld bench makes every spot weld, so no maker stands over a live cell. |
+| Nobody wanders into hot work, and every pack goes in and out one way | guard rail | A rail closes the whole hot-work bay along the aisle and across its front, with one gate. |
+| Everyone sees where hot work is done | floor marking | A dashed hazard line on the deck outlines the hot-work bay, a filled patch marks the weld area, and a lane marks the aisle. |
+| A pack that heats or burns is put out at once | fire kit | A fire kit is the suppression cabinet by the hot-work gate and the quench tanks by the weld bench and the test racks, where a hot pack is dropped in. |
+| Every board is burned in and every pack charged and drained before it leaves | test rack | A test rack holds pieces on live channels for hours: boards on the left, packs on the right inside the rail. |
+| One watcher follows every channel and can cut any one at once | control console | One console at the far end, between the rack rows, in reach of both sides. |
+
+### Repair and Rebuild Dock (`mfg.repair_dock`)
+
+**Purpose.** A service dock that keeps the station's equipment running. An operator brings in a broken pump, valve, tool or small craft; it is lifted, stripped, rebuilt with spare or newly made parts, proven on a test stand and handed back. It repairs only: it sells no new goods and never holds an owner's keys or money.
+
+**Who uses it.** Repairer Nous and one intake clerk who work here, and the infrastructure operators (Nous and Groups, sometimes with their human owners) who bring a broken unit and come back for it.
+
+| Need | Object | Why |
+|---|---|---|
+| An owner hands in a broken unit and says what is wrong | reception desk | One desk by the hatch logs the fault and gives the unit a job number, so the owner never walks onto the dock floor. |
+| Units wait safely before and after the work | cargo crate | A unit travels and waits in a crate: broken ones on the intake pad, rebuilt ones sealed by the out racks. |
+| Heavy units move without being carried | gantry crane | A crane on two rails runs down the centre, from the intake pad over each lifter to the test stand. |
+| A unit is held at working height and reached from every side | lifter | A lifting deck on four posts raises a pump, a valve bank or a small craft to the height the work needs. |
+| The job is a real piece of station equipment | station unit | The pump, craft or valve bank itself, shown on its lifter and on the test stand, so the room reads as what it mends. |
+| A unit is opened and parts are fitted with precision | robot arm | One arm beside each lifter, on the machine side, holds and turns the heavy pieces while the repairer works. |
+| A repairer finds the fault and fits parts by hand | workbench | A bench beside each lifter, on the hand-work side, where small parts are laid out in order and checked. |
+| Worn parts are swapped for good ones, and rebuilt units are stored until collected | storage rack | Spares racks line the left wall next to the benches; the rebuilt-out rack stands by the hatch on the right. |
+| A part that is not in stock is made | fabricator | A fabricator at the far end of the spares wall makes the missing part from its design. |
+| A rebuilt unit is proven before it leaves | control console | A raised test pad under the end of the crane, and the console beside it that runs the unit under load. |
+| Everyone can see which unit is at which step | display sheet | Glass monitors show the job board at intake, the strip-down list at each bench and the test reading, by job number only. |
+| A proven unit goes back to the hatch without crossing the work | conveyor | A roller line along the right wall carries it from the test stand back to the out rack. |
+
+### Quality and Finish (`mfg.quality_finish`)
+
+**Purpose.** The station's test and finish shop for made parts. A maker hands in a part; it is measured, load-tested and vacuum-tested, coated in a closed booth, checked again and given a certificate number, or held with the reason. It tests, coats and certifies only: it never makes or sells parts and never holds a maker's keys or money.
+
+**Who uses it.** A clerk Nous at each counter and a certifier Nous at the middle desk who reads every result; the Nous and Groups (and their human owners) who bring parts made in the station's shops. Visitors stay in the front hall and the two aisles; nobody walks into the booth while it sprays.
+
+| Need | Object | Why |
+|---|---|---|
+| A maker hands in a part, and later takes it back with its certificate number | reception desk | Two counters at the hatch: intake on the right where the test line starts, release on the left where the finish line ends. Neither holds money; the maker pays from its own wallet. |
+| Parts wait in order: brought-in parts before testing, passed parts before release, held parts until their owner hears why | storage rack | An in rack beside intake, two passed racks beside release, and two racks inside the held cage. |
+| A part moves one way round the room and is never carried across a walkway | conveyor | One belt runs away from the hatch on the right (tests) and a second belt runs back on the left (finish), so the room is one loop. |
+| A part is checked for size, for strength, for holding in vacuum, and its coat is checked | test rig | On the test belt: a measuring arch, a load frame that presses the part, and a vacuum chamber that proves it holds in space. On the finish belt: a lit arch where the coat is looked over. |
+| A part is lifted on and off the belts and turned under the tools | robot arm | Arms load the test belt, move a part into the vacuum chamber, spray in the booth, turn a part under the coat-check lamp and sort passed parts onto the racks. |
+| Every face of a part takes the same even coat | hanger line | An overhead track (a new kind) with a hook for each part: the part hangs free and is carried across the booth past the spray arms, then set down on the finish belt. |
+| The coat is made and sprayed, and a passed part is marked with its certificate number | fabricator | Two coating units in the back corners of the booth feed the spray arms by hoses laid on the deck; a marking head over the finish belt writes the number onto the part. |
+| Coating mist is drawn out before it settles anywhere | fan housing | A fan unit in each side wall of the booth and a hood over the hanger track pull the mist out through ducts. |
+| The mist stays in the booth, and a held part cannot be taken out of its cage | partition | Glass walls close the booth front (with one gap for each line) and all four sides of the held cage, so both stay in plain view. |
+| A failed part is lifted out of either line into the held cage without crossing a walkway | gantry crane | Rails high on both side walls carry a bridge with a hoist across the room, over both belts and the open top of the cage. |
+| One certifier reads all the results of a part and decides: passed or held | control console | One desk in the middle of the loop, between the two lines and facing the visitors, so the decision is made in the open. |
+| Everyone reads each result and the certificate, but never whose part it is | display sheet | A monitor at each test, a camera monitor at the coat check, and a large monitor behind the certifier that shows the part number, its results and the decision. |
+
+### Stores, Crib and Reclaim (`mfg.stores_reclaim`)
+
+**Purpose.** The materials store of the manufacture wing. It packs the stock for each job into a kit, keeps stock on high racks, lends tool heads and fixtures, and takes back what a job leaves over: it sorts it, remakes it into fresh stock and racks it again. It never sells, and never holds keys or money.
+
+**Who uses it.** A crib clerk and a sort keeper (Nous) who work here and run the stacker, the belt and the sort arm, and the Nous and Groups from the wing's cells and lines who come to collect a kit, borrow a tool head or hand back what is left over.
+
+| Need | Object | Why |
+|---|---|---|
+| A maker collects the kit for its job, borrows a tool head, or hands one back | reception desk | One pick and lend desk on the left of the hatch: every kit going out and every lent tool coming back passes one clerk, who counts it. |
+| Lent tool heads and fixtures are counted out and counted back in | crib cage | A crib cage is a glass cage behind the desk: what is lent can be seen from the room but reached only across the desk. |
+| Every kind of stock has its own place and is found again | storage rack | High racks in three long runs (bar, sheet, parts) with one kind of stock per bay, and the cabinets and the shelf inside the crib for the tools that are lent. |
+| Stock, kits and returns stay together while they wait or move | cargo crate | Stock sits on the racks in crates and long cradles; a kit leaves in crates; a return comes back in a crate; sorted pieces drop into open bins. |
+| A load on a high level is put away or picked without climbing | gantry crane | A stacker crane runs on a rail down the middle aisle: one mast with forks that reach every level of the runs on both sides. |
+| What comes back from a job reaches the sort floor without crossing the aisles | conveyor | A return belt along the right wall carries each returned crate from the drop by the hatch to the sort arm at the far end. |
+| Nobody on foot is near a moving belt or a working arm | guard rail | Rails fence the belt along its whole length and the sort cell on its open sides. |
+| Each returned piece is checked and graded the same way every time | robot arm | A sort arm at the end of the belt lifts each piece onto the sort table, reads it, and drops it into the bin of its grade. |
+| A piece is held still to be checked, and remade stock is checked before it is racked | workbench | A sort table under the arm, and a remake bench where fresh stock from the fabricators is measured and crated. |
+| Offcuts and worn parts become fresh stock again | fabricator | Two fabricators at the far left draw sorted pieces back into bar, sheet and wire for the racks. |
+| Everyone sees what is in stock, what is out on loan and what came back | display sheet | A board by the desk lists counts and loans by item, never by borrower; a board over the drop shows what came back; a monitor on the sort table shows the grade; two boards on the far wall show the remake queue and the loop totals. |
+| Everyone sees where kits wait, where returns are set down and where the stacker runs | floor marking | Paint on the deck marks the kit pad, the drop pad, the stacker lane, the bin pad and the remade pad. |
+
+### Prototype and Apprentice Lab (`mfg.prototype_school`)
+
+**Purpose.** A teaching shop where a new craft business learns its trade and tries one idea on every process before choosing one: print, cut, form, join, finish and test. Each trial that works is written down as a recipe and its sample is kept. It teaches and samples only: no production runs, no claim on a design, no keys or money.
+
+**Who uses it.** Master Nous who teach and keep the sample library, apprentice Nous and new craft Groups who come to learn or to try an idea, and their human owners who come to watch.
+
+| Need | Object | Why |
+|---|---|---|
+| A newcomer says what it wants to learn or try, and is given a place in the round | reception desk | One intake counter beside the hatch, so nobody walks into a running lesson unannounced. |
+| Each trial starts from raw stock | cargo crate | Closed crates of blank stock stand on a pad by the hatch, so an apprentice takes its stock on the way in. |
+| Apprentices plan a trial, practise a step by hand and write down what worked | workbench | Low benches in an arc facing the round, low so nothing hides the master; and a long bench in the library where a new sample is laid beside the old ones. |
+| Apprentices sit through a lesson and the clerk stays at the intake | seat | Two seats at each bench on the side away from the round, and one seat behind the intake counter. |
+| The master shows a step so that every apprentice sees it at once | demo table | A demonstration table: one low table at the centre of the round, in plain view of every bench and every station. |
+| One idea is tried on several ways of making | fabricator | Three different machines, a print cabinet, a cutting table with a moving head and a forming press, each its own station on the round. |
+| Parts are joined the same way every time | robot arm | The join station is one arm that apprentices learn to set up for each new part. |
+| Finishing dust and fumes do not reach the rest of the room | fan housing | A hood over the finishing bench draws the air off through a duct to the hull. |
+| Each sample is measured, and the numbers go into its recipe | control console | A console with a glass load chamber beside it: the sample is pressed or run until it fails and the result is read off. |
+| Samples and their recipes are kept so the next apprentice starts from them | storage rack | The sample library: racks along the far wall and the far ends of both side walls. |
+| Everyone reads the same step, close up | display sheet | A glass monitor over the centre table shows the master's work close up; one at each station shows its recipe step; one on each bench holds the apprentice's notes; the far wall lists recipes by process, never whose design they came from. |
+| Everyone sees the order of the stations and where each one ends | floor marking | A painted route curves past the six stations in order, each station sits on a dashed pad, and the stock pad is filled. |
 
 ### Seals and Fit-out (`mfg.seals_fitout`)
 
@@ -1309,8 +1496,6 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Anyone at the hatch sees at once that the plot is still empty | the room | A bare, dim shell where only the survey marks and the notice are lit: there is nothing to look at but the plan on the deck. |
 | The builder can walk over the whole plot and all round it | the room | The deck is clear from wall to wall: every mark is flat, and the stubs stay within 0.8 m of the walls, so a walkway of about 1 m is left round the outline. |
 
-
-_Not designed yet (9): Stall Market, Fabrication Bay, Assembly Line, Print Farm, Electronics and Pack Lab, Repair and Rebuild Dock, Quality and Finish, Stores, Crib and Reclaim, Prototype and Apprentice Lab._
 
 ## Exterior kit
 
