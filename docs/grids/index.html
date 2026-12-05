@@ -124,6 +124,7 @@ const CITIZEN_CSS = `
 #citizen .c-card{width:100%;border-radius:14px;padding:16px 18px 14px;max-height:calc(100vh - 80px);overflow:auto}
 #citizen .c-card[hidden]{display:none}
 #citizen .c-card h2{font:600 19px/1.25 "DM Sans","Inter Tight",sans-serif;margin:0 0 4px;padding:0;border:0}
+#citizen .c-card h2:focus{outline:none} /* focused only by script, when the card opens */
 #citizen .c-card p{margin:0 0 10px;color:var(--c-muted)}
 #citizen .c-card ol{margin:0 0 12px;padding-left:22px}
 #citizen .c-card li{margin:0 0 8px}
@@ -132,7 +133,7 @@ const CITIZEN_CSS = `
 #citizen .c-card a{color:var(--c-clay)}
 #citizen .c-go{display:inline-block;background:var(--c-clay);color:var(--c-clay-ink)!important;text-decoration:none;font-weight:600;padding:7px 15px;border-radius:999px}
 #citizen .c-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-@media (max-width:640px){#citizen{left:16px;right:16px;top:64px}#citizen .c-strip{padding:4px 4px 4px 12px;font-size:13px;gap:6px}#citizen .c-sub{display:none}#citizen .c-how{padding:5px 11px;font-size:12.5px}#citizen .c-card{max-height:calc(100vh - 140px)}}
+@media (max-width:640px){#citizen{position:relative;inset:auto;padding:10px 16px 0}#citizen .c-strip{padding:4px 4px 4px 12px;font-size:13px;gap:6px}#citizen .c-sub{display:none}#citizen .c-how{padding:5px 11px;font-size:12.5px}#citizen .c-card{max-height:none}}
 `;
 /** Builds the banner in `doc` unless it was dismissed during this visit or the page is embedded (?embed=1 in a frame). Returns its root, or null. */
 function citizenBanner(doc, win) {
@@ -171,7 +172,7 @@ function citizenBanner(doc, win) {
 
   col.append(strip, card);
   root.append(style, col);
-  (doc.body || doc.documentElement).append(root);
+  (doc.body || doc.documentElement).prepend(root); // first in the page: on a phone it sits in the flow above the title
 
   const setOpen = (open) => {
     card.hidden = !open;
