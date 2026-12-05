@@ -189,7 +189,8 @@ jobs:
   brain-rs:
     name: brain-rs (cargo test, parity fixtures)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The property suites run ~1,000 generated cases each; the job passed 15 minutes on 2026-12-05.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
