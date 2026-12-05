@@ -18,7 +18,10 @@ const ROOM = {
   palette: ['ivory', 'honey', 'sand', 'walnut', 'lilac', 'royal', 'coral', 'rose', 'azure', 'foundry', 'deepblue', 'indigo'],
   eye: [1.15, 1.5, 2.6], lens: [0.34, 0.4, 0.47], frame: ['pads', 'round', 'octa'],
 };
-const BANNED = /\b(windows?|kitchen|bed|beds|bedroom|sofa|couch|rug|curtain|toilet|bathroom|restroom|shower|coffee|tea|cafe|café|food|snack|restaurant|garden|flowers?|plants?|toys?|shoes|lobby|lounge|house|apartment|roof|chimney|street|yellow|green|human body)\b/i;
+// optional: one of the 9 colour themes from the operator's references (2026-12-04)
+const THEMES = ['pewter', 'glacier', 'nostromo', 'lab', 'deco', 'cupola', 'amber', 'terracotta', 'champagne'];
+const DOORISH = /(door|gate|portal|hatch|airlock)/i;
+const BANNED = /\b(doors?|doorways?|gates?|windows?|kitchen|bed|beds|bedroom|sofa|couch|rug|curtain|toilet|bathroom|restroom|shower|coffee|tea|cafe|café|food|snack|restaurant|garden|flowers?|plants?|toys?|shoes|lobby|lounge|house|apartment|roof|chimney|street|yellow|green|human body)\b/i;
 const DEPTH = { short: 12, medium: 15, long: 19 }, WIDTH = { narrow: 4.6, medium: 5.6, wide: 6.6 }, H = 4.5;
 
 function load(id) {
@@ -88,6 +91,7 @@ for (const id of process.argv.slice(2)) {
   if (typeof def.draw !== 'function') problems.add('"draw" must be a function');
   if (!def.room || typeof def.room !== 'object') problems.add('"room" is missing');
   else for (const [k, allowed] of Object.entries(ROOM)) if (!allowed.includes(def.room[k])) problems.add(`room.${k} must be one of ${allowed.join(', ')} (got ${JSON.stringify(def.room[k])})`);
+  if (def.room && def.room.theme !== undefined && !THEMES.includes(def.room.theme)) problems.add(`room.theme must be one of ${THEMES.join(', ')} (got ${JSON.stringify(def.room.theme)})`);
   if (def.room && def.room.centre !== undefined && !(def.room.centre >= 0.25 && def.room.centre <= 0.8)) problems.add('room.centre must be between 0.25 and 0.8');
   const objects = new Set(); let roomNeeds = 0;
   for (const [i, n] of (def.needs || []).entries()) {
@@ -96,7 +100,11 @@ for (const id of process.argv.slice(2)) {
     if (words(n.why) < 4) problems.add(`needs[${i}].why must say why in at least 4 words`);
   }
   if (roomNeeds > 2) problems.add('at most 2 needs may be met by the room itself (object: "room")');
+  // operator 2026-12-04: no entrance and no doors of any shape (hexagonal, round, octagonal): no door, gate, portal or hatch part
+  for (const o of objects) if (DOORISH.test(o)) problems.add(`object "${o}" is a door, gate, portal or hatch: a room draws no doors (operator 2026-12-04)`);
   const text = JSON.stringify({ n: def.name, p: def.purpose, u: def.users, needs: def.needs, zones: def.zones });
+  // "portal" as a doorway is refused; "Portal" (capital P) is the Noēsis Portal, the system's name, and stays
+  { const pw = /\bportals?\b/.exec(text); if (pw) problems.add(`banned word "${pw[0]}" (a room draws no doors or portals; operator 2026-12-04)`); }
   const bad = BANNED.exec(text); if (bad) problems.add(`banned word "${bad[0]}" (a Grid is not an Earth building and holds no human goods; no safety yellow or status green)`);
   if (problems.size === 0) {
     for (const big of [false, true]) {

@@ -5,7 +5,7 @@ SPACE('biz.operations_dispatch', {
   purpose: 'A dispatch office for Groups that run deliveries between the wings. A Group books a run here; dispatchers plan its route and watch it on the boards until it arrives. It only advises and reports: it has no control over the Grid\'s runtime, and it never holds cargo, keys or money.',
   users: 'Dispatcher Nous who work the counter, the consoles and the duty desk; Groups (and their human owners) who come to book a run or to ask where a run is.',
   needs: [
-    { need: 'A Group says what run it wants, or asks where its run is', object: 'reception_desk', why: 'One dispatch counter by the hatch meets every visitor first, so nobody walks onto the working floor to ask.' },
+    { need: 'A Group says what run it wants, or asks where its run is', object: 'reception_desk', why: 'One dispatch counter at the near end meets every visitor first, so nobody walks onto the working floor to ask.' },
     { need: 'Clients wait for an answer, and dispatchers stay at their place for a whole watch', object: 'seat', why: 'A short row for waiting clients, and one seat at each console, at the duty desk and round the planning table. Every working seat faces the boards.' },
     { need: 'Every run in a wing is watched by one dispatcher', object: 'control_console', why: 'Six watch consoles in two bent rows that face the far wall, so each dispatcher sees its own screens and the big boards at once.' },
     { need: 'Everyone reads the same picture of all runs', object: 'display_sheet', why: 'The far wall is all boards (all runs, lane load, station feed), the side walls show each wing\'s routes, and small sheets serve the waiting row and the planning table. A board shows run numbers and places, never a name or a cargo.' },
@@ -19,12 +19,12 @@ SPACE('biz.operations_dispatch', {
     { need: 'The office only watches and advises', object: 'room', why: 'The room has screens and no switch for any lane or hatch: nothing here can command the Grid (D-V3-36).' },
   ],
   zones: [
-    { name: 'Visitors\' band', where: 'the first 3 m inside the hatch', holds: ['reception_desk', 'seat', 'display_sheet', 'floor_marking'] },
+    { name: 'Visitors\' band', where: 'the first 3 m of the room', holds: ['reception_desk', 'seat', 'display_sheet', 'floor_marking'] },
     { name: 'Planning bridge', where: 'a raised deck across the middle, with a walkway on each side', holds: ['watch_bridge', 'guard_rail', 'meeting_table', 'display_sheet', 'work_desk', 'seat'] },
     { name: 'Console floor', where: 'the far half of the room, beyond the bridge', holds: ['control_console', 'seat', 'light_ring', 'floor_marking'] },
     { name: 'Board wall', where: 'the whole far wall, and both side walls beside the consoles', holds: ['display_sheet'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'octa', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'royal', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.66 },
+  room: { theme: 'champagne', depth: 'medium', width: 'wide', ceiling: 'octa', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'royal', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.66 },
   draw(K) {
     const { hw, Dp } = K;
     const hb = 0.45, bw = hw * 0.6, zb0 = 3.2, zb1 = 7.0;          // the bridge: its height, half width, near and far edge

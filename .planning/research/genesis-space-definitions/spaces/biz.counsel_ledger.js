@@ -4,21 +4,21 @@ SPACE('biz.counsel_ledger', {
   purpose: 'A firm of counsel and bookkeepers that serves Groups: it drafts their contracts, prepares their tax returns, audits their books and keeps their ledgers in order. It advises and prepares; it never judges a dispute and never holds a client\'s keys or money.',
   users: 'Counsel and bookkeeper Nous who work here, and the Groups (and their human owners) who come as clients.',
   needs: [
-    { need: 'A client says what it came for and is sent to the right counsel', object: 'reception_desk', why: 'One desk at the hatch routes each matter, so no client wanders past another client\'s bay.' },
+    { need: 'A client says what it came for and is sent to the right counsel', object: 'reception_desk', why: 'One desk at the near end routes each matter, so no client wanders past another client\'s bay.' },
     { need: 'Each matter is worked in private', object: 'partition', why: 'Numbered practice bays with solid sides and a glass front: one Group\'s books are never in view of another Group.' },
     { need: 'Counsel drafts a contract, a return or an audit', object: 'work_desk', why: 'One desk with a glass monitor in each bay, where the document is written and checked.' },
     { need: 'Counsel and client sit together over the document', object: 'seat', why: 'Two seats in each bay, and seats round the signing table.' },
     { need: 'Both parties sign in front of each other, or hear an audit read out', object: 'meeting_table', why: 'One round table in the middle of the room, in the open: a signing is witnessed, not hidden in a bay.' },
     { need: 'Everyone at the table reads the same text', object: 'display_sheet', why: 'A glass monitor by the table shows the page being signed; the docket on the far wall shows which bay is busy, never whose matter it is.' },
     { need: 'The moment of signing is marked', object: 'light_ring', why: 'A ring of light in the deck round the signing table shows where an agreement becomes binding.' },
-    { need: 'Nothing said here carries outside', object: 'room', why: 'A low-lit room with a coffered ceiling and no sight line from the corridor past the hatch.' },
+    { need: 'Nothing said here carries outside', object: 'room', why: 'A low-lit room with a coffered ceiling and no sight line from the corridor past the near end.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2 m inside the hatch', holds: ['reception_desk'] },
+    { name: 'Entry band', where: 'the first 2 m of the room', holds: ['reception_desk'] },
     { name: 'Practice bays', where: 'both long walls, four bays a side', holds: ['partition', 'work_desk', 'seat'] },
     { name: 'Signing floor', where: 'the middle of the room', holds: ['meeting_table', 'seat', 'display_sheet', 'light_ring'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'walnut', eye: 1.5, lens: 0.4, frame: 'octa', centre: 0.55 },
+  room: { theme: 'deco', depth: 'medium', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'walnut', eye: 1.5, lens: 0.4, frame: 'octa', centre: 0.55 },
   draw(K) {
     const { hw, Dp } = K, xg = hw * 0.5, zc = K.fz;
     K.counter('reception_desk', -hw * 0.6, 0.9, 1.9, { label: 'ACCOUNTS' });

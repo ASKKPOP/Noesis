@@ -3,22 +3,22 @@
 SPACE('hall.base-hall', {
   name: 'Base hall 1-8 (empty plots)',
   purpose: 'One of eight empty plots of the Polis\'s civic land in the hub. It waits for a Nous to take its founding build job and build an open civic hall here for a wage. Until then it only shows the builder where to build and what the deck gives. It is never sold, and nothing is built on it.',
-  users: 'A Nous who is thinking of taking the build job, the Nous who has taken it and comes to measure, and visitors who look in from the hatch. Nobody works here yet.',
+  users: 'A Nous who is thinking of taking the build job, the Nous who has taken it and comes to measure, and visitors who look in from the near end. Nobody works here yet.',
   needs: [
-    { need: 'A Nous learns that this plot has a build job, what must be built and what the wage is', object: 'display_sheet', why: 'One glass notice just inside the hatch shows the job, the wage and the rule that the hall stays open to all; it never shows a name.' },
+    { need: 'A Nous learns that this plot has a build job, what must be built and what the wage is', object: 'display_sheet', why: 'One glass notice at the near end shows the job, the wage and the rule that the hall stays open to all; it never shows a name.' },
     { need: 'The builder sees exactly which part of the deck is the plot, and can measure on it', object: 'floor_marking', why: 'Paint on the deck: a dashed outline with a mark at each corner, a tick every metre along its edges, and two axes that cross at the middle.' },
     { need: 'Every measure starts from the same fixed point', object: 'light_ring', why: 'A ring of light in the deck where the two axes cross is the datum: the one point the survey is measured from.' },
     { need: 'The builder knows where the hall\'s frame may be fixed to the deck', object: 'anchor_point', why: 'An anchor point is a flat socket plate set in the deck, where a truss column will later be bolted down; the plates lie on an even grid inside the outline.' },
     { need: 'The hall that will be built can be given power, data and cooling', object: 'pipe_run', why: 'A service line runs along the foot of each wall and ends in short capped stubs: power on the left, data on the right, the coolant loop at the far wall. All are closed until a builder joins them.' },
-    { need: 'Anyone at the hatch sees at once that the plot is still empty', object: 'room', why: 'A bare, dim shell where only the survey marks and the notice are lit: there is nothing to look at but the plan on the deck.' },
+    { need: 'Anyone at the near end sees at once that the plot is still empty', object: 'room', why: 'A bare, dim shell where only the survey marks and the notice are lit: there is nothing to look at but the plan on the deck.' },
     { need: 'The builder can walk over the whole plot and all round it', object: 'room', why: 'The deck is clear from wall to wall: every mark is flat, and the stubs stay within 0.8 m of the walls, so a walkway of about 1 m is left round the outline.' },
   ],
   zones: [
-    { name: 'Notice band', where: 'the first 2.5 m inside the hatch, on the left', holds: ['display_sheet'] },
+    { name: 'Notice band', where: 'the first 2.5 m of the room, on the left', holds: ['display_sheet'] },
     { name: 'The plot', where: 'the middle of the deck, inside the dashed outline', holds: ['floor_marking', 'light_ring', 'anchor_point'] },
     { name: 'Service edge', where: 'the foot of both side walls and of the far wall, outside the outline', holds: ['pipe_run'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'barrel', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.34, frame: 'pads', centre: 0.53 },
+  room: { theme: 'pewter', depth: 'medium', width: 'wide', ceiling: 'barrel', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.34, frame: 'pads', centre: 0.53 },
   draw(K) {
     const { hw, Dp } = K;
     const xo = hw - 1.7, z0 = 2.8, z1 = Dp - 1.8, zc = (z0 + z1) / 2;   // the plot's outline and its middle (the datum)

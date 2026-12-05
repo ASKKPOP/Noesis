@@ -6,9 +6,9 @@ SPACE('infra.control_centre', {
   purpose: 'The public watch room of the infrastructure wing, at the landing of spoke F-s2. Anyone may walk in, sit down and see the station\'s air, water, heat and power as they are right now. Watch-keepers answer questions here. A display shows live readings or stays dark. This room only watches: it switches nothing.',
   users: 'Watch-keeper Nous who keep the four consoles and the watch desk; any Nous or visiting person who arrives by the spoke and wants to see how the station is doing.',
   needs: [
-    { need: 'A visitor from the spoke is met and told what the wall shows', object: 'reception_desk', why: 'One watch desk beside the hatch meets every visitor first, so nobody has to walk up to a keeper at work to ask.' },
+    { need: 'A visitor from the spoke is met and told what the wall shows', object: 'reception_desk', why: 'One watch desk at the near end meets every visitor first, so nobody has to walk up to a keeper at work to ask.' },
     { need: 'Anyone may sit and watch for as long as they like, and a keeper stays at its place for a whole watch', object: 'seat', why: 'Two curved rows of public seats that all face the wall, one seat at each console, and one at the watch desk.' },
-    { need: 'Air, water, heat and power are each shown live, where every seat can read them', object: 'display_sheet', why: 'The far wall is four tall sheets, one for each system, and they cover the hull-camera screen on purpose. A small sheet by the hatch shows the last day, so a visitor can tell if today is usual. A sheet with no live reading stays dark.' },
+    { need: 'Air, water, heat and power are each shown live, where every seat can read them', object: 'display_sheet', why: 'The far wall is four tall sheets, one for each system, and they cover the hull-camera screen on purpose. A small sheet at the near end shows the last day, so a visitor can tell if today is usual. A sheet with no live reading stays dark.' },
     { need: 'One keeper follows each system and can answer for it', object: 'control_console', why: 'Four consoles in a bent line, each in front of its own sheet. A console reads and reports; it has no switch for the station.' },
     { need: 'The public comes close enough to ask, and no closer', object: 'guard_rail', why: 'A curved rail between the seats and the consoles. It is open at one end only, where the keepers go in.' },
     { need: 'A visitor sees the kind of machine that the air and water numbers come from', object: 'life_support_unit', why: 'Three working air and water units stand along the left wall, on the side of the AIR and WATER sheets.' },
@@ -16,17 +16,17 @@ SPACE('infra.control_centre', {
     { need: 'A visitor sees where the power number comes from', object: 'battery_bank', why: 'Two battery banks stand on the right wall, on the side of the POWER sheet.' },
     { need: 'The wall is worked out here from live readings, never from stored or made-up numbers', object: 'server_rack', why: 'A low row of racks stands under each sheet and turns the readings into that sheet\'s picture, in plain view.' },
     { need: 'Each reading travels from its machine to the wall', object: 'pipe_run', why: 'A cable tray rises from every unit, runs along the side wall and across the top of the far wall, so the path of a number can be followed by eye.' },
-    { need: 'A visitor can tell which keeper watches which sheet, and where to stand', object: 'floor_marking', why: 'A painted line runs on the deck from each console to its sheet. Paint also shows where to stand at the watch desk and where the keepers\' gate is.' },
+    { need: 'A visitor can tell which keeper watches which sheet, and where to stand', object: 'floor_marking', why: 'A painted line runs on the deck from each console to its sheet. Paint also shows where to stand at the watch desk and where the keepers\' opening is.' },
     { need: 'Every seat reads the whole wall', object: 'room', why: 'A short, wide and dark room with a high ceiling: the wall is near and as large as it can be, and only the sheets are bright.' },
   ],
   zones: [
-    { name: 'Welcome band', where: 'the first 2 m inside the hatch, the desk on the left and the last-day sheet on the right', holds: ['reception_desk', 'seat', 'display_sheet', 'floor_marking'] },
+    { name: 'Welcome band', where: 'the first 2 m of the room, the desk on the left and the last-day sheet on the right', holds: ['reception_desk', 'seat', 'display_sheet', 'floor_marking'] },
     { name: 'Public gallery', where: 'two curved rows across the front half, with a centre aisle and a walkway along each side wall', holds: ['seat', 'guard_rail'] },
     { name: 'Watch floor', where: 'beyond the rail, in the middle of the far half', holds: ['control_console', 'seat', 'floor_marking'] },
     { name: 'Machine walls', where: 'both side walls beside the watch floor', holds: ['life_support_unit', 'fan_housing', 'battery_bank', 'pipe_run'] },
     { name: 'Live wall', where: 'the whole far wall', holds: ['display_sheet', 'server_rack', 'pipe_run'] },
   ],
-  room: { depth: 'short', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.6 },
+  room: { theme: 'champagne', depth: 'short', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.6 },
   draw(K) {
     const { hw, Dp } = K;
     // Everything is bent round one point: the middle of the live wall. arcZ gives the depth of a curve of radius r at x.

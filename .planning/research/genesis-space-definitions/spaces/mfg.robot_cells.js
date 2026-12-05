@@ -5,13 +5,13 @@ SPACE('mfg.robot_cells', {
   purpose: 'A hall of eight fenced robot cells that a Nous or a Group rents by the job. The renter brings a design and its stock, a cell\'s arm makes the station part, and the finished piece is handed back. The hall rents machine time only: it never owns a design and never holds a renter\'s keys or money.',
   users: 'A job clerk and a hall keeper (Nous) who work here, and the Nous and Groups (and their human owners) who rent a cell for one job and come to watch it being made.',
   needs: [
-    { need: 'A renter books one cell for one job and is told which cell is free', object: 'reception_desk', why: 'One job counter beside the hatch, so nobody walks down the aisle before a cell is theirs.' },
-    { need: 'A job\'s stock waits to be carried in, and its finished piece waits to be collected', object: 'cargo_crate', why: 'Stock comes and goes in closed crates: they stand on the dock by the hatch and on the done pads at the far end.' },
+    { need: 'A renter books one cell for one job and is told which cell is free', object: 'reception_desk', why: 'One job counter at the near end, so nobody walks down the aisle before a cell is theirs.' },
+    { need: 'A job\'s stock waits to be carried in, and its finished piece waits to be collected', object: 'cargo_crate', why: 'Stock comes and goes in closed crates: they stand on the dock at the near end and on the done pads at the far end.' },
     { need: 'Loads reach every cell without being pushed through the walkway', object: 'gantry_crane', why: 'A rail along each side wall, a bridge beam across the hall and a hoist under it: a crate travels above the fences and the arms.' },
     { need: 'A part is made the same way every time, for any design', object: 'robot_arm', why: 'One arm in each cell does the work; it is set up again for each new job.' },
     { need: 'The piece is held still while the arm works on it', object: 'workbench', why: 'One bench in each cell, under the arm\'s tool and in view of the aisle.' },
     { need: 'A job\'s stock and tool heads stay in its own cell', object: 'storage_rack', why: 'One rack on the hull wall of each cell, so one renter\'s parts never mix with the next cell\'s.' },
-    { need: 'Nobody walks into a moving arm, and each job stays apart from the next', object: 'guard_rail', why: 'A rail fences every cell on its three open sides; the only way in is a 1.2 m gate on the aisle.' },
+    { need: 'Nobody walks into a moving arm, and each job stays apart from the next', object: 'guard_rail', why: 'A rail fences every cell on its three open sides; the only way in is a 1.2 m opening on the aisle.' },
     { need: 'Everyone sees how far an arm can reach before it moves', object: 'light_ring', why: 'A ring of light in the deck round each arm marks its full reach; the aisle rail stands 1 m outside it.' },
     { need: 'A renter follows the job without going in, and anyone sees which cells are free', object: 'display_sheet', why: 'A glass monitor on each cell\'s fence shows that job\'s step; two boards on the far wall show free, busy or done for each cell, never whose job it is.' },
     { need: 'Walkers and loads know where to go and where to set down', object: 'floor_marking', why: 'Paint on the deck marks the walking lane, the stock dock and the two done pads.' },
@@ -19,12 +19,12 @@ SPACE('mfg.robot_cells', {
     { need: 'The clerk and the keeper stay at their posts through a long job', object: 'seat', why: 'One seat behind the job counter and one behind the console.' },
   ],
   zones: [
-    { name: 'Job counter and stock dock', where: 'the first 2.8 m inside the hatch: the counter on the left, the dock on the right', holds: ['reception_desk', 'seat', 'cargo_crate', 'floor_marking'] },
+    { name: 'Job counter and stock dock', where: 'the first 2.8 m of the room: the counter on the left, the dock on the right', holds: ['reception_desk', 'seat', 'cargo_crate', 'floor_marking'] },
     { name: 'Central aisle', where: 'a 3 m lane down the middle, with the crane overhead', holds: ['floor_marking', 'gantry_crane', 'cargo_crate'] },
     { name: 'Eight fenced cells', where: 'both sides of the aisle, four cells a side, cells 1 to 4 on the left and 5 to 8 on the right', holds: ['guard_rail', 'robot_arm', 'workbench', 'storage_rack', 'light_ring', 'display_sheet'] },
     { name: 'Keeper\'s end', where: 'the last 3 m before the far wall', holds: ['control_console', 'seat', 'display_sheet', 'cargo_crate', 'floor_marking'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'foundry', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
+  room: { theme: 'champagne', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'foundry', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K, crate = '#c9a77c';
     const xa = 1.5;                               // the aisle's half width: the cell fences stand here

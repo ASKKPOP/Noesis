@@ -8,26 +8,26 @@ SPACE('infra.data_hall', {
   purpose: 'The Grid\'s shared machine hall. Its compute racks run shared jobs for any citizen, its record racks keep two sealed copies of the Grid\'s records, and its trunk joins every space on the station to the network. It keeps the machines running and cool; it never reads what it stores and never holds anyone\'s keys or money.',
   users: 'Keeper Nous who run the hall and fitter Nous who swap failed parts. Other Nous, Groups and visiting people come only as far as the front desk.',
   needs: [
-    { need: 'A visitor asks for shared compute, reports a fault, or asks how the hall is doing', object: 'reception_desk', why: 'One desk beside the hatch answers every question, so no visitor has to walk among the machines.' },
-    { need: 'Only keepers and fitters walk among the machines', object: 'guard_rail', why: 'A rail across the whole room behind the desk, with one gate at the spine: a visitor sees the hall but does not enter it.' },
-    { need: 'A failed part is swapped for a spare without delay', object: 'cargo_crate', why: 'Spare modules come in sealed crates and wait on the right of the hatch, before the rail, where a fitter picks one up on the way in.' },
+    { need: 'A visitor asks for shared compute, reports a fault, or asks how the hall is doing', object: 'reception_desk', why: 'One desk at the near end answers every question, so no visitor has to walk among the machines.' },
+    { need: 'Only keepers and fitters walk among the machines', object: 'guard_rail', why: 'A rail across the whole room behind the desk, with one opening at the spine: a visitor sees the hall but does not enter it.' },
+    { need: 'A failed part is swapped for a spare without delay', object: 'cargo_crate', why: 'Spare modules come in sealed crates and wait on the right at the near end, before the rail, where a fitter picks one up on the way in.' },
     { need: 'Shared jobs run for any citizen, day and night', object: 'server_rack', why: 'Two long rows of tall compute racks, one on each side, fronts toward the middle. They stand nearest the cooling columns because they make the most heat.' },
     { need: 'The Grid\'s records stay whole even if one row fails', object: 'server_rack', why: 'Two rows of low, sealed record racks along the spine, copy A on the left and copy B on the right: a fault on one side leaves the other copy whole.' },
     { need: 'Heat is taken out of the hall all the time', object: 'life_support_unit', why: 'Eight cooling columns stand along the two side walls. Each one chills water and passes the heat to the hull.' },
     { need: 'Chilled water reaches every rack', object: 'pipe_run', why: 'A header pipe runs above each compute row, fed by a short pipe from each cooling column. A thin branch drops to each block of record racks. One cross pipe joins the two sides, so either side can feed the other.' },
     { need: 'The racks keep running when the power supply stops for a moment', object: 'battery_bank', why: 'Four tall battery banks at the far end, two on each side wall, store enough power to carry the hall through a gap.' },
-    { need: 'Every space on the station is joined to the network', object: 'cable_tray', why: 'A new part kind: an open overhead tray that carries the trunk cables. One runs above each side aisle, from the hatch wall (out to the Grid) to the patch board on the far wall.' },
+    { need: 'Every space on the station is joined to the network', object: 'cable_tray', why: 'A new part kind: an open overhead tray that carries the trunk cables. One runs above each side aisle, from the near end wall (out to the Grid) to the patch board on the far wall.' },
     { need: 'A keeper joins, moves or cuts a link, and watches every row from one place', object: 'control_console', why: 'One wide console at the far end of the spine. The keeper stands at it facing the boards, and turns round to see down the whole spine.' },
     { need: 'Everyone sees the state of the hall at a glance', object: 'display_sheet', why: 'A load board on the rail shows visitors how busy each row is. Three boards on the far wall show cooling, links (the patch board) and stored power. No board shows whose job or whose record is on a rack.' },
     { need: 'The machines stay cold, and the light strip on each rack is easy to read', object: 'room', why: 'A long, dark, cold hall with a high flat ceiling: only the rack lights and the boards are bright, and there is space overhead for pipes and trays.' },
   ],
   zones: [
-    { name: 'Front desk and spares', where: 'the first 2.7 m inside the hatch, before the rail: the desk on the left, the spare crates on the right', holds: ['reception_desk', 'display_sheet', 'cargo_crate', 'guard_rail'] },
-    { name: 'Spine and record rows', where: 'the middle of the room: a 2.2 m walkway from the gate to the console, with a row of low record racks on each side', holds: ['server_rack', 'pipe_run'] },
+    { name: 'Front desk and spares', where: 'the first 2.7 m of the room, before the rail: the desk on the left, the spare crates on the right', holds: ['reception_desk', 'display_sheet', 'cargo_crate', 'guard_rail'] },
+    { name: 'Spine and record rows', where: 'the middle of the room: a 2.2 m walkway from the opening to the console, with a row of low record racks on each side', holds: ['server_rack', 'pipe_run'] },
     { name: 'Compute rows on chilled water', where: 'outside the record rows on both sides: a side aisle under the trunk tray, a row of tall compute racks under the water header, a wall aisle, then the cooling columns on the side wall', holds: ['server_rack', 'life_support_unit', 'pipe_run', 'cable_tray'] },
     { name: 'Keeper\'s end: patch board and stored power', where: 'the last 4 m before the far wall', holds: ['control_console', 'display_sheet', 'battery_bank', 'cable_tray'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.47, frame: 'pads', centre: 0.5 },
+  room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.47, frame: 'pads', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K, crate = '#c9a77c', sealed = '#c8d6e0';
     const zR = 2.7;                                  // the rail: visitors stay on the hatch side of it

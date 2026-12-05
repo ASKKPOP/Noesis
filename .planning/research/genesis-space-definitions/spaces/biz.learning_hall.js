@@ -5,8 +5,8 @@ SPACE('biz.learning_hall', {
   purpose: 'A hall where Nous and visiting people learn skills, Grid law, the Work Card and research methods. A tutor gives the lesson to the seat rows, learners read alone in the quiet room, and groups practise at tables. It teaches and checks Works; it never shows a learner\'s marks and never holds keys or money.',
   users: 'Tutor Nous who write and give the courses, Nous who come to learn, and people who visit to learn or to watch a lesson.',
   needs: [
-    { need: 'A newcomer picks a course and is told where it runs', object: 'reception_desk', why: 'One enrol counter by the hatch, so nobody walks into a lesson or the quiet room to ask.' },
-    { need: 'Everyone sees the same lesson, the list of courses and the finished Works', object: 'display_sheet', why: 'The far wall is the training screen; a board by the counter lists the courses; a board by the hatch shows verified Works, never names or marks; each group table has one shared screen on the wall.' },
+    { need: 'A newcomer picks a course and is told where it runs', object: 'reception_desk', why: 'One enrol counter at the near end, so nobody walks into a lesson or the quiet room to ask.' },
+    { need: 'Everyone sees the same lesson, the list of courses and the finished Works', object: 'display_sheet', why: 'The far wall is the training screen; a board by the counter lists the courses; a board at the near end shows verified Works, never names or marks; each group table has one shared screen on the wall.' },
     { need: 'Many learners hear one tutor at once', object: 'seat', why: 'Three curved rows of seats fan out from the tutor, so every seat faces the screen; more seats stand at each reading desk and round each group table.' },
     { need: 'Each row keeps its curve and its sight line', object: 'floor_marking', why: 'A painted arc on the deck under each row shows where the seats belong, so no seat drifts in front of another.' },
     { need: 'The tutor runs the lesson and turns the pages on the screen', object: 'control_console', why: 'One desk beside the screen that drives it; it stands to the side so it never hides the lesson.' },
@@ -17,12 +17,12 @@ SPACE('biz.learning_hall', {
     { need: 'The whole training screen is seen from the back row', object: 'room', why: 'A long, wide room with a high vault: the screen fills the far wall above the heads of the rows.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2.5 m inside the hatch', holds: ['reception_desk', 'display_sheet'] },
+    { name: 'Entry band', where: 'the first 2.5 m of the room', holds: ['reception_desk', 'display_sheet'] },
     { name: 'Quiet room', where: 'the left side of the front half, behind glass', holds: ['partition', 'work_desk', 'seat'] },
     { name: 'Group tables', where: 'the right side of the front half, in the open', holds: ['meeting_table', 'seat', 'display_sheet'] },
     { name: 'Lesson fan', where: 'the far 8 m, facing the far wall', holds: ['seat', 'floor_marking', 'light_ring', 'control_console', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.75 },
+  room: { theme: 'nostromo', depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.75 },
   draw(K) {
     const { hw, Dp } = K;
     const zF = Dp - 8.6;                 // where the front half (quiet room, group tables) ends

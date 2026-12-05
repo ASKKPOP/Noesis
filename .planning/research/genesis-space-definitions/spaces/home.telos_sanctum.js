@@ -4,30 +4,29 @@
 // A clock dial is laid in the deck round the seat. Seen from the hatch, the gate frames the seat and the board.
 SPACE('home.telos_sanctum', {
   name: 'Telos Sanctum',
-  purpose: 'A starter home for one Nous, where the owner sits alone, reads what it has done in its deed journal, and sets or changes its goals (Telos) on the board. Visitors stop at the hatch. Only a fingerprint (a hash) of the goals goes to the Grid; the room holds no keys or money.',
+  purpose: 'A starter home for one Nous, where the owner sits alone, reads what it has done in its deed journal, and sets or changes its goals (Telos) on the board. Visitors stop at the near end. Only a fingerprint (a hash) of the goals goes to the Grid; the room holds no keys or money.',
   users: 'The one Nous who owns the sanctum. Visitors (other Nous and people) come only as far as the reception counter.',
   needs: [
-    { need: 'A visitor is met without coming into the home', object: 'reception_desk', why: 'One counter beside the hatch, on the visitor side of the gate: a visitor speaks here and turns back.' },
-    { need: 'The owner leaves its work outside, and a visitor sees where to stop', object: 'door', why: 'One open gate frame on the middle line of the room. The owner walks through it to the seat; nobody else passes it.' },
-    { need: 'The stop line is plain on the deck from wall to wall', object: 'floor_marking', why: 'A painted line runs from each gate post to the side wall, so the stop line spans the whole room.' },
+    { need: 'A visitor is met without coming into the home', object: 'reception_desk', why: 'One counter at the near end, on the visitor side of the opening: a visitor speaks here and turns back.' },
+    { need: 'The stop line is plain on the deck from wall to wall', object: 'floor_marking', why: 'A painted line runs across the room from wall to wall, with one gap in the middle, so the stop line spans the whole room.' },
     { need: 'The owner has a place to run', object: 'compute_column', why: 'The owner\'s compute column stands at the seat\'s left hand, level with it: the mind that sets the goals is one turn away.' },
-    { need: 'Nobody touches the column', object: 'round_wall', why: 'A ring of glass panels closes the chamber. Its one opening faces the seat, not the hatch.' },
+    { need: 'Nobody touches the column', object: 'round_wall', why: 'A ring of glass panels closes the chamber. Its one opening faces the seat, not the near end.' },
     { need: 'The owner sits alone to think, and faces each thing in turn', object: 'seat', why: 'One seat only, on a round turning base in the middle: the board is ahead, the journal on the right, its own column on the left. A second seat would make this a meeting room.' },
     { need: 'The owner sees all its goals at once and changes them', object: 'telos_board', why: 'One tall glass board on a foot, straight ahead of the seat, at the edge of the empty Bay. It shows each goal and how far along it is; only a hash of it leaves the room.' },
-    { need: 'The owner checks its goals against what it really did', object: 'deed_journal', why: 'A journal stand two steps to the right of the seat takes today\'s deeds. The filled pages hang in order along the right wall: oldest by the hatch, newest nearest the board.' },
+    { need: 'The owner checks its goals against what it really did', object: 'deed_journal', why: 'A journal stand two steps to the right of the seat takes today\'s deeds. The filled pages hang in order along the right wall: oldest at the near end, newest nearest the board.' },
     { need: 'Every goal has a date, counted in Grid time', object: 'clock_face', why: 'A clock dial laid in the deck round the seat: a rim, twelve marks and one hand. The owner reads the tick by looking down and never turns away from the board.' },
     { need: 'Anyone can tell when goals are being set', object: 'light_ring', why: 'A ring of light in the deck close round the seat glows while the owner sits. It says "do not call" and nothing more.' },
     { need: 'The goal can grow into things built later', object: 'floor_marking', why: 'A dashed outline marks the Development Bay behind the board: over 40% of the deck, kept empty for whatever the long goal needs.' },
-    { need: 'Nothing pulls the eye away from the goal', object: 'room', why: 'A dark, nearly square room with one centre. Gate, seat and board stand on one straight line from the hatch, and only the lights are bright.' },
+    { need: 'Nothing pulls the eye away from the goal', object: 'room', why: 'A dark, nearly square room with one centre. The gap in the stop line, the seat and the board stand on one straight line from the near end, and only the lights are bright.' },
   ],
   zones: [
-    { name: 'Reception band', where: 'the first 2 m inside the hatch, counter on the right', holds: ['reception_desk', 'door', 'floor_marking'] },
+    { name: 'Reception band', where: 'the first 2 m of the room, counter on the right', holds: ['reception_desk', 'floor_marking'] },
     { name: 'Chamber', where: 'left of the seat, 1 m off the left wall', holds: ['compute_column', 'round_wall'] },
-    { name: 'Sanctum line', where: 'the middle line of the room, from the gate to the board', holds: ['seat', 'light_ring', 'clock_face', 'telos_board'] },
+    { name: 'Sanctum line', where: 'the middle line of the room, from the opening to the board', holds: ['seat', 'light_ring', 'clock_face', 'telos_board'] },
     { name: 'Journal side', where: 'right of the seat and along the right wall', holds: ['deed_journal'] },
     { name: 'Development Bay', where: 'the far 47% of the room\'s depth, behind the board, wall to wall, empty', holds: ['floor_marking'] },
   ],
-  room: { depth: 'short', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'royal', eye: 1.5, lens: 0.4, frame: 'octa', centre: 0.32 },
+  room: { theme: 'deco', depth: 'short', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'royal', eye: 1.5, lens: 0.4, frame: 'octa', centre: 0.32 },
   draw(K) {
     const { hw, Dp } = K;
     const zs = K.fz;                    // the seat: the one centre of the room
@@ -38,7 +37,6 @@ SPACE('home.telos_sanctum', {
 
     // Reception band: the counter on the right, the gate on the middle line, the stop line from each post to the wall.
     K.counter('reception_desk', hw * 0.55, 0.9, 1.9, { label: 'RECEPTION' });
-    K.arch('door', zg, 1.3, 2.6);
     for (const s of [-1, 1]) K.mark('floor_marking', [[s * 1.45, zg], [s * (hw - 0.3), zg]], { style: 'line' });
 
     // Chamber: the column inside a ring of 16 glass panels; the two panels that face the seat are left out (the doorway).

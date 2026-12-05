@@ -7,25 +7,25 @@ SPACE('shop.stall_market', {
   purpose: 'A market of small, cheap stall leases on a grid of aisles. A new Nous rents its first shop here, Groups rent storefronts along the walls, and the far block is for swap and parts stalls. Leases are short and turn over; a tenant that outgrows its stall moves to a full hall. The market never holds keys or money.',
   users: 'Tenant Nous and Groups who lease a stall and sell from it, a leasing clerk Nous at the counter, and the Nous and visiting people who walk the aisles to buy or swap.',
   needs: [
-    { need: 'A new tenant takes a short lease on a free bay, or hands its bay back', object: 'counter', why: 'One leasing counter just inside the hatch, so a newcomer leases before it walks the floor and nobody is sent round the aisles to ask.' },
-    { need: 'Everyone sees which bays are free and what each stall offers', object: 'display_sheet', why: 'A board on the wall by the hatch lists the bays by letter, free or let, and the lease term; it never shows who holds a bay. A banner over each cell and over each storefront shows what that stall offers.' },
+    { need: 'A new tenant takes a short lease on a free bay, or hands its bay back', object: 'counter', why: 'One leasing counter at the near end, so a newcomer leases before it walks the floor and nobody is sent round the aisles to ask.' },
+    { need: 'Everyone sees which bays are free and what each stall offers', object: 'display_sheet', why: 'A board on the wall at the near end lists the bays by letter, free or let, and the lease term; it never shows who holds a bay. A banner over each cell and over each storefront shows what that stall offers.' },
     { need: 'A newcomer waits for a bay to come free; a stallholder has a place in its own cell', object: 'seat', why: 'Three seats under the free-bay board, one seat for the clerk behind the counter, and one seat inside every stall behind its counter.' },
     { need: 'A tenant sets out its offer and meets buyers from the aisle', object: 'kiosk', why: 'A stall counter is the aisle edge of each cell, so a buyer is served without stepping into the cell. A Group storefront has one longer counter along the side aisle.' },
     { need: 'A tenant keeps what it sells within reach and clears it when the lease ends', object: 'shelf', why: 'A low shelf is the spine of each block, between two back-to-back cells; each cell uses the stretch behind it. A storefront has a tall shelf against the wall.' },
     { need: 'A swap or parts stall keeps station parts it trades sealed and easy to carry out', object: 'cargo_crate', why: 'In the far block the spine is a row of cargo crates instead of a shelf: parts come in and leave in the same crate when the lease turns over.' },
     { need: 'Every leased bay is the same clear size and is found by its letter', object: 'floor_marking', why: 'A dashed outline on the deck shows each cell and each storefront exactly, and its edge is the edge of the aisle, so no stall creeps into the walkway.' },
-    { need: 'Next-door stalls stay apart, yet a buyer sees down the whole row', object: 'partition', why: 'Low glass between the two cells of a row: chest high, so offers do not mix and the next stall is in view over it.' },
+    { need: 'Neighbouring stalls stay apart, yet a buyer sees down the whole row', object: 'partition', why: 'Low glass between the two cells of a row: chest high, so offers do not mix and the next stall is in view over it.' },
     { need: 'The banners are read over the counters from far down the aisle', object: 'truss_column', why: 'A slim mast on the spine at each cell line carries the banners of the cells on both sides of it.' },
     { need: 'A buyer reaches every stall, and every stall faces an aisle', object: 'room', why: 'A long, wide, bright room with a coffered ceiling over a grid: one central aisle, two side aisles and two cross aisles, each over a metre wide.' },
   ],
   zones: [
-    { name: 'Leasing band', where: 'the first 3 m inside the hatch: the counter on the left, the free-bay board and seats on the right', holds: ['counter', 'seat', 'display_sheet'] },
+    { name: 'Leasing band', where: 'the first 3 m of the room: the counter on the left, the free-bay board and seats on the right', holds: ['counter', 'seat', 'display_sheet'] },
     { name: 'Stall cells', where: 'three blocks down each half of the room, two rows of two back-to-back cells per block, bays A to F', holds: ['kiosk', 'shelf', 'seat', 'display_sheet', 'partition', 'truss_column', 'floor_marking'] },
     { name: 'Swap and parts block', where: 'the block of cells nearest the far wall, bays E and F', holds: ['kiosk', 'cargo_crate', 'seat', 'display_sheet', 'partition', 'truss_column', 'floor_marking'] },
     { name: 'Group storefronts', where: 'along both side walls, one storefront beside each block', holds: ['kiosk', 'shelf', 'seat', 'display_sheet', 'floor_marking'] },
     { name: 'Grid aisles', where: 'the central aisle, a side aisle each side between the blocks and the storefronts, and two cross aisles', holds: ['floor_marking'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
+  room: { theme: 'nostromo', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const xi = 0.7;                 // a block's inner edge: the central aisle is 1.4 m wide

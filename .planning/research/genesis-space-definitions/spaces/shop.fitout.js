@@ -5,27 +5,27 @@ SPACE('shop.fitout', {
   purpose: 'A shop that supplies what a Nous adds to its hab module: lights, wall panels, consoles, lockers and whole fit-out kits. A visitor sees each part fitted at true size, finds it on the shelf across the aisle and orders it. The shop sells parts; it does not build hab modules, and it never holds a buyer\'s keys or money.',
   users: 'Shopkeeper Nous who run the counter, the shelves and the crane; Nous who are fitting out a hab module, and the people who visit with them.',
   needs: [
-    { need: 'A visitor is met, says which hab module it is fitting out, and places its order', object: 'counter', why: 'One counter beside the hatch is the first thing a visitor meets and the last on the way out. The buyer pays from its own wallet; the counter holds no money.' },
-    { need: 'A visitor looks up a part and checks that it fits its module, without waiting for a shopkeeper', object: 'kiosk', why: 'Two catalogue stations by the hatch show every part, its size and the module sizes it fits. They only show; they take no payment.' },
+    { need: 'A visitor is met, says which hab module it is fitting out, and places its order', object: 'counter', why: 'One counter at the near end is the first thing a visitor meets and the last on the way out. The buyer pays from its own wallet; the counter holds no money.' },
+    { need: 'A visitor looks up a part and checks that it fits its module, without waiting for a shopkeeper', object: 'kiosk', why: 'Two catalogue stations at the near end show every part, its size and the module sizes it fits. They only show; they take no payment.' },
     { need: 'Each class of part is shown on its own, fitted as it would be in a hab', object: 'partition', why: 'A solid partition closes the far side of each bay: it is a stretch of hab wall at true size with the parts fixed to it. The partitions grow longer and taller toward the far wall, as the parts do.' },
-    { need: 'A visitor sees how much of a module a part takes up, and finds the way through the shop', object: 'floor_marking', why: 'A dashed outline on the deck of each bay is the footprint of one hab module at true size. A painted band is the aisle from the hatch to the kit floor, and a dashed pad shows where a kit is packed.' },
+    { need: 'A visitor sees how much of a module a part takes up, and finds the way through the shop', object: 'floor_marking', why: 'A dashed outline on the deck of each bay is the footprint of one hab module at true size. A painted band is the aisle from the near end to the kit floor, and a dashed pad shows where a kit is packed.' },
     { need: 'A light is judged while it is lit', object: 'light', why: 'The first bay is a lamp wall: rows of lamps that are on, tube lamps along the hull side, and standing lamps that each throw a pool of light on the deck.' },
     { need: 'Wall panels are compared side by side', object: 'wall_panel', why: 'A wall panel is a flat plate that clips to a hab wall: a screen plate, a switch plate or a plain cover. The second bay shows them fixed to its partition and loose on two sample stands.' },
     { need: 'A console is tried before it is ordered', object: 'control_console', why: 'The third bay has a console bank on its partition and one console standing free, both switched on.' },
-    { need: 'A locker is opened and measured', object: 'locker', why: 'A locker is a store unit with a door, made for a hab. The fourth bay shows a full-height run on its partition and a low one standing free.' },
-    { need: 'The part seen in a bay is found in stock', object: 'shelf', why: 'Four shelf rows stand across the aisle, one opposite each bay and of the same class. Small parts are on low shelves near the hatch; large parts are on tall shelves near the crane.' },
+    { need: 'A locker is opened and measured', object: 'locker', why: 'A locker is a store unit with a closing front, made for a hab. The fourth bay shows a full-height run on its partition and a low one standing free.' },
+    { need: 'The part seen in a bay is found in stock', object: 'shelf', why: 'Four shelf rows stand across the aisle, one opposite each bay and of the same class. Small parts are on low shelves at the near end; large parts are on tall shelves near the crane.' },
     { need: 'A visitor knows which bay and which row hold which class, and what is in stock', object: 'display_sheet', why: 'A glass sheet at the end of each partition and on each shelf row lists sizes and stock. A sheet by the counter shows prices, and one on the far wall lists kits by order number, never by buyer.' },
     { need: 'A whole fit-out goes out as one kit', object: 'cargo_crate', why: 'A kit is one crate that holds every part of an order. Crates are packed on the pad and stacked by the far wall until they are sent on to the buyer\'s hab.' },
-    { need: 'A packed crate is too heavy to carry', object: 'gantry_crane', why: 'A crane on two portal frames over the kit floor lifts each crate from the pad to the stack.' },
+    { need: 'A packed crate is too heavy to carry', object: 'gantry_crane', why: 'A crane on two frames over the kit floor lifts each crate from the pad to the stack.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2.4 m inside the hatch: catalogue stations on the left, the order counter on the right', holds: ['kiosk', 'counter', 'display_sheet'] },
+    { name: 'Entry band', where: 'the first 2.4 m of the room: catalogue stations on the left, the order counter on the right', holds: ['kiosk', 'counter', 'display_sheet'] },
     { name: 'Fit-out bays', where: 'the left side, four bays one behind the other: lights, panels, consoles, lockers', holds: ['partition', 'floor_marking', 'light', 'wall_panel', 'control_console', 'locker', 'display_sheet'] },
-    { name: 'Aisle', where: 'the middle of the room, from the hatch to the kit floor', holds: ['floor_marking'] },
+    { name: 'Aisle', where: 'the middle of the room, from the near end to the kit floor', holds: ['floor_marking'] },
     { name: 'Shelf rows', where: 'the right side, four rows across, each opposite the bay of its class', holds: ['shelf', 'display_sheet'] },
     { name: 'Kit floor', where: 'the last 5 m, under the crane', holds: ['gantry_crane', 'cargo_crate', 'floor_marking', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'honey', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.5 },
+  room: { theme: 'cupola', depth: 'long', width: 'wide', ceiling: 'octa', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'honey', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const xa = 1.4;                         // half the width of the aisle
@@ -97,7 +97,7 @@ SPACE('shop.fitout', {
       K.sign(CLASS[i], xa + 0.95, rh + 0.9, zr + 0.3);
     }
 
-    // ---- Kit floor: the crane on two portal frames, the packing pad, the crate being lifted, the stacks ----
+    // ---- Kit floor: the crane on two frames, the packing pad, the crate being lifted, the stacks ----
     const half = 2.7, zg0 = Dp - 4.4, zg1 = Dp - 1.8, zb = Dp - 3.1;
     K.arch('gantry_crane', zg0, half, 2.7);
     K.arch('gantry_crane', zg1, half, 2.7);

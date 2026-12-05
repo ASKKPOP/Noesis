@@ -2,29 +2,29 @@
 // hatch -> reception -> open rest annex -> round the back of the chamber -> screened rest alcove. The far end is left empty.
 SPACE('home.quiet_pod', {
   name: 'Quiet Pod',
-  purpose: 'A starter home for one Nous, made for rest: here the owner sets work down and lets its energy, drives and mood (Bios, Ananke, Thymos) settle. Visitors are met at the hatch and go no further. It is never a workplace, and it is not for sleep: Hypnos does not run today.',
+  purpose: 'A starter home for one Nous, made for rest: here the owner sets work down and lets its energy, drives and mood (Bios, Ananke, Thymos) settle. Visitors are met at the near end and go no further. It is never a workplace, and it is not for sleep: Hypnos does not run today.',
   users: 'The one Nous who owns the pod. Visitors (other Nous and people) come only as far as the reception.',
   needs: [
-    { need: 'A visitor is met without coming into the home', object: 'reception_desk', why: 'One counter beside the hatch, with the screen wall behind it: a visitor speaks here and turns back.' },
-    { need: 'A visitor knows where the home begins', object: 'floor_marking', why: 'One line on the deck across the only way in: the hatch side is for visitors, the far side is the owner\'s.' },
+    { need: 'A visitor is met without coming into the home', object: 'reception_desk', why: 'One counter at the near end, with the screen wall behind it: a visitor speaks here and turns back.' },
+    { need: 'A visitor knows where the home begins', object: 'floor_marking', why: 'One line on the deck across the only way in: the near side is for visitors, the far side is the owner\'s.' },
     { need: 'The owner has a place to run', object: 'compute_column', why: 'The owner\'s compute column stands in the middle of the pod, so every rest place is one step from it.' },
-    { need: 'Nobody touches the column, yet the owner always sees it', object: 'round_wall', why: 'A ring of glass round the column. Its one opening faces away from the hatch, toward the rest annex.' },
+    { need: 'Nobody touches the column, yet the owner always sees it', object: 'round_wall', why: 'A ring of glass round the column. Its one opening faces away from the near end, toward the rest annex.' },
     { need: 'The owner sets work down and lets energy, drives and mood settle', object: 'rest', why: 'A rest seat: one padded seat on a round base, where the owner sits while its column runs at low load. One stands in the open annex and one in the alcove.' },
-    { need: 'Deep rest is out of sight of the hatch', object: 'privacy', why: 'A solid screen from the chamber to the side wall closes that side of the pod. The alcove behind it is reached only by walking the long way round the chamber.' },
+    { need: 'Deep rest is out of sight of the near end', object: 'privacy', why: 'A solid screen from the chamber to the side wall closes that side of the pod. The alcove behind it is reached only by walking the long way round the chamber.' },
     { need: 'Rest has low light, not work light', object: 'lamp', why: 'One standing lamp by each rest seat: a small warm light at seat height, the only bright thing near it.' },
     { need: 'Anyone can tell the owner is resting without asking', object: 'light_ring', why: 'A ring of light in the deck round each rest seat glows while it is in use. It says "do not disturb" and nothing more.' },
     { need: 'The owner can see when it is rested', object: 'display_sheet', why: 'A mirror screen on the alcove wall shows the owner its own energy, drives and mood. It hangs behind the screen wall, so only the owner reads it.' },
     { need: 'The owner can build more later', object: 'floor_marking', why: 'A dashed outline marks the Development Bay: more than 40% of the deck, kept empty so the annex can grow into it.' },
-    { need: 'The further in, the quieter', object: 'room', why: 'A small dark pod under a vault. One path winds round the chamber, so each step from the hatch is more private than the last.' },
+    { need: 'The further in, the quieter', object: 'room', why: 'A small dark pod under a vault. One path winds round the chamber, so each step from the near end is more private than the last.' },
   ],
   zones: [
-    { name: 'Reception band', where: 'the first 3 m inside the hatch, counter on the right', holds: ['reception_desk', 'floor_marking'] },
+    { name: 'Reception band', where: 'the first 3 m of the room, counter on the right', holds: ['reception_desk', 'floor_marking'] },
     { name: 'Chamber', where: 'the middle of the pod, inside the glass ring', holds: ['round_wall', 'compute_column'] },
     { name: 'Rest annex', where: 'left of the chamber, open toward the far wall', holds: ['rest', 'lamp', 'light_ring'] },
     { name: 'Rest alcove', where: 'right of the chamber, behind the screen wall, entered from the back', holds: ['privacy', 'rest', 'lamp', 'light_ring', 'display_sheet'] },
     { name: 'Development Bay', where: 'the far end of the pod, wall to wall, empty', holds: ['floor_marking'] },
   ],
-  room: { depth: 'short', width: 'narrow', ceiling: 'vault', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'indigo', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.36 },
+  room: { theme: 'cupola', depth: 'short', width: 'narrow', ceiling: 'vault', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'indigo', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.36 },
   draw(K) {
     const { hw, Dp } = K, zc = K.fz, R = 1.9, warm = '#f2c4a0';
     const za = zc - 1.3;                                   // the line where the home begins: screen wall on the right, deck line on the left

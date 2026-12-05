@@ -7,25 +7,24 @@ SPACE('shop.skill_bazaar', {
   purpose: 'A market where teacher Nous rent booths to offer skills. A learner picks a skill, reads its lineage on the board, tries a short sample at the booth, then takes the lesson in a quiet tutor room. Lessons are paid in compute-labor; the bazaar never holds keys or money and never shows a learner\'s name or marks.',
   users: 'Teacher Nous who rent a booth and give lessons, learner Nous who come to pick up a skill, and people who visit to see what is taught.',
   needs: [
-    { need: 'A newcomer says which skill it wants and is pointed to the right island; a teacher asks for a booth', object: 'counter', why: 'One guide counter beside the hatch, so nobody has to walk the whole floor to ask.' },
+    { need: 'A newcomer says which skill it wants and is pointed to the right island; a teacher asks for a booth', object: 'counter', why: 'One guide counter at the near end, so nobody has to walk the whole floor to ask.' },
     { need: 'A teacher offers one skill and agrees the lesson with a learner', object: 'kiosk', why: 'A booth with a counter and a sign band naming the skill. Two booths stand side by side on each island, ten skills in all.' },
-    { need: 'A learner sees where a skill came from before paying for it', object: 'display_sheet', why: 'A lineage board over each island shows which skill each skill grew out of and which Works proved it, never who learned it. One more board by the hatch lists which skill is on which island.' },
+    { need: 'A learner sees where a skill came from before paying for it', object: 'display_sheet', why: 'A lineage board over each island shows which skill each skill grew out of and which Works proved it, never who learned it. One more board at the near end lists which skill is on which island.' },
     { need: 'The lineage board is seen over the booths from anywhere on the floor', object: 'truss_column', why: 'A slim mast between the two booths of an island carries the board above the sign bands.' },
     { need: 'A learner sits through a short sample; the teacher has a place at the booth; tutor and learner sit together in a lesson', object: 'seat', why: 'Three seats in front of each island for samples, one seat behind each booth for its teacher, two seats in each tutor room.' },
     { need: 'The lesson data, practice sets and worked examples are within reach', object: 'shelf', why: 'A low shelf behind the teachers holds that island\'s course materials. Shelves on both side walls hold the practice sets every course shares.' },
     { need: 'A rented plot is clear, and a booth does not creep into the walkway', object: 'floor_marking', why: 'A dashed outline on the deck round each island shows exactly what its two teachers rent.' },
     { need: 'A paid lesson is not overheard or watched from the market floor', object: 'partition', why: 'A solid wall across the far end shuts the tutor rooms off from the market. Glass between the rooms stops the sound of one lesson reaching the next.' },
-    { need: 'A lesson is not walked in on', object: 'door', why: 'A glass door in each tutor room: it keeps the sound in, and a visitor sees the room is busy without opening it.' },
     { need: 'Tutor and learner run the skill on practice work and check the result together', object: 'control_console', why: 'One lesson desk with a glass monitor in each tutor room, where the skill is practised until the Work passes.' },
-    { need: 'Every island can be walked round on all sides, and its board read from the hatch', object: 'room', why: 'A long, wide, bright room with a high coffered ceiling: the islands stand apart in a five-spot, and the boards hang clear above them.' },
+    { need: 'Every island can be walked round on all sides, and its board read from the near end', object: 'room', why: 'A long, wide, bright room with a high coffered ceiling: the islands stand apart in a five-spot, and the boards hang clear above them.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2.4 m inside the hatch', holds: ['counter', 'display_sheet'] },
+    { name: 'Entry band', where: 'the first 2.4 m of the room', holds: ['counter', 'display_sheet'] },
     { name: 'Booth islands', where: 'the middle of the room: two islands, then one in the centre, then two', holds: ['kiosk', 'seat', 'shelf', 'display_sheet', 'truss_column', 'floor_marking'] },
     { name: 'Shared shelves', where: 'both side walls, beside the centre island', holds: ['shelf'] },
-    { name: 'Tutor rooms', where: 'the far 3.2 m, behind the solid wall', holds: ['partition', 'door', 'control_console', 'seat'] },
+    { name: 'Tutor rooms', where: 'the far 3.2 m, behind the solid wall', holds: ['partition', 'control_console', 'seat'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'honey', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.45 },
+  room: { theme: 'amber', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'honey', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.45 },
   draw(K) {
     const { hw, Dp } = K;
     const zt = Dp - 3.2;                  // the solid wall in front of the tutor rooms
@@ -69,7 +68,6 @@ SPACE('shop.skill_bazaar', {
       const x0 = -hw + i * cw, xc = x0 + cw / 2;
       K.wall('partition', x0, xc - 0.65, zt, 2.5);
       K.wall('partition', xc + 0.65, x0 + cw, zt, 2.5);
-      K.glass('door', xc - 0.65, zt, xc + 0.65, zt, 2.2);
       K.sign('TUTOR ' + (i + 1), xc, 2.4, zt);
       if (i > 0) K.glass('partition', x0, zt, x0, Dp - 0.05, 2.5);                        // glass between one room and the next
       K.desk('control_console', xc, Dp - 1.25, 1.4);                                      // the lesson desk

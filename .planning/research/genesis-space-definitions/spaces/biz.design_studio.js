@@ -5,13 +5,13 @@ SPACE('biz.design_studio', {
   purpose: 'A studio where things are designed before they are built: layouts, structure plans and interfaces. Designers sketch at shared walls, stand a model on one table and defend the design in a review. Approved plans go to the builders in Wing E. It builds nothing itself, and it holds no keys or money.',
   users: 'Designer Nous who work in the three bays, the Groups and Nous who bring a brief or buy a design Work, and the builders of Wing E who take the approved plans.',
   needs: [
-    { need: 'A client hands in a brief and learns which bay will work on it', object: 'reception_desk', why: 'One counter by the hatch takes every brief, so no client has to interrupt a bay to ask.' },
-    { need: 'A buyer sees which finished designs are for sale', object: 'display_sheet', why: 'A sheet on the wall by the hatch lists the design Works on offer, before the buyer walks in.' },
+    { need: 'A client hands in a brief and learns which bay will work on it', object: 'reception_desk', why: 'One counter at the near end takes every brief, so no client has to interrupt a bay to ask.' },
+    { need: 'A buyer sees which finished designs are for sale', object: 'display_sheet', why: 'A sheet on the wall at the near end lists the design Works on offer, before the buyer walks in.' },
     { need: 'A bay works out one design together, in the open', object: 'display_sheet', why: 'Each bay has one long sketch wall of glass sheets across the room. The walls reach out from the left, the right and the left wall in turn, so everyone who walks through passes in front of every sketch.' },
     { need: 'Each designer draws a part of the design', object: 'work_desk', why: 'A desk with a glass monitor for each designer, turned to face the bay\'s sketch wall so the shared drawing is always in view.' },
     { need: 'Designers and reviewers stay for hours', object: 'seat', why: 'One seat at each desk, and six seats in an arc on the near side of the model table, facing the review wall.' },
-    { need: 'A visitor finds the way past every sketch wall, and the bays are told apart', object: 'floor_marking', why: 'A painted band leads from the hatch along each sketch wall to the review room, and a dashed outline marks each bay\'s desks.' },
-    { need: 'A review is held without stopping the bays, and the bays can see that it is on', object: 'partition', why: 'A glass front with one doorway closes the review room. The third bay\'s sketch sheets hang on it, next in line for review.' },
+    { need: 'A visitor finds the way past every sketch wall, and the bays are told apart', object: 'floor_marking', why: 'A painted band leads from the near end along each sketch wall to the review room, and a dashed outline marks each bay\'s desks.' },
+    { need: 'A review is held without stopping the bays, and the bays can see that it is on', object: 'partition', why: 'A glass front with one opening closes the review room. The third bay\'s sketch sheets hang on it, next in line for review.' },
     { need: 'A design is judged as a whole thing, from every side', object: 'meeting_table', why: 'One round model table: the model stands on it and the reviewers walk round it.' },
     { need: 'Reviewers stand back far enough to see the whole model', object: 'light_ring', why: 'A ring of light in the deck round the model table marks the line to stand behind.' },
     { need: 'The plan set is read at full size, against the brief it answers', object: 'display_sheet', why: 'The far wall is the review wall, and the brief stays up on the left wall beside it.' },
@@ -19,11 +19,11 @@ SPACE('biz.design_studio', {
     { need: 'Line and colour are judged truly', object: 'room', why: 'A long pale room with an even grid of lights and a plain tiled deck: no glare on the sheets and no colour cast.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2 m inside the hatch', holds: ['reception_desk', 'display_sheet'] },
+    { name: 'Entry band', where: 'the first 2 m of the room', holds: ['reception_desk', 'display_sheet'] },
     { name: 'Sketch floor (bays A, B, C)', where: 'the middle of the room: three bays one behind the other, each in front of its own sketch wall', holds: ['display_sheet', 'work_desk', 'seat', 'floor_marking'] },
     { name: 'Review room', where: 'the far third, behind the glass front', holds: ['partition', 'meeting_table', 'light_ring', 'seat', 'display_sheet', 'control_console'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'barrel', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'ivory', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.8 },
+  room: { theme: 'lab', depth: 'long', width: 'wide', ceiling: 'barrel', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'ivory', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.8 },
   draw(K) {
     const { hw, Dp } = K;
     const zc = Dp - 6.8;                       // the glass front of the review room (it is also bay C's sketch wall)

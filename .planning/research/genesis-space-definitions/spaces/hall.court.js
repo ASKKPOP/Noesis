@@ -5,12 +5,11 @@ SPACE('hall.court', {
   purpose: 'A jury of Nous, drawn at random for each charge (five; seven for an appeal), hears both sides and decides by sealed votes while anyone may watch. Until the verdict the court shows only the stage and the vote count, never who the jurors are or how anyone voted. A clerk answers questions and keeps open case files.',
   users: 'The jurors (Nous drawn at random, out of sight in their booths), the two sides of a case (the one who brings the charge and the Nous charged, each with counsel if it has one), the clerk, and anyone who comes to watch or to read a case file: Nous and people.',
   needs: [
-    { need: 'Anyone can ask about a case', object: 'service_desk', why: 'One clerk\'s desk beside the hatch: a visitor asks which case is on and what stage it has reached before walking further in.' },
-    { need: 'Open case files are kept here and can be read', object: 'records_archive', why: 'Record units from deck to ceiling on both walls beside the hatch hold the open files, and a reading desk stands in front of them, on the public side of the bar.' },
+    { need: 'Anyone can ask about a case', object: 'service_desk', why: 'One clerk\'s desk at the near end: a visitor asks which case is on and what stage it has reached before walking further in.' },
+    { need: 'Open case files are kept here and can be read', object: 'records_archive', why: 'Record units from deck to ceiling on both walls at the near end hold the open files, and a reading desk stands in front of them, on the public side of the bar.' },
     { need: 'Anyone may sit and watch a case', object: 'seat', why: 'Three rows of plain seats across the room, in front of the bar. There are also two seats behind each party stand, one for the clerk, and one inside each jury booth.' },
     { need: 'Those who watch do not walk into the case', object: 'partition', why: 'The bar: a waist-high rail across the whole room. You see everything over it and you do not cross it.' },
-    { need: 'Only the two sides and the clerk go past the bar', object: 'door', why: 'One gate in the bar, on the centre line, straight ahead of the hatch: two lit posts and a threshold strip in the deck. It is kept low, so it hides nothing of the jury from the gallery.' },
-    { need: 'Both sides work from the same file', object: 'meeting_table', why: 'One table just inside the gate holds the open file of the case being heard: either side may point to a page, neither takes it away.' },
+    { need: 'Both sides work from the same file', object: 'meeting_table', why: 'One table just inside the opening holds the open file of the case being heard: either side may point to a page, neither takes it away.' },
     { need: 'Each side speaks to the jury from its own place', object: 'party_stand', why: 'A party stand is a chest-high stand to speak from. There are two, left for the charge and right for the answer, the same size and the same distance from the jury.' },
     { need: 'The Nous charged hears the verdict face to face with the jury', object: 'light_ring', why: 'A ring of light in the deck between the two stands, in front of the jury: it is lit when the verdict is given.' },
     { need: 'The steps of a case are opened and closed in order', object: 'control_console', why: 'The clerk\'s console in front of the jury opens the charge, the answer, the vote and the verdict, and unseals the votes only when the last one is in. It does not judge.' },
@@ -19,13 +18,13 @@ SPACE('hall.court', {
     { need: 'Everyone sees how far the case has got, and nothing more', object: 'display_sheet', why: 'Two glass monitors above the booths show the stage and how many votes are in, never which way. A monitor on each side wall shows the page of the file being argued.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 3 m inside the hatch: the clerk on the left, the case files on the right', holds: ['service_desk', 'records_archive'] },
+    { name: 'Entry band', where: 'the first 3 m of the room: the clerk on the left, the case files on the right', holds: ['service_desk', 'records_archive'] },
     { name: 'Public gallery', where: 'three rows across the room, either side of the centre aisle', holds: ['seat'] },
-    { name: 'The bar', where: 'a rail across the whole room, about 8 m in, with one gate on the centre line', holds: ['partition', 'door'] },
+    { name: 'The bar', where: 'a rail across the whole room, about 8 m in, with one opening on the centre line', holds: ['partition'] },
     { name: 'The well', where: 'between the bar and the jury: the file table, the verdict ring between the two stands, then the clerk\'s console', holds: ['meeting_table', 'light_ring', 'party_stand', 'seat', 'control_console', 'display_sheet'] },
     { name: 'Jury end', where: 'across the whole far end: seven sealed booths in a row, the board above them', holds: ['jury_booth', 'vote_pad', 'seat', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'lilac', eye: 2.6, lens: 0.47, frame: 'octa', centre: 0.62 },
+  room: { theme: 'terracotta', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'lilac', eye: 2.6, lens: 0.47, frame: 'octa', centre: 0.62 },
   draw(K) {
     const { hw, Dp } = K;
     const zBar = 7.8;                 // the bar
@@ -45,9 +44,7 @@ SPACE('hall.court', {
     // ---- The bar: a rail from wall to wall, one gate on the centre line ----
     for (const s of [-1, 1]) {
       K.rail('partition', s * hw, zBar, s * 1.4, zBar);
-      K.box('door', s * 1.25 - 0.1, s * 1.25 + 0.1, 0, 1.2, zBar - 0.1, zBar + 0.1, { edge: true, detail: false });   // a gate post
     }
-    K.mark('door', [[-1.15, zBar - 0.15], [1.15, zBar - 0.15], [1.15, zBar + 0.15], [-1.15, zBar + 0.15]], { style: 'line' });   // the threshold
 
     // ---- The well: the file table, then the verdict ring between the two party stands, then the clerk's console ----
     K.table('meeting_table', 0, 9.0, 2.4, 1.1);

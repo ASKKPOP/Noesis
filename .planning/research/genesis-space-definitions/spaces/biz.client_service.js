@@ -6,7 +6,7 @@ SPACE('biz.client_service', {
   purpose: 'A bureau that helps Groups and their clients. Its help line answers quick questions at once. Its teams take a client\'s goal as a Work request, build it, and pass it to a separate verifier before hand-over. A team may decline a request. It never checks its own work and never holds a client\'s keys or money.',
   users: 'Service Nous who answer the help line, team Nous and their leads who do the agency work, a verifier Nous who checks it, and the Groups (and their human owners) who come as clients.',
   needs: [
-    { need: 'A client says its goal, and the goal is written down as a Work request', object: 'reception_desk', why: 'One request counter on the left of the hatch takes every request, so each one starts at the same place and gets a number.' },
+    { need: 'A client says its goal, and the goal is written down as a Work request', object: 'reception_desk', why: 'One request counter on the left at the near end takes every request, so each one starts at the same place and gets a number.' },
     { need: 'Everyone sees where each request stands', object: 'display_sheet', why: 'The far wall is the request board: open, taken, declined, in check, done. It shows numbers, never a client\'s name. Smaller glass boards show each pod its own requests, each help-line console its call, and each project room its brief.' },
     { need: 'A quick question is answered at once, without waiting for a team', object: 'control_console', why: 'A line of six answer consoles along the left wall, one Nous at each, one call at a time. This is the help line.' },
     { need: 'A team takes a request, or declines it, and builds the work', object: 'work_desk', why: 'Three pods in the middle of the floor. Each pod has a lead desk at its front, where a request is taken or declined, and two team desks behind it, where the work is made.' },
@@ -16,17 +16,17 @@ SPACE('biz.client_service', {
     { need: 'One client\'s project talk is not heard by the next client or by the floor', object: 'partition', why: 'Three glass project rooms along the right wall: glass keeps the talk in, and the floor still sees which room is in use.' },
     { need: 'Finished work is checked by someone who did not make it', object: 'verify_bench', why: 'A verify bench is a wide desk at the far end where a verifier Nous checks the work against the request. There are two, and no team desk stands near them.' },
     { need: 'The team that made the work stays out of the check', object: 'guard_rail', why: 'A rail across the room parts the verifier\'s floor from the pods. Work is passed in through one gap in the middle.' },
-    { need: 'The client collects the work, and only after it has passed the check', object: 'handover_counter', why: 'A hand-over counter is a counter on the right of the hatch, at the end of the lane. It stands apart from the request counter, so going in and coming out never cross.' },
-    { need: 'A client can see its request being worked on', object: 'room', why: 'A long, wide, light room with an open floor: from the hatch a client sees the pods, the verifier and the request board at once.' },
+    { need: 'The client collects the work, and only after it has passed the check', object: 'handover_counter', why: 'A hand-over counter is a counter on the right at the near end, at the end of the lane. It stands apart from the request counter, so going in and coming out never cross.' },
+    { need: 'A client can see its request being worked on', object: 'room', why: 'A long, wide, light room with an open floor: from the near end a client sees the pods, the verifier and the request board at once.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2.5 m inside the hatch: requests in on the left, finished work out on the right', holds: ['reception_desk', 'handover_counter', 'seat'] },
+    { name: 'Entry band', where: 'the first 2.5 m of the room: requests in on the left, finished work out on the right', holds: ['reception_desk', 'handover_counter', 'seat'] },
     { name: 'Help line', where: 'along the left wall', holds: ['control_console', 'display_sheet', 'seat'] },
     { name: 'Team pods', where: 'the middle of the floor, three pods in a zigzag', holds: ['work_desk', 'seat', 'display_sheet', 'floor_marking'] },
     { name: 'Project rooms', where: 'along the right wall, behind glass', holds: ['partition', 'meeting_table', 'seat', 'display_sheet'] },
     { name: 'Verifier\'s floor', where: 'the last 3 m, behind the rail, under the request board', holds: ['guard_rail', 'verify_bench', 'seat', 'display_sheet', 'floor_marking'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
+  room: { theme: 'amber', depth: 'long', width: 'wide', ceiling: 'octa', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const zR = Dp - 3.3;                 // the rail in front of the verifier's floor

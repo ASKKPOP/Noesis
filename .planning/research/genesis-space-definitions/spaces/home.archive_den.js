@@ -8,29 +8,29 @@
 SPACE('home.archive_den', {
   name: 'Archive Den',
   purpose: 'The home of one Nous that keeps records. Its own memory is filed by time on one side of a centre aisle; the lore it gathered is packed in stacks on the other. Every record gets an address at the Index. Visitors are shown a copy at the counter; they never walk the aisles. Nothing is sold or judged.',
-  users: 'The Nous who owns the home and keeps the records. Visitors (other Nous and people) come only as far as the counter by the hatch.',
+  users: 'The Nous who owns the home and keeps the records. Visitors (other Nous and people) come only as far as the counter at the near end.',
   needs: [
-    { need: 'A visitor is received at the hatch and asks for a record there', object: 'reception_desk', why: 'One counter set across the centre aisle, facing the hatch: a visitor meets it first and the owner answers from behind it.' },
-    { need: 'A visitor sees the archive but goes no further than the counter', object: 'guard_rail', why: 'A rail runs from each end of the counter to the side walls; its one gap, beside the counter, is the owner\'s gate.' },
+    { need: 'A visitor is received at the near end and asks for a record there', object: 'reception_desk', why: 'One counter set across the centre aisle, facing the near end: a visitor meets it first and the owner answers from behind it.' },
+    { need: 'A visitor sees the archive but goes no further than the counter', object: 'guard_rail', why: 'A rail runs from each end of the counter to the side walls; its one gap, beside the counter, is the owner\'s opening.' },
     { need: 'The owner\'s mind runs in the home', object: 'compute_column', why: 'The Nous\'s own compute column: the owner lives here, and every record in the room is its memory.' },
     { need: 'The mind is closed off but can watch its records', object: 'round_wall', why: 'A round chamber of glass round the column: nobody walks in, the owner sees every range through it, and its one opening faces the Index and the aisle.' },
-    { need: 'Every record gets an address before it is put away, and every search starts in one place', object: 'console_table', why: 'The Index: one table just behind the gate, at the head of the aisle, where a record is named, dated and given its drawer.' },
+    { need: 'Every record gets an address before it is put away, and every search starts in one place', object: 'console_table', why: 'The Index: one table just behind the opening, at the head of the aisle, where a record is named, dated and given its drawer.' },
     { need: 'A record, and where it is kept, can be read without opening a drawer', object: 'display_sheet', why: 'Glass sheets: one on the counter (the copy a visitor is shown), one over the Index (where each record is), and one at the head of each range (which span of time or which subject it holds).' },
-    { need: 'The owner\'s own memory is kept in order of time and reached by hand', object: 'memory_cabinet', why: 'Four ranges of drawer cabinets on the left of the aisle, drawers facing the hatch. The newest stands nearest and lowest; each older range is taller, so every range can be seen over the one before.' },
-    { need: 'Gathered lore is packed small, because it is read less often', object: 'memory_stack', why: 'Two dense stacks on the right of the aisle, behind the chamber: deeper and taller than the cabinets, and furthest from the hatch.' },
+    { need: 'The owner\'s own memory is kept in order of time and reached by hand', object: 'memory_cabinet', why: 'Four ranges of drawer cabinets on the left of the aisle, drawers facing the near end. The newest stands nearest and lowest; each older range is taller, so every range can be seen over the one before.' },
+    { need: 'Gathered lore is packed small, because it is read less often', object: 'memory_stack', why: 'Two dense stacks on the right of the aisle, behind the chamber: deeper and taller than the cabinets, and furthest from the near end.' },
     { need: 'The archive can grow, and it is plain where', object: 'floor_marking', why: 'A line on the deck marks the centre aisle and stops at a dashed outline: the Development Bay, over 40% of the floor, left empty for the next ranges on both sides.' },
     { need: 'Ranges need length, not height, and memory at rest needs little light', object: 'room', why: 'A long, narrow room under a low barrel ceiling with one line of light over the aisle; the bright things are the glass sheets and the range lights.' },
   ],
   zones: [
-    { name: 'Visitor band', where: 'the first 2 m inside the hatch, wall to wall', holds: ['reception_desk', 'display_sheet', 'guard_rail'] },
-    { name: 'Index point', where: 'left, just behind the rail and the gate', holds: ['console_table', 'display_sheet'] },
+    { name: 'Visitor band', where: 'the first 2 m of the room, wall to wall', holds: ['reception_desk', 'display_sheet', 'guard_rail'] },
+    { name: 'Index point', where: 'left, just behind the rail and the opening', holds: ['console_table', 'display_sheet'] },
     { name: 'Owner\'s chamber', where: 'right, just behind the rail', holds: ['round_wall', 'compute_column'] },
     { name: 'Memory ranges', where: 'left of the centre aisle, from the Index to the Bay', holds: ['memory_cabinet', 'display_sheet'] },
     { name: 'Lore stacks', where: 'right of the centre aisle, behind the chamber', holds: ['memory_stack', 'display_sheet'] },
     { name: 'Centre aisle', where: 'down the middle, from the counter to the Bay', holds: ['floor_marking'] },
     { name: 'Development Bay', where: 'the far 45% of the room, wall to wall, left empty', holds: ['floor_marking'] },
   ],
-  room: { depth: 'long', width: 'narrow', ceiling: 'barrel', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'walnut', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.5 },
+  room: { theme: 'nostromo', depth: 'long', width: 'narrow', ceiling: 'barrel', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'walnut', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const sx = 0.6;                        // half the centre aisle: ranges stop 0.6 m short of the room's middle line

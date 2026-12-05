@@ -7,28 +7,27 @@ SPACE('infra.reserve_vault', {
   purpose: 'The station\'s stored supply for an emergency: sealed tanks of spare air, one bay for each wing, and strings of batteries that carry the whole Grid when the Power Hall stops. Keepers watch the levels and release air or power when a wing asks. It makes neither air nor power, and it sells nothing.',
   users: 'Reserve keeper Nous, who hold a civic operator role under Polis law, and the Nous a wing or the Polis sends to check the levels or to ask for a release.',
   needs: [
-    { need: 'A caller says why it came, and a keeper checks the request before anyone goes further', object: 'reception_desk', why: 'One desk beside the hatch: every inspection and every release starts with a keeper, not among the tanks.' },
+    { need: 'A caller says why it came, and a keeper checks the request before anyone goes further', object: 'reception_desk', why: 'One desk at the near end: every inspection and every release starts with a keeper, not among the tanks.' },
     { need: 'The levels are measured all the time, also when nobody is in the vault', object: 'server_rack', why: 'A low rack of compute behind the desk reads the pressure of every tank and the charge of every string, and feeds the board.' },
     { need: 'Everyone sees how full the reserve is', object: 'display_sheet', why: 'A board on the wall of the front room shows the air of each wing and the charge of each string as numbers, never who asked.' },
-    { need: 'Only a keeper, or a caller led by a keeper, walks among the tanks and the batteries', object: 'door', why: 'The door is a lit portal frame: the one opening in the vault line, so a keeper sees everyone who goes in.' },
-    { need: 'Nobody strays behind a tank or brushes against a live string', object: 'guard_rail', why: 'Rails close the vault line from the portal to both walls, join regulator to regulator round the ring, run from the two ends of the ring to the vault line, and stand round the battery block.' },
-    { need: 'The way from the hatch to the console, and the deck before every regulator, stay empty', object: 'floor_marking', why: 'A keep-clear lane with hazard stripes is painted from the hatch to the console, and a dashed pad lies before each regulator; a dashed pad by the board shows callers where to wait.' },
+    { need: 'Nobody strays behind a tank or brushes against a live string', object: 'guard_rail', why: 'Rails close the vault line from the opening to both walls, join regulator to regulator round the ring, run from the two ends of the ring to the vault line, and stand round the battery block.' },
+    { need: 'The way from the near end to the console, and the deck before every regulator, stay empty', object: 'floor_marking', why: 'A keep-clear lane with hazard stripes is painted from the near end to the console, and a dashed pad lies before each regulator; a dashed pad by the board shows callers where to wait.' },
     { need: 'The whole Grid keeps running when the Power Hall stops', object: 'battery_bank', why: 'Six strings of amber battery cabinets stand as one block in the middle of the room. This reserve belongs to every wing, so it stands the same few steps from each.' },
     { need: 'Spare air for each wing is kept sealed until that wing needs it', object: 'air_tank', why: 'An air tank is a sealed pressure tank of station air. Two stand in each bay, and the six bays stand in an arc round the block in the order of the wings, so one wing never drains another.' },
     { need: 'Reserve air reaches a wing at a pressure its lines can take', object: 'life_support_unit', why: 'One regulator cabinet stands before each bay, facing the middle; it lets the air of its two tanks down to line pressure.' },
     { need: 'Air and power leave the vault for the wings', object: 'pipe_run', why: 'A header pipe over the tanks joins the bays and leaves through the far wall; a bus tray rises from the battery block and leaves the same way.' },
-    { need: 'A keeper opens the air line of one wing, or switches a string onto the bus', object: 'control_console', why: 'One console at the front of the block, facing the portal: the keeper sees who comes in, and every regulator is a few steps away.' },
+    { need: 'A keeper opens the air line of one wing, or switches a string onto the bus', object: 'control_console', why: 'One console at the front of the block, facing the opening: the keeper sees who comes in, and every regulator is a few steps away.' },
     { need: 'A keeper knows where to turn without reading a sign', object: 'room', why: 'A round plan under one ring of light, in a dark and quiet room: the shared power in the middle, the air of each wing round it, as the wings lie round the hub.' },
   ],
   zones: [
-    { name: 'Front room', where: 'the first 5 m inside the hatch: the desk and its rack on the left, the levels board and the waiting pad on the right', holds: ['reception_desk', 'server_rack', 'display_sheet', 'floor_marking'] },
-    { name: 'Vault line', where: 'across the room 5.4 m in: rails from wall to wall with the portal in the middle', holds: ['door', 'guard_rail'] },
-    { name: 'Keep-clear lane', where: 'down the middle: from the hatch, under the portal, to the release console', holds: ['floor_marking'] },
+    { name: 'Front room', where: 'the first 5 m of the room: the desk and its rack on the left, the levels board and the waiting pad on the right', holds: ['reception_desk', 'server_rack', 'display_sheet', 'floor_marking'] },
+    { name: 'Vault line', where: 'across the room 5.4 m in: rails from wall to wall with an opening in the middle', holds: ['guard_rail'] },
+    { name: 'Keep-clear lane', where: 'down the middle: from the near end, through the opening, to the release console', holds: ['floor_marking'] },
     { name: 'Battery block', where: 'the middle of the room, under the ring of light, with the release console at its front', holds: ['control_console', 'battery_bank', 'guard_rail', 'pipe_run'] },
     { name: 'Ring floor', where: 'round the block, inside the ring of regulators', holds: ['floor_marking', 'guard_rail'] },
     { name: 'Wing air bays', where: 'an arc round the block: wings A, B, C from the left wall to the far wall, wings D, E, F from the far wall to the right wall', holds: ['air_tank', 'life_support_unit', 'pipe_run'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'walnut', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.6 },
+  room: { theme: 'deco', depth: 'medium', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'walnut', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.6 },
   draw(K) {
     const { hw, Dp } = K, zc = K.fz;                   // zc: the middle of the round plan
     const AMBER = '#e2a04a';
@@ -47,12 +46,11 @@ SPACE('infra.reserve_vault', {
     K.mark('floor_marking', rect(hw - 2.8, hw - 1.0, 3.0, 4.8), { style: 'dash' });   // callers wait here, off the lane, by the board
 
     // ---- 2. Vault line: rails from wall to wall and one portal ----
-    K.arch('door', zP, 1.8, K.yv - 0.3);
     K.sign('RESERVE VAULT', 0, K.yv - 0.15, zP - 0.14);
     K.rail('guard_rail', -(hw - 0.3), zP, -1.95, zP);
     K.rail('guard_rail', 1.95, zP, hw - 0.3, zP);
 
-    // ---- 3. Keep-clear lane: from the hatch, under the portal, to the release console ----
+    // ---- 3. Keep-clear lane: from the hatch, through the opening, to the release console ----
     const zL = zc - 2.4;
     K.mark('floor_marking', rect(-1.5, 1.5, 0.8, zL), { style: 'line' });
     for (let z = 1.0; z + 0.8 < zL; z += 1.0) for (const s of [-1, 1])

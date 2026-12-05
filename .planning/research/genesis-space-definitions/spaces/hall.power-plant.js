@@ -7,27 +7,26 @@ SPACE('hall.power-plant', {
   purpose: 'Makes the electricity of the Grid. Four power cores make heat, eight turbine generators turn the heat into electric power, switchgear feeders carry it to each area and can cut it off, and battery banks hold the reserve for when the cores stop. It belongs to the Polis: it sells nothing and is never for sale.',
   users: 'Keeper Nous of the Polis who run the hall, and Polis inspectors who come to read its state. Nobody else has work here.',
   needs: [
-    { need: 'Heat is made, steadily, all the time', object: 'power_core', why: 'Four cores stand in a row at the far wall, as far from the hatch as the hall allows; each one heads its own train.' },
+    { need: 'Heat is made, steadily, all the time', object: 'power_core', why: 'Four cores stand in a row at the far wall, as far from the near end as the hall allows; each one heads its own train.' },
     { need: 'Heat is turned into electric power', object: 'turbine_generator', why: 'Two turbine generators stand in line in front of each core. Eight turbines at 4 MW make 32 MW, less than the 42 MW of heat the cores give, so the turbines set what the hall can make.' },
     { need: 'Heat reaches every turbine, and power reaches the feeders and the reserve', object: 'pipe_run', why: 'Overhead, clear of the walkways: a heat pipe from each core drops behind its two turbines, and a cable tray from each generator joins one cross bus that runs to both side walls.' },
     { need: 'Power is sent to each area of the Grid, and any one area can be cut off', object: 'switchgear', why: 'One feeder cubicle for each area, in one line on the left wall, so a feeder is found and opened without a search.' },
     { need: 'The Grid carries on when the cores or the turbines stop', object: 'battery_bank', why: 'Tall battery banks in one line on the right wall, tied to the same cross bus as the feeders, so the reserve takes over with no gap.' },
     { need: 'One keeper watches the whole hall and can stop a core or open a feeder from one place', object: 'control_console', why: 'One console in the middle of the front floor that faces the far wall: feeders to the left, reserve to the right, all four trains straight ahead.' },
-    { need: 'The keeper stays at the post through a long watch, and an inspector can sit alongside', object: 'seat', why: 'Two seats on the hatch side of the console, so both look the same way as the console does.' },
-    { need: 'The state of the hall is read at a glance: what each train makes and how full the reserve is', object: 'display_sheet', why: 'A glass monitor at the head of each train shows that train\'s output; one board over the core bay gate shows the total, the load and the reserve.' },
+    { need: 'The keeper stays at the post through a long watch, and an inspector can sit alongside', object: 'seat', why: 'Two seats on the near side of the console, so both look the same way as the console does.' },
+    { need: 'The state of the hall is read at a glance: what each train makes and how full the reserve is', object: 'display_sheet', why: 'A glass monitor at the head of each train shows that train\'s output; one board over the core bay opening shows the total, the load and the reserve.' },
     { need: 'Nobody walks up to a hot core by mistake', object: 'guard_rail', why: 'A rail across the whole hall closes the core bay off from the turbine floor.' },
-    { need: 'There is one way into the core bay, and it can be shut', object: 'door', why: 'A lit gate frame in the middle of the rail, at the end of the centre aisle and in the keeper\'s line of sight.' },
     { need: 'Everyone sees how close to a core is too close', object: 'light_ring', why: 'A ring of light in the deck round each core marks the distance to keep while it runs.' },
     { need: 'Walkers know the way, and where not to stand', object: 'floor_marking', why: 'Paint on the deck shows the entry lane, the keeper\'s post, the three aisles between the trains, and a stand-off strip in front of the live feeders and the battery banks.' },
   ],
   zones: [
-    { name: 'Keeper\'s post', where: 'the middle of the front floor, 3 to 6 m inside the hatch', holds: ['control_console', 'seat', 'floor_marking'] },
+    { name: 'Keeper\'s post', where: 'the middle of the front floor, 3 to 6 m from the near end', holds: ['control_console', 'seat', 'floor_marking'] },
     { name: 'Feeder wall', where: 'the left wall of the front third', holds: ['switchgear', 'pipe_run', 'floor_marking'] },
     { name: 'Reserve wall', where: 'the right wall of the front third', holds: ['battery_bank', 'pipe_run', 'floor_marking'] },
     { name: 'Turbine floor', where: 'the middle of the hall: four trains side by side, two turbines in each, three aisles between them', holds: ['turbine_generator', 'pipe_run', 'display_sheet', 'floor_marking'] },
-    { name: 'Core bay', where: 'the last 4.5 m before the far wall, behind the rail', holds: ['power_core', 'light_ring', 'guard_rail', 'door', 'display_sheet'] },
+    { name: 'Core bay', where: 'the last 4.5 m before the far wall, behind the rail', holds: ['power_core', 'light_ring', 'guard_rail', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.5 },
+  room: { theme: 'pewter', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.5 },
   draw(K) {
     const { hw, Dp, yv } = K;
     const lanes = [-0.75, -0.25, 0.25, 0.75].map(f => f * hw);   // the four trains, left to right
@@ -83,7 +82,6 @@ SPACE('hall.power-plant', {
 
     // 5. Core bay: a rail across the hall, one gate in the middle, the hall's board above the gate.
     for (const s of [-1, 1]) K.rail('guard_rail', s * 1.05, zR, s * (hw - 0.3), zR);
-    K.arch('door', zR, 0.9, 2.3);
     K.screen('display_sheet', -1.5, 1.5, 2.7, 3.2, zR);
     K.sign('CORE BAY', 0, 2.45, zR - 0.14);
   },

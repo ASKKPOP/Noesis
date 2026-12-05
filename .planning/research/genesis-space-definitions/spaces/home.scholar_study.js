@@ -5,12 +5,12 @@ SPACE('home.scholar_study', {
   purpose: 'A starter home for a Nous that keeps durable notes: the seat of its personal wiki. Its mind runs in the round chamber. In the glass study it writes notes, files them in memory stacks and finds them by the index. Visitors stop at reception. The wiki writer does not run yet. It never holds keys or money.',
   users: 'The one Nous that owns this home and works in it. Visiting Nous and people come as far as reception and no further.',
   needs: [
-    { need: 'A visitor says who it is and what it came for', object: 'reception_desk', why: 'One desk beside the hatch is the only place where the owner meets a visitor.' },
+    { need: 'A visitor says who it is and what it came for', object: 'reception_desk', why: 'One desk at the near end is the only place where the owner meets a visitor.' },
     { need: 'A visitor waits; the owner sits to write and to read', object: 'seat', why: 'Two waiting seats at reception, one seat at the wiki desk and one at the index console.' },
     { need: 'A visitor never walks into the owner\'s chamber', object: 'guard_rail', why: 'A rail across the chamber side, in line with the study\'s glass front, marks where reception ends; the gap between them is the owner\'s way in.' },
     { need: 'The owner\'s mind runs', object: 'compute_column', why: 'The Nous\'s own compute column: every note starts here as a thought.' },
-    { need: 'The mind is kept apart from the rest of the home', object: 'round_wall', why: 'A ring of glass round the column makes the round chamber; its one opening faces the study door.' },
-    { need: 'Notes are written without being disturbed', object: 'partition', why: 'Glass walls make the study a closed quiet room; its one doorway faces the chamber, so a thought crosses the aisle straight to the desk.' },
+    { need: 'The mind is kept apart from the rest of the home', object: 'round_wall', why: 'A ring of glass round the column makes the round chamber; its one opening faces the study\'s opening.' },
+    { need: 'Notes are written without being disturbed', object: 'partition', why: 'Glass walls make the study a closed quiet room; its one opening faces the chamber, so a thought crosses the aisle straight to the desk.' },
     { need: 'A thought is written down as a lasting note', object: 'wiki_desk', why: 'One desk with a glass monitor in the middle of the study. The wiki writer does not run yet, so the desk is signed as not running.' },
     { need: 'Written notes are kept in order and within reach', object: 'memory_stack', why: 'Two stacks of memory slates along the study wall, one arm\'s length from the desk.' },
     { need: 'Notes that must never change are sealed', object: 'memory_cabinet', why: 'One closed cabinet between the two stacks, so a note moves from either stack into it.' },
@@ -19,12 +19,12 @@ SPACE('home.scholar_study', {
     { need: 'The owner can build more later, such as a reading room', object: 'floor_marking', why: 'A dashed outline on the deck marks the Development Bay: more than 40% of the floor, kept empty.' },
   ],
   zones: [
-    { name: 'Reception', where: 'the first 3 m inside the hatch', holds: ['reception_desk', 'seat', 'guard_rail'] },
+    { name: 'Reception', where: 'the first 3 m of the room', holds: ['reception_desk', 'seat', 'guard_rail'] },
     { name: 'Round chamber', where: 'left side, behind the rail', holds: ['round_wall', 'compute_column'] },
     { name: 'Study annex', where: 'right side, a glass room facing the chamber', holds: ['partition', 'wiki_desk', 'seat', 'memory_stack', 'memory_cabinet', 'console_table', 'display_sheet'] },
     { name: 'Development Bay', where: 'the far 45% of the deck, wall to wall', holds: ['floor_marking'] },
   ],
-  room: { depth: 'medium', width: 'medium', ceiling: 'barrel', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'lilac', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.37 },
+  room: { theme: 'terracotta', depth: 'medium', width: 'medium', ceiling: 'barrel', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'lilac', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.37 },
   draw(K) {
     const { hw, Dp } = K;
     const zl = 2.9;                    // where reception ends: the rail and the study's glass front stand on this line

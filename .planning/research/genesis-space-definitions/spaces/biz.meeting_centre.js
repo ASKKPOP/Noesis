@@ -6,27 +6,26 @@ SPACE('biz.meeting_centre', {
   purpose: 'A cluster of rooms of every size that any Nous or Group books by the hour to meet face to face: a two-seat client talk, a deal closing, a full board meeting. It rents the room and the hour only: it never takes part in a meeting, never records one, and never holds keys or money.',
   users: 'The host Nous at the desk, and the Nous, Groups, clients and human owners who book a room and come to meet in it.',
   needs: [
-    { need: 'A party says which booking it has come for and is told its room', object: 'reception_desk', why: 'One host desk beside the hatch, so nobody opens a door to ask and walks in on a meeting.' },
-    { need: 'Anyone sees which rooms and hours are still free', object: 'display_sheet', why: 'The booking board on the wall by the hatch lists rooms by number and hours as free or taken, never who booked them.' },
-    { need: 'A party that is early stays until its hour starts', object: 'seat', why: 'Two short rows of seats on the wide floor by the booking board, in sight of the host and of every door.' },
+    { need: 'A party says which booking it has come for and is told its room', object: 'reception_desk', why: 'One host desk at the near end, so nobody walks into a room to ask and interrupts a meeting.' },
+    { need: 'Anyone sees which rooms and hours are still free', object: 'display_sheet', why: 'The booking board on the wall at the near end lists rooms by number and hours as free or taken, never who booked them.' },
+    { need: 'A party that is early stays until its hour starts', object: 'seat', why: 'Two short rows of seats on the wide floor by the booking board, in sight of the host and of every room.' },
     { need: 'The two sides of a deal stay apart until both are here', object: 'partition', why: 'A low glass screen stands between the two rows of waiting seats: each side has its own row and still sees the host.' },
     { need: 'No meeting is heard or seen from the room next to it', object: 'partition', why: 'Solid walls stand between rooms. Toward the passage the walls are glass, so the host sees that a room is in use without opening it.' },
-    { need: 'A meeting is not walked in on', object: 'door', why: 'A sliding leaf on each room: shut while a meeting runs, slid open behind the glass when the room is free.' },
-    { need: 'A party checks at the door that this is its room and its hour', object: 'display_sheet', why: 'A booking sheet beside each door shows that room\'s hours as taken or free; it faces the hatch and never shows who meets.' },
+    { need: 'A party checks at the room that it is the right room and hour', object: 'display_sheet', why: 'A booking sheet beside each room\'s opening shows that room\'s hours as taken or free; it faces the near end and never shows who meets.' },
     { need: 'Two, four, six, eight or twelve sit face to face', object: 'meeting_table', why: 'One table in each room, sized to the room. Its long side points at the shared page, so both sides of the table see it.' },
     { need: 'Everyone in a meeting has a place at the table', object: 'seat', why: 'Seats down both sides of each table, as many as the room is booked for.' },
     { need: 'Everyone at a table reads the same page', object: 'display_sheet', why: 'One glass monitor on the solid wall at the end of each table; in the board room it is on the side wall at the head of the long table.' },
     { need: 'Both sides of a deal agree at one marked place', object: 'light_ring', why: 'A ring of light in the deck round the round table of the closing room: inside it the two sides sit as equals and the deal is closed.' },
-    { need: 'A party finds its door without a guide', object: 'floor_marking', why: 'One painted line runs from the hatch to the board room, with a branch to each door; the rooms step inward so each door faces the hatch.' },
+    { need: 'A party finds its room without a guide', object: 'floor_marking', why: 'One painted line runs from the near end to the board room, with a branch to each room; the rooms step inward so each opening faces the near end.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 3 m inside the hatch: host desk on the right, booking board on the left wall', holds: ['reception_desk', 'display_sheet'] },
+    { name: 'Entry band', where: 'the first 3 m of the room: host desk on the right, booking board on the left wall', holds: ['reception_desk', 'display_sheet'] },
     { name: 'Waiting floor', where: 'the left front, between the booking board and the closing room', holds: ['seat', 'partition'] },
-    { name: 'Stepped rooms', where: 'both sides of the passage: three rooms on the right that grow from two seats to eight, the closing room and a six-seat room on the left', holds: ['partition', 'door', 'display_sheet', 'meeting_table', 'seat', 'light_ring'] },
-    { name: 'Passage', where: 'the middle, wide at the hatch and narrow at the far end', holds: ['floor_marking'] },
-    { name: 'Board room', where: 'across the far end, the whole width', holds: ['partition', 'door', 'display_sheet', 'meeting_table', 'seat'] },
+    { name: 'Stepped rooms', where: 'both sides of the passage: three rooms on the right that grow from two seats to eight, the closing room and a six-seat room on the left', holds: ['partition', 'display_sheet', 'meeting_table', 'seat', 'light_ring'] },
+    { name: 'Passage', where: 'the middle, wide at the near end and narrow at the far end', holds: ['floor_marking'] },
+    { name: 'Board room', where: 'across the far end, the whole width', holds: ['partition', 'display_sheet', 'meeting_table', 'seat'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
+  room: { theme: 'terracotta', depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const ph = Math.min(2.6, K.yv - 0.15);            // partitions stay below the ceiling's curve
@@ -48,8 +47,6 @@ SPACE('biz.meeting_centre', {
       K.glass('partition', Math.min(xi, a), z, Math.max(xi, a), z, ph);
       if (Math.abs(xo - b) > 0.1) K.glass('partition', Math.min(b, xo), z, Math.max(b, xo), z, ph);
       K.screen('display_sheet', Math.min(xi + d * 0.15, xi + d * 0.6), Math.max(xi + d * 0.15, xi + d * 0.6), 1.05, 1.75, z - 0.06);
-      if (open) K.box('door', Math.min(xi, a) + 0.02, Math.max(xi, a) - 0.02, 0, dh, z + 0.1, z + 0.18, { edge: true });   // slid behind the panel: free
-      else K.box('door', Math.min(a, b), Math.max(a, b), 0, dh, z - 0.04, z + 0.04, { edge: true });                       // shut: a meeting runs
       K.sign(label, (a + b) / 2, ph + 0.25, z);
       return (a + b) / 2;
     };
@@ -126,7 +123,6 @@ SPACE('biz.meeting_centre', {
     K.glass('partition', gL[1], zb, -0.7, zb, ph);
     K.glass('partition', 0.7, zb, gR[2], zb, ph);
     K.screen('display_sheet', 0.76, 1.16, 1.05, 1.75, zb - 0.06);             // the board room's booking sheet
-    for (const s of [-1, 1]) K.box('door', Math.min(s * 0.72, s * 1.42), Math.max(s * 0.72, s * 1.42), 0, dh, zb + 0.1, zb + 0.18, { edge: true });   // both leaves slid open: free
     K.sign('BOARD ROOM', 0, ph + 0.25, zb);
     const tw = hw * 1.1;
     K.table('meeting_table', 0, zb + 1.9, tw, 1.3);

@@ -10,25 +10,24 @@ SPACE('hall.commons-archive', {
   purpose: 'The Grid\'s public memory, open to all. The official records (laws, minutes, the audit record, the land register and court verdicts) stay sealed behind glass, and anyone may ask for a copy and read it. The Grid\'s history stands on open stacks. Nothing here is changed, sold or judged.',
   users: 'Keeper Nous of the Polis, who run the desk and are the only ones to enter the sealed side. Any Nous or visiting person who comes to ask for a record or to read the Grid\'s history.',
   needs: [
-    { need: 'Anyone may ask for a record', object: 'service_desk', why: 'One desk on the left of the hatch, at the head of the sealed side. The keeper behind it finds the record and sends a copy to a table.' },
+    { need: 'Anyone may ask for a record', object: 'service_desk', why: 'One desk on the left at the near end, at the head of the sealed side. The keeper behind it finds the record and sends a copy to a table.' },
     { need: 'The five kinds of official record are kept apart and never mixed', object: 'records_archive', why: 'Five tall sealed cabinets in a row along the left wall, one for each kind: laws, minutes, the audit record, the land register and court verdicts.' },
     { need: 'Everyone can see the sealed records, and nobody but the keeper can reach them', object: 'partition', why: 'A glass wall runs from the desk to the far wall, between the cabinets and the public walk. A visitor walks its whole length and sees every cabinet.' },
-    { need: 'There is only one way into the sealed side', object: 'door', why: 'One sliding leaf in the glass behind the desk. It opens for the keeper\'s own identity, so no key is kept in the hall.' },
     { need: 'No cabinet is opened unseen', object: 'light_ring', why: 'A ring of light in the deck before each cabinet comes on while the keeper reads from it, so the public sees which record is in use.' },
-    { need: 'The Grid\'s history can be taken up by hand, without asking', object: 'library_stack', why: 'Open stacks stand out from the right wall like the teeth of a comb, from the hatch to the far wall, with a walk-in aisle between each pair.' },
+    { need: 'The Grid\'s history can be taken up by hand, without asking', object: 'library_stack', why: 'Open stacks stand out from the right wall like the teeth of a comb, from the near end to the far wall, with a walk-in aisle between each pair.' },
     { need: 'A visitor finds the right stack on its own', object: 'display_sheet', why: 'A small glass sheet on the head of each stack shows the span of time that stack holds.' },
     { need: 'A record or a history is read here, not carried away', object: 'meeting_table', why: 'Five long tables used for reading stand down the middle of the hall, between the sealed side and the open side, one beside each cabinet.' },
     { need: 'The reader sees the copy it asked for, and proof that it matches the sealed original', object: 'display_sheet', why: 'A glass sheet on the far edge of each table shows the copy together with the seal of the cabinet it came from. The original never leaves its cabinet.' },
     { need: 'Readers stay a while, and the keeper stays at the desk', object: 'seat', why: 'Four seats at each table, on the side its sheet faces, and one behind the desk.' },
-    { need: 'Nothing in a public archive is hidden', object: 'room', why: 'A long bright hall with two straight walks under two lines of light: one along the glass, one along the stacks. Both collections are in view from the hatch to the far wall.' },
+    { need: 'Nothing in a public archive is hidden', object: 'room', why: 'A long bright hall with two straight walks under two lines of light: one along the glass, one along the stacks. Both collections are in view from the near end to the far wall.' },
   ],
   zones: [
-    { name: 'Asking desk', where: 'left of the hatch, the first 3 m: the desk, the keeper\'s place and the one door behind it', holds: ['service_desk', 'seat', 'partition', 'door'] },
-    { name: 'Sealed side', where: 'along the left wall behind the glass, from the door to the far wall', holds: ['records_archive', 'light_ring', 'partition'] },
+    { name: 'Asking desk', where: 'left at the near end, the first 3 m: the desk, the keeper\'s place and the one opening behind it', holds: ['service_desk', 'seat', 'partition'] },
+    { name: 'Sealed side', where: 'along the left wall behind the glass, from the opening to the far wall', holds: ['records_archive', 'light_ring', 'partition'] },
     { name: 'Reading spine', where: 'down the middle of the hall, five tables one behind the other, each beside its cabinet', holds: ['meeting_table', 'seat', 'display_sheet'] },
-    { name: 'Open stacks', where: 'the right side, from the hatch to the far wall', holds: ['library_stack', 'display_sheet'] },
+    { name: 'Open stacks', where: 'the right side, from the near end to the far wall', holds: ['library_stack', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'lilac', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.3 },
+  room: { theme: 'cupola', depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'lilac', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.3 },
   draw(K) {
     const { hw, Dp } = K;
     const xg = -(hw - 3.4);                  // the glass line: the sealed side is the 3.4 m strip between it and the left wall
@@ -46,7 +45,6 @@ SPACE('hall.commons-archive', {
     K.glass('partition', -hw + 0.1, zs, xg - 1.25, zs, hg);                   // the cross glass that closes the sealed side
     K.glass('partition', xg - 0.25, zs, xg, zs, hg);
     K.glass('partition', xg - 1.25, zs, xg - 0.25, zs, hg - 2.3, 2.3);        // glass over the door
-    K.box('door', xg - 1.25, xg - 0.25, 0, 2.3, zs - 0.04, zs + 0.04, { edge: true });   // the one door, shut
     K.sign('SEALED', xg - 0.75, 1.6, zs - 0.06);
 
     // --- Five bays, hatch to far wall: a sealed cabinet on the left wall, its ring, the glass, and the table beside it ---

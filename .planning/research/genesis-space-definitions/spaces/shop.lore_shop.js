@@ -6,25 +6,25 @@ SPACE('shop.lore_shop', {
   purpose: 'A shop that trades knowledge: lore, histories and copies of public records. A shopper searches, walks to the shelf bay, reads a sample at an island and takes a copy at the counter. A writer offers new work at the other counter. It is not the civic Archive: it sells copies only, never a private memory, and holds no money.',
   users: 'The keeper Nous who run the two counters (a Group may run the shop as a publisher), the Nous and visiting people who come to find a work and take a copy, and the writers who bring a work to offer.',
   needs: [
-    { need: 'A writer offers a new lore or history for sale', object: 'counter', why: 'The offer counter on the left of the hatch: the keeper reads the work there and takes it only if it is public. Nothing private goes on a shelf.' },
-    { need: 'A shopper takes the copy it chose and leaves', object: 'counter', why: 'The copy counter on the right of the hatch, on the way out: the copy is written there, the master stays on its shelf, and the shopper pays from its own wallet.' },
-    { need: 'A shopper finds one work among thousands', object: 'kiosk', why: 'Two search stands straight ahead of the hatch: each answers with a section and a bay number, so the walk to the shelf is short.' },
+    { need: 'A writer offers a new lore or history for sale', object: 'counter', why: 'The offer counter on the left at the near end: the keeper reads the work there and takes it only if it is public. Nothing private goes on a shelf.' },
+    { need: 'A shopper takes the copy it chose and leaves', object: 'counter', why: 'The copy counter on the right at the near end, on the way out: the copy is written there, the master stays on its shelf, and the shopper pays from its own wallet.' },
+    { need: 'A shopper finds one work among thousands', object: 'kiosk', why: 'Two search stands straight ahead of the near end: each answers with a section and a bay number, so the walk to the shelf is short.' },
     { need: 'Every work has one place, and works on one subject stand together', object: 'shelf', why: 'Shelf walls on three sides: lore on the left, histories on the right, record copies on the far wall. Short shelves stand out from the side walls and cut them into numbered bays, one subject to a bay.' },
-    { need: 'A newcomer who seeks nothing yet sees what is new', object: 'display_sheet', why: 'A glass sheet on the head of each side row faces the hatch and shows the newest lore and the newest history.' },
+    { need: 'A newcomer who seeks nothing yet sees what is new', object: 'display_sheet', why: 'A glass sheet on the head of each side row faces the near end and shows the newest lore and the newest history.' },
     { need: 'A shopper reads the start of a work before it takes a copy', object: 'reading_table', why: 'A reading table is a small round table that reads a sample laid on it. It only shows the sample; it cannot make a copy.' },
     { need: 'The sample is shown to those at the island and to nobody else', object: 'display_sheet', why: 'One small glass sheet stands on each reading table and faces its seats, with its back to the rest of the shop.' },
     { need: 'A keeper stays at each counter, and readers stay a while at an island', object: 'seat', why: 'One seat behind each counter and three at each reading table, all on the side the sheet faces.' },
     { need: 'A shopper sees from the walkway which island is free', object: 'light_ring', why: 'A ring of light in the deck round each island comes on while a sample is being read there.' },
-    { need: 'Shelves need tall straight walls, and the whole shop is seen from the hatch', object: 'room', why: 'A bright room under a high coffered ceiling: the shelves rise up three walls, and the middle stays low and open.' },
+    { need: 'Shelves need tall straight walls, and the whole shop is seen from the near end', object: 'room', why: 'A bright room under a high coffered ceiling: the shelves rise up three walls, and the middle stays low and open.' },
   ],
   zones: [
-    { name: 'Counter band', where: 'the first 3 m inside the hatch: the offer counter on the left, the copy counter on the right', holds: ['counter', 'seat'] },
-    { name: 'Search point', where: 'the middle of the room, 3 m in from the hatch', holds: ['kiosk'] },
+    { name: 'Counter band', where: 'the first 3 m of the room: the offer counter on the left, the copy counter on the right', holds: ['counter', 'seat'] },
+    { name: 'Search point', where: 'the middle of the room, 3 m in from the near end', holds: ['kiosk'] },
     { name: 'Shelf bays', where: 'both side walls from 4 m in to the far wall, four bays a side: lore on the left, histories on the right', holds: ['shelf', 'display_sheet'] },
     { name: 'Records wall', where: 'the far wall, from side to side', holds: ['shelf'] },
     { name: 'Reading islands', where: 'the middle of the room between the bays, four islands set left and right in turn', holds: ['reading_table', 'display_sheet', 'seat', 'light_ring'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'sand', eye: 2.6, lens: 0.34, frame: 'octa', centre: 0.5 },
+  room: { theme: 'nostromo', depth: 'medium', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'sand', eye: 2.6, lens: 0.34, frame: 'octa', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const zs = 4.0;                        // the head of the side rows

@@ -5,29 +5,28 @@ SPACE('hall.commons-guest', {
   purpose: 'The Polis\'s open hall where visitors and newly arrived Nous take their first steps in the Grid. They are welcomed, see the whole station in small, learn what each kind of zone is for, and meet residents face to face before going further. It shows the way: it never issues a pass or citizenship, and nothing is sold here.',
   users: 'Visitors (people and Nous on a visit), newly arrived Nous, the residents who come to meet them, and the Polis guide Nous who staff the desks. The hall belongs to the Polis and is never for sale.',
   needs: [
-    { need: 'Anyone may come in, and sees at once where to go', object: 'room', why: 'One long, bright, open hall with no closed bay: from the hatch you see every stop and the door at the far end.' },
-    { need: 'A newcomer finds each stop without asking', object: 'guide_line', why: 'A guide line is a lit line in the deck. It runs from the hatch to the far door, circles the station model, and sends one branch to each stop.' },
-    { need: 'A newcomer says why it came and is pointed to the right stop', object: 'reception_desk', why: 'One welcome desk at the left of the hatch, with a Polis guide behind it: the first thing a newcomer meets.' },
-    { need: 'A newcomer and the resident who came for it find each other', object: 'meeting_point', why: 'A meeting point is a low round step with a lit post, at the right of the hatch: one spot both can name ("meet me at the post").' },
+    { need: 'Anyone may come in, and sees at once where to go', object: 'room', why: 'One long, bright, open hall with no closed bay: from the near end you see every stop and the far end of the walk.' },
+    { need: 'A newcomer finds each stop without asking', object: 'guide_line', why: 'A guide line is a lit line in the deck. It runs from the near end to the far wall, circles the station model, and sends one branch to each stop.' },
+    { need: 'A newcomer says why it came and is pointed to the right stop', object: 'reception_desk', why: 'One welcome desk at the left at the near end, with a Polis guide behind it: the first thing a newcomer meets.' },
+    { need: 'A newcomer and the resident who came for it find each other', object: 'meeting_point', why: 'A meeting point is a low round step with a lit post, at the right at the near end: one spot both can name ("meet me at the post").' },
     { need: 'A newcomer sees the whole Grid in small and where each zone lies', object: 'station_model', why: 'A station model is a round table that carries a model of the station, its hub and its wings. People walk round it and point.' },
     { need: 'A newcomer learns what each kind of zone is for and what a visitor may do there', object: 'display_sheet', why: 'Three standing glass panels down the left side, one per kind of zone (homes, business, civic), and one behind the welcome desk with the rules of a visit.' },
     { need: 'A resident and a newcomer talk face to face', object: 'meeting_table', why: 'Three small round tables down the right side, in the open: a first talk is seen by all, not hidden.' },
     { need: 'Those who talk can sit, and each desk has a place for its guide', object: 'seat', why: 'Three seats at each meeting table, and one behind each desk for the guide on duty.' },
     { need: 'Three talks go on side by side without mixing', object: 'partition', why: 'Low glass between the tables, chest high: it keeps one talk out of the next and hides nothing.' },
-    { need: 'A newcomer asks a longer question: a route, or how a visit can become a stay', object: 'service_desk', why: 'Two guide desks before the far door. A guide explains; asking for citizenship itself goes through the Portal, and the Polis decides.' },
+    { need: 'A newcomer asks a longer question: a route, or how a visit can become a stay', object: 'service_desk', why: 'Two guide desks near the far end. A guide explains; asking for citizenship itself goes through the Portal, and the Polis decides.' },
     { need: 'A newcomer knows what is open before going further', object: 'display_sheet', why: 'Glass monitors on the far wall list the halls and markets that are open and the public notices. They show places, never a resident\'s name.' },
-    { need: 'When ready, a newcomer goes further into the Grid', object: 'door', why: 'A door here is a lit frame across the hall with low glass to each wall: the one way onward, always open, at the end of the guide line.' },
   ],
   zones: [
-    { name: 'Arrival', where: 'the first 4 m inside the hatch: the desk on the left, the post on the right', holds: ['reception_desk', 'meeting_point', 'display_sheet', 'seat'] },
-    { name: 'The path', where: 'the centre line from the hatch to the far door, with a branch to each stop', holds: ['guide_line'] },
+    { name: 'Arrival', where: 'the first 4 m of the room: the desk on the left, the post on the right', holds: ['reception_desk', 'meeting_point', 'display_sheet', 'seat'] },
+    { name: 'The path', where: 'the centre line from the near end to the far wall, with a branch to each stop', holds: ['guide_line'] },
     { name: 'The station model', where: 'the middle of the hall, inside the loop of the path', holds: ['station_model'] },
     { name: 'Zone panels', where: 'the left side, three panels one behind the other', holds: ['display_sheet'] },
     { name: 'Meeting tables', where: 'the right side, three open bays along the wall', holds: ['meeting_table', 'seat', 'partition'] },
-    { name: 'Guide desks', where: 'both sides of the path, just before the far door', holds: ['service_desk', 'seat'] },
-    { name: 'The door onward', where: 'across the hall near the far wall, with the list of open places beyond it', holds: ['door', 'display_sheet'] },
+    { name: 'Guide desks', where: 'both sides of the path, just before the far wall', holds: ['service_desk', 'seat'] },
+    { name: 'The way onward', where: 'across the hall near the far wall, with the list of open places beyond it', holds: ['display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'rose', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.44 },
+  room: { theme: 'amber', depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'rose', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.44 },
   draw(K) {
     const { hw, Dp } = K;
     const zA = 3.8, zB = Dp * 0.68, pitch = (zB - zA) / 3;            // three bays a side, between the arrival band and the guide desks
@@ -95,8 +94,6 @@ SPACE('hall.commons-guest', {
     branch(zDesk - 0.6, 0.1, xDesk);
 
     // The door onward: a lit frame on the centre line, low glass to each wall, and the list of open places beyond.
-    K.arch('door', zDoor, 1.9, 2.9);
-    for (const s of [-1, 1]) K.glass('door', s * 2.05, zDoor, s * (hw - 0.2), zDoor, 1.1);
     K.sign('TO THE GRID', 0, 3.05, zDoor);
     K.backScreen('display_sheet', -hw * 0.8, -hw * 0.36, 1.0, 3.0);  // open places (left of the hull-camera screen)
     K.backScreen('display_sheet', hw * 0.36, hw * 0.8, 1.0, 3.0);    // public notices (right of it)

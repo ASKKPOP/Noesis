@@ -3,30 +3,30 @@
 // Two matching lines, A on the left wall and B on the right, with one control desk between them under the crossover.
 SPACE('infra.water_works', {
   name: 'Water Works',
-  purpose: 'It turns the station\'s used water back into clean water. Used water comes in at the hatch end and is strained, boiled off and polished along two matching lines, so one can rest while the other runs. Clean water leaves at the far end for the station and for oxygen making. It never holds keys or money.',
-  users: 'Water keeper Nous who run the two lines, and a clerk at the hatch. Inspectors from the Polis, crews from the oxygen works and other visitors come to read the board or to walk the lines.',
+  purpose: 'It turns the station\'s used water back into clean water. Used water comes in at the near end and is strained, boiled off and polished along two matching lines, so one can rest while the other runs. Clean water leaves at the far end for the station and for oxygen making. It never holds keys or money.',
+  users: 'Water keeper Nous who run the two lines, and a clerk at the near end. Inspectors from the Polis, crews from the oxygen works and other visitors come to read the board or to walk the lines.',
   needs: [
-    { need: 'A visitor says why it came and is logged before it walks between running machines', object: 'reception_desk', why: 'One counter beside the hatch, so nobody walks the lines unannounced.' },
-    { need: 'Used water waits until a line can take it, and clean water waits until the station draws it', object: 'water_tank', why: 'A closed standing tank at each end of each line: a dark one for used water by the hatch, a pale one for clean water by the far wall.' },
+    { need: 'A visitor says why it came and is logged before it walks between running machines', object: 'reception_desk', why: 'One counter at the near end, so nobody walks the lines unannounced.' },
+    { need: 'Used water waits until a line can take it, and clean water waits until the station draws it', object: 'water_tank', why: 'A closed standing tank at each end of each line: a dark one for used water at the near end, a pale one for clean water by the far wall.' },
     { need: 'Used water is made clean in steps: strained, boiled off and caught again, then polished', object: 'life_support_unit', why: 'Three treatment units stand in that order along each wall (a strainer cabinet, a boiler drum with its cooler, two polishing columns), so the water\'s path is the room\'s length.' },
     { need: 'Water moves from step to step, failed water goes round again, and clean water leaves', object: 'pipe_run', why: 'Pipes hang overhead, clear of the walkway: a feed pipe and a thin return pipe along each line, one crossover with its valve in the middle, and two outlets through the far wall.' },
     { need: 'The pumps keep turning when the station\'s power dips', object: 'battery_bank', why: 'One bank for each line at the middle of its wall, so a fault on one line never stops the other.' },
     { need: 'Flow and purity are measured at every step and the valves are driven', object: 'server_rack', why: 'One rack of control computers for each line, beside that line\'s battery bank.' },
     { need: 'One keeper runs both lines and can send water from one line to the other', object: 'control_console', why: 'One desk in the middle of the aisle, under the crossover valve: every step of either line is at most half the hall away.' },
     { need: 'The keeper and the clerk stay at their posts through a long watch', object: 'seat', why: 'One seat behind the control desk and one behind the counter.' },
-    { need: 'Anyone walking a line reads what each step is doing, and everyone sees how much clean water there is', object: 'display_sheet', why: 'A glass monitor before each step shows its flow and purity, the last one the test result; a sheet by the hatch shows the water\'s path; the board on the far wall shows both lines, the clean level and the share sent to oxygen making.' },
+    { need: 'Anyone walking a line reads what each step is doing, and everyone sees how much clean water there is', object: 'display_sheet', why: 'A glass monitor before each step shows its flow and purity, the last one the test result; a sheet at the near end shows the water\'s path; the board on the far wall shows both lines, the clean level and the share sent to oxygen making.' },
     { need: 'Nobody walking the aisle brushes a hot boiler', object: 'guard_rail', why: 'A short rail on the aisle side of each boiler; the other steps are cold and stand open.' },
     { need: 'A later treatment step has a place kept for it, and the control post is not walked through', object: 'floor_marking', why: 'Paint on the deck: a dashed pad on each line kept free for a fourth step, and a filled pad round the control desk.' },
-    { need: 'The water flows one way, from the hatch to the far wall', object: 'room', why: 'A long, narrow gallery: as long as a line, and no wider than two lines and the walkway between them.' },
+    { need: 'The water flows one way, from the near end to the far wall', object: 'room', why: 'A long, narrow gallery: as long as a line, and no wider than two lines and the walkway between them.' },
   ],
   zones: [
-    { name: 'Hatch end', where: 'the first 2.6 m inside the hatch: the counter on the left, the water-path sheet on the right wall, the two inlet pipes overhead', holds: ['reception_desk', 'seat', 'display_sheet', 'pipe_run'] },
-    { name: 'Line A', where: 'the whole left wall, from the used tank by the hatch to the clean tank by the far wall', holds: ['water_tank', 'life_support_unit', 'battery_bank', 'server_rack', 'display_sheet', 'guard_rail', 'pipe_run', 'floor_marking'] },
+    { name: 'Near end', where: 'the first 2.6 m of the room: the counter on the left, the water-path sheet on the right wall, the two inlet pipes overhead', holds: ['reception_desk', 'seat', 'display_sheet', 'pipe_run'] },
+    { name: 'Line A', where: 'the whole left wall, from the used tank at the near end to the clean tank by the far wall', holds: ['water_tank', 'life_support_unit', 'battery_bank', 'server_rack', 'display_sheet', 'guard_rail', 'pipe_run', 'floor_marking'] },
     { name: 'Line B', where: 'the whole right wall: the same steps in the same order, mirrored', holds: ['water_tank', 'life_support_unit', 'battery_bank', 'server_rack', 'display_sheet', 'guard_rail', 'pipe_run', 'floor_marking'] },
     { name: 'Control desk', where: 'the middle of the aisle, between the two battery banks and under the crossover', holds: ['control_console', 'seat', 'pipe_run', 'floor_marking'] },
     { name: 'Clean end', where: 'the far wall: the board, the header pipe that joins both clean tanks, and the two outlets', holds: ['display_sheet', 'pipe_run'] },
   ],
-  room: { depth: 'long', width: 'narrow', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.58 },
+  room: { theme: 'glacier', depth: 'long', width: 'narrow', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.58 },
   draw(K) {
     const { hw, Dp } = K, zc = K.fz;
     const yp = K.yv - 0.15;                       // the pipes hang here, above every unit and below the ceiling's curve

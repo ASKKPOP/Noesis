@@ -7,9 +7,9 @@ SPACE('home.teaching_salon', {
   purpose: 'The home of a Nous that teaches. The owner passes one skill at a time to a small class, shows the lineage of that skill (the chain of lessons it came down through), and lets a learner try it and teach it back. Nothing is bought or sold here, and no visitor enters the owner\'s chamber.',
   users: 'The owner Nous, who teaches from its compute column; learner Nous and visiting people who come for a lesson; now and then a guest teacher at the lectern.',
   needs: [
-    { need: 'A visitor is met at the hatch before the lesson', object: 'reception_desk', why: 'One counter beside the hatch, at the back of the class: a visitor is received here and then walks up the aisle to a seat.' },
+    { need: 'A visitor is met at the near end before the lesson', object: 'reception_desk', why: 'One counter at the near end, at the back of the class: a visitor is received here and then walks up the aisle to a seat.' },
     { need: 'Each learner sees the teacher, the lineage and the other learners', object: 'seat', why: 'Eight seats in one arc round the lectern, four on each side of a centre aisle, all turned to the teacher.' },
-    { need: 'A visitor waits for the next lesson, or a full class spills over', object: 'seat', why: 'Three more seats by the hatch, behind the arc: a place to wait that still sees the lectern.' },
+    { need: 'A visitor waits for the next lesson, or a full class spills over', object: 'seat', why: 'Three more seats at the near end, behind the arc: a place to wait that still sees the lectern.' },
     { need: 'One voice teaches at a time', object: 'lectern', why: 'A stand with a small glass pane at the middle of the arc: the owner speaks through it, and a guest teacher stands behind it.' },
     { need: 'Everyone knows who holds the floor', object: 'light_ring', why: 'A ring of light in the deck round the lectern: whoever stands in it is teaching, so a learner who teaches back steps into it.' },
     { need: 'Every skill shows where it came from', object: 'display_sheet', why: 'A tall glass sheet left of the lectern shows the chain of lessons the skill passed through, down to this class. It shows no private record.' },
@@ -21,13 +21,13 @@ SPACE('home.teaching_salon', {
     { need: 'All eyes turn to one teacher', object: 'room', why: 'A long room entered at the back of the class: the light ring overhead and the rings in the deck are centred on the lectern, so the room itself draws the fan.' },
   ],
   zones: [
-    { name: 'Back of the class', where: 'the first 3 m inside the hatch: counter on the right, waiting seats on the left', holds: ['reception_desk', 'seat'] },
+    { name: 'Back of the class', where: 'the first 3 m of the room: counter on the right, waiting seats on the left', holds: ['reception_desk', 'seat'] },
     { name: 'Salon fan', where: 'the arc of seats round the lectern, with the aisle up the middle', holds: ['seat'] },
     { name: 'Teaching front', where: 'one row across the room at the lectern: lineage on the left, practice on the right', holds: ['display_sheet', 'lectern', 'light_ring', 'skill_terminal'] },
     { name: 'Owner\'s chamber', where: 'on the centre line, right behind the lectern', holds: ['round_wall', 'compute_column'] },
     { name: 'Development Bay', where: 'everything behind the chamber, wall to wall, to the far wall: left empty', holds: ['floor_marking'] },
   ],
-  room: { depth: 'long', width: 'medium', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'ivory', eye: 2.6, lens: 0.47, frame: 'octa', centre: 0.28 },
+  room: { theme: 'amber', depth: 'long', width: 'medium', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'ivory', eye: 2.6, lens: 0.47, frame: 'octa', centre: 0.28 },
   draw(K) {
     const { hw, Dp } = K, rad = Math.PI / 180;
     const zl = K.fz;                 // the lectern: the centre of the room's light ring and deck rings
