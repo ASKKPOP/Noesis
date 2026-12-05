@@ -31,7 +31,7 @@ th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertic
 th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .ok{color:var(--ok)}.bad{color:var(--bad);font-weight:600}
 tr.fail td{background:#1d1012}
-code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:#16203a;padding:0 4px;border-radius:4px;word-break:break-all}
+code{font:12.5px "DM Sans","Inter Tight",sans-serif;background:#16203a;padding:0 4px;border-radius:4px;word-break:break-all}
 #summary{font-weight:600}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .pick{position:absolute;left:10px;right:10px;bottom:10px;max-height:46%;overflow:auto;z-index:3;background:rgba(12,17,29,.94);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}
@@ -45,11 +45,15 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:#16203a;
 #fresh{display:none;margin:8px 0;padding:8px 12px;border:1px solid var(--a);border-radius:8px;background:#0d2630}
 #fresh.on{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 /* embed mode (?embed=1): only the view and its controls, for the Noesis Grid Station View */
-body.embed .wrap{max-width:none;padding:8px}
+body.embed{background:#000}
+body.embed .wrap{max-width:none;padding:0}
 body.embed .wrap>p.meta,body.embed h1,body.embed #summary,body.embed h2,body.embed .scroll{display:none}
-body.embed .layout{margin-top:0}
-body.embed canvas{height:calc(100vh - 24px)}
-@media (max-width:880px){body.embed canvas{height:62vh}}
+body.embed .layout{margin-top:0;grid-template-columns:minmax(0,1fr)}
+/* inside the Noesis map the controls are in the map's side panel (or the Nous app's); the map presses these hidden ones */
+body.embed .layout>.panel{display:none}
+/* the space backdrop fills the whole map, edge to edge, like the Bevy view beside it */
+body.embed .view{border:0;border-radius:0;background:#000}
+body.embed canvas{height:100vh}
 </style>
 </head>
 <body>
@@ -112,18 +116,18 @@ const CITIZEN_CSS = `
 #citizen .c-strip,#citizen .c-card{pointer-events:auto;background:var(--c-bg);color:var(--c-ink);border:1px solid var(--c-line);box-shadow:0 4px 18px rgba(0,0,0,.28)}
 #citizen .c-strip{display:flex;align-items:center;gap:10px;padding:5px 6px 5px 14px;border-radius:999px;max-width:100%}
 #citizen .c-msg{flex:1 1 auto;min-width:0}
-#citizen .c-msg b{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+#citizen .c-msg b{font-family:"DM Sans","Inter Tight",sans-serif;font-weight:600}
 #citizen button{font:inherit;cursor:pointer;border-radius:999px;max-width:none}
 #citizen .c-how{background:var(--c-clay);color:var(--c-clay-ink);border:0;padding:5px 13px;font-size:13px;font-weight:600;white-space:nowrap}
 #citizen .c-x{background:transparent;color:var(--c-muted);border:0;padding:0 9px;font-size:18px;line-height:1.6}
 #citizen .c-how:focus-visible,#citizen .c-x:focus-visible,#citizen a:focus-visible{outline:2px solid var(--c-clay);outline-offset:2px}
 #citizen .c-card{width:100%;border-radius:14px;padding:16px 18px 14px;max-height:calc(100vh - 80px);overflow:auto}
 #citizen .c-card[hidden]{display:none}
-#citizen .c-card h2{font:600 19px/1.25 Georgia,"Times New Roman",serif;margin:0 0 4px;padding:0;border:0}
+#citizen .c-card h2{font:600 19px/1.25 "DM Sans","Inter Tight",sans-serif;margin:0 0 4px;padding:0;border:0}
 #citizen .c-card p{margin:0 0 10px;color:var(--c-muted)}
 #citizen .c-card ol{margin:0 0 12px;padding-left:22px}
 #citizen .c-card li{margin:0 0 8px}
-#citizen .c-card li b{display:block;font-family:Georgia,"Times New Roman",serif;font-weight:600}
+#citizen .c-card li b{display:block;font-family:"DM Sans","Inter Tight",sans-serif;font-weight:600}
 #citizen .c-card li span{color:var(--c-muted)}
 #citizen .c-card a{color:var(--c-clay)}
 #citizen .c-go{display:inline-block;background:var(--c-clay);color:var(--c-clay-ink)!important;text-decoration:none;font-weight:600;padding:7px 15px;border-radius:999px}
@@ -531,12 +535,12 @@ const GridGuide = (() => {
 .gg.gg-open{z-index:41} /* open, above the fixed citizenship strip (z-index 40), which can scroll over the panel */
 .gg-bar{flex:none;display:inline-flex;max-width:100%;align-items:center;gap:0;padding:5px 12px;border-radius:999px;border:1px solid var(--gg-line);background:var(--gg-bg);color:var(--gg-ink);font:inherit;font-size:13px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .gg-bar:hover{border-color:var(--gg-accent)}.gg-bar:focus-visible{outline:2px solid var(--gg-accent);outline-offset:2px}
-.gg-name{font-family:ui-serif,Georgia,"Times New Roman",serif;font-weight:600}.gg-dot{color:var(--gg-muted);white-space:pre}
+.gg-name{font-family:"DM Sans","Inter Tight",sans-serif;font-weight:600}.gg-dot{color:var(--gg-muted);white-space:pre}
 .gg-chev{display:inline-block;color:var(--gg-accent);white-space:pre;transition:transform .15s}.gg-open .gg-chev{transform:rotate(90deg)}
 .gg-panel{margin-top:8px;width:min(400px,100%);max-height:560px;min-height:0;flex:0 1 auto;overflow:auto;overscroll-behavior:contain;background:var(--gg-bg);color:var(--gg-ink);border:1px solid var(--gg-line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
 .gg-panel[hidden]{display:none}
 .gg-head{position:sticky;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px 8px;background:var(--gg-bg);border-bottom:1px solid var(--gg-line)}
-.gg-head h2{margin:0;font:600 19px/1.25 ui-serif,Georgia,"Times New Roman",serif}
+.gg-head h2{margin:0;font:600 19px/1.25 "DM Sans","Inter Tight",sans-serif}
 .gg-sub{margin:2px 0 0;font-size:12px;color:var(--gg-muted)}
 .gg-map{display:inline-block;margin-top:4px;font-size:12.5px;color:var(--gg-accent);text-decoration:underline;text-underline-offset:2px}.gg-map:hover{text-decoration-thickness:2px}
 .gg-x{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--gg-muted);font-size:20px;line-height:1;cursor:pointer}
@@ -1564,11 +1568,11 @@ function drawCourtBoard(b) {
   const c = b.canvas, x = c.getContext('2d'), lines = courtLines(COURT.status, COURT.body);
   x.fillStyle = '#071018'; x.fillRect(0, 0, c.width, c.height);
   x.strokeStyle = 'rgba(111,216,255,.8)'; x.lineWidth = 4; x.strokeRect(6, 6, c.width - 12, c.height - 12);
-  x.fillStyle = '#bff4fb'; x.font = '600 44px system-ui, sans-serif'; x.fillText(COURT_LABEL, 34, 74);
+  x.fillStyle = '#bff4fb'; x.font = '600 44px "DM Sans", "Inter Tight", sans-serif'; x.fillText(COURT_LABEL, 34, 74);
   x.fillStyle = 'rgba(111,216,255,.6)'; x.fillRect(34, 96, c.width - 68, 3);
-  x.fillStyle = '#e8f6fa'; x.font = '34px system-ui, sans-serif';
+  x.fillStyle = '#e8f6fa'; x.font = '34px "DM Sans", "Inter Tight", sans-serif';
   lines.forEach((l, i) => x.fillText(l.length > 52 ? l.slice(0, 51) + '…' : l, 34, 150 + i * 46));
-  x.fillStyle = 'rgba(191,244,251,.55)'; x.font = '24px system-ui, sans-serif'; x.fillText('Votes stay sealed until the verdict. Names are never shown here.', 34, c.height - 26);
+  x.fillStyle = 'rgba(191,244,251,.55)'; x.font = '24px "DM Sans", "Inter Tight", sans-serif'; x.fillText('Votes stay sealed until the verdict. Names are never shown here.', 34, c.height - 26);
   b.tex.needsUpdate = true;
 }
 function setCourt(r) { // r: the route's JSON, or { status: 401 | 'error' | <http code> }
@@ -1691,7 +1695,7 @@ const LAB = (() => { // shared lab-style materials and textures
   });
   const haloTex = cnv(128, 128, (x, w, h) => { const gr = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
   const halo = (c, op) => new T.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending });
-  const decal = (txt, fg) => cnv(512, 96, (x, w, h) => { x.fillStyle = fg; x.textBaseline = 'middle'; x.font = '500 44px -apple-system, Segoe UI, sans-serif'; x.fillText(String(txt).slice(0, 40), 12, h / 2); });
+  const decal = (txt, fg) => cnv(512, 96, (x, w, h) => { x.fillStyle = fg; x.textBaseline = 'middle'; x.font = '500 44px "DM Sans", "Inter Tight", sans-serif'; x.fillText(String(txt).slice(0, 40), 12, h / 2); });
   return {
     mat, emis, wall, ceiling, hudTex, holoTex, floorTex, halo, decal,
     steel: mat(0x9aa1a8, 0.3, 0.85), white: mat(0xe8ebee, 0.32, 0.15), black: mat(0x0d0f11, 0.12, 0.5), seat: mat(0xc9cdd1, 0.45, 0.1),

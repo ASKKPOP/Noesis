@@ -52,7 +52,7 @@ const snapshot = fc.record({
         load: g.ok ? { kind: 'ok', data: { grid: 'genesis', commit: 'a'.repeat(40), publishedAt: '2026-12-03T00:00:00Z', model: g.m, checker: { total: 10, failed: 1 } } } : { kind: 'loading' },
         map: { ...INITIAL_MAP_STATE, inside: g.inside }, sales: null, occupants: null,
         outside: { renderer: g.renderer as 'bevy', picked: g.picked, inside: g.inside, enterable: rooms },
-        camera: g.camera, labels: g.labels, grid: g.grid, border: g.state, rooms, inside: 'closed', viewKey: 0,
+        camera: g.camera, labels: g.labels, quality: 'high', grid: g.grid, border: g.state, rooms, inside: 'closed', viewKey: 0,
     };
     const b: BorderSnapshot = {
         state: g.state,

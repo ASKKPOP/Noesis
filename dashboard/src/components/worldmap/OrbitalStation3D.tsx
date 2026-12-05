@@ -246,8 +246,8 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         return id ? zones.find((z) => z.zone_id === id)?.label ?? id : undefined;
     };
 
-    const hud: React.CSSProperties = { position: 'fixed', zIndex: 10, fontFamily: "'JetBrains Mono', ui-monospace, monospace", pointerEvents: 'none', color: '#f5f0ea' };
-    const btn = (on: boolean): React.CSSProperties => ({ fontFamily: "'JetBrains Mono', monospace", fontSize: 10.5, border: on ? '1px solid #da7a4e' : '1px solid rgba(255,255,255,.16)', cursor: 'pointer', borderRadius: 999, padding: '5px 12px', background: on ? '#da7a4e' : 'rgba(255,255,255,.04)', color: on ? '#0b1220' : '#f5f0ea', pointerEvents: 'auto' });
+    const hud: React.CSSProperties = { position: 'fixed', zIndex: 10, fontFamily: '"DM Sans", "Inter Tight", sans-serif', pointerEvents: 'none', color: '#f5f0ea' };
+    const btn = (on: boolean): React.CSSProperties => ({ fontFamily: '"DM Sans", "Inter Tight", sans-serif', fontSize: 10.5, border: on ? '1px solid #da7a4e' : '1px solid rgba(255,255,255,.16)', cursor: 'pointer', borderRadius: 999, padding: '5px 12px', background: on ? '#da7a4e' : 'rgba(255,255,255,.04)', color: on ? '#0b1220' : '#f5f0ea', pointerEvents: 'auto' });
 
     return (
         <div data-renderer={renderer ?? undefined} style={{ position: 'fixed', inset: 0, background: '#020610', overflow: 'hidden' }}>
@@ -255,7 +255,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
 
             {/* title + clock */}
             <div style={{ ...hud, top: 18, left: 22 }}>
-                <div style={{ fontFamily: "'Orbitron', monospace", fontSize: 22, fontWeight: 900, letterSpacing: '.16em', color: 'rgba(4,12,20,.85)', WebkitTextStroke: '1.3px #4fd2f2', textShadow: '0 0 8px rgba(63,209,255,.8)' }}>NOĒSIS</div>
+                <div style={{ fontFamily: '"DM Sans", "Inter Tight", sans-serif', fontSize: 22, fontWeight: 900, letterSpacing: '.16em', color: 'rgba(4,12,20,.85)', WebkitTextStroke: '1.3px #4fd2f2', textShadow: '0 0 8px rgba(63,209,255,.8)' }}>NOĒSIS</div>
                 <div style={{ fontSize: 10, letterSpacing: '.16em', color: '#da7a4e', textTransform: 'uppercase', marginTop: 2 }}>{t('subtitle')}</div>
                 <div style={{ fontSize: 10.5, color: '#8a93a6', marginTop: 8, lineHeight: 1.8 }}>
                     <b style={{ color: '#da7a4e' }}>{clock}</b> · {t('epoch')}<br />
@@ -375,7 +375,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
                         return (
                             <button
                                 key={n.did} disabled={!zone} onClick={() => zone && setDistrict(zone)} title={t('goToNous', { name: n.name })}
-                                style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'JetBrains Mono', monospace", fontSize: 10.5, textAlign: 'left', cursor: zone ? 'pointer' : 'default', borderRadius: 999, padding: '4px 12px 4px 5px', background: 'rgba(2,6,16,.82)', color: '#f5f0ea', border: zone && zone === district ? '1px solid #da7a4e' : '1px solid rgba(255,255,255,.16)', opacity: n.asleep ? 0.6 : 1 }}
+                                style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: '"DM Sans", "Inter Tight", sans-serif', fontSize: 10.5, textAlign: 'left', cursor: zone ? 'pointer' : 'default', borderRadius: 999, padding: '4px 12px 4px 5px', background: 'rgba(2,6,16,.82)', color: '#f5f0ea', border: zone && zone === district ? '1px solid #da7a4e' : '1px solid rgba(255,255,255,.16)', opacity: n.asleep ? 0.6 : 1 }}
                             >
                                 <span style={{ width: 20, height: 20, borderRadius: '50%', background: `#${nousColor(n.did).toString(16).padStart(6, '0')}`, color: '#020610', display: 'grid', placeItems: 'center', fontWeight: 700 }}>{n.name.slice(0, 1)}</span>
                                 <span>{n.name}<span style={{ color: '#8a93a6' }}> · {where}{n.asleep ? ` · ${t('nousAsleep')}` : ''}</span></span>

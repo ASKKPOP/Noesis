@@ -58,7 +58,7 @@ const ready = (parcels: string[]) => act(() => {
         source: frame().contentWindow,
     }));
 });
-const roomButton = (id: string) => screen.queryByRole('button', { name: new RegExp(`^${id} ·`) });
+const roomButton = (id: string) => screen.queryByRole('option', { name: new RegExp(`^${id} ·`) });
 const VISITOR = (ms: number): Answer => ({ status: 200, body: { status: 'visitor', expires_at: Date.now() + ms } });
 
 afterEach(() => {
@@ -71,7 +71,7 @@ describe('the Immigration Center is the first stop', () => {
     it('opens at the Center: info wall, search, "Show your DID"; no room, no inside file asked for', async () => {
         const calls = serve({ open: OPEN, inside: { status: 401 }, check: { status: 401 }, admit: { status: 401 } });
         render(<GridStationModel />);
-        await screen.findByText(/812 checks/);
+        await screen.findByTestId('wings');
         expect(panel().dataset.border).toBe('center');
         expect(await within(panel()).findByText('Genesis Polis')).toBeTruthy();
         expect(within(panel()).getByText('Land Act')).toBeTruthy();
@@ -105,7 +105,7 @@ describe('Show your DID → the inside opens (split publish)', () => {
     it('visitor: the pass time is shown, the inside file is read, its rooms listed, the viewer reloaded', async () => {
         const calls = serve({ open: OPEN, inside: { status: 200, body: INSIDE }, check: { status: 401 }, admit: VISITOR(3_600_000) });
         render(<GridStationModel />);
-        await screen.findByText(/812 checks/);
+        await screen.findByTestId('wings');
         const before = frame();
         fireEvent.click(await within(panel()).findByRole('button', { name: 'Show your DID' }));
         expect((await screen.findByTestId('border-status')).textContent).toMatch(/^Welcome, visitor — your pass lasts until /);
@@ -115,7 +115,7 @@ describe('Show your DID → the inside opens (split publish)', () => {
         expect(JSON.parse(String(admit.init?.body))).toEqual({ proof: { kind: 'portal_session' } });
         await waitFor(() => expect(frame()).not.toBe(before)); // reloaded: it now reads the inside file itself
         ready(['immigration', 'A-01-d1', 'B-01-d1']);
-        expect(await screen.findByRole('button', { name: /^A-01-d1 · ready-built/ })).toBeTruthy();
+        expect(await screen.findByRole('option', { name: /^A-01-d1 · ready-built/ })).toBeTruthy();
         expect(roomButton('B-01-d1')).toBeTruthy();
         // the wing summary counts the rooms from the inside file
         await waitFor(() => expect(screen.queryAllByText('—')).toHaveLength(0));
@@ -136,7 +136,7 @@ describe('Show your DID → the inside opens (split publish)', () => {
         render(<GridStationModel />);
         expect((await screen.findByTestId('border-status')).textContent).toBe('Welcome, visitor — you hold a pass for this Grid.');
         ready(['immigration', 'A-01-d1']);
-        expect(await screen.findByRole('button', { name: /^A-01-d1 ·/ })).toBeTruthy();
+        expect(await screen.findByRole('option', { name: /^A-01-d1 ·/ })).toBeTruthy();
         expect(calls.some((c) => c.url.includes('/admit'))).toBe(false);
     });
 
@@ -189,7 +189,7 @@ describe('Review Focus 1: a pass that ends mid-visit → back to the Center pane
         fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show your DID' }));
         await screen.findByText(/^Welcome, visitor/);
         ready(['immigration', 'A-01-d1']);
-        expect(await screen.findByRole('button', { name: /^A-01-d1 ·/ })).toBeTruthy();
+        expect(await screen.findByRole('option', { name: /^A-01-d1 ·/ })).toBeTruthy();
         const inFrame = frame();
         // …the pass ends
         await waitFor(() => expect(screen.getByTestId('border-panel').dataset.border).toBe('center'), { timeout: 3000 });
@@ -197,7 +197,7 @@ describe('Review Focus 1: a pass that ends mid-visit → back to the Center pane
         expect(within(panel()).getByRole('button', { name: 'Show your DID' })).toBeTruthy();
         expect(roomButton('A-01-d1')).toBeNull();
         // not blank: the summary, the panel and a (reloaded) view of the station are all there
-        expect(screen.getByText(/812 checks/)).toBeTruthy();
+        expect(screen.getAllByText('812 · 0 failed').length).toBeGreaterThan(0);
         expect(frame()).not.toBe(inFrame);
         expect(frame().getAttribute('src')).toBe('/grids/?grid=genesis&embed=1');
         expect(screen.getAllByText('—')).toHaveLength(2);
@@ -240,7 +240,7 @@ describe('the parcel registry feed is an inside route', () => {
             const calls = serve({ open: OPEN, inside: { status: 200, body: INSIDE }, check: { status: 401 }, admit: VISITOR(3_600_000), feed: { status: 401, body: { error: 'immigration_required', border: '/api/v1/immigration/admit' } } });
             const feedCalls = () => calls.filter((c) => c.url === 'https://api.example/api/v1/civic/parcels');
             render(<Model />);
-            await screen.findByText(/812 checks/);
+            await screen.findByTestId('wings');
             await screen.findByText(/Prices, owners and who is inside are shown past the border\./);
             expect(feedCalls()).toHaveLength(0);
             // the feed answers 401 (enforce mode, the pass refused since)
@@ -261,13 +261,13 @@ describe('a one-file publish (before the split): as today, past the border', () 
     it('no inside file (404): the rooms come from genesis.json once the border lets the person in', async () => {
         serve({ open: ONE_FILE, inside: { status: 404 }, check: { status: 401 }, admit: VISITOR(3_600_000) });
         render(<GridStationModel />);
-        await screen.findByText(/812 checks/);
+        await screen.findByTestId('wings');
         ready(['immigration', 'A-01-d1', 'B-01-d1']);
         expect(roomButton('A-01-d1')).toBeNull(); // even though genesis.json holds it: not before the border
         fireEvent.click(within(panel()).getByRole('button', { name: 'Show your DID' }));
         await screen.findByText(/^Welcome, visitor/);
         ready(['immigration', 'A-01-d1', 'B-01-d1']);
-        expect(await screen.findByRole('button', { name: /^B-01-d1 · business/ })).toBeTruthy();
+        expect(await screen.findByRole('option', { name: /^B-01-d1 · business/ })).toBeTruthy();
         expect(screen.queryByText('The rooms could not be loaded just now.')).toBeNull();
         await waitFor(() => expect(screen.getAllByText('1')).toHaveLength(4)); // wings A and B: 1 parcel, 1 built each
     });
