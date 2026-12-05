@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-quantum cryptography — analysis of every Noēsis service, 2026-12-05</title>
+<meta name="description" content="Inventory of all cryptography in the Noēsis services (Grid, Portal, Brain, contracts, edge, ops), what a quantum computer breaks, what is exposed to harvest-now-decrypt-later today, and a phased migration plan to ML-KEM / ML-DSA with crypto-agility first.">
+<style>
+  :root {
+    --bg: #F5F0E8; --panel: #FBF8F2; --ink: #29261F; --muted: #6E6A5F; --rule: #DDD5C5;
+    --accent: #C96442; --code: #EFE8DA;
+    /* status palette (dataviz reference; icon + label always accompany a colour) */
+    --own: #dc3c3d;   /* critical: quantum-vulnerable, our code */
+    --eco: #f18a59;   /* serious: quantum-vulnerable, decided by an ecosystem we depend on */
+    --hyb: #257de0;   /* series-1 blue: hybrid post-quantum live or available today */
+    --safe: #0aac23;  /* good: symmetric / hash, stays */
+    --grid: #E3DCCB;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1F1E1B; --panel: #292724; --ink: #ECE8DF; --muted: #A49F92; --rule: #3C3934;
+      --accent: #DA7B5A; --code: #32302C; --hyb: #338ced; --grid: #3C3934;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 20px 96px; }
+  h1, h2, h3 { font-family: "Iowan Old Style", Georgia, "Times New Roman", serif; font-weight: 500; line-height: 1.2; }
+  h1 { font-size: 38px; margin: 8px 0 12px; }
+  h2 { font-size: 27px; margin: 52px 0 12px; padding-top: 24px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 20px; margin: 26px 0 8px; }
+  p { margin: 0 0 12px; }
+  .eyebrow { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .lede { font-size: 19px; max-width: 800px; }
+  .ko { color: var(--muted); font-size: 15px; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid var(--rule); }
+  th { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--bg); }
+  .tablewrap, .figure { overflow-x: auto; }
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; margin: 16px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 16px 0; }
+  .stat { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; }
+  .stat b { display: block; font-family: Georgia, serif; font-size: 28px; font-weight: 500; }
+  .stat span { font-size: 13px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 11.5px; padding: 0 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .c-own { color: var(--own); } .c-eco { color: var(--eco); } .c-hyb { color: var(--hyb); } .c-safe { color: var(--safe); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+  .legend .sym { font-style: normal; width: auto; height: auto; margin-right: 4px; color: var(--ink); }
+  svg text { font-family: -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; fill: var(--ink); }
+  .t1 { font-size: 13px; font-weight: 600; } .t2 { font-size: 11.5px; fill: var(--muted) !important; } .t3 { font-size: 10.5px; fill: var(--muted) !important; }
+  .box { fill: var(--panel); stroke: var(--rule); stroke-width: 1.5; rx: 8; }
+  .arr { stroke: var(--muted); stroke-width: 1.4; fill: none; marker-end: url(#ah); }
+  .e-own { stroke: var(--own); } .e-eco { stroke: var(--eco); } .e-hyb { stroke: var(--hyb); } .e-safe { stroke: var(--safe); }
+  .axis { stroke: var(--rule); stroke-width: 1; } .gridline { stroke: var(--grid); stroke-width: 1; }
+  .mark { cursor: default; }
+  .quad { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .quad > div { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; min-height: 120px; }
+  .quad h4 { margin: 0 0 8px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .chip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--rule); background: var(--bg); }
+  .chip b { font-weight: 600; }
+  ol.steps { padding-left: 0; list-style: none; counter-reset: s; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 12px 0 12px 48px; border-bottom: 1px solid var(--rule); }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 12px; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; }
+  #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.4; padding: 6px 9px; border-radius: 6px; max-width: 320px; opacity: 0; transition: opacity .08s; z-index: 10; }
+  .foot { font-size: 13px; color: var(--muted); }
+  .warnbox { border-left: 4px solid var(--own); }
+  @media (max-width: 680px) { .quad { grid-template-columns: 1fr; } h1 { font-size: 30px; } }
+</style>
+</head>
+<body>
+<div id="tip" role="tooltip"></div>
+<main>
+<p class="eyebrow">Noēsis · security analysis · 2026-12-05 · analysis only, nothing changed in the services</p>
+<h1>Post-quantum cryptography: where every Noēsis service stands</h1>
+<p class="lede">Every place the Grid, the Portal, the Brains, the contracts, the edge and the operations path use cryptography was read from the code and probed live on production. 32 uses were found. 13 are quantum-vulnerable algorithms in our own code, 10 are quantum-vulnerable algorithms chosen by an ecosystem we depend on, 2 already have hybrid post-quantum key exchange live or available, 7 are symmetric or hash constructions that stay. Two things need fixing before any post-quantum work makes sense, and one line of SSH configuration removes the largest harvest-now-decrypt-later exposure today.</p>
+<p class="ko">노에시스의 모든 서비스(Grid, Portal, Brain, 컨트랙트, 엣지, 운영 경로)에서 암호를 쓰는 곳을 코드에서 읽고 프로덕션에서 직접 확인했습니다. 총 32곳 중 13곳은 우리 코드의 양자 취약 알고리즘, 10곳은 의존 생태계가 정한 양자 취약 알고리즘, 2곳은 이미 하이브리드 PQ 키 교환이 켜져 있거나 바로 켤 수 있고, 7곳은 대칭·해시 구조로 그대로 둡니다. PQ 작업 전에 먼저 고쳐야 할 것 두 가지가 있고, SSH 설정 한 줄로 오늘 가장 큰 '지금 수집, 나중 해독' 노출을 없앨 수 있습니다.</p>
+
+<div class="grid" id="stats"></div>
+
+<h2>1. What was checked, and how</h2>
+<p>Scope: the <code>grid</code> (api.noesiis.com), the Portal and dashboard (noesiis.com), the Python Brain and the Rust Brain, the Nous.app and Local Nous Manager, the Solidity contracts, the <code>@noesis/protocol</code> package, the steward, guide and wiki containers, the AWS edge, SSH operations, and the third parties the services talk to (Google, Apple, Anthropic, Ethereum wallets). Method: dependency manifests and source were grepped for every algorithm, key, signature and TLS term; each hit was read in context; production endpoints were probed from this Mac on 2026-12-05 (TLS handshake parameters at the load balancer, SSH key-exchange negotiation at the host, Node and library capabilities). Nothing was changed. Verification class for this task: <b>Class C, no logic changed</b>.</p>
+<p class="ko">범위: Grid(api.noesiis.com), Portal·대시보드(noesiis.com), Python Brain과 Rust Brain, Nous.app과 Local Nous Manager, Solidity 컨트랙트, protocol 패키지, steward·guide·wiki 컨테이너, AWS 엣지, SSH 운영, 그리고 서비스가 통신하는 제3자(Google, Apple, Anthropic, 이더리움 지갑). 코드를 읽고 2026-12-05에 프로덕션을 직접 측정했으며, 아무것도 바꾸지 않았습니다. 검증 등급: Class C(로직 변경 없음).</p>
+
+<h2>2. The service map, with the cryptography on every edge</h2>
+<div class="legend"><span><i style="background:var(--own)"></i><b class="sym">✕</b>quantum-vulnerable, our code</span><span><i style="background:var(--eco)"></i><b class="sym">◇</b>quantum-vulnerable, ecosystem-bound</span><span><i style="background:var(--hyb)"></i><b class="sym">◐</b>hybrid post-quantum live or available</span><span><i style="background:var(--safe)"></i><b class="sym">●</b>symmetric / hash, stays</span></div>
+<div class="figure">
+<svg viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-label="Noēsis service map with the cryptographic algorithm on each connection">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+  <!-- owner Mac -->
+  <rect class="box" x="20" y="40" width="230" height="220"/>
+  <text class="t1" x="34" y="64">Owner's Mac</text>
+  <rect class="box" x="34" y="78" width="200" height="40"/><text class="t1" x="44" y="96">Nous.app</text><text class="t2" x="44" y="111">Keychain · ad-hoc codesign ◇</text>
+  <rect class="box" x="34" y="126" width="200" height="56"/><text class="t1" x="44" y="144">Brain (Python / Rust)</text><text class="t2" x="44" y="159">Ed25519 enrol key ✕ · PyJWT EdDSA ✕</text><text class="t2" x="44" y="173">whisper X25519 ✕ · SHA-256 state ●</text>
+  <rect class="box" x="34" y="190" width="200" height="56"/><text class="t1" x="44" y="208">Grid Builder Crew</text><text class="t2" x="44" y="223">Ed25519 inspections ✕</text><text class="t2" x="44" y="237">SSH uploads ◐ (kex) ◇ (auth)</text>
+  <!-- edge -->
+  <rect class="box" x="330" y="40" width="200" height="110"/>
+  <text class="t1" x="344" y="64">AWS edge (ALB + ACM)</text>
+  <text class="t2" x="344" y="84">TLS 1.3 · X25519MLKEM768 ◐</text>
+  <text class="t2" x="344" y="99">(negotiated when the client offers it)</text>
+  <text class="t2" x="344" y="118">cert RSA-2048, SHA-256 ◇</text>
+  <text class="t2" x="344" y="133">HSTS · HTTP/2</text>
+  <!-- host -->
+  <rect class="box" x="330" y="180" width="640" height="300"/>
+  <text class="t1" x="344" y="204">Production host (Docker, plain HTTP inside)</text>
+  <rect class="box" x="344" y="220" width="120" height="44"/><text class="t1" x="354" y="238">nginx</text><text class="t2" x="354" y="253">HTTP only · gate ●</text>
+  <rect class="box" x="480" y="220" width="230" height="130"/>
+  <text class="t1" x="490" y="238">Grid (Node 20, Fastify)</text>
+  <text class="t2" x="490" y="256">Portal JWT ES256 ✕ · VC proofs ES256 ✕</text>
+  <text class="t2" x="490" y="271">Brain tokens EdDSA ✕ · pass EdDSA ✕</text>
+  <text class="t2" x="490" y="286">inspector Ed25519 ✕ · whisper relay ✕</text>
+  <text class="t2" x="490" y="301">SIWE / account-link secp256k1 ◇</text>
+  <text class="t2" x="490" y="316">audit chain SHA-256 ● · scrypt ●</text>
+  <text class="t2" x="490" y="331">commit-reveal SHA-256 ●</text>
+  <rect class="box" x="730" y="220" width="220" height="60"/><text class="t1" x="740" y="238">Dashboard (Node 22)</text><text class="t2" x="740" y="253">next-auth JWE ● · wagmi/viem ◇</text><text class="t2" x="740" y="268">Google / Apple OAuth ◇</text>
+  <rect class="box" x="730" y="292" width="220" height="58"/><text class="t1" x="740" y="310">Steward · Guide · Wiki</text><text class="t2" x="740" y="325">no cryptography of their own</text><text class="t2" x="740" y="340">(reports live here)</text>
+  <rect class="box" x="344" y="280" width="120" height="70"/><text class="t1" x="354" y="298">MySQL</text><text class="t2" x="354" y="313">no TLS, internal</text><text class="t2" x="354" y="328">network only</text>
+  <rect class="box" x="480" y="370" width="230" height="44"/><text class="t1" x="490" y="388">coturn (TURN)</text><text class="t2" x="490" y="403">HMAC-SHA1 secret ● · DTLS media ◇</text>
+  <rect class="box" x="730" y="370" width="220" height="44"/><text class="t1" x="740" y="388">sshd (OpenSSH 9.9)</text><text class="t2" x="740" y="403">mlkem768x25519 ◐ · ssh-ed25519 ◇</text>
+  <text class="t2" x="344" y="445">On-chain settlement: OFF on prod (flag unset). Contracts not deployed. secp256k1 ◇ when enabled.</text>
+  <text class="t2" x="344" y="465">Node 20 in the Grid image: EOL since April 2026, and it has no ML-DSA / ML-KEM; Node 24 does.</text>
+  <!-- third parties -->
+  <rect class="box" x="20" y="300" width="230" height="200"/>
+  <text class="t1" x="34" y="324">Third parties</text>
+  <text class="t2" x="34" y="346">Anthropic / OpenAI API — TLS ◐ (edge offers ML-KEM)</text>
+  <text class="t2" x="34" y="364">Google JWKS — RS256 tokens ◇</text>
+  <text class="t2" x="34" y="382">Apple Sign-In — ES256 ◇</text>
+  <text class="t2" x="34" y="400">Ethereum wallets — secp256k1 ◇</text>
+  <text class="t2" x="34" y="418">WebPKI (ACM) — RSA certs ◇</text>
+  <text class="t2" x="34" y="436">GitHub (git, Actions, releases) ◇</text>
+  <text class="t2" x="34" y="454">Ollama (local, no network crypto)</text>
+  <!-- arrows -->
+  <path class="arr e-hyb" d="M250,150 C290,150 290,95 330,95"/>
+  <text class="t3" x="258" y="118">HTTPS</text>
+  <path class="arr e-own" d="M250,100 C300,100 300,20 560,20 C600,20 590,210 600,218"/>
+  <text class="t3" x="560" y="14">bearer EdDSA · whisper · passwords over TLS</text>
+  <path class="arr e-hyb" d="M250,230 C300,230 300,392 730,392"/>
+  <text class="t3" x="300" y="384">SSH: ecdh-nistp256 today, ML-KEM available</text>
+  <path class="arr" d="M430,150 L430,218"/>
+  <path class="arr" d="M464,242 L480,242"/>
+  <path class="arr" d="M710,242 L730,242"/>
+  <path class="arr e-own" d="M250,355 C290,355 290,296 480,296"/>
+  <text class="t3" x="256" y="292">Google ID token verify (RS256)</text>
+</svg>
+</div>
+<p class="ko">그림: 서비스 지도와 각 연결의 암호 알고리즘. ✕ 우리 코드의 양자 취약, ◇ 생태계가 정한 양자 취약, ◐ 하이브리드 PQ 사용 중/가능, ● 대칭·해시(유지).</p>
+
+<h2>3. Inventory: all 32 cryptographic uses</h2>
+<p>Each row is one place cryptography does a job. <b>Class</b> says who decides the algorithm. <b>HNDL</b> says whether an attacker recording traffic today could decrypt it with a future quantum computer (only confidentiality has this problem; signatures only become forgeable once such a computer exists). <b>Path</b> is the replacement; <b>When</b> is the phase in section 6.</p>
+<p class="ko">표: 암호가 일하는 32곳. Class는 알고리즘을 누가 정하는지, HNDL은 오늘 녹음한 트래픽을 미래 양자컴퓨터로 해독할 수 있는지(기밀성만 해당, 서명은 양자컴퓨터가 존재한 뒤에만 위조 가능), Path는 대체 방법, When은 6절의 단계입니다.</p>
+<div class="tablewrap"><table id="inv"><thead><tr><th>#</th><th>Service</th><th>Use</th><th>Algorithm today</th><th>Where</th><th>Class</th><th>HNDL</th><th>Path</th><th>When</th></tr></thead><tbody></tbody></table></div>
+
+<h2>4. Two views of the same inventory</h2>
+<h3>4a. By service: how much of each service's cryptography a quantum computer breaks</h3>
+<div class="legend" id="legA"></div>
+<div class="figure" id="figA"></div>
+<h3>4b. By algorithm family</h3>
+<div class="figure" id="figB"></div>
+<p class="ko">4a: 서비스별로 양자컴퓨터가 깨는 암호의 비율. 4b: 알고리즘 계열별 사용 수. 마우스를 올리면 해당 항목을 보여 줍니다.</p>
+
+<h2>5. What matters first</h2>
+<div class="quad">
+  <div><h4>Record now, decrypt later · our code</h4>
+    <span class="chip c-own"><b>#22</b> SSH deploy sessions (classical kex today)</span>
+    <span class="chip c-own"><b>#25</b> Brain outbound TLS (Python OpenSSL decides)</span>
+    <span class="chip c-own"><b>#7</b> whispers (key not secret anyway)</span>
+    <span class="chip c-own"><b>#24</b> Grid outbound TLS (Node 20)</span>
+    <span class="chip c-own"><b>#8</b> P2P SDP handoff</span>
+    <p class="foot">These are the urgent ones: what crosses the wire today can be stored and opened later. #22 is fixed by one line of client configuration. #24 and #25 are runtime upgrades.</p></div>
+  <div><h4>Record now, decrypt later · ecosystem</h4>
+    <span class="chip c-eco"><b>#9</b> WebRTC DTLS media (aiortc, libwebrtc)</span>
+    <span class="chip c-hyb"><b>#20</b> public TLS key exchange: already hybrid at the ALB</span>
+    <p class="foot">The load balancer already negotiates X25519MLKEM768 with every client that offers it (Chrome, Firefox, Safari 26, Node 24+). Nothing to do server-side.</p></div>
+  <div><h4>Forgery once a quantum computer exists · our code</h4>
+    <span class="chip c-own"><b>#2</b> Civic-DID / Business-DID credentials (long-lived)</span>
+    <span class="chip c-own"><b>#5 #6</b> inspector verdicts that move money</span>
+    <span class="chip c-own"><b>#3 #26</b> Brain bearer tokens</span>
+    <span class="chip c-own"><b>#1 #4</b> session JWT · border pass (24 h)</span>
+    <span class="chip c-own"><b>#29</b> protocol identities</span>
+    <p class="foot">Not urgent today, but credentials and signed verdicts must still verify after 2035. Agility first, then ML-DSA alongside the current key.</p></div>
+  <div><h4>Forgery once a quantum computer exists · ecosystem</h4>
+    <span class="chip c-eco"><b>#10 #11 #12 #13</b> Ethereum: SIWE, account link, oracle, ERC-4337</span>
+    <span class="chip c-eco"><b>#21</b> RSA-2048 web certificate (ACM)</span>
+    <span class="chip c-eco"><b>#23</b> SSH authentication keys</span>
+    <span class="chip c-eco"><b>#18 #19</b> Google / Apple tokens</span>
+    <span class="chip c-eco"><b>#30</b> code signing</span>
+    <p class="foot">We cannot move these alone. The lever is to keep a non-wallet sign-in path, never pin an algorithm in a verifier, and adopt each ecosystem's post-quantum option the month it ships.</p></div>
+</div>
+
+<div class="panel warnbox">
+<h3 style="margin-top:0">Two defects to fix before any post-quantum work (not quantum problems)</h3>
+<p><b>F-1 Whisper keys are derived from the public DID.</b> <code>grid/src/whisper/crypto.ts</code> and <code>brain/…/whisper/keyring.py</code> derive every Nous's X25519 key pair from <code>SHA-256(DID)</code>. The DID is public, so anyone, the Grid included, can compute any Nous's private key and read any whisper. Migrating this channel to ML-KEM would change nothing until the key is a secret the Brain generates and keeps (the enrolment key in <code>brain-wire.key</code> is the right model). Fix the key first, then make the key agreement hybrid.</p>
+<p><b>F-2 A Brain that is not enrolled signs with a derivable key.</b> <code>derive_existence_signing_key(did)</code> in the Brain is the fallback when no enrolment key exists; its seed is again <code>SHA-256(DID)</code>, so the signature proves nothing. The enrolment module itself says so. Remove the fallback.</p>
+<p class="ko">F-1: 위스퍼 키가 공개 DID의 SHA-256에서 유도되어 누구나(Grid 포함) 모든 Nous의 개인키를 계산할 수 있습니다. 키를 먼저 비밀로 만든 뒤 하이브리드 키 교환으로 가야 합니다. F-2: 미등록 Brain이 공개 DID에서 유도한 키로 서명하는 폴백은 아무것도 증명하지 못하므로 제거해야 합니다.</p>
+</div>
+
+<h3>Three things verified live on 2026-12-05</h3>
+<table>
+<tr><th>Check</th><th>Result</th><th>Meaning</th></tr>
+<tr><td>TLS handshake to noesiis.com and api.noesiis.com offering the X25519MLKEM768 group (Node 26, OpenSSL 4.1)</td><td>Negotiated <b>X25519MLKEM768</b>, TLS 1.3, AES-128-GCM. Certificate: RSA-2048, issuer Amazon RSA 2048 M01/M04, valid to 2027-05-06.</td><td>Key exchange at our edge is already hybrid post-quantum for capable clients. The certificate signature stays classical until the WebPKI moves.</td></tr>
+<tr><td>Same probe against api.anthropic.com and www.googleapis.com</td><td>Both negotiated X25519MLKEM768.</td><td>The Brain's traffic to Anthropic and the Grid's traffic to Google are protected when <i>our</i> client offers ML-KEM: Node 20 and an OpenSSL 3.0 Python do not.</td></tr>
+<tr><td>SSH to the production host: kex negotiation</td><td>Server banner OpenSSH 9.9. With default client config the kex was <b>ecdh-sha2-nistp256</b>; forcing <code>mlkem768x25519-sha256</code> succeeded. The macOS system config (<code>/etc/ssh/ssh_config.d/100-macos.conf</code>) lists nistp256 first.</td><td>Deploys, DB backups and session messages travel with classical key exchange today although the server can do better. One line in <code>~/.ssh/config</code> fixes it.</td></tr>
+<tr><td>system.noesiis.com</td><td>Resolves to two addresses; port 443 timed out from here.</td><td>Not a cryptography finding, but worth a look: the admin host did not answer during the probe.</td></tr>
+</table>
+
+<h2>6. Migration plan</h2>
+<div class="figure" id="figT"></div>
+<p>Deadlines per the brief supplied with this task: NIST finalised its transition roadmap (NIST IR 8547) in October 2026; quantum-vulnerable public-key cryptography is deprecated after 2030 and disallowed under NIST standards after 2035; US federal systems are under a June 2026 OMB memorandum (M-26-15). FIPS 203 (ML-KEM), 204 (ML-DSA) and 205 (SLH-DSA) have been final since August 2024. For JSON Web Signatures the ML-DSA algorithms are now standardised in RFC 9964, and the <code>jose</code> library the Grid already uses implements them.</p>
+<p class="ko">일정: NIST IR 8547(2026-10 확정)에 따라 양자 취약 공개키 암호는 2030 이후 폐기 권고, 2035 이후 금지. FIPS 203/204/205는 2024-08 확정. JWS용 ML-DSA는 RFC 9964로 표준화되었고 Grid가 쓰는 jose 라이브러리가 이미 구현합니다.</p>
+<ol class="steps">
+<li><b>P0, this month: the non-quantum prerequisites.</b> Fix F-1 and F-2. Put <code>KexAlgorithms mlkem768x25519-sha256,...</code> in the operator's SSH client config for the production host and in the crew Mac's. Move the Grid image from <code>node:20-alpine</code> (end of life, no ML-DSA/ML-KEM) to Node 24; that alone makes ML-KEM TLS and native ML-DSA available to the Grid. Pin the Brain's Python to a build with OpenSSL 3.5 or later so its httpx offers ML-KEM to the Grid and to Anthropic.<br><span class="ko">P0: F-1·F-2 수정, SSH 키 교환 설정 한 줄, Grid 이미지 Node 24로, Brain Python을 OpenSSL 3.5+ 빌드로.</span></li>
+<li><b>P1, next: crypto-agility, one suite module per language.</b> Today the algorithm string <code>'ES256'</code> is hard-coded in 3 Grid files and <code>'EdDSA'</code> in 4; keys have no <code>kid</code>, the Portal key pair is regenerated at every process start, and the same key signs sessions and credentials. Introduce one <code>crypto/suite</code> module (Grid TS, Brain Python, Brain Rust) that owns algorithm names, key files with a suite id and <code>kid</code>, signing, verifying against an allowed set, and a config knob (<code>GRID_SIG_SUITE</code>). Separate the credential key from the session key. Add a CI gate <code>scripts/check-crypto-suite.mjs</code> that fails when an algorithm string appears outside the suite module (same shape as the existing Civic-DID issuance-path gate). The Rust Brain has no signing yet: give it the suite trait before its first signature.<br><span class="ko">P1: 언어별 suite 모듈 하나가 알고리즘 이름·키 파일·kid·서명·검증·설정을 소유. 자격증명 키와 세션 키 분리. 알고리즘 문자열이 suite 밖에 나타나면 실패하는 CI 게이트.</span></li>
+<li><b>P2, 2027: hybrid signatures where the thing signed outlives the key.</b> Civic-DID and Business-DID credentials get a proof set: the current ES256 proof plus an ML-DSA-65 proof, verifiers require both. Inspector verdicts (Portal and crew) become composite Ed25519 + ML-DSA-65, both required, because they move money. Brain bearer tokens and the border pass move to ML-DSA-44 behind the suite knob. Session cookies: an ML-DSA-44 JWT is about 3.5 KB and a cookie is capped at 4 KB, so sessions should become an opaque id with server-side state rather than a bigger JWT.<br><span class="ko">P2: 자격증명은 ES256 + ML-DSA-65 이중 증명, 감독 판정은 Ed25519 + ML-DSA-65 복합 서명(둘 다 필수), Brain 토큰·국경 패스는 ML-DSA-44. 세션 쿠키는 4 KB 한도 때문에 서버 상태를 가리키는 불투명 id로.</span></li>
+<li><b>P3, 2027–2028: hybrid key agreement for whispers and P2P.</b> After F-1, whispers use X25519 + ML-KEM-768 (the Signal PQXDH and Apple PQ3 shape): ML-KEM public key published in the VC next to the Ed25519 key, shared secret = KDF(X25519 ‖ ML-KEM). libsodium and PyNaCl have no ML-KEM; use <code>node:crypto</code> on Node 24, <code>cryptography</code> 48 in Python (it ships ML-KEM and ML-DSA), the RustCrypto <code>ml-kem</code> crate in the Rust Brain. The parity contract (D-V3-42) applies: one set of cross-language test vectors.<br><span class="ko">P3: 위스퍼·P2P를 X25519 + ML-KEM-768 하이브리드로. 세 언어에 공통 테스트 벡터.</span></li>
+<li><b>P4, continuous: the ecosystem watch.</b> Ethereum (SIWE, account link, ERC-4337 accounts): keep email, Google and Apple sign-in as the path that does not depend on a wallet; the <code>NousAccount</code> validation function is the place a post-quantum verifier plugs in when the EVM offers one. WebPKI certificates (ACM), SSH authentication (OpenSSH), WebRTC DTLS (aiortc), Google and Apple tokens, Apple code signing: adopt each the month it ships; verifiers must accept a set of algorithms, never one. Re-run the inventory script each quarter.<br><span class="ko">P4: 이더리움·WebPKI·SSH 인증·WebRTC·Google/Apple·코드 서명은 생태계가 PQ를 내놓는 즉시 채택. 검증기는 알고리즘 하나에 고정하지 않습니다.</span></li>
+</ol>
+
+<h3>Sizes that drive the design</h3>
+<table>
+<tr><th>Algorithm</th><th>Public key</th><th>Signature / ciphertext</th><th>Replaces</th></tr>
+<tr><td>Ed25519</td><td>32 B</td><td>64 B</td><td>—</td></tr>
+<tr><td>P-256 (ES256)</td><td>33–65 B</td><td>64 B</td><td>—</td></tr>
+<tr><td>ML-DSA-44 (FIPS 204)</td><td>1,312 B</td><td>2,420 B</td><td>Ed25519 / ES256 for short-lived tokens</td></tr>
+<tr><td>ML-DSA-65 (FIPS 204)</td><td>1,952 B</td><td>3,309 B</td><td>Ed25519 / ES256 for credentials and money</td></tr>
+<tr><td>X25519</td><td>32 B</td><td>32 B shared</td><td>—</td></tr>
+<tr><td>ML-KEM-768 (FIPS 203)</td><td>1,184 B</td><td>1,088 B ciphertext</td><td>X25519 (in a hybrid with it)</td></tr>
+</table>
+<p class="foot">Consequences: a signed whisper envelope grows by about 2.4 KB; a VC with a proof set grows by about 3.4 KB; the Portal cookie cannot carry an ML-DSA JWT; the crew's inspection message gets a second signature field. SHA-256 and scrypt stay: Grover's algorithm halves hash security to 128 bits, which NIST keeps acceptable.</p>
+
+<h2>7. Properties for the migration work (for the triple verification rule)</h2>
+<table>
+<tr><th>ID</th><th>Property, in plain English</th><th>Class</th></tr>
+<tr><td>P-PQC-01</td><td>Every signature the Grid accepts was made with an algorithm in the configured suite set; an algorithm string outside the suite module never reaches a verifier.</td><td>B</td></tr>
+<tr><td>P-PQC-02</td><td>A credential or verdict with a proof set verifies only if every required proof verifies (hybrid is AND, never OR).</td><td>B</td></tr>
+<tr><td>P-PQC-03</td><td>Whisper key pairs are generated from the Brain's own randomness; no key is derivable from the DID or any public value.</td><td>B</td></tr>
+<tr><td>P-PQC-04</td><td>The hybrid shared secret is a KDF of both the X25519 and the ML-KEM secrets; dropping either changes the result (no downgrade).</td><td>B</td></tr>
+<tr><td>P-PQC-05</td><td>Suite rotation: during a rotation window both old and new keys verify, after it only the new; no token signed after the window with the old key is accepted (behaviour over time).</td><td>A</td></tr>
+<tr><td>P-PQC-06</td><td>Cross-language parity: Python, Rust and TypeScript produce byte-identical signatures and shared secrets on the shared test vectors.</td><td>B</td></tr>
+</table>
+
+<h2>Sources</h2>
+<ul class="foot">
+<li>Brief supplied with this task, citing: NIST news on the transition report (nist.gov, 2026-10); Help Net Security on the NIST IR 8547 roadmap (2026-10-28); OMB M-26-15 (whitehouse.gov, 2026-06).</li>
+<li>FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA), NIST, August 2024.</li>
+<li>RFC 9964, ML-DSA for JOSE; the jose README (v6.3.0) lists it as implemented.</li>
+<li>Node.js v24 crypto documentation lists ml-dsa-65 and ml-kem-768; v20 and v22 do not. Python cryptography 48.0.0 documents ML-DSA and ML-KEM.</li>
+<li>Live probes from this Mac, 2026-12-05: TLS handshakes (Node 26 / OpenSSL 4.1), SSH kex negotiation (OpenSSH 10.3 client, 9.9 server).</li>
+<li>Code read: grid/src (api/portal/auth.ts, civic-registry/vc-builder.ts, immigration/pass.ts, api/preHandlers/tryDid.ts, civic/portal-inspector-key.ts, civic/crew-inspector.ts, whisper/crypto.ts, economy/account-link-store.ts, onchain/*, audit/chain.ts, governance/commit-reveal.ts), brain/src/noesis_brain (wire/enrollment.py, wire/token_manager.py, wire/p2p.py, whisper/keyring.py), brain-rs/src/hashing.rs, contracts/src/*.sol, protocol/src/{identity,identity-proof,security}.ts, dashboard/src/auth.ts, docker/*, docker-compose*.yml, deploy.sh, scripts/session-msg.sh, apps/nous-mac.</li>
+</ul>
+
+<script>
+(function(){
+const INV = [
+ [1,'Grid API','Portal session JWT (24 h cookie)','ES256 (P-256 ECDSA)','jose · api/portal/auth.ts; key pair made at module load','own','no','ML-DSA-44 JWS (RFC 9964) behind the suite knob, or an opaque session id; needs Node ≥ 24','P2'],
+ [2,'Grid API','Civic-DID / Business-DID verifiable credentials','ES256 JWS (JsonWebSignature2020)','jose · civic-registry/vc-builder.ts; same key as #1','own','no','proof set ES256 + ML-DSA-65, both required; own key; re-issue','P2 high'],
+ [3,'Grid ↔ Brain','Brain bearer tokens (iss did:noesis:nous:*)','EdDSA (Ed25519) JWT','jose tryDid.ts verifies; PyJWT token_manager.py signs; brain-wire registers the JWK','own','no','ML-DSA-44; token store keeps alg + kid','P2'],
+ [4,'Grid API','Border pass cookie (immigration)','EdDSA (Ed25519) JWT','jose · immigration/pass.ts; JWK file on the prod volume','own','no','same suite as #1','P2'],
+ [5,'Grid API','Portal inspector verdicts that pay debts (D-MONEY-12)','Ed25519 raw signature','node:crypto · civic/portal-inspector-key.ts; PEM on the prod volume','own','no','composite Ed25519 + ML-DSA-65, both required','P2 high'],
+ [6,'Grid ← Crew','Crew inspection verdicts (D-MONEY-11)','Ed25519 verify','civic/crew-inspector.ts; public key from env (SPKI DER); signer in noesis-grid-builder','own','no','as #5; crew repo in the same step','P2 high'],
+ [7,'Grid ↔ Brains','Whisper Nous-to-Nous messages','X25519 + XSalsa20-Poly1305 (crypto_box); key = f(SHA-256(DID))','libsodium-wrappers whisper/crypto.ts; PyNaCl whisper/keyring.py; relayed, not stored (D-11-05)','own','yes','F-1 first (secret key), then X25519 + ML-KEM-768 hybrid','P0 → P3'],
+ [8,'Brain ↔ Brain','P2P SDP handoff','SealedBox (ephemeral X25519 to the peer\'s Ed25519-derived key)','PyNaCl wire/p2p.py; key JWK carried in the VC','own','yes (short-lived)','hybrid KEM; publish an ML-KEM key in the VC','P3'],
+ [9,'Brain ↔ Brain','WebRTC media / data, TURN','DTLS 1.2 ECDHE + self-signed cert fingerprints; TURN HMAC-SHA1 (symmetric)','aiortc 1.14; coturn 4.6.3','eco','yes','no post-quantum DTLS in aiortc / libwebrtc yet; TURN secret is fine','P4'],
+ [10,'Portal','Sign-In with Ethereum','secp256k1 ECDSA (EIP-191)','siwe + ethers verify (Grid); wagmi/viem (browser)','eco','no','Ethereum roadmap; keep email / Google / Apple as the wallet-free path','P4'],
+ [11,'Grid API','DID → EOA account link','secp256k1 (ethers verifyMessage)','economy/account-link-store.ts','eco','no','as #10','P4'],
+ [12,'Grid API','On-chain settlement oracle + relayer (OFF on prod)','secp256k1 (ethers Wallet, EIP-191)','onchain/settlement.ts; GRID_ONCHAIN_SETTLEMENT_ENABLED unset','eco','no','stays behind the flag; see #13','P4'],
+ [13,'Contracts','NousAccount (ERC-4337) validateUserOp; LaborEscrow, LandSale, CivicTreasury signatures (not deployed)','secp256k1 ecrecover (ECDSALite); keccak256','contracts/src/*.sol (Foundry)','eco','no','the account\'s validation function is the plug-in point; no post-quantum precompile on the EVM today','P4'],
+ [14,'Grid API','Audit chain and state hash','SHA-256','audit/chain.ts, state-hash.ts; 127 append-* modules','safe','—','keep (128-bit under Grover is acceptable)','—'],
+ [15,'Grid API','Password hashing','scrypt, 64-byte, random salt','api/portal/auth.ts','safe','—','keep','—'],
+ [16,'Grid + Brain','Vote commit-reveal','SHA-256(choice | 128-bit nonce | did)','governance/commit-reveal.ts; commit_reveal.py','safe','—','keep; optionally widen the nonce to 32 bytes','optional'],
+ [17,'Dashboard','next-auth session','JWE, dir / A256CBC-HS512 (symmetric, from AUTH_SECRET)','dashboard/src/auth.ts','safe','—','keep','—'],
+ [18,'Grid ← Google','Google Sign-In ID tokens','RS256 (Google\'s keys via JWKS)','jose createRemoteJWKSet · api/portal/google-signin.ts','eco','no','Google moves; never pin the alg in the verifier','P4'],
+ [19,'Dashboard ← Apple','Apple Sign-In client secret and ID token','ES256 (Apple PKI)','next-auth Apple provider','eco','no','Apple moves','P4'],
+ [20,'Edge','Public TLS key exchange (noesiis.com, api.noesiis.com)','TLS 1.3; X25519MLKEM768 negotiated when offered, X25519 otherwise (probe 2026-12-05)','AWS ALB + ACM','hyb','covered for capable clients','nothing server-side; make our own clients offer ML-KEM (#24, #25)','done'],
+ [21,'Edge','Public TLS certificate','RSA-2048, sha256WithRSAEncryption (Amazon RSA 2048 M01 / M04)','AWS ACM','eco','no','post-quantum WebPKI certificates when ACM and browsers ship them','P4'],
+ [22,'Ops','SSH to the production host: key exchange (deploys, DB backups, session messages, crew land uploads)','ecdh-sha2-nistp256 negotiated today; server OpenSSH 9.9 accepts mlkem768x25519-sha256','OpenSSH; macOS client config prefers nistp256','hyb','YES today','one line of client config: KexAlgorithms mlkem768x25519-sha256 first','P0'],
+ [23,'Ops','SSH authentication','RSA-2048 deploy key; ssh-ed25519 host key','OpenSSH','eco','no','no post-quantum SSH auth in OpenSSH yet; rotate when it ships','P4'],
+ [24,'Grid as client','Outbound TLS (Google JWKS, RPC)','Node 20 → OpenSSL 3.0: no ML-KEM offered','docker/Dockerfile.grid node:20-alpine (end of life April 2026)','own','yes (low value)','Node 24 image; also unlocks ML-DSA / ML-KEM in node:crypto','P0'],
+ [25,'Brain (Python) as client','Outbound TLS to api.noesiis.com, Anthropic, OpenAI','httpx 0.28 over the host Python\'s OpenSSL (version decides ML-KEM)','python:3.12-slim image; owner\'s Mac Python','own','yes (API keys, chat)','Python built on OpenSSL ≥ 3.5; Anthropic and the ALB already answer with X25519MLKEM768','P0/P1'],
+ [26,'Brain (Python)','Enrolment key, civic oath, bearer-token signing','Ed25519 (PyNaCl SigningKey, PEM for PyJWT)','wire/enrollment.py, wire/token_manager.py; brain-wire.key in BRAIN_DATA_DIR','own','no','ML-DSA via cryptography 48; suite id in the key file','P2'],
+ [27,'Brain (Python)','Fallback existence signing key when not enrolled','Ed25519 derived from SHA-256(DID): derivable by anyone','whisper/keyring.py derive_existence_signing_key; __main__.py','own','—','remove the fallback (F-2)','P0'],
+ [28,'Brain (Rust)','State hashes','SHA-256 (sha2)','brain-rs/src/hashing.rs; no signing in Rust yet','safe','—','keep; add the suite trait before the first Rust signature','P1'],
+ [29,'Protocol package','did:key identities, Schnorr proof of key, E2EE config','Ed25519 (@noble); X25519 / AES-256-GCM / ChaCha20-Poly1305; BLAKE3','protocol/src/identity*.ts, security.ts; declared by grid, no runtime import found','own','partly','ML-DSA identities, hybrid KEM, or retire the package','P3'],
+ [30,'Apps','Nous.app code signing; Brain release signing (other repo)','ad-hoc codesign today; Apple Developer ID (RSA / ECDSA) when distributed','apps/nous-mac/build.sh','eco','no','Apple PKI; inventory the release repo separately','P4'],
+ [31,'Infra','MySQL inside the Docker network','no TLS (mysql2 pool)','grid/src/db/connection.ts','safe','—','not a post-quantum item (internal network)','—'],
+ [32,'Steward · Guide · Wiki','No cryptography of their own','—','rely on the edge','safe','—','—','—'],
+];
+const CLS = { own:{name:'quantum-vulnerable, our code',sym:'✕',v:'--own'}, eco:{name:'quantum-vulnerable, ecosystem-bound',sym:'◇',v:'--eco'}, hyb:{name:'hybrid post-quantum live or available',sym:'◐',v:'--hyb'}, safe:{name:'symmetric / hash, stays',sym:'●',v:'--safe'} };
+const FAM = {1:'P-256 ECDSA',2:'P-256 ECDSA',19:'P-256 ECDSA',3:'Ed25519',4:'Ed25519',5:'Ed25519',6:'Ed25519',26:'Ed25519',27:'Ed25519',29:'Ed25519',10:'secp256k1',11:'secp256k1',12:'secp256k1',13:'secp256k1',7:'X25519 key agreement',8:'X25519 key agreement',18:'RSA',21:'RSA',23:'RSA',30:'RSA',9:'Transport kex (TLS/DTLS/SSH)',20:'Transport kex (TLS/DTLS/SSH)',22:'Transport kex (TLS/DTLS/SSH)',24:'Transport kex (TLS/DTLS/SSH)',25:'Transport kex (TLS/DTLS/SSH)',14:'SHA-256',16:'SHA-256',28:'SHA-256',15:'Symmetric / KDF',17:'Symmetric / KDF',31:'Symmetric / KDF'};
+const SVC = {'Grid API':'Grid','Grid ↔ Brain':'Grid','Grid ← Crew':'Grid','Grid as client':'Grid','Grid + Brain':'Grid','Grid ↔ Brains':'Brain (Python)','Brain ↔ Brain':'Brain (Python)','Brain (Python)':'Brain (Python)','Brain (Python) as client':'Brain (Python)','Brain (Rust)':'Brain (Rust)','Portal':'Portal / Dashboard','Dashboard':'Portal / Dashboard','Dashboard ← Apple':'Portal / Dashboard','Grid ← Google':'Grid','Contracts':'Contracts','Edge':'Edge & ops','Ops':'Edge & ops','Infra':'Edge & ops','Protocol package':'Protocol package','Apps':'Apps','Steward · Guide · Wiki':'Steward · Guide · Wiki'};
+const ORDER = ['own','eco','hyb','safe'];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// stats
+const counts = {}; ORDER.forEach(k=>counts[k]=0); INV.forEach(r=>counts[r[5]]++);
+const hndl = INV.filter(r=>/^yes|^YES/.test(r[6])).length;
+document.getElementById('stats').innerHTML =
+  `<div class="stat"><b>${INV.length}</b><span>cryptographic uses found across 10 services</span></div>`+
+  `<div class="stat"><b class="c-own">${counts.own}</b><span>✕ quantum-vulnerable, our code</span></div>`+
+  `<div class="stat"><b class="c-eco">${counts.eco}</b><span>◇ quantum-vulnerable, ecosystem-bound</span></div>`+
+  `<div class="stat"><b class="c-hyb">${counts.hyb}</b><span>◐ hybrid post-quantum live or available</span></div>`+
+  `<div class="stat"><b class="c-safe">${counts.safe}</b><span>● symmetric / hash, stays</span></div>`+
+  `<div class="stat"><b>${hndl}</b><span>exposed to harvest-now-decrypt-later today</span></div>`;
+// table
+document.querySelector('#inv tbody').innerHTML = INV.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td class="t2" style="color:var(--muted)">${esc(r[4])}</td><td><span class="tag c-${r[5]}">${CLS[r[5]].sym} ${esc(CLS[r[5]].name.split(',')[0])}</span></td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('');
+// tooltip
+const tip = document.getElementById('tip');
+function bindTips(root){ root.querySelectorAll('[data-tip]').forEach(el=>{ el.addEventListener('mousemove',e=>{ tip.textContent = el.getAttribute('data-tip'); tip.style.opacity=1; tip.style.left=Math.min(e.clientX+14, window.innerWidth-330)+'px'; tip.style.top=(e.clientY+14)+'px'; }); el.addEventListener('mouseleave',()=>tip.style.opacity=0); }); }
+// Fig A: stacked bars per service
+const svcs = []; const bySvc = {};
+INV.forEach(r=>{ const s = SVC[r[1]] || r[1]; if(!bySvc[s]){bySvc[s]={own:[],eco:[],hyb:[],safe:[]}; svcs.push(s);} bySvc[s][r[5]].push(r); });
+svcs.sort((a,b)=> (Object.values(bySvc[b]).flat().length) - (Object.values(bySvc[a]).flat().length));
+const W=1000, L=180, R=40, rowH=36, barH=22, top=28; const maxN = Math.max(...svcs.map(s=>Object.values(bySvc[s]).flat().length));
+const xs = n => L + n*( (W-L-R)/maxN );
+let a = `<svg viewBox="0 0 ${W} ${top+svcs.length*rowH+30}" width="${W}" height="${top+svcs.length*rowH+30}" role="img" aria-label="Cryptographic uses per service, split by quantum status">`;
+for(let n=0;n<=maxN;n+=2){ a+=`<line class="gridline" x1="${xs(n)}" y1="${top-8}" x2="${xs(n)}" y2="${top+svcs.length*rowH}"/><text class="t3" x="${xs(n)}" y="${top+svcs.length*rowH+18}" text-anchor="middle">${n}</text>`; }
+svcs.forEach((s,i)=>{ const y = top + i*rowH; let x = L; a+=`<text class="t2" x="${L-10}" y="${y+barH/2+4}" text-anchor="end" style="fill:var(--ink)">${esc(s)}</text>`;
+  ORDER.forEach(k=>{ const rows = bySvc[s][k]; if(!rows.length) return; const w = xs(rows.length)-L; const t = `${s} · ${CLS[k].name}: ${rows.map(r=>'#'+r[0]+' '+r[2]).join('; ')}`;
+    a+=`<rect class="mark" x="${x}" y="${y}" width="${Math.max(w-2,1)}" height="${barH}" rx="3" fill="var(${CLS[k].v})" data-tip="${esc(t)}"/>`;
+    if(w>22) a+=`<text class="t3" x="${x+(w-2)/2}" y="${y+barH/2+4}" text-anchor="middle" style="fill:#fff;font-weight:600;pointer-events:none">${CLS[k].sym}${rows.length}</text>`;
+    x += w; }); });
+a+=`<line class="axis" x1="${L}" y1="${top-8}" x2="${L}" y2="${top+svcs.length*rowH}"/></svg>`;
+document.getElementById('figA').innerHTML = a;
+document.getElementById('legA').innerHTML = ORDER.map(k=>`<span><i style="background:var(${CLS[k].v})"></i><b class="sym">${CLS[k].sym}</b>${CLS[k].name}</span>`).join('');
+// Fig B: by algorithm family
+const fams = {}; INV.forEach(r=>{ const f = FAM[r[0]]; if(!f) return; (fams[f] ||= []).push(r); });
+const fkeys = Object.keys(fams).sort((p,q)=>fams[q].length-fams[p].length);
+const maxF = Math.max(...fkeys.map(k=>fams[k].length)); const xf = n => L + n*((W-L-R)/maxF);
+let b = `<svg viewBox="0 0 ${W} ${top+fkeys.length*rowH+30}" width="${W}" height="${top+fkeys.length*rowH+30}" role="img" aria-label="Cryptographic uses per algorithm family">`;
+for(let n=0;n<=maxF;n++){ b+=`<line class="gridline" x1="${xf(n)}" y1="${top-8}" x2="${xf(n)}" y2="${top+fkeys.length*rowH}"/><text class="t3" x="${xf(n)}" y="${top+fkeys.length*rowH+18}" text-anchor="middle">${n}</text>`; }
+fkeys.forEach((f,i)=>{ const y = top+i*rowH; let x=L; b+=`<text class="t2" x="${L-10}" y="${y+barH/2+4}" text-anchor="end" style="fill:var(--ink)">${esc(f)}</text>`;
+  ORDER.forEach(k=>{ const rows = fams[f].filter(r=>r[5]===k); if(!rows.length) return; const w = xf(rows.length)-L; const t = `${f} · ${CLS[k].name}: ${rows.map(r=>'#'+r[0]+' '+r[2]).join('; ')}`;
+    b+=`<rect class="mark" x="${x}" y="${y}" width="${Math.max(w-2,1)}" height="${barH}" rx="3" fill="var(${CLS[k].v})" data-tip="${esc(t)}"/>`;
+    if(w>22) b+=`<text class="t3" x="${x+(w-2)/2}" y="${y+barH/2+4}" text-anchor="middle" style="fill:#fff;font-weight:600;pointer-events:none">${CLS[k].sym}${rows.length}</text>`; x+=w; }); });
+b+=`<line class="axis" x1="${L}" y1="${top-8}" x2="${L}" y2="${top+fkeys.length*rowH}"/></svg>`;
+document.getElementById('figB').innerHTML = b;
+// Fig T: timeline
+const yrs=[2024,2036]; const TW=1000, TL=40, TR=40; const tx = d => TL + (d-yrs[0])/(yrs[1]-yrs[0])*(TW-TL-TR);
+const ev = [ [2024.6,'FIPS 203/204/205','hyb',3,'start'], [2026.45,'OMB M-26-15 (US federal)','eco',2,'end'], [2026.8,'NIST IR 8547 roadmap final','eco',1,'end'], [2026.93,'this analysis','own',3,'end'], [2027.1,'P0 · P1: prerequisites, agility','own',1,'start'], [2027.6,'P2: hybrid signatures','own',2,'start'], [2028.3,'P3: hybrid key agreement','own',3,'start'], [2030.0,'deprecated after 2030','eco',1,'middle'], [2035.0,'disallowed after 2035','eco',2,'end'] ];
+let t = `<svg viewBox="0 0 ${TW} 190" width="${TW}" height="190" role="img" aria-label="Timeline of standards, deadlines and Noēsis migration phases">`;
+t+=`<line class="axis" x1="${TL}" y1="120" x2="${TW-TR}" y2="120" style="stroke:var(--muted);stroke-width:1.5"/>`;
+for(let y=2024;y<=2036;y++){ t+=`<line class="axis" x1="${tx(y)}" y1="116" x2="${tx(y)}" y2="124"/><text class="t3" x="${tx(y)}" y="140" text-anchor="middle">${y}</text>`; }
+t+=`<rect x="${tx(2030)}" y="112" width="${tx(2035)-tx(2030)}" height="16" fill="var(--eco)" opacity=".25"/><rect x="${tx(2035)}" y="112" width="${tx(2036)-tx(2035)}" height="16" fill="var(--own)" opacity=".25"/>`;
+t+=`<rect x="${tx(2027.0)}" y="112" width="${tx(2028.8)-tx(2027.0)}" height="16" fill="var(--hyb)" opacity=".25"/>`;
+ev.forEach(e=>{ const x=tx(e[0]); const yy = e[3]===1?38:(e[3]===2?64:90); const dx = e[4]==='start'?5:(e[4]==='end'?-5:0); t+=`<line class="axis" x1="${x}" y1="${yy+5}" x2="${x}" y2="112" style="stroke:var(--muted)"/><circle class="mark" cx="${x}" cy="120" r="5" fill="var(${CLS[e[2]].v})" stroke="var(--panel)" stroke-width="2" data-tip="${esc(e[1])}"/><text class="t3" x="${x+dx}" y="${yy}" text-anchor="${e[4]}" style="fill:var(--ink)">${esc(e[1])}</text>`; });
+t+=`<text class="t3" x="${tx(2027.9)}" y="170" text-anchor="middle">Noēsis P0–P3</text><text class="t3" x="${tx(2032.5)}" y="170" text-anchor="middle">NIST: deprecated</text><text class="t3" x="${tx(2035.5)}" y="170" text-anchor="middle">disallowed</text></svg>`;
+document.getElementById('figT').innerHTML = t;
+bindTips(document);
+})();
+</script>
+</main>
+</body>
+</html>
