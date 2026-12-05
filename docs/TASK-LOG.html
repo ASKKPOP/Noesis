@@ -70,6 +70,22 @@
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 101 — 2026‑12‑05 · a Rust Nous reveals the votes it committed (P4 PR 7a)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (voting). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/reveal.rs</code>: <code>ballots.json</code> (owner only) and the reveal cycle, every ten ticks while a ballot is held.</li>
+    <li><b>Behaviour</b>: a Rust Nous on a Grid now reveals ballots already saved, for example ones the Python Brain committed before an engine switch. It cannot cast a vote yet (PR 7b).</li>
+    <li><b>Mistakes fixed in my own test</b>: a proposal id of <code>..</code> in the generator (a URL library collapses it, in both Brains; the Grid’s ids are UUIDs); and one HTTP client a case, which used up the Mac’s ephemeral ports so that all ten first seed runs failed for want of a connection.</li>
+    <li><b>Seen, not changed</b>: neither Brain stops a second reveal cycle while one runs; <code>Vote.tla</code> assumes one at a time.</li>
+  </ul>
+<pre>Class: A
+Property    TLA+ Vote.tla (as before)   Lean Vote.lean (as before)   PBT on Rust (cases x seeds)   Mutation caught
+P-VOTE-05   BallotHeld                  dropped_only_when            10,000 x 10                   TLA (1), Lean (1), Rust (8)
+TLC bounds: 2 proposals, 2 voters, window 2, clock 0..6: 429,099 distinct states. The commit hash is not in either model.
+verification/run.sh twice: 69 TLA+ specs, 629 Lean theorems. cargo test: 190 passed; clippy clean.
+Brain with the live differential tests: 1,794 passed; on Python 3.12: 1,776 passed. Swift: 108 (2 skipped). Invariant gates: pass.
+Not verified: a real Grid; a real model; production.</pre>
+
   <h2>studio — 2026‑12‑05 · the stats panel goes live in the Grid Station View’s guide</h2>
   <p class="sub">Class C (drawing a published fact; the publish side, P-PUBCREW-01, was verified in builder PR 102). Operator: “Ship it”.</p>
   <ul>

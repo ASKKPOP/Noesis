@@ -8,7 +8,7 @@ the cycle's marker, and after it ``/local/state``, the state hashes and the memo
 Brain replays it (``brain-rs/server/tests/grid_talk_parity.rs``).
 
 Left out on purpose:
-- the cycles not ported yet (economic, property, social, reveal) and the peer-inbox cycle are
+- the cycles not ported yet (economic, property, social) and the peer-inbox cycle are
   switched off in the Python Brain. The work cycle runs (PR 6b): its Work reads find nothing, and
   it asks whether the model is up on its ticks;
 - the planner and the decision run, with replies that write nothing, and every scenario ends before
@@ -49,7 +49,7 @@ HUMAN = "did:noesis:human:0xabc"
 OTHER = "did:noesis:human:0xdef"
 THIRD = "did:noesis:human:0x123"
 #: The cycles of later pull requests, and the tool cycle (`ticks_grid_mind`'s subject).
-NOT_PORTED = ("tool", "economic", "property", "social", "reveal", "peer_inbox")
+NOT_PORTED = ("tool", "economic", "property", "social", "peer_inbox")
 QUIET = {"plan": [_ollama_reply('{"tasks": []}')], "decision": [_ollama_reply('{"action": "rest", "note": ""}')]}
 
 
