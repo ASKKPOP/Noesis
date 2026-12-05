@@ -135,11 +135,14 @@ async def test_sender_short_circuits_on_keyword() -> None:
     """send_whisper must raise TradeKeywordRejected BEFORE any httpx call."""
     from noesis_brain.whisper.sender import send_whisper
 
+    from .keys import ALICE, BOB, directory, keyring
+
     mock_client = AsyncMock()
     with pytest.raises(TradeKeywordRejected):
         await send_whisper(
-            sender_did="did:noesis:alice000000000000000000000000000000",
-            recipient_did="did:noesis:bob0000000000000000000000000000000",
+            keyring=keyring(ALICE),
+            directory=directory(BOB),
+            recipient_did=BOB,
             plaintext="let us trade ousia for goods",
             tick=10,
             counter=0,
@@ -156,11 +159,14 @@ async def test_sender_blocks_each_keyword(keyword: str) -> None:
     """Each keyword must block send_whisper before httpx."""
     from noesis_brain.whisper.sender import send_whisper
 
+    from .keys import ALICE, BOB, directory, keyring
+
     mock_client = AsyncMock()
     with pytest.raises(TradeKeywordRejected):
         await send_whisper(
-            sender_did="did:noesis:alice000000000000000000000000000000",
-            recipient_did="did:noesis:bob0000000000000000000000000000000",
+            keyring=keyring(ALICE),
+            directory=directory(BOB),
+            recipient_did=BOB,
             plaintext=f"I want to {keyword} now",
             tick=1,
             counter=0,

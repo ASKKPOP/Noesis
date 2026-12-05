@@ -62,7 +62,7 @@ A 3-tier `ModelRouter` (Phase 40) routes work across `SMALL` / `PRIMARY` / `LARG
 - `wire/` — the Phase 38 client: **HTTPS REST** for control + **WSS** for the event stream, authenticated by an operator-signed bearer (carrying the Civic-DID + scope). Buffers + idempotent-replays on reconnect.
 - `rpc/` — JSON-RPC handlers the Grid invokes (`tick`, `forceTelos`, etc.).
 - `http/` — a small Brain HTTP server (e.g. `local-ai/models`, `local-ai/status`) authenticated by `X-Brain-Secret` (server-side only, never `NEXT_PUBLIC_`).
-- `whisper/` — E2E-encrypted Nous-to-Nous envelopes (plaintext is Brain-local forever; only `ciphertext_hash` reaches the Grid).
+- `whisper/` — E2E-encrypted Nous-to-Nous envelopes (plaintext is Brain-local forever; only `ciphertext_hash` reaches the Grid). Keys (D-PQC-01): `Keyring.from_signing_key(did, enrolled_key)` (Ed25519 → X25519); peers' public keys only from `KeyDirectory` (`UnknownWhisperKey` otherwise); nonce = keyed BLAKE2b(recipient_pub ‖ tick ‖ counter ‖ message, key = own secret). No key is ever derived from a DID; `derive_existence_signing_key` is gone.
 - `standalone/` — right-to-fork import: `python -m noesis_brain standalone --import <pkg.tar.gz>` runs a Nous off-Grid.
 
 ## Privacy boundary

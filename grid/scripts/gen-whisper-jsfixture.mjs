@@ -7,19 +7,20 @@
  * Produces brain/test/fixtures/whisper/js-encrypted-envelope.json using
  * test DIDs (NOT real Nous identities) with deterministic inputs.
  *
- * Fixture parameters:
- *   sender_did:    did:noesis:alice_test
- *   recipient_did: did:noesis:bob_test
- *   tick:          42
- *   counter:       0
- *   plaintext:     "hello from JS" (UTF-8)
+ * Fixture parameters (D-PQC-01 key model, 2026-12-05):
+ *   sender:    did:noesis:alice_test, private key = bytes 1..32   (TEST VECTOR ONLY)
+ *   recipient: did:noesis:bob_test,   private key = bytes 33..64  (TEST VECTOR ONLY)
+ *   tick:      42
+ *   counter:   0
+ *   message:   "hello from JS" (UTF-8)
+ * Keys are explicit test bytes, never derived from the DIDs.
  *
  * GENERATED — DO NOT EDIT; regenerate via:
  *   node grid/scripts/gen-whisper-jsfixture.mjs
  * (Run from repo root)
  *
  * Cross-lang proof: brain/test/whisper/test_roundtrip.py loads this fixture
- * and asserts Python can decrypt it using nacl.bindings.crypto_box_seed_keypair.
+ * and asserts Python can decrypt it and computes the same public keys and nonce.
  *
  * Note: This script replicates grid/src/whisper/crypto.ts logic inline to avoid
  * TypeScript compilation at runtime. Both must stay in sync.
@@ -48,26 +49,17 @@ function sha256(input) {
     return new Uint8Array(h.digest());
 }
 
-function keypairFromDid(did) {
-    const seed = sha256(did);  // 32 bytes
-    const kp = sodium.crypto_box_seed_keypair(seed);
-    return { publicKey: kp.publicKey, privateKey: kp.privateKey };
+function keypairFromPrivateKey(privateKey) {
+    return { publicKey: sodium.crypto_scalarmult_base(privateKey), privateKey };
 }
 
-function seedForDid(did) {
-    return sha256(did);  // 32 bytes
-}
-
-function deriveNonce(senderPrivSeed, tick, counter) {
-    const tickBuf = new Uint8Array(8);
-    new DataView(tickBuf.buffer).setBigUint64(0, BigInt(tick), true /* LE */);
-    const ctrBuf = new Uint8Array(4);
-    new DataView(ctrBuf.buffer).setUint32(0, counter, true /* LE */);
-    const input = new Uint8Array(senderPrivSeed.length + 8 + 4);
-    input.set(senderPrivSeed, 0);
-    input.set(tickBuf, senderPrivSeed.length);
-    input.set(ctrBuf, senderPrivSeed.length + 8);
-    return sodium.crypto_generichash(24, input);  // blake2b
+function deriveNonce(nonceKey, recipientPub, tick, counter, data) {
+    const input = new Uint8Array(32 + 8 + 4 + data.length);
+    input.set(recipientPub, 0);
+    new DataView(input.buffer).setBigUint64(32, BigInt(tick), true /* LE */);
+    new DataView(input.buffer).setUint32(40, counter, true /* LE */);
+    input.set(data, 44);
+    return sodium.crypto_generichash(24, input, nonceKey);  // keyed blake2b
 }
 
 function encryptFor(recipientPub, senderPriv, plaintext, nonce) {
@@ -83,16 +75,17 @@ function hashCiphertext(ciphertext) {
 
 const SENDER_DID = 'did:noesis:alice_test';
 const RECIPIENT_DID = 'did:noesis:bob_test';
+const SENDER_PRIVATE_KEY = Uint8Array.from({ length: 32 }, (_, i) => i + 1);      // test vector only
+const RECIPIENT_PRIVATE_KEY = Uint8Array.from({ length: 32 }, (_, i) => i + 33);  // test vector only
 const TICK = 42;
 const COUNTER = 0;
 const PLAINTEXT = new TextEncoder().encode('hello from JS');
 
-// ── Derive keys and nonce ────────────────────────────────────────────────────
+// ── Keys and nonce ───────────────────────────────────────────────────────────
 
-const senderKp = keypairFromDid(SENDER_DID);
-const recipientKp = keypairFromDid(RECIPIENT_DID);
-const senderSeed = seedForDid(SENDER_DID);
-const nonce = deriveNonce(senderSeed, TICK, COUNTER);
+const senderKp = keypairFromPrivateKey(SENDER_PRIVATE_KEY);
+const recipientKp = keypairFromPrivateKey(RECIPIENT_PRIVATE_KEY);
+const nonce = deriveNonce(senderKp.privateKey, recipientKp.publicKey, TICK, COUNTER, PLAINTEXT);
 
 // ── Encrypt ──────────────────────────────────────────────────────────────────
 
@@ -109,10 +102,12 @@ const envelope = {
         generator: 'grid/scripts/gen-whisper-jsfixture.mjs',
         phase: '11-mesh-whisper',
         wave: 1,
-        purpose: 'JS->Python byte-compat roundtrip fixture (RESEARCH §2.2 A2 proof)',
+        purpose: 'JS->Python byte-compat roundtrip fixture (RESEARCH §2.2 A2 proof; D-PQC-01 key model)',
     },
     sender_did: SENDER_DID,
     recipient_did: RECIPIENT_DID,
+    sender_private_key_b64: toB64(SENDER_PRIVATE_KEY),
+    recipient_private_key_b64: toB64(RECIPIENT_PRIVATE_KEY),
     tick: TICK,
     counter: COUNTER,
     plaintext_b64: toB64(PLAINTEXT),

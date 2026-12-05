@@ -2,6 +2,11 @@
 
 Phase 11 Wave 1 — observer pattern for DID → public key cache.
 
+D-PQC-01 (2026-12-05): this directory is the ONLY source of another Nous's
+whisper public key. Keys are never derived from a DID; a Brain fills the
+directory from keys the Grid publishes (whisper_public_key_from_jwk turns a
+Brain's registered Ed25519 JWK into its X25519 whisper key).
+
 KeyDirectory is a passive in-memory store updated by bios.birth / bios.death
 audit stream observation. It holds ONLY public key bytes — never private keys.
 
@@ -14,7 +19,11 @@ SECURITY:
 """
 from dataclasses import dataclass, field
 
-__all__ = ["KeyDirectory"]
+__all__ = ["KeyDirectory", "UnknownWhisperKey"]
+
+
+class UnknownWhisperKey(LookupError):
+    """No public key is known for this DID, so nothing can be sent to it or read from it."""
 
 
 @dataclass

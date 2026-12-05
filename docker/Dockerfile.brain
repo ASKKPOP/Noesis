@@ -1,5 +1,7 @@
 # ── Stage 1: Builder (install deps with uv) ──────────────────────────────────
-FROM python:3.12-slim AS builder
+# Debian 13 (trixie): OpenSSL 3.5, so the Brain's HTTPS offers the hybrid ML-KEM key exchange
+# X25519MLKEM768 (D-PQC-01 P0). bookworm's OpenSSL 3.0 has no ML-KEM.
+FROM python:3.12-slim-trixie AS builder
 
 # Install uv
 COPY --from=ghcr.io/astral-sh/uv:0.4 /uv /usr/local/bin/uv
@@ -15,7 +17,7 @@ RUN uv venv /opt/venv && \
     uv pip install --python /opt/venv/bin/python .
 
 # ── Stage 2: Runtime ─────────────────────────────────────────────────────────
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim-trixie AS runtime
 
 WORKDIR /app
 
