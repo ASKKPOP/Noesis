@@ -23,12 +23,11 @@ import { appendTelosRefined } from '../audit/append-telos-refined.js';
 import { appendToolInvoked } from '../audit/append-tool-invoked.js';
 import { appendAnankeDriveCrossed } from '../ananke/index.js';
 import type { WhisperRouter } from '../whisper/router.js';
-import { appendProposalOpened } from '../governance/appendProposalOpened.js';
+import { openProposal, commitBallot, revealBallot, type BallotBoxDeps } from '../governance/ballot-box.js';
+import { GovernanceError } from '../governance/errors.js';
 import { appendBallotCommitted } from '../governance/appendBallotCommitted.js';
 import { appendBallotRevealed } from '../governance/appendBallotRevealed.js';
-import { GovernanceError } from '../governance/errors.js';
 import type { GovernanceStore } from '../governance/store.js';
-import type { BallotChoice } from '../governance/types.js';
 import {
     appendIrisBeliefRevised,
     appendIrisContextInvoked,
@@ -84,22 +83,11 @@ export interface NousRunnerConfig {
      */
     whisperRouter?: WhisperRouter;
     /**
-     * Phase 12 Wave 3 — D-12-07 / VOTE-05: governance sole-producer dependencies.
-     *
-     * Optional — if absent the propose/vote_commit/vote_reveal actions are
-     * silently dropped with a console.warn (mirrors whisperRouter pattern).
-     * Production wiring passes { audit, store } from GenesisLauncher so Nous
-     * can drive the governance lifecycle in-process without an HTTP hop.
-     *
-     * NOTE: `audit` here is the same AuditChain instance as NousRunnerConfig.audit.
-     * It is kept explicit in the sub-interface to preserve the sole-producer
-     * contract: the emitters require audit as a parameter and this runner
-     * passes it directly, matching the test-harness pattern in governance tests.
+     * Phase 12 Wave 3 — D-12-07 / VOTE-05: the ballot box this Nous votes in — the same rules as
+     * the HTTP governance routes, on the Grid's clock. main.ts passes it; if absent the
+     * propose/vote_commit/vote_reveal actions are dropped with a console.warn.
      */
-    governanceDeps?: {
-        audit: AuditChain;
-        store: GovernanceStore;
-    };
+    governanceDeps?: BallotBoxDeps;
     /**
      * Phase 20 LORE-03: lore contribution quota tracker.
      * Optional — if absent the lore_contribute quota check is skipped (mirrors governanceDeps pattern).
@@ -171,7 +159,7 @@ export class NousRunner {
     private readonly economy: EconomyManager;
     private readonly reviewer: Reviewer | undefined;
     private readonly whisperRouter: WhisperRouter | undefined;
-    private readonly governanceDeps: { audit: AuditChain; store: GovernanceStore } | undefined;
+    private readonly governanceDeps: BallotBoxDeps | undefined;
     private readonly loreDeps: { quotaTracker: LoreQuotaTracker } | undefined;
     private readonly groupStore: GroupStore | undefined;
     private readonly sleepTrigger: (() => void | Promise<void>) | undefined;
@@ -677,173 +665,37 @@ export class NousRunner {
                     break;
                 }
 
-                case 'propose': {
-                    // Phase 12 Wave 3 — D-12-07 / VOTE-05.
-                    // NousRunner runs in-process; no HTTP hop needed (mirrors direct_message pattern).
-                    // Sole producer: appendProposalOpened. Grid injects proposer_did + currentTick.
-                    // On malformed metadata: console.warn + break (no audit emit, no throw).
-                    // No 27th allowlist entry added — governance_rejected uses warn-only fallback.
-                    const govDeps = this.governanceDeps;
-                    if (!govDeps) {
-                        console.warn(JSON.stringify({
-                            event: 'governance.dispatch.not_wired',
-                            action_type: 'propose',
-                            did: this.nousDid,
-                        }));
-                        break;
-                    }
-                    {
-                        const md = (action.metadata ?? {}) as Record<string, unknown>;
-                        const bodyText = typeof md['body_text'] === 'string' ? md['body_text'] : null;
-                        const deadlineTick = typeof md['deadline_tick'] === 'number' && Number.isInteger(md['deadline_tick']) ? (md['deadline_tick'] as number) : null;
-                        const quorumPct = typeof md['quorum_pct'] === 'number' ? (md['quorum_pct'] as number) : undefined;
-                        const supermajorityPct = typeof md['supermajority_pct'] === 'number' ? (md['supermajority_pct'] as number) : undefined;
-
-                        if (bodyText === null || deadlineTick === null) {
-                            console.warn(JSON.stringify({
-                                event: 'governance.propose.malformed_metadata',
-                                did: this.nousDid,
-                                reason: 'missing body_text or deadline_tick',
-                                tick,
-                            }));
-                            break;
-                        }
-
-                        try {
-                            await appendProposalOpened(govDeps.audit, {
-                                proposer_did: this.nousDid,
-                                body_text: bodyText,
-                                deadline_tick: deadlineTick,
-                                currentTick: tick,
-                                quorum_pct: quorumPct,
-                                supermajority_pct: supermajorityPct,
-                                store: govDeps.store,
-                            });
-                        } catch (err) {
-                            console.warn(JSON.stringify({
-                                event: 'governance.propose.rejected',
-                                did: this.nousDid,
-                                reason: (err as Error).message,
-                                tick,
-                            }));
-                        }
-                    }
-                    break;
-                }
-
-                case 'vote_commit': {
-                    // Phase 12 Wave 3 — D-12-07 / VOTE-05.
-                    // Sole producer: appendBallotCommitted. Grid injects voter_did + committed_at_tick.
-                    // Catches GovernanceError(409) for duplicate ballot.
-                    const govDepsC = this.governanceDeps;
-                    if (!govDepsC) {
-                        console.warn(JSON.stringify({
-                            event: 'governance.dispatch.not_wired',
-                            action_type: 'vote_commit',
-                            did: this.nousDid,
-                        }));
-                        break;
-                    }
-                    {
-                        const md = (action.metadata ?? {}) as Record<string, unknown>;
-                        const proposalId = typeof md['proposal_id'] === 'string' ? (md['proposal_id'] as string) : null;
-                        const commitHash = typeof md['commit_hash'] === 'string' ? (md['commit_hash'] as string) : null;
-
-                        if (proposalId === null || commitHash === null) {
-                            console.warn(JSON.stringify({
-                                event: 'governance.vote_commit.malformed_metadata',
-                                did: this.nousDid,
-                                reason: 'missing proposal_id or commit_hash',
-                                tick,
-                            }));
-                            break;
-                        }
-
-                        try {
-                            await appendBallotCommitted(govDepsC.audit, {
-                                proposal_id: proposalId,
-                                voter_did: this.nousDid,
-                                commit_hash: commitHash,
-                                currentTick: tick,
-                                store: govDepsC.store,
-                            });
-                        } catch (err) {
-                            if (err instanceof GovernanceError && err.httpStatus === 409) {
-                                console.warn(JSON.stringify({
-                                    event: 'governance.vote_commit.duplicate_ballot',
-                                    did: this.nousDid,
-                                    proposal_id: proposalId,
-                                    tick,
-                                }));
-                            } else {
-                                console.warn(JSON.stringify({
-                                    event: 'governance.vote_commit.rejected',
-                                    did: this.nousDid,
-                                    reason: (err as Error).message,
-                                    tick,
-                                }));
-                            }
-                        }
-                    }
-                    break;
-                }
-
+                case 'propose':
+                case 'vote_commit':
                 case 'vote_reveal': {
-                    // Phase 12 Wave 3 — D-12-07 / VOTE-05.
-                    // Sole producer: appendBallotRevealed. Grid injects voter_did + revealed_at_tick.
-                    // Catches GovernanceError(422) for hash mismatch — NO ballot.revealed emitted.
-                    const govDepsR = this.governanceDeps;
-                    if (!govDepsR) {
+                    // Phase 12 — D-12-07 / VOTE-05: the Nous acting on its own. The ballot box
+                    // applies the rules the HTTP routes apply; the actor is this runner's Nous and
+                    // the tick is the Grid's clock (the batch's tick is the Brain's, P-NOUSVOTE-02).
+                    // A refusal is warn-only: no audit entry, no throw.
+                    const type = action.action_type;
+                    const box = this.governanceDeps;
+                    if (!box) {
                         console.warn(JSON.stringify({
                             event: 'governance.dispatch.not_wired',
-                            action_type: 'vote_reveal',
+                            action_type: type,
                             did: this.nousDid,
                         }));
                         break;
                     }
-                    {
-                        const md = (action.metadata ?? {}) as Record<string, unknown>;
-                        const proposalId = typeof md['proposal_id'] === 'string' ? (md['proposal_id'] as string) : null;
-                        const choice = typeof md['choice'] === 'string' ? (md['choice'] as string) : null;
-                        const nonce = typeof md['nonce'] === 'string' ? (md['nonce'] as string) : null;
-                        const validChoices: ReadonlySet<string> = new Set(['yes', 'no', 'abstain']);
-
-                        if (proposalId === null || choice === null || nonce === null || !validChoices.has(choice)) {
-                            console.warn(JSON.stringify({
-                                event: 'governance.vote_reveal.malformed_metadata',
-                                did: this.nousDid,
-                                reason: 'missing or invalid proposal_id, choice, or nonce',
-                                tick,
-                            }));
-                            break;
-                        }
-
-                        try {
-                            await appendBallotRevealed(govDepsR.audit, {
-                                proposal_id: proposalId,
-                                voter_did: this.nousDid,
-                                choice: choice as BallotChoice,
-                                nonce,
-                                currentTick: tick,
-                                store: govDepsR.store,
-                            });
-                        } catch (err) {
-                            if (err instanceof GovernanceError && err.httpStatus === 422) {
-                                console.warn(JSON.stringify({
-                                    event: 'governance.vote_reveal.hash_mismatch',
-                                    did: this.nousDid,
-                                    proposal_id: proposalId,
-                                    tick,
-                                }));
-                            } else {
-                                console.warn(JSON.stringify({
-                                    event: 'governance.vote_reveal.rejected',
-                                    did: this.nousDid,
-                                    reason: (err as Error).message,
-                                    tick,
-                                }));
-                            }
-                        }
+                    const md = (action.metadata ?? {}) as Record<string, unknown>;
+                    const proposalId = typeof md['proposal_id'] === 'string' ? md['proposal_id'] : '';
+                    try {
+                        if (type === 'propose') await openProposal(box, this.nousDid, md);
+                        else if (type === 'vote_commit') await commitBallot(box, this.nousDid, proposalId, md['commit_hash']);
+                        else await revealBallot(box, this.nousDid, proposalId, md['choice'], md['nonce']);
+                    } catch (err) {
+                        const reason = err instanceof GovernanceError ? err.code : (err as Error).message;
+                        console.warn(JSON.stringify({
+                            event: `governance.${type}.rejected`,
+                            did: this.nousDid,
+                            reason,
+                            tick,
+                        }));
                     }
                     break;
                 }

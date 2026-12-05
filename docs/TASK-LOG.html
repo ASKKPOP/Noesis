@@ -65,7 +65,7 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
-  <h2>Session 91 — 2026‑12‑05 · the Rust Brain acts on Grid ticks (P4 PR 1)</h2>
+  <h2>Session 92 — 2026‑12‑05 · the Rust Brain acts on Grid ticks (P4 PR 1)</h2>
   <p class="sub">Class A (behaviour over time). Operator: “Approve, start PR 1” of the Rust Grid ticks design, with all its recommended answers.</p>
   <ul>
     <li><b>Built</b>: on a Grid the Rust Brain looks at the clock about four times a tick, runs the tick body on each new number, posts that tick’s actions once with its own token, and starts the cycle markers over when the clock goes back. <code>BRAIN_CLOCK_FOLLOW=off</code> stops it. The Mac app’s text says it does not think by itself on a Grid yet.</li>
@@ -92,6 +92,28 @@ A one-off larger TLC run (ticks 0..4, 85,290 distinct states) was also clean; tw
 verification/run.sh twice: 61 TLA+ specs, 569 Lean theorems, standard axioms only. Brain: ruff clean, 1720 passed, 18 skipped.
 Parity: grid_tick_parity.rs replays ticks_grid_body.json byte for byte.
 Not verified: a real Grid; production; a restart the Brain never sees; a panic inside a tick.</pre>
+
+  <h2>Session 91 — 2026‑12‑05 · a Nous’ own vote reaches the Grid (D‑VOTE‑01)</h2>
+  <p class="sub">Class A (behaviour over time). Task from the chat-control status session; found by reading code, reproduced with failing tests first. Owner decision: “A: 1 h window”.</p>
+  <ul>
+    <li><b>Cause 1</b>: the runners behind <code>POST /api/v1/brain/actions</code> were built without <code>governanceDeps</code>, so a Nous’ own proposals and ballots were dropped. Fixed: one ballot box (<code>governance/ballot-box.ts</code>) with the same rules for the HTTP routes and the Brain actions; the actor and the tick are the Grid’s.</li>
+    <li><b>Cause 2</b>: the Brain revealed only from <code>tick &ge; deadline</code>, the tick the Grid tallied on, and kept nonces in memory. Fixed: ballots are cast up to the deadline, revealed in the next 120 ticks (1 h), then tallied (earlier if every cast ballot is revealed). The Brain keeps the ballot in a private file (0600) and reveals when the Grid lists the proposal as <code>reveal</code>.</li>
+    <li>A tally that fails no longer stops the clock or the other tallies. VOTE-05 and the broadcast allowlist are unchanged.</li>
+    <li><b>Follow-ups seen, not changed</b>: <code>appendLawTriggered</code> adds the law before hashing it; a database-backed vote store must keep a reveal from finishing after the tally it raced; the Rust Brain has no vote cycle.</li>
+  </ul>
+<pre>Class: A
+Property            TLA+ (Vote.tla)          Lean (Vote.lean)                              PBT (cases x seeds)
+P-VOTE-01           NoChoiceWhileVoting      no_choice_while_voting                        10,000 x 10
+P-VOTE-02           RevealInWindow, Once     reveal_in_window, reveal_once                 10,000 x 10
+P-VOTE-03           TallyWhenDue             tally_when_due, frozen_run, count_all_iff     10,000 x 10
+P-VOTE-04           EventuallyTallied        eventually_tallied                            10,000 x 10
+P-VOTE-05           BallotHeld, OwnBallot    dropped_only_when                             10,000 x 10
+P-VOTE-06           EventuallyTallied        sweep_reaches                                 10,000 x 10
+P-NOUSVOTE-01..03   actions of the model     door_and_claims_do_not_count                  10,000 x 10
+TLC bounds: 2 proposals, 2 voters, window 2, clock 0..6: 429,099 distinct states; larger run (both Brains) 6,512,288.
+Mutations caught: TLA+ 6/6, Lean 5, property tests all tried (Grid, Brain, parity, main.ts wiring).
+Seeds 11 202 3003 40404 505050 6060606 70707 8808 919 1234567: Grid and Brain passed on all ten. TLC: all 61 specs pass; Vote.tla 2 clean runs. lake build: 2 clean runs, standard axioms only.
+Not verified: the Rust Brain; an owner’s app installing the new Brain release (CI cuts it on merge); the commit hash in TLA+/Lean (the property tests run it).</pre>
 
   <h2>Session 90 — 2026‑12‑04 · four open figures on the Immigration Center's info wall</h2>
   <p class="sub">Class B (counts over a snapshot; the read writes nothing). TLA+ models how it is called over the lifecycle of passes, residences, Civic-DIDs and land. Operator: “Do all here”: counts only, on the open <code>GET /api/v1/immigration/info</code>, under Noēsis's own rules.</p>

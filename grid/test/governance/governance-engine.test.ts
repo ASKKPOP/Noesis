@@ -14,7 +14,7 @@
  * Per VOTE-04 / D-12-03 / CONTEXT-12.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { AuditChain } from '../../src/audit/chain.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { NousRegistry } from '../../src/registry/registry.js';
@@ -78,7 +78,7 @@ describe('GovernanceEngine.onTickClosed — proposal lifecycle', () => {
         expect(audit.query({ eventType: 'proposal.tallied' })).toHaveLength(0);
     });
 
-    it('tallies a proposal exactly at its deadline_tick', async () => {
+    it('tallies on the first tick after the deadline when no ballot waits for its reveal', async () => {
         const { audit, store, engine } = freshDeps();
 
         await appendProposalOpened(audit, {
@@ -89,10 +89,42 @@ describe('GovernanceEngine.onTickClosed — proposal lifecycle', () => {
             store,
         });
 
-        await engine.onTickClosed(100);
+        await engine.onTickClosed(100); // ballots may still be cast at the deadline tick
+        expect(audit.query({ eventType: 'proposal.tallied' })).toHaveLength(0);
+        await engine.onTickClosed(101);
 
         const tallied = audit.query({ eventType: 'proposal.tallied' });
         expect(tallied).toHaveLength(1);
+    });
+
+    it('waits for an unrevealed ballot until the reveal window has passed (D-VOTE-01)', async () => {
+        const { audit, store, engine } = freshDeps();
+        await appendProposalOpened(audit, {
+            proposer_did: PROPOSER, body_text: BODY_TEXT, deadline_tick: 100, currentTick: 1, store,
+            _proposalIdOverride: 'prop-waits',
+        });
+        await store.insertBallotCommit({ proposal_id: 'prop-waits', voter_did: PROPOSER, commit_hash: 'h', committed_tick: 2 });
+
+        for (const tick of [101, 220]) await engine.onTickClosed(tick);
+        expect(audit.query({ eventType: 'proposal.tallied' })).toHaveLength(0);
+        await engine.onTickClosed(221);
+        expect(audit.query({ eventType: 'proposal.tallied' })).toHaveLength(1);
+    });
+
+    it('a passed proposal that is not a law does not stop the other tallies (P-VOTE-06)', async () => {
+        const { audit, store, engine } = freshDeps();
+        for (const id of ['prop-prose', 'prop-second']) {
+            await appendProposalOpened(audit, {
+                proposer_did: PROPOSER, body_text: 'Open a second library.', deadline_tick: 100, currentTick: 1, store,
+                _proposalIdOverride: id,
+            });
+            await enactYes(store, id, 4);
+        }
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        await expect(engine.onTickClosed(101)).resolves.toBeUndefined();
+        expect(audit.query({ eventType: 'proposal.tallied' })).toHaveLength(2);
+        expect(error).toHaveBeenCalledTimes(2);
+        error.mockRestore();
     });
 
     it('tallies a proposal after its deadline_tick (late tally)', async () => {
@@ -123,11 +155,11 @@ describe('GovernanceEngine.onTickClosed — proposal lifecycle', () => {
         });
 
         // First tally
-        await engine.onTickClosed(100);
+        await engine.onTickClosed(101);
         expect(audit.query({ eventType: 'proposal.tallied' })).toHaveLength(1);
 
         // Second tick — proposal is now status='tallied', getOpenProposals excludes it
-        await engine.onTickClosed(101);
+        await engine.onTickClosed(102);
         expect(audit.query({ eventType: 'proposal.tallied' })).toHaveLength(1);
     });
 
@@ -236,7 +268,7 @@ describe('GovernanceEngine — ring-expansion template fires from the enactment 
         // 4 of 5 Nous vote yes → quorum (>=3) + supermajority (>=67%) met → 'passed'.
         await enactYes(store, 'prop-seed-ring', 4);
 
-        await engine.onTickClosed(100);
+        await engine.onTickClosed(101);
 
         const tallied = audit.query({ eventType: 'proposal.tallied' });
         expect(tallied).toHaveLength(1);
@@ -266,7 +298,7 @@ describe('GovernanceEngine — ring-expansion template fires from the enactment 
         });
         await enactYes(store, 'prop-amend-law', 4);
 
-        await engine.onTickClosed(100);
+        await engine.onTickClosed(101);
 
         expect(audit.query({ eventType: 'proposal.tallied' })[0].payload.outcome).toBe('passed');
         // The Polis override took effect through the read-through indirection.
@@ -287,7 +319,7 @@ describe('GovernanceEngine — ring-expansion template fires from the enactment 
             store,
         });
         // No reveals → quorum fails → not 'passed' → template must NOT fire.
-        await engine.onTickClosed(100);
+        await engine.onTickClosed(101);
 
         expect(audit.query({ eventType: 'proposal.tallied' })[0].payload.outcome).not.toBe('passed');
         expect(seeded).toEqual([]);

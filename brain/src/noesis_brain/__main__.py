@@ -473,6 +473,8 @@ def create_brain_app(
         scheduler_db_dir=data_dir,
         # What chat's tools ran, one line each (chat-journal.jsonl).
         journal_dir=data_dir,
+        # D-VOTE-01: committed ballots persist until revealed.
+        governance_db_dir=data_dir,
         nous_home=os.environ.get(NOUS_HOME_ENV, "").strip() or None,
     )
 

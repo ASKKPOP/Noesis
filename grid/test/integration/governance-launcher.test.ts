@@ -31,7 +31,7 @@ describe('GenesisLauncher + GovernanceEngine', () => {
         expect(launcher.governance).toBeInstanceOf(GovernanceEngine);
     });
 
-    it('proposal.tallied fires on the tick where currentTick >= deadline_tick', async () => {
+    it('proposal.tallied fires on the first tick after the deadline once every ballot is revealed', async () => {
         const audit = new AuditChain();
         const store = createInMemoryStore('test-grid');
 
@@ -89,17 +89,17 @@ describe('GenesisLauncher + GovernanceEngine', () => {
         // Build engine and manually call onTickClosed
         const engine = new GovernanceEngine(audit, store, registry, logos);
 
-        // Tick 2: no tallied yet
-        await engine.onTickClosed(2);
+        // Tick 3 is the deadline: ballots may still be cast, so nothing is tallied
+        await engine.onTickClosed(3);
         const beforeTick3 = audit.query({ eventType: 'proposal.tallied' });
         expect(beforeTick3).toHaveLength(0);
 
-        // Tick 3: should tally
+        // Tick 4: should tally
         // First emit a tick event manually to simulate the clock
         const tickIndexBefore = audit.length;
-        audit.append('tick', 'system', { tick: 3, epoch: 0, tickRateMs: 100, timestamp: 0 });
+        audit.append('tick', 'system', { tick: 4, epoch: 0, tickRateMs: 100, timestamp: 0 });
         const tickIndexAfter = audit.length; // tick entry is at tickIndexBefore
-        await engine.onTickClosed(3);
+        await engine.onTickClosed(4);
 
         const tallied = audit.query({ eventType: 'proposal.tallied' });
         expect(tallied).toHaveLength(1);
@@ -107,7 +107,7 @@ describe('GenesisLauncher + GovernanceEngine', () => {
 
         // Ordering: proposal.tallied must appear AFTER the tick entry
         const allEntries = audit.query({});
-        const tickEntry = allEntries.find(e => e.eventType === 'tick' && e.payload['tick'] === 3);
+        const tickEntry = allEntries.find(e => e.eventType === 'tick' && e.payload['tick'] === 4);
         const talliedEntry = allEntries.find(e => e.eventType === 'proposal.tallied');
         expect(tickEntry).toBeDefined();
         expect(talliedEntry).toBeDefined();
@@ -136,11 +136,14 @@ describe('GenesisLauncher + GovernanceEngine', () => {
             store,
         });
 
-        // Advance 2 ticks — the launcher's clock.onTick handler fires the engine
+        // Advance past the deadline (2) — the launcher's clock.onTick handler fires the engine
         launcher.clock.advance(); // tick 1
         // Wait for async onTickClosed to settle
         await new Promise(resolve => setTimeout(resolve, 10));
-        launcher.clock.advance(); // tick 2
+        launcher.clock.advance(); // tick 2, the deadline
+        await new Promise(resolve => setTimeout(resolve, 10));
+        expect(launcher.audit.query({ eventType: 'proposal.tallied' })).toHaveLength(0);
+        launcher.clock.advance(); // tick 3
         await new Promise(resolve => setTimeout(resolve, 10));
 
         const tallied = launcher.audit.query({ eventType: 'proposal.tallied' });

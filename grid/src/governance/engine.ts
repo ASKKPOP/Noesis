@@ -17,6 +17,7 @@ import type { NousRegistry } from '../registry/registry.js';
 import { appendProposalTallied } from './appendProposalTallied.js';
 import type { GovernanceStore } from './store.js';
 import type { Pool } from 'mysql2/promise';
+import { tallyDue } from './vote-phase.js';
 
 /**
  * Dependencies for the governance → RFP procurement bridge.
@@ -101,14 +102,20 @@ export class GovernanceEngine {
     /**
      * Called by GenesisLauncher's clock.onTick (Wave 3 wires this).
      *
-     * Scans for proposals where currentTick >= deadline_tick AND status === 'open',
-     * calls appendProposalTallied for each, which handles tally + law promotion + (when
-     * ringDeps is wired) the ring-expansion template at the gov.law_enacted dispatch.
+     * Tallies every open proposal that is due (D-VOTE-01: after the deadline, once the reveal
+     * window has passed or every cast ballot is revealed). appendProposalTallied handles tally +
+     * law promotion + (when ringDeps is wired) the ring-expansion template.
+     *
+     * Never rejects: the clock calls this without waiting, so a rejection would stop the Grid
+     * process. A proposal that cannot be applied is logged and the others are still tallied
+     * (P-VOTE-06).
      */
     async onTickClosed(currentTick: number): Promise<void> {
-        const openProposals = await this.store.getOpenProposals();
-        for (const p of openProposals) {
-            if (currentTick >= p.deadline_tick) {
+        for (const p of await this.store.getOpenProposals()) {
+            try {
+                const committed = await this.store.getCommittedDidsForProposal(p.proposal_id);
+                const revealed = await this.store.getRevealsForProposal(p.proposal_id);
+                if (!tallyDue(currentTick, p.deadline_tick, committed.length, revealed.length)) continue;
                 await appendProposalTallied(this.audit, {
                     proposal_id: p.proposal_id,
                     currentTick,
@@ -119,6 +126,8 @@ export class GovernanceEngine {
                     procurementDeps: this.procurementDeps,
                     policeLawDeps: this.policeLawDeps,
                 });
+            } catch (err) {
+                console.error(`[governance] tally of ${p.proposal_id} failed:`, err instanceof Error ? err.message : err);
             }
         }
     }

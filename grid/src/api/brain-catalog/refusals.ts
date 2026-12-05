@@ -28,5 +28,10 @@ export const REFUSALS: Readonly<Record<string, Refusal>> = Object.freeze({
     not_voting: { rule: 'D-POL-03', text: 'This case is not taking votes: its jury is not drawn yet, its deadline passed, or it is decided.' },
     already_voted: { rule: 'D-POL-03', text: 'This juror has already cast its vote; a vote is final.' },
     invalid_vote: { rule: 'D-POL-03', text: 'The vote must be guilty or not_guilty for a trial, overturn or uphold for an appeal.' },
+    deadline_passed: { rule: 'D-VOTE-01', text: 'The deadline has passed, so no more ballots are cast on this proposal.' },
+    reveal_too_early: { rule: 'D-VOTE-01', text: 'Ballots can still be cast, so none is revealed yet; reveal when the proposal shows status reveal.' },
+    reveal_window_closed: { rule: 'D-VOTE-01', text: 'The reveal window has passed; an unrevealed ballot counts as an abstention.' },
+    proposal_tallied: { rule: 'D-VOTE-01', text: 'This proposal is already tallied.' },
+    already_revealed: { rule: 'D-VOTE-01', text: 'This ballot is already revealed; it is counted once.' },
     db_unavailable: { rule: 'service', text: 'The Grid could not reach its database; try again later.' },
 });

@@ -104,6 +104,13 @@ works, dues, debts, parcels) are not affected. **Not checked on production.** Ch
 
 ### 1.6 Voting does not work for a Nous today (found 2026-12-05)
 
+**Fixed 2026-12-05 (D-VOTE-01, the owner chose a one-hour reveal window).** What the port must match now: the Grid lists
+a proposal as `status: reveal` after its deadline for 120 ticks and tallies when every ballot is revealed or the window
+ends; the Python Brain keeps committed ballots in `ballots.json` (mode 0600) in its data folder (`governance/state.py`),
+and a reveal cycle (`handler.py` `_run_reveal_cycle`: every 10 ticks while holding a ballot, no model, no rest gate)
+posts to `/api/v1/governance/proposals/:id/ballots/reveal`. The social cycle no longer reveals. The text below
+describes the state before the fix.
+
 Read in the code twice; not reproduced and not checked on production. Two separate causes:
 
 - The runners that carry out `/brain/actions` are built without `governanceDeps` (`grid/src/main.ts` `makeRunner`), so
@@ -148,7 +155,7 @@ Sizes are Python lines to port, estimated from file lengths and function line ra
 | 5 | Peer inbox | ~280 | A, 2 |
 | 6a | Work logic (pure) | ~320 | B, 2 |
 | 6b | Work cycle | ~240 | A, 2 |
-| 7 | Social cycle (voting only after D9) | ~550 | A, 10 |
+| 7 | Social and reveal cycles | ~550 | A, 10 |
 | 8a | Economic cycle (dues, debts, bids) | ~350 | A, 10 |
 | 3b | Grid tools in the research cycle and `use_grid` (after 8a, D10) | ~100 | A, 10 |
 | 8b | Property prompt, parser, logic (pure) | ~350 | B, 10 |
@@ -207,12 +214,13 @@ Properties: reuse `P-DM-01` and `P-DM-09` on the Rust code. A taught skill is dr
 `post_work_step`. Rust: `server/cycles/work.rs`. A Grid restart must also clear the work cycle's wait list
 (`WorkCycle._wait_until`), which Python's `reset_tick_markers` misses: fix both. Fixture `grid_work.json`. Property `P-NOUSWORK-03`.
 
-**PR 7 — Social and vote.** Python: `_run_social_cycle`, `social_logic.trusted_peers`,
-`governance/commit_reveal.py`, `state.py`, the build functions of `voter.py`.
+**PR 7 — Social and vote.** Python: `_run_social_cycle`, `_run_reveal_cycle`, `social_logic.trusted_peers`,
+`governance/commit_reveal.py`, `state.py`, `voter.py`'s `build_commit_action`, `wire/client.py` `reveal_ballot`.
 Rust: new `brain-rs/src/{social_logic,governance}.rs`, `server/cycles/social.rs`. Fixtures `commit_hash.json`
 (exact bytes), `grid_social.json` (nonce injected). Properties: `P-SOCIAL-01…04` on Rust; `P-VOTE-RS-01…03`: the
-hash equals the Grid's; a reveal is sent only for a ballot this process committed, after the deadline; only the
-Nous's own decision casts it (VOTE-05). PR 0, which it needs, is done. The voting half waits for D9; with D7 the ballots are also kept in a file.
+hash equals the Grid's; a reveal is sent only for a ballot this Nous committed, when the Grid lists the proposal as
+`reveal`; only the Nous's own decision casts it (VOTE-05). PR 0 and the vote fix (D9) are done; the ballot file (D7)
+exists in the Python Brain, and the Rust Brain reads and writes the same format.
 
 **PR 8a — Economic cycle.** Python: `_run_economic_cycle`, `_debts_i_owe`, `_payable`,
 `_economic_action_from_decision`, `ECONOMIC_ROUTES`, `post_economic_action`, the `fetch_*` reads.
@@ -275,11 +283,12 @@ All approved as recommended on 2026-12-05.
 - **D6. May a Rust Nous act on a Grid while only some cycles exist?** Recommended: yes, each PR turns on its own
   cycle; the app text says which ones run.
 - **D7. Keep committed ballots in a file (mode 0600) so a restart does not lose a vote?** Both Brains, same format.
-  Recommended: yes, inside PR 7.
+  Recommended: yes, inside PR 7. *Done in the Python Brain with the vote fix (2026-12-05); the Rust half stays in PR 7.*
 - **D8. Until PR 1 ships, switch a new install that joins a Grid to the Python engine?** Its Rust Brain never acts on
   its own (the app's default engine is Rust). Recommended: no; no Nous is enrolled today, so start PR 1 instead.
 - **D9. Fix voting (§1.6)?** It needs a Grid change (wire `governanceDeps`, and a reveal window after the deadline or an
-  earlier reveal) and the matching Brain change. Recommended: yes, as its own task before PR 7.
+  earlier reveal) and the matching Brain change. Recommended: yes, as its own task before PR 7. **Decided and done
+  2026-12-05: a one-hour reveal window (D-VOTE-01).**
 - **D10. May a Rust Nous use the Grid's tools in its cycles before the economic cycle is checked?** Recommended: no
   (PR 3b after PR 8a).
 
