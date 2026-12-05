@@ -2,8 +2,8 @@
 //! Wording is behaviour: these are tuned to small models and must match the Python Brain
 //! character for character.
 
-use crate::json::{get, Object};
-use crate::pytext::py_str;
+use crate::json::{get, Object, Value};
+use crate::pytext::{first_chars, py_repr, py_str, truthy};
 
 /// Slow planner: break one goal into 2–4 tasks.
 pub fn build_planning_prompt(goal_desc: &str, memories_text: &str, reflections: &[&str]) -> String {
@@ -28,8 +28,72 @@ pub fn build_planning_prompt(goal_desc: &str, memories_text: &str, reflections: 
     lines.join("\n")
 }
 
-/// Fast actor: one small step now. `work_task` is offered only when there is a task.
-pub fn build_decision_prompt(goal_desc: &str, task_desc: Option<&str>, lessons: &[&str]) -> String {
+/// Where a Nous stands on a Grid and the places it can walk to from there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Places {
+    pub here: String,
+    pub here_name: String,
+    pub reachable: Vec<Place>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Place {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+}
+
+/// `str(value or default)`.
+fn text_or(value: Option<&Value>, default: &str) -> String {
+    match value {
+        v if !truthy(v) => default.to_string(),
+        Some(v @ (Value::List(_) | Value::Object(_))) => py_repr(v),
+        v => py_str(v),
+    }
+}
+
+/// `places_from`: read from the Grid's own roster and region feeds, with the Grid's move rule (a
+/// connection from here, either way when it is two-way). `None` when the Grid does not place it.
+pub fn places_from(did: &str, roster: &[Value], regions: &[Value], connections: &[Value]) -> Option<Places> {
+    let objects = |list: &'_ [Value]| -> Vec<Object> {
+        list.iter().filter_map(|v| if let Value::Object(o) = v { Some(o.clone()) } else { None }).collect()
+    };
+    let mine = Value::Str(did.to_string());
+    let here = match objects(roster).iter().find(|n| get(n, "did") == Some(&mine)).and_then(|n| get(n, "region")) {
+        Some(Value::Str(region)) if !region.is_empty() => region.clone(),
+        _ => return None,
+    };
+    let regions = objects(regions);
+    // a later region of one id replaces an earlier one
+    let by_id = |id: &str| regions.iter().rev().find(|r| matches!(get(r, "id"), Some(Value::Str(s)) if s == id));
+    let mut ids: Vec<String> = Vec::new();
+    for c in objects(connections) {
+        let (from, to) = (get(&c, "fromRegion"), get(&c, "toRegion"));
+        let at_here = |v: Option<&Value>| matches!(v, Some(Value::Str(s)) if *s == here);
+        let other = if at_here(from) {
+            to
+        } else if at_here(to) && truthy(get(&c, "bidirectional")) {
+            from
+        } else {
+            None
+        };
+        if let Some(Value::Str(id)) = other {
+            if by_id(id).is_some() && *id != here && !ids.contains(id) {
+                ids.push(id.clone());
+            }
+        }
+    }
+    let name = |id: &str| text_or(by_id(id).and_then(|r| get(r, "name")), id);
+    let reachable = ids
+        .iter()
+        .map(|id| Place { id: id.clone(), name: name(id), description: text_or(by_id(id).and_then(|r| get(r, "description")), "") })
+        .collect();
+    Some(Places { here_name: name(&here), here, reachable })
+}
+
+/// Fast actor: one small step now. `work_task` is offered only when there is a task, `move` only
+/// when there is a place to walk to.
+pub fn build_decision_prompt(goal_desc: &str, task_desc: Option<&str>, lessons: &[&str], places: Option<&Places>) -> String {
     let task_desc = task_desc.filter(|t| !t.is_empty());
     let mut lines = vec![
         "Decide what to do right now, in one small step.".to_string(),
@@ -43,20 +107,24 @@ pub fn build_decision_prompt(goal_desc: &str, task_desc: Option<&str>, lessons: 
         lines.extend([String::new(), "Lessons from past failures:".to_string()]);
         lines.extend(lessons.iter().map(|l| format!("- {l}")));
     }
-    let speak_or_rest = concat!(
-        r#"- {"action": "speak", "text": "<something short worth saying publicly>"}"#,
-        "\n",
-        r#"- {"action": "rest", "note": "<why>"}"#,
-    );
-    let options = if task_desc.is_some() {
-        format!(
-            "{}\n{speak_or_rest}",
-            r#"- {"action": "work_task", "note": "<what you did / concluded>", "completed": <true if the task is now done>}"#
-        )
-    } else {
-        speak_or_rest.to_string()
-    };
-    lines.extend([String::new(), "Choose exactly ONE and respond with ONLY that JSON object:".to_string(), options]);
+    let places = places.filter(|p| !p.reachable.is_empty());
+    if let Some(places) = places {
+        lines.extend([String::new(), format!("YOU ARE AT: {}", places.here_name), "Places you can walk to from here:".to_string()]);
+        lines.extend(places.reachable.iter().map(|p| {
+            let about = if p.description.is_empty() { String::new() } else { format!(" \u{2014} {}", first_chars(&p.description, 120)) };
+            format!("- {}: {}{about}", p.id, p.name)
+        }));
+    }
+    let mut options: Vec<&str> = Vec::new();
+    if task_desc.is_some() {
+        options.push(r#"- {"action": "work_task", "note": "<what you did / concluded>", "completed": <true if the task is now done>}"#);
+    }
+    options.push(r#"- {"action": "speak", "text": "<something short worth saying publicly>"}"#);
+    if places.is_some() {
+        options.push(r#"- {"action": "move", "to": "<id of one place listed above>"}"#);
+    }
+    options.push(r#"- {"action": "rest", "note": "<why>"}"#);
+    lines.extend([String::new(), "Choose exactly ONE and respond with ONLY that JSON object:".to_string(), options.join("\n")]);
     lines.join("\n")
 }
 

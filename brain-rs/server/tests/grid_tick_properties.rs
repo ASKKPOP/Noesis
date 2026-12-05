@@ -1,7 +1,8 @@
 //! Ticks on a Grid (port piece P4 PR 1), over generated runs of the Grid's clock, on the real code:
 //! `follow_step`, and `follow_once` driving a real Brain against a scripted Grid that is also the
-//! model server. P-GRIDTICK-01 … 05 (`verification/PROPERTIES.md`; parity with Python is
-//! `grid_tick_parity.rs`).
+//! model server. P-GRIDTICK-01 … 04 (`verification/PROPERTIES.md`; parity with Python is
+//! `grid_tick_parity.rs`; what the mind steps do there is `grid_mind_properties.rs`). A fifth property
+//! (no model step on a Grid) was retired when the mind started on a Grid (P4 PR 3).
 //!
 //! Seed: `PBT_SEED` (printed). Cases: `PBT_CASES` (default 1000).
 
@@ -54,7 +55,7 @@ fn looks() -> impl Strategy<Value = Vec<Look>> {
     let one = (clock_answer(), prop::sample::select(vec![200u16, 200, 200, 202, 400, 401, 403, 500, 503]))
         .prop_map(|((clock, tick), post_status)| Look { clock, tick, post_status });
     // repeats of an answer: the paused clock a quarter-tick look sees most of the time
-    prop::collection::vec((one, 1usize..3), 1..14).prop_map(|v| v.into_iter().flat_map(|(l, n)| std::iter::repeat_n(l, n)).collect())
+    prop::collection::vec((one, 1usize..3), 1..32).prop_map(|v| v.into_iter().flat_map(|(l, n)| std::iter::repeat_n(l, n)).collect())
 }
 
 #[derive(Default)]
@@ -187,11 +188,13 @@ fn p_gridtick_01_the_clock_answer_is_read_whole() {
 
 /// The sequence test: looks at a clock that moves, pauses, restarts and fails, on a real Brain.
 #[test]
-fn p_gridtick_01_to_05_a_brain_on_a_grid() {
+fn p_gridtick_01_to_04_a_brain_on_a_grid() {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let world = rt.block_on(world());
     let total = Mutex::new((0u64, 0u64, 0u64));
-    runner("P-GRIDTICK-01..05").run(&looks(), |looks| {
+    // planner steps, decision steps and reflections due over all runs
+    let steps = Mutex::new((0u64, 0u64, 0u64));
+    runner("P-GRIDTICK-01..04").run(&looks(), |looks| {
         let tmp = tempfile::tempdir().unwrap();
         {
             let mut g = world.grid.lock().unwrap();
@@ -201,7 +204,9 @@ fn p_gridtick_01_to_05_a_brain_on_a_grid() {
         let outcome: Result<(), TestCaseError> = rt.block_on(async {
             let (brain, own) = brain_on(&world.url, tmp.path());
             let mut last = None;
-            let (mut seen_last, mut delivered, mut synopsis) = (None::<i64>, 0i64, -10_000i64);
+            let (mut seen_last, mut synopsis) = (None::<i64>, -10_000i64);
+            // when the planner and a decision last started, and the reflection counter
+            let (mut planned, mut decided, mut counter) = (-10_000i64, -10_000i64, 0i64);
             // ends with a readable tick not seen yet: the Brain must reach it (liveness)
             let last_look = Look { clock: (200, "{\"tick\": 77777}".into()), tick: Some(77_777), post_status: 200 };
             for look in looks.iter().chain([&last_look]) {
@@ -210,7 +215,10 @@ fn p_gridtick_01_to_05_a_brain_on_a_grid() {
                     g.clock = look.clock.clone();
                     g.post_status = look.post_status;
                     g.posts.clear();
+                    g.model.clear();
                 }
+                // the model-server requests a delivered tick may make: the steps it starts
+                let mut chats = 0..=0;
                 let wait = follow_once(&brain, &mut last, &|_| {}).await;
                 brain.settle().await;
                 prop_assert!((1.0..=15.0).contains(&wait));
@@ -224,7 +232,6 @@ fn p_gridtick_01_to_05_a_brain_on_a_grid() {
                     total.lock().unwrap().0 += 1;
                     total.lock().unwrap().1 += u64::from(restarted);
                     seen_last = Some(tick);
-                    delivered += 1;
                     // P-GRIDTICK-04: the tick's one batch, never empty, with the Nous's own token
                     let (auth, body) = &posts[0];
                     prop_assert_eq!(auth.as_deref(), Some(own.as_str()), "the Nous's own token");
@@ -234,11 +241,33 @@ fn p_gridtick_01_to_05_a_brain_on_a_grid() {
                     prop_assert!(matches!(json::get(&batch, "actions"), Some(Value::List(a)) if !a.is_empty()));
                     // P-GRIDTICK-03: the synopsis cycle's marker (the one cycle running before PR 3)
                     if restarted {
-                        synopsis = -10_000;
+                        (synopsis, planned, decided) = (-10_000, -10_000, -10_000);
                     }
                     if tick - synopsis >= 120 {
                         synopsis = tick;
                     }
+                    // the mind runs on a Grid on the same schedule as off it: the planner every 200
+                    // while the ledger is dry (it stays dry: the reply is no task list), else a
+                    // decision every 20; a reflection every 20 counted ticks, which a restart keeps
+                    counter += 1;
+                    let plan = tick - planned >= 200;
+                    let decide = !plan && tick - decided >= 20;
+                    let reflect = counter >= 20;
+                    if plan {
+                        planned = tick;
+                    } else if decide {
+                        decided = tick;
+                    }
+                    if reflect {
+                        counter = 0;
+                    }
+                    let must = usize::from(plan || decide);
+                    // a reflection asks the model only from three memories on
+                    chats = must..=must + usize::from(reflect);
+                    let mut steps = steps.lock().unwrap();
+                    steps.0 += u64::from(plan);
+                    steps.1 += u64::from(decide);
+                    steps.2 += u64::from(reflect);
                     for marker in [mind.last_synopsis_tick, mind.last_plan_tick, mind.last_decision_tick, mind.last_tool_tick] {
                         prop_assert!(marker <= tick, "no marker is later than the delivered tick: {marker} > {tick}");
                     }
@@ -246,14 +275,14 @@ fn p_gridtick_01_to_05_a_brain_on_a_grid() {
                     total.lock().unwrap().2 += 1;
                 }
                 prop_assert_eq!(mind.last_synopsis_tick, synopsis);
-                // the body ran once per delivered tick, and a restart did not reset its counter
-                prop_assert_eq!(mind.reflection_counter, delivered);
-                prop_assert_eq!((mind.last_plan_tick, mind.last_decision_tick, mind.last_tool_tick), (-10_000, -10_000, -10_000));
+                prop_assert_eq!(mind.reflection_counter, counter);
+                // no built-in tools here, so no tool cycle
+                prop_assert_eq!((mind.last_plan_tick, mind.last_decision_tick, mind.last_tool_tick), (planned, decided, -10_000));
                 drop(mind);
+                let asked = world.grid.lock().unwrap().model.iter().filter(|p| *p == "/api/chat").count();
+                prop_assert!(chats.contains(&asked), "model asked {asked} times, expected {chats:?}");
             }
             prop_assert_eq!(seen_last, Some(77_777));
-            // P-GRIDTICK-05
-            prop_assert!(world.grid.lock().unwrap().model.is_empty(), "no model step starts on a Grid: {:?}", world.grid.lock().unwrap().model);
             Ok(())
         });
         outcome
@@ -261,7 +290,10 @@ fn p_gridtick_01_to_05_a_brain_on_a_grid() {
     .unwrap();
     let (delivered, restarts, quiet) = *total.lock().unwrap();
     eprintln!("delivered={delivered} restarts={restarts} looks_without_a_tick={quiet}");
+    let (plans, decisions, reflections) = *steps.lock().unwrap();
+    eprintln!("plans={plans} decisions={decisions} reflections={reflections}");
     assert!(delivered > 0 && restarts > 0 && quiet > 0);
+    assert!(plans > 0 && decisions > 0);
     world.server.abort();
 }
 

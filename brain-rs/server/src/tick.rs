@@ -11,10 +11,10 @@
 //! 8. lore is searched for the goal list; each hit is a `lore_cited` deed;
 //! 9. praxis journals the tick's deeds.
 //!
-//! Off a Grid the cycles that need the model (planner, decision, reflection, tools) start after
-//! the body (`mind.rs`) and the tick's actions go nowhere (`ticks_quiet.json`). On a Grid the
-//! actions are posted to it as one batch and no model step starts yet (P-GRIDTICK-04/05,
-//! `ticks_grid_body.json`).
+//! The cycles that need the model (planner, decision, reflection, tools) start after the body
+//! (`mind.rs`). Off a Grid the tick's actions go nowhere (`ticks_quiet.json`); on a Grid they are
+//! posted to it as one batch (P-GRIDTICK-04, `ticks_grid_body.json`), and a decision may speak or
+//! walk there (P-GRIDMIND, `ticks_grid_mind.json`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -68,6 +68,8 @@ pub struct Mind {
     pub sight: Option<(Vec<Value>, Vec<Value>)>,
     /// `_world_sight_counter`.
     pub sight_counter: i64,
+    /// The place's name as the Grid last gave it (`self.location` after `_see_places`).
+    pub place: Option<String>,
 }
 
 impl Default for Mind {
@@ -88,6 +90,7 @@ impl Default for Mind {
             aisthesis: Aisthesis::default(),
             sight: None,
             sight_counter: 0,
+            place: None,
         }
     }
 }
@@ -168,10 +171,11 @@ impl Brain {
         // As in Python, where a hook task runs only once the tick body yields: the hooks the body
         // fired start now, after it (and its synopsis) read and wrote what they do.
         self.start_hook_calls();
-        match self.grid.get().cloned() {
-            Some(link) => self.post_tick(link, tick, actions),
-            None => self.start_mind(tick, due).await,
+        // On a Grid the body's batch leaves first; the mind's steps then run as they do off it.
+        if let Some(link) = self.grid.get().cloned() {
+            self.post_tick(link, tick, actions);
         }
+        self.start_mind(tick, due).await;
         self.tick_guard.end();
         true
     }

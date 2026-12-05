@@ -227,3 +227,4 @@ when chosen; removing it is P7.
 
 **P4 PR 1 built 2026-12-05.** The Rust Brain acts on Grid ticks with its body (`P-GRIDTICK-01…05`, fixture `ticks_grid_body.json`).
 **P4 PR 2 built 2026-12-05.** It perceives the parcels and built objects around it there (`P-SIGHT-01…04`). Order and decisions for the rest: `2026-12-04-rust-p4-p5-grid-ticks-design.md`.
+**P4 PR 3 built 2026-12-05.** Its planner, decision, reflection and tool cycle run there; it may speak and walk (`P-GRIDMIND-01…04`, fixture `ticks_grid_mind.json`).

@@ -128,13 +128,14 @@ async fn main() {
         }
     };
     eprintln!("[Brain:{name}] Rust Brain listening on {}:{}", launch.host, launch.port);
-    // On a Grid: presence, and the Grid's clock. Each new tick runs the body and posts what it did
-    // (port piece P4 PR 1). Not yet (P4–P5): the mind's cycles on a Grid; it thinks through chat.
+    // On a Grid: presence, and the Grid's clock. Each new tick runs the body, posts what it did and
+    // starts the mind's due steps (port piece P4 PRs 1 and 3). Not yet (PRs 4–8): the cycles that
+    // deal with others there (conversation, peer inbox, work, social, economic, property).
     if app.brain.grid.get().is_some() {
         let say: Arc<dyn Fn(String) + Send + Sync> = Arc::new(|line: String| eprintln!("{line}"));
         noesis_brain_server::grid::spawn_loops(app.brain.clone(), launch.follow_clock, say);
-        let ticks = if launch.follow_clock { "its body acts on each Grid tick" } else { "no tick (BRAIN_CLOCK_FOLLOW=off)" };
-        eprintln!("[Brain:{name}] on a Grid: present; {ticks}; no thinking cycles yet, it thinks through chat");
+        let ticks = if launch.follow_clock { "it acts on each Grid tick" } else { "no tick (BRAIN_CLOCK_FOLLOW=off)" };
+        eprintln!("[Brain:{name}] on a Grid: present; {ticks}; it plans, decides, reflects and researches there; it does not yet answer people, work or trade by itself");
     }
     let shutdown = async {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM handler");

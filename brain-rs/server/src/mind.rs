@@ -6,7 +6,9 @@
 //! the steps then run in the background, as Python's `create_task` runs them, so a slow model
 //! never holds up the clock. At most one planner or decision step at a time, and one reflection.
 //! Off the Grid a decision to speak is kept as a private memory, and a decision to move does
-//! nothing. Fixed by `brain/parity/fixtures/ticks_mind.json`.
+//! nothing (`brain/parity/fixtures/ticks_mind.json`). On a Grid a decision first reads where the
+//! Nous stands, and may speak there or walk to a place listed as reachable (P-GRIDMIND,
+//! `ticks_grid_mind.json`).
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -57,16 +59,29 @@ struct Planning {
     prompt: String,
 }
 
-/// A decision step, its prompts built.
+/// A decision step: what was read when it started. The user prompt is built once the places are
+/// known.
 struct Deciding {
+    goal: String,
     task: Option<LedgerTask>,
-    prompt: String,
+    lessons: Vec<String>,
     system: String,
 }
 
 enum Step {
     Plan(Planning),
     Decide(Deciding),
+}
+
+/// `Action.to_dict` of a step's action.
+fn step_action(verb: &str, channel: &str, text: &str, metadata: json::Object) -> Value {
+    let s = |x: &str| Value::Str(x.to_string());
+    Value::Object(vec![
+        ("action_type".into(), s(verb)),
+        ("channel".into(), s(channel)),
+        ("text".into(), s(text)),
+        ("metadata".into(), Value::Object(metadata)),
+    ])
 }
 
 /// Which mind steps a tick found due (before the rest gate).
@@ -269,21 +284,31 @@ impl Brain {
             Some(t) => format!("{goal} \u{2192} {}", t.description),
             None => goal.clone(),
         };
+        let location = self.place(); // as it stands now, before this step looks again
         let system = {
             let telos = self.lock_telos().clone();
             let thymos = self.lock_thymos().clone();
             let mut input = SystemPromptInput::new(&self.nous.psyche, &thymos, &telos);
             input.grid_name = &self.grid_name;
-            input.location = &self.location;
+            input.location = &location;
             input.intent = &intent;
             build_system_prompt(&input)
         };
-        let lesson_refs: Vec<&str> = lessons.iter().map(String::as_str).collect();
-        let prompt = build_decision_prompt(&goal, task.as_ref().map(|t| t.description.as_str()), &lesson_refs);
-        Some(Deciding { task, prompt, system })
+        Some(Deciding { goal, task, lessons, system })
     }
 
-    async fn finish_decision(&self, tick: i64, Deciding { task, prompt, system }: Deciding) {
+    async fn finish_decision(&self, tick: i64, Deciding { goal, task, lessons, system }: Deciding) {
+        // `_see_places`: on a Grid, where it stands now; off it there are no places.
+        let link = self.grid.get();
+        let places = match link {
+            Some(link) => link.see_places(&self.did).await,
+            None => None,
+        };
+        if let Some(places) = &places {
+            self.lock_mind().place = Some(places.here_name.clone());
+        }
+        let lesson_refs: Vec<&str> = lessons.iter().map(String::as_str).collect();
+        let prompt = build_decision_prompt(&goal, task.as_ref().map(|t| t.description.as_str()), &lesson_refs, places.as_ref());
         let options =
             Options { system_prompt: Some(system), temperature: 0.7, max_tokens: 256, json_mode: true, ..Options::default() };
         let Some(text) = self.ask(&prompt, &options).await else { return };
@@ -306,8 +331,11 @@ impl Brain {
                 if let Some(Value::Str(said)) = get("text") {
                     let said = strip(said);
                     if !said.is_empty() {
-                        // Off the Grid nobody can hear it: kept as a private memory (P-OWNCLOCK-05).
-                        self.remember(&format!("Wanted to say: \"{}\"", first(said, 500)), tick);
+                        match link {
+                            Some(link) => link.post_actions(tick, vec![step_action("speak", "agora", &first(said, 500), vec![])]).await,
+                            // Off the Grid nobody can hear it: kept as a private memory (P-OWNCLOCK-05).
+                            None => self.remember(&format!("Wanted to say: \"{}\"", first(said, 500)), tick),
+                        }
                     }
                 }
             }
@@ -317,8 +345,22 @@ impl Brain {
                     self.remember(&format!("Chose to rest: {note}"), tick);
                 }
             }
-            _ => {} // move: there is nowhere to walk off the Grid
+            Some(Value::Str(a)) if a == "move" => {
+                // Only to a place the Grid said is reachable from here (P-GRIDMIND-01); off the
+                // Grid there are none.
+                let (Some(link), Some(places), Some(Value::Str(to))) = (link, &places, get("to")) else { return };
+                let Some(dest) = places.reachable.iter().find(|p| p.id == *to) else { return };
+                let region = vec![("region".into(), Value::Str(dest.id.clone()))];
+                link.post_actions(tick, vec![step_action("move", "", "", region)]).await;
+                self.remember(&format!("Walked from {} to {}", places.here_name, dest.name), tick);
+            }
+            _ => {} // `use_grid` is not offered here yet (PR 3b)
         }
+    }
+
+    /// The name of where the Nous is: as the Grid last said, else as configured.
+    pub fn place(&self) -> String {
+        self.lock_mind().place.clone().unwrap_or_else(|| self.location.clone())
     }
 
     /// `record_task_outcome(task, success=True)`: the task is done and its goal advances.

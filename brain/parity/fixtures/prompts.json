@@ -62,6 +62,67 @@
    "prompt": "Decide what to do right now, in one small step.\n\nCURRENT GOAL: learn the market\n\nChoose exactly ONE and respond with ONLY that JSON object:\n- {\"action\": \"speak\", \"text\": \"<something short worth saying publicly>\"}\n- {\"action\": \"rest\", \"note\": \"<why>\"}"
   },
   {
+   "builder": "build_decision_prompt",
+   "args": [
+    "learn the market",
+    null,
+    null,
+    {
+     "here": "a",
+     "here_name": "Agora",
+     "reachable": []
+    }
+   ],
+   "prompt": "Decide what to do right now, in one small step.\n\nCURRENT GOAL: learn the market\n\nChoose exactly ONE and respond with ONLY that JSON object:\n- {\"action\": \"speak\", \"text\": \"<something short worth saying publicly>\"}\n- {\"action\": \"rest\", \"note\": \"<why>\"}"
+  },
+  {
+   "builder": "build_decision_prompt",
+   "args": [
+    "learn the market",
+    "survey the stalls",
+    [
+     "never bid above budget"
+    ],
+    {
+     "here": "a",
+     "here_name": "광장",
+     "reachable": [
+      {
+       "id": "g",
+       "name": "Garden",
+       "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+      },
+      {
+       "id": "l",
+       "name": "Library",
+       "description": ""
+      }
+     ]
+    }
+   ],
+   "prompt": "Decide what to do right now, in one small step.\n\nCURRENT GOAL: learn the market\nNEXT TASK: survey the stalls\n\nLessons from past failures:\n- never bid above budget\n\nYOU ARE AT: 광장\nPlaces you can walk to from here:\n- g: Garden — éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\n- l: Library\n\nChoose exactly ONE and respond with ONLY that JSON object:\n- {\"action\": \"work_task\", \"note\": \"<what you did / concluded>\", \"completed\": <true if the task is now done>}\n- {\"action\": \"speak\", \"text\": \"<something short worth saying publicly>\"}\n- {\"action\": \"move\", \"to\": \"<id of one place listed above>\"}\n- {\"action\": \"rest\", \"note\": \"<why>\"}"
+  },
+  {
+   "builder": "build_decision_prompt",
+   "args": [
+    "learn the market",
+    null,
+    null,
+    {
+     "here": "a",
+     "here_name": "Agora",
+     "reachable": [
+      {
+       "id": "g",
+       "name": "Garden",
+       "description": "Roses."
+      }
+     ]
+    }
+   ],
+   "prompt": "Decide what to do right now, in one small step.\n\nCURRENT GOAL: learn the market\n\nYOU ARE AT: Agora\nPlaces you can walk to from here:\n- g: Garden — Roses.\n\nChoose exactly ONE and respond with ONLY that JSON object:\n- {\"action\": \"speak\", \"text\": \"<something short worth saying publicly>\"}\n- {\"action\": \"move\", \"to\": \"<id of one place listed above>\"}\n- {\"action\": \"rest\", \"note\": \"<why>\"}"
+  },
+  {
    "builder": "build_skill_distill_prompt",
    "args": [
     "earn a living",
@@ -319,6 +380,438 @@
     []
    ],
    "prompt": "Your wei balance: 5.\nYou have no outstanding civic due.\nOpen RFPs you could bid on (the treasury pays the winner — bidding costs you nothing up front):\n  - notice n-7: a 'relay' build, budget up to 90000 wei.\n\nDecide what to do, in character, guided by your goals. Reply with ONE JSON object only:\n{\"action\": \"pay_due\" | \"bid_rfp\" | \"none\", \"method\": \"wei\" | \"labor\", \"notice_id\": \"<one of the notice ids above>\", \"price_wei\": \"<digits, at most the budget>\", \"artifact_spec\": \"<one short line describing what you would build>\", \"reason\": \"<one sentence>\"}\nUse \"none\" if you would rather do nothing this cycle. Include only the fields your action needs."
+  }
+ ],
+ "places": [
+  {
+   "args": [
+    "did:noesis:nous:kai",
+    [
+     {
+      "did": "did:noesis:other",
+      "region": "tower"
+     },
+     {
+      "did": "did:noesis:nous:kai",
+      "region": "agora"
+     }
+    ],
+    [
+     {
+      "id": "agora",
+      "name": "Agora",
+      "description": "The public square."
+     },
+     {
+      "id": "garden",
+      "name": "Garden of Names",
+      "description": "Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. "
+     },
+     {
+      "id": "library",
+      "name": "Library"
+     },
+     {
+      "id": "tower",
+      "name": "Tower",
+      "description": "One way in."
+     }
+    ],
+    [
+     {
+      "fromRegion": "agora",
+      "toRegion": "garden",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "library",
+      "toRegion": "agora",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "tower",
+      "toRegion": "agora",
+      "bidirectional": false
+     }
+    ]
+   ],
+   "places": {
+    "here": "agora",
+    "here_name": "Agora",
+    "reachable": [
+     {
+      "id": "garden",
+      "name": "Garden of Names",
+      "description": "Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. "
+     },
+     {
+      "id": "library",
+      "name": "Library",
+      "description": ""
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    "did:noesis:nous:kai",
+    [],
+    [
+     {
+      "id": "agora",
+      "name": "Agora",
+      "description": "The public square."
+     },
+     {
+      "id": "garden",
+      "name": "Garden of Names",
+      "description": "Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. "
+     },
+     {
+      "id": "library",
+      "name": "Library"
+     },
+     {
+      "id": "tower",
+      "name": "Tower",
+      "description": "One way in."
+     }
+    ],
+    [
+     {
+      "fromRegion": "agora",
+      "toRegion": "garden",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "library",
+      "toRegion": "agora",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "tower",
+      "toRegion": "agora",
+      "bidirectional": false
+     }
+    ]
+   ],
+   "places": null
+  },
+  {
+   "args": [
+    "did:noesis:nous:kai",
+    [
+     {
+      "did": "did:noesis:other",
+      "region": "agora"
+     }
+    ],
+    [
+     {
+      "id": "agora",
+      "name": "Agora",
+      "description": "The public square."
+     },
+     {
+      "id": "garden",
+      "name": "Garden of Names",
+      "description": "Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. "
+     },
+     {
+      "id": "library",
+      "name": "Library"
+     },
+     {
+      "id": "tower",
+      "name": "Tower",
+      "description": "One way in."
+     }
+    ],
+    [
+     {
+      "fromRegion": "agora",
+      "toRegion": "garden",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "library",
+      "toRegion": "agora",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "tower",
+      "toRegion": "agora",
+      "bidirectional": false
+     }
+    ]
+   ],
+   "places": null
+  },
+  {
+   "args": [
+    "did:noesis:nous:kai",
+    [
+     {
+      "did": "did:noesis:other",
+      "region": "tower"
+     },
+     {
+      "did": "did:noesis:nous:kai",
+      "region": "agora"
+     }
+    ],
+    [],
+    []
+   ],
+   "places": {
+    "here": "agora",
+    "here_name": "agora",
+    "reachable": []
+   }
+  },
+  {
+   "args": [
+    "did:noesis:nous:kai",
+    [
+     7,
+     null,
+     {
+      "did": "did:noesis:nous:kai",
+      "region": "광장 🌍"
+     },
+     {
+      "did": "did:noesis:nous:kai",
+      "region": "agora"
+     }
+    ],
+    [
+     "x",
+     {
+      "id": 5
+     },
+     {
+      "id": "광장 🌍",
+      "name": ""
+     },
+     {
+      "id": "a",
+      "name": 12.5,
+      "description": 0
+     },
+     {
+      "id": "b",
+      "name": {
+       "n": [
+        1,
+        2.0,
+        "y'z"
+       ]
+      },
+      "description": [
+       "d",
+       null
+      ]
+     },
+     {
+      "id": "c",
+      "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+     },
+     {
+      "id": "a",
+      "name": "later wins",
+      "description": true
+     }
+    ],
+    [
+     null,
+     3,
+     {
+      "fromRegion": "광장 🌍",
+      "toRegion": "a"
+     },
+     {
+      "fromRegion": "광장 🌍",
+      "toRegion": "a"
+     },
+     {
+      "fromRegion": "b",
+      "toRegion": "광장 🌍",
+      "bidirectional": 1
+     },
+     {
+      "fromRegion": "c",
+      "toRegion": "광장 🌍",
+      "bidirectional": []
+     },
+     {
+      "fromRegion": "광장 🌍",
+      "toRegion": "c",
+      "bidirectional": false
+     },
+     {
+      "fromRegion": "광장 🌍",
+      "toRegion": "광장 🌍"
+     },
+     {
+      "fromRegion": "광장 🌍",
+      "toRegion": "nowhere"
+     },
+     {
+      "fromRegion": "광장 🌍",
+      "toRegion": [
+       "a"
+      ]
+     }
+    ]
+   ],
+   "places": {
+    "here": "광장 🌍",
+    "here_name": "광장 🌍",
+    "reachable": [
+     {
+      "id": "a",
+      "name": "later wins",
+      "description": "True"
+     },
+     {
+      "id": "b",
+      "name": "{'n': [1, 2.0, \"y'z\"]}",
+      "description": "['d', None]"
+     },
+     {
+      "id": "c",
+      "name": "c",
+      "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    "did:noesis:nous:kai",
+    [
+     {
+      "did": "did:noesis:other",
+      "region": "tower"
+     },
+     {
+      "did": "did:noesis:nous:kai",
+      "region": "garden"
+     }
+    ],
+    [
+     {
+      "id": "agora",
+      "name": "Agora",
+      "description": "The public square."
+     },
+     {
+      "id": "garden",
+      "name": "Garden of Names",
+      "description": "Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. "
+     },
+     {
+      "id": "library",
+      "name": "Library"
+     },
+     {
+      "id": "tower",
+      "name": "Tower",
+      "description": "One way in."
+     }
+    ],
+    [
+     {
+      "fromRegion": "agora",
+      "toRegion": "garden",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "library",
+      "toRegion": "agora",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "tower",
+      "toRegion": "agora",
+      "bidirectional": false
+     }
+    ]
+   ],
+   "places": {
+    "here": "garden",
+    "here_name": "Garden of Names",
+    "reachable": [
+     {
+      "id": "agora",
+      "name": "Agora",
+      "description": "The public square."
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    "did:noesis:nous:kai",
+    [
+     {
+      "did": "did:noesis:other",
+      "region": "tower"
+     },
+     {
+      "did": "did:noesis:nous:kai",
+      "region": ""
+     }
+    ],
+    [
+     {
+      "id": "agora",
+      "name": "Agora",
+      "description": "The public square."
+     },
+     {
+      "id": "garden",
+      "name": "Garden of Names",
+      "description": "Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. Roses. "
+     },
+     {
+      "id": "library",
+      "name": "Library"
+     },
+     {
+      "id": "tower",
+      "name": "Tower",
+      "description": "One way in."
+     }
+    ],
+    [
+     {
+      "fromRegion": "agora",
+      "toRegion": "garden",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "library",
+      "toRegion": "agora",
+      "bidirectional": true
+     },
+     {
+      "fromRegion": "tower",
+      "toRegion": "agora",
+      "bidirectional": false
+     }
+    ]
+   ],
+   "places": null
+  },
+  {
+   "args": [
+    "did:noesis:nous:kai",
+    [],
+    [],
+    []
+   ],
+   "places": null
   }
  ]
 }

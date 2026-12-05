@@ -1,6 +1,6 @@
 /-
 A Rust Brain on a Grid is ticked by the Grid's clock (port piece P4 PR 1, 2026-12-05).
-P-GRIDTICK-01 … 05.
+P-GRIDTICK-01 … 04. (A fifth property, no mind step on a Grid, was retired by PR 3: see GridMind.lean.)
 
   brain-rs/src/clock.rs        `follow_step`
   brain-rs/server/src/tick.rs  `Brain::tick`, `reset_tick_markers`, the batch
@@ -215,20 +215,6 @@ theorem batch_keeps_every_deed (deeds : List Nat) :
     simp only [batch, List.filterMap_map]
     exact List.filterMap_some (l := d :: ds)
 
-structure Effect where
-  started : List Nat
-  posted : Option (List Verb)
-
-/-- `Brain::tick` after the body: on a Grid the batch is posted and no mind step starts; off a
-Grid the due steps start and nothing is posted. -/
-def tickEffect (onGrid : Bool) (due deeds : List Nat) : Effect :=
-  if onGrid then ⟨[], some (batch deeds)⟩ else ⟨due, none⟩
-
-/-- P-GRIDTICK-05: on a Grid nothing of the mind starts, whatever is due. -/
-theorem on_grid_no_step (due deeds : List Nat) :
-    (tickEffect true due deeds).started = [] ∧ (tickEffect true due deeds).posted ≠ none := by
-  simp [tickEffect]
-
 end GridTick
 
 #print axioms GridTick.delivers_only_a_new_report
@@ -241,4 +227,3 @@ end GridTick
 #print axioms GridTick.fresh_number_is_due
 #print axioms GridTick.one_batch_per_tick
 #print axioms GridTick.batch_keeps_every_deed
-#print axioms GridTick.on_grid_no_step

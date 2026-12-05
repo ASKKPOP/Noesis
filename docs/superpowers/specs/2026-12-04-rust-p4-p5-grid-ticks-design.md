@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1 and 2 are built (§0a, §0b), PRs 3–9 are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1, 2 and 3 are built (§0a, §0b, §0c); PRs 4–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -49,6 +49,24 @@ Copied from the Python Brain as it is, and worth a decision (each needs a change
 - The Grid's parcel feed has no `owner` field, so a parcel changing hands is seen only through `status`.
 
 Not ported here: the "world around you" block that the Python Brain adds to its system prompt.
+
+## 0c. PR 3 built (2026-12-05)
+
+On a Grid the Rust Brain now thinks: after posting the tick's batch it runs the planner, the decision, reflection and
+the tool cycle on the same schedule as off a Grid. A decision reads where the Nous stands and may speak in the Agora
+or walk to a listed place; what a tool cycle ran is mirrored to the Grid as digests. Properties `P-GRIDMIND-01…04`
+(`P-GRIDTICK-05` retired); fixture `ticks_grid_mind.json`, extended `prompts.json`. Stub Grids and a scripted model
+only, **not on production**.
+
+Where it differs from §2:
+
+- No `wire.rs`: the code is in `server/mind.rs`, `server/tool_loop.rs`, `server/grid.rs`.
+- **A tool cycle on a Grid is not offered the owner's connectors** (decided while building; the owner may change it).
+  Python offers only built-in tools in a cycle, and a connector's name would otherwise reach the Grid's audit chain.
+- `use_grid` and Grid tools in a cycle wait for PR 3b, as §4 D10 says.
+
+Copied from the Python Brain: the decision's system prompt names the place as last seen, before this step looks; a
+region feed that cannot be read leaves the place named by its id.
 
 ## 1. What exists and what is missing
 

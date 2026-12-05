@@ -11,10 +11,10 @@
    P-GRIDTICK-02: no tick not looked at is delivered; while the clock is readable it is reached.
    P-GRIDTICK-03: after a seen restart no cycle waits for the old count.
    P-GRIDTICK-04: one batch per delivered tick, sent once, never again.
-   P-GRIDTICK-05: on a Grid no mind step starts. *)
+   (A fifth property, no mind step on a Grid, was retired by P4 PR 3: see GridMind.tla.) *)
 EXTENDS Integers
 
-CONSTANTS MaxTick, MaxRestarts, Cool, OnGrid
+CONSTANTS MaxTick, MaxRestarts, Cool
 
 VARIABLES grid,        \* the Grid's tick
           restarts,    \* how often the Grid has restarted
@@ -25,10 +25,9 @@ VARIABLES grid,        \* the Grid's tick
           bad,         \* a delivery that broke 01 or 02
           waited,      \* the first delivery after a seen restart did not run the cycle
           pending,     \* batches not yet sent
-          sent,        \* how often each batch was sent
-          steps        \* mind steps started
+          sent         \* how often each batch was sent
 
-vars == <<grid, restarts, last, count, mark, delivered, bad, waited, pending, sent, steps>>
+vars == <<grid, restarts, last, count, mark, delivered, bad, waited, pending, sent>>
 
 Fresh == -100
 Ticks == 0..MaxTick
@@ -36,13 +35,13 @@ Keys == (0..MaxRestarts) \X Ticks
 
 Init == /\ grid = 0 /\ restarts = 0 /\ last = -1 /\ count = 0 /\ mark = Fresh
         /\ delivered = {} /\ bad = FALSE /\ waited = FALSE /\ pending = {}
-        /\ sent = [k \in Keys |-> 0] /\ steps = 0
+        /\ sent = [k \in Keys |-> 0]
 
 Advance == grid < MaxTick /\ grid' = grid + 1
-           /\ UNCHANGED <<restarts, last, count, mark, delivered, bad, waited, pending, sent, steps>>
+           /\ UNCHANGED <<restarts, last, count, mark, delivered, bad, waited, pending, sent>>
 
 Restart == restarts < MaxRestarts /\ grid' = 0 /\ restarts' = restarts + 1
-           /\ UNCHANGED <<last, count, mark, delivered, bad, waited, pending, sent, steps>>
+           /\ UNCHANGED <<last, count, mark, delivered, bad, waited, pending, sent>>
 
 \* A look that reads a tick other than the last one delivered.
 Look ==
@@ -59,19 +58,15 @@ Look ==
           /\ bad' = (bad \/ key \in delivered \/ (~back /\ grid <= last))
           /\ delivered' = delivered \cup {key}
           /\ pending' = pending \cup {key}
-    /\ UNCHANGED <<grid, restarts, sent, steps>>
+    /\ UNCHANGED <<grid, restarts, sent>>
 
 \* The batch is sent once; a refusal or a lost request does not bring it back.
 Post == \E k \in pending :
     /\ pending' = pending \ {k}
     /\ sent' = [sent EXCEPT ![k] = @ + 1]
-    /\ UNCHANGED <<grid, restarts, last, count, mark, delivered, bad, waited, steps>>
+    /\ UNCHANGED <<grid, restarts, last, count, mark, delivered, bad, waited>>
 
-\* Off a Grid a delivered tick may start a mind step; on a Grid this action is never enabled.
-MindStep == ~OnGrid /\ delivered # {} /\ steps < 1 /\ steps' = steps + 1
-            /\ UNCHANGED <<grid, restarts, last, count, mark, delivered, bad, waited, pending, sent>>
-
-Next == Advance \/ Restart \/ Look \/ Post \/ MindStep
+Next == Advance \/ Restart \/ Look \/ Post
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Look) /\ WF_vars(Post)
 
@@ -84,7 +79,6 @@ NoWaitAfterRestart == ~waited
 OneBatch == \A k \in Keys : IF k \in delivered
                             THEN sent[k] + (IF k \in pending THEN 1 ELSE 0) = 1
                             ELSE sent[k] = 0 /\ k \notin pending
-NoMindStep == OnGrid => steps = 0
 
 \* The clock stops moving sooner or later in this bounded model; the Brain then reaches it
 \* and every batch is sent.

@@ -310,6 +310,22 @@ impl GridLink {
         }
     }
 
+    /// `_see_places`: where the Nous stands and where it can walk to, from the public roster and
+    /// region feeds; a feed that cannot be read counts as empty.
+    pub async fn see_places(&self, did: &str) -> Option<noesis_brain::prompts::Places> {
+        use noesis_brain::json::{get, Value};
+        let roster = self.fetch_list("/api/v1/grid/nous", "nous").await;
+        let body = match self.get_json("/api/v1/grid/regions").await {
+            Some((200..=299, Value::Object(body))) => body,
+            _ => Vec::new(),
+        };
+        let list = |key: &str| match get(&body, key) {
+            Some(Value::List(items)) => items.clone(),
+            _ => Vec::new(),
+        };
+        noesis_brain::prompts::places_from(did, &roster, &list("regions"), &list("connections"))
+    }
+
     /// `post_actions`: actions for the Grid to carry out and audit. Errors are said, never raised.
     /// Unlike the Python client, nothing is queued for later.
     pub async fn post_actions(&self, tick: i64, actions: Vec<noesis_brain::json::Value>) {
