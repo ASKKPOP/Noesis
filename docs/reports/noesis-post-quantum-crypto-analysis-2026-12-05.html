@@ -50,7 +50,7 @@
   .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
   .legend .sym { font-style: normal; width: auto; height: auto; margin-right: 4px; color: var(--ink); }
   svg text { font-family: -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; fill: var(--ink); }
-  .t1 { font-size: 13px; font-weight: 600; } .t2 { font-size: 11.5px; fill: var(--muted) !important; } .t3 { font-size: 10.5px; fill: var(--muted) !important; }
+  .t1 { font-size: 13px; font-weight: 600; } .onbar { font-size: 10.5px; } .t2 { font-size: 11.5px; fill: var(--muted) !important; } .t3 { font-size: 10.5px; fill: var(--muted) !important; }
   .box { fill: var(--panel); stroke: var(--rule); stroke-width: 1.5; rx: 8; }
   .arr { stroke: var(--muted); stroke-width: 1.4; fill: none; marker-end: url(#ah); }
   .e-own { stroke: var(--own); } .e-eco { stroke: var(--eco); } .e-hyb { stroke: var(--hyb); } .e-safe { stroke: var(--safe); }
@@ -287,7 +287,7 @@ const INV = [
  [32,'Steward · Guide · Wiki','No cryptography of their own','—','rely on the edge','safe','—','—','—'],
 ];
 const CLS = { own:{name:'quantum-vulnerable, our code',sym:'✕',v:'--own'}, eco:{name:'quantum-vulnerable, ecosystem-bound',sym:'◇',v:'--eco'}, hyb:{name:'hybrid post-quantum live or available',sym:'◐',v:'--hyb'}, safe:{name:'symmetric / hash, stays',sym:'●',v:'--safe'} };
-const FAM = {1:'P-256 ECDSA',2:'P-256 ECDSA',19:'P-256 ECDSA',3:'Ed25519',4:'Ed25519',5:'Ed25519',6:'Ed25519',26:'Ed25519',27:'Ed25519',29:'Ed25519',10:'secp256k1',11:'secp256k1',12:'secp256k1',13:'secp256k1',7:'X25519 key agreement',8:'X25519 key agreement',18:'RSA',21:'RSA',23:'RSA',30:'RSA',9:'Transport kex (TLS/DTLS/SSH)',20:'Transport kex (TLS/DTLS/SSH)',22:'Transport kex (TLS/DTLS/SSH)',24:'Transport kex (TLS/DTLS/SSH)',25:'Transport kex (TLS/DTLS/SSH)',14:'SHA-256',16:'SHA-256',28:'SHA-256',15:'Symmetric / KDF',17:'Symmetric / KDF',31:'Symmetric / KDF'};
+const FAM = {1:'P-256 ECDSA',2:'P-256 ECDSA',19:'P-256 ECDSA',3:'Ed25519',4:'Ed25519',5:'Ed25519',6:'Ed25519',26:'Ed25519',27:'Ed25519',29:'Ed25519',10:'secp256k1',11:'secp256k1',12:'secp256k1',13:'secp256k1',7:'X25519 key agreement',8:'X25519 key agreement',18:'RSA',21:'RSA',23:'RSA',30:'RSA',9:'Transport kex',20:'Transport kex',22:'Transport kex',24:'Transport kex',25:'Transport kex',14:'SHA-256',16:'SHA-256',28:'SHA-256',15:'Symmetric / KDF',17:'Symmetric / KDF',31:'Symmetric / KDF'};
 const SVC = {'Grid API':'Grid','Grid ↔ Brain':'Grid','Grid ← Crew':'Grid','Grid as client':'Grid','Grid + Brain':'Grid','Grid ↔ Brains':'Brain (Python)','Brain ↔ Brain':'Brain (Python)','Brain (Python)':'Brain (Python)','Brain (Python) as client':'Brain (Python)','Brain (Rust)':'Brain (Rust)','Portal':'Portal / Dashboard','Dashboard':'Portal / Dashboard','Dashboard ← Apple':'Portal / Dashboard','Grid ← Google':'Grid','Contracts':'Contracts','Edge':'Edge & ops','Ops':'Edge & ops','Infra':'Edge & ops','Protocol package':'Protocol package','Apps':'Apps','Steward · Guide · Wiki':'Steward · Guide · Wiki'};
 const ORDER = ['own','eco','hyb','safe'];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -306,18 +306,20 @@ document.querySelector('#inv tbody').innerHTML = INV.map(r=>`<tr><td>${r[0]}</td
 // tooltip
 const tip = document.getElementById('tip');
 function bindTips(root){ root.querySelectorAll('[data-tip]').forEach(el=>{ el.addEventListener('mousemove',e=>{ tip.textContent = el.getAttribute('data-tip'); tip.style.opacity=1; tip.style.left=Math.min(e.clientX+14, window.innerWidth-330)+'px'; tip.style.top=(e.clientY+14)+'px'; }); el.addEventListener('mouseleave',()=>tip.style.opacity=0); }); }
+function drawBars(){
 // Fig A: stacked bars per service
 const svcs = []; const bySvc = {};
 INV.forEach(r=>{ const s = SVC[r[1]] || r[1]; if(!bySvc[s]){bySvc[s]={own:[],eco:[],hyb:[],safe:[]}; svcs.push(s);} bySvc[s][r[5]].push(r); });
 svcs.sort((a,b)=> (Object.values(bySvc[b]).flat().length) - (Object.values(bySvc[a]).flat().length));
-const W=1000, L=180, R=40, rowH=36, barH=22, top=28; const maxN = Math.max(...svcs.map(s=>Object.values(bySvc[s]).flat().length));
+const figW = el => Math.max(560, Math.min(1000, Math.floor(el.clientWidth || 1000)));
+const W=figW(document.getElementById('figA')), L=W<760?150:180, R=24, rowH=36, barH=22, top=28; const maxN = Math.max(...svcs.map(s=>Object.values(bySvc[s]).flat().length));
 const xs = n => L + n*( (W-L-R)/maxN );
 let a = `<svg viewBox="0 0 ${W} ${top+svcs.length*rowH+30}" width="${W}" height="${top+svcs.length*rowH+30}" role="img" aria-label="Cryptographic uses per service, split by quantum status">`;
 for(let n=0;n<=maxN;n+=2){ a+=`<line class="gridline" x1="${xs(n)}" y1="${top-8}" x2="${xs(n)}" y2="${top+svcs.length*rowH}"/><text class="t3" x="${xs(n)}" y="${top+svcs.length*rowH+18}" text-anchor="middle">${n}</text>`; }
 svcs.forEach((s,i)=>{ const y = top + i*rowH; let x = L; a+=`<text class="t2" x="${L-10}" y="${y+barH/2+4}" text-anchor="end" style="fill:var(--ink)">${esc(s)}</text>`;
   ORDER.forEach(k=>{ const rows = bySvc[s][k]; if(!rows.length) return; const w = xs(rows.length)-L; const t = `${s} · ${CLS[k].name}: ${rows.map(r=>'#'+r[0]+' '+r[2]).join('; ')}`;
     a+=`<rect class="mark" x="${x}" y="${y}" width="${Math.max(w-2,1)}" height="${barH}" rx="3" fill="var(${CLS[k].v})" data-tip="${esc(t)}"/>`;
-    if(w>22) a+=`<text class="t3" x="${x+(w-2)/2}" y="${y+barH/2+4}" text-anchor="middle" style="fill:#fff;font-weight:600;pointer-events:none">${CLS[k].sym}${rows.length}</text>`;
+    if(w>22) a+=`<text class="onbar" x="${x+(w-2)/2}" y="${y+barH/2+4}" text-anchor="middle" style="fill:${k==='eco'?'#29261F':'#fff'};font-weight:600;pointer-events:none">${CLS[k].sym}${rows.length}</text>`;
     x += w; }); });
 a+=`<line class="axis" x1="${L}" y1="${top-8}" x2="${L}" y2="${top+svcs.length*rowH}"/></svg>`;
 document.getElementById('figA').innerHTML = a;
@@ -331,9 +333,13 @@ for(let n=0;n<=maxF;n++){ b+=`<line class="gridline" x1="${xf(n)}" y1="${top-8}"
 fkeys.forEach((f,i)=>{ const y = top+i*rowH; let x=L; b+=`<text class="t2" x="${L-10}" y="${y+barH/2+4}" text-anchor="end" style="fill:var(--ink)">${esc(f)}</text>`;
   ORDER.forEach(k=>{ const rows = fams[f].filter(r=>r[5]===k); if(!rows.length) return; const w = xf(rows.length)-L; const t = `${f} · ${CLS[k].name}: ${rows.map(r=>'#'+r[0]+' '+r[2]).join('; ')}`;
     b+=`<rect class="mark" x="${x}" y="${y}" width="${Math.max(w-2,1)}" height="${barH}" rx="3" fill="var(${CLS[k].v})" data-tip="${esc(t)}"/>`;
-    if(w>22) b+=`<text class="t3" x="${x+(w-2)/2}" y="${y+barH/2+4}" text-anchor="middle" style="fill:#fff;font-weight:600;pointer-events:none">${CLS[k].sym}${rows.length}</text>`; x+=w; }); });
+    if(w>22) b+=`<text class="onbar" x="${x+(w-2)/2}" y="${y+barH/2+4}" text-anchor="middle" style="fill:${k==='eco'?'#29261F':'#fff'};font-weight:600;pointer-events:none">${CLS[k].sym}${rows.length}</text>`; x+=w; }); });
 b+=`<line class="axis" x1="${L}" y1="${top-8}" x2="${L}" y2="${top+fkeys.length*rowH}"/></svg>`;
 document.getElementById('figB').innerHTML = b;
+bindTips(document.getElementById('figA')); bindTips(document.getElementById('figB'));
+}
+drawBars();
+let rT; window.addEventListener('resize', ()=>{ clearTimeout(rT); rT=setTimeout(drawBars,120); });
 // Fig T: timeline
 const yrs=[2024,2036]; const TW=1000, TL=40, TR=40; const tx = d => TL + (d-yrs[0])/(yrs[1]-yrs[0])*(TW-TL-TR);
 const ev = [ [2024.6,'FIPS 203/204/205','hyb',3,'start'], [2026.45,'OMB M-26-15 (US federal)','eco',2,'end'], [2026.8,'NIST IR 8547 roadmap final','eco',1,'end'], [2026.93,'this analysis','own',3,'end'], [2027.1,'P0 · P1: prerequisites, agility','own',1,'start'], [2027.6,'P2: hybrid signatures','own',2,'start'], [2028.3,'P3: hybrid key agreement','own',3,'start'], [2030.0,'deprecated after 2030','eco',1,'middle'], [2035.0,'disallowed after 2035','eco',2,'end'] ];
