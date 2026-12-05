@@ -25,6 +25,7 @@ import hashlib
 import json
 import logging
 import random
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -320,7 +321,13 @@ def _b64_table(n: int = 4_000) -> dict[str, Any]:
         except ValueError:  # binascii.Error is one
             return None
 
-    texts = ["".join(rng.choice(alphabet) for _ in range(rng.randint(0, 14))) for _ in range(n)]
+    texts: list[str] = []
+    # Left out: data after a "=". CPython 3.12 stops at a complete padding there and 3.14 reads on,
+    # so no one answer is "Python's". The Rust Brain follows 3.14.
+    while len(texts) < n:
+        text = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 14)))
+        if not re.search(r"=.*[A-Za-z0-9+/]", text, re.DOTALL):
+            texts.append(text)
     raws = [bytes(rng.randrange(256) for _ in range(rng.randint(0, 20))) for _ in range(200)]
     return {"decode": [[t, decoded(t)] for t in texts],
             "encode": [[r.hex(), base64.b64encode(r).decode("ascii")] for r in raws]}
