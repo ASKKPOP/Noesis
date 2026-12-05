@@ -9,7 +9,7 @@ cycle's marker, the Works left alone, and after it ``/local/state``, the state h
 rows. The Rust Brain replays it (``brain-rs/server/tests/grid_work_parity.rs``).
 
 Left out on purpose:
-- the cycles not ported yet (economic, property, social, reveal) and the tool, conversation and
+- the cycles not ported yet (economic, property, social) and the tool, conversation and
   peer-inbox cycles (their own fixtures) are switched off in the Python Brain;
 - the Grid's Nous API catalog and the place feeds answer 404.
 
@@ -45,7 +45,7 @@ from scripts.parity_tool_cycle import ANSWERS, SEARCH, TOOLS, _ollama_calls, _ol
 WORKS = "/api/v1/works"
 OTHER = "did:civic:noesis:other"
 #: The cycles of later pull requests, and the cycles with fixtures of their own.
-NOT_PORTED = ("tool", "economic", "property", "social", "reveal", "conversation", "peer_inbox")
+NOT_PORTED = ("tool", "economic", "property", "social", "conversation", "peer_inbox")
 QUIET = {"plan": [_ollama_reply('{"tasks": []}')], "decision": [_ollama_reply('{"action": "rest", "note": ""}')]}
 
 

@@ -1,0 +1,1381 @@
+{
+ "fixture": "ticks_grid_reveal",
+ "version": 1,
+ "now_form": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{6})?\\+00:00",
+ "now": "<now>",
+ "seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+ "scenarios": [
+  {
+   "name": "reveals",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "file": "{\"p-open\": {\"choice\": \"no\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-ok\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-409\": {\"choice\": \"abstain\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-gone\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"pid with space/?x=1&y=#%2F 별\": {\"choice\": \"no\", \"nonce\": \"x\"}, \"None\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"7\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"bad-choice\": {\"choice\": \"maybe\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"bad-nonce\": {\"choice\": \"yes\", \"nonce\": 5}, \"not-a-ballot\": [\"yes\"], \"empty\": {}}",
+   "ticks": [
+    [
+     1,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {
+      "p-409": [
+       409,
+       "{\"error\": \"already\"}"
+      ],
+      "p-500": [
+       500,
+       "boom"
+      ]
+     }
+    ],
+    [
+     5,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {
+      "p-409": [
+       409,
+       "{\"error\": \"already\"}"
+      ],
+      "p-500": [
+       500,
+       "boom"
+      ]
+     }
+    ],
+    [
+     11,
+     [
+      503,
+      "{\"error\": \"x\"}"
+     ],
+     {}
+    ],
+    [
+     21,
+     [
+      200,
+      "not json"
+     ],
+     {}
+    ],
+    [
+     31,
+     [
+      200,
+      "{\"proposals\": {}}"
+     ],
+     {}
+    ],
+    [
+     41,
+     [
+      200,
+      "[1]"
+     ],
+     {}
+    ],
+    [
+     3,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"7\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"7\", \"status\": \"open\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ],
+    [
+     13,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {
+      "p-open": [
+       201,
+       ""
+      ]
+     }
+    ],
+    [
+     23,
+     [
+      200,
+      "{\"proposals\": []}"
+     ],
+     {}
+    ],
+    [
+     33,
+     [
+      200,
+      "{\"proposals\": []}"
+     ],
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "tick": 1,
+     "posts": [
+      "/api/v1/governance/proposals/p-ok/ballots/reveal {\"choice\":\"yes\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}",
+      "/api/v1/governance/proposals/p-409/ballots/reveal {\"choice\":\"abstain\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}",
+      "/api/v1/governance/proposals/p-500/ballots/reveal {\"choice\":\"yes\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}",
+      "/api/v1/governance/proposals/pid%20with%20space%2F%3Fx%3D1%26y%3D%23%252F%20%EB%B3%84/ballots/reveal {\"choice\":\"no\",\"nonce\":\"x\"}",
+      "/api/v1/governance/proposals/None/ballots/reveal {\"choice\":\"yes\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}"
+     ],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 1,
+     "file": [
+      "{\"p-open\": {\"choice\": \"no\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"7\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-ok\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "47a271e3c8df5c5d74ed150dcb1b1d7ac53b8fb0b7583dbfbee6742bde2d2890"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 5,
+     "posts": [],
+     "reads": [],
+     "marker": 1,
+     "file": [
+      "{\"p-open\": {\"choice\": \"no\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"7\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-ok\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "47a271e3c8df5c5d74ed150dcb1b1d7ac53b8fb0b7583dbfbee6742bde2d2890"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 11,
+     "posts": [],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 11,
+     "file": [
+      "{\"p-open\": {\"choice\": \"no\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"7\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-ok\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "47a271e3c8df5c5d74ed150dcb1b1d7ac53b8fb0b7583dbfbee6742bde2d2890"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 21,
+     "posts": [],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 21,
+     "file": [
+      "{\"p-open\": {\"choice\": \"no\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"7\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-ok\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "47a271e3c8df5c5d74ed150dcb1b1d7ac53b8fb0b7583dbfbee6742bde2d2890"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 31,
+     "posts": [],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 31,
+     "file": [
+      "{\"p-open\": {\"choice\": \"no\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"7\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-ok\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "47a271e3c8df5c5d74ed150dcb1b1d7ac53b8fb0b7583dbfbee6742bde2d2890"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 41,
+     "posts": [],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 41,
+     "file": [
+      "{\"p-open\": {\"choice\": \"no\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"7\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-ok\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "47a271e3c8df5c5d74ed150dcb1b1d7ac53b8fb0b7583dbfbee6742bde2d2890"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 3,
+     "posts": [
+      "/api/v1/governance/proposals/p-500/ballots/reveal {\"choice\":\"yes\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}"
+     ],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 3,
+     "file": [
+      "{\"p-open\": {\"choice\": \"no\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}, \"7\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-500\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-ok\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Revealed my ballot on proposal pid with space/.\", \"Revealed my ballot on proposal p-409.\", \"Revealed my ballot on proposal None.\", \"Revealed my ballot on proposal p-ok.\", \"x=1&y=#%2F \\ubcc4.\"], \"source_count\": 4, \"created_tick\": 3}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "7ea66f8c3ca8db56badadf27e80388700465a464089b128ec71ab79665420f97"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Revealed my ballot on proposal p-500",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 13,
+     "posts": [
+      "/api/v1/governance/proposals/p-open/ballots/reveal {\"choice\":\"no\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}"
+     ],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 13,
+     "file": [
+      "{}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-open\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-500\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Revealed my ballot on proposal pid with space/.\", \"Revealed my ballot on proposal p-409.\", \"Revealed my ballot on proposal None.\", \"Revealed my ballot on proposal p-ok.\", \"x=1&y=#%2F \\ubcc4.\"], \"source_count\": 4, \"created_tick\": 3}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "9beebc5bf333ef1c334e3f351ab9334c7240572d876410127b5475efd20e88b6"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Revealed my ballot on proposal p-500",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Revealed my ballot on proposal p-open",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       13,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 23,
+     "posts": [],
+     "reads": [],
+     "marker": 13,
+     "file": [
+      "{}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-open\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-500\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Revealed my ballot on proposal pid with space/.\", \"Revealed my ballot on proposal p-409.\", \"Revealed my ballot on proposal None.\", \"Revealed my ballot on proposal p-ok.\", \"x=1&y=#%2F \\ubcc4.\"], \"source_count\": 4, \"created_tick\": 3}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "9beebc5bf333ef1c334e3f351ab9334c7240572d876410127b5475efd20e88b6"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Revealed my ballot on proposal p-500",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Revealed my ballot on proposal p-open",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       13,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 33,
+     "posts": [],
+     "reads": [],
+     "marker": 13,
+     "file": [
+      "{}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-open\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-500\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal None\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal pid with space/?x=1&y=#%2F \\ubcc4\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-409\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Revealed my ballot on proposal pid with space/.\", \"Revealed my ballot on proposal p-409.\", \"Revealed my ballot on proposal None.\", \"Revealed my ballot on proposal p-ok.\", \"x=1&y=#%2F \\ubcc4.\"], \"source_count\": 4, \"created_tick\": 3}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "9beebc5bf333ef1c334e3f351ab9334c7240572d876410127b5475efd20e88b6"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-ok",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal p-409",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Revealed my ballot on proposal pid with space/?x=1&y=#%2F 별",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Revealed my ballot on proposal None",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       5,
+       "event",
+       "Revealed my ballot on proposal p-500",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       3,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Revealed my ballot on proposal p-open",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       13,
+       "<now>"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "refused_stays",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "file": "{\"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+   "ticks": [
+    [
+     1,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {
+      "p-500": [
+       404,
+       ""
+      ]
+     }
+    ],
+    [
+     11,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {
+      "p-500": [
+       400,
+       ""
+      ]
+     }
+    ],
+    [
+     21,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {
+      "p-500": [
+       302,
+       ""
+      ]
+     }
+    ],
+    [
+     31,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {
+      "p-500": [
+       204,
+       ""
+      ]
+     }
+    ],
+    [
+     41,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {
+      "p-500": [
+       200,
+       ""
+      ]
+     }
+    ]
+   ],
+   "steps": [
+    {
+     "tick": 1,
+     "posts": [
+      "/api/v1/governance/proposals/p-500/ballots/reveal {\"choice\":\"yes\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}"
+     ],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 1,
+     "file": [
+      "{\"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      420
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 11,
+     "posts": [
+      "/api/v1/governance/proposals/p-500/ballots/reveal {\"choice\":\"yes\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}"
+     ],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 11,
+     "file": [
+      "{\"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      420
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 21,
+     "posts": [
+      "/api/v1/governance/proposals/p-500/ballots/reveal {\"choice\":\"yes\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}"
+     ],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 21,
+     "file": [
+      "{\"p-500\": {\"choice\": \"yes\", \"nonce\": \"0123456789abcdef0123456789ABCDEF\"}}",
+      420
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 31,
+     "posts": [
+      "/api/v1/governance/proposals/p-500/ballots/reveal {\"choice\":\"yes\",\"nonce\":\"0123456789abcdef0123456789ABCDEF\"}"
+     ],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 31,
+     "file": [
+      "{}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-500\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "8b9adcfe39ac61c15b62abbb957daff54114789acc91158430e7839049049f24"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-500",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       31,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 41,
+     "posts": [],
+     "reads": [],
+     "marker": 31,
+     "file": [
+      "{}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal p-500\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "8b9adcfe39ac61c15b62abbb957daff54114789acc91158430e7839049049f24"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal p-500",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       31,
+       "<now>"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "name_twice",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "file": "{\"a\": {\"choice\": \"yes\", \"nonce\": \"1\"}, \"b\": {\"choice\": \"no\", \"nonce\": \"2\"}, \"a\": {\"choice\": \"abstain\", \"nonce\": \"3\"}}",
+   "ticks": [
+    [
+     1,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"a\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"b\", \"status\": \"open\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ],
+    [
+     11,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"b\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "tick": 1,
+     "posts": [
+      "/api/v1/governance/proposals/a/ballots/reveal {\"choice\":\"abstain\",\"nonce\":\"3\"}"
+     ],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 1,
+     "file": [
+      "{\"b\": {\"choice\": \"no\", \"nonce\": \"2\"}}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal a\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "0a87e89d517c8eb3293aff3ec2645eed496f99859c8262ad17e2fb8541d74073"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal a",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 11,
+     "posts": [
+      "/api/v1/governance/proposals/b/ballots/reveal {\"choice\":\"no\",\"nonce\":\"2\"}"
+     ],
+     "reads": [
+      "/api/v1/governance/proposals"
+     ],
+     "marker": 11,
+     "file": [
+      "{}",
+      384
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal b\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Revealed my ballot on proposal a\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "10d8764e9e27643b1942ca4b429dfaee6d46f57173c2f1e92aac59fa7b086224"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Revealed my ballot on proposal a",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Revealed my ballot on proposal b",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       11,
+       "<now>"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "no_file",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "file": null,
+   "ticks": [
+    [
+     1,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ],
+    [
+     11,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ],
+    [
+     21,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "tick": 1,
+     "posts": [],
+     "reads": [],
+     "marker": -10000,
+     "file": [
+      null,
+      null
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 11,
+     "posts": [],
+     "reads": [],
+     "marker": -10000,
+     "file": [
+      null,
+      null
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 21,
+     "posts": [],
+     "reads": [],
+     "marker": -10000,
+     "file": [
+      null,
+      null
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    }
+   ]
+  },
+  {
+   "name": "damaged_file",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "file": "{not json",
+   "ticks": [
+    [
+     1,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ],
+    [
+     11,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ],
+    [
+     21,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "tick": 1,
+     "posts": [],
+     "reads": [],
+     "marker": -10000,
+     "file": [
+      "{not json",
+      420
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 11,
+     "posts": [],
+     "reads": [],
+     "marker": -10000,
+     "file": [
+      "{not json",
+      420
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 21,
+     "posts": [],
+     "reads": [],
+     "marker": -10000,
+     "file": [
+      "{not json",
+      420
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    }
+   ]
+  },
+  {
+   "name": "not_an_object",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "file": "[1, 2]",
+   "ticks": [
+    [
+     1,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ],
+    [
+     11,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ],
+    [
+     21,
+     [
+      200,
+      "{\"proposals\": [{\"proposal_id\": \"p-open\", \"status\": \"open\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-ok\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-409\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"p-500\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"proposal_id\": \"pid with space/?x=1&y=#%2F 별\", \"status\": \"reveal\", \"deadline_tick\": 5}, {\"status\": \"reveal\"}, {\"proposal_id\": 7, \"status\": \"tallied\", \"deadline_tick\": 5}, \"not a row\", null, {\"proposal_id\": \"p-ok-other\", \"status\": \"reveal\", \"deadline_tick\": 5}]}"
+     ],
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "tick": 1,
+     "posts": [],
+     "reads": [],
+     "marker": -10000,
+     "file": [
+      "[1, 2]",
+      420
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 11,
+     "posts": [],
+     "reads": [],
+     "marker": -10000,
+     "file": [
+      "[1, 2]",
+      420
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 21,
+     "posts": [],
+     "reads": [],
+     "marker": -10000,
+     "file": [
+      "[1, 2]",
+      420
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    }
+   ]
+  }
+ ]
+}

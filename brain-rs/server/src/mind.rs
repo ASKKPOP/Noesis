@@ -186,6 +186,11 @@ impl Brain {
                 brain.reflection_inflight.store(false, Ordering::SeqCst);
             }));
         }
+        if let Some(link) = self.reveal_due(tick) {
+            self.lock_mind().last_reveal_tick = tick;
+            let brain = self.clone();
+            started.push(tokio::spawn(async move { brain.reveal_cycle(tick, link).await }));
+        }
         if let Some(link) = converse {
             let brain = self.clone();
             started.push(tokio::spawn(async move { brain.conversation_cycle(tick, link, awake).await }));

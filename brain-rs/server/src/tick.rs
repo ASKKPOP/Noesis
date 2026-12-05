@@ -67,6 +67,8 @@ pub struct Mind {
     /// `_last_work_tick` and the Works left alone (`work.rs`).
     pub last_work_tick: i64,
     pub work_waits: crate::work::Waits,
+    /// `_last_reveal_tick` (`reveal.rs`).
+    pub last_reveal_tick: i64,
     /// `_current_intent`: what the last decision was about; empty before the first.
     pub intent: String,
     /// `_last_peer_inbox_tick` (`inbox.rs`).
@@ -101,6 +103,7 @@ impl Default for Mind {
             last_conversation_tick: -10_000,
             last_work_tick: -10_000,
             work_waits: Default::default(),
+            last_reveal_tick: -10_000,
             intent: String::new(),
             last_inbox_tick: -10_000,
             pending_actions: Vec::new(),
@@ -253,6 +256,7 @@ impl Brain {
         mind.last_inbox_tick = fresh.last_inbox_tick;
         mind.last_work_tick = fresh.last_work_tick;
         mind.work_waits.forget(); // its waits are ticks of the old count too
+        mind.last_reveal_tick = fresh.last_reveal_tick;
         mind.last_tick_seen = None;
     }
 
