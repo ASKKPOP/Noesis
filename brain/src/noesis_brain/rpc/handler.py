@@ -124,6 +124,7 @@ class BrainHandler:
         hypnos_db_dir: str | Path | None = None,  # Phase 16 D-16-02
         ledger_db_dir: str | Path | None = None,  # W-A2 (Mind) — goal→task ledger
         scheduler_db_dir: str | Path | None = None,  # O1b — self-scheduled task queue (optional-dep)
+        journal_dir: str | Path | None = None,  # chat tool-call journal (tools/journal.py)
     ) -> None:
         self.psyche = psyche
         self.thymos = thymos
@@ -133,6 +134,7 @@ class BrainHandler:
         self.location = location
         self.memory = memory
         self.did = did
+        self._journal_dir = journal_dir
         # v3.3 Mind — aisthesis: in-world perception (input edge). Self-constructs
         # when not injected so every call site keeps working (additive, D-10).
         self.aisthesis = aisthesis if aisthesis is not None else AisthesisTracker()
@@ -628,6 +630,7 @@ class BrainHandler:
         grid_tools = await self._chat_grid_tools()
         if self._model_has_tools():
             from noesis_brain.tools.grid_catalog import ToolSets
+            from noesis_brain.tools.journal import chat_journal
             from noesis_brain.tools.runner import ToolRunner
             tick = max(self._last_tick_seen, 0)
             from noesis_brain.tools.own import build_own_tools
@@ -641,6 +644,7 @@ class BrainHandler:
                 self.llm, ToolSets(own, grid_tools, tick=lambda: max(self._last_tick_seen, 0)),
                 max_iterations=CHAT_TOOL_TURNS, **self._hook_runner_kwargs(tick),
                 on_event=on_event, should_stop=lambda: self._chat_stop or bool(asked),
+                on_call=chat_journal(self._journal_dir, lambda: max(self._last_tick_seen, 0)),
             )
             on_grid = grid_tools is not None
             result = await runner.run(

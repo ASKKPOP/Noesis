@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from nacl.signing import SigningKey  # type: ignore[import]
 
 from noesis_brain.__main__ import create_brain_app
 from noesis_brain.http.server import BrainHttpServer
+from noesis_brain.tools.journal import JOURNAL_FILE
 from noesis_brain.wire.client import GridWireClient
 from noesis_brain.wire.token_manager import TokenManager
 
@@ -27,6 +29,8 @@ from scripts.parity_chat import KAI, NOW, NOW_FORM, SECRET, STUB, Stub, _ask_cha
 from scripts.parity_local import READ_DATABASES, _rows
 
 CIVIC = "did:civic:genesis:0007"
+#: A journal line's wall-clock time, written ``<now>``; only this exact form is masked.
+_JOURNAL_TIME = re.compile(r'^\{"time": "\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{6})?\+00:00"')
 SEED = bytes(range(32))
 
 CATALOG = {
@@ -154,6 +158,15 @@ SCENARIOS: list[dict[str, Any]] = [
             _calls(("reminder_set", {"note": "look up", "due_tick": 9}), ("my_state", {})),
             _say("  I set myself a new goal.  ")]},
      "requests": [_chat({"text": "What could we work on?"}), _grid()]},
+    # The journal writes a call's input as Python's json.dumps does: order kept, non-ASCII escaped,
+    # floats as repr, whatever the model made up.
+    {"name": "off_grid_journal_inputs", "tick": 12, "off_grid": True, "script": {
+        "GET /api/tags": [TAGS],
+        "POST /api/chat": [
+            _calls(("goal_add", {"description": "Étude \u2603 \U0001f600 \"q\" \\ \n\t\u007f", "priority": 0.1}),
+                   ("nobody", {"z": 1, "a": [1.0, -0.0, 1e-07, 1e+21, 100000000000000000.0, True, None, {"k": ""}]})),
+            _say("Noted.")]},
+     "requests": [_chat({"text": "Note these."})]},
     {"name": "off_grid_stream_ask", "tick": 2, "off_grid": True, "script": {
         "GET /api/tags": [TAGS],
         "POST /api/chat": [_calls(("memory_recent", {"limit": 2}), content="Let me remember."),
@@ -195,13 +208,15 @@ async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
             row[at] = NOW if NOW_FORM.fullmatch(row[at]) else row[at]
         goals = [{"description": g.description, "horizon": g.goal_type.value, "status": g.status.value} for g in handler.telos.all_goals()]
         reminders = [{"id": r.id, "note": r.note, "due_tick": r.due_tick} for r in handler._reminders.pending()]
+        path = data_dir / JOURNAL_FILE
+        journal = [_JOURNAL_TIME.sub('{"time": "<now>"', line) for line in path.read_text("ascii").splitlines()] if path.exists() else None
     sent = [{**r, "body": _mask(r["body"], url)} for r in stub.requests]
     for r in responses:
         r["response"] = _mask(r["response"], url)
     return {"name": spec["name"], "yaml": KAI, "nous_name": "kai", "did": handler.did, "civic_did": CIVIC, "tick": spec["tick"],
             "off_grid": bool(spec.get("off_grid")),
             "env": {"OLLAMA_HOST": STUB}, "script": spec["script"], "requests": responses, "sent": sent,
-            "memories": memories, "goals": goals, "reminders": reminders}
+            "memories": memories, "goals": goals, "reminders": reminders, "journal": journal}
 
 
 def grid_chat_fixture() -> dict[str, Any]:

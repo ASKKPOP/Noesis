@@ -50,6 +50,7 @@ class ToolRunner:
         post_tool: "Callable[[str, dict, str, bool], None] | None" = None,
         on_event: "Callable[[dict[str, Any]], None] | None" = None,
         should_stop: "Callable[[], bool] | None" = None,
+        on_call: "Callable[[ToolTrace], None] | None" = None,
     ) -> None:
         self._adapter = adapter
         self._registry = registry
@@ -61,6 +62,8 @@ class ToolRunner:
         # end after the current tool (Stop, or a question put to the owner).
         self._on_event = on_event
         self._should_stop = should_stop
+        # Each call as it ends, before anything else runs (the chat's journal).
+        self._on_call = on_call
 
     def _emit(self, event: dict[str, Any]) -> None:
         if self._on_event is not None:
@@ -121,6 +124,8 @@ class ToolRunner:
                         is_error=is_error,
                     )
                 )
+                if self._on_call is not None:
+                    self._on_call(trace[-1])
                 tool_results.append(
                     {
                         "type": "tool_result",

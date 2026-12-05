@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use noesis_brain::json::{Object, Value};
 use noesis_brain::pytext::{py_repr, truthy};
+use sha2::{Digest, Sha256};
 
 use crate::brain::Brain;
 use crate::hooks::BoxFuture;
@@ -46,11 +47,23 @@ pub struct RunResult {
 /// `EVENT_OUTPUT_MAX`: how much of a tool's output a `tool_end` event shows, in characters.
 pub const EVENT_OUTPUT_MAX: usize = 300;
 
-/// `ToolRunner`'s `on_event` and `should_stop` (D-MIND-16 working messages); none by default.
+/// A call as it ended, as `ToolTrace` holds it: the name as the model gave it, its input, the
+/// SHA-256 of its output (never the output) and whether it failed.
+pub struct Call<'a> {
+    pub tool: &'a Value,
+    pub input: &'a Value,
+    pub output_sha256: &'a str,
+    pub is_error: bool,
+}
+
+/// `ToolRunner`'s `on_event` and `should_stop` (D-MIND-16 working messages) and `on_call` (the
+/// chat's journal); none by default.
 #[derive(Default)]
 pub struct RunHooks<'a> {
     pub on_event: Option<&'a (dyn Fn(Value) + Send + Sync)>,
     pub should_stop: Option<&'a (dyn Fn() -> bool + Send + Sync)>,
+    /// Each call as it ends, before anything else runs.
+    pub on_call: Option<&'a (dyn Fn(Call<'_>) + Send + Sync)>,
 }
 
 impl RunHooks<'_> {
@@ -82,7 +95,7 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
     run_tools_with(brain, router, tools, system, user, max_iterations, tick, &RunHooks::default()).await
 }
 
-/// `ToolRunner.run` with its `on_event` / `should_stop` hooks, in the Python runner's order: a stop
+/// `ToolRunner.run` with its `on_event` / `should_stop` / `on_call` hooks, in the Python runner's order: a stop
 /// check after the model answers, a `say` line, then for each call a stop check, `tool_start`, the
 /// call, `tool_end`, and a stop check after it.
 #[allow(clippy::too_many_arguments)]
@@ -155,6 +168,10 @@ pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet,
                 ("output", Value::Str(output.chars().take(EVENT_OUTPUT_MAX).collect())),
             ]));
             calls.push((name, is_error));
+            if let Some(record) = hooks.on_call {
+                let digest: String = Sha256::digest(output.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+                record(Call { tool: &call.name, input: &call.input, output_sha256: &digest, is_error });
+            }
             results.push(o(vec![
                 ("type", Value::Str("tool_result".into())),
                 ("tool_use_id", call.id.clone()),
