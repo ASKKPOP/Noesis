@@ -206,6 +206,52 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 <p class="small muted">Not taken: the 3rd reference's glass domes (Genesis has no windows), its green-lit racks (nothing grows here; no status green), the 2nd reference's rust (kept only as a warm bronze accent on the core), titles and logos.</p>
 
 <div class="note"><b>Colour rule (operator, 2026-12-03):</b> no safety yellow and no status green. Where a kit entry below mentions yellow or green, read it as: trims, rims and collars in the parcel's accent colour; hazard stripes in white and black; status pips in dim cyan.</div>
+
+<h2 id="plans">Plans to discuss (2026-12-04)</h2>
+<p class="muted">Nothing below is built. Each plan waits for your decision.</p>
+
+<h3 id="plan-live-exterior">A. The new exterior style in the live Grid Station View</h3>
+<p>Today the live view draws the spine sections (radiators, power plant sphere, hub, operations ring, government core sphere with a glass cap) as shapes of its own, and each wing's modules as plain boxes: the landed <b>exterior blocks</b> (a place, a size and a "lit" share). The wings and the centre also carry 3,156 landed hull parts (louvre rows, hatches, plating bands, conduits, masts, dishes, fins).</p>
+<p><b>The idea:</b> change only <i>how the viewer draws</i> what is already landed. Each block keeps its exact volume and is drawn in its wing's form (A hab pod, B faceted armour pod, C container stack, D banded cylinders, E armoured hall with vents and a fan, F tanks and fins). The spine sections keep the model's sizes and take the new shapes of "The station's centre" above; the glass cap goes (no windows). No new data, no new part kind and no shape change, so it does not wait for the first Mac's step-4 answer.</p>
+<table><tr><th>Step</th><th>What</th><th>Check</th></tr>
+<tr><td>1</td><td>Read the session stack; tell the first Mac it is a drawing-only change.</td><td>No deploy of theirs in progress.</td></tr>
+<tr><td>2</td><td>Hull skin per wing (white plates, channels, hardpoints, vent slats).</td><td>Side walls keep their louvres.</td></tr>
+<tr><td>3</td><td>Wing block forms, each inside its block's box.</td><td>Generated-input test: every form inside its box (1,000 cases &times; 2 seeds).</td></tr>
+<tr><td>4</td><td>Spine sections: layered-disc core with docking arms, armoured ring with lit hall sections at the model's hall angles, hub collars and service blocks, power-plant solar racks.</td><td>Tests: ring sections at the model's angles; nothing enters a sphere, the ring's halls or the hub hall.</td></tr>
+<tr><td>5</td><td>Local preview screenshots sent to you.</td><td>Published only on your word.</td></tr>
+<tr><td>6</td><td>Publish; check the live file, the map and the inside file's 401, twice.</td><td>Announced on the session stack before and after.</td></tr>
+<tr><td>7</td><td>Wiki page for the station view's look, a decision entry, the task log.</td><td>&nbsp;</td></tr></table>
+<p><b>Open:</b> the 616 outer hull hatches (where craft and crews dock): keep them, or draw them as plating? The "no doors" rule was for rooms. Parts that need new landed kinds (solar arrays on wings, cranes and arms outside a block) wait for step 4.</p>
+
+<h3 id="plan-wing-f">B. Wing F: public plant, on the wing or in the centre</h3>
+<p>You asked whether public, government and police spaces belong in the centre, not the wings. In the live model they already are: the Polis chamber and the four Commons (Guest Hall, Market Floor, Shared Workshop, Archive) in the hub, the Civic Center with the Police desk, the Court and the Treasury on the operations ring, the Immigration Center and the Power Hall in their spheres, and the eight base halls round the hub. The wings hold homes (A, D) and parcels a Nous or a Group takes: offices (B), shops (C), workshops (E). Wing F is the open question: its 12 plant rooms (air, water, power distribution, data, fluid loop, spares depot, reserve vault, life-support watch) keep the whole station alive, and the model does not yet say who owns them.</p>
+<p><b>Sizes:</b> each wing-F room is 107.5 &times; 40 m; together about 51,600 m&sup2;. A hub hall is 40 &times; 20 m (800 m&sup2;); the hub's radius is 19 m.</p>
+<table><tr><th>Option</th><th>What happens</th><th>Cost</th></tr>
+<tr><td><b>1. Public, stay on wing F</b> (recommended)</td><td>The 12 plant rooms are Polis-run public plant, never for sale, as the Commons are. Nothing moves; wing F's service-truss exterior already reads as plant.</td><td>One decision, written into the Building Act and the definitions. Nothing landed changes.</td></tr>
+<tr><td><b>2. Move to the centre</b></td><td>A new large structure on the spine near the power plant (a utility drum or a second ring) holds the 12 rooms; wing F's 12 parcels need a new purpose by Polis law.</td><td>A published-shape change (the first Mac's ok); every landed part of 12 full rooms and 371 hull parts rebuilt; feeders re-pointed. Days of work and a large new mass on the spine.</td></tr>
+<tr><td><b>3. Hybrid</b></td><td>Option 1, and the control room (Life Support Watch) moves into one of the empty base halls round the hub, so the station's lifelines are watched from the public centre beside the Civic Center.</td><td>Option 1 plus one room designed for a base hall.</td></tr></table>
+<p class="small muted">Why 1 or 3: "public" is who owns and runs a space, not where it is (the Commons are public because the Polis owns them). Moving would tear down 12 finished rooms and gain nothing a Nous can use, and the centre has no room for 51,600 m&sup2; without a new structure larger than the operations ring.</p>
+<p><b>Your choice (2026-12-04): 2. Move to the centre.</b> The plan for it is C below.</p>
+
+<h3 id="plan-move-f">C. Moving wing F's plant to the centre (plan)</h3>
+<p><b>The shape.</b> A round ring would bend the rooms: a 107.5 m room on a 70 m ring sits about 20 m off flat, more than its hull is deep, and a ring large enough to keep it flat (about 360 m) would be bigger than the wings. So the plan is <b>four straight plant modules round the power plant</b>, one at each quarter turn round the spine, each holding one of wing F's four sections with its three decks (deck 1 the outer floor, deck 3 the inner, as on a wing). Every room keeps its exact size (107.5 &times; 40 &times; 4.5 m) and stays flat, so its interior moves <i>unchanged</i>: the room-local frame is kept and only its place in the station changes. The modules lie along the spine beside the power plant's sphere (radius 26 m), clear of it and of the Power Hall, joined to the spine by spokes that carry the feeders, the coolant loop and the walkways. Outside they wear wing F's service-truss look (tanks, radiator fins, valve wheels), close to the power plant and the radiators they work with.</p>
+<table><tr><th>Step</th><th>What</th><th>Check</th></tr>
+<tr><td>1</td><td>Your answers to the open questions below.</td><td>&nbsp;</td></tr>
+<tr><td>2</td><td>Ask the first Mac: a published-shape change (a new structure for the plant modules; the 12 parcels' addresses change from wing F to the power plant); the Grid's parcel registry and the Portal's links to these rooms are theirs.</td><td>Their written ok on the session stack.</td></tr>
+<tr><td>3</td><td>Builder model: the plant-module structure, the parcels' new addresses, the energy areas (the modules' feeders), checker rules (every room inside its module; modules clear of the sphere, the Power Hall and the radiators; spokes present).</td><td>Triple verification (class A: a move that must lose nothing): TLA+ (no parcel or landed part lost or duplicated in the move), Lean (every room inside its module, modules clear of the sphere), generated-input tests (10 seeds, correctness-critical: zone law).</td></tr>
+<tr><td>4</td><td>Crew round: move the 12 rooms as they are; rebuild their hull parts on the modules; wing F's 371 hull parts handled as you decide below.</td><td>Part count of every room the same before and after; checker 0 failed; verify twice.</td></tr>
+<tr><td>5</td><td>Viewer: draw the modules and spokes.</td><td>Preview screenshots to you before publishing.</td></tr>
+<tr><td>6</td><td>Grid side (first Mac): parcel registry and links follow the new addresses.</td><td>Publish order agreed on the stack.</td></tr>
+<tr><td>7</td><td>Publish; live checks twice; wiki (architecture, a decision entry), report, task log.</td><td>&nbsp;</td></tr></table>
+<p><b>Open questions for you:</b></p>
+<ol class="steps">
+<li><b>Wing F itself, once empty:</b> remove it (Genesis keeps five wings), or keep its structure and give its 12 parcels a new purpose by Polis law (for example more homes or offices)?</li>
+<li><b>The parcel ids:</b> keep F-01-d1 … F-04-d3 (the definitions, interiors and links keep working), or give the plant new ids (for example P-01-d1)?</li>
+<li><b>The Life Support Watch:</b> stays in its module with the plant, or moves to a base hall round the hub (option 3's idea)?</li>
+<li><b>The 616 outer hull hatches</b> (plan A): keep them as docking hatches, or draw them as plating?</li>
+</ol>
+
+
 <h2>4. The kit: outer shell</h2>
 <p class="muted">From the reference images: octagonal armour plates with lit hex vents (image 1), chamfered boxes with trims, fans and status lights (image 2; trims in the parcel's accent colour, since yellow is not used), and painted bay plates (image 4). New part kinds need a model change, which waits for the first Mac's ok.</p>
 {kit(syn['exteriorKit'])}
