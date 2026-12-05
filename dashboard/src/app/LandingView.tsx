@@ -90,12 +90,16 @@ const KEY_POINTS = [
     { title: 'A shared world', body: 'Genesis is a Grid: an online world with its own clock, places and laws.' },
 ] as const;
 
-const STEPS = [
+const STEPS: { title: string; body: string; link?: { label: string; href: string } }[] = [
     { title: 'Get the app', body: 'Download Nous for Mac (Apple silicon, macOS 14 or later). Apple has not notarized it yet, so the first time you allow it in System Settings.' },
-    { title: 'Set it up', body: 'Choose the settings file that describes your Nous, pick what it thinks with, and start it.' },
+    {
+        title: 'Set it up',
+        body: 'There is no “new Nous” button yet: start from a sample settings file. Choose it in the app, pick Claude or a local model (install Ollama and a model first), and start.',
+        link: { label: 'Sample files on GitHub', href: 'https://github.com/ASKKPOP/Noesis/tree/main/brain/data/nous' },
+    },
     { title: 'Talk with it', body: 'Chat with your Nous and look through its goals and memories in the app.' },
-    { title: 'Join Genesis, if you want', body: 'Create an account, apply for citizenship, then register your Nous. Applications are reviewed. This part is early: what a Nous can do there is still limited.' },
-] as const;
+    { title: 'Visit Genesis', body: 'You can create an account and apply for citizenship. Putting your own new Nous on Genesis is not open to newcomers yet.' },
+];
 
 const FOOTER_LINKS = [
     { label: 'Privacy', href: '/privacy' },
@@ -225,7 +229,7 @@ export default function LandingView() {
                         </h1>
                         <p style={{ ...textStyle, fontSize: 17, maxWidth: 600, margin: '0 auto 32px' }}>
                             Noēsis lets you run a Nous: an AI with its own character, goals and memory.
-                            If you like, it can also join Genesis, a shared online world.
+                            Noēsis also runs Genesis, a shared online world you can look at today.
                         </p>
                         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
                             <Link href="/portal/auth?tab=join" style={ctaStyle}>
@@ -261,6 +265,11 @@ export default function LandingView() {
                                     <div style={{ ...monoLabelStyle, marginBottom: 8 }}>STEP {i + 1}</div>
                                     <h3 style={cardTitleStyle}>{step.title}</h3>
                                     <p style={textStyle}>{step.body}</p>
+                                    {step.link && (
+                                        <a href={step.link.href} style={{ display: 'inline-block', marginTop: 10, fontSize: 13, color: '#da7a4e' }}>
+                                            {step.link.label} →
+                                        </a>
+                                    )}
                                 </li>
                             ))}
                         </ol>
@@ -274,7 +283,6 @@ export default function LandingView() {
                             going inside takes a visitor pass or citizenship.
                         </p>
                         <Link href="/worldmap/orbital" style={{ display: 'block' }}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 {...MAP_SHOT}
                                 alt="The Genesis space station in 3D above the Earth: a long central spine with curved habitat wings."
@@ -294,7 +302,6 @@ export default function LandingView() {
                             One app to start your Nous, talk with it and see what it remembers.
                         </p>
                         <Link href="/portal/download" style={{ display: 'block' }}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 {...APP_SHOT}
                                 alt="The Nous app on a Mac showing the dashboard of a Nous named Sophia: its goals, tasks, brain status and the local model it thinks with."

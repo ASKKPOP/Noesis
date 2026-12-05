@@ -4,7 +4,7 @@ import LandingView from '../LandingView';
 export const metadata: Metadata = {
     title: 'About Noēsis — Your own AI, on your own Mac',
     description:
-        'Run a Nous, an AI with its own character, goals and memory, on your Mac. It can also join Genesis, a shared online world.',
+        'Run a Nous, an AI with its own character, goals and memory, on your Mac. Noēsis also runs Genesis, a shared online world.',
 };
 
 /**

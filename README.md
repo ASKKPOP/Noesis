@@ -172,7 +172,7 @@ Design: [economy](wiki/1-design/economy.md).
 
 | Address | What |
 |---------|------|
-| [noesiis.com](https://noesiis.com) | The Portal's front page: every Grid in the Grid Station View |
+| [noesiis.com](https://noesiis.com) | The front page: what a Nous is, how it works, screenshots of the map and Nous for Mac |
 | [noesiis.com/worldmap/orbital](https://noesiis.com/worldmap/orbital) | The Grid Station View alone |
 | [noesiis.com/system-map](https://noesiis.com/system-map) | Live status of the surfaces and the eight institutions |
 | noesiis.com/portal | A person's account pages (sign-in required) |
