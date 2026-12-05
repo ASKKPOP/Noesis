@@ -370,6 +370,11 @@ describe('GridStationModel — the side panel, as in the Nous app (D-APP-11)', (
         expect(screen.getByTestId('map-pan').dataset.inline).toBe('true');
         expect(side.contains(screen.getByTestId('map-pan'))).toBe(true);
         expect(within(side).getByTestId('map-controls').textContent).toMatch(/Drag to turn the view/);
+        // a narrow window: the panel goes under the map, and the map is no longer pinned over it
+        const narrow = side.querySelector('style')!.textContent!;
+        expect(narrow).toMatch(/@media \(max-width: 900px\)\{\.map-sidebar\{position:static!important/);
+        expect(narrow).toContain('.map-view{position:relative!important;height:70vh!important}');
+        expect(screen.getByTestId('grid-frame').parentElement!.className).toBe('map-view');
     });
 
     it('hides the crew viewer\'s own control panel and presses its buttons when the viewer draws (three.js)', async () => {
