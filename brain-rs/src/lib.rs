@@ -37,6 +37,7 @@ pub mod system_prompt;
 pub mod telos;
 pub mod thymos;
 pub mod view;
+pub mod work_logic;
 pub mod praxis;
 pub mod reminders;
 pub mod synopsis;

@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–5 are built (§0a–§0e); PRs 6–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–5 and 6a are built (§0a–§0f); PRs 6b–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -90,6 +90,14 @@ region feed that cannot be read leaves the place named by its id.
 - Found while building, true of both Brains and **not changed**: every received lore entry is stored with tick 0,
   so once the 50-entry library is full the eviction cannot tell old from new among received entries.
 - Checked against stub Grids only.
+
+## 0f. PR 6a built (2026-12-05)
+
+- Rust: `src/work_logic.rs`, the pure rules of a Work, as `work_logic.py`. Fixture `work_logic.json`. Nothing
+  changed in Python.
+- Nothing in the Rust Brain runs these rules yet: the cycle that reads cards and sends steps is PR 6b. So a Rust
+  Nous behaves as before.
+- Tested class B: both properties on 10,000 generated cases with two seeds; the Lean theorems already stood.
 
 ## 1. What exists and what is missing
 
