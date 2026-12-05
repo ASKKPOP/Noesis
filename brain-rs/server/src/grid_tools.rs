@@ -193,6 +193,8 @@ pub struct GridTools {
     tools: Vec<Object>,
     refusals: Value,
     tick: Arc<dyn Fn() -> i64 + Send + Sync>,
+    /// Requests sent to the Grid through these tools.
+    pub sent: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl GridTools {
@@ -213,7 +215,7 @@ impl GridTools {
                 refusals = r.clone();
             }
         }
-        GridTools { caller, tools, refusals, tick }
+        GridTools { caller, tools, refusals, tick, sent: Arc::default() }
     }
 
     fn find(&self, name: &str) -> Option<&Object> {
@@ -240,9 +242,11 @@ impl ToolSet for GridTools {
     fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
         let tool = self.find(&name).cloned();
         let (caller, refusals, tick) = (self.caller.clone(), self.refusals.clone(), (self.tick)());
+        let sent = self.sent.clone();
         Box::pin(async move {
             let tool = tool.ok_or_else(|| format!("unknown tool: '{name}'"))?;
             let request = relay_request(&tool, &input, tick)?;
+            sent.fetch_add(1, std::sync::atomic::Ordering::SeqCst); // from here on a request goes to the Grid
             let (status, text) = caller.call(request).await?;
             let (output, is_error) = read_answer(status, &text, &refusals);
             if is_error { Err(output) } else { Ok(output) }

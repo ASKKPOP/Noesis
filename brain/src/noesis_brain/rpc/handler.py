@@ -685,14 +685,21 @@ class BrainHandler:
                                   propose=propose if streamed else None)
             journal = chat_journal(self._journal_dir, lambda: max(self._last_tick_seen, 0))
             ran: list[Any] = []
+            to_grid: list[Any] = []  # the calls that sent a request to the Grid
+            sent = 0
+            tools = ToolSets(own, grid_tools, tick=lambda: max(self._last_tick_seen, 0))
 
             def on_call(call: Any) -> None:
+                nonlocal sent
                 ran.append(call)
+                if tools.sent != sent:
+                    sent = tools.sent
+                    to_grid.append(call)
                 if journal is not None:
                     journal(call)
 
             runner = ToolRunner(
-                self.llm, ToolSets(own, grid_tools, tick=lambda: max(self._last_tick_seen, 0)),
+                self.llm, tools,
                 max_iterations=CHAT_TOOL_TURNS, **self._hook_runner_kwargs(tick),
                 on_event=on_event, should_stop=lambda: self._chat_stop or bool(asked),
                 on_call=on_call,
@@ -713,6 +720,8 @@ class BrainHandler:
                 # only a model without tools, before anything ran, talks on; the rest fails
                 if ran or NO_TOOLS not in str(e):
                     raise
+            finally:  # the Grid's audit chain gets the digests, also when the turn then fails
+                await self._mirror_tool_use(to_grid, max(self._last_tick_seen, 0))
         if result is not None:
             self._last_chat_actions = [
                 # An own tool shadows a Grid tool of the same name (ToolSets), so it is labelled first.
@@ -1104,7 +1113,8 @@ class BrainHandler:
             log.warning("[Brain] tool cycle failed: %s", exc)
 
     async def _mirror_tool_use(self, trace: list[Any], tick: int) -> None:
-        """Mirror a mind cycle's tool activity to the Grid audit chain — digests only (Phase 72b)."""
+        """Mirror tool activity (a mind cycle's, or a chat turn's Grid calls) to the Grid audit chain —
+        digests only (Phase 72b)."""
         actions = self._tool_actions_from_trace(trace)
         if actions and self._grid_wire_client is not None:
             try:

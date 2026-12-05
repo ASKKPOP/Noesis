@@ -299,6 +299,19 @@ impl GridLink {
         }
     }
 
+    /// `post_actions`: actions for the Grid to carry out and audit. Errors are said, never raised.
+    /// Unlike the Python client, nothing is queued for later.
+    pub async fn post_actions(&self, tick: i64, actions: Vec<noesis_brain::json::Value>) {
+        use noesis_brain::json::Value;
+        let body = Value::Object(vec![("tick".into(), Value::Int(tick)), ("actions".into(), Value::List(actions))]);
+        let request = crate::grid_tools::Request { method: "POST".into(), path: "/api/v1/brain/actions".into(), query: Vec::new(), body: Some(body) };
+        match crate::grid_tools::GridCaller::call(&self.caller(), request).await {
+            Ok((status, _)) if (200..300).contains(&status) => {}
+            Ok((status, _)) => eprintln!("[Brain] grid_wire actions rejected: status={status}"),
+            Err(e) => eprintln!("[Brain] grid_wire actions transport error: {e}"),
+        }
+    }
+
     /// Read the Grid's clock once; the new tick when it changed. A Grid that restarted (its tick
     /// went back) is followed too. `None` on any error or an unreadable clock.
     pub async fn read_clock(&self) -> Option<i64> {

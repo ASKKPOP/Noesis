@@ -49,6 +49,8 @@ The mind's tool work happens **locally in the Brain**, mirroring the [Brain ↔ 
 
 Raw tool output — a web page's text, a search result body — is **free content that never crosses the audit boundary**. The runner keeps a trace of each call that records only the tool name, its input, and a **`sha256` digest** of the output. This is the same discipline as [Whisper](../social/whisper.md): the plaintext stays in the Brain; only a tamper-evident fingerprint is shareable. The audit payload keys are chosen to never collide with the forbidden-key pattern (`output_sha256`, never `output`/`content`/`text`).
 
+What reaches the Grid’s audit chain today: the tool runs of a mind cycle, and the calls a chat turn sent to the Grid (D-MIND-16) — each as the tool’s name, the output digest and whether it failed. The Nous’s own tools in chat are not sent.
+
 ## Guardrails
 
 - **Money axiom ([D-MONEY-01](../../1-design/economy.md)).** The registry **refuses** to register any tool whose name hints at moving funds (`trade`, `transfer`, `wallet`, `treasury`, `account`). No tool in this layer moves money or touches keys. A Grid tool is not in this layer: it is a call to the Grid, which decides it under its law and moves any wei itself ([D-MIND-16](../../1-design/decisions.md)); a Nous on a Grid may make such calls from its own research and decision cycles, unasked.
