@@ -256,6 +256,13 @@ pub fn now_isoformat() -> String {
     utc_isoformat(now.as_secs() as i64, now.subsec_micros())
 }
 
+/// `_tool_actions_from_trace`, one call: the digest alone, never the input or the output.
+fn tool_used(tool: &Value, output_sha256: &str, is_error: bool) -> Value {
+    let s = |x: &str| Value::Str(x.to_string());
+    let metadata = Value::Object(vec![("tool_name".into(), tool.clone()), ("output_sha256".into(), s(output_sha256)), ("is_error".into(), Value::Bool(is_error))]);
+    Value::Object(vec![("action_type".into(), s("tool_used")), ("channel".into(), s("")), ("text".into(), s("")), ("metadata".into(), metadata)])
+}
+
 pub struct Brain {
     pub nous: Nous,
     pub did: String,
@@ -600,6 +607,8 @@ impl Brain {
             }) as crate::own_tools::Propose
         });
         let connectors = self.connectors.get().map(|c| c.session());
+        let sent = grid.as_ref().map(|g| g.sent.clone()).unwrap_or_default();
+        let to_grid: Mutex<(usize, Vec<Value>)> = Mutex::new((0, Vec::new())); // requests seen, tool_used actions
         let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan, propose }, grid, connectors };
         let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text, on_grid);
         let plain_system = system.clone();
@@ -618,6 +627,13 @@ impl Brain {
         let ran = std::sync::atomic::AtomicBool::new(false);
         let record = |c: crate::tool_loop::Call<'_>| {
             ran.store(true, std::sync::atomic::Ordering::SeqCst);
+            let now = sent.load(std::sync::atomic::Ordering::SeqCst);
+            let mut mirrored = lock(&to_grid);
+            if now != mirrored.0 {
+                mirrored.0 = now;
+                mirrored.1.push(tool_used(c.tool, c.output_sha256, c.is_error));
+            }
+            drop(mirrored);
             if let Some(dir) = &journal_dir {
                 crate::journal::record(dir, journal_tick(), c.tool, c.input, c.output_sha256, c.is_error);
             }
@@ -627,7 +643,13 @@ impl Brain {
             should_stop: Some(&should_stop),
             on_call: Some(&record),
         };
-        let result = match crate::tool_loop::run_tools_with(self, &self.llm, &tools, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await {
+        let result = crate::tool_loop::run_tools_with(self, &self.llm, &tools, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await;
+        // the Grid's audit chain gets the digests, also when the turn then fails
+        let actions = std::mem::take(&mut lock(&to_grid).1);
+        if let (Some(link), false) = (&link, actions.is_empty()) {
+            link.post_actions(self.seen_tick().max(0), actions).await;
+        }
+        let result = match result {
             Ok(r) => r,
             // a model without tools talks on, and says so; only if nothing has run
             Err(Failure::Llm(why)) if !ran.load(std::sync::atomic::Ordering::SeqCst) && why.contains(crate::llm::NO_TOOLS) => return self.chat_without_tools(request, plain_system).await,
