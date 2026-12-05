@@ -366,6 +366,8 @@
       if (k === 'fabricator') { at(z, () => { box(x - 1.2, x + 1.2, 0, 1.9, z, z + 1.5, '#d9dde2', acc); quad([[x - 0.95, 0.7, z - 0.01], [x + 0.95, 0.7, z - 0.01], [x + 0.95, 1.6, z - 0.01], [x - 0.95, 1.6, z - 0.01]], 'rgba(120,220,240,.35)', 'rgba(191,244,251,.8)'); glowAt([x, 1.1, z], 30, 'rgba(95,212,230,.35)'); }); return; }
       if (k === 'synthesis_table') { at(z, () => { ring('y', [x, 0.76, z + 1], 1.3, '#e6e8ea', tone, 2); box(x - 0.3, x + 0.3, 0, 0.74, z + 0.8, z + 1.2, '#9aa1a8', null); }); return; }
       if (k === 'meeting_table') { at(z, () => box(x - w * 0.9, x + w * 0.9, 0.62, 0.76, z, z + 1.2, '#e6e8ea', tone)); return; }
+      if (o.canopy && /counter|kiosk/.test(k)) at(z - 0.02, () => { for (const e2 of [-1, 1]) seg([x + e2 * (w / 2 - 0.05), 1.0, z + 0.05], [x + e2 * (w / 2 - 0.05), 2.35, z + 0.05], '#efe6d6', 3); box(x - w / 2 - 0.1, x + w / 2 + 0.1, 2.3, 2.62, z - 0.25, z + 0.8, '#e9dcc6', null, false); o.holo((u, w2) => [x - w / 2 + u * w, 2.34 + w2 * 0.24, z - 0.27], 'sign' + x + ':' + z, true); }); // a shop counter stands under a canopy with a glass sign band
+      if (o.big && k === 'workbench') w = Math.max(w, 2.2);
       const tall = /counter|service_desk|reception_desk|guestbook|mailbox/.test(k), term = /terminal|console|wiki|contract|code|drafting|approval|deed|dues/.test(k);
       const col = /workbench|code_bench/.test(k) ? '#8e959e' : tall ? '#e2e5e8' : '#2f353c';
       at(z, () => { box(x - w / 2, x + w / 2, 0, tall ? 1.05 : 0.76, z, z + 0.75, col, tall ? acc : tone); if (term || tall) screenOn(x - w * 0.3, x + w * 0.3, (tall ? 1.07 : 0.78), (tall ? 1.55 : 1.25), z + 0.4); if (k === 'workbench' && has('robot_arm')) { seg([x, 0.76, z + 0.4], [x - 0.4, 1.6, z + 0.5], '#c9cdd4', 2.4); seg([x - 0.4, 1.6, z + 0.5], [x - 0.8, 1.1, z + 0.3], '#c9cdd4', 2); } });
@@ -373,7 +375,8 @@
     // a wall unit by style, against the side wall s at z
     function wallUnit(style, s, z, len, kind) {
       note(kind, s * (hw - 1.5), 1.5, z + len / 2);
-      const xi = s * (hw - 0.6), xo = s * (hw - 1.5), x0 = Math.min(xi, xo), x1 = Math.max(xi, xo), h = style === 'crate' ? 1.0 : style === 'lsu' ? 2.6 : 2.2;
+      if (o.tall && style === 'lsu') { at(z, () => { cyl(s * (hw - 1.5), z + len / 2, 0.95, 0, o.yv - 0.3, '#f1e9dc', acc); ring('y', [s * (hw - 1.5), o.yv - 0.3, z + len / 2], 0.95, '#f6efe2', 'rgba(255,255,255,.6)', 1.2); }); return; } // plant rooms: a tank to the ceiling
+      const xi = s * (hw - 0.6), xo = s * (hw - (o.tall ? 1.9 : 1.5)), x0 = Math.min(xi, xo), x1 = Math.max(xi, xo), h = style === 'crate' ? 1.0 : o.tall && /rack|battery|switch|cabinet|stack/.test(style) ? o.yv - 0.25 : style === 'lsu' ? 2.6 : 2.2;
       at(z, () => {
         if (style === 'turbine') { box(x0, x1, 0, 1.6, z, z + len, '#b9c0c8', null); for (let q = 0.4; q < len; q += 0.6) seg([s > 0 ? x0 : x1, 0.2, z + q], [s > 0 ? x0 : x1, 1.5, z + q], 'rgba(60,66,74,.6)', 1.4); seg([s > 0 ? x0 : x1, 0.8, z], [s > 0 ? x0 : x1, 0.8, z + len], acc, 2); return; }
         if (style === 'infowall') { const n2 = Math.max(1, Math.round(len / 1.7)); for (let q = 0; q < n2; q++) { const za = z + q * len / n2 + 0.08, zl = len / n2 - 0.16; o.holo((u, w) => [s * (hw - 0.14), 0.75 + w * 2.2, s < 0 ? za + u * zl : za + zl - u * zl], 'iw' + s + z + q); } return; }
@@ -394,6 +397,62 @@
         if (style === 'lsu') ring('x', [fx, 1.6, z + len / 2], Math.min(0.45, len / 3), '#3a3f46', '#9aa1a8', 1.5);
       });
     }
+    // ---------- a DESIGNED space (operator 2026-12-04: purpose -> needs -> design) ----------
+    // spaces/<id>.js states the space's purpose and needs and draws the room with this kit. Every part's first argument
+    // is the part kind it is, which must be an `object` of one of the space's needs: nothing is drawn without a reason.
+    const DS = o.design; let planned = false;
+    if (DS) {
+      planned = true; o.canopy = false;
+      const yv = o.yv, lo = (a2, b2) => Math.min(a2, b2), hi = (a2, b2) => Math.max(a2, b2);
+      const glassQ = pts => quad(pts, 'rgba(170,228,240,.22)', 'rgba(240,252,255,.85)', 1.3);
+      const solidQ = pts => quad(pts, grad(pts[2], pts[0], '#f4ecde', '#d9c7a8'), 'rgba(90,60,30,.22)', 1);
+      const K = {
+        hw, Dp, H, yv, fz, acc, tone, rnd: k => r('k:' + k),
+        box(kind, x0, x1, y0, y1, z0, z1, opt = {}) { note(kind, (x0 + x1) / 2, hi(y1, 0.7), lo(z0, z1)); at(lo(z0, z1), () => box(lo(x0, x1), hi(x0, x1), y0, y1, lo(z0, z1), hi(z0, z1), opt.color || '#ece2d0', opt.edge === true ? acc : (opt.edge || null), opt.detail)); },
+        desk(kind, x, z, w = 1.6) { note(kind, x, 1.0, z); at(z, () => { box(x - w / 2, x + w / 2, 0, 0.76, z, z + 0.75, '#e9dcc6', tone); screenOn(x - w * 0.3, x + w * 0.3, 0.78, 1.25, z + 0.4); }); },
+        counter(kind, x, z, w = 2, opt = {}) { note(kind, x, 1.1, z); at(z, () => box(x - w / 2, x + w / 2, 0, 1.05, z, z + 0.75, '#f1e8da', acc));
+          if (opt.canopy) at(z - 0.03, () => { for (const e2 of [-1, 1]) seg([x + e2 * (w / 2 + 0.05), 0, z - 0.1], [x + e2 * (w / 2 + 0.05), 2.4, z - 0.1], '#f4ecde', 3); box(x - w / 2 - 0.15, x + w / 2 + 0.15, 2.35, 2.7, z - 0.3, z + 0.85, '#ecdcc0', null, false); });
+          if (opt.label) K.sign(String(opt.label), x, opt.canopy ? 2.52 : 1.5, z - (opt.canopy ? 0.32 : 0.02)); },
+        table(kind, x, z, w = 2, dep = 1.2) { note(kind, x, 0.9, z); at(z, () => { box(x - 0.25, x + 0.25, 0, 0.7, z + dep / 2 - 0.25, z + dep / 2 + 0.25, '#e0cfb2', null, false); box(x - w / 2, x + w / 2, 0.7, 0.8, z, z + dep, '#f6efe2', tone, false); }); },
+        roundTable(kind, x, z, rad = 1.75, opt = {}) {
+          note(kind, x, 1.0, z); const ri = rad + 0.6, ro = rad + 1.3, shell = '#f1e8da', pol = (rr, an, y) => [x + Math.cos(an) * rr, y, z + Math.sin(an) * rr];
+          if (opt.bench) { note(opt.benchKind || 'seat', x + Math.cos(2.2) * ro, 1.0, z + Math.sin(2.2) * ro);
+            for (let k = 0; k < 10; k++) { const a0 = -0.35 + k * (Math.PI + 0.7) / 10, a1 = a0 + (Math.PI + 0.7) / 10 - 0.05, am = (a0 + a1) / 2;
+              at(z + Math.sin(am) * ro + (Math.sin(am) < 0 ? -0.5 : 0), () => {
+                quad([pol(ro, a0, 0.1), pol(ro, a1, 0.1), pol(ro, a1, 1.1), pol(ro, a0, 1.1)], grad(pol(ro, am, 1.1), pol(ro, am, 0.1), shell, '#d9c7a8'));
+                quad([pol(ro - 0.1, a0, 0.5), pol(ro - 0.1, a1, 0.5), pol(ro - 0.1, a1, 1.02), pol(ro - 0.1, a0, 1.02)], grad(pol(ro, am, 1.02), pol(ro, am, 0.5), '#d79a5c', '#b9793f'), 'rgba(90,55,25,.3)', 1);
+                quad([pol(ri, a0, 0.46), pol(ro - 0.1, a0, 0.46), pol(ro - 0.1, a1, 0.46), pol(ri, a1, 0.46)], grad(pol(ro, am, 0.46), pol(ri, am, 0.46), '#c98a4e', '#dca468'), 'rgba(90,55,25,.3)', 1);
+                quad([pol(ri, a0, 0.02), pol(ri, a1, 0.02), pol(ri, a1, 0.46), pol(ri, a0, 0.46)], grad(pol(ri, am, 0.46), pol(ri, am, 0), shell, '#d2bf9f'));
+              }); } }
+          at(z, () => { ring('y', [x, 0.012, z], rad * 0.92, 'rgba(60,40,22,.28)', null);
+            const b0 = P(x - rad * 0.62, 0.7, z), b1 = P(x + rad * 0.62, 0, z), f0 = P(x - rad * 0.75, 0, z), f1 = P(x + rad * 0.75, 0, z), bg = ctx.createLinearGradient(b0[0], 0, b1[0], 0); bg.addColorStop(0, '#cdb894'); bg.addColorStop(0.45, '#efe4d0'); bg.addColorStop(1, '#c9b38e');
+            ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(b1[0], b0[1]); ctx.lineTo(f1[0], f1[1]); ctx.lineTo(f0[0], f0[1]); ctx.closePath(); ctx.fill();
+            ring('y', [x, 0.68, z], rad, '#d8c6a6', null); ring('y', [x, 0.8, z], rad, '#f6efe2', 'rgba(255,255,255,.7)', 1.5); ring('y', [x, 0.802, z], rad * 0.42, null, 'rgba(120,85,50,.3)', 1.2);
+            bloom(tone, 10, () => ring('y', [x, 0.69, z], rad, null, tone, 1.6)); }); },
+        seat(kind, x, z) { note(kind, x, 0.8, z); at(z, () => seat(x, z)); },
+        column(kind, x, z) { note(kind, x, 1.9, z); at(z, () => { ring('y', [x, 0.28, z], 1.6, '#e9dcc6', null); const c0 = P(x - 0.55, 3.6, z), c1 = P(x + 0.55, 0.28, z), cg = ctx.createLinearGradient(c0[0], 0, c1[0], 0); cg.addColorStop(0, 'rgba(40,140,170,.55)'); cg.addColorStop(0.5, 'rgba(160,240,255,.85)'); cg.addColorStop(1, 'rgba(40,140,170,.55)'); ctx.fillStyle = cg; ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]); for (let y = 0.6; y < 3.6; y += 0.45) ring('y', [x, y, z], 0.56, null, 'rgba(230,250,255,.7)', 1.2); ring('y', [x, 3.6, z], 0.62, '#e0cfb2', null); glowAt([x, 2, z], 60, 'rgba(95,212,230,.35)'); }); },
+        rack(kind, x0, x1, z, h = 2.2, opt = {}) { note(kind, (x0 + x1) / 2, h * 0.6, z); at(z, () => { box(lo(x0, x1), hi(x0, x1), 0, h, z, z + (opt.depth || 0.9), opt.color || '#ece2d0', null); const xe = Math.abs(x0) < Math.abs(x1) ? x0 : x1; bloom(acc, 8, () => seg([xe, 0.3, z - 0.01], [xe, h - 0.3, z - 0.01], acc, 2.5)); }); },
+        wallUnit(kind, side, z, len = 1.3, opt = {}) { const was = o.tall; o.tall = !!opt.tall; wallUnit(opt.style || 'cabinet', side < 0 ? -1 : 1, z, len, kind); o.tall = was; },
+        tank(kind, x, z, rad = 1, h = 3) { note(kind, x, h * 0.6, z); at(z, () => { cyl(x, z, rad, 0, h, '#f1e9dc', acc); ring('y', [x, h, z], rad, '#f6efe2', 'rgba(255,255,255,.6)', 1.2); }); },
+        cyl(kind, x, z, rad, y0, y1, opt = {}) { note(kind, x, hi(y1, 0.7), z); at(z, () => cyl(x, z, rad, y0, y1, opt.color || '#ece2d0', opt.band === true ? acc : (opt.band || null))); },
+        glass(kind, x0, z0, x1, z1, h = 2.5, y0 = 0) { note(kind, (x0 + x1) / 2, y0 + h * 0.7, (z0 + z1) / 2); at(lo(z0, z1) - 0.03, () => glassQ([[x0, y0, z0], [x1, y0, z1], [x1, y0 + h, z1], [x0, y0 + h, z0]])); },
+        wall(kind, x0, x1, z, h = 2.6, y0 = 0) { note(kind, (x0 + x1) / 2, y0 + h * 0.7, z); at(z, () => solidQ([[lo(x0, x1), y0, z], [hi(x0, x1), y0, z], [hi(x0, x1), y0 + h, z], [lo(x0, x1), y0 + h, z]])); },
+        screen(kind, x0, x1, y0, y1, z) { note(kind, (x0 + x1) / 2, (y0 + y1) / 2, z); at(z, () => o.holo((u, w2) => [lo(x0, x1) + u * Math.abs(x1 - x0), y0 + w2 * (y1 - y0), z], 'sc' + x0 + ':' + z, true)); },
+        sideScreen(kind, side, z0, z1, y0 = 0.8, y1 = 3) { const s = side < 0 ? -1 : 1; note(kind, s * (hw - 0.2), (y0 + y1) / 2, (z0 + z1) / 2); at(hi(z0, z1), () => o.holo((u, w2) => [s * (hw - 0.12), y0 + w2 * (y1 - y0), s < 0 ? lo(z0, z1) + u * Math.abs(z1 - z0) : hi(z0, z1) - u * Math.abs(z1 - z0)], 'ss' + s + z0)); },
+        backScreen(kind, x0, x1, y0 = 0.8, y1 = 3.2) { K.screen(kind, x0, x1, y0, y1, Dp - 0.12); },
+        sign(text, x, y, z) { at(z - 0.04, () => { const q = P(x, y, z), k2 = o.f / (z + o.c), hh = 0.36 * k2, ww = Math.max(0.5, String(text).length * 0.26) * k2; if (hh < 3) return; ctx.save(); ctx.fillStyle = 'rgba(18,96,128,.6)'; ctx.strokeStyle = 'rgba(190,248,255,.95)'; ctx.lineWidth = 1; ctx.fillRect(q[0] - ww / 2, q[1] - hh / 2, ww, hh); ctx.strokeRect(q[0] - ww / 2, q[1] - hh / 2, ww, hh); if (hh > 7) { ctx.fillStyle = '#eafcff'; ctx.font = '700 ' + Math.round(hh * 0.66) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(text), q[0], q[1] + 1); } ctx.restore(); }); },
+        rail(kind, x0, z0, x1, z1) { note(kind, (x0 + x1) / 2, 1.0, (z0 + z1) / 2); at(lo(z0, z1), () => { for (const y of [0.55, 1.05]) seg([x0, y, z0], [x1, y, z1], '#f4ecde', 2.5); const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.2)); for (let i = 0; i <= n; i++) seg([x0 + (x1 - x0) * i / n, 0, z0 + (z1 - z0) * i / n], [x0 + (x1 - x0) * i / n, 1.05, z0 + (z1 - z0) * i / n], '#e0cfb2', 2); }); },
+        conveyor(kind, x0, x1, z0, z1) { note(kind, (x0 + x1) / 2, 0.9, lo(z0, z1) + 1); at(lo(z0, z1), () => { box(lo(x0, x1), hi(x0, x1), 0, 0.7, lo(z0, z1), hi(z0, z1), '#e0cfb2', acc, false); for (let zz = lo(z0, z1) + 0.3; zz < hi(z0, z1); zz += 0.45) seg([lo(x0, x1) + 0.06, 0.705, zz], [hi(x0, x1) - 0.06, 0.705, zz], 'rgba(120,85,50,.4)', 1); }); },
+        arm(kind, x, z, dir = 1) { note(kind, x, 1.6, z); at(z, () => { cyl(x, z, 0.26, 0, 0.9, '#e0cfb2', null); seg([x, 0.9, z], [x - dir * 0.5, 1.95, z], '#f4ecde', 6); seg([x - dir * 0.5, 1.95, z], [x - dir * 1.1, 1.35, z], '#f4ecde', 4.5); bloom(acc, 8, () => seg([x - dir * 1.1, 1.35, z], [x - dir * 1.15, 1.12, z], acc, 3)); }); },
+        arch(kind, z, half = 2, h = 3) { note(kind, half, h, z); at(z, () => { for (const s of [-1, 1]) box(s * half - 0.15, s * half + 0.15, 0, h, z - 0.12, z + 0.12, '#f1e8da', null, false); box(-half - 0.15, half + 0.15, h, h + 0.3, z - 0.12, z + 0.12, '#f1e8da', null, false); bloom(acc, 12, () => seg([-half, h - 0.02, z - 0.13], [half, h - 0.02, z - 0.13], acc, 3)); }); },
+        pipe(kind, p0, p1, thick = 5) { note(kind, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2); at(hi(p0[2], p1[2]), () => { seg(p0, p1, '#e0cfb2', thick); seg([p0[0], p0[1] + 0.03, p0[2]], [p1[0], p1[1] + 0.03, p1[2]], 'rgba(255,255,255,.45)', Math.max(1, thick / 4)); }); },
+        mark(kind, pts, opt = {}) { const zs = pts.map(q => q[1]); note(kind, pts[0][0], 0.05, lo(...zs)); at(Dp + 1, () => { ctx.save(); if (opt.style === 'dash') ctx.setLineDash([10, 7]); quad(pts.map(q => [q[0], 0.012, q[1]]), opt.style === 'fill' ? 'rgba(122,84,48,.55)' : opt.style === 'dash' ? 'rgba(255,255,255,.10)' : 'rgba(122,84,48,.22)', opt.style === 'fill' ? null : acc, 2); ctx.restore(); }); },
+        platform(kind, x0, x1, z0, z1, h = 0.25) { note(kind, (x0 + x1) / 2, h + 0.3, lo(z0, z1)); at(hi(z0, z1), () => box(lo(x0, x1), hi(x0, x1), 0, h, lo(z0, z1), hi(z0, z1), '#e9dcc6', acc, false)); },
+        floorRing(kind, x, z, rad = 1.5) { note(kind, x, 0.1, z - rad); at(Dp + 1, () => bloom(tone, 12, () => ring('y', [x, 0.012, z], rad, null, tone, 3))); },
+      };
+      DS.draw(K);
+    }
+    if (!planned) {
     // 1. the focal piece
     const home = d.zoneKind === 'home', focal = home ? 'compute_column' : (FOCAL.find(k => has(k)) || 'meeting_table');
     note(focal, 0, 1.9, fz);
@@ -429,6 +488,9 @@
     for (const p of parts) { if (!DESKK.has(p.k)) continue; const n = Math.min(p.n - (p.k === focal ? 1 : 0), 4); for (let k = 0; k < n; k++) { let z = lane[side]; if (z > fz - 2.6 && z < fz + 2.6) z = fz + 2.6; if (z > Dp - 1.5) { side = -side; z = lane[side]; if (z > fz - 2.6 && z < fz + 2.6) z = fz + 2.6; if (z > Dp - 1.5) break; } piece(p.k, side * hw * 0.38, z, 1.5); lane[side] = z + 1.9; side = -side; } }
     // 4. seats: an arc before the focal piece, or tiers for an assembly
     for (const p of parts) if (p.k === 'seat' || p.k === 'assembly_seat') { const n = Math.min(p.n, p.k === 'assembly_seat' ? 18 : 9); if (p.arc || p.k === 'assembly_seat') { for (let k = 0; k < n; k++) { const row = p.k === 'assembly_seat' ? Math.floor(k / 6) : 0, m = p.k === 'assembly_seat' ? 6 : n, an = Math.PI * (0.2 + 0.6 * (k % m) / Math.max(1, m - 1)), rad = 2.6 + row * 1.1, sx = Math.cos(an) * rad, sz = fz - Math.sin(an) * rad; note(p.k, sx, 0.8, sz); at(sz, () => seat(sx, sz)); } } else for (let k = 0; k < n; k++) { const sx = (k % 2 ? 1 : -1) * hw * 0.2, sz = 1.2 + k * 0.8; if (sz < fz - 1.6) { note(p.k, sx, 0.8, sz); at(sz, () => seat(sx, sz)); } } }
+    // 4b. the type's big feature: free-standing columns, or portal arches across an aisle
+    if (o.S.feature === 'columns') for (const s of [-1, 1]) for (let z = 1.6; z < Dp - 1; z += 3.2) { const x = s * hw * 0.62; at(z, () => { ring('y', [x, 0.02, z], 0.6, '#d9c7a8', null); cyl(x, z, 0.34, 0, o.yv + 0.9, '#f1e8da', null); bloom(acc, 10, () => { seg([x - 0.34, 2.5, z - 0.01], [x + 0.34, 2.5, z - 0.01], acc, 3); seg([x - 0.34, 0.35, z - 0.01], [x + 0.34, 0.35, z - 0.01], acc, 3); }); }); }
+    if (o.S.feature === 'arches') for (let z = 2.2; z < Dp - 1.5; z += 3.4) { const xa = hw * 0.58; at(z, () => { for (const s of [-1, 1]) box(s * xa - 0.16, s * xa + 0.16, 0, 3.0, z - 0.12, z + 0.12, '#efe6d6', null, false); box(-xa - 0.16, xa + 0.16, 3.0, 3.3, z - 0.12, z + 0.12, '#efe6d6', null, false); bloom(acc, 14, () => seg([-xa, 2.98, z - 0.13], [xa, 2.98, z - 0.13], acc, 3.5)); }); }
     // 5. floor and overhead pieces
     if (has('display_sheet')) { const xg = (d.shell.mirrorZ ? 1 : -1) * 2.0, zg = fz - 1.9; note('display_sheet', xg, 1.5, zg);
       at(zg, () => { box(xg - 0.55, xg + 0.55, 0, 0.16, zg - 0.2, zg + 0.2, '#c9a77c', acc, false); for (const e2 of [-0.5, 0.5]) seg([xg + e2, 0.16, zg], [xg + e2, 0.5, zg], '#e9dcc6', 3); o.holo((u, w) => [xg - 0.6 + u * 1.2, 0.42 + w * 1.75, zg], 'stand', true); }); }
@@ -445,6 +507,7 @@
     if (has('pipe_run')) at(Dp, () => { for (const s of [-1, 1]) for (const y of [H - 1.6, H - 1.85]) seg([s * (hw - 0.15), y, 0.3], [s * (hw - 0.15), y, Dp], 'rgba(120,128,138,.9)', 3); });
     if (has('fan_housing')) at(Dp, () => { for (const s of [-1, 1]) { ring('x', [s * (hw - 0.03), 2.6, Dp * 0.75], 0.55, '#2a2f34', '#9aa1a8', 1.5); for (let t = 0; t < 6; t++) { const an = t / 6 * Math.PI * 2; seg([s * (hw - 0.04), 2.6, Dp * 0.75], [s * (hw - 0.04), 2.6 + Math.sin(an) * 0.5, Dp * 0.75 + Math.cos(an) * 0.5], '#5b636d', 1); } } });
     if (parts.filter(p => p.k === 'light_ring').length > 1 || has('light')) at(Dp, () => ring('y', [0, H - 0.03, Math.max(1.5, fz - 4)], 1.2, null, tone, 2));
+    }
     // draw far to near
     cmds.sort((p, q) => q[0] - p[0]).forEach(c => c[1]());
   }
@@ -478,19 +541,58 @@
   // The room's architecture belongs to its TYPE (operator 2026-12-04: "why every design same? make difference").
   // Six things are chosen per type: the ceiling's shape, the layout, the ceiling light, the floor, the colour family
   // and the frame of the hatch we look through. A parcel of that type keeps them and varies finish, accent and size.
-  const ROOM_TINT = { home: ['#fff5e6', '#ffeedd'], biz: ['#f7e6c2', '#eadcf7'], shop: ['#ffdfd4', '#ffebc4'], mfg: ['#ffd6b0', '#f1dfc0'], infra: ['#a6d2ff', '#c9c6ff'], civic: ['#eadcf8', '#ffe2d8'] };
-  const HALL_STYLE = { hub: { shape: 'barrel', layout: 'radial', light: 'ring', floor: 'rings', frame: 'round', tint: '#eadcf8' }, 'power-plant': { shape: 'octa', layout: 'radial', light: 'ring', floor: 'rings', frame: 'octa', tint: '#ffd6b0' },
-    'civic-center': { shape: 'coffer', layout: 'side', light: 'grid', floor: 'tiles', frame: 'pads', tint: '#fff5e6' }, immigration: { shape: 'coffer', layout: 'aisle', light: 'troughs', floor: 'lanes', frame: 'octa', tint: '#a6d2ff' },
-    treasury: { shape: 'octa', layout: 'side', light: 'grid', floor: 'tiles', frame: 'round', tint: '#f7e6c2' }, court: { shape: 'vault', layout: 'radial', light: 'ring', floor: 'rings', frame: 'pads', tint: '#eadcf8' },
-    'commons-guest': { shape: 'vault', layout: 'side', light: 'ring', floor: 'rings', frame: 'round', tint: '#ffe2d8' }, 'commons-market': { shape: 'barrel', layout: 'aisle', light: 'troughs', floor: 'lanes', frame: 'pads', tint: '#ffebc4' },
-    'commons-workshop': { shape: 'octa', layout: 'aisle', light: 'grid', floor: 'lanes', frame: 'octa', tint: '#ffd6b0' }, 'commons-archive': { shape: 'coffer', layout: 'aisle', light: 'grid', floor: 'tiles', frame: 'round', tint: '#f7e6c2' },
-    'base-hall': { shape: 'barrel', layout: 'aisle', light: 'troughs', floor: 'tiles', frame: 'pads', tint: '#fff5e6' } };
+  // Colour schemes (operator 2026-12-04: "everything almost same, make different"): the room is drawn in cream and then
+  // re-coloured by lightness onto a scheme's three stops (shadow, middle, light); `g` bends lightness, so a high g makes
+  // a dark room where only the lights stay bright. Screens, accents and the hull-camera view keep their own colours.
+  const PALETTES = {
+    ivory: null,
+    honey: { g: 1.4, s: ['#3a2412', '#c99652', '#fff3dc'] }, sand: { g: 1.0, s: ['#3d2a17', '#d2b48a', '#fbf4e6'] },
+    walnut: { g: 2.4, s: ['#1a0f08', '#8a5a34', '#f6e3c4'] }, lilac: { g: 1.3, s: ['#2b1d42', '#a58bd0', '#f7f0ff'] }, royal: { g: 2.6, s: ['#190a2e', '#7c4fb8', '#f6ecff'] },
+    coral: { g: 1.5, s: ['#4a1620', '#e8806a', '#fff0e8'] }, rose: { g: 1.2, s: ['#451a2a', '#d98aa0', '#fff2f4'] }, azure: { g: 1.6, s: ['#06203c', '#3b9be0', '#eaf6ff'] },
+    foundry: { g: 4.0, s: ['#120805', '#b5521c', '#ffdcae'] }, deepblue: { g: 4.2, s: ['#040a20', '#2456b8', '#dcebff'] }, indigo: { g: 2.2, s: ['#120f36', '#6f6ad8', '#eeeaff'] },
+  };
+  const FAM_PAL = { home: ['ivory', 'honey', 'sand'], biz: ['walnut', 'lilac', 'royal'], shop: ['coral', 'rose', 'azure'], mfg: ['foundry', 'sand', 'honey'], infra: ['deepblue', 'indigo', 'azure'] };
+  const hex3 = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  function grade(ctx, W, H2, pal) {
+    if (!pal) return; let img; try { img = ctx.getImageData(0, 0, W, H2); } catch (e) { return; }
+    const px = img.data, st = pal.s.map(hex3);
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], g = px[i + 1], b = px[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
+      let hue = 0; if (mx !== mn) { const dd = mx - mn; hue = (mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4) * 60; if (hue < 0) hue += 360; }
+      const warm = hue >= 12 && hue <= 55, w = warm ? 1 : sat < 0.3 ? 1 : sat > 0.5 ? 0 : (0.5 - sat) / 0.2;   // how much of this pixel is "room", not a light or a screen
+      if (w <= 0) continue;
+      const L = Math.pow((0.3 * r + 0.59 * g + 0.11 * b) / 255, pal.g), lo = L < 0.5, tt = lo ? L * 2 : (L - 0.5) * 2, a = lo ? st[0] : st[1], c = lo ? st[1] : st[2];
+      px[i] = r + (a[0] + (c[0] - a[0]) * tt - r) * w; px[i + 1] = g + (a[1] + (c[1] - a[1]) * tt - g) * w; px[i + 2] = b + (a[2] + (c[2] - a[2]) * tt - b) * w;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  // The room's architecture belongs to its TYPE: ceiling, layout, light, floor, hatch frame, colour scheme, camera
+  // (eye height and lens) and one big feature (columns, portal arches, a sunken centre).
+  const HALL_STYLE = {
+    hub: { fam: 'civic', shape: 'barrel', layout: 'radial', light: 'ring', floor: 'rings', frame: 'round', pal: 'royal', eye: 2.6, fov: 0.36, feature: 'pit' },
+    'power-plant': { fam: 'infra', shape: 'octa', layout: 'radial', light: 'ring', floor: 'rings', frame: 'octa', pal: 'foundry', eye: 1.15, fov: 0.36, feature: 'none' },
+    'civic-center': { fam: 'civic', shape: 'coffer', layout: 'side', light: 'grid', floor: 'tiles', frame: 'pads', pal: 'ivory', eye: 1.5, fov: 0.4, feature: 'columns' },
+    immigration: { fam: 'civic', shape: 'coffer', layout: 'aisle', light: 'troughs', floor: 'lanes', frame: 'octa', pal: 'azure', eye: 1.5, fov: 0.46, feature: 'arches' },
+    treasury: { fam: 'civic', shape: 'octa', layout: 'side', light: 'grid', floor: 'tiles', frame: 'round', pal: 'walnut', eye: 1.5, fov: 0.4, feature: 'columns' },
+    court: { fam: 'civic', shape: 'vault', layout: 'radial', light: 'ring', floor: 'rings', frame: 'pads', pal: 'lilac', eye: 1.5, fov: 0.4, feature: 'pit' },
+    'commons-guest': { fam: 'civic', shape: 'vault', layout: 'side', light: 'ring', floor: 'rings', frame: 'round', pal: 'rose', eye: 1.15, fov: 0.36, feature: 'none' },
+    'commons-market': { fam: 'shop', shape: 'barrel', layout: 'aisle', light: 'troughs', floor: 'lanes', frame: 'pads', pal: 'coral', eye: 1.5, fov: 0.4, feature: 'arches' },
+    'commons-workshop': { fam: 'mfg', shape: 'octa', layout: 'aisle', light: 'grid', floor: 'lanes', frame: 'octa', pal: 'foundry', eye: 2.6, fov: 0.36, feature: 'none' },
+    'commons-archive': { fam: 'civic', shape: 'coffer', layout: 'aisle', light: 'grid', floor: 'tiles', frame: 'round', pal: 'honey', eye: 1.5, fov: 0.46, feature: 'columns' },
+    'base-hall': { fam: 'civic', shape: 'barrel', layout: 'aisle', light: 'troughs', floor: 'tiles', frame: 'pads', pal: 'sand', eye: 1.5, fov: 0.4, feature: 'none' } };
+  const DESIGNS = window.SPACE_DESIGNS || {};
+  const designOf = d => DESIGNS[d.hall ? 'hall.' + d.parcel : d.archetype] || null;
   function roomStyle(d) {
+    const ds = designOf(d);
+    if (ds && ds.room) { const rm = ds.room, long = rm.depth === 'long';
+      return { fam: d.hall ? 'civic' : d.archetype.split('.')[0], designed: true, shape: rm.ceiling || 'vault', layout: long ? 'aisle' : 'radial', depth: rm.depth || 'medium', width: rm.width || 'medium', centre: rm.centre,
+        light: rm.light || 'ring', floor: rm.floor || 'tiles', frame: rm.frame || 'pads', pal: rm.palette || 'ivory', floorTone: rm.floorTone || 'cream', eye: rm.eye || 1.5, fov: rm.lens || 0.4, feature: 'none' }; }
     if (d.hall) return { floorTone: 'cream', ...HALL_STYLE[d.parcel] };
     const hs = fnv('roomstyle:' + d.archetype), fam = d.archetype.split('.')[0], layout = fam === 'home' ? ['radial', 'side'][(hs >>> 2) % 2] : ['radial', 'aisle', 'side'][(hs >>> 2) % 3];
-    return { shape: ['vault', 'octa', 'barrel', 'coffer'][hs % 4], layout, light: layout === 'aisle' ? ['troughs', 'grid'][(hs >>> 5) % 2] : ['ring', 'ring', 'grid'][(hs >>> 5) % 3],
+    return { fam, shape: ['vault', 'octa', 'barrel', 'coffer'][hs % 4], layout, light: layout === 'aisle' ? ['troughs', 'grid'][(hs >>> 5) % 2] : ['ring', 'ring', 'grid'][(hs >>> 5) % 3],
       floor: layout === 'aisle' ? ['lanes', 'tiles'][(hs >>> 7) % 2] : ['rings', 'rings', 'tiles'][(hs >>> 7) % 3], frame: ['pads', 'round', 'octa'][(hs >>> 9) % 3],
-      tint: (ROOM_TINT[fam] || ROOM_TINT.home)[(hs >>> 11) % 2], floorTone: ['cream', 'walnut', 'terracotta'][(hs >>> 13) % 3], side: (hs >>> 15) % 2 ? 1 : -1 };
+      pal: (FAM_PAL[fam] || FAM_PAL.home)[(hs >>> 11) % 3], floorTone: ['cream', 'walnut', 'terracotta'][(hs >>> 13) % 3], side: (hs >>> 15) % 2 ? 1 : -1,
+      eye: [1.15, 1.5, 1.5, 2.6][(hs >>> 17) % 4], fov: [0.34, 0.4, 0.47][(hs >>> 19) % 3], feature: layout === 'aisle' ? ['columns', 'none', 'arches'][(hs >>> 21) % 3] : ['none', 'pit', 'columns'][(hs >>> 21) % 3] };
   }
   function drawInterior(cv, d, pins) {
     const tags = [];
@@ -500,11 +602,12 @@
     const [wl, wd] = F.wall.map(wc), [cl, cd] = F.ceil.map(wc), [frl, frd] = F.frame.map(wc), wl0 = wl, wd0 = wd;
     const r = k => rnd(d, 'iv:' + k);
     const S = roomStyle(d), aisle = S.layout === 'aisle';
-    const hw = (aisle ? 4.6 : 5.4) + 1.2 * r('hw'), H = d.volume.height, Dp = aisle ? 16 + 5 * r('dp') : 11 + 4 * r('dp'), e = 1.5, c = 3.6, f = Wc * 0.40;
+    const DESIGN = designOf(d);
+    const hw = S.designed ? ({ narrow: 4.6, medium: 5.6, wide: 6.6 }[S.width] || 5.6) + 0.4 * r('hw') : (aisle ? 4.6 : 5.4) + 1.2 * r('hw'), H = d.volume.height, Dp = S.designed ? ({ short: 12, medium: 15, long: 19 }[S.depth] || 15) + r('dp') : aisle ? 16 + 5 * r('dp') : 11 + 4 * r('dp'), e = S.eye || 1.5, c = 3.6, f = Wc * (S.fov || 0.4);
     const Rx = S.shape === 'barrel' ? hw * 0.72 : S.shape === 'coffer' ? 0.45 : S.shape === 'octa' ? 1.6 : 1.3, Ry = S.shape === 'barrel' ? H - 2.5 : S.shape === 'coffer' ? 0.45 : S.shape === 'octa' ? 1.5 : 1.3, fh = hw - Rx;
     // a point of the ceiling's edge profile: tt = 0 at the top of the wall, 1 where the flat ceiling starts
     const arc = (s, tt) => S.shape === 'octa' ? [s * (hw - Rx * tt), H - Ry + Ry * tt] : [s * (fh + Rx * Math.cos(tt * Math.PI / 2)), H - Ry + Ry * Math.sin(tt * Math.PI / 2)];
-    const cx = Wc / 2 + (v.hatchOffsetPct - 50) * 0.7 + (S.layout === 'side' ? (S.side || 1) * Wc * 0.12 : 0), cy = Hc * 0.55, zn = -2.6;
+    const cx = Wc / 2 + (v.hatchOffsetPct - 50) * 0.7 + (S.layout === 'side' ? (S.side || 1) * Wc * 0.12 : 0), cy = Hc * (e > 2 ? 0.4 : e < 1.3 ? 0.63 : 0.55), zn = -2.6;
     const P = (x, y, z) => [cx + f * x / (z + c), cy - f * (y - e) / (z + c)];
     // every face is drawn with softly rounded corners (smooth joints, no hard seams); colours are warmed
     const quad = (pts, fill, stroke, lw) => { const q = pts.map(p => P(p[0], p[1], p[2])), n = q.length; let minE = Infinity; for (let i = 0; i < n; i++) { const a = q[i], b = q[(i + 1) % n]; minE = Math.min(minE, Math.hypot(b[0] - a[0], b[1] - a[1])); } const rad = Math.max(0, Math.min(Wc / 60, minE * 0.22)); ctx.beginPath(); if (rad < 1.5 || n < 3) q.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); else { const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s0 = mid(q[n - 1], q[0]); ctx.moveTo(s0[0], s0[1]); for (let i = 0; i < n; i++) { const b = q[i], c2 = q[(i + 1) % n]; ctx.arcTo(b[0], b[1], c2[0], c2[1], rad); } } ctx.closePath(); if (fill) { ctx.fillStyle = warmify(fill); ctx.fill(); } if (stroke) { ctx.strokeStyle = warmify(stroke); ctx.lineWidth = lw || 0.7; ctx.stroke(); } };
@@ -538,7 +641,7 @@
       ctx.restore();
     };
     ctx.clearRect(0, 0, Wc, Hc); ctx.fillStyle = '#2a1e15'; ctx.fillRect(0, 0, Wc, Hc);
-    const fz = aisle ? Dp - 3.2 : Dp * (0.5 + 0.08 * r('fz')), yv = H - Ry;
+    const fz = S.designed ? Dp * (S.centre === undefined ? 0.5 : S.centre) : aisle ? Dp - 3.2 : Dp * (0.5 + 0.08 * r('fz')), yv = H - Ry;
 
     // ---- ceiling: a vault (walls curve into it), a recessed centre with a bright ring, long light strips ----
     // The ceiling is built in bays between arched ribs (operator references 2026-12-04): each bay has a padded pod on
@@ -617,7 +720,7 @@
       bloom(tone, 12, () => seg([x - s * 0.05, 0.06, zn], [x - s * 0.05, 0.06, Dp], tone, 2.4)); // skirting light
       const pstep = v.shellMix === 'rib-heavy' ? 4.4 : 5.6;
       for (let z = pstep * 0.5; z < Dp; z += pstep) { const xi = x - s * 0.5; quad([[x, 0, z - 0.42], [xi, 0, z - 0.28], [xi, yv, z - 0.28], [x, yv, z - 0.42]], grad([x, yv, z - 0.42], [xi, yv, z - 0.28], shade(frd, 1.1), shade(frl, 1.02))); { const a0 = P(xi, yv, z - 0.28), a1 = P(xi, yv, z + 0.28), gg = ctx.createLinearGradient(a0[0], 0, a1[0], 0); gg.addColorStop(0, warmify(shade(frd, 1.05))); gg.addColorStop(0.45, warmify(shade(frl, 1.08))); gg.addColorStop(1, warmify(shade(frd, 1.0))); quad([[xi, 0, z - 0.28], [xi, 0, z + 0.28], [xi, yv, z + 0.28], [xi, yv, z - 0.28]], gg); } bloom(acc, 10, () => { for (const y of [0.5, 2.9]) quad([[xi - s * 0.01, y, z - 0.25], [xi - s * 0.01, y, z + 0.25], [xi - s * 0.01, y + 0.14, z + 0.25], [xi - s * 0.01, y + 0.14, z - 0.25]], acc); }); }
-      const ns = Math.max(1, Math.min(4, Math.ceil(SCREENS(a.interiorParts) / 2)));
+      const ns = S.designed ? 0 : Math.max(1, Math.min(4, Math.ceil(SCREENS(a.interiorParts) / 2)));
       for (let k = 0; k < ns; k++) { const z = 1.6 + (Dp - 5) * r('sz' + s + k), w = 1.3 + r('sw' + s + k); if (z > Dp * 0.6) continue; holo((u, w2) => [x - s * 0.12, 1.15 + w2 * 1.25, s < 0 ? z + u * w : z + w - u * w], 'wall' + s + k); }
       if ((s < 0) !== v.mirrorZ) { const hz = Math.max(1.2, Dp * 0.16 + 1.5 * r('hz')); ring('x', [x - s * 0.03, 1.25, hz], 1.25, frd, null); ring('x', [x - s * 0.04, 1.25, hz], 1.12, frl, shade(frl, 1.2), 3); ring('x', [x - s * 0.05, 1.25, hz], 0.86, shade(frd, 0.85), null); seg([x - s * 0.06, 0.39, hz], [x - s * 0.06, 2.11, hz], shade(frd, 0.5), 2.5); for (let tt = 0; tt < 10; tt++) { const an = tt / 10 * Math.PI * 2, q = P(x - s * 0.05, 1.25 + Math.sin(an) * 1.0, hz + Math.cos(an) * 1.0); ctx.fillStyle = shade(frd, 0.5); ctx.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); } const q = P(x - s * 0.05, 2.62, hz); ctx.fillStyle = PAL.red; ctx.fillRect(q[0] - 3, q[1], 3, 3); ctx.fillStyle = PAL.cyan; ctx.fillRect(q[0] + 2, q[1], 3, 3); }
     }
@@ -635,15 +738,16 @@
     if (S.floor === 'lanes') { for (const s of [-1, 1]) quad([[s * 1.9 - 0.2, 0.007, zn], [s * 1.9 + 0.2, 0.007, zn], [s * 1.9 + 0.2, 0.007, Dp - 0.5], [s * 1.9 - 0.2, 0.007, Dp - 0.5]], band);
       for (let z = 0.6; z < fz - 2.5; z += 2.2) quad([[-0.9, 0.007, z], [0, 0.007, z + 0.9], [0.9, 0.007, z], [0.9, 0.007, z + 0.45], [0, 0.007, z + 1.35], [-0.9, 0.007, z + 0.45]], band);
       bloom(tone, 12, () => { for (const s of [-1, 1]) quad([[s * 1.55 - 0.035, 0.009, zn], [s * 1.55 + 0.035, 0.009, zn], [s * 1.55 + 0.035, 0.009, Dp - 0.5], [s * 1.55 - 0.035, 0.009, Dp - 0.5]], '#fffaf0'); }); }
+    if (S.feature === 'pit' && !aisle) for (const [rad, al] of [[4.6, 0.14], [4.1, 0.16], [3.6, 0.18]]) ring('y', [0, 0.004, fz], rad, 'rgba(70,42,18,' + al + ')', 'rgba(255,248,235,.5)', 1.6); // three steps down to the centre of work
     if (S.floor === 'rings') { ring('y', [0, 0.005, fz], 3.4, 'rgba(255,255,255,.04)', null);
       bloom('#ffffff', 18, () => { ctx.save(); ctx.setLineDash([Wc / 22, Wc / 70]); ring('y', [0, 0.01, fz], 3.4, null, '#f4f8ff', Wc / 120); ctx.restore(); ring('y', [0, 0.01, fz], 2.5, null, tone, Wc / 300); });
       ring('y', [0, 0.01, fz], 4.1, null, acc, 1.6);
       ctx.save(); ctx.setLineDash([Wc / 14, Wc / 40]); ring('y', [0, 0.008, fz], 5.0, null, band, Wc / 70); ctx.restore();
       for (let k = 0; k < 18; k++) { const an = k / 18 * Math.PI * 2; if (Math.sin(an) > 0.55) continue; const ca = Math.cos(an), sa = Math.sin(an); quad([[ca * 5.5 - sa * 0.25, 0.008, fz + sa * 5.5 + ca * 0.25], [ca * 5.5 + sa * 0.25, 0.008, fz + sa * 5.5 - ca * 0.25], [ca * 6.6 + sa * 0.3, 0.008, fz + sa * 6.6 - ca * 0.3], [ca * 6.6 - sa * 0.3, 0.008, fz + sa * 6.6 + ca * 0.3]], band); } }
-    else if (!aisle) bloom(tone, 12, () => ring('y', [0, 0.01, fz], 2.6, null, tone, Wc / 300)); // one thin ring still marks the centre of work
+    else if (!aisle && !S.designed) bloom(tone, 12, () => ring('y', [0, 0.01, fz], 2.6, null, tone, Wc / 300)); // one thin ring still marks the centre of work
 
-    composeParts(ctx, P, quad, seg, ring, glowAt, d, a, { hw, H, Dp, fz, e, acc, tone, r, grad, bloom, warm: true, warmify, tags, holo });
-    if (SCREENS(a.interiorParts) > 0 && !tags.some(q => q.k === 'display_sheet')) tags.push({ k: 'display_sheet', p: P(-hw + 0.05, 1.75, 1.6 + (Dp - 5) * r('sz' + -1 + 0) + 0.6) });
+    composeParts(ctx, P, quad, seg, ring, glowAt, d, a, { hw, H, Dp, fz, e, acc, tone, r, grad, bloom, warm: true, warmify, tags, holo, S, yv, tall: S.fam === 'infra', canopy: S.fam === 'shop', big: S.fam === 'mfg', f, c, design: DESIGN });
+    if (!S.designed && SCREENS(a.interiorParts) > 0 && !tags.some(q => q.k === 'display_sheet')) tags.push({ k: 'display_sheet', p: P(-hw + 0.05, 1.75, 1.6 + (Dp - 5) * r('sz' + -1 + 0) + 0.6) });
 
     // ---- air: a soft haze toward the far wall, and a vignette ----
     { const vp = P(0, e, Dp), hz = ctx.createRadialGradient(vp[0], vp[1], 0, vp[0], vp[1], Wc * 0.45); hz.addColorStop(0, 'rgba(235,242,250,.16)'); hz.addColorStop(1, 'rgba(235,242,250,0)'); ctx.fillStyle = hz; ctx.fillRect(0, 0, Wc, Hc);
@@ -666,10 +770,10 @@
       for (let q = 0; q < 16; q++) { const an = q / 16 * Math.PI * 2 + 0.2, bx2 = Wc / 2 + Math.cos(an) * Wc * 0.485, by2 = Hc * 0.52 + Math.sin(an) * Hc * 0.495; if (bx2 < 4 || bx2 > Wc - 4 || by2 < 4 || by2 > Hc - 4) continue; ctx.fillStyle = 'rgba(60,38,20,.5)'; ctx.beginPath(); ctx.arc(bx2, by2, Wc / 260, 0, 7); ctx.fill(); }
     }
     { const vg2 = ctx.createLinearGradient(0, Hc * 0.85, 0, Hc); vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(0,0,0,.45)'); ctx.fillStyle = vg2; ctx.fillRect(0, Hc * 0.85, Wc, Hc * 0.15); }
-    // the type's colour family, laid over the whole view like a lighting gel (no grey: every family is a colour)
-    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = S.tint || '#fff5e6'; ctx.fillRect(0, 0, Wc, Hc); ctx.restore();
+    // the type's colour scheme re-colours the whole view (no grey: every scheme is a colour)
+    grade(ctx, Wc, Hc, PALETTES[S.pal]);
     if (pins) tags.forEach((q, i) => { const x = Math.max(Wc * 0.09, Math.min(Wc * 0.91, q.p[0])), y = Math.max(Hc * 0.1, Math.min(Hc * 0.9, q.p[1])), rad = Wc / 85; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = '#C96442'; ctx.fill(); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(rad * 1.15) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 1); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; });
-    ctx.fillStyle = 'rgba(70,48,30,.92)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 95)) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), Wc / 2, Hc * 0.04); ctx.textAlign = 'start';
+    ctx.fillStyle = PALETTES[S.pal] && PALETTES[S.pal].g > 2 ? 'rgba(255,248,238,.95)' : 'rgba(70,48,30,.92)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 95)) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), Wc / 2, Hc * 0.04); ctx.textAlign = 'start';
     return tags.map(q => q.k);
   }
 
@@ -712,8 +816,12 @@
       '<div class="dgrid"><table class="kv">' + row('Type', esc(a.name) + ' <span class="muted">(' + esc(d.archetype) + ')</span>') + row('Kind of space', esc(d.charter.kindOfSpace)) + row('Sign', d.charter.sign ? esc(d.charter.sign) : '<span class="muted">none in public (a home)</span>') + row('Zone kind', esc(d.zoneKind)) + row('Land', esc(d.landStatus) + (d.offer ? ' · ' + esc(d.offer) : '')) + row('Size', d.volume.length + ' × ' + d.volume.width + ' × ' + d.volume.height + ' m') + row('Develop', esc(a.develop)) + '</table>' +
       '<table class="kv">' + row('Shell mix', esc(v.shellMix)) + row('Accent', '<span class="sw" style="background:' + v.accentHex + '"></span>' + esc(v.accent)) + row('Light tone', esc(v.lightTone)) + row('Vent pattern', v.ventPattern) + row('Masts · beacon', v.antennas + ' · ' + (v.beacon ? 'yes' : 'no')) + row('Louvres', 'pitch ' + v.windowPitch + ' m, ' + v.windowSplit + ' band' + (v.windowSplit > 1 ? 's' : '')) + row('Edge light', esc(v.edgeLight)) + row('Hatch offset', v.hatchOffsetPct + '%') + row('Layout · mirror · density', v.layoutVariant + ' · ' + (v.mirrorZ ? 'z mirrored' : 'as drawn') + ' · ' + v.density) + row('Seed', 'fnv1a32 genesis:' + esc(d.parcel) + ', salt ' + d.seed.salt) + '</table></div>' +
       '<div class="dgrid"><div><h4>Interior zones</h4><ol>' + a.interiorZones.map(z => '<li>' + esc(z) + '</li>').join('') + '</ol></div><div><h4>Starter parts</h4><ul class="chips">' + a.interiorParts.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul><h4>Shell modules</h4><ul class="chips">' + a.shellModules.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul></div></div>';
-    drawShell(document.getElementById('bigShell'), d, true); drawPlan(document.getElementById('bigPlan'), d); { const shown = drawInterior(document.getElementById('bigInterior'), d, true), all = [...new Set(parseParts(a.interiorParts, d.zoneKind === 'home').map(q => q.k))], rest = all.filter(k => !shown.includes(k)), nm = k => esc(k.replace(/_/g, ' ')), why = k => esc(FUNC[k] || 'no purpose written; not drawn');
-      document.getElementById('objlist').innerHTML = '<div class="dgrid"><div><h4>Every object in this room, and what it is for</h4><ol class="objs">' + shown.map(k => '<li><b>' + nm(k) + '</b> ' + why(k) + '</li>').join('') + '</ol>' + (rest.length ? '<p class="muted small">Also in this type\'s parts list, not placed in this view: ' + rest.map(k => '<b>' + nm(k) + '</b> (' + why(k) + ')').join('; ') + '</p>' : '') + '</div><div><h4>The room itself</h4><ul class="objs">' + STRUCTURE.map(s => '<li><b>' + esc(s[0]) + '</b> ' + esc(s[1]) + '</li>').join('') + '</ul></div></div>'; }
+    drawShell(document.getElementById('bigShell'), d, true); drawPlan(document.getElementById('bigPlan'), d); { const shown = drawInterior(document.getElementById('bigInterior'), d, true), ds = designOf(d), nm = k => esc(String(k).replace(/_/g, ' ')), room = '<div><h4>The room itself</h4><ul class="objs">' + STRUCTURE.map(s => '<li><b>' + esc(s[0]) + '</b> ' + esc(s[1]) + '</li>').join('') + '</ul></div>';
+      if (ds) document.getElementById('objlist').innerHTML = '<h4>Purpose</h4><p>' + esc(ds.purpose) + '</p><p class="muted small">Who uses it: ' + esc(ds.users) + '</p><h4>What that purpose needs, and the object that meets each need</h4><table class="needs"><tr><th>#</th><th>Need</th><th>Object</th><th>Why this object</th></tr>' +
+        ds.needs.map(n => '<tr><td class="n">' + (n.object === 'room' ? '·' : (shown.indexOf(n.object) + 1 || '·')) + '</td><td>' + esc(n.need) + '</td><td><b>' + (n.object === 'room' ? 'the room' : nm(n.object)) + '</b></td><td>' + esc(n.why) + '</td></tr>').join('') + '</table>' +
+        '<div class="dgrid"><div><h4>Zones</h4><ul class="objs">' + ds.zones.map(z => '<li><b>' + esc(z.name) + '</b> ' + esc(z.where) + ': ' + (z.holds || []).map(nm).join(', ') + '</li>').join('') + '</ul></div>' + room + '</div>';
+      else { const all = [...new Set(parseParts(a.interiorParts, d.zoneKind === 'home').map(q => q.k))], rest = all.filter(k => !shown.includes(k)), why = k => esc(FUNC[k] || 'no purpose written; not drawn');
+        document.getElementById('objlist').innerHTML = '<div class="dgrid"><div><h4>Every object in this room, and what it is for</h4><ol class="objs">' + shown.map(k => '<li><b>' + nm(k) + '</b> ' + why(k) + '</li>').join('') + '</ol>' + (rest.length ? '<p class="muted small">Also in this type\'s parts list, not placed in this view: ' + rest.map(k => '<b>' + nm(k) + '</b> (' + why(k) + ')').join('; ') + '</p>' : '') + '</div>' + room + '</div>'; } }
     if (scroll) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     history.replaceState(null, '', '#' + id);
   }
@@ -728,7 +836,8 @@
       const b = document.createElement('button'); b.className = 'tcell'; b.type = 'button';
       const c = document.createElement('canvas'); c.width = 600; c.height = 280; b.appendChild(c);
       const t = document.createElement('span'); t.innerHTML = d.hall ? '<b>' + esc(d.title) + '</b> <small>hall · ' + esc(d.zoneName) + '</small>' : '<b>' + esc(ARCH[d.archetype].name) + '</b> <small>' + esc(d.zoneKind) + ' · e.g. ' + esc(d.parcel) + '</small>';
-      b.appendChild(t); if (!d.hall) b.onclick = () => show(d.parcel, true); else b.disabled = true;
+      b.appendChild(t); { const ds = designOf(d), em = document.createElement('em'); em.textContent = ds ? ds.purpose.split(/(?<=[.:;])\s/)[0] : (d.hall ? '' : ARCH[d.archetype].kindOfSpace); b.appendChild(em); }
+      if (!d.hall) b.onclick = () => show(d.parcel, true); else b.disabled = true;
       host2.appendChild(b); drawInterior(c, d);
     });
   }
