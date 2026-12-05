@@ -1,0 +1,106 @@
+// Guest Hall (Commons): a guided first walk. One lit line runs from the hatch to the far door and branches to each stop:
+// welcome, meeting point, the station model, three zone panels (left), three meeting tables (right), two guide desks.
+SPACE('hall.commons-guest', {
+  name: 'Guest Hall (Commons)',
+  purpose: 'The Polis\'s open hall where visitors and newly arrived Nous take their first steps in the Grid. They are welcomed, see the whole station in small, learn what each kind of zone is for, and meet residents face to face before going further. It shows the way: it never issues a pass or citizenship, and nothing is sold here.',
+  users: 'Visitors (people and Nous on a visit), newly arrived Nous, the residents who come to meet them, and the Polis guide Nous who staff the desks. The hall belongs to the Polis and is never for sale.',
+  needs: [
+    { need: 'Anyone may come in, and sees at once where to go', object: 'room', why: 'One long, bright, open hall with no closed bay: from the hatch you see every stop and the door at the far end.' },
+    { need: 'A newcomer finds each stop without asking', object: 'guide_line', why: 'A guide line is a lit line in the deck. It runs from the hatch to the far door, circles the station model, and sends one branch to each stop.' },
+    { need: 'A newcomer says why it came and is pointed to the right stop', object: 'reception_desk', why: 'One welcome desk at the left of the hatch, with a Polis guide behind it: the first thing a newcomer meets.' },
+    { need: 'A newcomer and the resident who came for it find each other', object: 'meeting_point', why: 'A meeting point is a low round step with a lit post, at the right of the hatch: one spot both can name ("meet me at the post").' },
+    { need: 'A newcomer sees the whole Grid in small and where each zone lies', object: 'station_model', why: 'A station model is a round table that carries a model of the station, its hub and its wings. People walk round it and point.' },
+    { need: 'A newcomer learns what each kind of zone is for and what a visitor may do there', object: 'display_sheet', why: 'Three standing glass panels down the left side, one per kind of zone (homes, business, civic), and one behind the welcome desk with the rules of a visit.' },
+    { need: 'A resident and a newcomer talk face to face', object: 'meeting_table', why: 'Three small round tables down the right side, in the open: a first talk is seen by all, not hidden.' },
+    { need: 'Those who talk can sit, and each desk has a place for its guide', object: 'seat', why: 'Three seats at each meeting table, and one behind each desk for the guide on duty.' },
+    { need: 'Three talks go on side by side without mixing', object: 'partition', why: 'Low glass between the tables, chest high: it keeps one talk out of the next and hides nothing.' },
+    { need: 'A newcomer asks a longer question: a route, or how a visit can become a stay', object: 'service_desk', why: 'Two guide desks before the far door. A guide explains; asking for citizenship itself goes through the Portal, and the Polis decides.' },
+    { need: 'A newcomer knows what is open before going further', object: 'display_sheet', why: 'Glass monitors on the far wall list the halls and markets that are open and the public notices. They show places, never a resident\'s name.' },
+    { need: 'When ready, a newcomer goes further into the Grid', object: 'door', why: 'A door here is a lit frame across the hall with low glass to each wall: the one way onward, always open, at the end of the guide line.' },
+  ],
+  zones: [
+    { name: 'Arrival', where: 'the first 4 m inside the hatch: the desk on the left, the post on the right', holds: ['reception_desk', 'meeting_point', 'display_sheet', 'seat'] },
+    { name: 'The path', where: 'the centre line from the hatch to the far door, with a branch to each stop', holds: ['guide_line'] },
+    { name: 'The station model', where: 'the middle of the hall, inside the loop of the path', holds: ['station_model'] },
+    { name: 'Zone panels', where: 'the left side, three panels one behind the other', holds: ['display_sheet'] },
+    { name: 'Meeting tables', where: 'the right side, three open bays along the wall', holds: ['meeting_table', 'seat', 'partition'] },
+    { name: 'Guide desks', where: 'both sides of the path, just before the far door', holds: ['service_desk', 'seat'] },
+    { name: 'The door onward', where: 'across the hall near the far wall, with the list of open places beyond it', holds: ['door', 'display_sheet'] },
+  ],
+  room: { depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'rose', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.44 },
+  draw(K) {
+    const { hw, Dp } = K;
+    const zA = 3.8, zB = Dp * 0.68, pitch = (zB - zA) / 3;            // three bays a side, between the arrival band and the guide desks
+    const zc = i => zA + pitch * (i + 0.5);                           // the centre of bay i
+    const zs = i => zc(i) - 0.15;                                     // the cross line of bay i: where a visitor stands or turns in
+    const zM = zc(1), R = 2.3;                                        // the station model stands in the middle bay; the path loops it at R
+    const zDesk = Dp - 4.9, zDoor = Dp - 2.5;
+    const xDesk = hw * 0.45;                                          // the welcome desk, the post and the guide desks stand this far off the centre line
+    const along = (z0, z1) => K.mark('guide_line', [[-0.1, z0], [0.1, z0], [0.1, z1], [-0.1, z1]], { style: 'line' });
+    const branch = (z, x0, x1) => K.mark('guide_line', [[x0, z - 0.1], [x1, z - 0.1], [x1, z + 0.1], [x0, z + 0.1]], { style: 'line' });
+    const off = z => (Math.abs(z - zM) < R ? Math.sqrt(R * R - (z - zM) * (z - zM)) : 0.1);   // where a branch leaves the path (the loop or the centre line)
+    const panel = (x, z, w) => {                                      // a standing glass panel on a foot, facing the hatch
+      K.box('display_sheet', x - w / 2, x + w / 2, 0, 0.55, z, z + 0.25, { edge: true, detail: false });
+      K.screen('display_sheet', x - w / 2, x + w / 2, 0.6, 2.5, z);
+    };
+
+    // The path: hatch -> loop round the model -> far door.
+    along(0.3, zM - R);
+    K.floorRing('guide_line', 0, zM, R);
+    along(zM + R, zDoor + 0.6);
+
+    // Arrival, left: the welcome desk, its guide, and the rules of a visit behind them.
+    K.counter('reception_desk', -xDesk, 1.6, 2.4, { label: 'WELCOME' });
+    K.seat('seat', -xDesk, 2.95);
+    panel(-xDesk, 3.6, 2.2);
+    K.sign('YOUR VISIT', -xDesk, 2.75, 3.6);
+    branch(1.1, -xDesk, -0.1);
+
+    // Arrival, right: the meeting point (a low round step and a lit post).
+    K.cyl('meeting_point', xDesk, 2.1, 1.0, 0, 0.14);
+    K.cyl('meeting_point', xDesk, 2.08, 0.08, 0.14, 2.3, { band: true });
+    K.sign('MEET HERE', xDesk, 2.5, 2.08);
+    branch(2.1, 0.1, xDesk - 1.0);
+
+    // The station model: a round table carrying the hub and three wings, inside the loop of the path.
+    K.roundTable('station_model', 0, zM, 1.3);
+    K.cyl('station_model', 0, zM - 0.02, 0.3, 0.8, 1.8, { band: true });                                  // the hub
+    for (const s of [-1, 1]) K.box('station_model', s * 0.28, s * 1.05, 1.15, 1.35, zM - 0.13, zM + 0.13, { edge: true, detail: false });   // side wings
+    K.box('station_model', -0.13, 0.13, 1.15, 1.35, zM - 1.05, zM - 0.3, { edge: true, detail: false });   // the wing toward the hatch
+
+    // Left side: one zone panel per bay (by kind of zone), each with a branch to the spot where you stand to read it.
+    const xP = -(hw - 2.3), KINDS = ['HOMES', 'BUSINESS', 'CIVIC'];
+    for (let i = 0; i < 3; i++) {
+      panel(xP, zc(i) + 0.9, 2.2);
+      K.sign(KINDS[i], xP, 2.75, zc(i) + 0.9);
+      branch(zs(i), xP, -off(zs(i)));
+    }
+
+    // Right side: one meeting table per bay, three seats each, low glass between the bays.
+    const xN = hw - 2.2;
+    for (let j = 0; j <= 3; j++) K.glass('partition', hw - 3.7, zA + pitch * j, hw - 0.25, zA + pitch * j, 1.5);
+    for (let i = 0; i < 3; i++) {
+      K.roundTable('meeting_table', xN, zs(i), 0.65);
+      K.seat('seat', xN - 1.05, zs(i));
+      K.seat('seat', xN + 1.05, zs(i));
+      K.seat('seat', xN, zs(i) + 1.05);
+      branch(zs(i), off(zs(i)), xN - 1.6);
+    }
+
+    // Guide desks: one each side of the path, a guide behind each.
+    K.counter('service_desk', -xDesk, zDesk, 2.4, { label: 'ASK A GUIDE' });
+    K.counter('service_desk', xDesk, zDesk, 2.4, { label: 'HOW TO STAY' });
+    for (const s of [-1, 1]) K.seat('seat', s * xDesk, zDesk + 1.3);
+    branch(zDesk - 0.6, -xDesk, -0.1);
+    branch(zDesk - 0.6, 0.1, xDesk);
+
+    // The door onward: a lit frame on the centre line, low glass to each wall, and the list of open places beyond.
+    K.arch('door', zDoor, 1.9, 2.9);
+    for (const s of [-1, 1]) K.glass('door', s * 2.05, zDoor, s * (hw - 0.2), zDoor, 1.1);
+    K.sign('TO THE GRID', 0, 3.05, zDoor);
+    K.backScreen('display_sheet', -hw * 0.8, -hw * 0.36, 1.0, 3.0);  // open places (left of the hull-camera screen)
+    K.backScreen('display_sheet', hw * 0.36, hw * 0.8, 1.0, 3.0);    // public notices (right of it)
+    K.sign('OPEN NOW', -hw * 0.58, 0.75, Dp - 0.14);
+    K.sign('NOTICES', hw * 0.58, 0.75, Dp - 0.14);
+  },
+});
