@@ -29,6 +29,7 @@ import { gridTarget, type CrewGrid } from '@/components/worldmap/crew-grids';
 import { keyDir, mapOwnsKey, panDrag, PanHold, realClock, type PanDir, type Schedule } from '@/components/worldmap/map-pan';
 import { insideOpen, INITIAL_BORDER, roomsOpen, type BorderState } from '@/components/worldmap/border-state';
 import { BorderStore, borderStore, resetBorderStores, type BorderSource } from './border-store';
+import { cameraLabel } from '@/components/worldmap/app-bridge';
 
 export type GridLoad = { kind: 'loading' } | { kind: 'ok'; data: GridData } | { kind: 'none'; why: string };
 /**
@@ -44,12 +45,14 @@ export type InsideLoad = 'closed' | 'loading' | 'ok' | 'absent' | 'refused' | 'u
  * open now (roomsOpen, P-IMMMAP-01); `viewKey`: changes whenever the inside opens or closes, so the page
  * reloads the crew viewer, which then reads (or no longer has) the inside file.
  */
-export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; occupants: Map<string, number> | null; outside: OutsideState; camera: CameraPreset; labels: boolean; grid: CrewGrid; border: BorderState; rooms: readonly string[]; inside: InsideLoad; viewKey: number };
+export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; occupants: Map<string, number> | null; outside: OutsideState; camera: CameraPreset; labels: boolean; quality: ViewQuality; grid: CrewGrid; border: BorderState; rooms: readonly string[]; inside: InsideLoad; viewKey: number };
+/** How finely the crew viewer draws (its High quality / Light buttons; it remembers the choice in localStorage). */
+export type ViewQuality = 'high' | 'light';
 export type MountCrew = (host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal: (why: string) => void, onGrid: (name: CrewGrid) => void) => Promise<CrewHandle>;
 
 export class GridStationStore {
     // the first stop is the arrival dock and its Immigration Center (D-V3-48)
-    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'dock', labels: true, grid: 'genesis', border: INITIAL_BORDER, rooms: [], inside: 'closed', viewKey: 0 };
+    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'dock', labels: true, quality: storedQuality(), grid: 'genesis', border: INITIAL_BORDER, rooms: [], inside: 'closed', viewKey: 0 };
     private readonly listeners = new Set<() => void>();
     private started = false;
     private frame: Window | null = null;
@@ -135,6 +138,8 @@ export class GridStationStore {
     /** Ease Bevy's camera to a preset (the viewer's Overview, Along the spine, With Earth, Close to wing A). */
     cameraPreset = (name: CameraPreset): void => {
         this.handle?.camera(name);
+        // the viewer's own camera button, when the viewer draws the outside (it has no arrival-dock preset)
+        if (!bevyShown(this.snap.outside) && name !== 'dock') pressViewer(this.frame, 'gCam', cameraLabel(name, this.snap.load.kind === 'ok' ? this.snap.load.data.model.wings[0]?.id : undefined));
         this.set({ camera: name, grid: 'genesis' }); // the presets are Genesis's
     };
 
@@ -183,8 +188,31 @@ export class GridStationStore {
     toggleLabels = (): void => {
         const on = !this.snap.labels;
         this.handle?.labels(on);
+        this.syncViewerLabels(on);
         this.set({ labels: on });
     };
+
+    /** The viewer's High quality or Light (it draws the rooms always, and the outside when Bevy cannot). */
+    setQuality = (q: ViewQuality): void => {
+        if (q !== 'high' && q !== 'light') return;
+        pressViewer(this.frame, 'gView', q === 'high' ? 'High quality' : 'Light');
+        this.set({ quality: q });
+    };
+
+    /**
+     * The viewer's page loaded (its iframe's load event, and again when it says it is ready): inside this map its
+     * own control panel is hidden — the map's side panel (or the Nous app's) holds those controls — and it is
+     * told the labels chosen here.
+     */
+    viewerLoaded = (): void => {
+        hideViewerPanel(this.frame);
+        this.syncViewerLabels(this.snap.labels);
+    };
+
+    private syncViewerLabels(on: boolean): void {
+        const b = viewerButton(this.frame, 'gView', 'Labels');
+        if (b && (b.getAttribute('aria-pressed') === 'true') !== on) b.click();
+    }
 
     /** Ask the viewer to open a room (or the overview): only a room the map may open now (P-IMMMAP-01). */
     enter = (parcel: string | null): void => {
@@ -226,6 +254,7 @@ export class GridStationStore {
         const rooms = roomsOpen(this.snap.border, map.parcels);
         this.set({ map, rooms: sameList(rooms, this.snap.rooms) ? this.snap.rooms : rooms });
         if (reloaded && this.viewerPaused) this.post(pauseMessage(true));
+        if (reloaded) this.viewerLoaded();
         this.step({ type: 'map', inside: map.inside, enterable: this.snap.rooms });
         // a room the border does not let the map open (one the viewer opened on its own): back to the overview
         if (map.inside !== null && !this.snap.rooms.includes(map.inside)) this.post(enterMessage(null));
@@ -405,4 +434,50 @@ function viewerPanBy(w: Window | null): ((dx: number, dy: number) => void) | nul
     } catch {
         return null; // another origin: reading its window throws
     }
+}
+
+const QUALITY_KEY = 'gridView.quality'; // the crew viewer's own key (same origin): both read the one choice
+
+function storedQuality(): ViewQuality {
+    try {
+        return typeof window !== 'undefined' && window.localStorage?.getItem(QUALITY_KEY) === 'light' ? 'light' : 'high';
+    } catch {
+        return 'high'; // private mode
+    }
+}
+
+/** The viewer's document (same origin), or null: not loaded, another origin. */
+function viewerDoc(w: Window | null): Document | null {
+    try {
+        return w?.document ?? null;
+    } catch {
+        return null;
+    }
+}
+
+/** One of the viewer's own control buttons (`#gCam`, `#gView`), by its text; null when it has none. */
+function viewerButton(w: Window | null, group: string, text: string): HTMLButtonElement | null {
+    const box = viewerDoc(w)?.getElementById(group);
+    if (!box) return null;
+    for (const b of Array.from(box.querySelectorAll('button'))) if (b.textContent?.trim() === text) return b;
+    return null;
+}
+
+/** Press a viewer control (it is hidden, but pressing it keeps the viewer's own state in step). */
+function pressViewer(w: Window | null, group: string, text: string): void {
+    viewerButton(w, group, text)?.click();
+}
+
+const PANEL_STYLE_ID = 'noesis-map-embed';
+/** The viewer inside the map: no control panel, and its black space backdrop edge to edge (as Bevy draws it). */
+const EMBED_CSS = 'body.embed .layout>.panel{display:none}body.embed .layout{grid-template-columns:minmax(0,1fr);margin:0}'
+    + 'body.embed{background:#000}body.embed .wrap{max-width:none;padding:0}body.embed .view{border:0;border-radius:0;background:#000}body.embed canvas{height:100vh}';
+/** Hide the viewer's own control panel while it is inside the map (it stays on the crew's /grids/ page), and let its backdrop fill the map. */
+function hideViewerPanel(w: Window | null): void {
+    const d = viewerDoc(w);
+    if (!d?.head || !d.body?.classList.contains('embed') || d.getElementById(PANEL_STYLE_ID)) return;
+    const st = d.createElement('style');
+    st.id = PANEL_STYLE_ID;
+    st.textContent = EMBED_CSS;
+    d.head.appendChild(st);
 }

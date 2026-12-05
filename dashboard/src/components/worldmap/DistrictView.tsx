@@ -60,7 +60,7 @@ export default function DistrictView({ zoneId, zoneLabel, color, parcels, reside
     const who = residents.map((n) => `${n.did}:${n.asleep ? 1 : 0}`).join('|');
     useEffect(() => { handleRef.current?.setNous(residents); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [who, zoneId]);
 
-    const mono = "'JetBrains Mono', ui-monospace, monospace";
+    const mono = '"DM Sans", "Inter Tight", sans-serif';
     return (
         <div ref={overlayRef} role="region" aria-label={t('districtOf', { zone: zoneLabel })} style={{ position: 'fixed', inset: 0, zIndex: 11, background: '#020610' }}>
             <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />

@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetGridStationStores } from '@/lib/stores/grid-station-store';
 import GridStationModel from '../GridStationModel';
+import { landedText } from '../MapSidebar';
 
 const COMMIT = 'c63378a2fc569e027925b75635486247ec24c795';
 const data = {
@@ -55,7 +56,7 @@ describe('GridStationModel', () => {
         mockFetch(data);
         render(<GridStationModel grid="genesis" />);
         expect(frame().getAttribute('src')).toBe('/grids/?grid=genesis&embed=1');
-        await screen.findByText(/779 checks, 0 failed/);
+        expect((await screen.findAllByText('779 · 0 failed')).length).toBe(2); // the Grid and its build status
         expect(screen.getByText('business')).toBeTruthy();
         expect(await screen.findByText('0 · 1 sold empty')).toBeTruthy(); // wing D: nothing built, one parcel sold empty
         expect(fetch).toHaveBeenCalledWith('/grids/data/genesis.json', { cache: 'no-store' });
@@ -64,15 +65,20 @@ describe('GridStationModel', () => {
     it('lists only parcels the viewer can enter, opens one on click, and shows what the viewer reports', async () => {
         mockFetch(data);
         render(<GridStationModel />);
-        await screen.findByText(/779 checks/);
+        await screen.findByTestId('wings');
         const post = vi.spyOn(frame().contentWindow!, 'postMessage');
         fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: COMMIT, parcels: ['A-01-d1', 'B-01-d1', 'D-01-d1'] });
-        const btn = await screen.findByRole('button', { name: /B-01-d1 · business/ });
-        fireEvent.click(btn);
+        // the Parcel picker (the crew viewer's "Look inside a parcel…", now in the side panel)
+        await screen.findByRole('option', { name: /B-01-d1 · business/ });
+        const pick = screen.getByRole('combobox', { name: 'Look inside a parcel' }) as HTMLSelectElement;
+        expect([...pick.options].map((o) => o.value)).toEqual(['', 'A-01-d1', 'B-01-d1', 'D-01-d1']); // the rooms the viewer reported
+        fireEvent.change(pick, { target: { value: 'B-01-d1' } });
         expect(post).toHaveBeenCalledWith({ source: 'noesis-grid-map', type: 'enter', parcel: 'B-01-d1' }, window.location.origin);
         fromViewer({ source: 'noesis-grid-viewer', type: 'state', grid: 'genesis', commit: COMMIT, inside: 'B-01-d1' });
-        await waitFor(() => expect(btn.getAttribute('aria-pressed')).toBe('true'));
-        fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+        await waitFor(() => expect(pick.value).toBe('B-01-d1'));
+        expect(screen.getByRole('option', { name: 'Back to the overview' })).toBeTruthy();
+        expect(screen.queryByTestId('map-pan')).toBeNull(); // no arrows inside a room
+        fireEvent.change(pick, { target: { value: '' } });
         expect(post).toHaveBeenLastCalledWith({ source: 'noesis-grid-map', type: 'overview' }, window.location.origin);
     });
 
@@ -86,11 +92,11 @@ describe('GridStationModel', () => {
         ] };
         vi.stubGlobal('fetch', vi.fn(async (u: string) => route(u, data, true, (x) => (x.includes('/api/v1/civic/parcels') ? feed : undefined))));
         render(<Model />);
-        await screen.findByText(/779 checks/);
+        await screen.findByTestId('wings');
         fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: COMMIT, parcels: ['A-01-d1', 'B-01-d1'] });
-        expect(await screen.findByRole('button', { name: /A-01-d1 · ready-built · for sale · 400/ })).toBeTruthy();
-        expect(screen.getByRole('button', { name: /B-01-d1 · business · owned · 3 inside/ })).toBeTruthy();
-        expect(screen.getByRole('button', { name: /A-01-d1 · ready-built · for sale · 400$/ })).toBeTruthy(); // nobody inside: no count
+        expect(await screen.findByRole('option', { name: /A-01-d1 · ready-built · for sale · 400/ })).toBeTruthy();
+        expect(screen.getByRole('option', { name: /B-01-d1 · business · owned · 3 inside/ })).toBeTruthy();
+        expect(screen.getByRole('option', { name: /A-01-d1 · ready-built · for sale · 400$/ })).toBeTruthy(); // nobody inside: no count
         expect(fetch).toHaveBeenCalledWith('https://api.example/api/v1/civic/parcels', { cache: 'no-store', credentials: 'include' }); // an inside route: with the pass
         vi.unstubAllEnvs();
     });
@@ -98,11 +104,11 @@ describe('GridStationModel', () => {
     it('ignores messages from another origin or another window', async () => {
         mockFetch(data);
         render(<GridStationModel />);
-        await screen.findByText(/779 checks/);
+        await screen.findByTestId('wings');
         const ready = { source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: COMMIT, parcels: ['A-01-d1'] };
         fromViewer(ready, 'https://evil.example');
         fromViewer(ready, window.location.origin, window);
-        expect(screen.queryByRole('button', { name: /A-01-d1/ })).toBeNull();
+        expect(screen.queryByRole('option', { name: /A-01-d1/ })).toBeNull();
         expect(screen.getByText('The 3D view is starting…')).toBeTruthy();
     });
 
@@ -151,7 +157,7 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
     it('draws the outside in Bevy once it has a frame, hides the viewer, and opens a clicked parcel in the viewer', async () => {
         const { Model, genesis, calls, last } = await withBevy();
         render(<Model />);
-        await screen.findByText(/checks/);
+        await screen.findByTestId('wings');
         await waitFor(() => expect(calls).toContain('start'));
         expect(frame().style.visibility).toBe('visible'); // the viewer shows while Bevy starts
         const post = vi.spyOn(frame().contentWindow!, 'postMessage');
@@ -232,7 +238,7 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
     it('the map arrows (buttons and arrow keys) pan whichever renderer draws, and only the map (P-MAPCTL-03)', async () => {
         const { Model, genesis, calls, last } = await withBevy();
         render(<Model />);
-        await screen.findByText(/checks/);
+        await screen.findByTestId('wings');
         await waitFor(() => expect(calls).toContain('start'));
         act(() => last().onReady());
         act(() => last().onCrewReady(true));
@@ -284,13 +290,13 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })); window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown' })); });
         expect(panBy.mock.calls).toEqual([[-40, 0], [0, -40]]);
         expect(pans()).toHaveLength(n); // Bevy is not told
-        expect(screen.getByTestId('map-controls').textContent).toMatch(/Arrows/);
+        expect(screen.getByTestId('map-controls').textContent).toMatch(/two-finger scroll or the arrows/);
     });
 
     it('keeps the three.js viewer when Bevy stops', async () => {
         const { Model, calls, last } = await withBevy();
         render(<Model />);
-        await screen.findByText(/checks/);
+        await screen.findByTestId('wings');
         await waitFor(() => expect(calls).toContain('start'));
         act(() => last().onReady());
         act(() => last().onCrewReady(true));
@@ -314,7 +320,7 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
     it('regression: leaving while Bevy loads and coming back still draws in Bevy (a superseded or abandoned mount is not a failure)', async () => {
         const { Model, calls, last } = await withBevy();
         const first = render(<Model />);
-        await screen.findByText(/checks/);
+        await screen.findByTestId('wings');
         await waitFor(() => expect(calls.filter((c) => c === 'start')).toHaveLength(1));
         first.unmount(); // e.g. the ring view link, while the WASM loads
         render(<Model />);
@@ -326,3 +332,105 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
     });
 });
 
+
+describe('GridStationModel — the side panel, as in the Nous app (D-APP-11)', () => {
+    /** The crew viewer's own panel, as /grids/ draws it (embed mode), in the iframe's document. */
+    function viewerPanel(): { pressed: string[] } {
+        const d = frame().contentDocument!;
+        d.open();
+        d.write('<!doctype html><html><head></head><body></body></html>');
+        d.close();
+        d.body.className = 'embed';
+        d.body.innerHTML = '<div class="layout"><div class="view"></div><div class="panel"><div id="gCam"></div><div id="gView"></div></div></div>';
+        const pressed: string[] = [];
+        const add = (box: string, names: string[]) => names.forEach((t) => {
+            const b = d.createElement('button');
+            b.textContent = t;
+            b.setAttribute('aria-pressed', String(t === 'Labels' || t === 'High quality'));
+            b.addEventListener('click', () => {
+                pressed.push(t);
+                if (t === 'Labels') b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+            });
+            d.getElementById(box)!.appendChild(b);
+        });
+        add('gCam', ['Overview', 'Along the spine', 'With Earth', 'Close to wing A']);
+        add('gView', ['Labels', 'High quality', 'Light']);
+        return { pressed };
+    }
+
+    it('has the app panel\'s sections in the app\'s order, and nothing under the map', async () => {
+        mockFetch(data);
+        render(<GridStationModel />);
+        await screen.findByTestId('wings');
+        const side = screen.getByTestId('map-sidebar');
+        const titles = [...side.querySelectorAll('h2')].map((h) => h.textContent);
+        expect(titles).toEqual(['View', 'Grid genesis', 'Immigration Center', 'Population', 'Build status', 'Wings', 'Laws and Police', 'View']);
+        expect(within(side).getByRole('link', { name: '2D guide map' }).getAttribute('href')).toBe('/grids/map?grid=genesis');
+        // the arrows are in the panel, not over the view
+        expect(screen.getByTestId('map-pan').dataset.inline).toBe('true');
+        expect(side.contains(screen.getByTestId('map-pan'))).toBe(true);
+        expect(within(side).getByTestId('map-controls').textContent).toMatch(/Drag to turn the view/);
+    });
+
+    it('hides the crew viewer\'s own control panel and presses its buttons when the viewer draws (three.js)', async () => {
+        mockFetch(data);
+        render(<GridStationModel />);
+        await screen.findByTestId('wings');
+        await waitFor(() => expect(screen.getByTestId('grid-bevy').dataset.renderer).toBe('three'));
+        const { pressed } = viewerPanel();
+        fireEvent.load(frame());
+        const style = frame().contentDocument!.getElementById('noesis-map-embed');
+        expect(style?.textContent).toContain('body.embed .layout>.panel{display:none}');
+        fireEvent.load(frame()); // a second load adds no second style
+        expect(frame().contentDocument!.querySelectorAll('#noesis-map-embed')).toHaveLength(1);
+        // the viewer's camera has no arrival dock: its four presets
+        const side = screen.getByTestId('map-sidebar');
+        expect(within(side).queryByRole('button', { name: 'Arrival dock' })).toBeNull();
+        fireEvent.click(within(side).getByRole('button', { name: 'With Earth' }));
+        expect(pressed).toEqual(['With Earth']);
+        expect(within(side).getByRole('button', { name: 'With Earth' }).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(within(side).getByRole('button', { name: 'Close to wing A' }));
+        expect(pressed.at(-1)).toBe('Close to wing A');
+        // quality: the viewer's own buttons
+        expect(within(side).getByRole('button', { name: 'High quality' }).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(within(side).getByRole('button', { name: 'Light' }));
+        expect(pressed.at(-1)).toBe('Light');
+        expect(within(side).getByRole('button', { name: 'Light' }).getAttribute('aria-pressed')).toBe('true');
+        expect(within(side).getByRole('button', { name: 'High quality' }).getAttribute('aria-pressed')).toBe('false');
+        // labels: the viewer follows, and is not pressed when it already agrees
+        fireEvent.click(within(side).getByRole('button', { name: 'Labels' }));
+        expect(pressed.at(-1)).toBe('Labels');
+        const n = pressed.length;
+        fireEvent.load(frame()); // the viewer reloaded with labels off already: no press
+        expect(pressed).toHaveLength(n);
+    });
+
+    it('inside the Nous app: no web side panel (the app draws its own) and the arrows stay over the view', async () => {
+        const postMessage = vi.fn();
+        Object.assign(window, { webkit: { messageHandlers: { nous: { postMessage } } } });
+        window.history.replaceState(null, '', '/worldmap/orbital?app=1');
+        try {
+            mockFetch(data);
+            render(<GridStationModel />);
+            await waitFor(() => expect(postMessage).toHaveBeenCalled());
+            await waitFor(() => expect(screen.getByTestId('map-pan')).toBeTruthy());
+            expect(screen.queryByTestId('map-sidebar')).toBeNull();
+            expect(screen.getByTestId('map-pan').dataset.inline).toBeUndefined();
+        } finally {
+            window.history.replaceState(null, '', '/');
+            delete (window as { webkit?: unknown }).webkit;
+        }
+    });
+});
+
+describe('landedText', () => {
+    it('says how long ago the crew last landed, and "—" for no time', () => {
+        const now = Date.parse('2026-12-05T12:00:00Z');
+        expect(landedText('2026-12-05T11:59:30Z', now)).toBe('30 seconds ago');
+        expect(landedText('2026-12-05T11:57:00Z', now)).toBe('3 minutes ago');
+        expect(landedText('2026-12-05T09:00:00Z', now)).toBe('3 hours ago');
+        expect(landedText('2026-12-03T12:00:00Z', now)).toBe('2 days ago');
+        expect(landedText(null, now)).toBe('—');
+        expect(landedText('not a time', now)).toBe('—');
+    });
+});
