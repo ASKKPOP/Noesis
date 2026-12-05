@@ -164,9 +164,11 @@ class GridTools:
         t = self._tools.get(name)
         return str(t.get("kind")) if t else None
 
-    async def execute(self, name: str, tool_input: dict[str, Any], tick: int = 0) -> tuple[str, bool]:
+    async def execute(self, name: str, tool_input: dict[str, Any], tick: int = 0, on_send: Any = None) -> tuple[str, bool]:
         tool = self._tools[name]
         method, path, query, body = relay_request(tool, tool_input, tick)
+        if on_send is not None:  # from here on a request goes to the Grid
+            on_send()
         status, text = await self._get(method, path, query, body)
         return read_answer(status, text, self._refusals)
 
@@ -182,6 +184,11 @@ class ToolSets:
         self._local = local
         self._grid = grid
         self._tick = tick
+        #: Requests this set has sent to the Grid's tools.
+        self.sent = 0
+
+    def _count(self) -> None:
+        self.sent += 1
 
     def specs(self) -> list[ToolSpec]:
         local = list(self._local.specs()) if self._local is not None else []
@@ -196,7 +203,7 @@ class ToolSets:
         if self._local is not None and self._local.has(name):
             return await self._local.execute(name, tool_input)
         if self._grid is not None and self._grid.has(name):
-            output, is_error = await self._grid.execute(name, tool_input, int(self._tick()))
+            output, is_error = await self._grid.execute(name, tool_input, int(self._tick()), self._count)
             if is_error:
                 raise GridRefused(output)
             return output

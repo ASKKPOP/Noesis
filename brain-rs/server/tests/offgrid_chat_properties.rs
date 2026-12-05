@@ -7,7 +7,8 @@
 //! - the tools offered are exactly the own tools (plus ask_owner, plan_set and my_settings_set on a stream) without a usable catalog,
 //!   and the own tools then the catalog's unshadowed tools with one, every round;
 //! - without a usable catalog nothing reaches a Grid but the catalog read (nothing at all off a Grid);
-//!   with one, the Grid is asked once for each Grid tool that ran unrefused, and for nothing else;
+//!   with one, the Grid is asked once for each Grid tool that ran unrefused, then sent their digests in
+//!   one post (P-CHATMIRROR-01), and asked for nothing else;
 //! - a name nobody offered is refused, labelled "", and runs nothing;
 //! - the Live State's list of acts in the Grid grows only on a turn with Grid tools, by that turn's acts.
 //!
@@ -47,6 +48,7 @@ const CATALOG: &str = r#"{"version": 1, "tools": [
  {"name": "goals_list", "description": "Shadowed.", "input_schema": {"type": "object", "properties": {}}, "method": "GET", "path": "/api/v1/shadowed", "kind": "read"}],
  "refusals": {}}"#;
 const CATALOG_PATH: &str = "/api/v1/brain/catalog";
+const ACTIONS_PATH: &str = "/api/v1/brain/actions";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Place {
@@ -173,7 +175,10 @@ fn p_chatctl_08_where_the_turn_runs() {
                         .filter(|a| !matches!(field(a, "kind"), Some(Value::Str(k)) if k == "own" || k.is_empty()))
                         .filter(|a| field(a, "refused") == Some(&Value::Bool(false)))
                         .collect();
-                    let calls: Vec<&String> = grid_paths.iter().filter(|p| *p != CATALOG_PATH).collect();
+                    // the tool calls, apart from the one audit post that follows them (P-CHATMIRROR-01)
+                    let posts = grid_paths.iter().filter(|p| *p == ACTIONS_PATH).count();
+                    prop_assert_eq!(posts, usize::from(!ran.is_empty()), "{:?} {:?}", grid_paths, actions);
+                    let calls: Vec<&String> = grid_paths.iter().filter(|p| *p != CATALOG_PATH && *p != ACTIONS_PATH).collect();
                     prop_assert_eq!(calls.len(), ran.len(), "{:?} {:?}", grid_paths, actions);
                     prop_assert!(calls.iter().all(|p| *p == "/api/v1/civic/account"), "{:?}", calls);
                 }
