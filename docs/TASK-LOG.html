@@ -65,6 +65,30 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 97 — 2026‑12‑05 · answering people on a Grid (P4 PR 4)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Python first (D2)</b>: the conversation cycle now runs one at a time. Before this, a tick could start a second cycle while the model was still writing and answer the same message again (shown by a failing test; not observed on production).</li>
+    <li><b>Built</b>: a Rust Nous on a Grid reads the Portal threads waiting on it each tick, answers up to two in its own voice, and remembers an exchange only when the Grid took the reply.</li>
+    <li><b>Same as Python</b>: <code>ticks_grid_talk.json</code> (inbox reads, model probes, prompts, replies, memories).</li>
+    <li><b>Behaviour change to know</b>: a Rust Nous on a Grid now answers people with no order, once its model is up (a Claude Nous costs money).</li>
+    <li><b>Found, both Brains, not changed (owner’s call)</b>: a message a person writes while the model is composing is never answered until they write again (the Grid lists a thread only while its last word is theirs); and two threads that keep failing at the head of the list hold the others back.</li>
+    <li><b>Not done</b>: PRs 5–9 and 3b. Not tried on a real Grid, a real model or production.</li>
+  </ul>
+<pre>Class: A
+Property   TLA+ GridTalk.tla (3 people, 5 messages:   Lean GridTalk (theorem)                       PBT (cases x seeds)  Mutation caught
+           4,682 distinct states)
+P-CONV-01  AsksOnlyWhoWaited                          listed_means_the_person_spoke_last,           10,000 x 2           TLC (asks unlisted), PBT (answers the
+                                                      answered_were_waiting                                              last speaker; probes with nobody)
+P-CONV-02  AtMostPerCycle, RemembersWhatWasTaken      at_most_two, remembered_iff_taken             10,000 x 2           TLC (all threads; forgets), PBT (three; keeps refused)
+P-CONV-03  NeverTwiceInARow, CycleEnds (liveness)     never_doubled, not_listed_after_reply,        10,000 x 2           TLC (no guard), PBT (no guard), Python test (no guard)
+                                                      a_late_message_is_not_listed (the limit)
+Parity mutations caught: probes twice; marker not kept; goes on after a model failure; skips a bad thread.
+verification/run.sh twice: 67 TLA+ specs, 616 Lean theorems. cargo test: 175 passed; clippy clean.
+Brain with the live differential tests: 1771 passed. Swift: 108 tests, 2 skipped, 0 failures. Invariant gates: pass.
+A lint fix after the Brain run changed one error type in conversation.rs; clippy and cargo test were re-run after it, the Brain differential run was not.
+Not verified: a real Grid or model; production.</pre>
+
   <h2>Session 96 — 2026‑12‑05 · the mind and tool cycle on a Grid (P4 PR 3)</h2>
   <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
   <ul>

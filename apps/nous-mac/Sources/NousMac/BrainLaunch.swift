@@ -71,7 +71,8 @@ enum BrainLaunch {
         case .rust:
             // It joins a Grid too since port piece P3a (2026-12-04): it enrols, stays present and keeps the
             // Grid's time, and acts through chat. Each Grid tick moves its body, lets it see what changed and starts its mind and tool
-            // cycle (P4 PR 1–3); it does not yet answer people, work or trade by itself there (P4–P5).
+            // cycle, and it answers people in the Portal (P4 PR 1–4); it does not yet answer other Nous, work or trade by itself
+            // there (P4–P5).
             guard let program = rustProgram, isExecutable(program) else { return .failure(LaunchProblem(rustMissing)) }
             guard !s.configPath.isEmpty else { return .failure(LaunchProblem(noConfig)) }
             (executable, arguments, directory, config) = (program, [], s.brainDataDir.path, configFile(s))

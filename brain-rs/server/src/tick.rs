@@ -62,6 +62,8 @@ pub struct Mind {
     pub failed_since_reflection: i64,
     /// `_last_tool_tick` (`tool_loop.rs`).
     pub last_tool_tick: i64,
+    /// `_last_conversation_tick` (`conversation.rs`).
+    pub last_conversation_tick: i64,
     /// What the Nous perceives of its surroundings (`noesis_brain::aisthesis`), on a Grid.
     pub aisthesis: Aisthesis,
     /// `_world_sight_cache`: the parcels and the built objects last read from the Grid.
@@ -87,6 +89,7 @@ impl Default for Mind {
             last_decision_tick: -10_000,
             failed_since_reflection: 0,
             last_tool_tick: -10_000,
+            last_conversation_tick: -10_000,
             aisthesis: Aisthesis::default(),
             sight: None,
             sight_counter: 0,
@@ -232,6 +235,7 @@ impl Brain {
         mind.last_plan_tick = fresh.last_plan_tick;
         mind.last_decision_tick = fresh.last_decision_tick;
         mind.last_tool_tick = fresh.last_tool_tick;
+        mind.last_conversation_tick = fresh.last_conversation_tick;
         mind.last_tick_seen = None;
     }
 

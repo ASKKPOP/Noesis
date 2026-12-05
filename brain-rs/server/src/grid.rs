@@ -339,6 +339,26 @@ impl GridLink {
         }
     }
 
+    /// `post_conversation_reply`: the Nous's answer into a waiting thread; true when the Grid took
+    /// it. Never raises, and nothing is queued: the thread is listed again on a later tick.
+    pub async fn post_reply(&self, human_did: &str, text: &str) -> bool {
+        use noesis_brain::json::Value;
+        let body = Value::Object(vec![("human_did".into(), Value::Str(human_did.into())), ("text".into(), Value::Str(text.into()))]);
+        let path = "/api/v1/civic/conversation-inbox/reply";
+        let request = crate::grid_tools::Request { method: "POST".into(), path: path.into(), query: Vec::new(), body: Some(body) };
+        match crate::grid_tools::GridCaller::call(&self.caller(), request).await {
+            Ok((status, _)) if (200..300).contains(&status) => true,
+            Ok((status, _)) => {
+                eprintln!("[Brain] conversation reply rejected: status={status}");
+                false
+            }
+            Err(e) => {
+                eprintln!("[Brain] conversation reply error: {e}");
+                false
+            }
+        }
+    }
+
     /// Read the Grid's clock once (`fetch_clock`): its tick, kept as the Brain's, and the wait
     /// before the next look. `None` on any error, a non-2xx answer or an unreadable clock, which
     /// leaves the kept tick as it was.

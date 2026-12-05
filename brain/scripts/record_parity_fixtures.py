@@ -57,6 +57,7 @@ from scripts.parity_grid_chat import grid_chat_fixture
 from scripts.parity_float_repr import float_repr_fixture
 from scripts.parity_ticks import ticks_quiet_fixture
 from scripts.parity_grid_mind import ticks_grid_mind_fixture
+from scripts.parity_grid_talk import ticks_grid_talk_fixture
 from scripts.parity_grid_ticks import ticks_grid_body_fixture
 from scripts.parity_clock import own_clock_fixture
 from scripts.parity_hooks_wired import hooks_wired_fixture
@@ -885,6 +886,7 @@ FIXTURES = {
     "ticks_quiet": ticks_quiet_fixture,
     "ticks_grid_body": ticks_grid_body_fixture,
     "ticks_grid_mind": ticks_grid_mind_fixture,
+    "ticks_grid_talk": ticks_grid_talk_fixture,
     "own_clock": own_clock_fixture,
     "ticks_mind": ticks_mind_fixture,
     "llm_tools": llm_tools_fixture,
