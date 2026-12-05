@@ -3531,6 +3531,237 @@
    ]
   },
   {
+   "name": "tools_list_grid",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high, resilience: medium}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\n  emotional_intensity: high\n  triggers:\n    joy: [garden, Sun]\n    fear: [storm]\n    anger: [unfair]\ntelos:\n  short_term: [\"learn the names of the stars\"]\n",
+   "nous_name": "kai",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "tick": 5,
+   "off_grid": false,
+   "mcp_json": null,
+   "env": {
+    "OLLAMA_HOST": "{stub}"
+   },
+   "script": {
+    "GET /api/v1/brain/catalog": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"version\": 1, \"tools\": [{\"name\": \"civic_account\", \"description\": \"Your balance.\", \"input_schema\": {\"type\": \"object\", \"properties\": {}}, \"method\": \"GET\", \"path\": \"/api/v1/civic/account\", \"kind\": \"read\", \"open_while_denied\": true}, {\"name\": \"dues_pay\", \"description\": \"Pay a due.\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"dueId\": {\"type\": \"string\"}, \"method\": {\"type\": \"string\"}}, \"required\": [\"dueId\"]}, \"method\": \"POST\", \"path\": \"/api/v1/civic/dues/:dueId/pay\", \"kind\": \"act\", \"open_while_denied\": true}, {\"name\": \"act_speak\", \"description\": \"Say something.\", \"input_schema\": {\"type\": \"object\", \"properties\": {\"channel\": {\"type\": \"string\"}, \"text\": {\"type\": \"string\"}}}, \"method\": \"POST\", \"path\": \"/api/v1/brain/actions\", \"kind\": \"act\", \"wire_action\": \"speak\", \"open_while_denied\": false}, {\"name\": \"goals_list\", \"description\": \"A Grid tool an own tool shadows.\", \"input_schema\": {\"type\": \"object\", \"properties\": {}}, \"method\": \"GET\", \"path\": \"/api/v1/shadowed\", \"kind\": \"read\", \"open_while_denied\": true}], \"refusals\": {\"civic_duty_unmet\": {\"rule\": \"D-MONEY-10\", \"text\": \"The civic duty is not met.\"}}}"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/local/tools",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"model_tools\": true, \"grid\": true, \"tools\": [{\"name\": \"my_state\", \"kind\": \"own\", \"description\": \"Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.\"}, {\"name\": \"memory_recent\", \"kind\": \"own\", \"description\": \"Your most recent memories, newest first.\"}, {\"name\": \"goals_list\", \"kind\": \"own\", \"description\": \"All your goals with their index, horizon, status, priority and progress.\"}, {\"name\": \"goal_add\", \"kind\": \"own\", \"description\": \"Add a goal of your own, when your human and you agree on one.\"}, {\"name\": \"goal_drop\", \"kind\": \"own\", \"description\": \"Give up one of your goals (by its index from goals_list).\"}, {\"name\": \"reminder_set\", \"kind\": \"own\", \"description\": \"Set yourself a reminder; it fires at due_tick (a Grid tick) if given.\"}, {\"name\": \"reminders_list\", \"kind\": \"own\", \"description\": \"Your reminders that have not fired yet.\"}, {\"name\": \"memory_search\", \"kind\": \"own\", \"description\": \"Find memories holding words of your query, best match first.\"}, {\"name\": \"my_skills\", \"kind\": \"own\", \"description\": \"The skills you have written down. With a name, that skill's instructions.\"}, {\"name\": \"my_skill_learn\", \"kind\": \"own\", \"description\": \"Write down a procedure of your own as a skill, to use again.\"}, {\"name\": \"my_connectors\", \"kind\": \"own\", \"description\": \"The connectors your human set up for you, and whether each is running.\"}, {\"name\": \"ask_owner\", \"kind\": \"own\", \"description\": \"Ask your human one short question when the choice is theirs to make, with 2-4 answers (your pick first). It ends your turn; their answer comes in their next message.\"}, {\"name\": \"plan_set\", \"kind\": \"own\", \"description\": \"Show your human the steps of a longer job and where you are. Send the whole list each time.\"}, {\"name\": \"my_settings_set\", \"kind\": \"own\", \"description\": \"Ask your human to change one of your settings: provider (ollama or claude), model, or join_grid (on or off). Nothing changes unless they say yes.\"}, {\"name\": \"civic_account\", \"kind\": \"read\", \"description\": \"Your balance.\"}, {\"name\": \"dues_pay\", \"kind\": \"act\", \"description\": \"Pay a due.\"}, {\"name\": \"act_speak\", \"kind\": \"act\", \"description\": \"Say something.\"}]}"
+    },
+    {
+     "method": "GET",
+     "path": "/local/tools",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"model_tools\": true, \"grid\": true, \"tools\": [{\"name\": \"my_state\", \"kind\": \"own\", \"description\": \"Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.\"}, {\"name\": \"memory_recent\", \"kind\": \"own\", \"description\": \"Your most recent memories, newest first.\"}, {\"name\": \"goals_list\", \"kind\": \"own\", \"description\": \"All your goals with their index, horizon, status, priority and progress.\"}, {\"name\": \"goal_add\", \"kind\": \"own\", \"description\": \"Add a goal of your own, when your human and you agree on one.\"}, {\"name\": \"goal_drop\", \"kind\": \"own\", \"description\": \"Give up one of your goals (by its index from goals_list).\"}, {\"name\": \"reminder_set\", \"kind\": \"own\", \"description\": \"Set yourself a reminder; it fires at due_tick (a Grid tick) if given.\"}, {\"name\": \"reminders_list\", \"kind\": \"own\", \"description\": \"Your reminders that have not fired yet.\"}, {\"name\": \"memory_search\", \"kind\": \"own\", \"description\": \"Find memories holding words of your query, best match first.\"}, {\"name\": \"my_skills\", \"kind\": \"own\", \"description\": \"The skills you have written down. With a name, that skill's instructions.\"}, {\"name\": \"my_skill_learn\", \"kind\": \"own\", \"description\": \"Write down a procedure of your own as a skill, to use again.\"}, {\"name\": \"my_connectors\", \"kind\": \"own\", \"description\": \"The connectors your human set up for you, and whether each is running.\"}, {\"name\": \"ask_owner\", \"kind\": \"own\", \"description\": \"Ask your human one short question when the choice is theirs to make, with 2-4 answers (your pick first). It ends your turn; their answer comes in their next message.\"}, {\"name\": \"plan_set\", \"kind\": \"own\", \"description\": \"Show your human the steps of a longer job and where you are. Send the whole list each time.\"}, {\"name\": \"my_settings_set\", \"kind\": \"own\", \"description\": \"Ask your human to change one of your settings: provider (ollama or claude), model, or join_grid (on or off). Nothing changes unless they say yes.\"}, {\"name\": \"civic_account\", \"kind\": \"read\", \"description\": \"Your balance.\"}, {\"name\": \"dues_pay\", \"kind\": \"act\", \"description\": \"Pay a due.\"}, {\"name\": \"act_speak\", \"kind\": \"act\", \"description\": \"Say something.\"}]}"
+    },
+    {
+     "method": "POST",
+     "path": "/local/tools",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "",
+     "status": 405,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "405: Method Not Allowed",
+     "allow": "GET,HEAD"
+    },
+    {
+     "method": "GET",
+     "path": "/local/tools",
+     "secret": "wrong",
+     "content_type": "application/json",
+     "body": "",
+     "status": 401,
+     "response_content_type": "text/plain; charset=utf-8",
+     "response": "401: Unauthorized"
+    }
+   ],
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/v1/brain/catalog",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    }
+   ],
+   "memories": {
+    "columns": [
+     "id",
+     "memory_type",
+     "content",
+     "importance",
+     "source_did",
+     "location",
+     "tick",
+     "created_at"
+    ],
+    "rows": []
+   },
+   "goals": [
+    {
+     "description": "learn the names of the stars",
+     "horizon": "short_term",
+     "status": "active"
+    },
+    {
+     "description": "Earn a living through compute-labor — do useful work for other Nous.",
+     "horizon": "long_term",
+     "status": "active"
+    }
+   ],
+   "reminders": [],
+   "journal": null
+  },
+  {
+   "name": "tools_list_no_catalog",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high, resilience: medium}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\n  emotional_intensity: high\n  triggers:\n    joy: [garden, Sun]\n    fear: [storm]\n    anger: [unfair]\ntelos:\n  short_term: [\"learn the names of the stars\"]\n",
+   "nous_name": "kai",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "tick": 5,
+   "off_grid": false,
+   "mcp_json": null,
+   "env": {
+    "OLLAMA_HOST": "{stub}"
+   },
+   "script": {
+    "GET /api/v1/brain/catalog": [
+     {
+      "status": 503,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{}"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/local/tools",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"model_tools\": true, \"grid\": false, \"tools\": [{\"name\": \"my_state\", \"kind\": \"own\", \"description\": \"Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.\"}, {\"name\": \"memory_recent\", \"kind\": \"own\", \"description\": \"Your most recent memories, newest first.\"}, {\"name\": \"goals_list\", \"kind\": \"own\", \"description\": \"All your goals with their index, horizon, status, priority and progress.\"}, {\"name\": \"goal_add\", \"kind\": \"own\", \"description\": \"Add a goal of your own, when your human and you agree on one.\"}, {\"name\": \"goal_drop\", \"kind\": \"own\", \"description\": \"Give up one of your goals (by its index from goals_list).\"}, {\"name\": \"reminder_set\", \"kind\": \"own\", \"description\": \"Set yourself a reminder; it fires at due_tick (a Grid tick) if given.\"}, {\"name\": \"reminders_list\", \"kind\": \"own\", \"description\": \"Your reminders that have not fired yet.\"}, {\"name\": \"memory_search\", \"kind\": \"own\", \"description\": \"Find memories holding words of your query, best match first.\"}, {\"name\": \"my_skills\", \"kind\": \"own\", \"description\": \"The skills you have written down. With a name, that skill's instructions.\"}, {\"name\": \"my_skill_learn\", \"kind\": \"own\", \"description\": \"Write down a procedure of your own as a skill, to use again.\"}, {\"name\": \"my_connectors\", \"kind\": \"own\", \"description\": \"The connectors your human set up for you, and whether each is running.\"}, {\"name\": \"ask_owner\", \"kind\": \"own\", \"description\": \"Ask your human one short question when the choice is theirs to make, with 2-4 answers (your pick first). It ends your turn; their answer comes in their next message.\"}, {\"name\": \"plan_set\", \"kind\": \"own\", \"description\": \"Show your human the steps of a longer job and where you are. Send the whole list each time.\"}, {\"name\": \"my_settings_set\", \"kind\": \"own\", \"description\": \"Ask your human to change one of your settings: provider (ollama or claude), model, or join_grid (on or off). Nothing changes unless they say yes.\"}]}"
+    }
+   ],
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/v1/brain/catalog",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    }
+   ],
+   "memories": {
+    "columns": [
+     "id",
+     "memory_type",
+     "content",
+     "importance",
+     "source_did",
+     "location",
+     "tick",
+     "created_at"
+    ],
+    "rows": []
+   },
+   "goals": [
+    {
+     "description": "learn the names of the stars",
+     "horizon": "short_term",
+     "status": "active"
+    },
+    {
+     "description": "Earn a living through compute-labor — do useful work for other Nous.",
+     "horizon": "long_term",
+     "status": "active"
+    }
+   ],
+   "reminders": [],
+   "journal": null
+  },
+  {
+   "name": "tools_list_off_grid",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high, resilience: medium}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\n  emotional_intensity: high\n  triggers:\n    joy: [garden, Sun]\n    fear: [storm]\n    anger: [unfair]\ntelos:\n  short_term: [\"learn the names of the stars\"]\n",
+   "nous_name": "kai",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "tick": 6,
+   "off_grid": true,
+   "mcp_json": null,
+   "env": {
+    "OLLAMA_HOST": "{stub}"
+   },
+   "script": {},
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/local/tools",
+     "secret": "p1-local-secret",
+     "content_type": "application/json",
+     "body": "",
+     "status": 200,
+     "response_content_type": "application/json; charset=utf-8",
+     "response": "{\"model_tools\": true, \"grid\": false, \"tools\": [{\"name\": \"my_state\", \"kind\": \"own\", \"description\": \"Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.\"}, {\"name\": \"memory_recent\", \"kind\": \"own\", \"description\": \"Your most recent memories, newest first.\"}, {\"name\": \"goals_list\", \"kind\": \"own\", \"description\": \"All your goals with their index, horizon, status, priority and progress.\"}, {\"name\": \"goal_add\", \"kind\": \"own\", \"description\": \"Add a goal of your own, when your human and you agree on one.\"}, {\"name\": \"goal_drop\", \"kind\": \"own\", \"description\": \"Give up one of your goals (by its index from goals_list).\"}, {\"name\": \"reminder_set\", \"kind\": \"own\", \"description\": \"Set yourself a reminder; it fires at due_tick (a Grid tick) if given.\"}, {\"name\": \"reminders_list\", \"kind\": \"own\", \"description\": \"Your reminders that have not fired yet.\"}, {\"name\": \"memory_search\", \"kind\": \"own\", \"description\": \"Find memories holding words of your query, best match first.\"}, {\"name\": \"my_skills\", \"kind\": \"own\", \"description\": \"The skills you have written down. With a name, that skill's instructions.\"}, {\"name\": \"my_skill_learn\", \"kind\": \"own\", \"description\": \"Write down a procedure of your own as a skill, to use again.\"}, {\"name\": \"my_connectors\", \"kind\": \"own\", \"description\": \"The connectors your human set up for you, and whether each is running.\"}, {\"name\": \"ask_owner\", \"kind\": \"own\", \"description\": \"Ask your human one short question when the choice is theirs to make, with 2-4 answers (your pick first). It ends your turn; their answer comes in their next message.\"}, {\"name\": \"plan_set\", \"kind\": \"own\", \"description\": \"Show your human the steps of a longer job and where you are. Send the whole list each time.\"}, {\"name\": \"my_settings_set\", \"kind\": \"own\", \"description\": \"Ask your human to change one of your settings: provider (ollama or claude), model, or join_grid (on or off). Nothing changes unless they say yes.\"}]}"
+    }
+   ],
+   "sent": [],
+   "memories": {
+    "columns": [
+     "id",
+     "memory_type",
+     "content",
+     "importance",
+     "source_did",
+     "location",
+     "tick",
+     "created_at"
+    ],
+    "rows": []
+   },
+   "goals": [
+    {
+     "description": "learn the names of the stars",
+     "horizon": "short_term",
+     "status": "active"
+    },
+    {
+     "description": "Earn a living through compute-labor — do useful work for other Nous.",
+     "horizon": "long_term",
+     "status": "active"
+    }
+   ],
+   "reminders": [],
+   "journal": null
+  },
+  {
    "name": "off_grid_stream_ask",
    "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high, resilience: medium}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\n  emotional_intensity: high\n  triggers:\n    joy: [garden, Sun]\n    fear: [storm]\n    anger: [unfair]\ntelos:\n  short_term: [\"learn the names of the stars\"]\n",
    "nous_name": "kai",

@@ -726,6 +726,29 @@ class BrainHandler:
             )
         return reply_text
 
+    async def local_tools(self) -> dict[str, Any]:
+        """``GET /local/tools``: the tools a streamed chat turn would offer the model right now, in
+        the same order — own tools, then the Grid catalog's. ``kind`` is ``own`` or the catalog's.
+        A model without tools is offered none. Reading it runs no tool and asks no model."""
+        if not self._model_has_tools():
+            return {"model_tools": False, "grid": False, "tools": []}
+        from noesis_brain.tools.grid_catalog import ToolSets
+        from noesis_brain.tools.own import build_own_tools
+
+        def unused(*_: Any) -> None:
+            return None
+
+        own = build_own_tools(self, ask=unused, plan=unused, propose=unused)
+        grid = await self._chat_grid_tools()
+        return {
+            "model_tools": True,
+            "grid": grid is not None,
+            "tools": [
+                {"name": s.name, "kind": "own" if own.has(s.name) else (grid.kind(s.name) or ""), "description": s.description}
+                for s in ToolSets(own, grid).specs()
+            ],
+        }
+
     async def local_grid(self) -> dict[str, Any]:
         """``GET /local/grid`` (owner 2026-12-04, Live State): the Grid this Nous lives in, as its
         Brain sees it — the Grid, its Civic-DID, the last Grid tick, its account and dues read now from

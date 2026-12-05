@@ -151,3 +151,12 @@ async def handle_local_grid(
     if request.headers.get("X-Brain-Secret", "") != secret:
         raise web.HTTPUnauthorized()
     return web.json_response(await handler.local_grid())
+
+
+async def handle_local_tools(
+    request: web.Request, handler: "BrainHandler", secret: str
+) -> web.Response:
+    """``GET /local/tools``: what this Nous can do right now, for the app's list."""
+    if request.headers.get("X-Brain-Secret", "") != secret:
+        raise web.HTTPUnauthorized()
+    return web.json_response(await handler.local_tools())
