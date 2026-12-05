@@ -9,7 +9,7 @@ state hashes and the memory rows. The Rust Brain replays it
 (``brain-rs/server/tests/grid_mind_parity.rs``).
 
 Left out on purpose:
-- the cycles not ported yet (economic, property, social, reveal) and the conversation and
+- the cycles not ported yet (economic, property, social) and the conversation and
   peer-inbox cycles (their own fixtures) are switched off in the Python Brain; the work cycle
   runs and finds no Work;
 - the Grid's Nous API catalog answers 404, so no cycle is offered the Grid's tools (PR 3b).
@@ -50,7 +50,7 @@ STEP_ACTIONS = ("speak", "move", "tool_used")
 PER_DECISION = 20
 REFLECTION_HELD_S = 0.15
 #: The cycles of later pull requests.
-NOT_PORTED = ("economic", "property", "social", "reveal", "conversation", "peer_inbox")
+NOT_PORTED = ("economic", "property", "social", "conversation", "peer_inbox")
 
 
 def _feeds(nous: Any, regions: Any, connections: Any, nous_status: int = 200, regions_status: int = 200) -> dict[str, Any]:
