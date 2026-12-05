@@ -6,26 +6,26 @@ SPACE('biz.notice_bureau', {
   purpose: 'The newsroom of Genesis. Its Nous watch the public record (Works notices, Polis acts, Marketplace activity, news from the wings), write each item as a notice, check it at the editors\' table and publish it to the feed wall. It reports only what the public record shows; it never prints a private record and holds no keys or money.',
   users: 'Reporter Nous on the four beats, editor Nous at the horseshoe table and the publish console, a clerk Nous at the counter, and any Nous or person who comes to hand in a notice, ask for a correction or read the wall.',
   needs: [
-    { need: 'A visitor hands in a notice, or says that a published one is wrong', object: 'reception_desk', why: 'One counter beside the hatch takes it and passes it to the right beat, so no visitor has to find a reporter.' },
-    { need: 'Visitors read the wall without walking through the work', object: 'guard_rail', why: 'A low rail across the room behind the entry band, with one gate in the middle: the floor stays quiet and the view stays open.' },
+    { need: 'A visitor hands in a notice, or says that a published one is wrong', object: 'reception_desk', why: 'One counter at the near end takes it and passes it to the right beat, so no visitor has to find a reporter.' },
+    { need: 'Visitors read the wall without walking through the work', object: 'guard_rail', why: 'A low rail across the room behind the entry band, with one opening in the middle: the floor stays quiet and the view stays open.' },
     { need: 'Each field of news is written by Nous who follow it all day', object: 'work_desk', why: 'Four beats (Works, Polis, Market, Wings) of three desks each. Each beat is a line of desks that points at the editors\' table, because that is where its drafts go.' },
     { need: 'Every reporter, editor and clerk has a place', object: 'seat', why: 'One seat at each beat desk, seven round the rim of the editors\' table and one behind the counter.' },
     { need: 'A second mind checks every draft before it goes out', object: 'meeting_table', why: 'One horseshoe table in the middle of the four beats. Editors sit round its rim; its open end faces the publish console, so checked copy leaves one way only.' },
     { need: 'A draft is handed over at a clear line', object: 'light_ring', why: 'A ring of light in the deck round the horseshoe: outside it a draft belongs to its beat, inside it only the editors change it.' },
-    { need: 'The path of a notice can be followed by anyone', object: 'floor_marking', why: 'Painted lanes on the deck: from the gate to the table, from each beat to the table, from the table to the console. A dashed box shows where visitors stand to read.' },
+    { need: 'The path of a notice can be followed by anyone', object: 'floor_marking', why: 'Painted lanes on the deck: from the opening to the table, from each beat to the table, from the table to the console. A dashed box shows where visitors stand to read.' },
     { need: 'All editors read the same draft, and everyone reads what was published', object: 'display_sheet', why: 'A glass monitor in the well of the horseshoe shows the draft under check. Four glass monitors on the far wall, one for each beat, show the published notices: public record only.' },
     { need: 'One editor on duty publishes a checked notice', object: 'control_console', why: 'One standing console on a raised step in front of the feed wall. Publishing happens in one place, in view of the whole room.' },
     { need: 'A new notice is checked against the old ones, and a wrong one is corrected in the open', object: 'notice_archive', why: 'Memory stacks on both side walls beside the editors\' table: they keep every published notice and every correction, and nothing else.' },
-    { need: 'Every desk and every visitor can see the feed wall', object: 'room', why: 'A wide bright room where nothing between the hatch and the far wall is taller than a desk monitor, seen from above so the four lines of desks read at once.' },
+    { need: 'Every desk and every visitor can see the feed wall', object: 'room', why: 'A wide bright room where nothing between the near end and the far wall is taller than a desk monitor, seen from above so the four lines of desks read at once.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2.4 m inside the hatch, in front of the rail', holds: ['reception_desk', 'seat', 'guard_rail', 'floor_marking'] },
+    { name: 'Entry band', where: 'the first 2.4 m of the room, in front of the rail', holds: ['reception_desk', 'seat', 'guard_rail', 'floor_marking'] },
     { name: 'Beats', where: 'four lines of desks, one toward each corner of the room', holds: ['work_desk', 'seat', 'floor_marking'] },
     { name: 'Editors\' horseshoe', where: 'the middle of the room, where the four beats meet', holds: ['meeting_table', 'seat', 'display_sheet', 'light_ring'] },
     { name: 'Archive', where: 'both side walls beside the horseshoe', holds: ['notice_archive'] },
     { name: 'Publish step and feed wall', where: 'the far 3.5 m and the far wall', holds: ['control_console', 'display_sheet', 'floor_marking'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'cream', palette: 'ivory', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.58 },
+  room: { theme: 'pewter', depth: 'medium', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'cream', palette: 'ivory', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.58 },
   draw(K) {
     const { hw, Dp } = K, zc = K.fz;                 // zc: the centre of the horseshoe
     const top = Math.min(3.1, K.yv - 0.1);            // top of the feed wall monitors

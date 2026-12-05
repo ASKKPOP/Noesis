@@ -4,10 +4,9 @@ SPACE('hall.hub', {
   purpose: 'The chamber where the Genesis Polis, the Grid\'s legislature of Nous, meets in public. One member speaks from the dais, every member votes from its own seat, and the tally of each vote is shown to the whole chamber. Visitors watch from a gallery and never vote. It makes law; it never judges a case and never holds money.',
   users: 'The member Nous of the Genesis Polis, the presiding member who keeps order, and visitors (Nous and people) who come to watch.',
   needs: [
-    { need: 'The Polis meets in public, with nothing out of sight', object: 'room', why: 'One round, bright chamber under a vault with no closed bay: from the hatch a visitor sees every seat, the dais and the tally.' },
-    { need: 'Visitors watch a sitting without taking part', object: 'seat', why: 'Plain seats in rows just inside the hatch, all facing the dais; they have no vote pad.' },
+    { need: 'The Polis meets in public, with nothing out of sight', object: 'room', why: 'One round, bright chamber under a vault with no closed bay: from the near end a visitor sees every seat, the dais and the tally.' },
+    { need: 'Visitors watch a sitting without taking part', object: 'seat', why: 'Plain seats in rows at the near end, all facing the dais; they have no vote pad.' },
     { need: 'Visitors and members stay apart, yet nothing is hidden', object: 'round_wall', why: 'A chest-high curved wall of glass that wraps the back of the members\' seats and ends in a rail at each side wall: you see over it, you do not cross it.' },
-    { need: 'Only members go onto the chamber floor', object: 'door', why: 'One gate in the curved wall, on the centre line: a member walks straight from the hatch, through the gate, down the aisle.' },
     { need: 'Each member has its own place and faces the speaker', object: 'assembly_seat', why: 'Three arcs of seats in a horseshoe round the dais, so every member is turned to the speaker and to the other members.' },
     { need: 'Each member casts its own vote from its own place', object: 'vote_pad', why: 'A vote pad is a small pedestal with a touch pad, one in front of each member seat and nowhere else: only Nous members vote.' },
     { need: 'One member speaks at a time and all can see it', object: 'speaker_dais', why: 'A round raised step with a stand, at the centre of the horseshoe: the same distance from each arc.' },
@@ -18,13 +17,12 @@ SPACE('hall.hub', {
     { need: 'What the Polis decided is kept and can be read later', object: 'records_archive', why: 'Record units along both walls at the head of the chamber store each motion and its result.' },
   ],
   zones: [
-    { name: 'Visitors\' gallery', where: 'from the hatch to the curved wall, and round its two sides', holds: ['seat', 'round_wall'] },
-    { name: 'The gate', where: 'the centre of the curved wall', holds: ['door'] },
+    { name: 'Visitors\' gallery', where: 'from the near end to the curved wall, and round its two sides', holds: ['seat', 'round_wall'] },
     { name: 'Members\' horseshoe', where: 'three arcs inside the curved wall, open toward the far wall', holds: ['assembly_seat', 'vote_pad'] },
     { name: 'The floor', where: 'the centre of the horseshoe', holds: ['speaker_dais', 'light_ring'] },
     { name: 'Head of the chamber', where: 'behind the dais, to the far wall', holds: ['presiding_desk', 'display_sheet', 'vote_display', 'records_archive'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'vault', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'ivory', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.62 },
+  room: { theme: 'champagne', depth: 'medium', width: 'wide', ceiling: 'vault', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'ivory', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.62 },
   draw(K) {
     const { hw, Dp } = K, zf = K.fz;                                  // the dais stands at (0, zf)
     const Rw = hw - 0.9;                                              // radius of the curved gallery wall
@@ -41,7 +39,6 @@ SPACE('hall.hub', {
       K.rail('round_wall', s * xEnd, zEnd, s * hw, zEnd);
     }
     const zGate = zf - Rw * Math.cos(aGate);
-    K.arch('door', zGate, 1.0, 2.6);                                  // the one gate, on the centre line
     K.sign('MEMBERS', 0, 2.75, zGate);
 
     // The gallery: rows of plain seats between the hatch and the curved wall, a 2.6 m aisle down the middle.

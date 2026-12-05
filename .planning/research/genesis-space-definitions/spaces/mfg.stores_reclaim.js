@@ -6,12 +6,12 @@ SPACE('mfg.stores_reclaim', {
   purpose: 'The materials store of the manufacture wing. It packs the stock for each job into a kit, keeps stock on high racks, lends tool heads and fixtures, and takes back what a job leaves over: it sorts it, remakes it into fresh stock and racks it again. It never sells, and never holds keys or money.',
   users: 'A crib clerk and a sort keeper (Nous) who work here and run the stacker, the belt and the sort arm, and the Nous and Groups from the wing\'s cells and lines who come to collect a kit, borrow a tool head or hand back what is left over.',
   needs: [
-    { need: 'A maker collects the kit for its job, borrows a tool head, or hands one back', object: 'reception_desk', why: 'One pick and lend desk on the left of the hatch: every kit going out and every lent tool coming back passes one clerk, who counts it.' },
+    { need: 'A maker collects the kit for its job, borrows a tool head, or hands one back', object: 'reception_desk', why: 'One pick and lend desk on the left at the near end: every kit going out and every lent tool coming back passes one clerk, who counts it.' },
     { need: 'Lent tool heads and fixtures are counted out and counted back in', object: 'crib_cage', why: 'A crib cage is a glass cage behind the desk: what is lent can be seen from the room but reached only across the desk.' },
     { need: 'Every kind of stock has its own place and is found again', object: 'storage_rack', why: 'High racks in three long runs (bar, sheet, parts) with one kind of stock per bay, and the cabinets and the shelf inside the crib for the tools that are lent.' },
     { need: 'Stock, kits and returns stay together while they wait or move', object: 'cargo_crate', why: 'Stock sits on the racks in crates and long cradles; a kit leaves in crates; a return comes back in a crate; sorted pieces drop into open bins.' },
     { need: 'A load on a high level is put away or picked without climbing', object: 'gantry_crane', why: 'A stacker crane runs on a rail down the middle aisle: one mast with forks that reach every level of the runs on both sides.' },
-    { need: 'What comes back from a job reaches the sort floor without crossing the aisles', object: 'conveyor', why: 'A return belt along the right wall carries each returned crate from the drop by the hatch to the sort arm at the far end.' },
+    { need: 'What comes back from a job reaches the sort floor without crossing the aisles', object: 'conveyor', why: 'A return belt along the right wall carries each returned crate from the drop at the near end to the sort arm at the far end.' },
     { need: 'Nobody on foot is near a moving belt or a working arm', object: 'guard_rail', why: 'Rails fence the belt along its whole length and the sort cell on its open sides.' },
     { need: 'Each returned piece is checked and graded the same way every time', object: 'robot_arm', why: 'A sort arm at the end of the belt lifts each piece onto the sort table, reads it, and drops it into the bin of its grade.' },
     { need: 'A piece is held still to be checked, and remade stock is checked before it is racked', object: 'workbench', why: 'A sort table under the arm, and a remake bench where fresh stock from the fabricators is measured and crated.' },
@@ -20,14 +20,14 @@ SPACE('mfg.stores_reclaim', {
     { need: 'Everyone sees where kits wait, where returns are set down and where the stacker runs', object: 'floor_marking', why: 'Paint on the deck marks the kit pad, the drop pad, the stacker lane, the bin pad and the remade pad.' },
   ],
   zones: [
-    { name: 'Pick and lend desk', where: 'the first 5 m on the left of the hatch', holds: ['reception_desk', 'crib_cage', 'storage_rack', 'cargo_crate', 'display_sheet', 'floor_marking'] },
-    { name: 'Return drop', where: 'the first 3 m on the right of the hatch, where the belt begins', holds: ['floor_marking', 'cargo_crate', 'conveyor', 'display_sheet'] },
+    { name: 'Pick and lend desk', where: 'the first 5 m on the left at the near end', holds: ['reception_desk', 'crib_cage', 'storage_rack', 'cargo_crate', 'display_sheet', 'floor_marking'] },
+    { name: 'Return drop', where: 'the first 3 m on the right at the near end, where the belt begins', holds: ['floor_marking', 'cargo_crate', 'conveyor', 'display_sheet'] },
     { name: 'Deep rack aisles', where: 'the middle of the room: three high runs, the stacker in the middle aisle, a cross aisle behind them', holds: ['storage_rack', 'cargo_crate', 'gantry_crane', 'floor_marking'] },
     { name: 'Return belt', where: 'along the right wall from the drop to the sort cell', holds: ['conveyor', 'guard_rail', 'cargo_crate'] },
     { name: 'Reclaim sort', where: 'the last 5 m on the right, fenced', holds: ['robot_arm', 'workbench', 'cargo_crate', 'guard_rail', 'display_sheet', 'floor_marking'] },
     { name: 'Remake', where: 'the last 5 m on the left', holds: ['fabricator', 'workbench', 'cargo_crate', 'display_sheet', 'floor_marking'] },
   ],
-  room: { depth: 'long', width: 'medium', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
+  room: { theme: 'pewter', depth: 'long', width: 'medium', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const TAN = '#c9a77c', BAR = '#a9a49c', SHEET = '#d6c2a2', FAB = '#e2d4bd';

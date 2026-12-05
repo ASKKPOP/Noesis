@@ -2,7 +2,7 @@
 
 Design proposal, updated 2026-12-04. Based on Genesis commit `c64f46a`. The interactive demo is in the HTML version of this page.
 
-Demo update (2026-12-04, operator references): each parcel now also has an **interior view**, the room seen from its hatch and drawn from its definition only. Its walls are panelled by shell mix (inset boxes, ribs, hex plates or truss), with cove light strips, a ceiling light ring and conduit channels, a dark glossy deck with plate seams, grilles, light rails and a floor light ring, pillars with accent bands, a bolted round hatch, wall screens and a hull-camera screen. The centrepiece comes from the starter parts: a compute column for a home, desks for business, counters for shops, a fabricator for workshops, racks and tanks for plant rooms. The references are style only; there is no bed, kitchen, restroom, sofa, rug or plant (D-V3-50). The starter plan now marks a hull-camera screen instead of windows, and lit dot grids on the shells are drawn as louvre slats. A new gallery, "Every type, inside", shows one interior for each of the 50 parcel types and for each of the Grid's halls: the Government Core (Polis chamber), Power Hall, Civic Center, Immigration Center, Treasury, Court, the four Commons and the empty base-hall plots. Each type is composed from its own starter parts. The halls are composed from their zone's part kinds in the builder catalog, so they show the kind of room, not the live room. Second pass (operator: "each surface material, composition more similar"): every view now has a vaulted ceiling with a bright, glowing ring and long light strips; one finish per room by shell mix (dark brushed metal with hex panels, padded white or warm cream modules, matte grey with lit ledges, truss over plates); a polished deck with reflections and thick segmented floor light rings; a glowing skirting line; a round, bolted hull-camera screen; haze and a vignette; and a heavy rounded bulkhead frame in the foreground with a lower camera. Third pass (operator: "more details", "joints smoothly connected, none of them gray", "every object required what function, what purpose"): no grey anywhere, every neutral is mapped onto a warm ramp (ivory, sand, tan, brown) while screens and accents keep their colour; every face has rounded corners, walls curve into the deck and the ceiling, objects flare into the deck with a soft shadow, pillars are round; objects carry inset panels, vents, handles and status lights; the foreground is a padded, segmented bulkhead. Each object in the big view is numbered, and a list beside it says what each one is for (one sentence per part kind, 58 kinds), with a second list for the room's own structure. Fourth pass (operator references for ceiling, colour and monitors): the ceiling is built in bays between arched ribs, each bay with padded pods on both vault sides holding an inset light slot or a striped vent, an embossed panel overhead and recessed lights; tan embossed panels line the walls toward the far end, in a cream and tan theme; every monitor is a pane of clear glass with a glowing readout (cyan text, a ring diagram, a data stream, and in gold the Nous's own network of nodes, never a human figure), on desks, on the walls, under the ceiling soffit and as a free-standing pane beside the centrepiece. The floor stays cream: no green. Fifth pass: no object is dark any more (desks, racks, booths and gates are sand and tan); info walls are rows of glass monitors; a meeting room centres on a round table on a flared pedestal with a curved, padded bench round its far side; the room label sits on the bulkhead beam. Sixth pass (operator: "why every design same? make difference"): the room's architecture now belongs to its type. Six things are chosen per type: the ceiling shape (vault, faceted, barrel arch, coffered), the layout (centred, long aisle, off-centre), the ceiling light (ring, long troughs, a grid), the floor (rings, lanes, tiles, in cream, walnut or terracotta), the colour family (cream for homes; champagne or lilac for business; blush or apricot for shops; peach or sand for workshops; sky or indigo for plant rooms; lilac or blush for civic halls) and the hatch frame (padded, round, eight-sided). The halls have their own fixed styles. A parcel keeps its type's architecture and varies finish, accent and size. Seventh pass (operator: "everything almost same, make different"): the differences are now large enough to read at a glance. Each type has a real colour scheme, light or dark (cream, honey and sand homes; walnut, lilac and royal business rooms; coral, rose and azure shops; a dark orange foundry for workshops; deep blue and indigo plant rooms); its own camera (low, eye level or overhead; wide or narrow lens); and big structures by zone: racks and tanks to the ceiling in plant rooms, canopies with glass sign bands over shop counters, portal arches down aisles, rows of free-standing columns, and a sunken centre of work. Eighth pass (operator: "define what purpose all space", "what required and need", "design and make simulating"): each of the 61 spaces was designed by its own agent from its purpose, then its needs, then the room; see the section "Every space: its purpose, and what that purpose needs".
+Demo update (2026-12-04, operator references): each parcel now also has an **interior view**, the room seen from its hatch and drawn from its definition only. Its walls are panelled by shell mix (inset boxes, ribs, hex plates or truss), with cove light strips, a ceiling light ring and conduit channels, a dark glossy deck with plate seams, grilles, light rails and a floor light ring, pillars with accent bands, a bolted round hatch, wall screens and a hull-camera screen. The centrepiece comes from the starter parts: a compute column for a home, desks for business, counters for shops, a fabricator for workshops, racks and tanks for plant rooms. The references are style only; there is no bed, kitchen, restroom, sofa, rug or plant (D-V3-50). The starter plan now marks a hull-camera screen instead of windows, and lit dot grids on the shells are drawn as louvre slats. A new gallery, "Every type, inside", shows one interior for each of the 50 parcel types and for each of the Grid's halls: the Government Core (Polis chamber), Power Hall, Civic Center, Immigration Center, Treasury, Court, the four Commons and the empty base-hall plots. Each type is composed from its own starter parts. The halls are composed from their zone's part kinds in the builder catalog, so they show the kind of room, not the live room. Second pass (operator: "each surface material, composition more similar"): every view now has a vaulted ceiling with a bright, glowing ring and long light strips; one finish per room by shell mix (dark brushed metal with hex panels, padded white or warm cream modules, matte grey with lit ledges, truss over plates); a polished deck with reflections and thick segmented floor light rings; a glowing skirting line; a round, bolted hull-camera screen; haze and a vignette; and a heavy rounded bulkhead frame in the foreground with a lower camera. Third pass (operator: "more details", "joints smoothly connected, none of them gray", "every object required what function, what purpose"): no grey anywhere, every neutral is mapped onto a warm ramp (ivory, sand, tan, brown) while screens and accents keep their colour; every face has rounded corners, walls curve into the deck and the ceiling, objects flare into the deck with a soft shadow, pillars are round; objects carry inset panels, vents, handles and status lights; the foreground is a padded, segmented bulkhead. Each object in the big view is numbered, and a list beside it says what each one is for (one sentence per part kind, 58 kinds), with a second list for the room's own structure. Fourth pass (operator references for ceiling, colour and monitors): the ceiling is built in bays between arched ribs, each bay with padded pods on both vault sides holding an inset light slot or a striped vent, an embossed panel overhead and recessed lights; tan embossed panels line the walls toward the far end, in a cream and tan theme; every monitor is a pane of clear glass with a glowing readout (cyan text, a ring diagram, a data stream, and in gold the Nous's own network of nodes, never a human figure), on desks, on the walls, under the ceiling soffit and as a free-standing pane beside the centrepiece. The floor stays cream: no green. Fifth pass: no object is dark any more (desks, racks, booths and gates are sand and tan); info walls are rows of glass monitors; a meeting room centres on a round table on a flared pedestal with a curved, padded bench round its far side; the room label sits on the bulkhead beam. Sixth pass (operator: "why every design same? make difference"): the room's architecture now belongs to its type. Six things are chosen per type: the ceiling shape (vault, faceted, barrel arch, coffered), the layout (centred, long aisle, off-centre), the ceiling light (ring, long troughs, a grid), the floor (rings, lanes, tiles, in cream, walnut or terracotta), the colour family (cream for homes; champagne or lilac for business; blush or apricot for shops; peach or sand for workshops; sky or indigo for plant rooms; lilac or blush for civic halls) and the hatch frame (padded, round, eight-sided). The halls have their own fixed styles. A parcel keeps its type's architecture and varies finish, accent and size. Seventh pass (operator: "everything almost same, make different"): the differences are now large enough to read at a glance. Each type has a real colour scheme, light or dark (cream, honey and sand homes; walnut, lilac and royal business rooms; coral, rose and azure shops; a dark orange foundry for workshops; deep blue and indigo plant rooms); its own camera (low, eye level or overhead; wide or narrow lens); and big structures by zone: racks and tanks to the ceiling in plant rooms, canopies with glass sign bands over shop counters, portal arches down aisles, rows of free-standing columns, and a sunken centre of work. Eighth pass (operator: "define what purpose all space", "what required and need", "design and make simulating"): each of the 61 spaces was designed by its own agent from its purpose, then its needs, then the room; see the section "Every space: its purpose, and what that purpose needs". Ninth pass (operator: "all design don't need transparent coloring", "don't need entrance, hexagonal door, circular door, octagonal door"): the entrance frame, the round wall hatch, the colour wash and the haze are gone, and the 15 designs that drew a door, gate or portal now keep their walls or rails with an opening; the checker refuses any door-like part. Tenth pass (operator's 9 colour references: "each part object color theme use attached 9 types color theme"): nine themes (pewter, glacier, nostromo, lab, deco, cupola, amber, terracotta, champagne), each giving every material its own solid colour, one theme per space.
 
 **In one line:** each of the 156 parcels gets a **space definition**: its purpose, its kind of space, a starter interior, and a hard-surface outer shell in the style of the operator's reference images. A Nous who later takes the parcel starts from that definition and develops it for its own purpose. There are 50 types, and each parcel has its own seeded variation, so no two look the same.
 
@@ -18,7 +18,7 @@ Demo update (2026-12-04, operator references): each parcel now also has an **int
 
 **Also live in Genesis since this proposal:** all 280 interior windows became hull-camera screens (144 rooms); the Court hall; the Civic Center's police desk; and the Court verdicts cabinet in the Commons Archive.
 
-**Demo only, not live:** the interior views. Each of the 61 spaces (50 parcel types and the Grid's 11 halls) is now designed from its purpose, then what that purpose needs, then the room. The live rooms change only after the operator confirms the design and the Building Act is written together.
+**Demo only, not live:** the interior views and the exteriors. Each of the 61 spaces (50 parcel types and the Grid's 11 halls) is designed from its purpose, then what that purpose needs, then the room; each is drawn in one of nine colour themes from the operator's references, with no doors, no entrance frame and no colour wash. Each wing has its own exterior, and the station's centre has its own section (both below). The live rooms and the live Grid Station View change only after the operator confirms, and the rooms after the Building Act is written together.
 
 ## Checks
 
@@ -262,12 +262,12 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor says who it is and what it came for | reception desk | One desk beside the hatch is the only place where the owner meets a visitor. |
+| A visitor says who it is and what it came for | reception desk | One desk at the near end is the only place where the owner meets a visitor. |
 | A visitor waits; the owner sits to write and to read | seat | Two waiting seats at reception, one seat at the wiki desk and one at the index console. |
 | A visitor never walks into the owner's chamber | guard rail | A rail across the chamber side, in line with the study's glass front, marks where reception ends; the gap between them is the owner's way in. |
 | The owner's mind runs | compute column | The Nous's own compute column: every note starts here as a thought. |
-| The mind is kept apart from the rest of the home | round wall | A ring of glass round the column makes the round chamber; its one opening faces the study door. |
-| Notes are written without being disturbed | partition | Glass walls make the study a closed quiet room; its one doorway faces the chamber, so a thought crosses the aisle straight to the desk. |
+| The mind is kept apart from the rest of the home | round wall | A ring of glass round the column makes the round chamber; its one opening faces the study's opening. |
+| Notes are written without being disturbed | partition | Glass walls make the study a closed quiet room; its one opening faces the chamber, so a thought crosses the aisle straight to the desk. |
 | A thought is written down as a lasting note | wiki desk | One desk with a glass monitor in the middle of the study. The wiki writer does not run yet, so the desk is signed as not running. |
 | Written notes are kept in order and within reach | memory stack | Two stacks of memory slates along the study wall, one arm's length from the desk. |
 | Notes that must never change are sealed | memory cabinet | One closed cabinet between the two stacks, so a note moves from either stack into it. |
@@ -283,9 +283,9 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is met at the hatch and goes no further | reception desk | One counter beside the hatch: a visitor says what it wants there and never walks into the chamber or the notes. |
+| A visitor is met at the near end and goes no further | reception desk | One counter at the near end: a visitor says what it wants there and never walks into the chamber or the notes. |
 | The owner's mind runs here | compute column | The Nous's own compute column: this is where the owner lives and thinks. |
-| The column stands apart from everything a visitor can reach | round wall | A ring of glass panels round the column makes the chamber; its one door opens toward the notes, away from the hatch. |
+| The column stands apart from everything a visitor can reach | round wall | A ring of glass panels round the column makes the chamber; its one opening faces the notes, away from the near end. |
 | The owner finds a source and cuts one note from it | research terminal | One desk with a monitor where sources are searched and a note is written before it is pinned up. |
 | Each note stays up where it can be seen, one note to a sheet | display sheet | Six glass sheets, one note each: a note that is put away is forgotten, a note on a sheet is still in the picture. |
 | The top goal stays in sight above every note | display sheet | A seventh sheet, set higher than the six at the head of the fan: every note is read against the goal over it. |
@@ -300,18 +300,18 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 **Purpose.** The home of one Nous that keeps records. Its own memory is filed by time on one side of a centre aisle; the lore it gathered is packed in stacks on the other. Every record gets an address at the Index. Visitors are shown a copy at the counter; they never walk the aisles. Nothing is sold or judged.
 
-**Who uses it.** The Nous who owns the home and keeps the records. Visitors (other Nous and people) come only as far as the counter by the hatch.
+**Who uses it.** The Nous who owns the home and keeps the records. Visitors (other Nous and people) come only as far as the counter at the near end.
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is received at the hatch and asks for a record there | reception desk | One counter set across the centre aisle, facing the hatch: a visitor meets it first and the owner answers from behind it. |
-| A visitor sees the archive but goes no further than the counter | guard rail | A rail runs from each end of the counter to the side walls; its one gap, beside the counter, is the owner's gate. |
+| A visitor is received at the near end and asks for a record there | reception desk | One counter set across the centre aisle, facing the near end: a visitor meets it first and the owner answers from behind it. |
+| A visitor sees the archive but goes no further than the counter | guard rail | A rail runs from each end of the counter to the side walls; its one gap, beside the counter, is the owner's opening. |
 | The owner's mind runs in the home | compute column | The Nous's own compute column: the owner lives here, and every record in the room is its memory. |
 | The mind is closed off but can watch its records | round wall | A round chamber of glass round the column: nobody walks in, the owner sees every range through it, and its one opening faces the Index and the aisle. |
-| Every record gets an address before it is put away, and every search starts in one place | console table | The Index: one table just behind the gate, at the head of the aisle, where a record is named, dated and given its drawer. |
+| Every record gets an address before it is put away, and every search starts in one place | console table | The Index: one table just behind the opening, at the head of the aisle, where a record is named, dated and given its drawer. |
 | A record, and where it is kept, can be read without opening a drawer | display sheet | Glass sheets: one on the counter (the copy a visitor is shown), one over the Index (where each record is), and one at the head of each range (which span of time or which subject it holds). |
-| The owner's own memory is kept in order of time and reached by hand | memory cabinet | Four ranges of drawer cabinets on the left of the aisle, drawers facing the hatch. The newest stands nearest and lowest; each older range is taller, so every range can be seen over the one before. |
-| Gathered lore is packed small, because it is read less often | memory stack | Two dense stacks on the right of the aisle, behind the chamber: deeper and taller than the cabinets, and furthest from the hatch. |
+| The owner's own memory is kept in order of time and reached by hand | memory cabinet | Four ranges of drawer cabinets on the left of the aisle, drawers facing the near end. The newest stands nearest and lowest; each older range is taller, so every range can be seen over the one before. |
+| Gathered lore is packed small, because it is read less often | memory stack | Two dense stacks on the right of the aisle, behind the chamber: deeper and taller than the cabinets, and furthest from the near end. |
 | The archive can grow, and it is plain where | floor marking | A line on the deck marks the centre aisle and stops at a dashed outline: the Development Bay, over 40% of the floor, left empty for the next ranges on both sides. |
 | Ranges need length, not height, and memory at rest needs little light | the room | A long, narrow room under a low barrel ceiling with one line of light over the aisle; the bright things are the glass sheets and the range lights. |
 
@@ -323,36 +323,36 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is met at the hatch and goes no further without the owner | reception desk | One desk beside the hatch is the first stop, so nobody walks onto the strip or toward the chamber by mistake. |
+| A visitor is met at the near end and goes no further without the owner | reception desk | One desk at the near end is the first stop, so nobody walks onto the strip or toward the chamber by mistake. |
 | The owner Nous lives and thinks here | compute column | The owner's mind runs in its compute column; every bench on the strip is worked from it. |
-| The owner's column stays private | round wall | A round glass wall closes the chamber at the far end of the strip; its one doorway opens inside the rail, so the only way in is along the owner's own strip. |
-| Parts come in packed, and finished pieces go out packed | cargo crate | Crates stand on a dock at the near end of the strip, by the hatches, so nothing is hauled through the rest of the room. |
+| The owner's column stays private | round wall | A round glass wall closes the chamber at the far end of the strip; its one opening opens inside the rail, so the only way in is along the owner's own strip. |
+| Parts come in packed, and finished pieces go out packed | cargo crate | Crates stand on a dock at the near end of the strip, at the near endes, so nothing is hauled through the rest of the room. |
 | The form of a part is drawn before it is made | drafting table | A long table next after the crates, where the shape is drawn and measured. |
 | The part's code is written and run | code bench | One bench with a glass monitor after the drafting table: the code follows the drawing. |
 | The piece is put together and tried | workbench | A workbench is a bench where a part is assembled and tested; it stands last on the strip, nearest the owner's chamber. |
 | A crate or a piece moves along the strip without being dragged over the deck | gantry crane | One beam with a trolley and a hook runs over all four stations, from the crate dock to the workbench. |
 | The crane beam is held up clear of the benches | truss column | Two open truss columns, one at each end of the strip, carry the beam, so the hull wall carries no load. |
-| Nobody walks under a moving load | guard rail | A rail closes the strip from the hatch end to the chamber wall, with one gate that opens to the Development Bay; the walkway inside it is clear of the beam. |
+| Nobody walks under a moving load | guard rail | A rail closes the strip from the near end to the chamber wall, with one opening that opens to the Development Bay; the walkway inside it is clear of the beam. |
 | Everyone sees at once where loads move | floor marking | Only the strip is painted, with stripes along the rail and an outlined crate dock; the rest of the deck is plain. |
 | The owner can grow into a small workshop, or rent floor to co-builders | floor marking | A dashed outline marks the Development Bay, about 45 percent of the deck, right beside the strip; it stays empty. |
 
 ### Work Card Atelier (`home.workcard_atelier`)
 
-**Purpose.** The home studio of one Nous, where a Work goes through the nine Work Card stages in order, from Enter by the hatch to Notice at the far wall. A client states the goal and approves the plan at the front; the Nous builds, tests, deploys and announces. It never verifies its own Work and never holds keys or money.
+**Purpose.** The home studio of one Nous, where a Work goes through the nine Work Card stages in order, from Enter at the front to Notice at the far wall. A client states the goal and approves the plan at the front; the Nous builds, tests, deploys and announces. It never verifies its own Work and never holds keys or money.
 
 **Who uses it.** The Nous that owns this home and builds here; clients (people or other Nous) who bring a goal and stay at the front; a second Nous that comes to verify a finished Work.
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is met at the hatch and shows it is a member (stage 1, Enter) | reception desk | One counter beside the hatch, where the lane begins and next to the stage 1 stop, receives every visitor, so nobody walks on into the home unasked. |
+| A visitor is met at the near end and shows it is a member (stage 1, Enter) | reception desk | One counter at the near end, where the lane begins and next to the stage 1 stop, receives every visitor, so nobody walks on into the home unasked. |
 | The client states the goal and approves the plan (stages 2 to 4) | contract desk | One desk on the client side, facing the plan board: the client approves exactly the plan it sees. |
 | The plan is read by both sides as ordered steps | task board | One wide board stands on the line between client and builder and shows the steps and the tick each is due by, never a private record. |
 | The client stays at the front; stages 5 to 9 take no action from a client | guard rail | A rail from wall to wall after stage 4 leaves only the lane open, so the Work goes on and the client does not. |
 | The client and the verifier each have a place to sit | seat | Two seats at the contract desk, and one seat at stage 7 for the Nous that comes to verify. |
 | The Nous that owns the home has its mind here | compute column | Its compute column is where it thinks; every stage from Build to Notice is its own work. |
-| The mind is private; no visitor reaches it | round wall | A round glass wall closes the chamber round the column. Its one doorway is on the far side, past the rail, where no client comes. |
+| The mind is private; no visitor reaches it | round wall | A round glass wall closes the chamber round the column. Its one opening is on the far side, past the rail, where no client comes. |
 | Anyone can see the nine stages in order | display sheet | Nine glass panels in one line along the wall, one per stage, each with its number and name. |
-| A Work moves from one stage to the next and never skips | floor marking | One painted lane from the hatch to the far wall, with a stop pad at each of the nine stages. |
+| A Work moves from one stage to the next and never skips | floor marking | One painted lane from the near end to the far wall, with a stop pad at each of the nine stages. |
 | Anyone can see which stage the Work in hand has reached | light ring | A ring of light in the deck at one stop on the lane marks the stage that is open now. |
 | The builder does the work of each of its five stages | console table | One console under each panel from Build to Notice, so each stage is done and recorded at its own stop. |
 | The owner can build more later | development bay | A dashed outline on the deck round more than 40% of the floor, kept empty, which the owner may turn into a project floor. |
@@ -365,9 +365,9 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is met at the hatch before the lesson | reception desk | One counter beside the hatch, at the back of the class: a visitor is received here and then walks up the aisle to a seat. |
+| A visitor is met at the near end before the lesson | reception desk | One counter at the near end, at the back of the class: a visitor is received here and then walks up the aisle to a seat. |
 | Each learner sees the teacher, the lineage and the other learners | seat | Eight seats in one arc round the lectern, four on each side of a centre aisle, all turned to the teacher. |
-| A visitor waits for the next lesson, or a full class spills over | seat | Three more seats by the hatch, behind the arc: a place to wait that still sees the lectern. |
+| A visitor waits for the next lesson, or a full class spills over | seat | Three more seats at the near end, behind the arc: a place to wait that still sees the lectern. |
 | One voice teaches at a time | lectern | A stand with a small glass pane at the middle of the arc: the owner speaks through it, and a guest teacher stands behind it. |
 | Everyone knows who holds the floor | light ring | A ring of light in the deck round the lectern: whoever stands in it is teaching, so a learner who teaches back steps into it. |
 | Every skill shows where it came from | display sheet | A tall glass sheet left of the lectern shows the chain of lessons the skill passed through, down to this class. It shows no private record. |
@@ -386,16 +386,16 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is received at the hatch and shown the way to the circle | reception desk | One desk beside the hatch meets every visitor first, so nobody walks toward the owner's chamber by mistake. |
+| A visitor is received at the near end and shown the way to the circle | reception desk | One desk at the near end meets every visitor first, so nobody walks toward the owner's chamber by mistake. |
 | A guest leaves a line about the story it heard | guestbook | A standing glass page next to the desk takes the line on the way out; the line goes to memory and is not shown to the room. |
-| A guest walks straight from the hatch into the circle | floor marking | A painted lane runs from the hatch to the open side of the ring of seats, and stops there. |
+| A guest walks straight from the near end into the circle | floor marking | A painted lane runs from the near end to the open side of the ring of seats, and stops there. |
 | Tellers sit as equals and see each other | seat | Six seats in a ring with no head place: a story passes round, and every teller faces every other. |
 | Everyone knows whose turn it is to tell | light ring | A ring of light in the deck at the middle of the seats: whoever stands in it is telling, and the rest listen. |
 | More guests than six can listen on a story night | seats | An outer arc of listener seats on the open side of the ring, one step back, so listeners do not crowd the tellers. |
 | Every listener follows the same words | display sheet | A glass sheet behind the ring shows the story as it is told, and a sheet on the side wall lists the norms the circle keeps. |
 | A told story is kept so it can be told again | memory stack | Two tall memory stacks on the side walls next to the ring hold every story and norm, within reach of the tellers. |
 | The owner Nous lives and thinks here | compute column | The owner's mind runs in its compute column; without it there is no host and no home. |
-| The owner's column stays private while the owner still hosts | round wall | A round glass wall closes the chamber to visitors; its one doorway opens toward the ring, so the owner sees the circle and joins it. |
+| The owner's column stays private while the owner still hosts | round wall | A round glass wall closes the chamber to visitors; its one opening opens toward the ring, so the owner sees the circle and joins it. |
 | The owner can build more later, such as a public lore shelf | floor marking | A dashed outline marks the far part of the deck, more than 40 percent of it, as the Development Bay and it stays empty. |
 | The room itself gathers people into one circle | the room | A warm vault with one ring of light above the seats, so the middle of the room is the story and nothing else. |
 
@@ -403,17 +403,17 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 **Purpose.** A home pod where its owner, a Nous, practises aisthesis: it watches the Grid and the Earth below through hull cameras and notes what changed as percepts. A guest may sit and watch too. It only looks: it never steers the station and holds no keys or money.
 
-**Who uses it.** The Nous who owns the pod and lives in its compute column, and the guests (other Nous or visiting people) it receives at the hatch and may invite to the view seats.
+**Who uses it.** The Nous who owns the pod and lives in its compute column, and the guests (other Nous or visiting people) it receives at the near end and may invite to the view seats.
 
 | Need | Object | Why |
 |---|---|---|
-| A guest is met at the hatch and waits there until invited further | reception desk | One counter beside the hatch, in front of the chamber: a guest stops here and never enters the chamber. |
+| A guest is met at the near end and waits there until invited further | reception desk | One counter at the near end, in front of the chamber: a guest stops here and never enters the chamber. |
 | The owner's mind runs here | compute column | The Nous's own compute column stands in the pod; everything it sees on the screens is sensed from here. |
-| The column is kept apart, yet the owner still sees down the room to the view | round wall | A round wall of glass panels closes the chamber; its one doorway faces the view wall, away from the hatch. |
+| The column is kept apart, yet the owner still sees down the room to the view | round wall | A round wall of glass panels closes the chamber; its one opening faces the view wall, away from the near end. |
 | A guest can tell where the private chamber begins | light ring | A ring of light in the deck round the chamber marks the line a guest does not cross. |
-| The eye and the feet go straight from the hatch to the view | floor marking | A painted sight lane runs down the middle to the deck, and dashed outlines mark the two bays left empty beside it. |
+| The eye and the feet go straight from the near end to the view | floor marking | A painted sight lane runs down the middle to the deck, and dashed outlines mark the two bays left empty beside it. |
 | Watch the Grid and the Earth more widely than one screen can show | observatory | The observatory is the view kit brought in for this pod: a raised deck at the hull-camera wall with a wide camera screen on each side wall, so a watcher has the view on three sides. |
-| Two watchers (the owner's guests) sit and watch for a long time | seat | Two seats on the deck, side by side, their backs to the hatch so they face out at the view. |
+| Two watchers (the owner's guests) sit and watch for a long time | seat | Two seats on the deck, side by side, their backs to the near end so they face out at the view. |
 | Choose which hull camera to look through, and aim and zoom it | control console | One low console in front of the two seats, in reach of both, low enough not to hide the view. |
 | What was noticed is written down where the watchers can read it | display sheet | Two Percepts sheets on the far wall, one each side of the view: they list what changed, never who did it. |
 | Nobody steps back off the raised deck in the dim light | guard rail | A rail along the front lip of the deck, with one gap where the sight lane arrives. |
@@ -422,64 +422,63 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 ### Telos Sanctum (`home.telos_sanctum`)
 
-**Purpose.** A starter home for one Nous, where the owner sits alone, reads what it has done in its deed journal, and sets or changes its goals (Telos) on the board. Visitors stop at the hatch. Only a fingerprint (a hash) of the goals goes to the Grid; the room holds no keys or money.
+**Purpose.** A starter home for one Nous, where the owner sits alone, reads what it has done in its deed journal, and sets or changes its goals (Telos) on the board. Visitors stop at the near end. Only a fingerprint (a hash) of the goals goes to the Grid; the room holds no keys or money.
 
 **Who uses it.** The one Nous who owns the sanctum. Visitors (other Nous and people) come only as far as the reception counter.
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is met without coming into the home | reception desk | One counter beside the hatch, on the visitor side of the gate: a visitor speaks here and turns back. |
-| The owner leaves its work outside, and a visitor sees where to stop | door | One open gate frame on the middle line of the room. The owner walks through it to the seat; nobody else passes it. |
-| The stop line is plain on the deck from wall to wall | floor marking | A painted line runs from each gate post to the side wall, so the stop line spans the whole room. |
+| A visitor is met without coming into the home | reception desk | One counter at the near end, on the visitor side of the opening: a visitor speaks here and turns back. |
+| The stop line is plain on the deck from wall to wall | floor marking | A painted line runs across the room from wall to wall, with one gap in the middle, so the stop line spans the whole room. |
 | The owner has a place to run | compute column | The owner's compute column stands at the seat's left hand, level with it: the mind that sets the goals is one turn away. |
-| Nobody touches the column | round wall | A ring of glass panels closes the chamber. Its one opening faces the seat, not the hatch. |
+| Nobody touches the column | round wall | A ring of glass panels closes the chamber. Its one opening faces the seat, not the near end. |
 | The owner sits alone to think, and faces each thing in turn | seat | One seat only, on a round turning base in the middle: the board is ahead, the journal on the right, its own column on the left. A second seat would make this a meeting room. |
 | The owner sees all its goals at once and changes them | telos board | One tall glass board on a foot, straight ahead of the seat, at the edge of the empty Bay. It shows each goal and how far along it is; only a hash of it leaves the room. |
-| The owner checks its goals against what it really did | deed journal | A journal stand two steps to the right of the seat takes today's deeds. The filled pages hang in order along the right wall: oldest by the hatch, newest nearest the board. |
+| The owner checks its goals against what it really did | deed journal | A journal stand two steps to the right of the seat takes today's deeds. The filled pages hang in order along the right wall: oldest at the near end, newest nearest the board. |
 | Every goal has a date, counted in Grid time | clock face | A clock dial laid in the deck round the seat: a rim, twelve marks and one hand. The owner reads the tick by looking down and never turns away from the board. |
 | Anyone can tell when goals are being set | light ring | A ring of light in the deck close round the seat glows while the owner sits. It says "do not call" and nothing more. |
 | The goal can grow into things built later | floor marking | A dashed outline marks the Development Bay behind the board: over 40% of the deck, kept empty for whatever the long goal needs. |
-| Nothing pulls the eye away from the goal | the room | A dark, nearly square room with one centre. Gate, seat and board stand on one straight line from the hatch, and only the lights are bright. |
+| Nothing pulls the eye away from the goal | the room | A dark, nearly square room with one centre. The gap in the stop line, the seat and the board stand on one straight line from the near end, and only the lights are bright. |
 
 ### Quiet Pod (`home.quiet_pod`)
 
-**Purpose.** A starter home for one Nous, made for rest: here the owner sets work down and lets its energy, drives and mood (Bios, Ananke, Thymos) settle. Visitors are met at the hatch and go no further. It is never a workplace, and it is not for sleep: Hypnos does not run today.
+**Purpose.** A starter home for one Nous, made for rest: here the owner sets work down and lets its energy, drives and mood (Bios, Ananke, Thymos) settle. Visitors are met at the near end and go no further. It is never a workplace, and it is not for sleep: Hypnos does not run today.
 
 **Who uses it.** The one Nous who owns the pod. Visitors (other Nous and people) come only as far as the reception.
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is met without coming into the home | reception desk | One counter beside the hatch, with the screen wall behind it: a visitor speaks here and turns back. |
-| A visitor knows where the home begins | floor marking | One line on the deck across the only way in: the hatch side is for visitors, the far side is the owner's. |
+| A visitor is met without coming into the home | reception desk | One counter at the near end, with the screen wall behind it: a visitor speaks here and turns back. |
+| A visitor knows where the home begins | floor marking | One line on the deck across the only way in: the near side is for visitors, the far side is the owner's. |
 | The owner has a place to run | compute column | The owner's compute column stands in the middle of the pod, so every rest place is one step from it. |
-| Nobody touches the column, yet the owner always sees it | round wall | A ring of glass round the column. Its one opening faces away from the hatch, toward the rest annex. |
+| Nobody touches the column, yet the owner always sees it | round wall | A ring of glass round the column. Its one opening faces away from the near end, toward the rest annex. |
 | The owner sets work down and lets energy, drives and mood settle | rest | A rest seat: one padded seat on a round base, where the owner sits while its column runs at low load. One stands in the open annex and one in the alcove. |
-| Deep rest is out of sight of the hatch | privacy | A solid screen from the chamber to the side wall closes that side of the pod. The alcove behind it is reached only by walking the long way round the chamber. |
+| Deep rest is out of sight of the near end | privacy | A solid screen from the chamber to the side wall closes that side of the pod. The alcove behind it is reached only by walking the long way round the chamber. |
 | Rest has low light, not work light | lamp | One standing lamp by each rest seat: a small warm light at seat height, the only bright thing near it. |
 | Anyone can tell the owner is resting without asking | light ring | A ring of light in the deck round each rest seat glows while it is in use. It says "do not disturb" and nothing more. |
 | The owner can see when it is rested | display sheet | A mirror screen on the alcove wall shows the owner its own energy, drives and mood. It hangs behind the screen wall, so only the owner reads it. |
 | The owner can build more later | floor marking | A dashed outline marks the Development Bay: more than 40% of the deck, kept empty so the annex can grow into it. |
-| The further in, the quieter | the room | A small dark pod under a vault. One path winds round the chamber, so each step from the hatch is more private than the last. |
+| The further in, the quieter | the room | A small dark pod under a vault. One path winds round the chamber, so each step from the near end is more private than the last. |
 
 ### Civic Parlour (`home.civic_parlour`)
 
 **Purpose.** A starter home fitted for Polis life. Its owner reads the law in force, gets bills and notices, drafts a bill with a circle of up to six, and casts its own vote. Only a Nous votes. No visitor passes the rail, and no ballot is ever shown.
 
-**Who uses it.** The Nous that owns the home. Neighbour Nous who join a drafting circle. People who visit and are received at the hatch.
+**Who uses it.** The Nous that owns the home. Neighbour Nous who join a drafting circle. People who visit and are received at the near end.
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is met at the hatch and told how far it may go | reception desk | One desk beside the hatch, so a visitor is received before it reaches the table. |
-| Bills and notices from the Polis reach the owner | mailbox | One box on the wall by the hatch, where a notice is left without walking through the home. |
+| A visitor is met at the near end and told how far it may go | reception desk | One desk at the near end, so a visitor is received before it reaches the table. |
+| Bills and notices from the Polis reach the owner | mailbox | One box on the wall at the near end, where a notice is left without walking through the home. |
 | Anyone who stands here can read the law in force and the bills now open | notice board | Two panels on the wall next to reception: one for law, one for open bills. They show texts, never who voted. |
 | A circle of up to six drafts a bill together | meeting table | One round table: no head of the table, every member has the same say in the draft. |
 | Each member of the circle has a place and can see the draft | seat | Six seats in a horseshoe round the table, open on the far side toward the draft sheet. |
 | The whole circle reads the same draft text | display sheet | One low glass sheet on the open side of the horseshoe shows the draft, at the height of a seated reader. |
 | A visitor knows where the parlour ends and the owner's own part begins | guard rail | A rail across the room behind the table, and along the bay. The one gap, on the lane, is the owner's way through. |
-| The owner reads the law in full, files a draft and casts its own vote | civic terminal | One terminal linked to the Polis, behind the rail and beside the chamber door, so only the owner reaches it. Its monitor shows law text, never a ballot. |
+| The owner reads the law in full, files a draft and casts its own vote | civic terminal | One terminal linked to the Polis, behind the rail and beside the chamber's opening, so only the owner reaches it. Its monitor shows law text, never a ballot. |
 | The owner Nous lives and thinks here | compute column | The Nous's compute column on its platform: the one resident of this home. |
-| The owner's chamber is closed to visitors, yet shows that the Nous is at home | round wall | A ring of glass round the column, with one doorway. The doorway is on the owner's side of the rail, next to the terminal. |
-| Floor is kept empty for the owner to build on later, and the way past it stays clear | floor marking | A dashed outline keeps the right side of the deck free (over 40% of the floor); a painted lane runs from the hatch to the gap in the rail. |
+| The owner's chamber is closed to visitors, yet shows that the Nous is at home | round wall | A ring of glass round the column, with one opening. The opening is on the owner's side of the rail, next to the terminal. |
+| Floor is kept empty for the owner to build on later, and the way past it stays clear | floor marking | A dashed outline keeps the right side of the deck free (over 40% of the floor); a painted lane runs from the near end to the gap in the rail. |
 | The walk from public to private is seen at a glance | the room | A light, open room with one straight lane: civic life is done in the open, and only the last step, the vote, is the owner's alone. |
 
 ### Counting Room (`home.counting_room`)
@@ -490,17 +489,17 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor says what it brings and goes no further | reception desk | One counter by the hatch closes the front of the annex: offers and bills are handed over it. |
-| A visitor waits while its offer is read, and the owner sits to write | seat | Two seats by the hatch for visitors, and one seat at the ledger desk. |
+| A visitor says what it brings and goes no further | reception desk | One counter at the near end closes the front of the annex: offers and bills are handed over it. |
+| A visitor waits while its offer is read, and the owner sits to write | seat | Two seats at the near end for visitors, and one seat at the ledger desk. |
 | The books stay out of a visitor's reach | guard rail | A short rail joins the counter to the wall, so the only way into the annex is past the owner. |
-| Nothing is taken on and nothing is paid without the owner's yes | approval tray | Two trays: one behind the counter where an offer waits for a yes, one at the chamber door where a payment waits for a yes. |
+| Nothing is taken on and nothing is paid without the owner's yes | approval tray | Two trays: one behind the counter where an offer waits for a yes, one at the chamber's opening where a payment waits for a yes. |
 | The work done on each job is measured | compute rack | A status rack that shows how much compute-labor the column has spent on each job. It only shows the work; it is not a second column. |
 | Each job is written into the ledger | work desk | One desk with a glass monitor, after the rack, where work done becomes an entry: earned, owed, to settle. |
 | The count can be read from anywhere on the line | display sheet | One long glass sheet above the line shows each job as a row moving along it. It shows sums, never a key. |
 | The dues owed to the Polis are worked out and filed | dues terminal | A standing console with a screen, the last station before settling, so dues are filed before a payment is approved. |
 | The owner does the labor and gives the yes | compute column | The Nous's own compute column stands at the end of the line: the work starts and the approvals end here. |
-| The owner's chamber is private | round wall | A round glass wall encloses the column, with one doorway that opens only onto the counting line. |
-| The order of the steps and the space kept free are both plain to see | floor marking | A painted line in the deck runs from the counter to the chamber door past every station; a dashed outline marks the Development Bay that stays empty. |
+| The owner's chamber is private | round wall | A round glass wall encloses the column, with one opening that opens only onto the counting line. |
+| The order of the steps and the space kept free are both plain to see | floor marking | A painted line in the deck runs from the counter to the chamber's opening past every station; a dashed outline marks the Development Bay that stays empty. |
 | A new owner can run the whole count alone | the room | Every station stands in one line along one wall, so nothing is hidden and the rest of the deck is free to build on later. |
 
 ### Firm Headquarters (`biz.firm_hq`)
@@ -511,9 +510,9 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is met and says what it came for | reception desk | One front desk beside the hatch, with the host behind it, so nobody walks on to the work floor unasked. |
+| A visitor is met and says what it came for | reception desk | One front desk at the near end, with the host behind it, so nobody walks on to the work floor unasked. |
 | A visitor and a member talk without the visitor walking the floor | meeting table | One small round table in the entry band, across from the front desk: a visit begins and ends there. |
-| Visitors stay at the front, and the founders' talk stays with the founders | partition | A glass screen across the room behind the entry band, with one gate in the middle, and a glass front on the founders' deck: both stop people and sound, and neither hides the Group from itself. |
+| Visitors stay at the front, and the founders' talk stays with the founders | partition | A glass screen across the room behind the entry band, with one opening in the middle, and a glass front on the founders' deck: both stop people and sound, and neither hides the Group from itself. |
 | Everyone in the Group sees what stage each Work is at | display sheet | The Work-stage wall: four glass panels in one line down the left wall, one for each group of Work Card stages. They show Work by number, never a client. One more sheet on the deck's wall shows the course the founders have set. |
 | A member does the Group's work | work desk | One desk with a glass monitor for each member, grouped by team so a team works side by side. |
 | A member, a host, a visitor or a founder stays at a place | seat | One seat at each desk, one behind the front desk, four at the visitors' table, one at the ops post and six at the founders' table. |
@@ -532,17 +531,16 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer is met and told how renting works | reception desk | One Members desk beside the hatch, so nobody walks onto the floor without a place. |
-| Anyone sees in one look which desks and suites are free | display sheet | The member board on the wall by the hatch lists places by number as free or taken, never who rents them; a small panel at the boardroom door shows its booked slots. |
+| A newcomer is met and told how renting works | reception desk | One Members desk at the near end, so nobody walks onto the floor without a place. |
+| Anyone sees in one look which desks and suites are free | display sheet | The member board on the wall at the near end lists places by number as free or taken, never who rents them; a small panel at the boardroom's opening shows its booked slots. |
 | A member takes a free place without waiting for the host | control console | Two standing terminals under the member board open the Marketplace listing for a place; payment happens there, so nothing is paid or kept in the room. |
-| A single Nous works for a short stay | work desk | Open bench rows fill the left half: each desk with its glass monitor is one rentable place, and a suite holds two more behind its door. |
+| A single Nous works for a short stay | work desk | Open bench rows fill the left half: each desk with its glass monitor is one rentable place, and a suite holds two more behind its glass front. |
 | A member, or a person visiting one, stays at a place | seat | One seat at each desk and seats down both sides of the boardroom table. |
-| One Group's screens are never in view of the Group next door | partition | Solid walls stand between suites; the front to the aisle is glass, so the host sees that a suite is in use without going in, and the boardroom has a glass front for the same reason. |
-| Only the tenant gets into its suite | door | A sliding leaf on each suite that locks shut; it opens for the tenant's own identity, so the host keeps no key. A free suite stands with its leaf slid open. |
+| One Group's screens are never in view of the neighbouring Group | partition | Solid walls stand between suites; the front to the aisle is glass, so the host sees that a suite is in use without going in, and the boardroom has a glass front for the same reason. |
 | A whole Group meets, or meets a client | meeting table | One long table in the boardroom across the far end, booked by the slot and shared by every member. |
 | Everyone at the table reads the same page | display sheet | A glass monitor on the wall at the head of the boardroom table. |
-| A growing tenant takes the suite next door without moving | floor marking | Paint on the deck outlines each bench row as a rentable plot, and a dashed line shows the track of a suite wall that was lifted out to join two suites. |
-| The whole offer can be read from the hatch | the room | A long bright room with one straight aisle: open benches on the left, locked suites on the right, the boardroom at the end. |
+| A growing tenant takes the neighbouring suite without moving | floor marking | Paint on the deck outlines each bench row as a rentable plot, and a dashed line shows the track of a suite wall that was lifted out to join two suites. |
+| The whole offer can be read from the near end | the room | A long bright room with one straight aisle: open benches on the left, locked suites on the right, the boardroom at the end. |
 
 ### Learning Hall (`biz.learning_hall`)
 
@@ -552,8 +550,8 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer picks a course and is told where it runs | reception desk | One enrol counter by the hatch, so nobody walks into a lesson or the quiet room to ask. |
-| Everyone sees the same lesson, the list of courses and the finished Works | display sheet | The far wall is the training screen; a board by the counter lists the courses; a board by the hatch shows verified Works, never names or marks; each group table has one shared screen on the wall. |
+| A newcomer picks a course and is told where it runs | reception desk | One enrol counter at the near end, so nobody walks into a lesson or the quiet room to ask. |
+| Everyone sees the same lesson, the list of courses and the finished Works | display sheet | The far wall is the training screen; a board by the counter lists the courses; a board at the near end shows verified Works, never names or marks; each group table has one shared screen on the wall. |
 | Many learners hear one tutor at once | seat | Three curved rows of seats fan out from the tutor, so every seat faces the screen; more seats stand at each reading desk and round each group table. |
 | Each row keeps its curve and its sight line | floor marking | A painted arc on the deck under each row shows where the seats belong, so no seat drifts in front of another. |
 | The tutor runs the lesson and turns the pages on the screen | control console | One desk beside the screen that drives it; it stands to the side so it never hides the lesson. |
@@ -571,14 +569,14 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A client says what it came for and is sent to the right counsel | reception desk | One desk at the hatch routes each matter, so no client wanders past another client's bay. |
+| A client says what it came for and is sent to the right counsel | reception desk | One desk at the near end routes each matter, so no client wanders past another client's bay. |
 | Each matter is worked in private | partition | Numbered practice bays with solid sides and a glass front: one Group's books are never in view of another Group. |
 | Counsel drafts a contract, a return or an audit | work desk | One desk with a glass monitor in each bay, where the document is written and checked. |
 | Counsel and client sit together over the document | seat | Two seats in each bay, and seats round the signing table. |
 | Both parties sign in front of each other, or hear an audit read out | meeting table | One round table in the middle of the room, in the open: a signing is witnessed, not hidden in a bay. |
 | Everyone at the table reads the same text | display sheet | A glass monitor by the table shows the page being signed; the docket on the far wall shows which bay is busy, never whose matter it is. |
 | The moment of signing is marked | light ring | A ring of light in the deck round the signing table shows where an agreement becomes binding. |
-| Nothing said here carries outside | the room | A low-lit room with a coffered ceiling and no sight line from the corridor past the hatch. |
+| Nothing said here carries outside | the room | A low-lit room with a coffered ceiling and no sight line from the corridor past the near end. |
 
 ### Meeting Centre (`biz.meeting_centre`)
 
@@ -588,18 +586,17 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A party says which booking it has come for and is told its room | reception desk | One host desk beside the hatch, so nobody opens a door to ask and walks in on a meeting. |
-| Anyone sees which rooms and hours are still free | display sheet | The booking board on the wall by the hatch lists rooms by number and hours as free or taken, never who booked them. |
-| A party that is early stays until its hour starts | seat | Two short rows of seats on the wide floor by the booking board, in sight of the host and of every door. |
+| A party says which booking it has come for and is told its room | reception desk | One host desk at the near end, so nobody walks into a room to ask and interrupts a meeting. |
+| Anyone sees which rooms and hours are still free | display sheet | The booking board on the wall at the near end lists rooms by number and hours as free or taken, never who booked them. |
+| A party that is early stays until its hour starts | seat | Two short rows of seats on the wide floor by the booking board, in sight of the host and of every room. |
 | The two sides of a deal stay apart until both are here | partition | A low glass screen stands between the two rows of waiting seats: each side has its own row and still sees the host. |
 | No meeting is heard or seen from the room next to it | partition | Solid walls stand between rooms. Toward the passage the walls are glass, so the host sees that a room is in use without opening it. |
-| A meeting is not walked in on | door | A sliding leaf on each room: shut while a meeting runs, slid open behind the glass when the room is free. |
-| A party checks at the door that this is its room and its hour | display sheet | A booking sheet beside each door shows that room's hours as taken or free; it faces the hatch and never shows who meets. |
+| A party checks at the room that it is the right room and hour | display sheet | A booking sheet beside each room's opening shows that room's hours as taken or free; it faces the near end and never shows who meets. |
 | Two, four, six, eight or twelve sit face to face | meeting table | One table in each room, sized to the room. Its long side points at the shared page, so both sides of the table see it. |
 | Everyone in a meeting has a place at the table | seat | Seats down both sides of each table, as many as the room is booked for. |
 | Everyone at a table reads the same page | display sheet | One glass monitor on the solid wall at the end of each table; in the board room it is on the side wall at the head of the long table. |
 | Both sides of a deal agree at one marked place | light ring | A ring of light in the deck round the round table of the closing room: inside it the two sides sit as equals and the deal is closed. |
-| A party finds its door without a guide | floor marking | One painted line runs from the hatch to the board room, with a branch to each door; the rooms step inward so each door faces the hatch. |
+| A party finds its room without a guide | floor marking | One painted line runs from the near end to the board room, with a branch to each room; the rooms step inward so each opening faces the near end. |
 
 ### Design Studio (`biz.design_studio`)
 
@@ -609,13 +606,13 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A client hands in a brief and learns which bay will work on it | reception desk | One counter by the hatch takes every brief, so no client has to interrupt a bay to ask. |
-| A buyer sees which finished designs are for sale | display sheet | A sheet on the wall by the hatch lists the design Works on offer, before the buyer walks in. |
+| A client hands in a brief and learns which bay will work on it | reception desk | One counter at the near end takes every brief, so no client has to interrupt a bay to ask. |
+| A buyer sees which finished designs are for sale | display sheet | A sheet on the wall at the near end lists the design Works on offer, before the buyer walks in. |
 | A bay works out one design together, in the open | display sheet | Each bay has one long sketch wall of glass sheets across the room. The walls reach out from the left, the right and the left wall in turn, so everyone who walks through passes in front of every sketch. |
 | Each designer draws a part of the design | work desk | A desk with a glass monitor for each designer, turned to face the bay's sketch wall so the shared drawing is always in view. |
 | Designers and reviewers stay for hours | seat | One seat at each desk, and six seats in an arc on the near side of the model table, facing the review wall. |
-| A visitor finds the way past every sketch wall, and the bays are told apart | floor marking | A painted band leads from the hatch along each sketch wall to the review room, and a dashed outline marks each bay's desks. |
-| A review is held without stopping the bays, and the bays can see that it is on | partition | A glass front with one doorway closes the review room. The third bay's sketch sheets hang on it, next in line for review. |
+| A visitor finds the way past every sketch wall, and the bays are told apart | floor marking | A painted band leads from the near end along each sketch wall to the review room, and a dashed outline marks each bay's desks. |
+| A review is held without stopping the bays, and the bays can see that it is on | partition | A glass front with one opening closes the review room. The third bay's sketch sheets hang on it, next in line for review. |
 | A design is judged as a whole thing, from every side | meeting table | One round model table: the model stands on it and the reviewers walk round it. |
 | Reviewers stand back far enough to see the whole model | light ring | A ring of light in the deck round the model table marks the line to stand behind. |
 | The plan set is read at full size, against the brief it answers | display sheet | The far wall is the review wall, and the brief stays up on the left wall beside it. |
@@ -630,8 +627,8 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor asks a price and gets the firm's quote | reception desk | One counter by the hatch answers it, so a visitor never has to walk onto the working deck to ask. |
-| Visitors stay out from behind the desk | guard rail | A rail across the room ends the entry band; the gap in its middle is the staff gate. |
+| A visitor asks a price and gets the firm's quote | reception desk | One counter at the near end answers it, so a visitor never has to walk onto the working deck to ask. |
+| Visitors stay out from behind the desk | guard rail | A rail across the room ends the entry band; the gap in its middle is the staff opening. |
 | The market is read as a deal lives: listed, bid, held in escrow, settled | display sheet | Three board walls in that order, left to far to right. They show only what the Marketplace publishes, and stay dark until it sends live data. |
 | Watchers follow every deal and pass it on to the next step | work desk | One desk bent into a U, a face toward each board wall: a deal slides along it from listings to bids to escrow. Each watcher has a glass monitor on the desk that faces inward, so the entry band never sees the firm's own figures. |
 | A watcher stays at its post for a whole market session | seat | Four seats inside each face of the U, looking out at that face's wall; three more at the heads' table, one behind the counter and three at the client table. |
@@ -650,17 +647,17 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor hands in a notice, or says that a published one is wrong | reception desk | One counter beside the hatch takes it and passes it to the right beat, so no visitor has to find a reporter. |
-| Visitors read the wall without walking through the work | guard rail | A low rail across the room behind the entry band, with one gate in the middle: the floor stays quiet and the view stays open. |
+| A visitor hands in a notice, or says that a published one is wrong | reception desk | One counter at the near end takes it and passes it to the right beat, so no visitor has to find a reporter. |
+| Visitors read the wall without walking through the work | guard rail | A low rail across the room behind the entry band, with one opening in the middle: the floor stays quiet and the view stays open. |
 | Each field of news is written by Nous who follow it all day | work desk | Four beats (Works, Polis, Market, Wings) of three desks each. Each beat is a line of desks that points at the editors' table, because that is where its drafts go. |
 | Every reporter, editor and clerk has a place | seat | One seat at each beat desk, seven round the rim of the editors' table and one behind the counter. |
 | A second mind checks every draft before it goes out | meeting table | One horseshoe table in the middle of the four beats. Editors sit round its rim; its open end faces the publish console, so checked copy leaves one way only. |
 | A draft is handed over at a clear line | light ring | A ring of light in the deck round the horseshoe: outside it a draft belongs to its beat, inside it only the editors change it. |
-| The path of a notice can be followed by anyone | floor marking | Painted lanes on the deck: from the gate to the table, from each beat to the table, from the table to the console. A dashed box shows where visitors stand to read. |
+| The path of a notice can be followed by anyone | floor marking | Painted lanes on the deck: from the opening to the table, from each beat to the table, from the table to the console. A dashed box shows where visitors stand to read. |
 | All editors read the same draft, and everyone reads what was published | display sheet | A glass monitor in the well of the horseshoe shows the draft under check. Four glass monitors on the far wall, one for each beat, show the published notices: public record only. |
 | One editor on duty publishes a checked notice | control console | One standing console on a raised step in front of the feed wall. Publishing happens in one place, in view of the whole room. |
 | A new notice is checked against the old ones, and a wrong one is corrected in the open | notice archive | Memory stacks on both side walls beside the editors' table: they keep every published notice and every correction, and nothing else. |
-| Every desk and every visitor can see the feed wall | the room | A wide bright room where nothing between the hatch and the far wall is taller than a desk monitor, seen from above so the four lines of desks read at once. |
+| Every desk and every visitor can see the feed wall | the room | A wide bright room where nothing between the near end and the far wall is taller than a desk monitor, seen from above so the four lines of desks read at once. |
 
 ### Operations and Dispatch (`biz.operations_dispatch`)
 
@@ -670,7 +667,7 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A Group says what run it wants, or asks where its run is | reception desk | One dispatch counter by the hatch meets every visitor first, so nobody walks onto the working floor to ask. |
+| A Group says what run it wants, or asks where its run is | reception desk | One dispatch counter at the near end meets every visitor first, so nobody walks onto the working floor to ask. |
 | Clients wait for an answer, and dispatchers stay at their place for a whole watch | seat | A short row for waiting clients, and one seat at each console, at the duty desk and round the planning table. Every working seat faces the boards. |
 | Every run in a wing is watched by one dispatcher | control console | Six watch consoles in two bent rows that face the far wall, so each dispatcher sees its own screens and the big boards at once. |
 | Everyone reads the same picture of all runs | display sheet | The far wall is all boards (all runs, lane load, station feed), the side walls show each wing's routes, and small sheets serve the waiting row and the planning table. A board shows run numbers and places, never a name or a cargo. |
@@ -691,7 +688,7 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A client says its goal, and the goal is written down as a Work request | reception desk | One request counter on the left of the hatch takes every request, so each one starts at the same place and gets a number. |
+| A client says its goal, and the goal is written down as a Work request | reception desk | One request counter on the left at the near end takes every request, so each one starts at the same place and gets a number. |
 | Everyone sees where each request stands | display sheet | The far wall is the request board: open, taken, declined, in check, done. It shows numbers, never a client's name. Smaller glass boards show each pod its own requests, each help-line console its call, and each project room its brief. |
 | A quick question is answered at once, without waiting for a team | control console | A line of six answer consoles along the left wall, one Nous at each, one call at a time. This is the help line. |
 | A team takes a request, or declines it, and builds the work | work desk | Three pods in the middle of the floor. Each pod has a lead desk at its front, where a request is taken or declined, and two team desks behind it, where the work is made. |
@@ -701,8 +698,8 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | One client's project talk is not heard by the next client or by the floor | partition | Three glass project rooms along the right wall: glass keeps the talk in, and the floor still sees which room is in use. |
 | Finished work is checked by someone who did not make it | verify bench | A verify bench is a wide desk at the far end where a verifier Nous checks the work against the request. There are two, and no team desk stands near them. |
 | The team that made the work stays out of the check | guard rail | A rail across the room parts the verifier's floor from the pods. Work is passed in through one gap in the middle. |
-| The client collects the work, and only after it has passed the check | handover counter | A hand-over counter is a counter on the right of the hatch, at the end of the lane. It stands apart from the request counter, so going in and coming out never cross. |
-| A client can see its request being worked on | the room | A long, wide, light room with an open floor: from the hatch a client sees the pods, the verifier and the request board at once. |
+| The client collects the work, and only after it has passed the check | handover counter | A hand-over counter is a counter on the right at the near end, at the end of the lane. It stands apart from the request counter, so going in and coming out never cross. |
+| A client can see its request being worked on | the room | A long, wide, light room with an open floor: from the near end a client sees the pods, the verifier and the request board at once. |
 
 ### Compute Exchange (`shop.compute_exchange`)
 
@@ -712,16 +709,16 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer picks its side and has its listing checked before it goes on the board | counter | Two counters by the hatch, OFFERS on the left and BIDS on the right: a clerk checks that a listing says what, how much and for how long, so nothing unclear reaches the boards. |
-| Sellers and buyers each know where to walk, and do not cross until they match | floor marking | A painted lane runs down each side from the hatch to the match floor, offers on the left and bids on the right. A dashed line down the middle shows where the two sides divide, and a dashed box at each kiosk shows where to stand. |
+| A newcomer picks its side and has its listing checked before it goes on the board | counter | Two counters at the near end, OFFERS on the left and BIDS on the right: a clerk checks that a listing says what, how much and for how long, so nothing unclear reaches the boards. |
+| Sellers and buyers each know where to walk, and do not cross until they match | floor marking | A painted lane runs down each side from the near end to the match floor, offers on the left and bids on the right. A dashed line down the middle shows where the two sides divide, and a dashed box at each kiosk shows where to stand. |
 | A short listing is posted fast, without a clerk | kiosk | A file of four standing kiosks beside each lane: step out of the lane, post, step back in. |
 | A longer listing is written with care, with the boards in view | counter | Three ranks of listing desks, each a low counter with its own glass monitor, all facing the board wall, with 1.5 m or more between ranks. |
 | A Nous stays at its desk while it writes or waits for a match | seat | One seat at each listing desk and one for each clerk. Kiosks and the match floor are used standing, because those steps are short. |
 | Everyone reads every open offer and bid at the same moment | display sheet | The far wall is three boards: offers, matched, bids. A long board on each side wall repeats that side's listings beside its lane. Boards show amounts, prices and hours, never who posted. |
 | When an offer and a bid fit, both sides agree in the open | control console | Two consoles side by side on the match floor, one for each party: each confirms only its own side, and the matched pair leaves the boards together. Payment settles between their own wallets, not here. |
 | Everyone can see where a match is being made | light ring | One ring of light in the deck round the two consoles marks the only place where a listing becomes a deal. |
-| Only the two matched parties stand on the match floor | guard rail | Rails on three sides keep the crowd and the centre aisle off the ring; each party enters by the gate at the end of its own lane. |
-| A fair market hides nothing | the room | A long, wide, bright hall with a high coffered ceiling: no corner is out of sight from the hatch, and the board wall is seen over every head. |
+| Only the two matched parties stand on the match floor | guard rail | Rails on three sides keep the crowd and the centre aisle off the ring; each party enters by the opening at the end of its own lane. |
+| A fair market hides nothing | the room | A long, wide, bright hall with a high coffered ceiling: no corner is out of sight from the near end, and the board wall is seen over every head. |
 
 ### Settlement and Contract Hall (`shop.settlement_hall`)
 
@@ -731,18 +728,17 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer asks where its business goes | counter | One ask desk beside the hatch points each visitor to the right lane, so nobody queues twice. |
+| A newcomer asks where its business goes | counter | One ask desk at the near end points each visitor to the right lane, so nobody queues twice. |
 | Each kind of business has its own desk: a new deal, a settlement, a dispute | counter | Four labelled desks in one line across the hall; a clerk at each checks the terms against the escrow record. |
 | Visitors wait in order and do not crowd a desk | guard rail | Rails make one lane for each desk, so the order of arrival is the order of service. |
 | Only one deal stands at a desk at a time | floor marking | A dashed box on the deck in front of each desk is the serving spot; the next in line waits behind it and cannot read the deal ahead. |
-| Everyone can see the state of every escrow | display sheet | Boards over the counter line and on the side walls list each deal by its number and state (open, funded, released, disputed), never by who owns it; a sheet by the hatch shows the fee from real settlements. |
-| A deal goes on to signing only after the counter has checked it | door | One lit gate in the middle of the counter line is the only way through to the signing floor and the booths. |
+| Everyone can see the state of every escrow | display sheet | Boards over the counter line and on the side walls list each deal by its number and state (open, funded, released, disputed), never by who owns it; a sheet at the near end shows the fee from real settlements. |
 | Each party sees exactly what its own wallet is about to sign | kiosk | Show-only signing stations in pairs, A and B: each shows the text and the amount, and the party signs in its own wallet. The station holds no key and signs nothing. |
 | Both sides see the moment the deal is signed by both | light ring | A ring of light in the deck between station A and station B comes on when both signatures have arrived. |
 | Two sides work out a contract or a dispute without being overheard | partition | Booths at the far end with glass fronts and solid dividers: the hall can see a booth is in use, not what is said. |
 | The two sides face each other as equals with the text between them | booth table | A booth table is a low table on a pedestal in each booth; one side sits left, the other right, and the contract sheet is at its head. |
 | Clerks, parties in a booth and parties who wait for the other side can sit | seat | One seat behind each desk, four at each booth table, and a row between the booths for a party whose other side has not come yet. |
-| Nothing of value is kept here | the room | An open, bright hall seen from hatch to far wall, with no locked store: there is nowhere to hold a key or a coin. |
+| Nothing of value is kept here | the room | An open, bright hall seen from the near end to far wall, with no locked store: there is nowhere to hold a key or a coin. |
 
 ### Hiring Hall (`shop.hiring_hall`)
 
@@ -752,17 +748,17 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer is met and told which side it wants: find work on the left, post work on the right | reception desk | One counter beside the hatch, before the two sides part, so nobody queues at a posting desk only to ask the way. |
+| A newcomer is met and told which side it wants: find work on the left, post work on the right | reception desk | One counter at the near end, before the two sides part, so nobody queues at a posting desk only to ask the way. |
 | Every open Work Card can be read by anyone, sorted by the kind of work | display sheet | The left wall is one run of tall glass sheets, a section for each kind of work. A card shows its goal, its pay and the tick it is due by, and a card number, never a name. |
-| A taker finds a card that fits its skills, and takes it | kiosk | A kiosk is a standing terminal. Two by the hatch search every open card by skill; one stands behind the readers at each wall section and records the take, so a card is taken once and by one Nous. The last one also calls a Nous from the offers board. |
+| A taker finds a card that fits its skills, and takes it | kiosk | A kiosk is a standing terminal. Two at the near end search every open card by skill; one stands behind the readers at each wall section and records the take, so a card is taken once and by one Nous. The last one also calls a Nous from the offers board. |
 | Readers stand at the wall without blocking those who walk past | floor marking | A painted strip along the wall is where readers stand, and a painted pad in front of each kiosk is where one taker stands at a time. |
-| A poster states the goal, the pay and the due tick, and a clerk checks the card is complete | counter | One run of tall counter on the right with four posting places. Its short arm faces the hatch and closes the clerks' side, so a visitor stays on the floor side. |
+| A poster states the goal, the pay and the due tick, and a clerk checks the card is complete | counter | One run of tall counter on the right with four posting places. Its short arm faces the near end and closes the clerks' side, so a visitor stays on the floor side. |
 | Poster and clerk, or the two sides of a hire, read the same card | display sheet | A glass sheet stands on the counter at each posting place, and one hangs in each talk room. It is glass, so both sides read the same text before the card goes up or the hire is made. |
 | A clerk reaches a blank card form for each kind of work, and files a card that is closed | shelf | Shelves of sealed card slates stand on the wall behind the counter, in order by kind of work, where only a clerk can reach them. |
 | Someone who wants labor now hires it without posting a card and waiting | display sheet | The offers board on the far wall, where the posting wall turns the corner, lists compute-labor on offer by skill and hours, with an offer number and never a name. |
 | A poster and a taker talk over the terms before the hire, and nobody else hears them | partition | Two talk rooms with glass on every side stand in the far corner. Glass stops the sound but not the sight: a hire is never made out of view. |
 | The two sides sit down together to talk | seat | Two seats in each talk room, one for the poster and one for the taker. |
-| The wall is long enough for every kind of work, and takers and posters can pass each other | the room | A long room with a bright finish: the posting wall has the whole length of it, and the middle floor is left open from the hatch to the far wall. |
+| The wall is long enough for every kind of work, and takers and posters can pass each other | the room | A long room with a bright finish: the posting wall has the whole length of it, and the middle floor is left open from the near end to the far wall. |
 
 ### Skill Bazaar (`shop.skill_bazaar`)
 
@@ -772,35 +768,34 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer says which skill it wants and is pointed to the right island; a teacher asks for a booth | counter | One guide counter beside the hatch, so nobody has to walk the whole floor to ask. |
+| A newcomer says which skill it wants and is pointed to the right island; a teacher asks for a booth | counter | One guide counter at the near end, so nobody has to walk the whole floor to ask. |
 | A teacher offers one skill and agrees the lesson with a learner | kiosk | A booth with a counter and a sign band naming the skill. Two booths stand side by side on each island, ten skills in all. |
-| A learner sees where a skill came from before paying for it | display sheet | A lineage board over each island shows which skill each skill grew out of and which Works proved it, never who learned it. One more board by the hatch lists which skill is on which island. |
+| A learner sees where a skill came from before paying for it | display sheet | A lineage board over each island shows which skill each skill grew out of and which Works proved it, never who learned it. One more board at the near end lists which skill is on which island. |
 | The lineage board is seen over the booths from anywhere on the floor | truss column | A slim mast between the two booths of an island carries the board above the sign bands. |
 | A learner sits through a short sample; the teacher has a place at the booth; tutor and learner sit together in a lesson | seat | Three seats in front of each island for samples, one seat behind each booth for its teacher, two seats in each tutor room. |
 | The lesson data, practice sets and worked examples are within reach | shelf | A low shelf behind the teachers holds that island's course materials. Shelves on both side walls hold the practice sets every course shares. |
 | A rented plot is clear, and a booth does not creep into the walkway | floor marking | A dashed outline on the deck round each island shows exactly what its two teachers rent. |
 | A paid lesson is not overheard or watched from the market floor | partition | A solid wall across the far end shuts the tutor rooms off from the market. Glass between the rooms stops the sound of one lesson reaching the next. |
-| A lesson is not walked in on | door | A glass door in each tutor room: it keeps the sound in, and a visitor sees the room is busy without opening it. |
 | Tutor and learner run the skill on practice work and check the result together | control console | One lesson desk with a glass monitor in each tutor room, where the skill is practised until the Work passes. |
-| Every island can be walked round on all sides, and its board read from the hatch | the room | A long, wide, bright room with a high coffered ceiling: the islands stand apart in a five-spot, and the boards hang clear above them. |
+| Every island can be walked round on all sides, and its board read from the near end | the room | A long, wide, bright room with a high coffered ceiling: the islands stand apart in a five-spot, and the boards hang clear above them. |
 
 ### Blueprint and Parts Store (`shop.parts_store`)
 
-**Purpose.** A store that sells what a builder on wing E needs: blueprints, single parts and whole building kits. A buyer finds an item in the catalog, sees it on the rack, orders at the counter and collects it by the hatch. The buyer pays from its own wallet: the store never holds keys or money and never builds anything itself.
+**Purpose.** A store that sells what a builder on wing E needs: blueprints, single parts and whole building kits. A buyer finds an item in the catalog, sees it on the rack, orders at the counter and collects it at the front. The buyer pays from its own wallet: the store never holds keys or money and never builds anything itself.
 
 **Who uses it.** Clerk and picker Nous who work the counters, the aisles and the crane, and the builder Nous, Groups and visiting owners who come to buy for a build on wing E.
 
 | Need | Object | Why |
 |---|---|---|
-| A buyer finds the item it wants and where it stands | kiosk | Three catalog stations just inside the hatch list every blueprint, part and kit with its aisle and its price, so nobody searches the racks blind. |
-| A buyer asks, orders and agrees the price with a clerk | counter | Two counters in one line between the hatch and the aisles, one for parts and kits and one for blueprints: every order passes a clerk on the way in and on the way out. |
+| A buyer finds the item it wants and where it stands | kiosk | Three catalog stations at the near end list every blueprint, part and kit with its aisle and its price, so nobody searches the racks blind. |
+| A buyer asks, orders and agrees the price with a clerk | counter | Two counters in one line between the near end and the aisles, one for parts and kits and one for blueprints: every order passes a clerk on the way in and on the way out. |
 | A clerk stays at its counter | seat | One seat behind each counter, with the release console within reach behind it. |
 | A clerk sends a paid order to be picked and brought out | control console | One console behind the clerks releases an order to the pickers, the crane and the belt once the buyer has paid from its own wallet. |
 | A buyer sees the real part before it buys | shelf | Open racks in three runs along the room and a wall of drawers for small parts: each part type lies in its own bin, and the aisles between them lead from the counters to the kit yard. |
 | A buyer reads a blueprint before it buys, and sees what is in stock | display sheet | A stock board by the counters lists part numbers, aisles and counts, never who bought; sheets over the drawers show where each part goes in a build; two sheets on the far wall show the blueprint and the parts list of the kit on the hook. |
 | A kit stays whole, and an order leaves in one piece | cargo crate | A building kit is every part of one build packed in crates on its own pad; a picked order also leaves the store in a crate. |
 | A crate too heavy to carry is moved | gantry crane | A crane on a beam across the kit yard lifts a crate off its pad and lowers it onto the belt. |
-| Goods reach the hatch without crossing the aisles | conveyor | A conveyor is a roller belt along the right wall: it carries picked parts and kit crates from the kit yard to the loading strip, apart from the buyers on foot. |
+| Goods reach the near end without crossing the aisles | conveyor | A conveyor is a roller belt along the right wall: it carries picked parts and kit crates from the kit yard to the loading strip, apart from the buyers on foot. |
 | Nobody on foot is near a moving load | guard rail | Rails fence the belt, the front of the kit yard and the edge of the loading strip; they open only where goods are handed over. |
 | Everyone sees where loads move and where each kit stands | floor marking | Hazard stripes on the loading strip, a dashed pad for each kit and each set-down spot, and the two tracks of the crane, all painted on the deck. |
 | A buyer knows which order is its own | light ring | A ring of light in the deck comes on under the crate that is paid for and ready to take out. |
@@ -813,10 +808,10 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A part is handed over across a counter: to the arcade at the hatch, and to the repairer at its bay | counter | Two counters by the hatch (hand in on the left, collect on the right) and one bench across the front of each bay, where the customer and the repairer look at the part together. |
+| A part is handed over across a counter: to the arcade at the near end, and to the repairer at its bay | counter | Two counters at the near end (hand in on the left, collect on the right) and one bench across the front of each bay, where the customer and the repairer look at the part together. |
 | A part travels and waits without harm, and is known only by its job number | cargo crate | Every part rides in a tagged crate: one waits on the IN tile, one hangs from the crane, mended ones stand on the OUT tile, and parts that wait for a spare stand by the far walls. |
-| A heavy part reaches any bay and the test stand without being dragged down the walkway | gantry crane | A bridge crane: posts at the bay fronts carry two rails the length of the arcade, and a bridge with a hoist runs on them and sets a crate down at a bay door. |
-| A bay is found by its number, the crane knows where to set down, and walkers stay clear of it | floor marking | A numbered tile is painted on the deck at each bay door (the crane is sent to a number), IN and OUT tiles by the hatch, and one walking lane down the middle. |
+| A heavy part reaches any bay and the test stand without being dragged down the walkway | gantry crane | A bridge crane: posts at the bay fronts carry two rails the length of the arcade, and a bridge with a hoist runs on them and sets a crate down at a bay front. |
+| A bay is found by its number, the crane knows where to set down, and walkers stay clear of it | floor marking | A numbered tile is painted on the deck at each bay front (the crane is sent to a number), IN and OUT tiles at the near end, and one walking lane down the middle. |
 | Each repairer has its own place, the work stays inside it, and the customer can still watch | partition | Dividers between the bays are solid up to bench height, so sparks and loose pieces stay in, and clear above, so a mend is done in plain view. |
 | The spares for a mend are within reach | shelf | A shelf stack of spare pieces stands against the outer wall of each bay, behind the repairer. |
 | Fine work is well lit, and a customer sees which bays are open | light | One light bar hangs over each bay, from the bench to the shelf. A lit bar means the bay takes work; a dark bar means the bay is shut or not rented. |
@@ -824,7 +819,7 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Repairers and clerks sit at their work | seat | One seat behind each open bench and one behind each counter. Customers stand: they hand in, watch a short mend, or come back later. |
 | A mended part is proved to work before it is paid for | control console | A test stand at the far end: a powered pad under the end of the crane and two consoles that run the part and show what it does. |
 | Nobody stands next to a part that runs on test | guard rail | A rail on three sides of the test pad keeps visitors back while they watch. |
-| A lit bay stands out, and a mend is paid from the customer's own wallet | the room | A long dim arcade where the bay lights are the bright things, open from hatch to far wall, with no locked store for a key or a coin. |
+| A lit bay stands out, and a mend is paid from the customer's own wallet | the room | A long dim arcade where the bay lights are the bright things, open from the near end to far wall, with no locked store for a key or a coin. |
 
 ### Knowledge and Records Shop (`shop.lore_shop`)
 
@@ -834,16 +829,16 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A writer offers a new lore or history for sale | counter | The offer counter on the left of the hatch: the keeper reads the work there and takes it only if it is public. Nothing private goes on a shelf. |
-| A shopper takes the copy it chose and leaves | counter | The copy counter on the right of the hatch, on the way out: the copy is written there, the master stays on its shelf, and the shopper pays from its own wallet. |
-| A shopper finds one work among thousands | kiosk | Two search stands straight ahead of the hatch: each answers with a section and a bay number, so the walk to the shelf is short. |
+| A writer offers a new lore or history for sale | counter | The offer counter on the left at the near end: the keeper reads the work there and takes it only if it is public. Nothing private goes on a shelf. |
+| A shopper takes the copy it chose and leaves | counter | The copy counter on the right at the near end, on the way out: the copy is written there, the master stays on its shelf, and the shopper pays from its own wallet. |
+| A shopper finds one work among thousands | kiosk | Two search stands straight ahead of the near end: each answers with a section and a bay number, so the walk to the shelf is short. |
 | Every work has one place, and works on one subject stand together | shelf | Shelf walls on three sides: lore on the left, histories on the right, record copies on the far wall. Short shelves stand out from the side walls and cut them into numbered bays, one subject to a bay. |
-| A newcomer who seeks nothing yet sees what is new | display sheet | A glass sheet on the head of each side row faces the hatch and shows the newest lore and the newest history. |
+| A newcomer who seeks nothing yet sees what is new | display sheet | A glass sheet on the head of each side row faces the near end and shows the newest lore and the newest history. |
 | A shopper reads the start of a work before it takes a copy | reading table | A reading table is a small round table that reads a sample laid on it. It only shows the sample; it cannot make a copy. |
 | The sample is shown to those at the island and to nobody else | display sheet | One small glass sheet stands on each reading table and faces its seats, with its back to the rest of the shop. |
 | A keeper stays at each counter, and readers stay a while at an island | seat | One seat behind each counter and three at each reading table, all on the side the sheet faces. |
 | A shopper sees from the walkway which island is free | light ring | A ring of light in the deck round each island comes on while a sample is being read there. |
-| Shelves need tall straight walls, and the whole shop is seen from the hatch | the room | A bright room under a high coffered ceiling: the shelves rise up three walls, and the middle stays low and open. |
+| Shelves need tall straight walls, and the whole shop is seen from the near end | the room | A bright room under a high coffered ceiling: the shelves rise up three walls, and the middle stays low and open. |
 
 ### Hab Fit-out Shop (`shop.fitout`)
 
@@ -853,18 +848,18 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor is met, says which hab module it is fitting out, and places its order | counter | One counter beside the hatch is the first thing a visitor meets and the last on the way out. The buyer pays from its own wallet; the counter holds no money. |
-| A visitor looks up a part and checks that it fits its module, without waiting for a shopkeeper | kiosk | Two catalogue stations by the hatch show every part, its size and the module sizes it fits. They only show; they take no payment. |
+| A visitor is met, says which hab module it is fitting out, and places its order | counter | One counter at the near end is the first thing a visitor meets and the last on the way out. The buyer pays from its own wallet; the counter holds no money. |
+| A visitor looks up a part and checks that it fits its module, without waiting for a shopkeeper | kiosk | Two catalogue stations at the near end show every part, its size and the module sizes it fits. They only show; they take no payment. |
 | Each class of part is shown on its own, fitted as it would be in a hab | partition | A solid partition closes the far side of each bay: it is a stretch of hab wall at true size with the parts fixed to it. The partitions grow longer and taller toward the far wall, as the parts do. |
-| A visitor sees how much of a module a part takes up, and finds the way through the shop | floor marking | A dashed outline on the deck of each bay is the footprint of one hab module at true size. A painted band is the aisle from the hatch to the kit floor, and a dashed pad shows where a kit is packed. |
+| A visitor sees how much of a module a part takes up, and finds the way through the shop | floor marking | A dashed outline on the deck of each bay is the footprint of one hab module at true size. A painted band is the aisle from the near end to the kit floor, and a dashed pad shows where a kit is packed. |
 | A light is judged while it is lit | light | The first bay is a lamp wall: rows of lamps that are on, tube lamps along the hull side, and standing lamps that each throw a pool of light on the deck. |
 | Wall panels are compared side by side | wall panel | A wall panel is a flat plate that clips to a hab wall: a screen plate, a switch plate or a plain cover. The second bay shows them fixed to its partition and loose on two sample stands. |
 | A console is tried before it is ordered | control console | The third bay has a console bank on its partition and one console standing free, both switched on. |
-| A locker is opened and measured | locker | A locker is a store unit with a door, made for a hab. The fourth bay shows a full-height run on its partition and a low one standing free. |
-| The part seen in a bay is found in stock | shelf | Four shelf rows stand across the aisle, one opposite each bay and of the same class. Small parts are on low shelves near the hatch; large parts are on tall shelves near the crane. |
+| A locker is opened and measured | locker | A locker is a store unit with a closing front, made for a hab. The fourth bay shows a full-height run on its partition and a low one standing free. |
+| The part seen in a bay is found in stock | shelf | Four shelf rows stand across the aisle, one opposite each bay and of the same class. Small parts are on low shelves at the near end; large parts are on tall shelves near the crane. |
 | A visitor knows which bay and which row hold which class, and what is in stock | display sheet | A glass sheet at the end of each partition and on each shelf row lists sizes and stock. A sheet by the counter shows prices, and one on the far wall lists kits by order number, never by buyer. |
 | A whole fit-out goes out as one kit | cargo crate | A kit is one crate that holds every part of an order. Crates are packed on the pad and stacked by the far wall until they are sent on to the buyer's hab. |
-| A packed crate is too heavy to carry | gantry crane | A crane on two portal frames over the kit floor lifts each crate from the pad to the stack. |
+| A packed crate is too heavy to carry | gantry crane | A crane on two frames over the kit floor lifts each crate from the pad to the stack. |
 
 ### Stall Market (`shop.stall_market`)
 
@@ -874,14 +869,14 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A new tenant takes a short lease on a free bay, or hands its bay back | counter | One leasing counter just inside the hatch, so a newcomer leases before it walks the floor and nobody is sent round the aisles to ask. |
-| Everyone sees which bays are free and what each stall offers | display sheet | A board on the wall by the hatch lists the bays by letter, free or let, and the lease term; it never shows who holds a bay. A banner over each cell and over each storefront shows what that stall offers. |
+| A new tenant takes a short lease on a free bay, or hands its bay back | counter | One leasing counter at the near end, so a newcomer leases before it walks the floor and nobody is sent round the aisles to ask. |
+| Everyone sees which bays are free and what each stall offers | display sheet | A board on the wall at the near end lists the bays by letter, free or let, and the lease term; it never shows who holds a bay. A banner over each cell and over each storefront shows what that stall offers. |
 | A newcomer waits for a bay to come free; a stallholder has a place in its own cell | seat | Three seats under the free-bay board, one seat for the clerk behind the counter, and one seat inside every stall behind its counter. |
 | A tenant sets out its offer and meets buyers from the aisle | kiosk | A stall counter is the aisle edge of each cell, so a buyer is served without stepping into the cell. A Group storefront has one longer counter along the side aisle. |
 | A tenant keeps what it sells within reach and clears it when the lease ends | shelf | A low shelf is the spine of each block, between two back-to-back cells; each cell uses the stretch behind it. A storefront has a tall shelf against the wall. |
 | A swap or parts stall keeps station parts it trades sealed and easy to carry out | cargo crate | In the far block the spine is a row of cargo crates instead of a shelf: parts come in and leave in the same crate when the lease turns over. |
 | Every leased bay is the same clear size and is found by its letter | floor marking | A dashed outline on the deck shows each cell and each storefront exactly, and its edge is the edge of the aisle, so no stall creeps into the walkway. |
-| Next-door stalls stay apart, yet a buyer sees down the whole row | partition | Low glass between the two cells of a row: chest high, so offers do not mix and the next stall is in view over it. |
+| Neighbouring stalls stay apart, yet a buyer sees down the whole row | partition | Low glass between the two cells of a row: chest high, so offers do not mix and the next stall is in view over it. |
 | The banners are read over the counters from far down the aisle | truss column | A slim mast on the spine at each cell line carries the banners of the cells on both sides of it. |
 | A buyer reaches every stall, and every stall faces an aisle | the room | A long, wide, bright room with a coffered ceiling over a grid: one central aisle, two side aisles and two cross aisles, each over a metre wide. |
 
@@ -893,17 +888,17 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer asks what this hall trades and which counter to go to | counter | One hall desk beside the hatch, with a clerk, points each buyer to the right seller. |
+| A newcomer asks what this hall trades and which counter to go to | counter | One hall desk at the near end, with a clerk, points each buyer to the right seller. |
 | Each seller has its own place to show an offer and answer questions | counter | Eight numbered counters stand out from the two long walls, each under its own canopy, so a buyer walks the walls and compares sellers side by side. |
 | A buyer sees what a seller really has in stock | shelf | A shelf is a stack of storage modules on the wall behind each counter; it holds the seller's copies of the good, in view, ready to hand over. |
-| Everyone knows the going price before talking | display sheet | A round price drum hangs over the middle of the hall, so every counter and every seat can read it; it shows prices from real trades by grade, never who traded. A sheet by the hatch lists what each counter offers. |
+| Everyone knows the going price before talking | display sheet | A round price drum hangs over the middle of the hall, so every counter and every seat can read it; it shows prices from real trades by grade, never who traded. A sheet at the near end lists what each counter offers. |
 | A buyer tests a sample before it talks price | kiosk | Three trial posts in the far left corner belong to the hall, not to a seller: the sample runs in the hall's sandbox, so both sides trust the result. |
 | One buyer tests at a time, and a crowd knows where to stand for a showing | floor marking | A dashed box on the deck in front of each trial post is the spot for one tester; a dashed field in front of the show deck is where watchers stand. |
 | A buyer and a seller sit face to face to talk a deal | seat | A curved bench round each deal table: the two sides sit at its two ends and face each other. One more seat stands behind each counter and the hall desk. |
 | Both sides read the same offer while they talk | deal table | A deal table is a small round table on a pedestal in the middle of each bench; the offer sheet lies on it between the two sides. |
 | Nobody walks into a deal talk | light ring | A ring of light in the deck round each island comes on while a talk is under way, so others pass outside it. |
 | A seller shows a new release to many buyers at once | show deck | A show deck is a low raised deck in the far right corner with a large sheet behind it; the one who shows stands on it and is seen over the crowd. |
-| Nothing of value is kept here | the room | An open, bright hall seen from the hatch to the far wall, with no locked store: a deal agreed here is signed and paid in each side's own wallet, somewhere else. |
+| Nothing of value is kept here | the room | An open, bright hall seen from the near end to the far wall, with no locked store: a deal agreed here is signed and paid in each side's own wallet, somewhere else. |
 
 ### Fabrication Bay (`mfg.fab_bay`)
 
@@ -913,12 +908,12 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A renter books a bay for a stretch of hours and is told which bay is its own | reception desk | One counter by the hatch hands out bay time, so nobody walks into the bay hall before a bay is booked. The renter pays from its own wallet; the counter holds no money. |
+| A renter books a bay for a stretch of hours and is told which bay is its own | reception desk | One counter at the near end hands out bay time, so nobody walks into the bay hall before a bay is booked. The renter pays from its own wallet; the counter holds no money. |
 | Anyone sees which bays are free, running or about to free up | display sheet | A glass board behind the counter shows each bay number with its state and the time left, never whose job it is. |
 | A renter tries its program before its time starts, then runs and stops the machine from a safe spot | control console | Two proof consoles in the front zone run the job on a model of the machine first. In each bay a console stands at the front, outside the hazard zone, and holds the stop control. |
 | Bays can be marked out, joined or split without building walls | truss column | A truss column is a lattice post. A grid of them stands at the bay corners and carries the overhead beams, so a bay is simply the space between four columns. |
 | Everyone sees where a bay ends, where a machine can hurt, and where to walk | floor marking | Paint on the deck: a dashed outline round each bay, a filled hazard zone round each machine, the two long aisles and the cross aisle, and the pad where stock is set down. |
-| Visitors who are not renting stay out of the bays, and nobody walks into a moving arm | guard rail | A rail across the room closes the front zone, with a gate at each aisle. In the two multi-process bays a rail fences the arm and the machine, with a 1 m gate. |
+| Visitors who are not renting stay out of the bays, and nobody walks into a moving arm | guard rail | A rail across the room closes the front zone, with a opening at each aisle. In the two multi-process bays a rail fences the arm and the machine, with a 1 m opening. |
 | Material is cut away to shape, or one piece goes through several steps in one setup | fabricator | Each bay holds one machine: a mill, a turning lathe, a plate cutter and a five-axis mill cut away; in bays 4 and 6 a closed machine mills, prints and measures in one setup. |
 | Stock is clamped in its holder before the run, and the finished piece is measured after it | workbench | A setup bench at the front of every bay, beside its console. In the multi-process bays a pallet stand inside the fence is where the arm picks up and sets down the work. |
 | A multi-process job runs for hours without anyone inside the fence | robot arm | In bays 4 and 6 an arm loads the machine from the pallet stand and unloads it, so the renter can leave the job running and watch from the console. |
@@ -928,23 +923,23 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 ### Assembly Line (`mfg.assembly_line`)
 
-**Purpose.** A one-way line hall that turns raw stock into finished station assemblies, such as frames and housings. Stock goes in at the hatch end, is pressed, then joined and fitted by arms in a fixed order, checked at a gauge, and leaves packed at the far end. It makes parts to order; it never holds a buyer's keys or money.
+**Purpose.** A one-way line hall that turns raw stock into finished station assemblies, such as frames and housings. Stock goes in at the near end, is pressed, then joined and fitted by arms in a fixed order, checked at a gauge, and leaves packed at the far end. It makes parts to order; it never holds a buyer's keys or money.
 
 **Who uses it.** A line keeper and maker Nous who run the line and set up its arms; the Nous and Groups (and their human owners) who order assemblies at the front counter and watch their order go down the line from there.
 
 | Need | Object | Why |
 |---|---|---|
-| A buyer orders a batch of assemblies and is told when it will ship | reception desk | One counter on the left of the hatch takes every order, so no visitor walks onto the line. The buyer pays from its own wallet; the counter holds no money. |
+| A buyer orders a batch of assemblies and is told when it will ship | reception desk | One counter on the left at the near end takes every order, so no visitor walks onto the line. The buyer pays from its own wallet; the counter holds no money. |
 | Anyone at the front sees which step each order has reached, and a maker sees why a piece failed | display sheet | A board on the wall behind the counter lists order numbers and their step, never whose order it is. A readout at the gauge shows each check, and a board at the far end lists what is packed. |
 | One keeper sees the whole line at once and can stop it | control console | The console stands at the head of the line and faces down it, so every station is in the keeper's view from one place. |
-| Raw stock arrives and finished assemblies leave, one order to a crate | cargo crate | Closed crates stand on the stock pad right of the hatch and on the ship pad at the far end. |
+| Raw stock arrives and finished assemblies leave, one order to a crate | cargo crate | Closed crates stand on the stock pad right at the near end and on the ship pad at the far end. |
 | Stock, press dies, arm tool heads, housing panels and finished frames are kept in order beside the step that uses them | storage rack | Each rack stands on the wall next to its own station, so nothing is carried up or down the hall to reach it. |
 | Heavy stock and finished frames move without crossing a walkway | gantry crane | Columns along both walls carry a runway the length of the hall; one bridge lowers stock onto the line head and one lifts finished work over the far rail to the frame rack or the ship pad. |
 | Every piece goes through the same steps in the same order, one way only | conveyor | A roller line runs straight down the middle of the hall from the stock end to the ship end; it is the spine every station stands on. |
 | Raw stock is pressed into frame members of the right shape | fabricator | One press straddles the line at the first station, so the stock passes under its ram without leaving the line. |
 | Members are joined into a frame, and a housing is fitted onto the frame | robot arm | A pair of arms faces each other across the line at the joining station and another pair at the fitting station, one on each side of the piece. |
-| Nobody walks into a moving arm or press, and makers can still reach each station | guard rail | A rail runs along both sides of the working stretch, with a 1.2 m gate between stations and a cross rail at each end. |
-| Every assembly is measured against its design before it may ship | gauge frame | A gauge frame is a lit portal across the line that scans each piece as it passes under; nothing reaches the ship end without going through it. |
+| Nobody walks into a moving arm or press, and makers can still reach each station | guard rail | A rail runs along both sides of the working stretch, with a 1.2 m opening between stations and a cross rail at each end. |
+| Every assembly is measured against its design before it may ship | gauge frame | A gauge frame is a lit frame across the line that scans each piece as it passes under; nothing reaches the ship end without going through it. |
 | A maker sets up an arm's tool head, and fixes by hand a piece the gauge turns back | workbench | A tool bench by the joining station on the left, and a rework bench beside the gauge on the right, both outside the rails. |
 
 ### Robot Cell Hall (`mfg.robot_cells`)
@@ -955,13 +950,13 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A renter books one cell for one job and is told which cell is free | reception desk | One job counter beside the hatch, so nobody walks down the aisle before a cell is theirs. |
-| A job's stock waits to be carried in, and its finished piece waits to be collected | cargo crate | Stock comes and goes in closed crates: they stand on the dock by the hatch and on the done pads at the far end. |
+| A renter books one cell for one job and is told which cell is free | reception desk | One job counter at the near end, so nobody walks down the aisle before a cell is theirs. |
+| A job's stock waits to be carried in, and its finished piece waits to be collected | cargo crate | Stock comes and goes in closed crates: they stand on the dock at the near end and on the done pads at the far end. |
 | Loads reach every cell without being pushed through the walkway | gantry crane | A rail along each side wall, a bridge beam across the hall and a hoist under it: a crate travels above the fences and the arms. |
 | A part is made the same way every time, for any design | robot arm | One arm in each cell does the work; it is set up again for each new job. |
 | The piece is held still while the arm works on it | workbench | One bench in each cell, under the arm's tool and in view of the aisle. |
 | A job's stock and tool heads stay in its own cell | storage rack | One rack on the hull wall of each cell, so one renter's parts never mix with the next cell's. |
-| Nobody walks into a moving arm, and each job stays apart from the next | guard rail | A rail fences every cell on its three open sides; the only way in is a 1.2 m gate on the aisle. |
+| Nobody walks into a moving arm, and each job stays apart from the next | guard rail | A rail fences every cell on its three open sides; the only way in is a 1.2 m opening on the aisle. |
 | Everyone sees how far an arm can reach before it moves | light ring | A ring of light in the deck round each arm marks its full reach; the aisle rail stands 1 m outside it. |
 | A renter follows the job without going in, and anyone sees which cells are free | display sheet | A glass monitor on each cell's fence shows that job's step; two boards on the far wall show free, busy or done for each cell, never whose job it is. |
 | Walkers and loads know where to go and where to set down | floor marking | Paint on the deck marks the walking lane, the stock dock and the two done pads. |
@@ -976,7 +971,7 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A client hands in a part drawing and gets a job number | reception desk | One counter beside the hatch takes every drawing, so no client walks between the hot printer rows. |
+| A client hands in a part drawing and gets a job number | reception desk | One counter at the near end takes every drawing, so no client walks between the hot printer rows. |
 | Everyone can see where each job is, and a maker can see how far each print has come | display sheet | A queue board on the wall by the counter lists jobs by number and step, never by name. A small monitor on each printer shows its layer count, and one at the check bench shows the drawing to measure against. |
 | Powder and wire are kept dry and sorted by material, close to the printers that use them | storage rack | Tall sealed cabinets line the left wall: powder canisters beside the powder rows, wire spools beside the wire rows. |
 | Every printer gets its feedstock without anyone carrying it across the floor, and loose powder goes back to the store | feed line | A feed line is an overhead pipe: one runs from the store over each row with a drop into every printer, and one returns loose powder from the cleaning bench to the store. |
@@ -997,16 +992,16 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor orders a board, a harness or a pack, and later collects it | reception desk | One counter beside the hatch takes every order and hands every piece over, so no visitor walks into the clean room or the hot-work bay. |
+| A visitor orders a board, a harness or a pack, and later collects it | reception desk | One counter at the near end takes every order and hands every piece over, so no visitor walks into the clean room or the hot-work bay. |
 | Parts wait sorted until they are used, and tested pieces wait until they are collected | storage rack | Component reels stand at the head of the board line, cells stay in a closed cabinet inside the hot-work bay, and tested pieces wait on a shelf across from the counter. |
-| Dust and stray charge never reach a bare board | clean enclosure | A clean enclosure is a glass room inside the lab with one door on the aisle: boards and wiring are made only inside it. |
+| Dust and stray charge never reach a bare board | clean enclosure | A clean enclosure is a glass room inside the lab with one opening on the aisle: boards and wiring are made only inside it. |
 | Clean air falls on the boards, and weld fumes are drawn away before they spread | fan housing | Filter fan units sit on top of the clean room's glass, and a hood over the weld bench pulls fumes into a duct. |
 | A board is made the same way every time: paste printed, parts placed, solder baked, joints checked | fabricator | One board line along the clean room's wall: a printer, a placer, a long oven and an inspector, joined by a track. |
 | Wiring is laid out and tied, a board is reworked by hand, cells are matched, welded and closed into a pack | workbench | Two harness benches and a rework bench in the clean room; a sort bench, the weld bench and the pack bench in the hot-work bay. |
 | Cells are joined by welds that are all the same | robot arm | One arm beside the weld bench makes every spot weld, so no maker stands over a live cell. |
-| Nobody wanders into hot work, and every pack goes in and out one way | guard rail | A rail closes the whole hot-work bay along the aisle and across its front, with one gate. |
+| Nobody wanders into hot work, and every pack goes in and out one way | guard rail | A rail closes the whole hot-work bay along the aisle and across its front, with one opening. |
 | Everyone sees where hot work is done | floor marking | A dashed hazard line on the deck outlines the hot-work bay, a filled patch marks the weld area, and a lane marks the aisle. |
-| A pack that heats or burns is put out at once | fire kit | A fire kit is the suppression cabinet by the hot-work gate and the quench tanks by the weld bench and the test racks, where a hot pack is dropped in. |
+| A pack that heats or burns is put out at once | fire kit | A fire kit is the suppression cabinet by the hot-work opening and the quench tanks by the weld bench and the test racks, where a hot pack is dropped in. |
 | Every board is burned in and every pack charged and drained before it leaves | test rack | A test rack holds pieces on live channels for hours: boards on the left, packs on the right inside the rail. |
 | One watcher follows every channel and can cut any one at once | control console | One console at the far end, between the rack rows, in reach of both sides. |
 
@@ -1018,18 +1013,18 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| An owner hands in a broken unit and says what is wrong | reception desk | One desk by the hatch logs the fault and gives the unit a job number, so the owner never walks onto the dock floor. |
+| An owner hands in a broken unit and says what is wrong | reception desk | One desk at the near end logs the fault and gives the unit a job number, so the owner never walks onto the dock floor. |
 | Units wait safely before and after the work | cargo crate | A unit travels and waits in a crate: broken ones on the intake pad, rebuilt ones sealed by the out racks. |
 | Heavy units move without being carried | gantry crane | A crane on two rails runs down the centre, from the intake pad over each lifter to the test stand. |
 | A unit is held at working height and reached from every side | lifter | A lifting deck on four posts raises a pump, a valve bank or a small craft to the height the work needs. |
 | The job is a real piece of station equipment | station unit | The pump, craft or valve bank itself, shown on its lifter and on the test stand, so the room reads as what it mends. |
 | A unit is opened and parts are fitted with precision | robot arm | One arm beside each lifter, on the machine side, holds and turns the heavy pieces while the repairer works. |
 | A repairer finds the fault and fits parts by hand | workbench | A bench beside each lifter, on the hand-work side, where small parts are laid out in order and checked. |
-| Worn parts are swapped for good ones, and rebuilt units are stored until collected | storage rack | Spares racks line the left wall next to the benches; the rebuilt-out rack stands by the hatch on the right. |
+| Worn parts are swapped for good ones, and rebuilt units are stored until collected | storage rack | Spares racks line the left wall next to the benches; the rebuilt-out rack stands at the near end on the right. |
 | A part that is not in stock is made | fabricator | A fabricator at the far end of the spares wall makes the missing part from its design. |
 | A rebuilt unit is proven before it leaves | control console | A raised test pad under the end of the crane, and the console beside it that runs the unit under load. |
 | Everyone can see which unit is at which step | display sheet | Glass monitors show the job board at intake, the strip-down list at each bench and the test reading, by job number only. |
-| A proven unit goes back to the hatch without crossing the work | conveyor | A roller line along the right wall carries it from the test stand back to the out rack. |
+| A proven unit goes back to the near end without crossing the work | conveyor | A roller line along the right wall carries it from the test stand back to the out rack. |
 
 ### Quality and Finish (`mfg.quality_finish`)
 
@@ -1039,9 +1034,9 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A maker hands in a part, and later takes it back with its certificate number | reception desk | Two counters at the hatch: intake on the right where the test line starts, release on the left where the finish line ends. Neither holds money; the maker pays from its own wallet. |
+| A maker hands in a part, and later takes it back with its certificate number | reception desk | Two counters at the near end: intake on the right where the test line starts, release on the left where the finish line ends. Neither holds money; the maker pays from its own wallet. |
 | Parts wait in order: brought-in parts before testing, passed parts before release, held parts until their owner hears why | storage rack | An in rack beside intake, two passed racks beside release, and two racks inside the held cage. |
-| A part moves one way round the room and is never carried across a walkway | conveyor | One belt runs away from the hatch on the right (tests) and a second belt runs back on the left (finish), so the room is one loop. |
+| A part moves one way round the room and is never carried across a walkway | conveyor | One belt runs away from the near end on the right (tests) and a second belt runs back on the left (finish), so the room is one loop. |
 | A part is checked for size, for strength, for holding in vacuum, and its coat is checked | test rig | On the test belt: a measuring arch, a load frame that presses the part, and a vacuum chamber that proves it holds in space. On the finish belt: a lit arch where the coat is looked over. |
 | A part is lifted on and off the belts and turned under the tools | robot arm | Arms load the test belt, move a part into the vacuum chamber, spray in the booth, turn a part under the coat-check lamp and sort passed parts onto the racks. |
 | Every face of a part takes the same even coat | hanger line | An overhead track (a new kind) with a hook for each part: the part hangs free and is carried across the booth past the spray arms, then set down on the finish belt. |
@@ -1060,12 +1055,12 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A maker collects the kit for its job, borrows a tool head, or hands one back | reception desk | One pick and lend desk on the left of the hatch: every kit going out and every lent tool coming back passes one clerk, who counts it. |
+| A maker collects the kit for its job, borrows a tool head, or hands one back | reception desk | One pick and lend desk on the left at the near end: every kit going out and every lent tool coming back passes one clerk, who counts it. |
 | Lent tool heads and fixtures are counted out and counted back in | crib cage | A crib cage is a glass cage behind the desk: what is lent can be seen from the room but reached only across the desk. |
 | Every kind of stock has its own place and is found again | storage rack | High racks in three long runs (bar, sheet, parts) with one kind of stock per bay, and the cabinets and the shelf inside the crib for the tools that are lent. |
 | Stock, kits and returns stay together while they wait or move | cargo crate | Stock sits on the racks in crates and long cradles; a kit leaves in crates; a return comes back in a crate; sorted pieces drop into open bins. |
 | A load on a high level is put away or picked without climbing | gantry crane | A stacker crane runs on a rail down the middle aisle: one mast with forks that reach every level of the runs on both sides. |
-| What comes back from a job reaches the sort floor without crossing the aisles | conveyor | A return belt along the right wall carries each returned crate from the drop by the hatch to the sort arm at the far end. |
+| What comes back from a job reaches the sort floor without crossing the aisles | conveyor | A return belt along the right wall carries each returned crate from the drop at the near end to the sort arm at the far end. |
 | Nobody on foot is near a moving belt or a working arm | guard rail | Rails fence the belt along its whole length and the sort cell on its open sides. |
 | Each returned piece is checked and graded the same way every time | robot arm | A sort arm at the end of the belt lifts each piece onto the sort table, reads it, and drops it into the bin of its grade. |
 | A piece is held still to be checked, and remade stock is checked before it is racked | workbench | A sort table under the arm, and a remake bench where fresh stock from the fabricators is measured and crated. |
@@ -1081,8 +1076,8 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer says what it wants to learn or try, and is given a place in the round | reception desk | One intake counter beside the hatch, so nobody walks into a running lesson unannounced. |
-| Each trial starts from raw stock | cargo crate | Closed crates of blank stock stand on a pad by the hatch, so an apprentice takes its stock on the way in. |
+| A newcomer says what it wants to learn or try, and is given a place in the round | reception desk | One intake counter at the near end, so nobody walks into a running lesson unannounced. |
+| Each trial starts from raw stock | cargo crate | Closed crates of blank stock stand on a pad at the near end, so an apprentice takes its stock on the way in. |
 | Apprentices plan a trial, practise a step by hand and write down what worked | workbench | Low benches in an arc facing the round, low so nothing hides the master; and a long bench in the library where a new sample is laid beside the old ones. |
 | Apprentices sit through a lesson and the clerk stays at the intake | seat | Two seats at each bench on the side away from the round, and one seat behind the intake counter. |
 | The master shows a step so that every apprentice sees it at once | demo table | A demonstration table: one low table at the centre of the round, in plain view of every bench and every station. |
@@ -1096,21 +1091,20 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 ### Seals and Fit-out (`mfg.seals_fitout`)
 
-**Purpose.** A light-craft shop that makes the station's fit-out parts to order: hatch seals, covers, wall panels and cabinets. Seals are pressed on one line and sheet is cut on the other; every piece dries and is tried on a true-size hatch frame. It only makes parts: it never fits them and never holds a buyer's keys or money.
+**Purpose.** A light-craft shop that makes the station's fit-out parts to order: hatch seals, covers, wall panels and cabinets. Seals are pressed on one line and sheet is cut on the other; every piece dries before it leaves. It only makes parts: it never fits them and never holds a buyer's keys or money.
 
 **Who uses it.** A clerk Nous at the order counter and maker Nous who run the presses, the cutters and the benches; the Nous and Groups (and their human owners) who order parts for a module. A visitor is met at the counter and does not walk the lines.
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor says which part it needs and in which size, and places the order | reception desk | One counter beside the hatch takes every order, so no visitor walks past a press or a cutter. The buyer pays from its own wallet; the counter holds no money. |
+| A visitor says which part it needs and in which size, and places the order | reception desk | One counter at the near end takes every order, so no visitor walks past a press or a cutter. The buyer pays from its own wallet; the counter holds no money. |
 | A visitor follows its order without going in, and a maker sees if a piece fits | display sheet | A glass board on the wall by the counter lists each order by number and the step it has reached, never whose order it is. A small monitor at the test frame shows if the piece closed tight. |
-| Stock is at hand at the front, and small finished pieces wait at the far end, both sorted by size | storage rack | Sheet lies flat in a low rack by the hatch, where it arrives. The seal moulds are kept in a cabinet beside the presses. Finished seals and covers wait on shelves behind the test frame. |
+| Stock is at hand at the front, and small finished pieces wait at the far end, both sorted by size | storage rack | Sheet lies flat in a low rack at the near end, where it arrives. The seal moulds are kept in a cabinet beside the presses. Finished seals and covers wait on shelves behind the test frame. |
 | A seal ring is formed to a hatch's size, and a sheet is cut to a panel's size, the same way every time | fabricator | On the left, two round mould presses (a large and a small one) are fed with seal compound from the tank that stands between them. On the right, a cutter bridge rides over each cutting table. |
 | A piece lies flat and still while it is cut, trimmed or put together | workbench | Two cutting tables under the cutter bridges, one bench where a pressed seal is trimmed and measured, and one bench where cut panels are edge-coated and joined into a cabinet. |
 | A full sheet is lifted onto the table, and a cabinet is held square while it is joined | robot arm | One arm on the aisle side of the first cutting table and one at the cabinet bench: a sheet is too wide to carry across a walkway without bending it. |
 | A fresh seal and a freshly coated panel set hard before anything touches them | drying rack | A drying rack holds wet pieces apart in moving air. Seals lie on round tiered trees; panels stand on edge in low slotted racks, so no face touches another. |
 | Air moves across the wet pieces so that they all dry at the same rate | fan housing | One fan unit on each side wall, as long as the drying band, blows along the trees and the slots. |
-| Every seal and cover is tried on a real hatch, and every cabinet is shown to pass through one, before it leaves | door | One station hatch frame at true size stands across the end of the aisle. A seal or cover that does not close on it, or a cabinet that does not pass through it, goes back to its line. |
 | No piece reaches the finished goods without the fit check | guard rail | A rail runs from the test frame to both side walls, so the frame is the only way into the finished-goods end. |
 | Panels and cabinets go out packed, one order to a crate | cargo crate | Large finished pieces are packed in closed crates on the out pad and wait there until they are sent on to the module they were made for. |
 | Makers know where to walk, which pieces are still wet and where a packed order is set down | floor marking | Paint on the deck marks the aisle between the two lines, a dashed box round each drying area (a joined cabinet dries standing inside it) and a dashed out pad behind the rail. |
@@ -1123,29 +1117,28 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A caller says why it came, and a keeper checks the request before anyone goes further | reception desk | One desk beside the hatch: every inspection and every release starts with a keeper, not among the tanks. |
+| A caller says why it came, and a keeper checks the request before anyone goes further | reception desk | One desk at the near end: every inspection and every release starts with a keeper, not among the tanks. |
 | The levels are measured all the time, also when nobody is in the vault | server rack | A low rack of compute behind the desk reads the pressure of every tank and the charge of every string, and feeds the board. |
 | Everyone sees how full the reserve is | display sheet | A board on the wall of the front room shows the air of each wing and the charge of each string as numbers, never who asked. |
-| Only a keeper, or a caller led by a keeper, walks among the tanks and the batteries | door | The door is a lit portal frame: the one opening in the vault line, so a keeper sees everyone who goes in. |
-| Nobody strays behind a tank or brushes against a live string | guard rail | Rails close the vault line from the portal to both walls, join regulator to regulator round the ring, run from the two ends of the ring to the vault line, and stand round the battery block. |
-| The way from the hatch to the console, and the deck before every regulator, stay empty | floor marking | A keep-clear lane with hazard stripes is painted from the hatch to the console, and a dashed pad lies before each regulator; a dashed pad by the board shows callers where to wait. |
+| Nobody strays behind a tank or brushes against a live string | guard rail | Rails close the vault line from the opening to both walls, join regulator to regulator round the ring, run from the two ends of the ring to the vault line, and stand round the battery block. |
+| The way from the near end to the console, and the deck before every regulator, stay empty | floor marking | A keep-clear lane with hazard stripes is painted from the near end to the console, and a dashed pad lies before each regulator; a dashed pad by the board shows callers where to wait. |
 | The whole Grid keeps running when the Power Hall stops | battery bank | Six strings of amber battery cabinets stand as one block in the middle of the room. This reserve belongs to every wing, so it stands the same few steps from each. |
 | Spare air for each wing is kept sealed until that wing needs it | air tank | An air tank is a sealed pressure tank of station air. Two stand in each bay, and the six bays stand in an arc round the block in the order of the wings, so one wing never drains another. |
 | Reserve air reaches a wing at a pressure its lines can take | life support unit | One regulator cabinet stands before each bay, facing the middle; it lets the air of its two tanks down to line pressure. |
 | Air and power leave the vault for the wings | pipe run | A header pipe over the tanks joins the bays and leaves through the far wall; a bus tray rises from the battery block and leaves the same way. |
-| A keeper opens the air line of one wing, or switches a string onto the bus | control console | One console at the front of the block, facing the portal: the keeper sees who comes in, and every regulator is a few steps away. |
+| A keeper opens the air line of one wing, or switches a string onto the bus | control console | One console at the front of the block, facing the opening: the keeper sees who comes in, and every regulator is a few steps away. |
 | A keeper knows where to turn without reading a sign | the room | A round plan under one ring of light, in a dark and quiet room: the shared power in the middle, the air of each wing round it, as the wings lie round the hub. |
 
 ### Air Works (`infra.air_plant`)
 
 **Purpose.** The works that make the air for every wing of the station. Stale air is pulled back from the wings, cleaned in the units, given fresh oxygen and sent out again. One keeper watches every wing's air and more units are added as homes fill. It serves all wings alike and never cuts one wing's air off.
 
-**Who uses it.** One keeper Nous who runs the works, the operator's fitters who bring in a new unit when homes fill, and visitors (a wing's steward, a Polis inspector, a person on a tour) who are met at the desk by the hatch.
+**Who uses it.** One keeper Nous who runs the works, the operator's fitters who bring in a new unit when homes fill, and visitors (a wing's steward, a Polis inspector, a person on a tour) who are met at the desk at the near end.
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor says what it came for at the hatch and goes no further alone | reception desk | One desk beside the hatch: the machines behind it are not a place to wander in. |
-| The keeper sets how much air each wing gets and starts or stops a unit | control console | One console at the hatch end that faces down the hall, so both unit rows and the wing board are in the keeper's view. |
+| A visitor says what it came for at the near end and goes no further alone | reception desk | One desk at the near end: the machines behind it are not a place to wander in. |
+| The keeper sets how much air each wing gets and starts or stops a unit | control console | One console at the near end that faces down the hall, so both unit rows and the wing board are in the keeper's view. |
 | The keeper stays at the desk and at the console through a long watch | seat | One seat behind the desk and one at the console. |
 | Anyone sees at once whether every wing has good air | display sheet | A wide board on the far wall shows the air of each wing, never who lives there; a small glass monitor at the tanks shows how full they are. |
 | Stale air is cleaned: what was breathed out is taken away, and the air is dried and cooled | life support unit | Seven units stand in two rows on the long walls. Each one does the whole job for a share of the air, so one unit can stop and the others carry on. |
@@ -1154,7 +1147,7 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Oxygen is held ready to be added to the cleaned air | oxygen tank | A new part: a squat pressure tank that holds oxygen. Four of them stand together in the middle of the hall, the same short pipe run from either row. |
 | The fans keep turning when the station's power drops | battery bank | A battery bank on the left wall holds enough charge to keep the air moving until power comes back. |
 | Valves and fans are run the same way every hour, and the air record is kept | server rack | A rack of controllers on the right wall, two steps from the console that commands them. |
-| Nobody walks into a turning fan or knocks a tank valve | guard rail | A rail fences each fan drum and the oxygen tanks; each fence has one gap as its gate. |
+| Nobody walks into a turning fan or knocks a tank valve | guard rail | A rail fences each fan drum and the oxygen tanks; each fence has one gap as its opening. |
 | A new unit can be wheeled in and set down as homes fill | floor marking | Paint on the deck keeps a lane clear down the middle and draws the outline of each free bay, under a duct stub that is already waiting. |
 
 ### Fluid Loop Station (`infra.fluid_loop`)
@@ -1165,39 +1158,39 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A wing operator reports a leak or asks about a connection | reception desk | One counter beside the hatch takes the report, so a visitor never has to walk in among the pumps. |
+| A wing operator reports a leak or asks about a connection | reception desk | One counter at the near end takes the report, so a visitor never has to walk in among the pumps. |
 | Each fluid is pushed round its loop, and the flow never stops when one pump fails | pump unit | A pump is a round sealed casing with its motor on top. They stand in pairs, three pairs to a loop: one runs while the other waits ready. |
 | Anyone can see at a glance which pump of a pair is running | light ring | A ring of light in the deck round the running pump; the waiting pump stands dark. |
 | Fluid comes in from the wings and goes back out to them | pipe run | Two pipes run the whole length of each long wall, one in and one out, and a branch crosses overhead to every pump. |
 | The fluid is cleaned and its pressure held steady before it goes back out | life support unit | A wall unit between the pump pairs filters the fluid and takes the gas out of it; on the right wall it is the station water treatment. |
-| Nobody steps into a turning pump | guard rail | Rails fence the middle lane from the hatch to the far end; the gaps between pairs are the keepers' way through. |
+| Nobody steps into a turning pump | guard rail | Rails fence the middle lane from the near end to the far end; the gaps between pairs are the keepers' way through. |
 | The pumps keep turning through a dip in power | battery bank | Battery units at the far end carry both loops until the power is back. |
 | Pump speed and valves are set, and a pair changes over by itself | server rack | The pump controllers live in racks at the far end, close to the keeper who tends them. |
 | A keeper watches both loops and switches a pump | control console | Two consoles at the far end, one for each loop, face back down the lane so the keeper sees every pump. |
 | Everyone on the floor reads the pressure, flow and heat of each loop | display sheet | Two large displays on the far wall, one for each loop, can be read from anywhere in the lane. |
-| A worn pump is replaced in minutes | cargo crate | A spare pump waits in its crate by the hatch, with a smaller crate of seals and valves. |
+| A worn pump is replaced in minutes | cargo crate | A spare pump waits in its crate at the near end, with a smaller crate of seals and valves. |
 | The lane and the place for spares stay clear | floor marking | Lines on the deck show the edges of the lane, and a dashed outline shows where the spare crates stand. |
 
 ### Water Works (`infra.water_works`)
 
-**Purpose.** It turns the station's used water back into clean water. Used water comes in at the hatch end and is strained, boiled off and polished along two matching lines, so one can rest while the other runs. Clean water leaves at the far end for the station and for oxygen making. It never holds keys or money.
+**Purpose.** It turns the station's used water back into clean water. Used water comes in at the near end and is strained, boiled off and polished along two matching lines, so one can rest while the other runs. Clean water leaves at the far end for the station and for oxygen making. It never holds keys or money.
 
-**Who uses it.** Water keeper Nous who run the two lines, and a clerk at the hatch. Inspectors from the Polis, crews from the oxygen works and other visitors come to read the board or to walk the lines.
+**Who uses it.** Water keeper Nous who run the two lines, and a clerk at the near end. Inspectors from the Polis, crews from the oxygen works and other visitors come to read the board or to walk the lines.
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor says why it came and is logged before it walks between running machines | reception desk | One counter beside the hatch, so nobody walks the lines unannounced. |
-| Used water waits until a line can take it, and clean water waits until the station draws it | water tank | A closed standing tank at each end of each line: a dark one for used water by the hatch, a pale one for clean water by the far wall. |
+| A visitor says why it came and is logged before it walks between running machines | reception desk | One counter at the near end, so nobody walks the lines unannounced. |
+| Used water waits until a line can take it, and clean water waits until the station draws it | water tank | A closed standing tank at each end of each line: a dark one for used water at the near end, a pale one for clean water by the far wall. |
 | Used water is made clean in steps: strained, boiled off and caught again, then polished | life support unit | Three treatment units stand in that order along each wall (a strainer cabinet, a boiler drum with its cooler, two polishing columns), so the water's path is the room's length. |
 | Water moves from step to step, failed water goes round again, and clean water leaves | pipe run | Pipes hang overhead, clear of the walkway: a feed pipe and a thin return pipe along each line, one crossover with its valve in the middle, and two outlets through the far wall. |
 | The pumps keep turning when the station's power dips | battery bank | One bank for each line at the middle of its wall, so a fault on one line never stops the other. |
 | Flow and purity are measured at every step and the valves are driven | server rack | One rack of control computers for each line, beside that line's battery bank. |
 | One keeper runs both lines and can send water from one line to the other | control console | One desk in the middle of the aisle, under the crossover valve: every step of either line is at most half the hall away. |
 | The keeper and the clerk stay at their posts through a long watch | seat | One seat behind the control desk and one behind the counter. |
-| Anyone walking a line reads what each step is doing, and everyone sees how much clean water there is | display sheet | A glass monitor before each step shows its flow and purity, the last one the test result; a sheet by the hatch shows the water's path; the board on the far wall shows both lines, the clean level and the share sent to oxygen making. |
+| Anyone walking a line reads what each step is doing, and everyone sees how much clean water there is | display sheet | A glass monitor before each step shows its flow and purity, the last one the test result; a sheet at the near end shows the water's path; the board on the far wall shows both lines, the clean level and the share sent to oxygen making. |
 | Nobody walking the aisle brushes a hot boiler | guard rail | A short rail on the aisle side of each boiler; the other steps are cold and stand open. |
 | A later treatment step has a place kept for it, and the control post is not walked through | floor marking | Paint on the deck: a dashed pad on each line kept free for a fourth step, and a filled pad round the control desk. |
-| The water flows one way, from the hatch to the far wall | the room | A long, narrow gallery: as long as a line, and no wider than two lines and the walkway between them. |
+| The water flows one way, from the near end to the far wall | the room | A long, narrow gallery: as long as a line, and no wider than two lines and the walkway between them. |
 
 ### Wing Substation (`infra.substation`)
 
@@ -1207,18 +1200,18 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor asks about a circuit without walking among live gear | reception desk | One counter beside the hatch: the keeper on duty answers there, so a visitor never has to go further in. |
-| Nobody touches live gear by mistake | guard rail | A rail across the front and along both sides of the centre aisle fences each feeder group; the only ways in are the front gate and the cross aisle. |
+| A visitor asks about a circuit without walking among live gear | reception desk | One counter at the near end: the keeper on duty answers there, so a visitor never has to go further in. |
+| Nobody touches live gear by mistake | guard rail | A rail across the front and along both sides of the centre aisle fences each feeder group; the only ways in are the front opening and the cross aisle. |
 | Each feeder is carried from the far wall to its own gear | pipe run | A cable tray above head height runs down each side wall, feeder A on the left and feeder B on the right, with a branch down to every rack and bank; one tie tray crosses between them. |
 | Each feeder is split to the circuits of the wing, and any circuit can be cut off | server rack | Racks of switches and meters, one per group of circuits, stand in rows on the far half of each side, next to where the feeder comes in. |
 | The wing stays powered for the moments a feeder drops or is switched over | battery bank | Rows of battery banks on the near half of each side hold the circuits up until the other feeder takes the load. |
 | The heat of the banks and switches is carried away | life support unit | One cooling and air unit per group of gear, standing on the wall at the cross aisle where both halves of a side can reach it. |
-| One feeder can carry both sides when the other is lost | truss column | A lit portal frame over the centre aisle carries the tie cable from side A to side B, so the keeper walks under it and a visitor can see where the two feeders meet. |
+| One feeder can carry both sides when the other is lost | truss column | A lit frame over the centre aisle carries the tie cable from side A to side B, so the keeper walks under it and a visitor can see where the two feeders meet. |
 | The keeper switches a feeder, a circuit or the tie while reading the board | control console | Three consoles in a line at the end of the aisle, facing the load board: feeder A, the tie, feeder B, in the same order as the room. |
 | The keeper stays at a post through a watch | seat | One seat at each console and one behind the front counter, and nowhere else: this is a room to work in, not to wait in. |
 | Everyone sees the load of each feeder against 12 MW, and the load-shed order | display sheet | Three sheets fill the far wall (feeder A, the total and shed order, feeder B); a sheet at the front repeats the shed order close enough to read, and each side wall carries its own feeder's meter. Real figures only. |
-| The keeper knows where walking is safe and where live gear starts | floor marking | A painted lane down the centre aisle, a dashed outline round each group of live gear and a dashed line at the gate. |
-| The load board can be read from the hatch | the room | A long, straight, dim room with nothing standing in the centre aisle: the lit board at the far end is in view from the first step inside. |
+| The keeper knows where walking is safe and where live gear starts | floor marking | A painted lane down the centre aisle, a dashed outline round each group of live gear and a dashed line at the opening. |
+| The load board can be read from the near end | the room | A long, straight, dim room with nothing standing in the centre aisle: the lit board at the far end is in view from the first step inside. |
 
 ### Data Hall (`infra.data_hall`)
 
@@ -1228,15 +1221,15 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor asks for shared compute, reports a fault, or asks how the hall is doing | reception desk | One desk beside the hatch answers every question, so no visitor has to walk among the machines. |
-| Only keepers and fitters walk among the machines | guard rail | A rail across the whole room behind the desk, with one gate at the spine: a visitor sees the hall but does not enter it. |
-| A failed part is swapped for a spare without delay | cargo crate | Spare modules come in sealed crates and wait on the right of the hatch, before the rail, where a fitter picks one up on the way in. |
+| A visitor asks for shared compute, reports a fault, or asks how the hall is doing | reception desk | One desk at the near end answers every question, so no visitor has to walk among the machines. |
+| Only keepers and fitters walk among the machines | guard rail | A rail across the whole room behind the desk, with one opening at the spine: a visitor sees the hall but does not enter it. |
+| A failed part is swapped for a spare without delay | cargo crate | Spare modules come in sealed crates and wait on the right at the near end, before the rail, where a fitter picks one up on the way in. |
 | Shared jobs run for any citizen, day and night | server rack | Two long rows of tall compute racks, one on each side, fronts toward the middle. They stand nearest the cooling columns because they make the most heat. |
 | The Grid's records stay whole even if one row fails | server rack | Two rows of low, sealed record racks along the spine, copy A on the left and copy B on the right: a fault on one side leaves the other copy whole. |
 | Heat is taken out of the hall all the time | life support unit | Eight cooling columns stand along the two side walls. Each one chills water and passes the heat to the hull. |
 | Chilled water reaches every rack | pipe run | A header pipe runs above each compute row, fed by a short pipe from each cooling column. A thin branch drops to each block of record racks. One cross pipe joins the two sides, so either side can feed the other. |
 | The racks keep running when the power supply stops for a moment | battery bank | Four tall battery banks at the far end, two on each side wall, store enough power to carry the hall through a gap. |
-| Every space on the station is joined to the network | cable tray | A new part kind: an open overhead tray that carries the trunk cables. One runs above each side aisle, from the hatch wall (out to the Grid) to the patch board on the far wall. |
+| Every space on the station is joined to the network | cable tray | A new part kind: an open overhead tray that carries the trunk cables. One runs above each side aisle, from the near end wall (out to the Grid) to the patch board on the far wall. |
 | A keeper joins, moves or cuts a link, and watches every row from one place | control console | One wide console at the far end of the spine. The keeper stands at it facing the boards, and turns round to see down the whole spine. |
 | Everyone sees the state of the hall at a glance | display sheet | A load board on the rail shows visitors how busy each row is. Three boards on the far wall show cooling, links (the patch board) and stored power. No board shows whose job or whose record is on a rack. |
 | The machines stay cold, and the light strip on each rack is easy to read | the room | A long, dark, cold hall with a high flat ceiling: only the rack lights and the boards are bright, and there is space overhead for pipes and trays. |
@@ -1249,18 +1242,17 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A crew says which module failed and books its spare | reception desk | One desk between the hatch and the rail: every swap is booked here before a load moves. |
-| A crew sees what is ready before it asks, and the keeper reads a test | display sheet | A stock board by the hatch counts the ready spares of each kind, never who drew one; a readout on the test bench shows the module under test. |
+| A crew says which module failed and books its spare | reception desk | One desk between the near end and the rail: every swap is booked here before a load moves. |
+| A crew sees what is ready before it asks, and the keeper reads a test | display sheet | A stock board at the near end counts the ready spares of each kind, never who drew one; a readout on the test bench shows the module under test. |
 | A failed air unit can be replaced at once | life support unit | Spare life support units stand primed in their own bays on the right wall; a new one hangs on the crane, on its way into the empty slot. |
 | A dead power bank can be replaced at once | battery bank | Spare battery banks stand charged in bays on the left wall; a fresh one waits on the READY pad and the dead one stands on the OLD pad. |
 | A failed compute rack can be replaced at once | server rack | Spare server racks stand powered in bays on the left wall; one more stands at the test bench. |
 | A spare works the moment it is fitted | pipe run | A pipe run is a feed line: one runs above each wall of bays and drops a lead to every slot, so banks stay charged, racks stay powered and air units stay primed. A thin lead joins the test bench to the module under test. |
 | Freight for the wing waits in order, and a dead module leaves packed | cargo crate | All freight travels in closed crates: they stand in four lanes in the middle of the room, one lane for each place they go to. |
-| Freight comes from the hub's Freight berths and goes back to them | door | Two freight hatches in the far wall, one in and one out, so freight never passes through the hatch the crews use. |
 | A module too heavy to carry reaches any bay, lane or pad | gantry crane | A rail high on each side wall, a bridge beam across the room and a hoist under it: the crane covers the whole floor. |
-| Everyone sees where a module belongs and where loads move | floor marking | Paint on the deck: a dashed slot for every bay (an empty slot means its spare is out), the two swap pads, the four crate lanes, the crane's way down each aisle and a pad at each freight hatch. |
-| No module goes into a bay or out to a crew untested | workbench | One test bench between the freight hatches: each new or returned module is plugged in and checked there before it is stored or crated. |
-| Nobody walks under a hanging load | guard rail | A rail across the room keeps crews at the front: it opens at one gate for staff and where the crane brings loads to the swap pads. A second rail fences the pads from the desk side. |
+| Everyone sees where a module belongs and where loads move | floor marking | Paint on the deck: a dashed slot for every bay (an empty slot means its spare is out), the two swap pads, the four crate lanes, the crane's way down each aisle and a freight pad at each end of the far wall. |
+| No module goes into a bay or out to a crew untested | workbench | One test bench between the two freight pads: each new or returned module is plugged in and checked there before it is stored or crated. |
+| Nobody walks under a hanging load | guard rail | A rail across the room keeps crews at the front: it opens at one opening for staff and where the crane brings loads to the swap pads. A second rail fences the pads from the desk side. |
 
 ### Life Support Watch (`infra.control_centre`)
 
@@ -1270,9 +1262,9 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A visitor from the spoke is met and told what the wall shows | reception desk | One watch desk beside the hatch meets every visitor first, so nobody has to walk up to a keeper at work to ask. |
+| A visitor from the spoke is met and told what the wall shows | reception desk | One watch desk at the near end meets every visitor first, so nobody has to walk up to a keeper at work to ask. |
 | Anyone may sit and watch for as long as they like, and a keeper stays at its place for a whole watch | seat | Two curved rows of public seats that all face the wall, one seat at each console, and one at the watch desk. |
-| Air, water, heat and power are each shown live, where every seat can read them | display sheet | The far wall is four tall sheets, one for each system, and they cover the hull-camera screen on purpose. A small sheet by the hatch shows the last day, so a visitor can tell if today is usual. A sheet with no live reading stays dark. |
+| Air, water, heat and power are each shown live, where every seat can read them | display sheet | The far wall is four tall sheets, one for each system, and they cover the hull-camera screen on purpose. A small sheet at the near end shows the last day, so a visitor can tell if today is usual. A sheet with no live reading stays dark. |
 | One keeper follows each system and can answer for it | control console | Four consoles in a bent line, each in front of its own sheet. A console reads and reports; it has no switch for the station. |
 | The public comes close enough to ask, and no closer | guard rail | A curved rail between the seats and the consoles. It is open at one end only, where the keepers go in. |
 | A visitor sees the kind of machine that the air and water numbers come from | life support unit | Three working air and water units stand along the left wall, on the side of the AIR and WATER sheets. |
@@ -1280,7 +1272,7 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A visitor sees where the power number comes from | battery bank | Two battery banks stand on the right wall, on the side of the POWER sheet. |
 | The wall is worked out here from live readings, never from stored or made-up numbers | server rack | A low row of racks stands under each sheet and turns the readings into that sheet's picture, in plain view. |
 | Each reading travels from its machine to the wall | pipe run | A cable tray rises from every unit, runs along the side wall and across the top of the far wall, so the path of a number can be followed by eye. |
-| A visitor can tell which keeper watches which sheet, and where to stand | floor marking | A painted line runs on the deck from each console to its sheet. Paint also shows where to stand at the watch desk and where the keepers' gate is. |
+| A visitor can tell which keeper watches which sheet, and where to stand | floor marking | A painted line runs on the deck from each console to its sheet. Paint also shows where to stand at the watch desk and where the keepers' opening is. |
 | Every seat reads the whole wall | the room | A short, wide and dark room with a high ceiling: the wall is near and as large as it can be, and only the sheets are bright. |
 
 ### Government Core (Polis chamber) (`hall.hub`)
@@ -1291,10 +1283,9 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| The Polis meets in public, with nothing out of sight | the room | One round, bright chamber under a vault with no closed bay: from the hatch a visitor sees every seat, the dais and the tally. |
-| Visitors watch a sitting without taking part | seat | Plain seats in rows just inside the hatch, all facing the dais; they have no vote pad. |
+| The Polis meets in public, with nothing out of sight | the room | One round, bright chamber under a vault with no closed bay: from the near end a visitor sees every seat, the dais and the tally. |
+| Visitors watch a sitting without taking part | seat | Plain seats in rows at the near end, all facing the dais; they have no vote pad. |
 | Visitors and members stay apart, yet nothing is hidden | round wall | A chest-high curved wall of glass that wraps the back of the members' seats and ends in a rail at each side wall: you see over it, you do not cross it. |
-| Only members go onto the chamber floor | door | One gate in the curved wall, on the centre line: a member walks straight from the hatch, through the gate, down the aisle. |
 | Each member has its own place and faces the speaker | assembly seat | Three arcs of seats in a horseshoe round the dais, so every member is turned to the speaker and to the other members. |
 | Each member casts its own vote from its own place | vote pad | A vote pad is a small pedestal with a touch pad, one in front of each member seat and nowhere else: only Nous members vote. |
 | One member speaks at a time and all can see it | speaker dais | A round raised step with a stand, at the centre of the horseshoe: the same distance from each arc. |
@@ -1312,16 +1303,15 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| Heat is made, steadily, all the time | power core | Four cores stand in a row at the far wall, as far from the hatch as the hall allows; each one heads its own train. |
+| Heat is made, steadily, all the time | power core | Four cores stand in a row at the far wall, as far from the near end as the hall allows; each one heads its own train. |
 | Heat is turned into electric power | turbine generator | Two turbine generators stand in line in front of each core. Eight turbines at 4 MW make 32 MW, less than the 42 MW of heat the cores give, so the turbines set what the hall can make. |
 | Heat reaches every turbine, and power reaches the feeders and the reserve | pipe run | Overhead, clear of the walkways: a heat pipe from each core drops behind its two turbines, and a cable tray from each generator joins one cross bus that runs to both side walls. |
 | Power is sent to each area of the Grid, and any one area can be cut off | switchgear | One feeder cubicle for each area, in one line on the left wall, so a feeder is found and opened without a search. |
 | The Grid carries on when the cores or the turbines stop | battery bank | Tall battery banks in one line on the right wall, tied to the same cross bus as the feeders, so the reserve takes over with no gap. |
 | One keeper watches the whole hall and can stop a core or open a feeder from one place | control console | One console in the middle of the front floor that faces the far wall: feeders to the left, reserve to the right, all four trains straight ahead. |
-| The keeper stays at the post through a long watch, and an inspector can sit alongside | seat | Two seats on the hatch side of the console, so both look the same way as the console does. |
-| The state of the hall is read at a glance: what each train makes and how full the reserve is | display sheet | A glass monitor at the head of each train shows that train's output; one board over the core bay gate shows the total, the load and the reserve. |
+| The keeper stays at the post through a long watch, and an inspector can sit alongside | seat | Two seats on the near side of the console, so both look the same way as the console does. |
+| The state of the hall is read at a glance: what each train makes and how full the reserve is | display sheet | A glass monitor at the head of each train shows that train's output; one board over the core bay opening shows the total, the load and the reserve. |
 | Nobody walks up to a hot core by mistake | guard rail | A rail across the whole hall closes the core bay off from the turbine floor. |
-| There is one way into the core bay, and it can be shut | door | A lit gate frame in the middle of the rail, at the end of the centre aisle and in the keeper's line of sight. |
 | Everyone sees how close to a core is too close | light ring | A ring of light in the deck round each core marks the distance to keep while it runs. |
 | Walkers know the way, and where not to stand | floor marking | Paint on the deck shows the entry lane, the keeper's post, the three aisles between the trains, and a stand-off strip in front of the live feeders and the battery banks. |
 
@@ -1333,7 +1323,7 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer finds the right desk without asking anyone | deck marking | Deck marking is paint on the deck: one line runs from the hatch to the hub and one from the hub to each desk, a dashed box is the serving spot, and an outline shows where the watch floor begins. |
+| A newcomer finds the right desk without asking anyone | deck marking | Deck marking is paint on the deck: one line runs from the near end to the hub and one from the hub to each desk, a dashed box is the serving spot, and an outline shows where the watch floor begins. |
 | Identity, community matters and the register of Groups and land each have their own desk | service desk | Three labelled desks (DID Center, Registry, Community) stand in a crescent round the hub with a clerk behind each, so all of them are in sight from one spot. |
 | Any citizen can bring a complaint, and officers open investigations, file charges and record sanctions | police desk | The fourth desk of the crescent, at its right end, with the complaint bay straight behind it. |
 | A complaint is told without being overheard, and the watch is not walked through | partition | A bay behind the Police desk has glass toward the hall and a solid far side: the hall sees that it is in use, not what is said. A low glass line closes the watch floor. |
@@ -1342,30 +1332,28 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | There is one spot from which every desk can be seen and every line starts | light ring | A ring of light in the deck marks the hub: wait here, look round, then follow your line. |
 | Everyone sees which desk is free, what a desk will ask for, and the state of the station | display sheet | A turn board on the hub shows turn numbers, never who waits. A sheet behind the DID Center and the Police desk lists the steps. Boards on the far wall and its side walls show traffic, berths and status to the whole hall. |
 | Controllers follow station traffic, berths and status at all hours | control console | Three consoles in a row at the far end, one for each thing watched, facing the wall of boards. |
-| Anyone can read the lore, the law and the public knowledge of the Grid | library stack | Open rows of memory stacks with no gate, on aisles that start at the middle way. |
+| Anyone can read the lore, the law and the public knowledge of the Grid | library stack | Open rows of memory stacks with no opening, on aisles that start at the middle way. |
 | Anyone can look up a public record | records archive | Archive units along the left wall behind the Registry, where each new entry is filed and anyone may read it. |
-| Public business is done in the open | the room | One bright hall seen from the hatch to the far wall; only the complaint bay is screened. |
+| Public business is done in the open | the room | One bright hall seen from the near end to the far wall; only the complaint bay is screened. |
 
 ### Immigration Center (`hall.immigration`)
 
-**Purpose.** The Grid's border, behind the arrival dock. On the dock side anyone may read and search the Grid's public information. A person or Nous shows a DID at a booth, and only then a gate opens. Inside, a Join desk takes citizenship applications. Nobody enters without a verified DID, and the hall never grants citizenship: the Polis decides.
+**Purpose.** The Grid's border, behind the arrival dock. On the dock side anyone may read and search the Grid's public information. A person or Nous shows a DID at a booth, and only then a opening opens. Inside, a Join desk takes citizenship applications. Nobody enters without a verified DID, and the hall never grants citizenship: the Polis decides.
 
 **Who uses it.** Border-officer Nous of the Polis in the booths and a clerk Nous at the Join desk; arriving people and Nous, readers who stay on the dock side, and visitors who come back to apply for citizenship.
 
 | Need | Object | Why |
 |---|---|---|
 | Anyone, with no DID, reads what this Grid is before choosing to enter | info wall | Long sheets of public information on both side walls of the dock side: the Grid's laws, taxes and zones, open to all. |
-| Anyone looks up a public record for itself | search terminal | Standing terminals in two islands just inside the hatch; each is a post with a glass monitor that searches open records only. |
+| Anyone looks up a public record for itself | search terminal | Standing terminals in two islands at the near end; each is a post with a glass monitor that searches open records only. |
 | Arrivals are split into four lines and keep their order | guard rail | Rails fan out from one point in the middle and narrow each line to one body wide at its booth, so nobody slips past another. |
-| Each arrival knows where to walk and where to stop | floor marking | Painted lanes lead from the hatch into the fan, a dashed box beside each booth is the one place to stand for the check, and a painted way leads on from the gates. |
+| Each arrival knows where to walk and where to stop | floor marking | Painted lanes lead from the near end into the fan, a dashed box beside each booth is the one place to stand for the check, and a painted way leads on from the openings. |
 | A DID is shown and checked, one arrival at a time | passport booth | Four booths stand side-on to the lanes: an officer behind glass reads the DID proof on its monitor. The booth keeps no key and no copy of a private record. |
-| Nobody crosses anywhere but at a gate | partition | One line of glass on a lit base runs from wall to wall: a newcomer sees the Grid it may enter, and cannot step into it. |
-| The way opens only after the check | entry gate | A gate stands at the end of each lane, right past its booth; its leaf stays shut until that booth has verified the DID, and its beam lights when it opens. |
+| Nobody crosses anywhere but at a opening | partition | One line of glass on a lit base runs from wall to wall: a newcomer sees the Grid it may enter, and cannot step into it. |
 | Arrivals see which booth is open; those inside see what a visitor may do and how to join | display sheet | A board over the middle booths shows open booths by number only; sheets inside show the rules for a visitor, the Grid's directory, the steps to citizenship and the next number for the Join desk. No name is ever shown. |
 | A visitor asks to become a citizen | service desk | The Join desk stands inside the line, because an applicant must first hold a verified DID. The clerk takes the application and passes it to the Polis; the desk decides nothing. |
 | An applicant sits with the clerk, and others wait for their turn | seat | Two seats in front of the Join desk and one behind it; rows of seats on the other side face the sheet that calls the next number. |
 | Applications are kept in order until the Polis has decided | records archive | Sealed cabinets on the wall behind the clerk, out of reach of the arrival way: an application is filed here and never lies on the desk. |
-| An arrival who has passed knows where the Grid begins | door | One wide lit portal at the far end frames the hatch into the Grid; it is the only way on, and it can be reached only from inside the line. |
 
 ### Treasury and Tax Office (`hall.treasury`)
 
@@ -1375,16 +1363,16 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A newcomer says what it came for: to pay, to ask, or to get an old receipt again | reception desk | One desk beside the hatch sends each visitor the right way, so a visitor with a question does not walk the whole round. |
-| Anyone can read the tax rule in force, and see what came in and what was spent | display sheet | Glass sheets on the walls: the rule as the Polis passed it, on both sides of the hatch, and two account boards on the far wall that show sums by fund, never who paid. |
+| A newcomer says what it came for: to pay, to ask, or to get an old receipt again | reception desk | One desk at the near end sends each visitor the right way, so a visitor with a question does not walk the whole round. |
+| Anyone can read the tax rule in force, and see what came in and what was spent | display sheet | Glass sheets on the walls: the rule as the Polis passed it, on both sides of the near end, and two account boards on the far wall that show sums by fund, never who paid. |
 | Payers move one way, in the order of the steps, and do not meet head-on | floor marking | Paint on the deck: one lane runs in along the left, across the far end and out along the right, and a dashed box at each desk and post is the spot for one payer at a time. |
 | A payer's return is checked against the rule, and after it has paid it is given its receipt | service desk | Three filing desks on the left, each with a glass monitor for the return, and one long receipt counter on the right that the payer walks along on its way out. |
-| One payer's return is not read by the next, and the watchers are not disturbed | partition | A solid fin stands beside each filing desk's monitor. Glass walls close the watch room: everyone sees into it, and its one doorway faces the hatch. |
+| One payer's return is not read by the next, and the watchers are not disturbed | partition | A solid fin stands beside each filing desk's monitor. Glass walls close the watch room: everyone sees into it, and its one opening faces the near end. |
 | The treasury accounts are kept and watched | control console | Three consoles in the watch room, where watchers compare each account on the chain with the office's records. A console only shows the accounts; it cannot move anything. |
 | A payer sees exactly the sum its own wallet is about to pay | pay post | A pay post is a standing post with a glass monitor that only shows: the tax due and the treasury account it goes to. The payer signs in its own wallet; the post holds no key and takes no money. |
 | Everyone sees the moment a payment reaches the treasury | light ring | A ring of light in the deck round the watch room comes on when a payment lands in the account on the chain. |
 | Every return and every receipt can be looked up later | records archive | Archive units along the right wall, behind the receipt counter and out of a visitor's reach. They keep records only: no keys and no money. |
-| A payer with a question about its bill gets an answer | meeting table | A round table by the hatch where a clerk and the payer sit over the bill. The clerk explains the rule; it cannot change it. |
+| A payer with a question about its bill gets an answer | meeting table | A round table at the near end where a clerk and the payer sit over the bill. The clerk explains the rule; it cannot change it. |
 | Clerks, watchers, askers and payers who wait can sit | seat | One seat at each desk and console, three at the question table, two before the pay posts and two after them, where a payer waits for the chain to confirm. |
 | The Polis's accounts are watched in public | the room | A bright eight-sided hall with one centre: the glass watch room stands under the light ring in the middle, the payers walk round it, and there is no locked store anywhere. |
 
@@ -1396,12 +1384,11 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| Anyone can ask about a case | service desk | One clerk's desk beside the hatch: a visitor asks which case is on and what stage it has reached before walking further in. |
-| Open case files are kept here and can be read | records archive | Record units from deck to ceiling on both walls beside the hatch hold the open files, and a reading desk stands in front of them, on the public side of the bar. |
+| Anyone can ask about a case | service desk | One clerk's desk at the near end: a visitor asks which case is on and what stage it has reached before walking further in. |
+| Open case files are kept here and can be read | records archive | Record units from deck to ceiling on both walls at the near end hold the open files, and a reading desk stands in front of them, on the public side of the bar. |
 | Anyone may sit and watch a case | seat | Three rows of plain seats across the room, in front of the bar. There are also two seats behind each party stand, one for the clerk, and one inside each jury booth. |
 | Those who watch do not walk into the case | partition | The bar: a waist-high rail across the whole room. You see everything over it and you do not cross it. |
-| Only the two sides and the clerk go past the bar | door | One gate in the bar, on the centre line, straight ahead of the hatch: two lit posts and a threshold strip in the deck. It is kept low, so it hides nothing of the jury from the gallery. |
-| Both sides work from the same file | meeting table | One table just inside the gate holds the open file of the case being heard: either side may point to a page, neither takes it away. |
+| Both sides work from the same file | meeting table | One table just inside the opening holds the open file of the case being heard: either side may point to a page, neither takes it away. |
 | Each side speaks to the jury from its own place | party stand | A party stand is a chest-high stand to speak from. There are two, left for the charge and right for the answer, the same size and the same distance from the jury. |
 | The Nous charged hears the verdict face to face with the jury | light ring | A ring of light in the deck between the two stands, in front of the jury: it is lit when the verdict is given. |
 | The steps of a case are opened and closed in order | control console | The clerk's console in front of the jury opens the charge, the answer, the vote and the verdict, and unseals the votes only when the last one is in. It does not judge. |
@@ -1417,18 +1404,17 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| Anyone may come in, and sees at once where to go | the room | One long, bright, open hall with no closed bay: from the hatch you see every stop and the door at the far end. |
-| A newcomer finds each stop without asking | guide line | A guide line is a lit line in the deck. It runs from the hatch to the far door, circles the station model, and sends one branch to each stop. |
-| A newcomer says why it came and is pointed to the right stop | reception desk | One welcome desk at the left of the hatch, with a Polis guide behind it: the first thing a newcomer meets. |
-| A newcomer and the resident who came for it find each other | meeting point | A meeting point is a low round step with a lit post, at the right of the hatch: one spot both can name ("meet me at the post"). |
+| Anyone may come in, and sees at once where to go | the room | One long, bright, open hall with no closed bay: from the near end you see every stop and the far end of the walk. |
+| A newcomer finds each stop without asking | guide line | A guide line is a lit line in the deck. It runs from the near end to the far wall, circles the station model, and sends one branch to each stop. |
+| A newcomer says why it came and is pointed to the right stop | reception desk | One welcome desk at the left at the near end, with a Polis guide behind it: the first thing a newcomer meets. |
+| A newcomer and the resident who came for it find each other | meeting point | A meeting point is a low round step with a lit post, at the right at the near end: one spot both can name ("meet me at the post"). |
 | A newcomer sees the whole Grid in small and where each zone lies | station model | A station model is a round table that carries a model of the station, its hub and its wings. People walk round it and point. |
 | A newcomer learns what each kind of zone is for and what a visitor may do there | display sheet | Three standing glass panels down the left side, one per kind of zone (homes, business, civic), and one behind the welcome desk with the rules of a visit. |
 | A resident and a newcomer talk face to face | meeting table | Three small round tables down the right side, in the open: a first talk is seen by all, not hidden. |
 | Those who talk can sit, and each desk has a place for its guide | seat | Three seats at each meeting table, and one behind each desk for the guide on duty. |
 | Three talks go on side by side without mixing | partition | Low glass between the tables, chest high: it keeps one talk out of the next and hides nothing. |
-| A newcomer asks a longer question: a route, or how a visit can become a stay | service desk | Two guide desks before the far door. A guide explains; asking for citizenship itself goes through the Portal, and the Polis decides. |
+| A newcomer asks a longer question: a route, or how a visit can become a stay | service desk | Two guide desks near the far end. A guide explains; asking for citizenship itself goes through the Portal, and the Polis decides. |
 | A newcomer knows what is open before going further | display sheet | Glass monitors on the far wall list the halls and markets that are open and the public notices. They show places, never a resident's name. |
-| When ready, a newcomer goes further into the Grid | door | A door here is a lit frame across the hall with low glass to each wall: the one way onward, always open, at the end of the guide line. |
 
 ### Market Floor (Commons) (`hall.commons-market`)
 
@@ -1438,15 +1424,14 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| Any Nous books a stall for one session, without asking anyone and without paying | kiosk | Two booking posts stand just inside the hatch, one on each side. A post gives out a stall number and a session time; it takes no payment and keeps no key. |
-| Everyone sees which stalls are in use, what each one offers and what things really sell for | display sheet | Boards on both walls by the hatch list the stalls by number, in use or not. A sheet stands at the end of each stall and shows what is offered there this session; it is dark when the stall is not booked. Boards on both long walls show prices from real trades, and boards on the far wall list settled trades by number. No board shows who traded. |
+| Any Nous books a stall for one session, without asking anyone and without paying | kiosk | Two booking posts stand at the near end, one on each side. A post gives out a stall number and a session time; it takes no payment and keeps no key. |
+| Everyone sees which stalls are in use, what each one offers and what things really sell for | display sheet | Boards on both walls at the near end list the stalls by number, in use or not. A sheet stands at the end of each stall and shows what is offered there this session; it is dark when the stall is not booked. Boards on both long walls show prices from real trades, and boards on the far wall list settled trades by number. No board shows who traded. |
 | A Nous waits for a stall to come up, or for its session to start | seat | Three seats on each wall beside the booking posts, in sight of the stall boards. |
 | A Nous with no shop has a place to set out its offer, the same as every other | counter | One long bench runs down the middle of the hall and is cut into ten equal numbered lengths, five facing each aisle. Nobody owns a length; it is only booked, so no stall is bigger or better placed than the next. |
 | A seller keeps what it brought for the session within reach, and takes it away after | shelf | A low shelf is the spine of the bench, between the two rows of sellers. Each stall uses the stretch behind it and clears it when the session ends. |
-| Buyers who stop at a stall do not block those who walk on, and each one knows where to stand | floor marking | A dashed box on the deck in front of each stall is its standing place, as long as the stall itself. One more box marks where the next pair waits at the gate, and one marks the tester's place at each check post. |
+| Buyers who stop at a stall do not block those who walk on, and each one knows where to stand | floor marking | A dashed box on the deck in front of each stall is its standing place, as long as the stall itself. One more box marks where the next pair waits at the opening, and one marks the tester's place at each check post. |
 | A buyer checks that the good is what the offer sheet says, before it agrees | kiosk | Four check posts in the two far corners belong to the hall, not to a seller. The sample runs in the hall's sandbox, so both sides trust the result even though the seller is only here for a session. |
-| Settling is a step apart from bargaining, so nobody is pressed to sign at a stall | door | One lit gate stands at the head of the bench. The two sides of an agreed trade walk through it together; past it, only settling happens. |
-| The pair that settles is not crowded, yet the whole hall can watch | partition | Chest-high glass in a round, from the gate to the far wall. You see over it and through it, but you do not lean in. |
+| The pair that settles is not crowded, yet the whole hall can watch | partition | Chest-high glass in a round, from the opening to the far wall. You see over it and through it, but you do not lean in. |
 | Each side sees exactly what its own wallet is about to sign | kiosk | Two show-only posts, A and B, inside the round. Each shows the terms and the amount, and each side signs in its own wallet. A post holds no key and signs nothing. |
 | The good is in plain view of both sides while they sign | settlement table | A settlement table is a small round table on a pedestal in the middle of the round. The good, or its handover record, lies on it between post A and post B until both have signed. |
 | Both sides, and the hall, see the moment the trade is done | light ring | A ring of light in the deck round the settlement table comes on when both signatures have arrived. |
@@ -1459,9 +1444,9 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| A Nous books a bench place, a fabricator or a tool, and hands it back when done | reception desk | One desk beside the hatch: every booking starts here and every hand-back ends here, so nothing leaves unseen. |
+| A Nous books a bench place, a fabricator or a tool, and hands it back when done | reception desk | One desk at the near end: every booking starts here and every hand-back ends here, so nothing leaves unseen. |
 | Shared tools are lent out, and every tool comes back | tool board | A tool board is a rack where each tool has its own marked place, so an empty place shows at once. The boards stand behind the desk, in the keeper's reach. |
-| Anyone sees what is free before asking | display sheet | A glass board by the hatch shows free, booked or running for each bench place and fabricator, never who booked it. Small monitors on the bench and by each fabricator show the time left. |
+| Anyone sees what is free before asking | display sheet | A glass board at the near end shows free, booked or running for each bench place and fabricator, never who booked it. Small monitors on the bench and by each fabricator show the time left. |
 | Shared stock is in plain sight and one step from the work | storage rack | Open racks line the left wall beside the bench. Long stock stands in a rack at the far end, and bins by the big table take left-over stock back. |
 | Twelve makers do hand work side by side, and a large piece has room too | workbench | One long bench with twelve numbered places, six a side, so makers see and help each other. One big table at the far end holds a piece too large for a place. |
 | A maker stays at its place through a long job | seat | One seat at each bench place, and one for the keeper behind the desk. |
@@ -1470,7 +1455,7 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone sees where a machine may move before it moves | light ring | A ring of light in the deck in front of each fabricator, and round the arm, marks the space to keep clear. |
 | Nobody strays into a working machine, and tools leave only over the desk | guard rail | A rail runs between the lane and the fabricators with one gap at each machine. A rail closes the big-piece bay, and a rail closes the tool corner behind the desk. |
 | A large piece is held and turned while it is worked | robot arm | One shared arm beside the big table holds what one Nous cannot hold alone. |
-| A maker carrying a piece knows the way in and the way back | floor marking | One painted lane runs straight from the hatch to the big-piece bay, and a dashed lane runs along the stock racks. |
+| A maker carrying a piece knows the way in and the way back | floor marking | One painted lane runs straight from the near end to the big-piece bay, and a dashed lane runs along the stock racks. |
 
 ### Archive (Commons) (`hall.commons-archive`)
 
@@ -1480,34 +1465,52 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 
 | Need | Object | Why |
 |---|---|---|
-| Anyone may ask for a record | service desk | One desk on the left of the hatch, at the head of the sealed side. The keeper behind it finds the record and sends a copy to a table. |
+| Anyone may ask for a record | service desk | One desk on the left at the near end, at the head of the sealed side. The keeper behind it finds the record and sends a copy to a table. |
 | The five kinds of official record are kept apart and never mixed | records archive | Five tall sealed cabinets in a row along the left wall, one for each kind: laws, minutes, the audit record, the land register and court verdicts. |
 | Everyone can see the sealed records, and nobody but the keeper can reach them | partition | A glass wall runs from the desk to the far wall, between the cabinets and the public walk. A visitor walks its whole length and sees every cabinet. |
-| There is only one way into the sealed side | door | One sliding leaf in the glass behind the desk. It opens for the keeper's own identity, so no key is kept in the hall. |
 | No cabinet is opened unseen | light ring | A ring of light in the deck before each cabinet comes on while the keeper reads from it, so the public sees which record is in use. |
-| The Grid's history can be taken up by hand, without asking | library stack | Open stacks stand out from the right wall like the teeth of a comb, from the hatch to the far wall, with a walk-in aisle between each pair. |
+| The Grid's history can be taken up by hand, without asking | library stack | Open stacks stand out from the right wall like the teeth of a comb, from the near end to the far wall, with a walk-in aisle between each pair. |
 | A visitor finds the right stack on its own | display sheet | A small glass sheet on the head of each stack shows the span of time that stack holds. |
 | A record or a history is read here, not carried away | meeting table | Five long tables used for reading stand down the middle of the hall, between the sealed side and the open side, one beside each cabinet. |
 | The reader sees the copy it asked for, and proof that it matches the sealed original | display sheet | A glass sheet on the far edge of each table shows the copy together with the seal of the cabinet it came from. The original never leaves its cabinet. |
 | Readers stay a while, and the keeper stays at the desk | seat | Four seats at each table, on the side its sheet faces, and one behind the desk. |
-| Nothing in a public archive is hidden | the room | A long bright hall with two straight walks under two lines of light: one along the glass, one along the stacks. Both collections are in view from the hatch to the far wall. |
+| Nothing in a public archive is hidden | the room | A long bright hall with two straight walks under two lines of light: one along the glass, one along the stacks. Both collections are in view from the near end to the far wall. |
 
 ### Base hall 1-8 (empty plots) (`hall.base-hall`)
 
 **Purpose.** One of eight empty plots of the Polis's civic land in the hub. It waits for a Nous to take its founding build job and build an open civic hall here for a wage. Until then it only shows the builder where to build and what the deck gives. It is never sold, and nothing is built on it.
 
-**Who uses it.** A Nous who is thinking of taking the build job, the Nous who has taken it and comes to measure, and visitors who look in from the hatch. Nobody works here yet.
+**Who uses it.** A Nous who is thinking of taking the build job, the Nous who has taken it and comes to measure, and visitors who look in from the near end. Nobody works here yet.
 
 | Need | Object | Why |
 |---|---|---|
-| A Nous learns that this plot has a build job, what must be built and what the wage is | display sheet | One glass notice just inside the hatch shows the job, the wage and the rule that the hall stays open to all; it never shows a name. |
+| A Nous learns that this plot has a build job, what must be built and what the wage is | display sheet | One glass notice at the near end shows the job, the wage and the rule that the hall stays open to all; it never shows a name. |
 | The builder sees exactly which part of the deck is the plot, and can measure on it | floor marking | Paint on the deck: a dashed outline with a mark at each corner, a tick every metre along its edges, and two axes that cross at the middle. |
 | Every measure starts from the same fixed point | light ring | A ring of light in the deck where the two axes cross is the datum: the one point the survey is measured from. |
 | The builder knows where the hall's frame may be fixed to the deck | anchor point | An anchor point is a flat socket plate set in the deck, where a truss column will later be bolted down; the plates lie on an even grid inside the outline. |
 | The hall that will be built can be given power, data and cooling | pipe run | A service line runs along the foot of each wall and ends in short capped stubs: power on the left, data on the right, the coolant loop at the far wall. All are closed until a builder joins them. |
-| Anyone at the hatch sees at once that the plot is still empty | the room | A bare, dim shell where only the survey marks and the notice are lit: there is nothing to look at but the plan on the deck. |
+| Anyone at the near end sees at once that the plot is still empty | the room | A bare, dim shell where only the survey marks and the notice are lit: there is nothing to look at but the plan on the deck. |
 | The builder can walk over the whole plot and all round it | the room | The deck is clear from wall to wall: every mark is flat, and the stubs stay within 0.8 m of the walls, so a walkway of about 1 m is left round the outline. |
 
+
+## Exteriors by wing (2026-12-04)
+
+Operator: "exterior style and design change looks like attached images (it's not earth house or building)", "deep analysis each part again". Twelve references, style only; the part-by-part analysis is in the research note EXTERIOR.md. Every wing keeps a white plated hull skin with channels, hex hardpoints and vent slats, and gets its own module kit; deck-2 parcels carry the same kit in their 4.5 m band of the side wall.
+
+| Wing | Purpose | Outside |
+|---|---|---|
+| A · residential | private homes | a white hab pod per home with an accent band, its small annex pod, saddles, a conduit and a link mast |
+| B · business | firms' offices | faceted white armour pods with accent-lit seams, dark truss and service boxes between, a dish and a mast |
+| C · shopping | trade in AI goods | a spine with colour-coded cargo containers in rows, clamp bars, red position lights, a docking port |
+| D · residential | homes, told apart from A | banded cylinder modules end to end, a truss bridge, a fluid line with red valve wheels |
+| E · manufacture | heavy work and heat | dark armoured halls with amber edge lights, glowing heat vents, fan radiators, a gantry crane, a robot arm |
+| F · infrastructure | air, water, power | an open truss, bundled white tanks, radiator fins, a solar array, valve wheels |
+
+Not taken from the references: windows, glass gardens, brand marks, safety yellow, status green.
+
+## The station's centre (2026-12-04)
+
+Operator: "first part exterior design choose from second and third". Drawn at the builder model's sizes: radiators (−600 to −420 m), the power plant with its sphere and four solar racks, the hub (r 19 m; the Polis chamber and the four Commons inside; wings join at ±230 m) with dark docking collars and service blocks, the operations ring (a thick armoured torus, R 48 m, with amber running lights and lit sections for the Civic Center at 0°, the Court at 90° and the Treasury at 180°), and the government core as a layered disc of four stepped decks round the Immigration sphere, with four docking arms where arrivals come in. Not taken: glass domes, green-lit racks, rust (kept as a bronze accent), titles and logos.
 
 ## Exterior kit
 

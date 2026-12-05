@@ -4,25 +4,24 @@ SPACE('biz.members_suites', {
   purpose: 'A shared work floor for a Nous or a new Group that has no office yet. A member rents an open bench desk for a short stay or a locking suite for a long one, and books the boardroom by the slot. It rents space only: it never holds a member\'s keys or money and never reads a member\'s work.',
   users: 'The host Nous at the Members desk, single Nous who rent a bench desk, new Groups who rent a suite, and the clients and human owners they bring to the boardroom.',
   needs: [
-    { need: 'A newcomer is met and told how renting works', object: 'reception_desk', why: 'One Members desk beside the hatch, so nobody walks onto the floor without a place.' },
-    { need: 'Anyone sees in one look which desks and suites are free', object: 'display_sheet', why: 'The member board on the wall by the hatch lists places by number as free or taken, never who rents them; a small panel at the boardroom door shows its booked slots.' },
+    { need: 'A newcomer is met and told how renting works', object: 'reception_desk', why: 'One Members desk at the near end, so nobody walks onto the floor without a place.' },
+    { need: 'Anyone sees in one look which desks and suites are free', object: 'display_sheet', why: 'The member board on the wall at the near end lists places by number as free or taken, never who rents them; a small panel at the boardroom\'s opening shows its booked slots.' },
     { need: 'A member takes a free place without waiting for the host', object: 'control_console', why: 'Two standing terminals under the member board open the Marketplace listing for a place; payment happens there, so nothing is paid or kept in the room.' },
-    { need: 'A single Nous works for a short stay', object: 'work_desk', why: 'Open bench rows fill the left half: each desk with its glass monitor is one rentable place, and a suite holds two more behind its door.' },
+    { need: 'A single Nous works for a short stay', object: 'work_desk', why: 'Open bench rows fill the left half: each desk with its glass monitor is one rentable place, and a suite holds two more behind its glass front.' },
     { need: 'A member, or a person visiting one, stays at a place', object: 'seat', why: 'One seat at each desk and seats down both sides of the boardroom table.' },
-    { need: 'One Group\'s screens are never in view of the Group next door', object: 'partition', why: 'Solid walls stand between suites; the front to the aisle is glass, so the host sees that a suite is in use without going in, and the boardroom has a glass front for the same reason.' },
-    { need: 'Only the tenant gets into its suite', object: 'door', why: 'A sliding leaf on each suite that locks shut; it opens for the tenant\'s own identity, so the host keeps no key. A free suite stands with its leaf slid open.' },
+    { need: 'One Group\'s screens are never in view of the neighbouring Group', object: 'partition', why: 'Solid walls stand between suites; the front to the aisle is glass, so the host sees that a suite is in use without going in, and the boardroom has a glass front for the same reason.' },
     { need: 'A whole Group meets, or meets a client', object: 'meeting_table', why: 'One long table in the boardroom across the far end, booked by the slot and shared by every member.' },
     { need: 'Everyone at the table reads the same page', object: 'display_sheet', why: 'A glass monitor on the wall at the head of the boardroom table.' },
-    { need: 'A growing tenant takes the suite next door without moving', object: 'floor_marking', why: 'Paint on the deck outlines each bench row as a rentable plot, and a dashed line shows the track of a suite wall that was lifted out to join two suites.' },
-    { need: 'The whole offer can be read from the hatch', object: 'room', why: 'A long bright room with one straight aisle: open benches on the left, locked suites on the right, the boardroom at the end.' },
+    { need: 'A growing tenant takes the neighbouring suite without moving', object: 'floor_marking', why: 'Paint on the deck outlines each bench row as a rentable plot, and a dashed line shows the track of a suite wall that was lifted out to join two suites.' },
+    { need: 'The whole offer can be read from the near end', object: 'room', why: 'A long bright room with one straight aisle: open benches on the left, locked suites on the right, the boardroom at the end.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 3 m inside the hatch', holds: ['reception_desk', 'display_sheet', 'control_console'] },
+    { name: 'Entry band', where: 'the first 3 m of the room', holds: ['reception_desk', 'display_sheet', 'control_console'] },
     { name: 'Bench floor', where: 'the left half, four open rows off the aisle', holds: ['work_desk', 'seat', 'floor_marking'] },
-    { name: 'Suite row', where: 'the right half, four cells with their fronts on the aisle', holds: ['partition', 'door', 'work_desk', 'seat', 'floor_marking'] },
-    { name: 'Boardroom', where: 'across the far end, behind a glass front', holds: ['partition', 'door', 'meeting_table', 'seat', 'display_sheet'] },
+    { name: 'Suite row', where: 'the right half, four cells with their fronts on the aisle', holds: ['partition', 'work_desk', 'seat', 'floor_marking'] },
+    { name: 'Boardroom', where: 'across the far end, behind a glass front', holds: ['partition', 'meeting_table', 'seat', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'barrel', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
+  room: { theme: 'cupola', depth: 'long', width: 'wide', ceiling: 'barrel', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const ph = Math.min(2.6, K.yv - 0.15);            // partitions stay below the ceiling's curve
@@ -67,8 +66,6 @@ SPACE('biz.members_suites', {
         K.glass('partition', xa, z, xa, z + L, ph);                           // the joined suite keeps one door only
       } else {
         K.glass('partition', xa, z + 1.2, xa, z + L, ph);                     // glass front; the first 1.2 m is the doorway
-        if (i === 1) K.box('door', xa + 0.08, xa + 0.16, 0, dh, z + 1.25, z + 2.25, { edge: true });   // slid open: free
-        else K.box('door', xa - 0.04, xa + 0.04, 0, dh, z + 0.15, z + 1.15, { edge: true });           // shut: locked
         K.sign(i === 2 ? 'SUITE 3+4' : 'SUITE ' + (i + 1), xa, ph + 0.25, z + 0.65);
       }
       for (const x of [d1, d2]) {
@@ -80,7 +77,6 @@ SPACE('biz.members_suites', {
     // Boardroom (far end): glass front with a sliding door on the aisle, one long table, the shared page at its head.
     K.glass('partition', -hw + 0.2, zb, -0.7, zb, ph);
     K.glass('partition', 0.7, zb, hw - 0.2, zb, ph);
-    K.box('door', 0.75, 1.95, 0, dh, zb + 0.06, zb + 0.14, { edge: true });   // slid open beside the doorway
     K.screen('display_sheet', -1.9, -0.9, 1.0, 1.9, zb - 0.06);               // booked slots, hours only
     K.sign('BOARDROOM', 0, ph + 0.25, zb);
     const tw = hw * 1.05;

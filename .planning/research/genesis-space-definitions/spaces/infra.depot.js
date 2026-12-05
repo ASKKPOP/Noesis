@@ -6,28 +6,27 @@ SPACE('infra.depot', {
   purpose: 'The station\'s store of swap-ready spares and its freight node. It keeps life support units, battery banks and server racks plugged in and tested, so a failed one can be swapped at once, and it sorts the crates that come from the hub\'s Freight berths. It sells nothing, repairs nothing, and never holds keys or money.',
   users: 'A desk clerk, a store keeper and a crane keeper (Nous) who work here; crews from the air, power and compute rooms of the infrastructure wing, who come to swap a failed module for a ready one; freight carriers from the hub, who use the far hatches.',
   needs: [
-    { need: 'A crew says which module failed and books its spare', object: 'reception_desk', why: 'One desk between the hatch and the rail: every swap is booked here before a load moves.' },
-    { need: 'A crew sees what is ready before it asks, and the keeper reads a test', object: 'display_sheet', why: 'A stock board by the hatch counts the ready spares of each kind, never who drew one; a readout on the test bench shows the module under test.' },
+    { need: 'A crew says which module failed and books its spare', object: 'reception_desk', why: 'One desk between the near end and the rail: every swap is booked here before a load moves.' },
+    { need: 'A crew sees what is ready before it asks, and the keeper reads a test', object: 'display_sheet', why: 'A stock board at the near end counts the ready spares of each kind, never who drew one; a readout on the test bench shows the module under test.' },
     { need: 'A failed air unit can be replaced at once', object: 'life_support_unit', why: 'Spare life support units stand primed in their own bays on the right wall; a new one hangs on the crane, on its way into the empty slot.' },
     { need: 'A dead power bank can be replaced at once', object: 'battery_bank', why: 'Spare battery banks stand charged in bays on the left wall; a fresh one waits on the READY pad and the dead one stands on the OLD pad.' },
     { need: 'A failed compute rack can be replaced at once', object: 'server_rack', why: 'Spare server racks stand powered in bays on the left wall; one more stands at the test bench.' },
     { need: 'A spare works the moment it is fitted', object: 'pipe_run', why: 'A pipe run is a feed line: one runs above each wall of bays and drops a lead to every slot, so banks stay charged, racks stay powered and air units stay primed. A thin lead joins the test bench to the module under test.' },
     { need: 'Freight for the wing waits in order, and a dead module leaves packed', object: 'cargo_crate', why: 'All freight travels in closed crates: they stand in four lanes in the middle of the room, one lane for each place they go to.' },
-    { need: 'Freight comes from the hub\'s Freight berths and goes back to them', object: 'door', why: 'Two freight hatches in the far wall, one in and one out, so freight never passes through the hatch the crews use.' },
     { need: 'A module too heavy to carry reaches any bay, lane or pad', object: 'gantry_crane', why: 'A rail high on each side wall, a bridge beam across the room and a hoist under it: the crane covers the whole floor.' },
-    { need: 'Everyone sees where a module belongs and where loads move', object: 'floor_marking', why: 'Paint on the deck: a dashed slot for every bay (an empty slot means its spare is out), the two swap pads, the four crate lanes, the crane\'s way down each aisle and a pad at each freight hatch.' },
-    { need: 'No module goes into a bay or out to a crew untested', object: 'workbench', why: 'One test bench between the freight hatches: each new or returned module is plugged in and checked there before it is stored or crated.' },
-    { need: 'Nobody walks under a hanging load', object: 'guard_rail', why: 'A rail across the room keeps crews at the front: it opens at one gate for staff and where the crane brings loads to the swap pads. A second rail fences the pads from the desk side.' },
+    { need: 'Everyone sees where a module belongs and where loads move', object: 'floor_marking', why: 'Paint on the deck: a dashed slot for every bay (an empty slot means its spare is out), the two swap pads, the four crate lanes, the crane\'s way down each aisle and a freight pad at each end of the far wall.' },
+    { need: 'No module goes into a bay or out to a crew untested', object: 'workbench', why: 'One test bench between the two freight pads: each new or returned module is plugged in and checked there before it is stored or crated.' },
+    { need: 'Nobody walks under a hanging load', object: 'guard_rail', why: 'A rail across the room keeps crews at the front: it opens at one opening for staff and where the crane brings loads to the swap pads. A second rail fences the pads from the desk side.' },
   ],
   zones: [
-    { name: 'Front desk', where: 'the first 4.7 m inside the hatch, on the left; the deck by the hatch stays clear for a crew that carries a module in', holds: ['reception_desk', 'display_sheet'] },
-    { name: 'Swap dock', where: 'the first 4.7 m inside the hatch, on the right: the OLD pad, the READY pad and the striped strip where the crane comes in', holds: ['floor_marking', 'battery_bank', 'guard_rail'] },
+    { name: 'Front desk', where: 'the first 4.7 m of the room, on the left; the deck at the near end stays clear for a crew that carries a module in', holds: ['reception_desk', 'display_sheet'] },
+    { name: 'Swap dock', where: 'the first 4.7 m of the room, on the right: the OLD pad, the READY pad and the striped strip where the crane comes in', holds: ['floor_marking', 'battery_bank', 'guard_rail'] },
     { name: 'Module bays', where: 'both side walls behind the rail: power banks and compute racks on the left, air units on the right, each in its own slot under a feed line', holds: ['battery_bank', 'server_rack', 'life_support_unit', 'pipe_run', 'floor_marking'] },
     { name: 'Crate stacks', where: 'the middle of the room behind the rail: four lanes, sorted by where the freight goes', holds: ['cargo_crate', 'floor_marking'] },
     { name: 'Crane ways', where: 'the two aisles between the bays and the crates, and the whole room overhead', holds: ['gantry_crane', 'floor_marking', 'life_support_unit'] },
-    { name: 'Hatch line', where: 'the last 4.5 m: a freight hatch at each end of the far wall, with the test bench between them', holds: ['door', 'floor_marking', 'cargo_crate', 'workbench', 'server_rack', 'display_sheet', 'pipe_run'] },
+    { name: 'Freight line', where: 'the last 4.5 m: a freight pad at each end of the far wall, with the test bench between them', holds: ['floor_marking', 'cargo_crate', 'workbench', 'server_rack', 'display_sheet', 'pipe_run'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'indigo', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.5 },
+  room: { theme: 'pewter', depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'indigo', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const CRATE = '#c9a77c', BATT = '#d6c2a2', RACK = '#e2d4bd', LSU = '#f1e9dc';
@@ -120,10 +119,6 @@ SPACE('infra.depot', {
     const xd = hw * 0.72;
     for (const s of [-1, 1]) {
       const c = s * xd;
-      K.box('door', c - 0.9, c + 0.9, 0, 2.3, Dp - 0.1, Dp - 0.02, { color: '#8e959e' });         // the hatch's two leaves
-      K.box('door', c - 1.08, c - 0.9, 0, 2.3, Dp - 0.3, Dp - 0.02, { detail: false });
-      K.box('door', c + 0.9, c + 1.08, 0, 2.3, Dp - 0.3, Dp - 0.02, { detail: false });
-      K.box('door', c - 1.08, c + 1.08, 2.3, 2.55, Dp - 0.3, Dp - 0.02, { edge: true, detail: false });
       K.sign(s < 0 ? 'FROM HUB' : 'TO HUB', c, 2.9, Dp - 0.3);
       K.mark('floor_marking', rect(c - 1.0, c + 1.0, Dp - 2.9, Dp - 0.5), { style: 'fill' });     // the set-down pad
     }

@@ -7,7 +7,7 @@ SPACE('mfg.print_farm', {
   purpose: 'A farm of printers that makes station parts on demand from a part drawing. A client hands in the drawing, a printer builds the part layer by layer from powder or wire, and the part is cleaned, checked against its drawing and crated. It keeps no drawing after the job and never holds a client\'s keys or money.',
   users: 'A job clerk Nous at the counter and the maker Nous who load, watch and unload the printers; the Nous and Groups (and their human owners) who bring a part drawing. A client is met at the counter and does not walk the rows.',
   needs: [
-    { need: 'A client hands in a part drawing and gets a job number', object: 'reception_desk', why: 'One counter beside the hatch takes every drawing, so no client walks between the hot printer rows.' },
+    { need: 'A client hands in a part drawing and gets a job number', object: 'reception_desk', why: 'One counter at the near end takes every drawing, so no client walks between the hot printer rows.' },
     { need: 'Everyone can see where each job is, and a maker can see how far each print has come', object: 'display_sheet', why: 'A queue board on the wall by the counter lists jobs by number and step, never by name. A small monitor on each printer shows its layer count, and one at the check bench shows the drawing to measure against.' },
     { need: 'Powder and wire are kept dry and sorted by material, close to the printers that use them', object: 'storage_rack', why: 'Tall sealed cabinets line the left wall: powder canisters beside the powder rows, wire spools beside the wire rows.' },
     { need: 'Every printer gets its feedstock without anyone carrying it across the floor, and loose powder goes back to the store', object: 'feed_line', why: 'A feed line is an overhead pipe: one runs from the store over each row with a drop into every printer, and one returns loose powder from the cleaning bench to the store.' },
@@ -21,13 +21,13 @@ SPACE('mfg.print_farm', {
     { need: 'Makers know where to walk and where packed jobs are set down', object: 'floor_marking', why: 'Paint on the deck marks the walkway along the store wall, the lane in front of the benches and the goods-out pad.' },
   ],
   zones: [
-    { name: 'Job counter', where: 'the first 2 m inside the hatch, on the right', holds: ['reception_desk', 'display_sheet'] },
+    { name: 'Job counter', where: 'the first 2 m of the room, on the right', holds: ['reception_desk', 'display_sheet'] },
     { name: 'Store wall', where: 'the left wall, from the counter band to the unload strip, with the walkway beside it', holds: ['storage_rack', 'feed_line', 'floor_marking'] },
     { name: 'Printer rows', where: 'four rows across the middle of the room, each with an aisle in front of it', holds: ['fabricator', 'display_sheet', 'feed_line', 'gantry_crane'] },
     { name: 'Fan wall and belt', where: 'the right side: the conveyor next to the row ends, the fan units on the wall behind it', holds: ['conveyor', 'fan_housing'] },
     { name: 'Unload strip', where: 'the last 2.5 m before the far wall: belt end, two arms, two benches, then goods out in the left corner', holds: ['robot_arm', 'workbench', 'display_sheet', 'feed_line', 'cargo_crate', 'floor_marking'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'indigo', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
+  room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'indigo', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K, CRATE = '#c9a77c', PLATE = '#b9c3cf';
     const xS = -(hw - 1.5), xF = hw - 1.5;            // the faces of the store wall (left) and of the fan wall (right)

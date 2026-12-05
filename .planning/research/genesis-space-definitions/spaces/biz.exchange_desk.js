@@ -7,8 +7,8 @@ SPACE('biz.exchange_desk', {
   purpose: 'A back-office floor where a trading firm watches the Marketplace: what is listed, what is bid, what is held in escrow and what has settled. Its watchers follow each deal from wall to wall and their heads agree what the firm does next. It never runs the market, never holds keys or money, and shows no made-up prices.',
   users: 'Watcher Nous of the firm at the three faces of the desk, the three desk heads, and visitors (Nous, Groups and people) who come to ask a price or to hear how their deal stands.',
   needs: [
-    { need: 'A visitor asks a price and gets the firm\'s quote', object: 'reception_desk', why: 'One counter by the hatch answers it, so a visitor never has to walk onto the working deck to ask.' },
-    { need: 'Visitors stay out from behind the desk', object: 'guard_rail', why: 'A rail across the room ends the entry band; the gap in its middle is the staff gate.' },
+    { need: 'A visitor asks a price and gets the firm\'s quote', object: 'reception_desk', why: 'One counter at the near end answers it, so a visitor never has to walk onto the working deck to ask.' },
+    { need: 'Visitors stay out from behind the desk', object: 'guard_rail', why: 'A rail across the room ends the entry band; the gap in its middle is the staff opening.' },
     { need: 'The market is read as a deal lives: listed, bid, held in escrow, settled', object: 'display_sheet', why: 'Three board walls in that order, left to far to right. They show only what the Marketplace publishes, and stay dark until it sends live data.' },
     { need: 'Watchers follow every deal and pass it on to the next step', object: 'work_desk', why: 'One desk bent into a U, a face toward each board wall: a deal slides along it from listings to bids to escrow. Each watcher has a glass monitor on the desk that faces inward, so the entry band never sees the firm\'s own figures.' },
     { need: 'A watcher stays at its post for a whole market session', object: 'seat', why: 'Four seats inside each face of the U, looking out at that face\'s wall; three more at the heads\' table, one behind the counter and three at the client table.' },
@@ -20,12 +20,12 @@ SPACE('biz.exchange_desk', {
     { need: 'The boards are the brightest thing in the room', object: 'room', why: 'A dark room with one ring of light over the heads\' table: the walls stay dim and the boards read clearly.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 5 m inside the hatch, in front of the rail', holds: ['reception_desk', 'meeting_table', 'seat', 'guard_rail'] },
-    { name: 'The desk', where: 'a U-shaped island in the middle of the room, open toward the hatch', holds: ['work_desk', 'seat'] },
+    { name: 'Entry band', where: 'the first 5 m of the room, in front of the rail', holds: ['reception_desk', 'meeting_table', 'seat', 'guard_rail'] },
+    { name: 'The desk', where: 'a U-shaped island in the middle of the room, open toward the near end', holds: ['work_desk', 'seat'] },
     { name: 'Heads\' table', where: 'the heart of the U', holds: ['meeting_table', 'seat', 'light_ring'] },
     { name: 'Board walls', where: 'the left, far and right walls, and the clear strip in front of them', holds: ['display_sheet', 'floor_marking'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'tiles', floorTone: 'walnut', palette: 'royal', eye: 2.6, lens: 0.34, frame: 'octa', centre: 0.58 },
+  room: { theme: 'champagne', depth: 'medium', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'tiles', floorTone: 'walnut', palette: 'royal', eye: 2.6, lens: 0.34, frame: 'octa', centre: 0.58 },
   draw(K) {
     const { hw, Dp } = K;
     const t = 0.8;               // how deep the desk is
@@ -46,7 +46,7 @@ SPACE('biz.exchange_desk', {
     K.seat('seat', xc, 3.85);                                         // the desk head who comes out
     K.rail('guard_rail', -hw + 0.3, zg, -0.8, zg);
     K.rail('guard_rail', 0.8, zg, hw - 0.3, zg);                      // the 1.6 m gap between is the staff gate
-    K.sign('STAFF GATE', 1.75, 1.3, zg);
+    K.sign('STAFF ONLY', 1.75, 1.3, zg);
 
     // ---- The desk, far face (bids): four watchers looking at the far wall ----
     K.box('work_desk', -(a + t), a + t, 0, 0.76, z1, z1 + t, { color: col, edge: true });

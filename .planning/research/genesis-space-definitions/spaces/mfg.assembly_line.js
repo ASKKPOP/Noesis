@@ -3,29 +3,29 @@
 // -> gauged -> lifted off and packed. Makers walk outside the rails on both sides; the crane carries loads over everything.
 SPACE('mfg.assembly_line', {
   name: 'Assembly Line',
-  purpose: 'A one-way line hall that turns raw stock into finished station assemblies, such as frames and housings. Stock goes in at the hatch end, is pressed, then joined and fitted by arms in a fixed order, checked at a gauge, and leaves packed at the far end. It makes parts to order; it never holds a buyer\'s keys or money.',
+  purpose: 'A one-way line hall that turns raw stock into finished station assemblies, such as frames and housings. Stock goes in at the near end, is pressed, then joined and fitted by arms in a fixed order, checked at a gauge, and leaves packed at the far end. It makes parts to order; it never holds a buyer\'s keys or money.',
   users: 'A line keeper and maker Nous who run the line and set up its arms; the Nous and Groups (and their human owners) who order assemblies at the front counter and watch their order go down the line from there.',
   needs: [
-    { need: 'A buyer orders a batch of assemblies and is told when it will ship', object: 'reception_desk', why: 'One counter on the left of the hatch takes every order, so no visitor walks onto the line. The buyer pays from its own wallet; the counter holds no money.' },
+    { need: 'A buyer orders a batch of assemblies and is told when it will ship', object: 'reception_desk', why: 'One counter on the left at the near end takes every order, so no visitor walks onto the line. The buyer pays from its own wallet; the counter holds no money.' },
     { need: 'Anyone at the front sees which step each order has reached, and a maker sees why a piece failed', object: 'display_sheet', why: 'A board on the wall behind the counter lists order numbers and their step, never whose order it is. A readout at the gauge shows each check, and a board at the far end lists what is packed.' },
     { need: 'One keeper sees the whole line at once and can stop it', object: 'control_console', why: 'The console stands at the head of the line and faces down it, so every station is in the keeper\'s view from one place.' },
-    { need: 'Raw stock arrives and finished assemblies leave, one order to a crate', object: 'cargo_crate', why: 'Closed crates stand on the stock pad right of the hatch and on the ship pad at the far end.' },
+    { need: 'Raw stock arrives and finished assemblies leave, one order to a crate', object: 'cargo_crate', why: 'Closed crates stand on the stock pad right at the near end and on the ship pad at the far end.' },
     { need: 'Stock, press dies, arm tool heads, housing panels and finished frames are kept in order beside the step that uses them', object: 'storage_rack', why: 'Each rack stands on the wall next to its own station, so nothing is carried up or down the hall to reach it.' },
     { need: 'Heavy stock and finished frames move without crossing a walkway', object: 'gantry_crane', why: 'Columns along both walls carry a runway the length of the hall; one bridge lowers stock onto the line head and one lifts finished work over the far rail to the frame rack or the ship pad.' },
     { need: 'Every piece goes through the same steps in the same order, one way only', object: 'conveyor', why: 'A roller line runs straight down the middle of the hall from the stock end to the ship end; it is the spine every station stands on.' },
     { need: 'Raw stock is pressed into frame members of the right shape', object: 'fabricator', why: 'One press straddles the line at the first station, so the stock passes under its ram without leaving the line.' },
     { need: 'Members are joined into a frame, and a housing is fitted onto the frame', object: 'robot_arm', why: 'A pair of arms faces each other across the line at the joining station and another pair at the fitting station, one on each side of the piece.' },
-    { need: 'Nobody walks into a moving arm or press, and makers can still reach each station', object: 'guard_rail', why: 'A rail runs along both sides of the working stretch, with a 1.2 m gate between stations and a cross rail at each end.' },
-    { need: 'Every assembly is measured against its design before it may ship', object: 'gauge_frame', why: 'A gauge frame is a lit portal across the line that scans each piece as it passes under; nothing reaches the ship end without going through it.' },
+    { need: 'Nobody walks into a moving arm or press, and makers can still reach each station', object: 'guard_rail', why: 'A rail runs along both sides of the working stretch, with a 1.2 m opening between stations and a cross rail at each end.' },
+    { need: 'Every assembly is measured against its design before it may ship', object: 'gauge_frame', why: 'A gauge frame is a lit frame across the line that scans each piece as it passes under; nothing reaches the ship end without going through it.' },
     { need: 'A maker sets up an arm\'s tool head, and fixes by hand a piece the gauge turns back', object: 'workbench', why: 'A tool bench by the joining station on the left, and a rework bench beside the gauge on the right, both outside the rails.' },
   ],
   zones: [
-    { name: 'In-end', where: 'the first 3 m inside the hatch: the order counter and its board on the left, the keeper\'s console at the line head, the stock pad on the right', holds: ['reception_desk', 'display_sheet', 'control_console', 'cargo_crate', 'gantry_crane'] },
+    { name: 'In-end', where: 'the first 3 m of the room: the order counter and its board on the left, the keeper\'s console at the line head, the stock pad on the right', holds: ['reception_desk', 'display_sheet', 'control_console', 'cargo_crate', 'gantry_crane'] },
     { name: 'The line', where: 'down the middle of the hall, from the line head to the far rail', holds: ['conveyor', 'fabricator', 'robot_arm', 'gauge_frame', 'display_sheet', 'guard_rail'] },
     { name: 'Side walks', where: 'both sides, between the rails and the walls: racks and benches beside the station they serve', holds: ['storage_rack', 'workbench', 'gantry_crane'] },
     { name: 'Ship end', where: 'the last 2.8 m before the far wall: the frame rack on the left, the ship pad on the right', holds: ['storage_rack', 'cargo_crate', 'display_sheet', 'gantry_crane'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'honey', eye: 2.6, lens: 0.47, frame: 'octa', centre: 0.5 },
+  room: { theme: 'pewter', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'honey', eye: 2.6, lens: 0.47, frame: 'octa', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K, CRATE = '#c9a77c';
     const xc = 0.6, xa = 1.55, xr = 2.7, xw = hw - 0.35;   // half widths: the conveyor, the arms' bases, the rails, the crane runway

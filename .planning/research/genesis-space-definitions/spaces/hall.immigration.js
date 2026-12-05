@@ -2,30 +2,28 @@
 // The plan is one border: everything before the line is open to anyone, and the only way past it is a gate beside a booth.
 SPACE('hall.immigration', {
   name: 'Immigration Center',
-  purpose: 'The Grid\'s border, behind the arrival dock. On the dock side anyone may read and search the Grid\'s public information. A person or Nous shows a DID at a booth, and only then a gate opens. Inside, a Join desk takes citizenship applications. Nobody enters without a verified DID, and the hall never grants citizenship: the Polis decides.',
+  purpose: 'The Grid\'s border, behind the arrival dock. On the dock side anyone may read and search the Grid\'s public information. A person or Nous shows a DID at a booth, and only then a opening opens. Inside, a Join desk takes citizenship applications. Nobody enters without a verified DID, and the hall never grants citizenship: the Polis decides.',
   users: 'Border-officer Nous of the Polis in the booths and a clerk Nous at the Join desk; arriving people and Nous, readers who stay on the dock side, and visitors who come back to apply for citizenship.',
   needs: [
     { need: 'Anyone, with no DID, reads what this Grid is before choosing to enter', object: 'info_wall', why: 'Long sheets of public information on both side walls of the dock side: the Grid\'s laws, taxes and zones, open to all.' },
-    { need: 'Anyone looks up a public record for itself', object: 'search_terminal', why: 'Standing terminals in two islands just inside the hatch; each is a post with a glass monitor that searches open records only.' },
+    { need: 'Anyone looks up a public record for itself', object: 'search_terminal', why: 'Standing terminals in two islands at the near end; each is a post with a glass monitor that searches open records only.' },
     { need: 'Arrivals are split into four lines and keep their order', object: 'guard_rail', why: 'Rails fan out from one point in the middle and narrow each line to one body wide at its booth, so nobody slips past another.' },
-    { need: 'Each arrival knows where to walk and where to stop', object: 'floor_marking', why: 'Painted lanes lead from the hatch into the fan, a dashed box beside each booth is the one place to stand for the check, and a painted way leads on from the gates.' },
+    { need: 'Each arrival knows where to walk and where to stop', object: 'floor_marking', why: 'Painted lanes lead from the near end into the fan, a dashed box beside each booth is the one place to stand for the check, and a painted way leads on from the openings.' },
     { need: 'A DID is shown and checked, one arrival at a time', object: 'passport_booth', why: 'Four booths stand side-on to the lanes: an officer behind glass reads the DID proof on its monitor. The booth keeps no key and no copy of a private record.' },
-    { need: 'Nobody crosses anywhere but at a gate', object: 'partition', why: 'One line of glass on a lit base runs from wall to wall: a newcomer sees the Grid it may enter, and cannot step into it.' },
-    { need: 'The way opens only after the check', object: 'entry_gate', why: 'A gate stands at the end of each lane, right past its booth; its leaf stays shut until that booth has verified the DID, and its beam lights when it opens.' },
+    { need: 'Nobody crosses anywhere but at a opening', object: 'partition', why: 'One line of glass on a lit base runs from wall to wall: a newcomer sees the Grid it may enter, and cannot step into it.' },
     { need: 'Arrivals see which booth is open; those inside see what a visitor may do and how to join', object: 'display_sheet', why: 'A board over the middle booths shows open booths by number only; sheets inside show the rules for a visitor, the Grid\'s directory, the steps to citizenship and the next number for the Join desk. No name is ever shown.' },
     { need: 'A visitor asks to become a citizen', object: 'service_desk', why: 'The Join desk stands inside the line, because an applicant must first hold a verified DID. The clerk takes the application and passes it to the Polis; the desk decides nothing.' },
     { need: 'An applicant sits with the clerk, and others wait for their turn', object: 'seat', why: 'Two seats in front of the Join desk and one behind it; rows of seats on the other side face the sheet that calls the next number.' },
     { need: 'Applications are kept in order until the Polis has decided', object: 'records_archive', why: 'Sealed cabinets on the wall behind the clerk, out of reach of the arrival way: an application is filed here and never lies on the desk.' },
-    { need: 'An arrival who has passed knows where the Grid begins', object: 'door', why: 'One wide lit portal at the far end frames the hatch into the Grid; it is the only way on, and it can be reached only from inside the line.' },
   ],
   zones: [
-    { name: 'Open side', where: 'from the hatch to about a third of the depth; anyone may be here', holds: ['info_wall', 'search_terminal', 'floor_marking'] },
+    { name: 'Open side', where: 'from the near end to about a third of the depth; anyone may be here', holds: ['info_wall', 'search_terminal', 'floor_marking'] },
     { name: 'Queue fan', where: 'the middle of the room in front of the line: four lanes that narrow toward the booths', holds: ['guard_rail', 'floor_marking', 'display_sheet'] },
-    { name: 'The line', where: 'across the whole room a little past the middle: glass, booths and gates', holds: ['partition', 'passport_booth', 'entry_gate'] },
+    { name: 'The line', where: 'across the whole room a little past the middle: glass, booths and openings', holds: ['partition', 'passport_booth'] },
     { name: 'Join corner', where: 'inside the line, on the left', holds: ['service_desk', 'seat', 'records_archive', 'display_sheet'] },
-    { name: 'Arrival way', where: 'inside the line, the middle and the right, as far as the far wall', holds: ['floor_marking', 'seat', 'display_sheet', 'door'] },
+    { name: 'Arrival way', where: 'inside the line, the middle and the right, as far as the far wall', holds: ['floor_marking', 'seat', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'ivory', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.56 },
+  room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'ivory', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.56 },
   draw(K) {
     const { hw, Dp } = K;
     const zB = Dp * 0.56;        // the line
@@ -76,12 +74,6 @@ SPACE('hall.immigration', {
       K.glass('partition', x0, zB, x1, zB, 2.1, 0.3);
     }
     for (const s of [-1, 1]) {
-      for (const p of [1.1, 2.3, 3.5]) K.box('entry_gate', s * p - 0.1, s * p + 0.1, 0, 2.3, zB - 0.1, zB + 0.1);
-      K.box('entry_gate', s * 1.0, s * 3.6, 2.3, 2.55, zB - 0.1, zB + 0.1, { edge: true });   // the beam over both gates
-      K.glass('entry_gate', s * 2.4, zB, s * 3.4, zB, 1.1);                                   // outer gate: shut
-      if (s < 0) K.glass('entry_gate', -2.2, zB, -2.2, zB + 1.0, 1.1);                        // one gate stands open: its booth has just verified a DID
-      else K.glass('entry_gate', 1.2, zB, 2.2, zB, 1.1);
-      K.sign('ENTRY', s * 2.3, 2.75, zB);
     }
 
     // ---- 4. Inside, left: the Join corner (desk, two applicant seats, the clerk, the sealed cabinets, the steps) ----
@@ -99,7 +91,6 @@ SPACE('hall.immigration', {
     K.sideScreen('display_sheet', 1, zB + 1.8, zB + 5.4, 1.0, 2.6);       // the next number for the Join desk
     K.backScreen('display_sheet', -hw * 0.92, -hw * 0.6, 1.0, 2.8);       // the Grid's directory: zones and halls
     K.backScreen('display_sheet', hw * 0.6, hw * 0.92, 1.0, 2.8);         // what a visitor may and may not do
-    K.arch('door', Dp - 1.2, hw * 0.28 + 1.8, 2.7);
     K.sign('TO THE GRID', 0, 3.25, Dp - 1.2);
   },
 });

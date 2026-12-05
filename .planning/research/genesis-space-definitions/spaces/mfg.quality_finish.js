@@ -7,9 +7,9 @@ SPACE('mfg.quality_finish', {
   purpose: 'The station\'s test and finish shop for made parts. A maker hands in a part; it is measured, load-tested and vacuum-tested, coated in a closed booth, checked again and given a certificate number, or held with the reason. It tests, coats and certifies only: it never makes or sells parts and never holds a maker\'s keys or money.',
   users: 'A clerk Nous at each counter and a certifier Nous at the middle desk who reads every result; the Nous and Groups (and their human owners) who bring parts made in the station\'s shops. Visitors stay in the front hall and the two aisles; nobody walks into the booth while it sprays.',
   needs: [
-    { need: 'A maker hands in a part, and later takes it back with its certificate number', object: 'reception_desk', why: 'Two counters at the hatch: intake on the right where the test line starts, release on the left where the finish line ends. Neither holds money; the maker pays from its own wallet.' },
+    { need: 'A maker hands in a part, and later takes it back with its certificate number', object: 'reception_desk', why: 'Two counters at the near end: intake on the right where the test line starts, release on the left where the finish line ends. Neither holds money; the maker pays from its own wallet.' },
     { need: 'Parts wait in order: brought-in parts before testing, passed parts before release, held parts until their owner hears why', object: 'storage_rack', why: 'An in rack beside intake, two passed racks beside release, and two racks inside the held cage.' },
-    { need: 'A part moves one way round the room and is never carried across a walkway', object: 'conveyor', why: 'One belt runs away from the hatch on the right (tests) and a second belt runs back on the left (finish), so the room is one loop.' },
+    { need: 'A part moves one way round the room and is never carried across a walkway', object: 'conveyor', why: 'One belt runs away from the near end on the right (tests) and a second belt runs back on the left (finish), so the room is one loop.' },
     { need: 'A part is checked for size, for strength, for holding in vacuum, and its coat is checked', object: 'test_rig', why: 'On the test belt: a measuring arch, a load frame that presses the part, and a vacuum chamber that proves it holds in space. On the finish belt: a lit arch where the coat is looked over.' },
     { need: 'A part is lifted on and off the belts and turned under the tools', object: 'robot_arm', why: 'Arms load the test belt, move a part into the vacuum chamber, spray in the booth, turn a part under the coat-check lamp and sort passed parts onto the racks.' },
     { need: 'Every face of a part takes the same even coat', object: 'hanger_line', why: 'An overhead track (a new kind) with a hook for each part: the part hangs free and is carried across the booth past the spray arms, then set down on the finish belt.' },
@@ -21,13 +21,13 @@ SPACE('mfg.quality_finish', {
     { need: 'Everyone reads each result and the certificate, but never whose part it is', object: 'display_sheet', why: 'A monitor at each test, a camera monitor at the coat check, and a large monitor behind the certifier that shows the part number, its results and the decision.' },
   ],
   zones: [
-    { name: 'Front hall', where: 'the first 3.5 m inside the hatch: intake counter and in rack on the right, release counter and passed racks on the left', holds: ['reception_desk', 'storage_rack', 'robot_arm'] },
-    { name: 'Test line', where: 'the right side, from the hatch to the booth: measuring arch, load frame, vacuum chamber', holds: ['conveyor', 'test_rig', 'robot_arm', 'display_sheet'] },
+    { name: 'Front hall', where: 'the first 3.5 m of the room: intake counter and in rack on the right, release counter and passed racks on the left', holds: ['reception_desk', 'storage_rack', 'robot_arm'] },
+    { name: 'Test line', where: 'the right side, from the near end to the booth: measuring arch, load frame, vacuum chamber', holds: ['conveyor', 'test_rig', 'robot_arm', 'display_sheet'] },
     { name: 'Coating booth', where: 'the last 4 m, across the whole far wall, behind glass', holds: ['partition', 'hanger_line', 'robot_arm', 'fabricator', 'fan_housing'] },
-    { name: 'Finish line', where: 'the left side, from the booth back to the hatch: coat-check arch, marking head, sorting arm', holds: ['conveyor', 'test_rig', 'fabricator', 'robot_arm', 'display_sheet'] },
+    { name: 'Finish line', where: 'the left side, from the booth back to the near end: coat-check arch, marking head, sorting arm', holds: ['conveyor', 'test_rig', 'fabricator', 'robot_arm', 'display_sheet'] },
     { name: 'Decision island', where: 'the middle of the loop: the certifier\'s desk and monitor in front, the held cage under the crane behind', holds: ['control_console', 'display_sheet', 'partition', 'storage_rack', 'gantry_crane'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.3 },
+  room: { theme: 'lab', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.3 },
   draw(K) {
     const { hw, Dp, fz } = K, RAW = '#b9c0c8', COAT = '#6f86a3';
     const xr = hw * 0.55, bw = 0.5;            // each belt's centre line and half width; the island is |x| < 1.6

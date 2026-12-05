@@ -6,8 +6,8 @@ SPACE('mfg.prototype_school', {
   purpose: 'A teaching shop where a new craft business learns its trade and tries one idea on every process before choosing one: print, cut, form, join, finish and test. Each trial that works is written down as a recipe and its sample is kept. It teaches and samples only: no production runs, no claim on a design, no keys or money.',
   users: 'Master Nous who teach and keep the sample library, apprentice Nous and new craft Groups who come to learn or to try an idea, and their human owners who come to watch.',
   needs: [
-    { need: 'A newcomer says what it wants to learn or try, and is given a place in the round', object: 'reception_desk', why: 'One intake counter beside the hatch, so nobody walks into a running lesson unannounced.' },
-    { need: 'Each trial starts from raw stock', object: 'cargo_crate', why: 'Closed crates of blank stock stand on a pad by the hatch, so an apprentice takes its stock on the way in.' },
+    { need: 'A newcomer says what it wants to learn or try, and is given a place in the round', object: 'reception_desk', why: 'One intake counter at the near end, so nobody walks into a running lesson unannounced.' },
+    { need: 'Each trial starts from raw stock', object: 'cargo_crate', why: 'Closed crates of blank stock stand on a pad at the near end, so an apprentice takes its stock on the way in.' },
     { need: 'Apprentices plan a trial, practise a step by hand and write down what worked', object: 'workbench', why: 'Low benches in an arc facing the round, low so nothing hides the master; and a long bench in the library where a new sample is laid beside the old ones.' },
     { need: 'Apprentices sit through a lesson and the clerk stays at the intake', object: 'seat', why: 'Two seats at each bench on the side away from the round, and one seat behind the intake counter.' },
     { need: 'The master shows a step so that every apprentice sees it at once', object: 'demo_table', why: 'A demonstration table: one low table at the centre of the round, in plain view of every bench and every station.' },
@@ -20,12 +20,12 @@ SPACE('mfg.prototype_school', {
     { need: 'Everyone sees the order of the stations and where each one ends', object: 'floor_marking', why: 'A painted route curves past the six stations in order, each station sits on a dashed pad, and the stock pad is filled.' },
   ],
   zones: [
-    { name: 'Intake and stock', where: 'the first 2.5 m inside the hatch: the counter on the left, the stock pad on the right', holds: ['reception_desk', 'seat', 'cargo_crate', 'floor_marking'] },
+    { name: 'Intake and stock', where: 'the first 2.5 m of the room: the counter on the left, the stock pad on the right', holds: ['reception_desk', 'seat', 'cargo_crate', 'floor_marking'] },
     { name: 'Bench arc', where: 'a curved row of four benches across the room, facing the round, with a 1.8 m gap in the middle', holds: ['workbench', 'seat', 'display_sheet'] },
     { name: 'The round', where: 'the middle of the room: the demonstration table at its centre, six process stations in a horseshoe round it, open toward the benches', holds: ['demo_table', 'display_sheet', 'fabricator', 'robot_arm', 'workbench', 'fan_housing', 'control_console', 'floor_marking'] },
     { name: 'Sample library', where: 'the last 3.5 m before the far wall', holds: ['storage_rack', 'workbench', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
+  room: { theme: 'nostromo', depth: 'long', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K, zc = K.fz, crate = '#c9a77c';
     const R = 4.6;                                                     // the stations stand on this circle round the centre

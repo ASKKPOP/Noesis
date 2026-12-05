@@ -26,20 +26,6 @@
     if (detail) detail(b, c);
   }
 
-  // the shell kit, placed by the definition's seed: blocks on the deck band, plates, vents, windows, masts, hatch, plate
-  function shellParts(d) {
-    const v = d.shell, L = d.volume.length, W = 40, parts = [];
-    const mix = v.shellMix, n = mix === 'rib-heavy' ? 3 + Math.floor(rnd(d, 'n') * 3) : 2 + Math.floor(rnd(d, 'n') * 3);
-    let x = 1.5;
-    for (let i = 0; i < n && x < L - 4; i++) {
-      const bl = Math.min(L - 1.5 - x, (L - 3) / n * (0.6 + 0.35 * rnd(d, 'l' + i)));
-      const bw = (mix === 'plate-octa' ? 12 : 9) + 14 * rnd(d, 'w' + i), by = 2 + (W - 4 - bw) * rnd(d, 'y' + i);
-      const h = (d.zoneKind === 'home' ? 5 : d.wing === 'F' ? 9 : 7) + 7 * rnd(d, 'h' + i);
-      parts.push({ t: 'block', x0: x, x1: x + bl, y0: by, y1: by + bw, z0: 0.6, z1: 0.6 + h, i });
-      x += bl + 1.5 + 2 * rnd(d, 'g' + i);
-    }
-    return parts;
-  }
   // The parcel as it really is: a section of its wing's curved hull, in orbit (no ground, no Earth beneath).
   // Its own face is the one turned to the viewer: deck 1 owns the outer (floor-side) face, deck 3 the inner face
   // toward the hub, deck 2 the long side wall. The hull runs on past it on both sides, curving away into space.
@@ -49,6 +35,112 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, Wc, Hc);
     const n = big ? 260 : 70;
     for (let i = 0; i < n; i++) { const x = rnd(d, 'sx' + i) * Wc, y = rnd(d, 'sy' + i) * Hc, b = rnd(d, 'sb' + i); ctx.fillStyle = 'rgba(220,230,255,' + (0.25 + 0.6 * b * b) + ')'; ctx.fillRect(x, y, b > 0.92 ? 2 : 1, b > 0.92 ? 2 : 1); }
+  }
+
+  // ---------- exteriors by wing (operator 2026-12-04, 12 references; analysis in EXTERIOR.md) ----------
+  // Every wing has its own hull skin and module kit; every part has a job (see EXTERIOR.md). No windows, no brands,
+  // no safety yellow, no status green; lights are the accent, dim cyan, warm white, and red for position.
+  const SKIN = { A: ['#e9e7e2', '#cbc8c1'], B: ['#eeece8', '#d2cfc8'], C: ['#5e4d40', '#45392f'], D: ['#dddbd6', '#bdbab3'], E: ['#41464d', '#2f3339'], F: ['#d3d6d8', '#b0b4b8'] };
+  const CARGO = ['#d9692e', '#2f8f9d', '#e6dac0', '#4a5563', '#8a4a2a', '#c0563a', '#3d7a8a'];
+  function cylX(ctx, P, x0, x1, yc, zc, r, col, bands, opt) {   // a cylinder lying along the wing (opt.facets: armour)
+    opt = opt || {}; const n = opt.facets || 12, fs = [], st = (opt.facets ? 2 * Math.PI / n : Math.PI / n), a0 = opt.facets ? -Math.PI / 2 : -Math.PI / 4, cnt = opt.facets ? n : n;
+    for (let i = 0; i < cnt; i++) { const t0 = a0 + i * st, t1 = t0 + st, tm = (t0 + t1) / 2; if (Math.cos(tm) + Math.sin(tm) > -0.2) fs.push([t0, t1, tm]); }
+    fs.sort((a, b) => (Math.cos(a[2]) + Math.sin(a[2])) - (Math.cos(b[2]) + Math.sin(b[2])));
+    const pt = (x, t) => [x, yc + r * Math.cos(t), zc + r * Math.sin(t)];
+    const face = (xa, xb, c) => fs.forEach(([t0, t1, tm]) => poly(ctx, P, [pt(xa, t0), pt(xb, t0), pt(xb, t1), pt(xa, t1)], shade(c, 0.62 + 0.45 * Math.max(0, 0.75 * Math.sin(tm) + 0.4 * Math.cos(tm))), 'rgba(0,0,0,.12)'));
+    face(x0, x1, col);
+    (bands || []).forEach(([a, b, c]) => face(a, b, c));
+    if (opt.seams) fs.forEach(([t0]) => { if (Math.cos(t0) + Math.sin(t0) > 0) { const pa = P(...pt(x0 + 0.4, t0)), pb = P(...pt(x1 - 0.4, t0)); ctx.save(); ctx.shadowColor = opt.seams; ctx.shadowBlur = 6; ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.strokeStyle = opt.seams; ctx.lineWidth = opt.big ? 1.8 : 1; ctx.stroke(); ctx.restore(); } });
+    for (let xr = x0 + 2.5; xr < x1 - 1; xr += 5) { ctx.beginPath(); for (let k = 0; k <= 10; k++) { const q = P(...pt(xr, -Math.PI / 4 + k * Math.PI / 10)); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 0.7; ctx.stroke(); }
+    const nc = opt.facets || 24, cap = []; for (let k = 0; k < nc; k++) cap.push(pt(x1, a0 + k / nc * Math.PI * 2)); poly(ctx, P, cap, shade(col, 0.8), 'rgba(0,0,0,.35)');
+    const cap2 = []; for (let k = 0; k < nc; k++) cap2.push([x1 + 0.02, yc + r * 0.62 * Math.cos(a0 + k / nc * Math.PI * 2), zc + r * 0.62 * Math.sin(a0 + k / nc * Math.PI * 2)]); poly(ctx, P, cap2, shade(col, 0.7), 'rgba(0,0,0,.3)');
+  }
+  function cylZ(ctx, P, x, y, z0, z1, r, col, band) {           // a standing tank
+    const n = 10;
+    for (let i = 0; i < n; i++) { const t0 = -Math.PI / 4 + i * Math.PI / n, t1 = t0 + Math.PI / n, tm = (t0 + t1) / 2;
+      poly(ctx, P, [[x + r * Math.cos(t0), y + r * Math.sin(t0), z0], [x + r * Math.cos(t1), y + r * Math.sin(t1), z0], [x + r * Math.cos(t1), y + r * Math.sin(t1), z1], [x + r * Math.cos(t0), y + r * Math.sin(t0), z1]], shade(col, 0.6 + 0.4 * Math.max(0, Math.cos(tm))), 'rgba(0,0,0,.12)'); }
+    if (band) for (let i = 0; i < n; i++) { const t0 = -Math.PI / 4 + i * Math.PI / n, t1 = t0 + Math.PI / n; poly(ctx, P, [[x + r * Math.cos(t0), y + r * Math.sin(t0), z1 - 1.4], [x + r * Math.cos(t1), y + r * Math.sin(t1), z1 - 1.4], [x + r * Math.cos(t1), y + r * Math.sin(t1), z1 - 0.9], [x + r * Math.cos(t0), y + r * Math.sin(t0), z1 - 0.9]], band); }
+    const top = []; for (let k = 0; k < 20; k++) top.push([x + r * Math.cos(k / 20 * Math.PI * 2), y + r * Math.sin(k / 20 * Math.PI * 2), z1]); poly(ctx, P, top, shade(col, 1.1), 'rgba(0,0,0,.3)');
+  }
+  function redLight(ctx, P, x, y, z, big) { const t = P(x, y, z); ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(t[0], t[1], big ? 2.2 : 1.3, 0, 7); ctx.fill(); }
+  function mast(ctx, P, x, y, h, big) { line(ctx, P, [x, y, 0], [x, y, h], '#d7dadd', big ? 1.6 : 1); [0.55, 0.8].forEach(f => line(ctx, P, [x - 1, y, h * f], [x + 1, y, h * f], '#d7dadd', 0.8)); redLight(ctx, P, x, y, h, big); }
+  function valve(ctx, P, x, y, z, big) { ctx.beginPath(); for (let k = 0; k <= 12; k++) { const q = P(x, y + 0.7 * Math.cos(k / 12 * Math.PI * 2), z + 0.7 * Math.sin(k / 12 * Math.PI * 2)); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = '#c8352b'; ctx.lineWidth = big ? 2 : 1.2; ctx.stroke(); }
+  function fanDisc(ctx, P, cx, cy, z, r, rim, big) { ctx.beginPath(); for (let t = 0; t <= 32; t++) { const a = t / 32 * Math.PI * 2, q = P(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.fillStyle = '#15191f'; ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = big ? 2.4 : 1.3; ctx.stroke();
+    for (let t = 0; t < 14; t++) { const a = t / 14 * Math.PI * 2; line(ctx, P, [cx, cy, z], [cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92, z], '#5b636d', big ? 1.1 : 0.6); } }
+  // the hull skin of the parcel's own face (ref 1): plates with recessed channels, hex hardpoints, slat vents
+  function skin(ctx, P, d, L, ya, yb, big) {
+    const pw = 3.5, ph = Math.min(4, yb - ya);
+    for (let x = 0; x < L - 0.5; x += pw) for (let y = ya; y < yb - 0.5; y += ph) {
+      const k = rnd(d, 'sk' + Math.round(x * 10) + ':' + y), x1 = Math.min(L, x + pw), y1 = Math.min(yb, y + ph), ch = 'rgba(0,0,0,.42)';
+      poly(ctx, P, [[x + 0.35, y + 0.35, 0.02], [x1 - 0.35, y + 0.35, 0.02], [x1 - 0.35, y1 - 0.35, 0.02], [x + 0.35, y1 - 0.35, 0.02]], null, ch);
+      if (k < 0.22) for (let q = 0; q < 4; q++) line(ctx, P, [x + 0.8, y + 0.9 + q * 0.45, 0.03], [x + 2.1, y + 0.9 + q * 0.45, 0.03], 'rgba(0,0,0,.55)', big ? 1.4 : 0.8);
+      else if (k < 0.34) { const c = P(x1 - 0.35, y1 - 0.35, 0.04); ctx.fillStyle = 'rgba(30,34,40,.85)'; ctx.beginPath(); for (let t = 0; t < 6; t++) { const an = t * Math.PI / 3; ctx.lineTo(c[0] + Math.cos(an) * (big ? 3.2 : 1.8), c[1] + Math.sin(an) * (big ? 3.2 : 1.8)); } ctx.fill(); }
+      else if (k < 0.46) line(ctx, P, [x + 0.35, y + ph / 2, 0.03], [x1 - 0.35, y + ph / 2, 0.03], 'rgba(0,0,0,.4)', big ? 1.6 : 0.9);   // a conduit channel across the plate
+    }
+  }
+  // the module kit of each wing; parts are placed far to near (low y, then low x first)
+  function wingKit(ctx, P, d, L, W, big) {
+    const v = d.shell, acc = v.accentHex, w = d.wing, R = k => rnd(d, 'wk' + k);
+    if (w === 'A') {   // hab wing: a white hab pod per home and its small annex pod, on saddles, a conduit and a link mast
+      const x0 = 3, x1 = L - 3;
+      for (let x = x0 + 2; x < x1 - 1; x += 7) { block(ctx, P, { x0: x - 0.6, x1: x + 0.6, y0: 9, y1: 19, z0: 0, z1: 2.2 }, '#8f949b', 0.2); }
+      cylX(ctx, P, x0, x1, 14, 6.4, 5.6, '#eeece7', [[(x0 + x1) / 2 - 1, (x0 + x1) / 2 + 1, acc]]);
+      for (let x = x0 + 6; x < x0 + 4 + (x1 - x0) * 0.42; x += 6) block(ctx, P, { x0: x - 0.5, x1: x + 0.5, y0: 24.5, y1: 29.5, z0: 0, z1: 1.2 }, '#8f949b', 0.2);
+      cylX(ctx, P, x0 + 4, x0 + 4 + (x1 - x0) * 0.42, 27, 3.6, 3.2, '#e6e3dc', [[x0 + 5, x0 + 5.8, acc]]);
+      cylX(ctx, P, 1.5, L - 1.5, 34, 0.9, 0.7, '#9aa1ab');
+      mast(ctx, P, L - 5, 33, 9 + 5 * R('m'), big);
+    } else if (w === 'B') {   // armoured office shells lit at the edges, dark truss and service boxes between, a dish
+      const n = L > 44 ? 2 : 1, gap = 4, len = (L - 6 - gap * (n - 1)) / n;
+      for (let i = 0; i < n; i++) { const xa = 3 + i * (len + gap);
+        if (i > 0) { const xg = xa - gap; for (let t = 0; t < 4; t++) line(ctx, P, [xg, 12 + t * 3, 3 + (t % 2) * 5], [xg + gap, 12 + (t + 1) * 3, 3 + ((t + 1) % 2) * 5], '#3a3f46', big ? 2 : 1.2); block(ctx, P, { x0: xg + 0.5, x1: xg + gap - 0.5, y0: 14, y1: 22, z0: 0, z1: 4 }, '#3a3f46', 0.3); }
+        for (let x = xa + 2; x < xa + len - 1; x += 6) block(ctx, P, { x0: x - 0.6, x1: x + 0.6, y0: 11, y1: 25, z0: 0, z1: 2 }, '#3a3f46', 0.2);
+        cylX(ctx, P, xa, xa + len, 18, 8.2, 7.4, '#efede9', [[xa + len * 0.5 - 0.4, xa + len * 0.5 + 0.4, '#3a3f46']], { facets: 8, seams: acc, big }); }
+      block(ctx, P, { x0: 3, x1: L - 3, y0: 34, y1: 37, z0: 0, z1: 1.6 }, '#3a3f46', 0.2);
+      { const cx = L - 6, cy = 36, z = 6; line(ctx, P, [cx, cy, 1.6], [cx, cy, z], '#c9cdd4', big ? 2 : 1.2); ctx.beginPath(); for (let t = 0; t <= 20; t++) { const a = t / 20 * Math.PI * 2, q = P(cx + Math.cos(a) * 2.2, cy + Math.sin(a) * 1.2, z + Math.sin(a) * 1.4); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.fillStyle = '#e8e6e1'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke(); }
+      mast(ctx, P, 5, 36, 10 + 4 * R('m'), big);
+    } else if (w === 'C') {   // cargo wing: a spine with rows of colour-coded containers held by clamps, a docking port
+      block(ctx, P, { x0: 1.5, x1: L - 1.5, y0: 18, y1: 22, z0: 0, z1: 2.4 }, '#2c3036', 0.3);
+      const cells = [];
+      for (let x = 2.5; x < L - 5; x += 3.1) for (const [ya, yb] of [[3, 17], [23, 37]]) for (let y = ya; y < yb - 0.5; y += 4.8) {
+        const hgt = 1 + Math.floor(R('st' + x + ':' + y) * 3); for (let z = 0; z < hgt; z++) cells.push({ x, y, z, c: CARGO[Math.floor(R('cc' + x + ':' + y + ':' + z) * CARGO.length)] }); }
+      cells.sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.z - b.z).forEach(q => block(ctx, P, { x0: q.x, x1: q.x + 2.8, y0: q.y, y1: q.y + 4.4, z0: q.z * 2.7, z1: q.z * 2.7 + 2.55 }, q.c, 0.15, bb => { for (let k = 1; k < 4; k++) line(ctx, P, [bb.x0 + 0.1, bb.y1 + 0.01, bb.z0 + k * 0.64], [bb.x1 - 0.1, bb.y1 + 0.01, bb.z0 + k * 0.64], 'rgba(0,0,0,.25)', 0.6); }));
+      for (let x = 2.5; x < L - 5; x += 6.2) { block(ctx, P, { x0: x - 0.3, x1: x + 0.1, y0: 2.4, y1: 37.6, z0: 0, z1: 0.9 }, '#24282d', 0.1); redLight(ctx, P, x, 37.6, 1.2, big); }
+      cylX(ctx, P, L - 4.5, L - 1.2, 20, 3.6, 2.6, '#9aa1ab', [[L - 2.2, L - 1.6, acc]]);
+    } else if (w === 'D') {   // cylinder hab ring: banded modules joined end to end, ribbed rings, a truss bridge, valve wheels
+      const band = ['#b0613a', '#4f6d8a', '#8a6a4a', '#6b5b7b'][Math.floor(R('band') * 4)], n = L > 44 ? 3 : 2, len = (L - 6 - 2 * (n - 1)) / n;
+      for (let x = 3; x < L - 3; x += 4) { line(ctx, P, [x, 31, 0], [x, 31, 4], '#8d9298', big ? 1.6 : 1); line(ctx, P, [x, 31, 4], [x + 4, 31, 4], '#8d9298', big ? 1.6 : 1); line(ctx, P, [x, 31, 0], [x + 4, 31, 4], 'rgba(141,146,152,.7)', 0.7); }
+      for (let i = 0; i < n; i++) { const xa = 3 + i * (len + 2); cylX(ctx, P, xa, xa + len, 16, 6.2, 5.4, '#e2e0db', [[xa + 0.6, xa + 1.6, band], [xa + len - 1.6, xa + len - 0.6, '#9da1a6']]); if (i < n - 1) cylX(ctx, P, xa + len, xa + len + 2, 16, 6.2, 2.4, '#9da1a6'); }
+      cylX(ctx, P, 2, L - 2, 26, 1.1, 0.8, '#b9bcc0');
+      for (let x = 6; x < L - 4; x += 9) valve(ctx, P, x, 26.9, 1.9, big);
+    } else if (w === 'E') {   // industrial hull: dark halls, heat vents, fan radiators, a gantry crane and a robot arm
+      const n = L > 44 ? 3 : 2, len = (L - 6 - 2 * (n - 1)) / n;
+      for (let i = 0; i < n; i++) { const xa = 3 + i * (len + 2), h = 6 + 4 * R('eh' + i);
+        if (i > 0) cylX(ctx, P, xa - 2, xa, 12, 2.2, 1.1, '#6b7078');
+        block(ctx, P, { x0: xa, x1: xa + len, y0: 5, y1: 30, z0: 0, z1: h }, '#4a5058', 2.0, (bb, c) => { for (let yy = bb.y0 + c + 2; yy < bb.y1 - c - 1; yy += 3) line(ctx, P, [bb.x0 + c, yy, bb.z1 + 0.02], [bb.x1 - c, yy, bb.z1 + 0.02], 'rgba(0,0,0,.35)', 0.7); line(ctx, P, [bb.x1, bb.y0 + c, bb.z1 - c], [bb.x1, bb.y1 - c, bb.z1 - c], acc, big ? 1.6 : 0.9); line(ctx, P, [bb.x0 + c, bb.y1, bb.z1 - c], [bb.x1 - c, bb.y1, bb.z1 - c], acc, big ? 1.6 : 0.9); for (let xx = bb.x0 + 2; xx < bb.x1 - 3; xx += 4) for (let k = 0; k < 3; k++) line(ctx, P, [xx, bb.y1 + 0.02, bb.z0 + 1 + k * 0.45], [xx + 2.2, bb.y1 + 0.02, bb.z0 + 1 + k * 0.45], '#ff8a3a', big ? 1.4 : 0.8); for (let k = 0; k < 4; k++) line(ctx, P, [bb.x1 + 0.02, bb.y0 + 3, bb.z0 + 1.2 + k * 0.5], [bb.x1 + 0.02, bb.y0 + 9, bb.z0 + 1.2 + k * 0.5], '#ff8a3a', big ? 1.6 : 0.9); for (let xx = bb.x0 + 1; xx < bb.x1 - 1; xx += 1.2) line(ctx, P, [xx, bb.y1 + 0.02, bb.z0 + 0.6], [xx, bb.y1 + 0.02, bb.z1 - 1], 'rgba(0,0,0,.35)', 0.6); });
+        fanDisc(ctx, P, xa + len / 2, 17, h + 0.05, Math.min(len, 25) * 0.22, acc, big); }
+      for (const xg of [4, L - 4]) { line(ctx, P, [xg, 2, 0], [xg, 2, 15], '#8d9298', big ? 2.2 : 1.3); line(ctx, P, [xg, 36, 0], [xg, 36, 15], '#8d9298', big ? 2.2 : 1.3); line(ctx, P, [xg, 2, 15], [xg, 36, 15], '#8d9298', big ? 2.2 : 1.3); }
+      line(ctx, P, [4, 19, 15], [L - 4, 19, 15], '#a3a8ad', big ? 2.6 : 1.5); const tx = 4 + (L - 8) * (0.3 + 0.4 * R('tx')); block(ctx, P, { x0: tx - 1, x1: tx + 1, y0: 18, y1: 20, z0: 13.8, z1: 15.6 }, '#c8352b', 0.1); line(ctx, P, [tx, 19, 13.8], [tx, 19, 10], '#d7dadd', 0.8);
+      { const ax = L - 7, ay = 34; block(ctx, P, { x0: ax - 1, x1: ax + 1, y0: ay - 1, y1: ay + 1, z0: 0, z1: 1 }, '#3a3f46', 0.1); line(ctx, P, [ax, ay, 1], [ax - 2, ay - 2, 6], '#d9dde2', big ? 3 : 1.8); line(ctx, P, [ax - 2, ay - 2, 6], [ax - 6, ay - 3, 4], '#d9dde2', big ? 2.6 : 1.5); }
+      for (let x = 3; x < L - 3; x += 5) block(ctx, P, { x0: x, x1: x + 1, y0: 37, y1: 38.4, z0: 0, z1: 0.8 }, '#24282d', 0.1);
+    } else if (w === 'F') {   // service truss: tank bundle, radiator fins, a solar array, valve wheels
+      const zt = 12; for (let x = 2; x <= L - 2; x += 6) { for (const y of [3, 37]) line(ctx, P, [x, y, 0], [x, y, zt], '#9aa1ab', big ? 1.6 : 1); line(ctx, P, [x, 3, zt], [x, 37, zt], '#9aa1ab', big ? 1.4 : 0.9); }
+      line(ctx, P, [2, 3, zt], [L - 2, 3, zt], '#9aa1ab', big ? 1.4 : 0.9); line(ctx, P, [2, 37, zt], [L - 2, 37, zt], '#9aa1ab', big ? 1.4 : 0.9);
+      for (const g0 of [4, 4 + (L - 12) / 2 + 1]) for (let x = g0; x < g0 + (L - 12) / 2 - 1; x += 1.6) block(ctx, P, { x0: x, x1: x + 0.3, y0: 5, y1: 14, z0: 0, z1: 8 }, '#c9ccd0', 0.05);
+      for (const [y, z] of [[20, 2.6], [26, 2.6], [23, 7.4]]) cylX(ctx, P, 4, L - 6, y, z, 2.5, '#f1f1ef', [[L - 9, L - 8.3, acc]]);
+      cylX(ctx, P, 3, L - 3, 30.5, 1.0, 0.7, '#b9bcc0'); for (let x = 8; x < L - 8; x += 14) valve(ctx, P, x, 31.3, 1.9, big);
+      { const sx = L - 5; line(ctx, P, [sx, 33, 0], [sx, 33, 8], '#9aa1ab', big ? 1.8 : 1); poly(ctx, P, [[sx - 5, 29, 8], [sx + 4, 29, 8], [sx + 4, 37, 12], [sx - 5, 37, 12]], '#1f3354', 'rgba(140,170,220,.6)'); for (let k = 1; k < 6; k++) line(ctx, P, [sx - 5 + k * 1.5, 29, 8], [sx - 5 + k * 1.5, 37, 12], 'rgba(140,170,220,.5)', 0.6); line(ctx, P, [sx - 5, 33, 10], [sx + 4, 33, 10], 'rgba(140,170,220,.5)', 0.6); }
+    }
+  }
+
+  // deck 2's own band of the wing's side wall (4.5 m high): the wing's kit at that size, standing out of the wall
+  function sideKit(ctx, P, d, L, ya, yb, big) {
+    const v = d.shell, acc = v.accentHex, w = d.wing, ym = (ya + yb) / 2, R = k => rnd(d, 'sk2' + k);
+    if (w === 'A') { const h = (L - 8) / 2; for (let i = 0; i < 2; i++) { const xa = 3 + i * (h + 2); cylX(ctx, P, xa, xa + h, ym, 2.1, 1.9, '#eeece7', [[xa + h / 2 - 0.4, xa + h / 2 + 0.4, acc]]); } }
+    else if (w === 'B') { const h = (L - 8) / 2; for (let i = 0; i < 2; i++) { const xa = 3 + i * (h + 2); cylX(ctx, P, xa, xa + h, ym, 2.3, 2.0, '#efede9', null, { facets: 8, seams: acc, big }); } }
+    else if (w === 'C') { for (let x = 2.5; x < L - 3; x += 3.1) { const n = 1 + Math.floor(R('c' + x) * 2); for (let z = 0; z < n; z++) block(ctx, P, { x0: x, x1: x + 2.8, y0: ya + 0.4, y1: yb - 0.4, z0: z * 1.9, z1: z * 1.9 + 1.8 }, CARGO[Math.floor(R('cc' + x + z) * CARGO.length)], 0.12); } for (let x = 2.5; x < L - 3; x += 6.2) redLight(ctx, P, x, yb - 0.2, 0.6, big); }
+    else if (w === 'D') { const band = ['#b0613a', '#4f6d8a', '#8a6a4a', '#6b5b7b'][Math.floor(R('band') * 4)], h = (L - 8) / 3; for (let i = 0; i < 3; i++) { const xa = 3 + i * (h + 1); cylX(ctx, P, xa, xa + h, ym, 2.1, 1.9, '#e2e0db', [[xa + 0.4, xa + 1.0, band]]); } for (let x = 6; x < L - 4; x += 10) valve(ctx, P, x, yb - 0.3, 0.9, big); }
+    else if (w === 'E') { const h = (L - 8) / 2; for (let i = 0; i < 2; i++) { const xa = 3 + i * (h + 2); block(ctx, P, { x0: xa, x1: xa + h, y0: ya + 0.3, y1: yb - 0.3, z0: 0, z1: 2.6 }, '#4a5058', 0.5, bb => { for (let xx = bb.x0 + 1.5; xx < bb.x1 - 2.5; xx += 3.2) for (let k = 0; k < 3; k++) line(ctx, P, [xx, bb.y1 + 0.02, 0.6 + k * 0.5], [xx + 1.8, bb.y1 + 0.02, 0.6 + k * 0.5], '#ff8a3a', big ? 1.4 : 0.8); }); fanDisc(ctx, P, xa + h / 2, ym, 2.65, 1.6, acc, big); } }
+    else if (w === 'F') { for (let x = 3; x < L - 10; x += 1.4) block(ctx, P, { x0: x, x1: x + 0.25, y0: ya + 0.3, y1: yb - 0.3, z0: 0, z1: 3.6 }, '#c9ccd0', 0.04); cylX(ctx, P, L - 9, L - 2, ym, 1.4, 1.3, '#f1f1ef', [[L - 4, L - 3.5, acc]]); }
   }
   function drawShell(cv, d, big) {
     const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, v = d.shell, L = d.volume.length, W = 40, acc = v.accentHex;
@@ -76,9 +168,9 @@
     const bandZ = dk => { const top = deck === 1 ? [1, 2, 3] : [3, 2, 1]; const i = top.indexOf(dk); return [-2 - 4.5 * (i + 1), -2 - 4.5 * i]; };
     for (let s = s0; s < s1; s += seg) {
       const e = Math.min(s1, s + seg), mine = s >= -0.01 && e <= L + 0.01, fade = mine ? 1 : 0.55;
-      const plate = Math.round(s / seg) % 2 ? '#5d636c' : '#7d848e';
-      poly(ctx, P, [[s, 0, 0], [e, 0, 0], [e, FW, 0], [s, FW, 0]], shade(side ? '#5d6572' : plate, (mine ? 1.05 : 0.62) * fade), 'rgba(0,0,0,.35)');
-      poly(ctx, P, [[s, FW, -TH], [e, FW, -TH], [e, FW, 0], [s, FW, 0]], shade(side ? plate : '#5d6572', 0.6 * fade), 'rgba(0,0,0,.4)');
+      const SK = SKIN[d.wing] || ['#7d848e', '#5d636c'], plate = Math.round(s / seg) % 2 ? SK[1] : SK[0];
+      poly(ctx, P, [[s, 0, 0], [e, 0, 0], [e, FW, 0], [s, FW, 0]], shade(side ? SK[1] : plate, (mine ? 1.0 : 0.62) * fade), 'rgba(0,0,0,.35)');
+      poly(ctx, P, [[s, FW, -TH], [e, FW, -TH], [e, FW, 0], [s, FW, 0]], shade(side ? plate : SK[1], 0.6 * fade), 'rgba(0,0,0,.4)');
       for (const dk of [1, 2, 3]) {
         const own = mine && dk === deck;
         if (side) { // louvre slats on the seen side wall, one band per deck (cyan when the slat is lit)
@@ -97,97 +189,25 @@
     const edgeW = big ? 1.8 : 1.1;
     const edge = (a, b) => { if (v.edgeLight === 'dashed') for (let x = 0; x < L; x += 3) line(ctx, P, [x, ...a], [Math.min(L, x + 1.8), ...a], PAL.edge, edgeW); else line(ctx, P, [0, ...a], [L, ...a], PAL.edge, edgeW); if (v.edgeLight === 'double') line(ctx, P, [0, ...b], [L, ...b], PAL.edge, edgeW * 0.7); };
     if (side) {
-      // deck 2 owns its band of the side wall: edge lights, hatch, masts standing out, beacon, painted code
-      const [ya, yb] = bandY(2), ym = (ya + yb) / 2, hx = L * v.hatchOffsetPct / 100;
+      // deck 2 owns its band of the side wall: edge lights, the wing's skin and kit (EXTERIOR.md), masts standing out, beacon, painted code
+      const [ya, yb] = bandY(2), ym = (ya + yb) / 2;
       edge([yb, 0.04], [ya, 0.04]); line(ctx, P, [0, ya, 0.04], [0, yb, 0.04], acc, edgeW); line(ctx, P, [L, ya, 0.04], [L, yb, 0.04], acc, edgeW);
-      poly(ctx, P, [[hx - 1.4, ym - 1.4, 0.05], [hx + 1.4, ym - 1.4, 0.05], [hx + 1.4, ym + 1.4, 0.05], [hx - 1.4, ym + 1.4, 0.05]], PAL.mach, acc);
+      skin(ctx, P, d, L, ya, yb, big);
+      sideKit(ctx, P, d, L, ya, yb, big);
       for (let m = 0; m < Math.max(1, v.antennas); m++) { const ax = L * (0.15 + 0.7 * rnd(d, 'ax' + m)), h = 7 + 8 * rnd(d, 'ah' + m); line(ctx, P, [ax, ym, 0], [ax, ym, h], '#d7dadd', big ? 1.8 : 1); [0.5, 0.75].forEach(f => line(ctx, P, [ax - 1, ym, h * f], [ax + 1, ym, h * f], '#d7dadd', 0.8)); const t = P(ax, ym, h); ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(t[0], t[1], big ? 2.6 : 1.5, 0, 7); ctx.fill(); }
       if (v.beacon) glow(ctx, P(L - 2, ym, 0.6), acc, big);
       code(ctx, P(L * 0.05, yb - 0.6, 0.05), d, acc, big);
       return;
     }
     edge([W, 0.03], [W - 0.8, 0.03]); line(ctx, P, [0, 0, 0.03], [0, W, 0.03], acc, edgeW); line(ctx, P, [L, 0, 0.03], [L, W, 0.03], acc, edgeW);
-    // cable bundles along the far band (ref 1), clamps every 3 m
-    const nb = 2 + (v.ventPattern % 3);
-    for (let i = 0; i < nb; i++) line(ctx, P, [0.5, 1.2 + i * 0.7, 0.35], [L - 0.5, 1.2 + i * 0.7, 0.35], PAL.white, big ? 2 : 1.1);
-    for (let x = 2; x < L; x += 3) line(ctx, P, [x, 0.9, 0.5], [x, 1.2 + nb * 0.7, 0.5], PAL.mach, big ? 2.4 : 1.4);
-    // truss cage (outer face only)
-    if (v.shellMix === 'truss-cage') { const zc = 10; for (let x = 0; x <= L; x += 8) { line(ctx, P, [x, 1, 0], [x, 1, zc], PAL.frame, 1); line(ctx, P, [x, W - 1, 0], [x, W - 1, zc], PAL.frame, 1); line(ctx, P, [x, 1, zc], [x, W - 1, zc], PAL.frame, 0.8); if (x + 8 <= L) { line(ctx, P, [x, 1, 0], [x + 8, 1, zc], 'rgba(154,161,171,.6)', 0.6); line(ctx, P, [x, 1, zc], [x + 8, 1, zc], PAL.frame, 0.8); line(ctx, P, [x, W - 1, zc], [x + 8, W - 1, zc], PAL.frame, 0.8); } } }
-    // painted parcel code on the face (ref 4), and the hatch
-    code(ctx, P(L * 0.05, W - 4, 0.05), d, acc, big);
-    const hx = L * v.hatchOffsetPct / 100; poly(ctx, P, [[hx - 1.6, W - 3.6, 0.05], [hx + 1.6, W - 3.6, 0.05], [hx + 1.6, W - 0.4, 0.05], [hx - 1.6, W - 0.4, 0.05]], PAL.mach, acc);
-    // modules, far to near: armour (ref 1), inset boxes (ref 2), ribs; each follows the hull's curve
-    shellParts(d).sort((a, b) => (a.x0 + a.y0) - (b.x0 + b.y0)).forEach(b => {
-      const dark = v.shellMix === 'plate-octa' && b.i % 2 === 0;
-      const tone = dark ? '#3a3f46' : v.shellMix === 'box-inset' || d.wing === 'D' ? '#c9cdd4' : '#9aa1ab';
-      const chamf = v.shellMix === 'plate-octa' ? 2.4 : v.shellMix === 'box-inset' ? 1.0 : 0.4;
-      block(ctx, P, b, tone, chamf, (bb, c) => { faceDetail(ctx, P, d, bb, c, big); armour(ctx, P, d, bb, c, big, dark); });
-      roofPlant(ctx, P, d, b, chamf, big);
-    });
-    for (let m = 0; m < v.antennas; m++) { const ax = L * (0.2 + 0.6 * rnd(d, 'ax' + m)), ay = 3 + 4 * m, h = 6 + 8 * rnd(d, 'ah' + m); line(ctx, P, [ax, ay, 0], [ax, ay, h], '#d7dadd', big ? 1.6 : 1); [0.55, 0.8].forEach(f => line(ctx, P, [ax - 1, ay, h * f], [ax + 1, ay, h * f], '#d7dadd', 0.8)); const t = P(ax, ay, h); ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(t[0], t[1], big ? 2.6 : 1.6, 0, 7); ctx.fill(); }
+    // the hull skin and this wing's module kit (EXTERIOR.md); the painted parcel code stays on the face
+    skin(ctx, P, d, L, 0, W, big);
+    code(ctx, P(L * 0.05, W - 1.5, 0.05), d, acc, big);
+    wingKit(ctx, P, d, L, W, big);
     if (v.beacon) glow(ctx, P(L - 3, 3, 3), acc, big);
   }
   function glow(ctx, t, acc, big) { const r = big ? 14 : 8, rg = ctx.createRadialGradient(t[0], t[1], 0, t[0], t[1], r); rg.addColorStop(0, acc); rg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(t[0], t[1], r, 0, 7); ctx.fill(); }
   function code(ctx, p, d, acc, big) { ctx.save(); ctx.font = '600 ' + (big ? 13 : 8) + 'px ui-monospace,monospace'; ctx.fillStyle = 'rgba(236,234,228,.9)'; ctx.fillText(d.parcel, p[0], p[1]); ctx.fillStyle = acc; ctx.fillRect(p[0] - (big ? 6 : 4), p[1] - (big ? 10 : 7), big ? 3 : 2, big ? 10 : 7); ctx.restore(); }
-  // ref 1: chamfer edges lit as thin strips, and a lit hex grille panel on the top of armour modules
-  function armour(ctx, P, d, b, c, big, dark) {
-    const { x0, x1, y0, y1, z1 } = b, strip = dark ? '#bff4fb' : 'rgba(111,216,255,.8)';
-    line(ctx, P, [x1, y0 + c, z1 - c * 0.15], [x1, y1 - c, z1 - c * 0.15], strip, big ? 1.4 : 0.8);
-    line(ctx, P, [x0 + c, y1, z1 - c * 0.15], [x1 - c, y1, z1 - c * 0.15], strip, big ? 1.4 : 0.8);
-    if (d.shell.shellMix !== 'plate-octa') return;
-    const gx0 = x0 + c + 0.8, gx1 = Math.min(x1 - c - 0.8, gx0 + 5), gy0 = y0 + c + 0.8, gy1 = Math.min(y1 - c - 0.8, gy0 + 3);
-    if (gx1 - gx0 < 1.5 || gy1 - gy0 < 1) return;
-    poly(ctx, P, [[gx0, gy0, z1 + 0.02], [gx1, gy0, z1 + 0.02], [gx1, gy1, z1 + 0.02], [gx0, gy1, z1 + 0.02]], '#1a1f26', strip);
-    for (let y = gy0 + 0.35; y < gy1 - 0.2; y += 0.32) line(ctx, P, [gx0 + 0.3, y, z1 + 0.03], [gx1 - 0.3, y, z1 + 0.03], 'rgba(95,212,230,.45)', big ? 1 : 0.6); // louvre slats, not lit panes
-  }
-  // roof: equipment plinths (ref 1 greebles), and on workshops / plant rooms a round fan housing with a yellow rim (ref 2)
-  function roofPlant(ctx, P, d, b, c, big) {
-    const { x0, x1, y0, y1, z1 } = b, n = 1 + Math.floor(rnd(d, 'rp' + b.i) * 4);
-    const fan = (d.wing === 'E' || d.wing === 'F') && b.i === 0;
-    for (let k = 0; k < n; k++) {
-      const l = 1 + 2 * rnd(d, 'rl' + b.i + k), w = 1 + 1.8 * rnd(d, 'rw' + b.i + k), h = 0.6 + 1.4 * rnd(d, 'rh' + b.i + k);
-      const px = x0 + c + 0.6 + (x1 - x0 - 2 * c - 1.2 - l) * rnd(d, 'rx' + b.i + k), py = y0 + c + 0.6 + (y1 - y0 - 2 * c - 1.2 - w) * rnd(d, 'ry' + b.i + k);
-      if (px < x0 || py < y0) continue;
-      block(ctx, P, { x0: px, x1: px + l, y0: py, y1: py + w, z0: z1, z1: z1 + h }, k % 2 ? PAL.mach : PAL.frame, 0.15);
-    }
-    if (fan) { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = Math.min(x1 - x0, y1 - y0) * 0.28; ctx.save();
-      const ring = (rr, col, w) => { ctx.beginPath(); for (let t = 0; t <= 32; t++) { const a = t / 32 * Math.PI * 2, q = P(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, z1 + 0.3); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); };
-      ctx.beginPath(); for (let t = 0; t <= 32; t++) { const a = t / 32 * Math.PI * 2, q = P(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z1 + 0.3); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.fillStyle = '#15191f'; ctx.fill();
-      for (let t = 0; t < 12; t++) { const a = t / 12 * Math.PI * 2; line(ctx, P, [cx, cy, z1 + 0.3], [cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92, z1 + 0.3], '#5b636d', big ? 1.2 : 0.7); }
-      ring(r, d.shell.accentHex, big ? 2.6 : 1.4); ring(r * 0.18, PAL.mach, big ? 3 : 1.6); ctx.restore(); }
-  }
-  // per-face detail: panel lines, accent trim band, louvres at the definition's pitch, hex vents lit cyan, status pips
-  function faceDetail(ctx, P, d, b, c, big) {
-    const v = d.shell, { x0, x1, y0, y1, z0, z1 } = b, h = z1 - z0, acc = v.accentHex;
-    // accent trim band below the parapet on both visible faces
-    poly(ctx, P, [[x1, y0, z1 - c - 0.9], [x1, y1, z1 - c - 0.9], [x1, y1, z1 - c - 0.5], [x1, y0, z1 - c - 0.5]], acc);
-    poly(ctx, P, [[x0, y1, z1 - c - 0.9], [x1, y1, z1 - c - 0.9], [x1, y1, z1 - c - 0.5], [x0, y1, z1 - c - 0.5]], shade(acc, 0.8));
-    if (v.shellMix === 'plate-octa') for (let zz = z0 + 0.4, k = 0; zz < z1 - c - 1.2; zz += 2.2, k++) poly(ctx, P, [[x1 + 0.005, y0 + 0.3, zz], [x1 + 0.005, y1 - 0.3, zz], [x1 + 0.005, y1 - 0.3, zz + 1.8], [x1 + 0.005, y0 + 0.3, zz + 1.8]], k % 2 ? 'rgba(74,80,88,.55)' : 'rgba(236,234,228,.12)');
-    if (v.shellMix === 'rib-heavy') for (let yy = y0 + 1; yy < y1; yy += 2.4) poly(ctx, P, [[x1 + 0.3, yy, z0], [x1 + 0.3, yy + 0.4, z0], [x1 + 0.3, yy + 0.4, z1 - c], [x1 + 0.3, yy, z1 - c]], PAL.frame);
-    // panel seams
-    for (let yy = y0 + 3.2; yy < y1 - 0.5; yy += 3.2) line(ctx, P, [x1, yy, z0], [x1, yy, z1 - c - 0.9], 'rgba(0,0,0,.25)', 0.5);
-    for (let xx = x0 + 3.2; xx < x1 - 0.5; xx += 3.2) line(ctx, P, [xx, y1, z0], [xx, y1, z1 - c - 0.9], 'rgba(0,0,0,.25)', 0.5);
-    // module bays on the +y face (ref 1, ref 2): recessed dark panels in a rhythm set by the definition's pitch, each
-    // with a thin light strip along its top edge (the light tone) and, on some, a lit hex grille; no house windows
-    const tone = TONE[v.lightTone] || '#ffd9a0', lit = d.zoneKind === 'home' ? 0.5 : 0.75, bay = Math.max(2.6, v.windowPitch * 1.6);
-    for (let zz = z0 + 0.9; zz < z1 - c - 2.2; zz += 3.2) for (let xx = x0 + 0.6; xx < x1 - bay + 0.2; xx += bay) {
-      const bw = bay - 0.5, on = rnd(d, 'bay' + Math.round(xx * 10) + ':' + Math.round(zz)) < lit;
-      poly(ctx, P, [[xx, y1 + 0.01, zz], [xx + bw, y1 + 0.01, zz], [xx + bw, y1 + 0.01, zz + 2.0], [xx, y1 + 0.01, zz + 2.0]], '#1e2329', 'rgba(255,255,255,.18)');
-      if (on) line(ctx, P, [xx + 0.15, y1 + 0.02, zz + 1.85], [xx + bw - 0.15, y1 + 0.02, zz + 1.85], tone, big ? 1.6 : 0.9);
-      if (rnd(d, 'grl' + Math.round(xx * 10) + ':' + Math.round(zz)) < 0.45) for (let gz = zz + 0.35; gz < zz + 1.6; gz += 0.22) line(ctx, P, [xx + 0.35, y1 + 0.03, gz], [xx + bw - 0.35, y1 + 0.03, gz], 'rgba(95,212,230,.4)', big ? 0.9 : 0.5); // louvre slats, not lit panes
-      for (let k = 1; k < v.windowSplit; k++) line(ctx, P, [xx + bw * k / v.windowSplit, y1 + 0.02, zz], [xx + bw * k / v.windowSplit, y1 + 0.02, zz + 2.0], 'rgba(255,255,255,.12)', 0.5);
-    }
-    // hex vents on the +x face: pattern 0-5 sets count and arrangement
-    const nv = 1 + (v.ventPattern % 3), rows = v.ventPattern >= 3 ? 2 : 1;
-    for (let r = 0; r < rows; r++) for (let k = 0; k < nv; k++) {
-      const cy = y0 + (y1 - y0) * (k + 1) / (nv + 1), cz = z0 + h * (rows === 1 ? 0.45 : 0.3 + 0.35 * r);
-      poly(ctx, P, [[x1 + 0.01, cy - 1.2, cz - 0.8], [x1 + 0.01, cy + 1.2, cz - 0.8], [x1 + 0.01, cy + 1.2, cz + 0.8], [x1 + 0.01, cy - 1.2, cz + 0.8]], PAL.mach);
-      for (let a = -1; a <= 1; a++) for (let bz = 0; bz < 2; bz++) { const q = P(x1 + 0.02, cy + a * 0.7 + (bz ? 0.35 : 0), cz - 0.35 + bz * 0.7); ctx.fillStyle = PAL.cyan; ctx.globalAlpha = 0.85; ctx.beginPath(); for (let t = 0; t < 6; t++) { const an = t * Math.PI / 3; ctx.lineTo(q[0] + Math.cos(an) * (big ? 2.2 : 1.2), q[1] + Math.sin(an) * (big ? 2.2 : 1.2)); } ctx.fill(); ctx.globalAlpha = 1; }
-    }
-    // status pips (dark while shell: drawn dim green)
-    if (big) for (let k = 0; k < 3; k++) { const q = P(x1 + 0.02, y1 - 1 - k * 0.5, z0 + 1); ctx.fillStyle = 'rgba(95,212,230,.35)'; ctx.fillRect(q[0], q[1], 2, 2); }
-  }
-
   // interior plan, top-down: door at x = 0 centre (never moves), zones by layout variant, mirrorZ flips across z
   function drawPlan(cv, d) {
     const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, L = d.volume.length, W = 40, a = ARCH[d.archetype];
@@ -294,8 +314,6 @@
   };
   // the room's own structure, the same in every room
   const STRUCTURE = [
-    ['Bulkhead hatch (where you stand)', 'The pressure door into the room; its padded frame seals when closed.'],
-    ['Round hatch on the wall', 'The way to the next compartment, bolted shut unless both sides agree.'],
     ['Hull-camera screen', 'Shows outside through a camera. A Grid has no windows (D-V3-50).'],
     ['Ceiling light ring and strips', 'The room\'s main light; the ring sits over the centre of work.'],
     ['Ceiling soffit with monitors', 'Shows the room\'s status to anyone inside.'],
@@ -328,7 +346,7 @@
     const note = (k, x, y, z) => { if (!tags.some(q => q.k === k)) tags.push({ k, p: P(x, y, z) }); };
     const { hw, H, Dp, fz, e, acc, tone, r } = o, parts = parseParts(a.interiorParts, d.zoneKind === 'home'), has = k => parts.some(p => p.k === k);
     const cmds = []; const at = (z, f) => cmds.push([z, f]);
-    const objCol = col => { const m = /^#([0-9a-f]{6})$/i.exec(col || ''); if (!m) return col; const n = parseInt(m[1], 16), R2 = n >> 16, G2 = (n >> 8) & 255, B2 = n & 255; if (Math.max(R2, G2, B2) - Math.min(R2, G2, B2) > 30) return col; const L = 0.3 * R2 + 0.59 * G2 + 0.11 * B2; return L < 95 ? '#d2b88f' : L < 170 ? '#e0cfb2' : col; };
+    const objCol = col => { if (THEME) return themeCol(col); const m = /^#([0-9a-f]{6})$/i.exec(col || ''); if (!m) return col; const n = parseInt(m[1], 16), R2 = n >> 16, G2 = (n >> 8) & 255, B2 = n & 255; if (Math.max(R2, G2, B2) - Math.min(R2, G2, B2) > 30) return col; const L = 0.3 * R2 + 0.59 * G2 + 0.11 * B2; return L < 95 ? '#d2b88f' : L < 170 ? '#e0cfb2' : col; };
     const box = (x0, x1, y0, y1, z0, z1, col, edge, det) => {
       col = objCol(col);
       // a soft contact shadow on the deck
@@ -425,7 +443,7 @@
                 quad([pol(ri, a0, 0.02), pol(ri, a1, 0.02), pol(ri, a1, 0.46), pol(ri, a0, 0.46)], grad(pol(ri, am, 0.46), pol(ri, am, 0), shell, '#d2bf9f'));
               }); } }
           at(z, () => { ring('y', [x, 0.012, z], rad * 0.92, 'rgba(60,40,22,.28)', null);
-            const b0 = P(x - rad * 0.62, 0.7, z), b1 = P(x + rad * 0.62, 0, z), f0 = P(x - rad * 0.75, 0, z), f1 = P(x + rad * 0.75, 0, z), bg = ctx.createLinearGradient(b0[0], 0, b1[0], 0); bg.addColorStop(0, '#cdb894'); bg.addColorStop(0.45, '#efe4d0'); bg.addColorStop(1, '#c9b38e');
+            const b0 = P(x - rad * 0.62, 0.7, z), b1 = P(x + rad * 0.62, 0, z), f0 = P(x - rad * 0.75, 0, z), f1 = P(x + rad * 0.75, 0, z), bg = ctx.createLinearGradient(b0[0], 0, b1[0], 0); bg.addColorStop(0, warmify('#cdb894')); bg.addColorStop(0.45, warmify('#efe4d0')); bg.addColorStop(1, warmify('#c9b38e'));
             ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(b1[0], b0[1]); ctx.lineTo(f1[0], f1[1]); ctx.lineTo(f0[0], f0[1]); ctx.closePath(); ctx.fill();
             ring('y', [x, 0.68, z], rad, '#d8c6a6', null); ring('y', [x, 0.8, z], rad, '#f6efe2', 'rgba(255,255,255,.7)', 1.5); ring('y', [x, 0.802, z], rad * 0.42, null, 'rgba(120,85,50,.3)', 1.2);
             bloom(tone, 10, () => ring('y', [x, 0.69, z], rad, null, tone, 1.6)); }); },
@@ -473,7 +491,7 @@
           quad([pol(ri, a0, 0.02), pol(ri, a1, 0.02), pol(ri, a1, 0.46), pol(ri, a0, 0.46)], grad(pol(ri, am, 0.46), pol(ri, am, 0), shell, '#d2bf9f'));                       // the shell's front
         }); }
       at(fz, () => { ring('y', [0, 0.012, fz], RT * 0.92, 'rgba(60,40,22,.28)', null);
-        const b0 = P(-RT * 0.62, 0.7, fz), b1 = P(RT * 0.62, 0, fz), bg = ctx.createLinearGradient(b0[0], 0, b1[0], 0); bg.addColorStop(0, '#cdb894'); bg.addColorStop(0.45, '#efe4d0'); bg.addColorStop(1, '#c9b38e');
+        const b0 = P(-RT * 0.62, 0.7, fz), b1 = P(RT * 0.62, 0, fz), bg = ctx.createLinearGradient(b0[0], 0, b1[0], 0); bg.addColorStop(0, warmify('#cdb894')); bg.addColorStop(0.45, warmify('#efe4d0')); bg.addColorStop(1, warmify('#c9b38e'));
         ctx.fillStyle = bg; ctx.beginPath(); const f0 = P(-RT * 0.75, 0, fz), f1 = P(RT * 0.75, 0, fz); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(b1[0], b0[1]); ctx.lineTo(f1[0], f1[1]); ctx.lineTo(f0[0], f0[1]); ctx.closePath(); ctx.fill();   // a pedestal that flares into the deck
         for (let q = -2; q <= 2; q++) seg([q * RT * 0.22, 0.08, fz - RT * 0.3], [q * RT * 0.2, 0.64, fz - RT * 0.3], 'rgba(120,85,50,.25)', 1);
         ring('y', [0, 0.68, fz], RT, '#d8c6a6', null); ring('y', [0, 0.8, fz], RT, '#f6efe2', 'rgba(255,255,255,.7)', 1.5); ring('y', [0, 0.802, fz], RT * 0.42, null, 'rgba(120,85,50,.3)', 1.2);
@@ -517,9 +535,30 @@
   // truss frame over plates (truss-cage). A warm light tone turns white to cream with tan bands.
   // Operator 2026-12-04: "none of them are gray". Every neutral is mapped onto a warm ramp (deep brown -> tan -> sand
   // -> ivory) by its lightness; saturated colours (cyan screens, accents, the hull-camera view) are left as they are.
+  // Colour themes from the operator's 9 reference images (2026-12-04: "each part object color theme use attached 9 types
+  // color theme"). A theme gives every material its own solid colour: walls, ceiling, frames, deck, object bodies, tops,
+  // upholstery, trim, crates and dark parts. A themed room has no colour wash: each part keeps its theme colour.
+  const THEMES = {
+    pewter: { ref: 1, wall: ['#dcd9d3', '#a8a39a'], ceil: ['#e4e1db', '#b4afa6'], frame: ['#cfcbc3', '#8d887e'], floor: ['#5f5741', '#7a6f55'], floorLine: '#a7a49a', panel: '#c2ad8e', panelDark: '#9a8566', body: '#d6d2ca', shade: '#aaa59c', desk: '#cdc9c0', top: '#e8e5df', seat: '#8c877c', seatDark: '#6e6a60', seatBase: '#c8c4bb', trim: '#bdb9b0', crate: '#b9b3a6', dark: '#4e4c46', metal: '#9b978e', acc: '#b0452e' },
+    glacier: { ref: 2, wall: ['#f3f5f7', '#c9d0d8'], ceil: ['#f6f8fa', '#d2d8df'], frame: ['#e9edf1', '#aab3bd'], floor: ['#101318', '#272c33'], floorLine: '#3a4048', panel: '#c79a5e', panelDark: '#9c7440', body: '#eef1f4', shade: '#c2c9d1', desk: '#2a3038', top: '#f7f9fb', seat: '#e7ebef', seatDark: '#b9c1ca', seatBase: '#8f6a3e', trim: '#b98d4e', crate: '#d9dee4', dark: '#1c2026', metal: '#7d8794', acc: '#4fb6ff' },
+    nostromo: { ref: 3, wall: ['#efe6d6', '#d4c5aa'], ceil: ['#f3ecdf', '#d9ccb4'], frame: ['#ebe1cf', '#b8a582'], floor: ['#efe8da', '#ddd2bf'], floorLine: '#7a5a3a', panel: '#c98a4e', panelDark: '#9c6430', body: '#efe7d9', shade: '#d6c8ae', desk: '#efe7d9', top: '#f6f1e8', seat: '#c9853f', seatDark: '#a8662c', seatBase: '#ece3d3', trim: '#d9ccb4', crate: '#cdb48c', dark: '#5a4632', metal: '#b5a585', acc: '#c9853f' },
+    lab: { ref: 4, wall: ['#f1f1ee', '#cfd0cc'], ceil: ['#f3f3f1', '#d6d7d3'], frame: ['#b8bcbf', '#8d9296'], floor: ['#4b4e51', '#3b3d40'], floorLine: '#8a8d90', panel: '#55585b', panelDark: '#3e4144', body: '#f3f3f0', shade: '#cfd0cc', desk: '#f3f3f0', top: '#f6f6f4', seat: '#3c3f42', seatDark: '#2c2e31', seatBase: '#a9adb0', trim: '#a3a8ab', crate: '#e9e8e4', dark: '#2a2c2e', metal: '#9ea3a6', acc: '#c8372d' },
+    deco: { ref: 5, dark: true, wall: ['#2a2420', '#16120f'], ceil: ['#c69a45', '#7c5a24'], frame: ['#d4ab55', '#8a6428'], floor: ['#1b1714', '#2c2420'], floorLine: '#c79a46', panel: '#8a1f26', panelDark: '#5e1418', body: '#2c2622', shade: '#1a1613', desk: '#3a2f28', top: '#f1e9da', seat: '#9a7240', seatDark: '#6e4f2a', seatBase: '#c9a14e', trim: '#d4ab55', crate: '#5a3a22', darkPart: '#120f0d', metal: '#c9a14e', acc: '#e2b25a' },
+    cupola: { ref: 6, wall: ['#efebe5', '#cfc7bb'], ceil: ['#f2eee8', '#d6cec2'], frame: ['#7c4b33', '#55321f'], floor: ['#e8e3db', '#c9c2b7'], floorLine: '#8a7a68', panel: '#8a5538', panelDark: '#62391f', body: '#ece7df', shade: '#c9c1b5', desk: '#e4ded4', top: '#f4f1ec', seat: '#d9d2c7', seatDark: '#b3aa9c', seatBase: '#7c4b33', trim: '#b8743f', crate: '#d8d0c4', dark: '#3a3530', metal: '#a59d91', acc: '#3fb6d6' },
+    amber: { ref: 7, wall: ['#efe8dc', '#cbbfab'], ceil: ['#f3ede3', '#d3c7b3'], frame: ['#e9e0d0', '#b3a58c'], floor: ['#121110', '#26231f'], floorLine: '#d6a24a', panel: '#3a342c', panelDark: '#26211b', body: '#ede6da', shade: '#c8bca8', desk: '#ede6da', top: '#f6f2ea', seat: '#c9a07a', seatDark: '#a47c56', seatBase: '#e8e1d5', trim: '#d9a64c', crate: '#c9a77c', dark: '#1a1816', metal: '#b39a6a', acc: '#f2b544' },
+    terracotta: { ref: 8, wall: ['#dcd8d2', '#aaa49c'], ceil: ['#e6e3de', '#b9b3aa'], frame: ['#b3643c', '#874528'], floor: ['#77726c', '#5c5853'], floorLine: '#9a958e', panel: '#b3643c', panelDark: '#874528', body: '#e8e5e0', shade: '#bab4ac', desk: '#efede9', top: '#f4f2ee', seat: '#e2ded8', seatDark: '#bdb7af', seatBase: '#9b542f', trim: '#b3643c', crate: '#cdc7bf', dark: '#3c3935', metal: '#9d978f', acc: '#e07a4a' },
+    champagne: { ref: 9, dark: true, wall: ['#c9b68f', '#8a7652'], ceil: ['#2a2826', '#141312'], frame: ['#d6c49c', '#9a865e'], floor: ['#0c0c0d', '#232325'], floorLine: '#5a5650', panel: '#2a2826', panelDark: '#171615', body: '#cdbb94', shade: '#8f7c58', desk: '#1e1d1c', top: '#d9c8a2', seat: '#3a3632', seatDark: '#24211e', seatBase: '#c2ae84', trim: '#e0d8c8', crate: '#9a8660', darkPart: '#141312', metal: '#bfae86', acc: '#f4f1ea' },
+  };
+  // which material role each of the kit's fixed colours stands for
+  const ROLE_OF = { '#ece2d0': 'body', '#f1e8da': 'body', '#e2d4bd': 'body', '#f1e9dc': 'body', '#d9dde2': 'body', '#e2e5e8': 'body', '#c9cdd4': 'body', '#f4ecde': 'trim', '#ecdcc0': 'trim',
+    '#e0cfb2': 'shade', '#d9c7a8': 'shade', '#d2bf9f': 'shade', '#cdb894': 'shade', '#c9b38e': 'shade', '#d8c6a6': 'shade', '#d6c2a2': 'shade', '#b9c0c8': 'shade', '#9aa1a8': 'shade',
+    '#e9dcc6': 'desk', '#f6efe2': 'top', '#efe4d0': 'top', '#e6e8ea': 'top', '#c98a4e': 'seat', '#d79a5c': 'seat', '#dca468': 'seat', '#b9793f': 'seatDark', '#efe6d8': 'seatBase',
+    '#c9a77c': 'crate', '#2f353c': 'darkPart', '#3a3f46': 'darkPart', '#8e959e': 'metal', '#cf9558': 'panel', '#b9875a': 'panel', '#a8703c': 'panelDark' };
+  let THEME = null;
   const RAMP = [[0, [42, 30, 21]], [70, [96, 70, 48]], [130, [160, 124, 88]], [180, [205, 182, 150]], [220, [233, 220, 200]], [255, [250, 245, 236]]];
   function warmify(c) {
     if (typeof c !== 'string') return c;
+    if (THEME) return themeCol(c);
     let m = /^#([0-9a-f]{6})$/i.exec(c), rgb = null, a = 1;
     if (m) { const n = parseInt(m[1], 16); rgb = [n >> 16, (n >> 8) & 255, n & 255]; }
     else if ((m = /^rgba?\(([^)]+)\)$/.exec(c))) { const p = m[1].split(',').map(Number); rgb = p.slice(0, 3); a = p.length > 3 ? p[3] : 1; }
@@ -530,6 +569,13 @@
     const [l0, c0] = RAMP[k - 1], [l1, c1] = RAMP[k], t2 = Math.max(0, Math.min(1, (L - l0) / (l1 - l0 || 1)));
     const o = c0.map((v, i) => Math.round(v + (c1[i] - v) * t2));
     return a === 1 ? 'rgb(' + o.join(',') + ')' : 'rgba(' + o.join(',') + ',' + a + ')';
+  }
+  // in a themed room each of the kit's fixed colours becomes its material's theme colour; other colours (shadows,
+  // highlights, screens, lights) stay as they are
+  function themeCol(c) {
+    if (typeof c !== 'string') return c;
+    const role = ROLE_OF[c.toLowerCase()]; if (!role) return c;
+    const t = THEME[role]; return typeof t === 'string' ? t : role === 'darkPart' && typeof THEME.dark === 'string' ? THEME.dark : c;
   }
   const FINISH = {
     'plate-octa': { kind: 'hexmetal', wall: ['#e6d6bb', '#b89a72'], ceil: ['#efe3cf', '#c9b08c'], frame: ['#e9dcc6', '#9c7d58'] },
@@ -566,7 +612,7 @@
     }
     ctx.putImageData(img, 0, 0);
   }
-  // The room's architecture belongs to its TYPE: ceiling, layout, light, floor, hatch frame, colour scheme, camera
+  // The room's architecture belongs to its TYPE: ceiling, layout, light, floor, colour scheme, camera
   // (eye height and lens) and one big feature (columns, portal arches, a sunken centre).
   const HALL_STYLE = {
     hub: { fam: 'civic', shape: 'barrel', layout: 'radial', light: 'ring', floor: 'rings', frame: 'round', pal: 'royal', eye: 2.6, fov: 0.36, feature: 'pit' },
@@ -597,8 +643,9 @@
   function drawInterior(cv, d, pins) {
     const tags = [];
     const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, v = d.shell, a = d.hall ? { name: d.title, interiorParts: d.parts } : ARCH[d.archetype];
-    const acc = v.accentHex === '#eceae4' ? '#bff4fb' : v.accentHex, tone = TONE[v.lightTone] || '#f1f4ff', warmRoom = v.lightTone === '3000K';
-    const F = FINISH[v.shellMix] || FINISH['rib-heavy'], wc = h => (warmRoom && WARM[h]) || h;
+    { const ds0 = designOf(d); THEME = (ds0 && ds0.room && THEMES[ds0.room.theme]) || null; }
+    const acc = THEME ? THEME.acc : v.accentHex === '#eceae4' ? '#bff4fb' : v.accentHex, tone = TONE[v.lightTone] || '#f1f4ff', warmRoom = v.lightTone === '3000K';
+    const F0 = FINISH[v.shellMix] || FINISH['rib-heavy'], F = THEME ? { kind: F0.kind, wall: THEME.wall, ceil: THEME.ceil, frame: THEME.frame } : F0, wc = h => (warmRoom && WARM[h]) || h;
     const [wl, wd] = F.wall.map(wc), [cl, cd] = F.ceil.map(wc), [frl, frd] = F.frame.map(wc), wl0 = wl, wd0 = wd;
     const r = k => rnd(d, 'iv:' + k);
     const S = roomStyle(d), aisle = S.layout === 'aisle';
@@ -722,18 +769,17 @@
       for (let z = pstep * 0.5; z < Dp; z += pstep) { const xi = x - s * 0.5; quad([[x, 0, z - 0.42], [xi, 0, z - 0.28], [xi, yv, z - 0.28], [x, yv, z - 0.42]], grad([x, yv, z - 0.42], [xi, yv, z - 0.28], shade(frd, 1.1), shade(frl, 1.02))); { const a0 = P(xi, yv, z - 0.28), a1 = P(xi, yv, z + 0.28), gg = ctx.createLinearGradient(a0[0], 0, a1[0], 0); gg.addColorStop(0, warmify(shade(frd, 1.05))); gg.addColorStop(0.45, warmify(shade(frl, 1.08))); gg.addColorStop(1, warmify(shade(frd, 1.0))); quad([[xi, 0, z - 0.28], [xi, 0, z + 0.28], [xi, yv, z + 0.28], [xi, yv, z - 0.28]], gg); } bloom(acc, 10, () => { for (const y of [0.5, 2.9]) quad([[xi - s * 0.01, y, z - 0.25], [xi - s * 0.01, y, z + 0.25], [xi - s * 0.01, y + 0.14, z + 0.25], [xi - s * 0.01, y + 0.14, z - 0.25]], acc); }); }
       const ns = S.designed ? 0 : Math.max(1, Math.min(4, Math.ceil(SCREENS(a.interiorParts) / 2)));
       for (let k = 0; k < ns; k++) { const z = 1.6 + (Dp - 5) * r('sz' + s + k), w = 1.3 + r('sw' + s + k); if (z > Dp * 0.6) continue; holo((u, w2) => [x - s * 0.12, 1.15 + w2 * 1.25, s < 0 ? z + u * w : z + w - u * w], 'wall' + s + k); }
-      if ((s < 0) !== v.mirrorZ) { const hz = Math.max(1.2, Dp * 0.16 + 1.5 * r('hz')); ring('x', [x - s * 0.03, 1.25, hz], 1.25, frd, null); ring('x', [x - s * 0.04, 1.25, hz], 1.12, frl, shade(frl, 1.2), 3); ring('x', [x - s * 0.05, 1.25, hz], 0.86, shade(frd, 0.85), null); seg([x - s * 0.06, 0.39, hz], [x - s * 0.06, 2.11, hz], shade(frd, 0.5), 2.5); for (let tt = 0; tt < 10; tt++) { const an = tt / 10 * Math.PI * 2, q = P(x - s * 0.05, 1.25 + Math.sin(an) * 1.0, hz + Math.cos(an) * 1.0); ctx.fillStyle = shade(frd, 0.5); ctx.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); } const q = P(x - s * 0.05, 2.62, hz); ctx.fillStyle = PAL.red; ctx.fillRect(q[0] - 3, q[1], 3, 3); ctx.fillStyle = PAL.cyan; ctx.fillRect(q[0] + 2, q[1], 3, 3); }
     }
 
     // ---- deck: polished plates that reflect, thick segmented light rings round the centrepiece ----
-    quad([[-hw, 0, zn], [hw, 0, zn], [hw, 0, Dp], [-hw, 0, Dp]], grad([0, 0, Dp], [0, 0, zn], ...({ cream: ['#efe5d3', '#d9c6a6'], walnut: ['#c79a6c', '#8a5e3c'], terracotta: ['#edc3a4', '#cf9370'] }[S.floorTone] || ['#efe5d3', '#d9c6a6'])));
+    quad([[-hw, 0, zn], [hw, 0, zn], [hw, 0, Dp], [-hw, 0, Dp]], grad([0, 0, Dp], [0, 0, zn], ...(THEME ? THEME.floor : { cream: ['#efe5d3', '#d9c6a6'], walnut: ['#c79a6c', '#8a5e3c'], terracotta: ['#edc3a4', '#cf9370'] }[S.floorTone] || ['#efe5d3', '#d9c6a6'])));
     for (let x = -hw + 1.5; x < hw; x += 1.5) seg([x, 0, zn], [x, 0, Dp], 'rgba(150,120,85,.12)', 1);
     for (let z = zn + 0.5; z < Dp; z += 1.8) seg([-hw, 0, z], [hw, 0, z], 'rgba(150,120,85,.1)', 1);
     for (const s of [-1, 1]) { const q0 = P(s * hw * 0.93, 0, zn + 0.3), q1 = P(s * hw * 0.9, 0, Dp); const gg = ctx.createLinearGradient(q0[0], q0[1], q1[0], q1[1]); gg.addColorStop(0, 'rgba(255,255,255,.14)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = gg; ctx.lineWidth = Wc / 90; ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); }
     { const q0 = P(0, 0, fz), q1 = P(0, 0, zn + 0.5), rg = ctx.createLinearGradient(0, q0[1], 0, q1[1]); rg.addColorStop(0, 'rgba(235,245,255,.20)'); rg.addColorStop(1, 'rgba(235,245,255,0)'); ctx.fillStyle = rg; const w0 = P(-1.2, 0, fz), w1 = P(1.2, 0, fz), w2 = P(2.2, 0, zn + 0.5), w3 = P(-2.2, 0, zn + 0.5); ctx.beginPath(); ctx.moveTo(w0[0], w0[1]); ctx.lineTo(w1[0], w1[1]); ctx.lineTo(w2[0], w2[1]); ctx.lineTo(w3[0], w3[1]); ctx.closePath(); ctx.fill(); }
     for (const s of [-1, 1]) { const RC = 0.5; for (let k = 0; k < 5; k++) { const a0 = k / 5 * Math.PI / 2, a1 = (k + 1) / 5 * Math.PI / 2, p0 = [s * (hw - RC + RC * Math.cos(a0)), RC - RC * Math.sin(a0)], p1 = [s * (hw - RC + RC * Math.cos(a1)), RC - RC * Math.sin(a1)]; quad([[p0[0], p0[1], zn], [p1[0], p1[1], zn], [p1[0], p1[1], Dp], [p0[0], p0[1], Dp]], grad([0, 0, zn], [0, 0, Dp], shade(wd0, 0.95 + 0.02 * k), shade(wl0, 0.92 + 0.02 * k))); } bloom(tone, 12, () => seg([s * (hw - 0.5), 0.02, zn], [s * (hw - 0.5), 0.02, Dp], tone, 2.4)); }
-    const band = S.floorTone === 'cream' ? 'rgba(122,84,48,.8)' : 'rgba(250,240,222,.8)';
-    if (S.floor === 'tiles') { for (let ix = 0, x = -hw + 0.6; x < hw - 0.6; x += 1.5, ix++) for (let iz = 0, z = 0; z < Dp - 0.5; z += 1.8, iz++) if ((ix + iz) % 2 === 0) quad([[x + 0.08, 0.006, z + 0.08], [x + 1.42, 0.006, z + 0.08], [x + 1.42, 0.006, z + 1.72], [x + 0.08, 0.006, z + 1.72]], S.floorTone === 'cream' ? 'rgba(160,115,70,.16)' : 'rgba(255,245,228,.16)');
+    const band = THEME ? THEME.floorLine : S.floorTone === 'cream' ? 'rgba(122,84,48,.8)' : 'rgba(250,240,222,.8)';
+    if (S.floor === 'tiles') { for (let ix = 0, x = -hw + 0.6; x < hw - 0.6; x += 1.5, ix++) for (let iz = 0, z = 0; z < Dp - 0.5; z += 1.8, iz++) if ((ix + iz) % 2 === 0) quad([[x + 0.08, 0.006, z + 0.08], [x + 1.42, 0.006, z + 0.08], [x + 1.42, 0.006, z + 1.72], [x + 0.08, 0.006, z + 1.72]], THEME ? (h => 'rgba(' + [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',') + ',.22)')(THEME.floorLine) : S.floorTone === 'cream' ? 'rgba(160,115,70,.16)' : 'rgba(255,245,228,.16)');
       for (const s of [-1, 1]) quad([[s * (hw - 0.95) - 0.12, 0.007, 0.2], [s * (hw - 0.95) + 0.12, 0.007, 0.2], [s * (hw - 0.95) + 0.12, 0.007, Dp - 0.6], [s * (hw - 0.95) - 0.12, 0.007, Dp - 0.6]], band); }
     if (S.floor === 'lanes') { for (const s of [-1, 1]) quad([[s * 1.9 - 0.2, 0.007, zn], [s * 1.9 + 0.2, 0.007, zn], [s * 1.9 + 0.2, 0.007, Dp - 0.5], [s * 1.9 - 0.2, 0.007, Dp - 0.5]], band);
       for (let z = 0.6; z < fz - 2.5; z += 2.2) quad([[-0.9, 0.007, z], [0, 0.007, z + 0.9], [0.9, 0.007, z], [0.9, 0.007, z + 0.45], [0, 0.007, z + 1.35], [-0.9, 0.007, z + 0.45]], band);
@@ -746,34 +792,16 @@
       for (let k = 0; k < 18; k++) { const an = k / 18 * Math.PI * 2; if (Math.sin(an) > 0.55) continue; const ca = Math.cos(an), sa = Math.sin(an); quad([[ca * 5.5 - sa * 0.25, 0.008, fz + sa * 5.5 + ca * 0.25], [ca * 5.5 + sa * 0.25, 0.008, fz + sa * 5.5 - ca * 0.25], [ca * 6.6 + sa * 0.3, 0.008, fz + sa * 6.6 - ca * 0.3], [ca * 6.6 - sa * 0.3, 0.008, fz + sa * 6.6 + ca * 0.3]], band); } }
     else if (!aisle && !S.designed) bloom(tone, 12, () => ring('y', [0, 0.01, fz], 2.6, null, tone, Wc / 300)); // one thin ring still marks the centre of work
 
+    // the type's colour scheme colours the room itself (walls, ceiling, deck); objects keep their own solid colours
+    if (!THEME) grade(ctx, Wc, Hc, PALETTES[S.pal]);
     composeParts(ctx, P, quad, seg, ring, glowAt, d, a, { hw, H, Dp, fz, e, acc, tone, r, grad, bloom, warm: true, warmify, tags, holo, S, yv, tall: S.fam === 'infra', canopy: S.fam === 'shop', big: S.fam === 'mfg', f, c, design: DESIGN });
     if (!S.designed && SCREENS(a.interiorParts) > 0 && !tags.some(q => q.k === 'display_sheet')) tags.push({ k: 'display_sheet', p: P(-hw + 0.05, 1.75, 1.6 + (Dp - 5) * r('sz' + -1 + 0) + 0.6) });
 
-    // ---- air: a soft haze toward the far wall, and a vignette ----
-    { const vp = P(0, e, Dp), hz = ctx.createRadialGradient(vp[0], vp[1], 0, vp[0], vp[1], Wc * 0.45); hz.addColorStop(0, 'rgba(235,242,250,.16)'); hz.addColorStop(1, 'rgba(235,242,250,0)'); ctx.fillStyle = hz; ctx.fillRect(0, 0, Wc, Hc);
-      const vg = ctx.createRadialGradient(Wc / 2, Hc / 2, Hc * 0.35, Wc / 2, Hc / 2, Wc * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, Wc, Hc); }
-
-    // ---- the bulkhead we stand in: padded, segmented pillars at both sides and a beam above, in the room's finish ----
-    const m = Wc * 0.075, rr = Hc * 0.2;
-    if (S.frame === 'pads') {
-      const pad = (x, y, w, h2, flip) => { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = Wc / 60; const g2 = ctx.createLinearGradient(x, 0, x + w, 0); g2.addColorStop(flip ? 1 : 0, shade(frl, 0.42)); g2.addColorStop(flip ? 0 : 1, shade(frl, 0.82)); ctx.fillStyle = g2; ctx.beginPath(); const k2 = Math.min(w, h2) * 0.28; ctx.moveTo(x + k2, y); ctx.arcTo(x + w, y, x + w, y + h2, k2); ctx.arcTo(x + w, y + h2, x, y + h2, k2); ctx.arcTo(x, y + h2, x, y, k2); ctx.arcTo(x, y, x + w, y, k2); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(flip ? x + 4 : x + w - 4, y + k2); ctx.lineTo(flip ? x + 4 : x + w - 4, y + h2 - k2); ctx.stroke(); };
-      const nseg = 4, sh = Hc / nseg;
-      for (let k = 0; k < nseg; k++) { pad(-Wc * 0.02, k * sh + 3, m + Wc * 0.02 - 2, sh - 6, false); pad(Wc - m, k * sh + 3, m + Wc * 0.02, sh - 6, true); }
-      pad(m * 0.7, -Hc * 0.04, Wc - m * 1.4, Hc * 0.1, false);
-    } else {
-      // a round hatch ring, or a faceted (eight-sided) hatch: one piece, lit at its inner edge, bolted
-      const open = () => { if (S.frame === 'round') ctx.ellipse(Wc / 2, Hc * 0.52, Wc * 0.455, Hc * 0.46, 0, 0, Math.PI * 2); else { const mx = Wc * 0.045, my = Hc * 0.075, ch = Hc * 0.24; ctx.moveTo(mx + ch, my); ctx.lineTo(Wc - mx - ch, my); ctx.lineTo(Wc - mx, my + ch); ctx.lineTo(Wc - mx, Hc - my * 0.5 - ch); ctx.lineTo(Wc - mx - ch, Hc - my * 0.5); ctx.lineTo(mx + ch, Hc - my * 0.5); ctx.lineTo(mx, Hc - my * 0.5 - ch); ctx.lineTo(mx, my + ch); ctx.closePath(); } };
-      ctx.save(); const fg = ctx.createRadialGradient(Wc / 2, Hc / 2, Hc * 0.4, Wc / 2, Hc / 2, Wc * 0.62); fg.addColorStop(0, shade(frl, 0.88)); fg.addColorStop(1, shade(frd, 0.6)); ctx.fillStyle = fg; ctx.beginPath(); ctx.rect(0, 0, Wc, Hc); open(); ctx.fill('evenodd');
-      ctx.lineJoin = 'round'; ctx.beginPath(); open(); ctx.strokeStyle = 'rgba(60,38,20,.55)'; ctx.lineWidth = Wc / 45; ctx.stroke();
-      ctx.beginPath(); open(); ctx.strokeStyle = 'rgba(255,250,240,.55)'; ctx.lineWidth = Wc / 260; ctx.stroke();
-      ctx.shadowColor = acc; ctx.shadowBlur = 12; ctx.beginPath(); open(); ctx.strokeStyle = acc; ctx.globalAlpha = 0.7; ctx.lineWidth = Math.max(1.5, Wc / 420); ctx.stroke(); ctx.restore();
-      for (let q = 0; q < 16; q++) { const an = q / 16 * Math.PI * 2 + 0.2, bx2 = Wc / 2 + Math.cos(an) * Wc * 0.485, by2 = Hc * 0.52 + Math.sin(an) * Hc * 0.495; if (bx2 < 4 || bx2 > Wc - 4 || by2 < 4 || by2 > Hc - 4) continue; ctx.fillStyle = 'rgba(60,38,20,.5)'; ctx.beginPath(); ctx.arc(bx2, by2, Wc / 260, 0, 7); ctx.fill(); }
-    }
-    { const vg2 = ctx.createLinearGradient(0, Hc * 0.85, 0, Hc); vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(0,0,0,.45)'); ctx.fillStyle = vg2; ctx.fillRect(0, Hc * 0.85, Wc, Hc * 0.15); }
-    // the type's colour scheme re-colours the whole view (no grey: every scheme is a colour)
-    grade(ctx, Wc, Hc, PALETTES[S.pal]);
+    // ---- a vignette (no haze, no colour wash, no frame: operator 2026-12-04) ----
+    { const vg = ctx.createRadialGradient(Wc / 2, Hc / 2, Hc * 0.35, Wc / 2, Hc / 2, Wc * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, Wc, Hc); }
     if (pins) tags.forEach((q, i) => { const x = Math.max(Wc * 0.09, Math.min(Wc * 0.91, q.p[0])), y = Math.max(Hc * 0.1, Math.min(Hc * 0.9, q.p[1])), rad = Wc / 85; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = '#C96442'; ctx.fill(); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(rad * 1.15) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 1); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; });
-    ctx.fillStyle = PALETTES[S.pal] && PALETTES[S.pal].g > 2 ? 'rgba(255,248,238,.95)' : 'rgba(70,48,30,.92)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 95)) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), Wc / 2, Hc * 0.04); ctx.textAlign = 'start';
+    ctx.fillStyle = (THEME ? THEME.dark === true : PALETTES[S.pal] && PALETTES[S.pal].g > 2) ? 'rgba(255,248,238,.95)' : 'rgba(70,48,30,.92)'; ctx.font = '600 ' + Math.max(9, Math.round(Wc / 95)) + 'px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.fillText(d.parcel + ' · ' + a.name.toUpperCase(), Wc / 2, Hc * 0.04); ctx.textAlign = 'start';
+    THEME = null;
     return tags.map(q => q.k);
   }
 
@@ -812,7 +840,7 @@
     detail.innerHTML = '<div class="dhead"><div><div class="k">' + esc(d.parcel) + ' · ' + esc(d.zoneName) + ' · deck ' + d.deck + ' · section ' + d.section + (d.spokeFoot ? ' · spoke foot' : '') + '</div><h3>' + esc(d.charter.title) + '</h3><p>' + esc(purpose) + '</p></div></div>' +
       '<div class="dgrid"><figure><canvas id="bigShell" width="760" height="420"></canvas><figcaption>Outer shell, in orbit: a section of wing ' + d.wing + '’s hull, seen at ' + ({ 1: 'its outer (floor-side) face', 2: 'its long side wall', 3: 'its inner face, toward the hub' })[d.deck] + '. Shell mix ' + esc(v.shellMix) + ', accent ' + esc(v.accent) + '.</figcaption></figure>' +
       '<figure><canvas id="bigPlan" width="760" height="420"></canvas><figcaption>Interior starter plan (' + esc(a.kindOfSpace) + ')</figcaption></figure></div>' +
-      '<figure class="wide"><canvas id="bigInterior" width="1200" height="560"></canvas><figcaption>Interior view, standing in the hatch: wall panels by shell mix (' + esc(v.shellMix) + '), light tone ' + esc(v.lightTone) + ', accent ' + esc(v.accent) + '; the numbers match the list below. A hull-camera screen, never a window; no bed, kitchen or restroom (D-V3-50).</figcaption></figure><div id="objlist"></div>' +
+      '<figure class="wide"><canvas id="bigInterior" width="1200" height="560"></canvas><figcaption>Interior view from the near end: ' + (designOf(d) && designOf(d).room && designOf(d).room.theme ? 'colour theme ' + esc(designOf(d).room.theme) + ', ' : '') + 'light tone ' + esc(v.lightTone) + ', accent ' + esc(v.accent) + '; the numbers match the list below. No doors and no entrance frame; a hull-camera screen, never a window; no bed, kitchen or restroom (D-V3-50).</figcaption></figure><div id="objlist"></div>' +
       '<div class="dgrid"><table class="kv">' + row('Type', esc(a.name) + ' <span class="muted">(' + esc(d.archetype) + ')</span>') + row('Kind of space', esc(d.charter.kindOfSpace)) + row('Sign', d.charter.sign ? esc(d.charter.sign) : '<span class="muted">none in public (a home)</span>') + row('Zone kind', esc(d.zoneKind)) + row('Land', esc(d.landStatus) + (d.offer ? ' · ' + esc(d.offer) : '')) + row('Size', d.volume.length + ' × ' + d.volume.width + ' × ' + d.volume.height + ' m') + row('Develop', esc(a.develop)) + '</table>' +
       '<table class="kv">' + row('Shell mix', esc(v.shellMix)) + row('Accent', '<span class="sw" style="background:' + v.accentHex + '"></span>' + esc(v.accent)) + row('Light tone', esc(v.lightTone)) + row('Vent pattern', v.ventPattern) + row('Masts · beacon', v.antennas + ' · ' + (v.beacon ? 'yes' : 'no')) + row('Louvres', 'pitch ' + v.windowPitch + ' m, ' + v.windowSplit + ' band' + (v.windowSplit > 1 ? 's' : '')) + row('Edge light', esc(v.edgeLight)) + row('Hatch offset', v.hatchOffsetPct + '%') + row('Layout · mirror · density', v.layoutVariant + ' · ' + (v.mirrorZ ? 'z mirrored' : 'as drawn') + ' · ' + v.density) + row('Seed', 'fnv1a32 genesis:' + esc(d.parcel) + ', salt ' + d.seed.salt) + '</table></div>' +
       '<div class="dgrid"><div><h4>Interior zones</h4><ol>' + a.interiorZones.map(z => '<li>' + esc(z) + '</li>').join('') + '</ol></div><div><h4>Starter parts</h4><ul class="chips">' + a.interiorParts.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul><h4>Shell modules</h4><ul class="chips">' + a.shellModules.map(z => '<li>' + esc(z) + '</li>').join('') + '</ul></div></div>';
@@ -843,6 +871,88 @@
   }
   buildTypes();
   build();
+
+  // ---------- the station's centre, demo (operator 2026-12-04: "first part exterior design choose from second and third") ----------
+  // Spine sections from the builder model (genesis.ts, hall.ts): radiators -600..-420, power plant -420..-250 (sphere r 26),
+  // hub -250..250 (r 19; the Polis chamber inside; wings join at x = +-230), operations ring 250..400 (torus R 48, tube 9;
+  // Civic Center 0 deg, Court 90 deg, Treasury 180 deg), government core 400..600 (Immigration sphere r 23 at x = 530).
+  function drawCentre(cv) {
+    const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, faces = [], labels = [];
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+    const C = [800, -300, 170], T = [360, 0, 0], fw = nrm(sub(T, C)), rt = nrm(cross(fw, [0, 0, 1])), up = cross(rt, fw), f = Wc * 0.78;
+    const proj = p => { const q = sub(p, C), z = dot(q, fw); return [Wc / 2 + f * dot(q, rt) / z, Hc / 2 - f * dot(q, up) / z, z]; };
+    const LGT = nrm([0.35, 0.45, 0.82]);
+    function face(pts, col, hint, opt) {
+      let n = nrm(cross(sub(pts[1], pts[0]), sub(pts[pts.length - 1], pts[0]))); const cen = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
+      if (dot(n, sub(cen, hint)) < 0) n = n.map(v => -v);
+      if (dot(n, sub(C, cen)) <= 0) return;
+      faces.push({ pts, col, n, depth: dot(sub(cen, C), fw), glow: opt && opt.glow });
+    }
+    const rot = (x, rho, t, th) => [x, rho * Math.cos(th) - t * Math.sin(th), rho * Math.sin(th) + t * Math.cos(th)];
+    function cyl(x0, x1, r, n, colFn, yc = 0, zc = 0) {      // a cylinder along x
+      const P = (x, a) => [x, yc + r * Math.cos(a), zc + r * Math.sin(a)];
+      for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, c = typeof colFn === 'function' ? colFn(i, a0) : colFn; face([P(x0, a0), P(x1, a0), P(x1, a1), P(x0, a1)], c, [(x0 + x1) / 2, yc, zc]); }
+      const cap = (x, hx) => { const pts = []; for (let i = 0; i < n; i++) pts.push(P(x, i / n * Math.PI * 2)); face(pts, typeof colFn === 'function' ? colFn(-1, 0) : colFn, [hx, yc, zc]); };
+      cap(x0, x0 + 1); cap(x1, x1 - 1);
+    }
+    function torus(xc, R, r, nu, nv, colFn) {
+      const P = (u, v) => [xc + r * Math.sin(v), (R + r * Math.cos(v)) * Math.cos(u), (R + r * Math.cos(v)) * Math.sin(u)];
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const u0 = i / nu * Math.PI * 2, u1 = (i + 1) / nu * Math.PI * 2, v0 = j / nv * Math.PI * 2, v1 = (j + 1) / nv * Math.PI * 2;
+        const c = colFn(i, j, (u0 + u1) / 2, (v0 + v1) / 2); face([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], c.col || c, [xc, R * Math.cos((u0 + u1) / 2), R * Math.sin((u0 + u1) / 2)], { glow: c.glow }); }
+    }
+    function sphere(xc, r, nu, nv, colFn) {
+      const P = (u, v) => [xc + r * Math.cos(v), r * Math.sin(v) * Math.cos(u), r * Math.sin(v) * Math.sin(u)];
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const u0 = i / nu * Math.PI * 2, u1 = (i + 1) / nu * Math.PI * 2, v0 = j / nv * Math.PI, v1 = (j + 1) / nv * Math.PI; face([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], colFn(i, j), [xc, 0, 0]); }
+    }
+    function box(x0, x1, r0, r1, t0, t1, th, col, opt) {    // a block standing out from the spine at angle th
+      const v = [[x0, r0, t0], [x1, r0, t0], [x1, r1, t0], [x0, r1, t0], [x0, r0, t1], [x1, r0, t1], [x1, r1, t1], [x0, r1, t1]].map(p => rot(p[0], p[1], p[2], th)), h = rot((x0 + x1) / 2, (r0 + r1) / 2, (t0 + t1) / 2, th);
+      [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]].forEach(q => face(q.map(k => v[k]), col, h, opt));
+    }
+    // ---- radiators (-600..-420): the spine's tail with four radiator fins
+    cyl(-600, -420, 9, 16, '#9ea4ab');
+    for (let k = 0; k < 4; k++) box(-590, -430, 9, 70, -0.8, 0.8, Math.PI / 4 + k * Math.PI / 2, '#d9dcdf');
+    // ---- power plant (-420..-250): its sphere, the section, and solar array racks on four struts (3rd image)
+    cyl(-420, -250, 16, 20, (i) => i % 5 === 0 ? '#4a5058' : '#c9ccd0');
+    sphere(-420, 26, 20, 12, (i, j) => (i + j) % 7 === 0 ? '#4a5058' : '#d6d9dc');
+    for (let k = 0; k < 4; k++) { const th = k * Math.PI / 2 + Math.PI / 4; box(-380, -376, 16, 64, -1, 1, th, '#8d9298'); for (let m = 0; m < 3; m++) box(-410 + m * 46, -370 + m * 46, 66, 67, -18, 18, th, '#1f3354', { glow: false }); }
+    // ---- hub (-250..250): the central cylinder (the Polis chamber inside), docking collars, service block clusters (3rd image), wing joins
+    cyl(-250, 250, 19, 28, (i) => i % 7 === 0 ? '#3d434b' : i % 2 ? '#e4e5e6' : '#d3d5d8');
+    for (const xc of [-238, -150, 0, 150, 238]) cyl(xc - 5, xc + 5, 23, 28, '#3d434b');
+    for (let k = 0; k < 6; k++) { const th = k * Math.PI / 3 + Math.PI / 6; for (let m = 0; m < 3; m++) box(-120 + m * 40, -92 + m * 40, 19, 27 + 4 * (m % 2), -6, 6, th, '#4a5058'); }
+    for (let k = 0; k < 6; k++) { const th = k * Math.PI / 3, xw = k % 2 === 0 ? -230 : 230; box(xw - 12, xw - 6, 19, 110, -3, 3, th, '#9aa1ab'); box(xw + 6, xw + 12, 19, 110, -3, 3, th, '#9aa1ab'); box(xw - 16, xw + 16, 110, 116, -22, 22, th, '#596069'); }
+    // ---- operations ring (250..400): a thick armoured torus with panel bands and lit strips; three marked hall sections (3rd image)
+    const ring = (i, j, u, v) => { const deg = (u * 180 / Math.PI + 360) % 360, hall = [0, 90, 180].find(a => Math.min(Math.abs(deg - a), 360 - Math.abs(deg - a)) < 14);
+      if (hall !== undefined) return j === 0 ? { col: '#6fd8ff', glow: true } : (j % 2 ? '#e8e6e1' : '#dcdad4');
+      if (j === 0 && i % 3 === 0) return { col: '#ff9a4a', glow: true };
+      return i % 2 ? '#3b4149' : (j % 4 === 1 ? '#555c66' : '#454b54'); };
+    torus(325, 48, 11, 96, 14, ring);
+    for (const th of [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4]) box(319, 331, 16, 38, -3, 3, th, '#596069');
+    cyl(250, 400, 16, 20, (i) => i % 4 === 0 ? '#3d434b' : '#cfd2d5');
+    // ---- government core (400..600): a layered disc of stepped decks round the Immigration sphere, docking arms (2nd image)
+    cyl(400, 600, 14, 20, '#cfd2d5');
+    [[470, 482, 78, '#cfc9bf'], [482, 494, 64, '#dcd6cc'], [494, 506, 50, '#e6e1d8'], [506, 516, 38, '#efebe4']].forEach(([a, b, r, c]) => cyl(a, b, r, 36, (i) => i % 6 === 0 ? '#b08a5a' : c));
+    sphere(530, 23, 22, 12, (i, j) => j > 8 ? '#e9e6e0' : (i % 4 === 0 ? '#b08a5a' : '#f1eee8'));
+    for (let k = 0; k < 4; k++) { const th = k * Math.PI / 2 + Math.PI / 4; box(474, 486, 78, 128, -5, 5, th, '#8d9298'); box(470, 490, 128, 136, -9, 9, th, '#3d434b'); }
+    for (let k = 0; k < 12; k++) box(469, 471, 74, 80, -2, 2, k * Math.PI / 6, '#ff9a4a', { glow: true });
+    // ---- paint far to near
+    faces.sort((a, b) => b.depth - a.depth);
+    const sky = ctx.createRadialGradient(Wc * 0.6, Hc * 0.3, 0, Wc * 0.6, Hc * 0.3, Wc); sky.addColorStop(0, '#0f1420'); sky.addColorStop(1, '#03050a'); ctx.fillStyle = sky; ctx.fillRect(0, 0, Wc, Hc);
+    for (let i = 0; i < 220; i++) { const x = (fnv('cs' + i) % 10000) / 10000 * Wc, y = (fnv('cy' + i) % 10000) / 10000 * Hc; ctx.fillStyle = 'rgba(220,230,255,' + (0.2 + (fnv('cb' + i) % 100) / 160) + ')'; ctx.fillRect(x, y, 1, 1); }
+    for (const fc of faces) {
+      const q = fc.pts.map(proj); if (q.some(p => p[2] <= 1)) continue;
+      const k = fc.glow ? 1 : 0.34 + 0.72 * Math.max(0, dot(fc.n, LGT)) + 0.12 * Math.max(0, -dot(fc.n, fw));
+      ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+      ctx.fillStyle = fc.glow ? fc.col : shade(fc.col, Math.min(1.25, k)); ctx.fill(); ctx.strokeStyle = fc.glow ? fc.col : 'rgba(0,0,0,.18)'; ctx.lineWidth = 0.6; ctx.stroke();
+    }
+    // ---- labels
+    const lab = (p, text, sub2) => { const q = proj(p); ctx.save(); ctx.fillStyle = 'rgba(236,234,228,.95)'; ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 7); ctx.fill(); ctx.font = '600 ' + Math.round(Wc / 75) + 'px ui-sans-serif,system-ui,sans-serif'; ctx.fillText(text, q[0] + 8, q[1] - 4); if (sub2) { ctx.font = Math.round(Wc / 105) + 'px ui-sans-serif,system-ui,sans-serif'; ctx.fillStyle = 'rgba(200,205,212,.9)'; ctx.fillText(sub2, q[0] + 8, q[1] + Wc / 80); } ctx.restore(); };
+    lab([-420, 0, 30], 'power plant', 'Power Hall in the sphere; solar racks');
+    lab([0, 0, 34], 'hub', 'Polis chamber and the four Commons');
+    lab([325, 58, 6], 'Civic Center (0°, far side)'); lab([325, 0, 62], 'Court (90°)'); lab([325, -58, -6], 'Treasury (180°)');
+    lab([520, 0, 90], 'government core', 'Immigration Center; arrivals dock at the arms');
+  }
+  { const cc = document.getElementById('centreView'); if (cc) drawCentre(cc); }
   show((location.hash || '').slice(1) && DEFS.some(d => d.parcel === location.hash.slice(1)) ? location.hash.slice(1) : 'E-06-d2', false);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => sel && show(sel, false));
 })();

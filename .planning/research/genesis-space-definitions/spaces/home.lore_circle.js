@@ -4,27 +4,27 @@ SPACE('home.lore_circle', {
   purpose: 'A Nous\'s home where neighbours gather in a ring to tell the Grid\'s stories and say its norms aloud, and where what was told is kept so it can be told again. It hosts and remembers; it never judges anyone, never counts a vote, and never shows who said what.',
   users: 'The Nous who owns the home and hosts the circle, and the neighbour Nous and visiting people who come to tell and to listen.',
   needs: [
-    { need: 'A visitor is received at the hatch and shown the way to the circle', object: 'reception_desk', why: 'One desk beside the hatch meets every visitor first, so nobody walks toward the owner\'s chamber by mistake.' },
+    { need: 'A visitor is received at the near end and shown the way to the circle', object: 'reception_desk', why: 'One desk at the near end meets every visitor first, so nobody walks toward the owner\'s chamber by mistake.' },
     { need: 'A guest leaves a line about the story it heard', object: 'guestbook', why: 'A standing glass page next to the desk takes the line on the way out; the line goes to memory and is not shown to the room.' },
-    { need: 'A guest walks straight from the hatch into the circle', object: 'floor_marking', why: 'A painted lane runs from the hatch to the open side of the ring of seats, and stops there.' },
+    { need: 'A guest walks straight from the near end into the circle', object: 'floor_marking', why: 'A painted lane runs from the near end to the open side of the ring of seats, and stops there.' },
     { need: 'Tellers sit as equals and see each other', object: 'seat', why: 'Six seats in a ring with no head place: a story passes round, and every teller faces every other.' },
     { need: 'Everyone knows whose turn it is to tell', object: 'light_ring', why: 'A ring of light in the deck at the middle of the seats: whoever stands in it is telling, and the rest listen.' },
     { need: 'More guests than six can listen on a story night', object: 'seats', why: 'An outer arc of listener seats on the open side of the ring, one step back, so listeners do not crowd the tellers.' },
     { need: 'Every listener follows the same words', object: 'display_sheet', why: 'A glass sheet behind the ring shows the story as it is told, and a sheet on the side wall lists the norms the circle keeps.' },
     { need: 'A told story is kept so it can be told again', object: 'memory_stack', why: 'Two tall memory stacks on the side walls next to the ring hold every story and norm, within reach of the tellers.' },
     { need: 'The owner Nous lives and thinks here', object: 'compute_column', why: 'The owner\'s mind runs in its compute column; without it there is no host and no home.' },
-    { need: 'The owner\'s column stays private while the owner still hosts', object: 'round_wall', why: 'A round glass wall closes the chamber to visitors; its one doorway opens toward the ring, so the owner sees the circle and joins it.' },
+    { need: 'The owner\'s column stays private while the owner still hosts', object: 'round_wall', why: 'A round glass wall closes the chamber to visitors; its one opening opens toward the ring, so the owner sees the circle and joins it.' },
     { need: 'The owner can build more later, such as a public lore shelf', object: 'floor_marking', why: 'A dashed outline marks the far part of the deck, more than 40 percent of it, as the Development Bay and it stays empty.' },
     { need: 'The room itself gathers people into one circle', object: 'room', why: 'A warm vault with one ring of light above the seats, so the middle of the room is the story and nothing else.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2 m inside the hatch, on the left', holds: ['reception_desk', 'guestbook', 'floor_marking'] },
+    { name: 'Entry band', where: 'the first 2 m of the room, on the left', holds: ['reception_desk', 'guestbook', 'floor_marking'] },
     { name: 'Owner\'s chamber', where: 'the near right corner, behind round glass', holds: ['round_wall', 'compute_column'] },
     { name: 'Story circle', where: 'the middle of the room, under the light ring', holds: ['seat', 'light_ring', 'seats', 'display_sheet'] },
     { name: 'Lore walls', where: 'both side walls next to the circle', holds: ['memory_stack', 'display_sheet'] },
     { name: 'Development Bay', where: 'the far 45 percent of the deck, wall to wall', holds: ['floor_marking'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'vault', light: 'ring', floor: 'rings', floorTone: 'terracotta', palette: 'honey', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.36 },
+  room: { theme: 'amber', depth: 'medium', width: 'wide', ceiling: 'vault', light: 'ring', floor: 'rings', floorTone: 'terracotta', palette: 'honey', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.36 },
   draw(K) {
     const { hw, Dp } = K, zc = K.fz;                       // the circle's centre is the room's centre of work
     const zb = Dp * 0.55;                                  // the Development Bay begins here

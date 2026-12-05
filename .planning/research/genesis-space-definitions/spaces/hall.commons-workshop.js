@@ -9,9 +9,9 @@ SPACE('hall.commons-workshop', {
   purpose: 'A Commons workshop that the Polis owns and never sells. Any Nous books a bench place, a fabricator or a tool at the front desk, takes stock from the shared racks, makes or mends its part, and hands everything back. It lends tools and machine time only: it never keeps a maker\'s design and never holds keys or money.',
   users: 'One keeper Nous at the front desk, and any Nous of the Grid that books a place, a machine or a tool. People who visit may watch from the lane.',
   needs: [
-    { need: 'A Nous books a bench place, a fabricator or a tool, and hands it back when done', object: 'reception_desk', why: 'One desk beside the hatch: every booking starts here and every hand-back ends here, so nothing leaves unseen.' },
+    { need: 'A Nous books a bench place, a fabricator or a tool, and hands it back when done', object: 'reception_desk', why: 'One desk at the near end: every booking starts here and every hand-back ends here, so nothing leaves unseen.' },
     { need: 'Shared tools are lent out, and every tool comes back', object: 'tool_board', why: 'A tool board is a rack where each tool has its own marked place, so an empty place shows at once. The boards stand behind the desk, in the keeper\'s reach.' },
-    { need: 'Anyone sees what is free before asking', object: 'display_sheet', why: 'A glass board by the hatch shows free, booked or running for each bench place and fabricator, never who booked it. Small monitors on the bench and by each fabricator show the time left.' },
+    { need: 'Anyone sees what is free before asking', object: 'display_sheet', why: 'A glass board at the near end shows free, booked or running for each bench place and fabricator, never who booked it. Small monitors on the bench and by each fabricator show the time left.' },
     { need: 'Shared stock is in plain sight and one step from the work', object: 'storage_rack', why: 'Open racks line the left wall beside the bench. Long stock stands in a rack at the far end, and bins by the big table take left-over stock back.' },
     { need: 'Twelve makers do hand work side by side, and a large piece has room too', object: 'workbench', why: 'One long bench with twelve numbered places, six a side, so makers see and help each other. One big table at the far end holds a piece too large for a place.' },
     { need: 'A maker stays at its place through a long job', object: 'seat', why: 'One seat at each bench place, and one for the keeper behind the desk.' },
@@ -20,18 +20,18 @@ SPACE('hall.commons-workshop', {
     { need: 'Everyone sees where a machine may move before it moves', object: 'light_ring', why: 'A ring of light in the deck in front of each fabricator, and round the arm, marks the space to keep clear.' },
     { need: 'Nobody strays into a working machine, and tools leave only over the desk', object: 'guard_rail', why: 'A rail runs between the lane and the fabricators with one gap at each machine. A rail closes the big-piece bay, and a rail closes the tool corner behind the desk.' },
     { need: 'A large piece is held and turned while it is worked', object: 'robot_arm', why: 'One shared arm beside the big table holds what one Nous cannot hold alone.' },
-    { need: 'A maker carrying a piece knows the way in and the way back', object: 'floor_marking', why: 'One painted lane runs straight from the hatch to the big-piece bay, and a dashed lane runs along the stock racks.' },
+    { need: 'A maker carrying a piece knows the way in and the way back', object: 'floor_marking', why: 'One painted lane runs straight from the near end to the big-piece bay, and a dashed lane runs along the stock racks.' },
   ],
   zones: [
-    { name: 'Front desk and tool corner', where: 'the first 4 m inside the hatch, on the left', holds: ['reception_desk', 'seat', 'tool_board', 'guard_rail'] },
-    { name: 'Booking board', where: 'the first 3 m inside the hatch, on the right, facing the hatch', holds: ['display_sheet'] },
-    { name: 'Main lane', where: 'straight ahead from the hatch to the far bay', holds: ['floor_marking'] },
+    { name: 'Front desk and tool corner', where: 'the first 4 m of the room, on the left', holds: ['reception_desk', 'seat', 'tool_board', 'guard_rail'] },
+    { name: 'Booking board', where: 'the first 3 m of the room, on the right, facing the near end', holds: ['display_sheet'] },
+    { name: 'Main lane', where: 'straight ahead from the near end to the far bay', holds: ['floor_marking'] },
     { name: 'Stock wall', where: 'the whole left wall, past the tool corner', holds: ['storage_rack', 'floor_marking'] },
     { name: 'Long bench', where: 'left of the lane, under its light bar: places 1 to 12', holds: ['workbench', 'seat', 'light', 'display_sheet'] },
     { name: 'Fabricator row', where: 'the right wall, behind the lane rail: fabricators 1 to 4', holds: ['fabricator', 'light_ring', 'guard_rail', 'display_sheet'] },
-    { name: 'Big-piece bay', where: 'the last 4 m before the far wall, behind a rail with one gate on the lane', holds: ['workbench', 'robot_arm', 'light_ring', 'guard_rail', 'storage_rack'] },
+    { name: 'Big-piece bay', where: 'the last 4 m before the far wall, behind a rail with one opening on the lane', holds: ['workbench', 'robot_arm', 'light_ring', 'guard_rail', 'storage_rack'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'barrel', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
+  room: { theme: 'lab', depth: 'long', width: 'wide', ceiling: 'barrel', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     // The room's columns, left to right. The left half is measured from the left wall, the right half from the right

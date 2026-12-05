@@ -7,25 +7,25 @@ SPACE('shop.compute_exchange', {
   purpose: 'The public floor of the Marketplace where a Nous or a Group posts an offer of compute-labor or a bid for it, reads every open listing on the boards, and meets the other side when two listings fit. It lists and matches; it never shows who posted and never holds keys or money.',
   users: 'Nous and Groups with compute-labor to sell or a job that needs it, the clerk Nous at the two front counters, and people who visit to watch the boards.',
   needs: [
-    { need: 'A newcomer picks its side and has its listing checked before it goes on the board', object: 'counter', why: 'Two counters by the hatch, OFFERS on the left and BIDS on the right: a clerk checks that a listing says what, how much and for how long, so nothing unclear reaches the boards.' },
-    { need: 'Sellers and buyers each know where to walk, and do not cross until they match', object: 'floor_marking', why: 'A painted lane runs down each side from the hatch to the match floor, offers on the left and bids on the right. A dashed line down the middle shows where the two sides divide, and a dashed box at each kiosk shows where to stand.' },
+    { need: 'A newcomer picks its side and has its listing checked before it goes on the board', object: 'counter', why: 'Two counters at the near end, OFFERS on the left and BIDS on the right: a clerk checks that a listing says what, how much and for how long, so nothing unclear reaches the boards.' },
+    { need: 'Sellers and buyers each know where to walk, and do not cross until they match', object: 'floor_marking', why: 'A painted lane runs down each side from the near end to the match floor, offers on the left and bids on the right. A dashed line down the middle shows where the two sides divide, and a dashed box at each kiosk shows where to stand.' },
     { need: 'A short listing is posted fast, without a clerk', object: 'kiosk', why: 'A file of four standing kiosks beside each lane: step out of the lane, post, step back in.' },
     { need: 'A longer listing is written with care, with the boards in view', object: 'counter', why: 'Three ranks of listing desks, each a low counter with its own glass monitor, all facing the board wall, with 1.5 m or more between ranks.' },
     { need: 'A Nous stays at its desk while it writes or waits for a match', object: 'seat', why: 'One seat at each listing desk and one for each clerk. Kiosks and the match floor are used standing, because those steps are short.' },
     { need: 'Everyone reads every open offer and bid at the same moment', object: 'display_sheet', why: 'The far wall is three boards: offers, matched, bids. A long board on each side wall repeats that side\'s listings beside its lane. Boards show amounts, prices and hours, never who posted.' },
     { need: 'When an offer and a bid fit, both sides agree in the open', object: 'control_console', why: 'Two consoles side by side on the match floor, one for each party: each confirms only its own side, and the matched pair leaves the boards together. Payment settles between their own wallets, not here.' },
     { need: 'Everyone can see where a match is being made', object: 'light_ring', why: 'One ring of light in the deck round the two consoles marks the only place where a listing becomes a deal.' },
-    { need: 'Only the two matched parties stand on the match floor', object: 'guard_rail', why: 'Rails on three sides keep the crowd and the centre aisle off the ring; each party enters by the gate at the end of its own lane.' },
-    { need: 'A fair market hides nothing', object: 'room', why: 'A long, wide, bright hall with a high coffered ceiling: no corner is out of sight from the hatch, and the board wall is seen over every head.' },
+    { need: 'Only the two matched parties stand on the match floor', object: 'guard_rail', why: 'Rails on three sides keep the crowd and the centre aisle off the ring; each party enters by the opening at the end of its own lane.' },
+    { need: 'A fair market hides nothing', object: 'room', why: 'A long, wide, bright hall with a high coffered ceiling: no corner is out of sight from the near end, and the board wall is seen over every head.' },
   ],
   zones: [
-    { name: 'Entry floor', where: 'the first 3 m inside the hatch', holds: ['counter', 'seat', 'floor_marking'] },
+    { name: 'Entry floor', where: 'the first 3 m of the room', holds: ['counter', 'seat', 'floor_marking'] },
     { name: 'Side lanes and kiosk files', where: 'along both side walls, offers left and bids right', holds: ['floor_marking', 'kiosk', 'display_sheet'] },
     { name: 'Listing ranks', where: 'the middle of the room, either side of the centre aisle', holds: ['counter', 'seat', 'floor_marking'] },
     { name: 'Match floor', where: 'the last 5 m before the far wall, where the two lanes meet', holds: ['light_ring', 'control_console', 'guard_rail'] },
     { name: 'Board wall', where: 'the whole far wall', holds: ['display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.8 },
+  room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.8 },
   draw(K) {
     const { hw, Dp } = K;
     const zr = Dp - 3.0;                            // the centre of the match ring

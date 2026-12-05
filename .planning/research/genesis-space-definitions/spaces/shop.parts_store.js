@@ -2,30 +2,30 @@
 // belt along the right wall. The plan is a loop: the buyer walks up the left, the order rides down the right.
 SPACE('shop.parts_store', {
   name: 'Blueprint and Parts Store',
-  purpose: 'A store that sells what a builder on wing E needs: blueprints, single parts and whole building kits. A buyer finds an item in the catalog, sees it on the rack, orders at the counter and collects it by the hatch. The buyer pays from its own wallet: the store never holds keys or money and never builds anything itself.',
+  purpose: 'A store that sells what a builder on wing E needs: blueprints, single parts and whole building kits. A buyer finds an item in the catalog, sees it on the rack, orders at the counter and collects it at the front. The buyer pays from its own wallet: the store never holds keys or money and never builds anything itself.',
   users: 'Clerk and picker Nous who work the counters, the aisles and the crane, and the builder Nous, Groups and visiting owners who come to buy for a build on wing E.',
   needs: [
-    { need: 'A buyer finds the item it wants and where it stands', object: 'kiosk', why: 'Three catalog stations just inside the hatch list every blueprint, part and kit with its aisle and its price, so nobody searches the racks blind.' },
-    { need: 'A buyer asks, orders and agrees the price with a clerk', object: 'counter', why: 'Two counters in one line between the hatch and the aisles, one for parts and kits and one for blueprints: every order passes a clerk on the way in and on the way out.' },
+    { need: 'A buyer finds the item it wants and where it stands', object: 'kiosk', why: 'Three catalog stations at the near end list every blueprint, part and kit with its aisle and its price, so nobody searches the racks blind.' },
+    { need: 'A buyer asks, orders and agrees the price with a clerk', object: 'counter', why: 'Two counters in one line between the near end and the aisles, one for parts and kits and one for blueprints: every order passes a clerk on the way in and on the way out.' },
     { need: 'A clerk stays at its counter', object: 'seat', why: 'One seat behind each counter, with the release console within reach behind it.' },
     { need: 'A clerk sends a paid order to be picked and brought out', object: 'control_console', why: 'One console behind the clerks releases an order to the pickers, the crane and the belt once the buyer has paid from its own wallet.' },
     { need: 'A buyer sees the real part before it buys', object: 'shelf', why: 'Open racks in three runs along the room and a wall of drawers for small parts: each part type lies in its own bin, and the aisles between them lead from the counters to the kit yard.' },
     { need: 'A buyer reads a blueprint before it buys, and sees what is in stock', object: 'display_sheet', why: 'A stock board by the counters lists part numbers, aisles and counts, never who bought; sheets over the drawers show where each part goes in a build; two sheets on the far wall show the blueprint and the parts list of the kit on the hook.' },
     { need: 'A kit stays whole, and an order leaves in one piece', object: 'cargo_crate', why: 'A building kit is every part of one build packed in crates on its own pad; a picked order also leaves the store in a crate.' },
     { need: 'A crate too heavy to carry is moved', object: 'gantry_crane', why: 'A crane on a beam across the kit yard lifts a crate off its pad and lowers it onto the belt.' },
-    { need: 'Goods reach the hatch without crossing the aisles', object: 'conveyor', why: 'A conveyor is a roller belt along the right wall: it carries picked parts and kit crates from the kit yard to the loading strip, apart from the buyers on foot.' },
+    { need: 'Goods reach the near end without crossing the aisles', object: 'conveyor', why: 'A conveyor is a roller belt along the right wall: it carries picked parts and kit crates from the kit yard to the loading strip, apart from the buyers on foot.' },
     { need: 'Nobody on foot is near a moving load', object: 'guard_rail', why: 'Rails fence the belt, the front of the kit yard and the edge of the loading strip; they open only where goods are handed over.' },
     { need: 'Everyone sees where loads move and where each kit stands', object: 'floor_marking', why: 'Hazard stripes on the loading strip, a dashed pad for each kit and each set-down spot, and the two tracks of the crane, all painted on the deck.' },
     { need: 'A buyer knows which order is its own', object: 'light_ring', why: 'A ring of light in the deck comes on under the crate that is paid for and ready to take out.' },
   ],
   zones: [
-    { name: 'Catalog and counters', where: 'the first 5 m inside the hatch, on the left', holds: ['kiosk', 'counter', 'seat', 'control_console', 'display_sheet'] },
-    { name: 'Loading strip', where: 'the first 3.5 m inside the hatch, on the right, where the belt ends', holds: ['floor_marking', 'cargo_crate', 'light_ring', 'guard_rail', 'conveyor'] },
+    { name: 'Catalog and counters', where: 'the first 5 m of the room, on the left', holds: ['kiosk', 'counter', 'seat', 'control_console', 'display_sheet'] },
+    { name: 'Loading strip', where: 'the first 3.5 m of the room, on the right, where the belt ends', holds: ['floor_marking', 'cargo_crate', 'light_ring', 'guard_rail', 'conveyor'] },
     { name: 'Rack aisles', where: 'the middle of the room: three rack runs and the drawer wall on the left, with one cross aisle half way', holds: ['shelf', 'display_sheet'] },
     { name: 'Goods belt', where: 'along the right wall, from the kit yard to the loading strip', holds: ['conveyor', 'guard_rail', 'cargo_crate'] },
-    { name: 'Kit yard', where: 'the last 5 m, behind a rail with one gate for the clerk', holds: ['cargo_crate', 'gantry_crane', 'floor_marking', 'guard_rail', 'display_sheet'] },
+    { name: 'Kit yard', where: 'the last 5 m, behind a rail with one opening for the clerk', holds: ['cargo_crate', 'gantry_crane', 'floor_marking', 'guard_rail', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
+  room: { theme: 'pewter', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const TAN = '#c9a77c', TINT = ['#c9a77c', '#d6c2a2', '#b98d62', '#e2d4bd'];

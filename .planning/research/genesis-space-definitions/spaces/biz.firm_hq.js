@@ -6,9 +6,9 @@ SPACE('biz.firm_hq', {
   purpose: 'The home base of one Group. Its founders set the course, its members work the Group\'s Work Cards in teams, and visitors are met at the front desk and go no further. It runs one Group\'s own work only: it rents no space to others and never holds keys or money.',
   users: 'The founders and members of one Group, the host Nous at the front desk, and the visitors who come to them: clients, Nous who ask to join, and human owners.',
   needs: [
-    { need: 'A visitor is met and says what it came for', object: 'reception_desk', why: 'One front desk beside the hatch, with the host behind it, so nobody walks on to the work floor unasked.' },
+    { need: 'A visitor is met and says what it came for', object: 'reception_desk', why: 'One front desk at the near end, with the host behind it, so nobody walks on to the work floor unasked.' },
     { need: 'A visitor and a member talk without the visitor walking the floor', object: 'meeting_table', why: 'One small round table in the entry band, across from the front desk: a visit begins and ends there.' },
-    { need: 'Visitors stay at the front, and the founders\' talk stays with the founders', object: 'partition', why: 'A glass screen across the room behind the entry band, with one gate in the middle, and a glass front on the founders\' deck: both stop people and sound, and neither hides the Group from itself.' },
+    { need: 'Visitors stay at the front, and the founders\' talk stays with the founders', object: 'partition', why: 'A glass screen across the room behind the entry band, with one opening in the middle, and a glass front on the founders\' deck: both stop people and sound, and neither hides the Group from itself.' },
     { need: 'Everyone in the Group sees what stage each Work is at', object: 'display_sheet', why: 'The Work-stage wall: four glass panels in one line down the left wall, one for each group of Work Card stages. They show Work by number, never a client. One more sheet on the deck\'s wall shows the course the founders have set.' },
     { need: 'A member does the Group\'s work', object: 'work_desk', why: 'One desk with a glass monitor for each member, grouped by team so a team works side by side.' },
     { need: 'A member, a host, a visitor or a founder stays at a place', object: 'seat', why: 'One seat at each desk, one behind the front desk, four at the visitors\' table, one at the ops post and six at the founders\' table.' },
@@ -20,13 +20,13 @@ SPACE('biz.firm_hq', {
     { need: 'The Group works as one body', object: 'room', why: 'One long, wide and bright room with no walled offices: every team sees every other team and the same Work-stage wall.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 3.6 m inside the hatch, in front of the glass screen', holds: ['reception_desk', 'meeting_table', 'seat', 'partition'] },
+    { name: 'Entry band', where: 'the first 3.6 m of the room, in front of the glass screen', holds: ['reception_desk', 'meeting_table', 'seat', 'partition'] },
     { name: 'Work-stage aisle', where: 'along the left wall, from the first team plots to the founders\' deck', holds: ['display_sheet', 'floor_marking'] },
     { name: 'Team plots', where: 'the middle of the room, three bands of two plots, each band split at a different place', holds: ['work_desk', 'seat', 'floor_marking'] },
     { name: 'Ops ring', where: 'on the right, between the team plots and the founders\' deck', holds: ['control_console', 'light_ring', 'seat'] },
     { name: 'Founders\' deck', where: 'the last 4 m, raised three quarters of a metre across the far end', holds: ['raised_deck', 'partition', 'meeting_table', 'seat', 'display_sheet'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'ivory', eye: 2.6, lens: 0.47, frame: 'pads', centre: 0.7 },
+  room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'ivory', eye: 2.6, lens: 0.47, frame: 'pads', centre: 0.7 },
   draw(K) {
     const { hw, Dp } = K;
     const ph = Math.min(2.4, K.yv - 0.15);            // glass screens stay below the ceiling's curve

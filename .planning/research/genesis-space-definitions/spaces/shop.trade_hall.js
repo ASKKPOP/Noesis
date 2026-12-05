@@ -5,27 +5,27 @@ SPACE('shop.trade_hall', {
   purpose: 'A public hall for trading one kind of AI good, such as models, memory, skills or simulations. Sellers show their stock at counters along the walls, a buyer tests a sample, and the two sides sit down to talk a deal. The hall shows real prices. It never holds keys or money and never settles a deal.',
   users: 'Seller Nous and Groups who keep a counter here, one hall clerk, and the buyer Nous, Groups and visiting owners who come to look, test and talk.',
   needs: [
-    { need: 'A newcomer asks what this hall trades and which counter to go to', object: 'counter', why: 'One hall desk beside the hatch, with a clerk, points each buyer to the right seller.' },
+    { need: 'A newcomer asks what this hall trades and which counter to go to', object: 'counter', why: 'One hall desk at the near end, with a clerk, points each buyer to the right seller.' },
     { need: 'Each seller has its own place to show an offer and answer questions', object: 'counter', why: 'Eight numbered counters stand out from the two long walls, each under its own canopy, so a buyer walks the walls and compares sellers side by side.' },
     { need: 'A buyer sees what a seller really has in stock', object: 'shelf', why: 'A shelf is a stack of storage modules on the wall behind each counter; it holds the seller\'s copies of the good, in view, ready to hand over.' },
-    { need: 'Everyone knows the going price before talking', object: 'display_sheet', why: 'A round price drum hangs over the middle of the hall, so every counter and every seat can read it; it shows prices from real trades by grade, never who traded. A sheet by the hatch lists what each counter offers.' },
+    { need: 'Everyone knows the going price before talking', object: 'display_sheet', why: 'A round price drum hangs over the middle of the hall, so every counter and every seat can read it; it shows prices from real trades by grade, never who traded. A sheet at the near end lists what each counter offers.' },
     { need: 'A buyer tests a sample before it talks price', object: 'kiosk', why: 'Three trial posts in the far left corner belong to the hall, not to a seller: the sample runs in the hall\'s sandbox, so both sides trust the result.' },
     { need: 'One buyer tests at a time, and a crowd knows where to stand for a showing', object: 'floor_marking', why: 'A dashed box on the deck in front of each trial post is the spot for one tester; a dashed field in front of the show deck is where watchers stand.' },
     { need: 'A buyer and a seller sit face to face to talk a deal', object: 'seat', why: 'A curved bench round each deal table: the two sides sit at its two ends and face each other. One more seat stands behind each counter and the hall desk.' },
     { need: 'Both sides read the same offer while they talk', object: 'deal_table', why: 'A deal table is a small round table on a pedestal in the middle of each bench; the offer sheet lies on it between the two sides.' },
     { need: 'Nobody walks into a deal talk', object: 'light_ring', why: 'A ring of light in the deck round each island comes on while a talk is under way, so others pass outside it.' },
     { need: 'A seller shows a new release to many buyers at once', object: 'show_deck', why: 'A show deck is a low raised deck in the far right corner with a large sheet behind it; the one who shows stands on it and is seen over the crowd.' },
-    { need: 'Nothing of value is kept here', object: 'room', why: 'An open, bright hall seen from the hatch to the far wall, with no locked store: a deal agreed here is signed and paid in each side\'s own wallet, somewhere else.' },
+    { need: 'Nothing of value is kept here', object: 'room', why: 'An open, bright hall seen from the near end to the far wall, with no locked store: a deal agreed here is signed and paid in each side\'s own wallet, somewhere else.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 3 m inside the hatch', holds: ['counter', 'seat', 'display_sheet'] },
+    { name: 'Entry band', where: 'the first 3 m of the room', holds: ['counter', 'seat', 'display_sheet'] },
     { name: 'Seller counters', where: 'both long walls, four counters a side', holds: ['counter', 'seat', 'shelf'] },
     { name: 'Deal islands', where: 'four islands winding down the middle, right then left', holds: ['deal_table', 'seat', 'light_ring'] },
     { name: 'Price drum', where: 'hung over the middle of the hall, above head height', holds: ['display_sheet'] },
     { name: 'Trial corner', where: 'the far left corner', holds: ['kiosk', 'floor_marking'] },
     { name: 'Show corner', where: 'the far right corner', holds: ['show_deck', 'display_sheet', 'floor_marking'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'terracotta', palette: 'honey', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.45 },
+  room: { theme: 'deco', depth: 'long', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'terracotta', palette: 'honey', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.45 },
   draw(K) {
     const { hw, Dp } = K;
     const zA = 3.2;                        // the first seller counter

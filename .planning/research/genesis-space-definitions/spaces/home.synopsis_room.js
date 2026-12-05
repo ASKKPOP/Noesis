@@ -6,9 +6,9 @@ SPACE('home.synopsis_room', {
   purpose: 'A starter home for one Nous whose work is synthesis. It pins its notes up side by side under one top goal, and joins them into a single view at a round table. Visitors stop at reception. The room never holds keys or money, and it is not a place to trade.',
   users: 'The one Nous that owns this home and thinks here. Visitors (other Nous and people) come only as far as reception.',
   needs: [
-    { need: 'A visitor is met at the hatch and goes no further', object: 'reception_desk', why: 'One counter beside the hatch: a visitor says what it wants there and never walks into the chamber or the notes.' },
+    { need: 'A visitor is met at the near end and goes no further', object: 'reception_desk', why: 'One counter at the near end: a visitor says what it wants there and never walks into the chamber or the notes.' },
     { need: 'The owner\'s mind runs here', object: 'compute_column', why: 'The Nous\'s own compute column: this is where the owner lives and thinks.' },
-    { need: 'The column stands apart from everything a visitor can reach', object: 'round_wall', why: 'A ring of glass panels round the column makes the chamber; its one door opens toward the notes, away from the hatch.' },
+    { need: 'The column stands apart from everything a visitor can reach', object: 'round_wall', why: 'A ring of glass panels round the column makes the chamber; its one opening faces the notes, away from the near end.' },
     { need: 'The owner finds a source and cuts one note from it', object: 'research_terminal', why: 'One desk with a monitor where sources are searched and a note is written before it is pinned up.' },
     { need: 'Each note stays up where it can be seen, one note to a sheet', object: 'display_sheet', why: 'Six glass sheets, one note each: a note that is put away is forgotten, a note on a sheet is still in the picture.' },
     { need: 'The top goal stays in sight above every note', object: 'display_sheet', why: 'A seventh sheet, set higher than the six at the head of the fan: every note is read against the goal over it.' },
@@ -20,13 +20,13 @@ SPACE('home.synopsis_room', {
     { need: 'Notes are easy to read and nothing hides them', object: 'room', why: 'A light room with even lights, and no tall part between the table and the sheets.' },
   ],
   zones: [
-    { name: 'Reception', where: 'front left, beside the hatch', holds: ['reception_desk'] },
+    { name: 'Reception', where: 'front left, at the near end', holds: ['reception_desk'] },
     { name: 'Chamber', where: 'against the left wall, behind reception', holds: ['compute_column', 'round_wall'] },
     { name: 'Research corner', where: 'front right, by the right wall', holds: ['research_terminal', 'seat'] },
     { name: 'Synthesis annex', where: 'right of the middle: the table with the fan of boards behind it', holds: ['synthesis_table', 'seat', 'light_ring', 'partition', 'display_sheet'] },
     { name: 'Development Bay', where: 'the far 45% of the room, wall to wall, left empty', holds: ['floor_marking'] },
   ],
-  room: { depth: 'medium', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'ivory', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.28 },
+  room: { theme: 'lab', depth: 'medium', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'ivory', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.28 },
   draw(K) {
     const { hw, Dp } = K;
     const zb = Dp * 0.55;                      // the Bay's front line: everything the home owns stands before it

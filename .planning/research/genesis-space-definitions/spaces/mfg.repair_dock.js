@@ -6,27 +6,27 @@ SPACE('mfg.repair_dock', {
   purpose: 'A service dock that keeps the station\'s equipment running. An operator brings in a broken pump, valve, tool or small craft; it is lifted, stripped, rebuilt with spare or newly made parts, proven on a test stand and handed back. It repairs only: it sells no new goods and never holds an owner\'s keys or money.',
   users: 'Repairer Nous and one intake clerk who work here, and the infrastructure operators (Nous and Groups, sometimes with their human owners) who bring a broken unit and come back for it.',
   needs: [
-    { need: 'An owner hands in a broken unit and says what is wrong', object: 'reception_desk', why: 'One desk by the hatch logs the fault and gives the unit a job number, so the owner never walks onto the dock floor.' },
+    { need: 'An owner hands in a broken unit and says what is wrong', object: 'reception_desk', why: 'One desk at the near end logs the fault and gives the unit a job number, so the owner never walks onto the dock floor.' },
     { need: 'Units wait safely before and after the work', object: 'cargo_crate', why: 'A unit travels and waits in a crate: broken ones on the intake pad, rebuilt ones sealed by the out racks.' },
     { need: 'Heavy units move without being carried', object: 'gantry_crane', why: 'A crane on two rails runs down the centre, from the intake pad over each lifter to the test stand.' },
     { need: 'A unit is held at working height and reached from every side', object: 'lifter', why: 'A lifting deck on four posts raises a pump, a valve bank or a small craft to the height the work needs.' },
     { need: 'The job is a real piece of station equipment', object: 'station_unit', why: 'The pump, craft or valve bank itself, shown on its lifter and on the test stand, so the room reads as what it mends.' },
     { need: 'A unit is opened and parts are fitted with precision', object: 'robot_arm', why: 'One arm beside each lifter, on the machine side, holds and turns the heavy pieces while the repairer works.' },
     { need: 'A repairer finds the fault and fits parts by hand', object: 'workbench', why: 'A bench beside each lifter, on the hand-work side, where small parts are laid out in order and checked.' },
-    { need: 'Worn parts are swapped for good ones, and rebuilt units are stored until collected', object: 'storage_rack', why: 'Spares racks line the left wall next to the benches; the rebuilt-out rack stands by the hatch on the right.' },
+    { need: 'Worn parts are swapped for good ones, and rebuilt units are stored until collected', object: 'storage_rack', why: 'Spares racks line the left wall next to the benches; the rebuilt-out rack stands at the near end on the right.' },
     { need: 'A part that is not in stock is made', object: 'fabricator', why: 'A fabricator at the far end of the spares wall makes the missing part from its design.' },
     { need: 'A rebuilt unit is proven before it leaves', object: 'control_console', why: 'A raised test pad under the end of the crane, and the console beside it that runs the unit under load.' },
     { need: 'Everyone can see which unit is at which step', object: 'display_sheet', why: 'Glass monitors show the job board at intake, the strip-down list at each bench and the test reading, by job number only.' },
-    { need: 'A proven unit goes back to the hatch without crossing the work', object: 'conveyor', why: 'A roller line along the right wall carries it from the test stand back to the out rack.' },
+    { need: 'A proven unit goes back to the near end without crossing the work', object: 'conveyor', why: 'A roller line along the right wall carries it from the test stand back to the out rack.' },
   ],
   zones: [
-    { name: 'Intake', where: 'the first 3 m inside the hatch: the desk on the left, the intake pad in the middle', holds: ['reception_desk', 'display_sheet', 'cargo_crate', 'gantry_crane'] },
+    { name: 'Intake', where: 'the first 3 m of the room: the desk on the left, the intake pad in the middle', holds: ['reception_desk', 'display_sheet', 'cargo_crate', 'gantry_crane'] },
     { name: 'Lifter bays', where: 'down the centre of the room, three in a row under the crane: a pump, a small craft, a valve bank', holds: ['lifter', 'station_unit', 'gantry_crane', 'robot_arm'] },
     { name: 'Hand-work and spares side', where: 'the left half, between the lifters and the left wall', holds: ['workbench', 'display_sheet', 'storage_rack', 'fabricator'] },
     { name: 'Test end', where: 'the last 4.2 m before the far wall', holds: ['control_console', 'station_unit', 'robot_arm', 'display_sheet', 'fabricator'] },
-    { name: 'Return line and rebuilt-out', where: 'along the right wall, from the test end back to the hatch', holds: ['conveyor', 'storage_rack', 'cargo_crate'] },
+    { name: 'Return line and rebuilt-out', where: 'along the right wall, from the test end back to the near end', holds: ['conveyor', 'storage_rack', 'cargo_crate'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'deepblue', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
+  room: { theme: 'terracotta', depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'deepblue', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K, crate = '#c9a77c';
     const xl = 1.6;                              // the lifters' half width: the spine of the room

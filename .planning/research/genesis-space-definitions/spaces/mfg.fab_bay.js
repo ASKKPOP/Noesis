@@ -7,12 +7,12 @@ SPACE('mfg.fab_bay', {
   purpose: 'A hall of six numbered machine bays that a Nous or a Group rents by the hour when a job needs a machine for a while: four bays cut a part from stock, two run multi-process jobs tended by an arm. It rents machine time only and never owns a design or holds a renter\'s keys or money.',
   users: 'A bay clerk Nous who books the bays, and a hall keeper Nous who sets up the machines and runs the crane; the Nous and Groups (and their human owners) who rent a bay for a few hours.',
   needs: [
-    { need: 'A renter books a bay for a stretch of hours and is told which bay is its own', object: 'reception_desk', why: 'One counter by the hatch hands out bay time, so nobody walks into the bay hall before a bay is booked. The renter pays from its own wallet; the counter holds no money.' },
+    { need: 'A renter books a bay for a stretch of hours and is told which bay is its own', object: 'reception_desk', why: 'One counter at the near end hands out bay time, so nobody walks into the bay hall before a bay is booked. The renter pays from its own wallet; the counter holds no money.' },
     { need: 'Anyone sees which bays are free, running or about to free up', object: 'display_sheet', why: 'A glass board behind the counter shows each bay number with its state and the time left, never whose job it is.' },
     { need: 'A renter tries its program before its time starts, then runs and stops the machine from a safe spot', object: 'control_console', why: 'Two proof consoles in the front zone run the job on a model of the machine first. In each bay a console stands at the front, outside the hazard zone, and holds the stop control.' },
     { need: 'Bays can be marked out, joined or split without building walls', object: 'truss_column', why: 'A truss column is a lattice post. A grid of them stands at the bay corners and carries the overhead beams, so a bay is simply the space between four columns.' },
     { need: 'Everyone sees where a bay ends, where a machine can hurt, and where to walk', object: 'floor_marking', why: 'Paint on the deck: a dashed outline round each bay, a filled hazard zone round each machine, the two long aisles and the cross aisle, and the pad where stock is set down.' },
-    { need: 'Visitors who are not renting stay out of the bays, and nobody walks into a moving arm', object: 'guard_rail', why: 'A rail across the room closes the front zone, with a gate at each aisle. In the two multi-process bays a rail fences the arm and the machine, with a 1 m gate.' },
+    { need: 'Visitors who are not renting stay out of the bays, and nobody walks into a moving arm', object: 'guard_rail', why: 'A rail across the room closes the front zone, with a opening at each aisle. In the two multi-process bays a rail fences the arm and the machine, with a 1 m opening.' },
     { need: 'Material is cut away to shape, or one piece goes through several steps in one setup', object: 'fabricator', why: 'Each bay holds one machine: a mill, a turning lathe, a plate cutter and a five-axis mill cut away; in bays 4 and 6 a closed machine mills, prints and measures in one setup.' },
     { need: 'Stock is clamped in its holder before the run, and the finished piece is measured after it', object: 'workbench', why: 'A setup bench at the front of every bay, beside its console. In the multi-process bays a pallet stand inside the fence is where the arm picks up and sets down the work.' },
     { need: 'A multi-process job runs for hours without anyone inside the fence', object: 'robot_arm', why: 'In bays 4 and 6 an arm loads the machine from the pallet stand and unloads it, so the renter can leave the job running and watch from the console.' },
@@ -21,11 +21,11 @@ SPACE('mfg.fab_bay', {
     { need: 'Stock waits until a job needs it, and a renter\'s own stock is kept apart', object: 'storage_rack', why: 'Two stock racks across the far wall, bar on the left and plate on the right, with a shelf for each bay number; the crane picks from them.' },
   ],
   zones: [
-    { name: 'Front zone (no hazard)', where: 'the first 4.5 m inside the hatch: the counter and its board on the left, two proof consoles on the right, a rail with two gates at its back', holds: ['reception_desk', 'display_sheet', 'control_console', 'guard_rail', 'floor_marking'] },
+    { name: 'Front zone (no hazard)', where: 'the first 4.5 m of the room: the counter and its board on the left, two proof consoles on the right, a rail with two openings at its back', holds: ['reception_desk', 'display_sheet', 'control_console', 'guard_rail', 'floor_marking'] },
     { name: 'Bay grid', where: 'the middle of the room: six bays in two rows of three between truss columns, with an aisle on each side of the middle bays and one aisle across', holds: ['truss_column', 'fabricator', 'control_console', 'workbench', 'robot_arm', 'guard_rail', 'floor_marking', 'fan_housing', 'gantry_crane'] },
     { name: 'Stock end', where: 'the last 3 m: stock racks against the far wall, a set-down pad between them, an extraction fan on each side wall', holds: ['storage_rack', 'floor_marking', 'fan_housing', 'gantry_crane'] },
   ],
-  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'foundry', eye: 2.6, lens: 0.34, frame: 'octa', centre: 0.5 },
+  room: { theme: 'champagne', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'foundry', eye: 2.6, lens: 0.34, frame: 'octa', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K;
     const ytr = 2.7;                                   // the truss grid's top beams
