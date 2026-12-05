@@ -166,6 +166,11 @@ there is no fixture. MCP connectors (D-MIND-13) and the team board (D-MIND-14) l
 Rust (`brain-rs/src/mcp.rs`, `server/src/mcp.rs`; `src/board.rs`, `src/agents.rs`, `server/src/board.rs`), and so does
 compaction (D-MIND-15, `src/compact.rs`, `server/src/compact.rs`).
 
+**Connectors run only in the Rust Brain** (`server/src/connectors.rs`, P-CONNRUN-01…05). With none in
+`NOUS_HOME/mcp.json` both Brains offer and answer the same, byte for byte. With some, the Rust Brain also
+offers `ToolSearch` and what it finds (kind `connector`), adds a note about them to the system prompt, adds
+`connectors` to `GET /local/tools`, and `my_connectors` says which are running; Python says none is.
+
 The tool cycle and the other LLM loops of a Nous on a Grid (economic, property, social, work,
 conversation), the model clients' tool-use calls (`generate_with_tools`) and the OpenAI-compatible client, memory writes other than the chat's and the
 local mind's, the RPC and wire surface, and P2P. Those need recorded request/response fixtures;

@@ -275,6 +275,8 @@ pub struct Brain {
     pub data_dir: Option<PathBuf>,
     /// `NOUS_HOME`, for `my_connectors`; unset, no connector is configured.
     pub nous_home: std::sync::OnceLock<PathBuf>,
+    /// The owner's connectors, started from `NOUS_HOME/mcp.json` (`connectors.rs`); none, none run.
+    pub connectors: std::sync::OnceLock<std::sync::Arc<crate::connectors::Connectors>>,
     /// Without a data folder, memories live here until the Brain stops (`:memory:`).
     pub scratch: Option<Mutex<Connection>>,
     /// The mood: chat moves it, `/local/state` reports it.
@@ -345,6 +347,7 @@ impl Brain {
             db,
             data_dir: settings.data_dir.clone(),
             nous_home: Default::default(),
+            connectors: Default::default(),
             scratch,
             llm,
         })
@@ -440,20 +443,39 @@ impl Brain {
             plan: Some(Arc::new(|_| {}) as crate::own_tools::Plan),
             propose: Some(Arc::new(|_, _, _| {}) as crate::own_tools::Propose),
         };
-        let tools = crate::own_tools::ChatTools { own, grid: self.chat_grid_tools(&tick).await };
+        let connectors = self.connectors.get().map(|c| c.session());
+        let tools = crate::own_tools::ChatTools { own, grid: self.chat_grid_tools(&tick).await, connectors };
         let list = tools
             .specs()
             .into_iter()
             .map(|s| {
-                let kind = if tools.own.has(&s.name) { "own".to_string() } else { tools.grid.as_ref().and_then(|g| g.kind(&s.name)).unwrap_or_default() };
+                let kind = tools.kind(&s.name);
                 Value::Object(vec![("name".into(), Value::Str(s.name)), ("kind".into(), Value::Str(kind)), ("description".into(), Value::Str(s.description))])
             })
             .collect();
-        Value::Object(vec![
+        let mut answer = vec![
             ("model_tools".into(), Value::Bool(true)),
             ("grid".into(), Value::Bool(tools.grid.is_some())),
             ("tools".into(), Value::List(list)),
-        ])
+        ];
+        if tools.connectors.is_some() {
+            answer.push(("connectors".into(), self.connector_status()));
+        }
+        Value::Object(answer)
+    }
+
+    /// `[{"name", "running"}]` of the configured connectors, as `my_connectors` and `/local/tools` say it.
+    pub fn connector_status(&self) -> Value {
+        let started = self.connectors.get();
+        Value::List(
+            crate::own_tools::configured_connectors(self.nous_home.get().map(|p| p.as_path()))
+                .into_iter()
+                .map(|name| {
+                    let up = started.is_some_and(|c| c.running(&name));
+                    Value::Object(vec![("name".into(), Value::Str(name)), ("running".into(), Value::Bool(up))])
+                })
+                .collect(),
+        )
     }
 
     /// `BrainHandler.local_grid` (`GET /local/grid`): the Grid this Nous lives in — the Grid, its
@@ -584,13 +606,15 @@ impl Brain {
                 ask(question, vec![crate::own_tools::SETTING_YES.to_string(), crate::own_tools::SETTING_NO.to_string()]);
             }) as crate::own_tools::Propose
         });
+        let connectors = self.connectors.get().map(|c| c.session());
         let sent = grid.as_ref().map(|g| g.sent.clone()).unwrap_or_default();
         let to_grid: Mutex<(usize, Vec<Value>)> = Mutex::new((0, Vec::new())); // requests seen, tool_used actions
-        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan, propose }, grid };
+        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan, propose }, grid, connectors };
         let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text, on_grid);
         let plain_system = system.clone();
         let system = if on_grid { format!("{system}{}", chat::tools_note(&self.grid_name)) } else { format!("{system}{}", chat::OWN_TOOLS_NOTE) };
         let system = format!("{system}{}{}", chat::RECAP_NOTE, if streamed { chat::PLAN_NOTE } else { "" });
+        let system = format!("{system}{}", self.connectors.get().map(|c| c.section()).unwrap_or_default());
         let (stop_brain, stop_asked) = (self.clone(), asked.clone());
         let should_stop = move || stop_brain.chat_stop.load(std::sync::atomic::Ordering::SeqCst) || !lock(&stop_asked).is_empty();
         let on_event = events.clone();
@@ -636,8 +660,7 @@ impl Brain {
             .calls
             .iter()
             .map(|(name, refused)| {
-                // An own tool shadows a Grid tool of the same name, so it is labelled first.
-                let kind = if tools.own.has(name) { "own".into() } else { tools.grid.as_ref().and_then(|g| g.kind(name)).unwrap_or_default() };
+                let kind = tools.kind(name);
                 Value::Object(vec![("tool".into(), Value::Str(name.clone())), ("kind".into(), Value::Str(kind)), ("refused".into(), Value::Bool(*refused))])
             })
             .collect();

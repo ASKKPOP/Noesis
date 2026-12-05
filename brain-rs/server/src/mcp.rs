@@ -7,12 +7,15 @@
 //! - Whatever it does, it can only fail one call or go down; a down server is tried again after a capped,
 //!   doubling wait (P-MCP-02).
 //!
-//! Entry points for the Rust tool loop (port piece P4): `McpHub::start`, `prompt_section`, `search` (the
-//! `ToolSearch` tool), `call` (`mcp__<server>__<tool>`), `close`. A `Conversation` holds what a tool loop found.
+//! Entry points: `McpHub::unstarted` + `bring_up_all` (the running Brain, `connectors.rs`) or `start`,
+//! `prompt_section`, `search` (the `ToolSearch` tool), `call` (`mcp__<server>__<tool>`), `report`,
+//! `close`. A `Conversation` holds what a tool loop found.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex as StdMutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use noesis_brain::json::{dumps_compact, Value};
@@ -29,6 +32,8 @@ const PASS_THROUGH: [&str; 4] = ["PATH", "HOME", "LANG", "UV_CACHE_DIR"];
 
 struct Conn {
     child: Child,
+    /// The process group, kept: `child.id()` is gone once the process has been waited for.
+    group: Option<u32>,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
     next_id: i64,
@@ -36,7 +41,7 @@ struct Conn {
 
 impl Drop for Conn {
     fn drop(&mut self) {
-        if let Some(pid) = self.child.id() {
+        if let Some(pid) = self.group {
             // SAFETY: only sends a signal to the server's own process group.
             unsafe {
                 libc::killpg(pid as i32, libc::SIGKILL);
@@ -135,7 +140,8 @@ async fn connect(server: &Server, home: &Path, uv: Option<&str>, start: Duration
             sink.clear();
         }
     });
-    let mut conn = Conn { child, stdin, stdout: BufReader::new(stdout), next_id: 0 };
+    let group = child.id();
+    let mut conn = Conn { child, group, stdin, stdout: BufReader::new(stdout), next_id: 0 };
     let init = conn.request(mcp::initialize, start).await?;
     conn.send(&mcp::initialized()).await?;
     let listed = conn.request(mcp::list_tools, start).await?;
@@ -146,16 +152,29 @@ async fn connect(server: &Server, home: &Path, uv: Option<&str>, start: Duration
 
 struct State {
     conn: Option<Conn>,
-    tools: Vec<Tool>,
-    instructions: Option<String>,
     backoff: u64,
     retry_at: Option<Instant>,
     last_error: Option<String>,
 }
 
+/// What others may read of a server without waiting for a start or a call to end.
+#[derive(Default, Clone)]
+struct Shown {
+    up: bool,
+    tools: Vec<Tool>,
+    instructions: Option<String>,
+}
+
 struct Slot {
     spec: Server,
     state: Mutex<State>,
+    shown: StdMutex<Shown>,
+}
+
+impl Slot {
+    fn shown(&self) -> MutexGuard<'_, Shown> {
+        self.shown.lock().unwrap_or_else(|p| p.into_inner())
+    }
 }
 
 /// What one tool loop has found with `ToolSearch` (P-MCP-03).
@@ -178,6 +197,8 @@ pub struct McpHub {
     uv: Option<String>,
     journal: Option<PathBuf>,
     timeouts: Timeouts,
+    /// Set by `close`: nothing is started again.
+    closed: AtomicBool,
 }
 
 fn sha(text: &str) -> String {
@@ -202,51 +223,102 @@ impl McpHub {
         Self::start_servers(mcp::parse(&text, secret), home, data_dir, uv, timeouts).await
     }
 
-    /// Start the given servers (none: no hub).
+    /// Start the given servers (none: no hub), one after another, and wait for them.
     pub async fn start_servers(servers: Vec<Server>, home: &Path, data_dir: Option<&Path>, uv: Option<String>,
                                timeouts: Timeouts) -> Option<McpHub> {
-        if servers.is_empty() {
-            return None;
-        }
-        let hub = McpHub {
-            slots: servers.into_iter().map(|spec| Slot { spec, state: Mutex::new(State {
-                conn: None, tools: Vec::new(), instructions: None, backoff: 0, retry_at: None, last_error: None,
-            }) }).collect(),
-            home: home.to_path_buf(),
-            uv,
-            journal: data_dir.map(|d| d.join("mcp-journal.jsonl")),
-            timeouts,
-        };
+        let hub = Self::unstarted(servers, home, data_dir, uv, timeouts)?;
         for slot in &hub.slots {
             hub.bring_up(slot, &mut *slot.state.lock().await).await;
         }
         Some(hub)
     }
 
+    /// The hub of these servers with none started yet (none: no hub).
+    pub fn unstarted(servers: Vec<Server>, home: &Path, data_dir: Option<&Path>, uv: Option<String>,
+                     timeouts: Timeouts) -> Option<McpHub> {
+        if servers.is_empty() {
+            return None;
+        }
+        Some(McpHub {
+            slots: servers.into_iter().map(|spec| Slot { spec, state: Mutex::new(State {
+                conn: None, backoff: 0, retry_at: None, last_error: None,
+            }), shown: StdMutex::new(Shown::default()) }).collect(),
+            home: home.to_path_buf(),
+            uv,
+            journal: data_dir.map(|d| d.join("mcp-journal.jsonl")),
+            timeouts,
+            closed: AtomicBool::new(false),
+        })
+    }
+
+    /// Start every server at once, so a slow one holds up no other.
+    pub async fn bring_up_all(self: &Arc<Self>) {
+        let mut set = tokio::task::JoinSet::new();
+        for i in 0..self.slots.len() {
+            let hub = self.clone();
+            set.spawn(async move {
+                let slot = &hub.slots[i];
+                let mut st = slot.state.lock().await;
+                if st.conn.is_none() {
+                    hub.bring_up(slot, &mut st).await;
+                }
+            });
+        }
+        while set.join_next().await.is_some() {}
+    }
+
     async fn bring_up(&self, slot: &Slot, st: &mut State) {
+        if self.closed.load(Ordering::SeqCst) {
+            return;
+        }
         match connect(&slot.spec, &self.home, self.uv.as_deref(), self.timeouts.start).await {
             Ok((conn, tools, instructions)) => {
-                *st = State { conn: Some(conn), tools, instructions, backoff: 0, retry_at: None, last_error: None };
+                // the server's name only: what a server says may hold its keys (P-MCP-05)
+                eprintln!("[Brain] connector {}: running, {} tool(s)", slot.spec.name, tools.len());
+                *st = State { conn: Some(conn), backoff: 0, retry_at: None, last_error: None };
+                *slot.shown() = Shown { up: true, tools, instructions };
             }
-            Err(e) => self.mark_down(st, e),
+            Err(e) => self.mark_down(slot, st, e),
         }
     }
 
-    fn mark_down(&self, st: &mut State, error: String) {
+    fn mark_down(&self, slot: &Slot, st: &mut State, error: String) {
+        if st.backoff == 0 {
+            eprintln!("[Brain] connector {}: not running", slot.spec.name);
+        }
         st.conn = None; // dropping it kills the process group
-        st.tools.clear();
+        {
+            let mut shown = slot.shown();
+            shown.up = false;
+            shown.tools.clear();
+        }
         st.backoff = mcp::next_backoff(st.backoff);
         st.retry_at = Some(Instant::now() + Duration::from_secs(st.backoff));
         st.last_error = Some(error);
     }
 
-    async fn revive_due(&self) {
+    /// Try the down servers whose wait has passed (one that is starting or in a call is left alone).
+    pub async fn revive_due(&self) {
         for slot in &self.slots {
-            let mut st = slot.state.lock().await;
+            let Ok(mut st) = slot.state.try_lock() else { continue };
             if st.conn.is_none() && st.retry_at.is_some_and(|t| Instant::now() >= t) {
                 self.bring_up(slot, &mut st).await;
             }
         }
+    }
+
+    /// Each server's name, whether it is running now, and the tools it offers. Never waits: a server
+    /// whose process has exited is marked down here; one busy starting or answering reads as it was.
+    pub fn report(&self) -> Vec<(String, bool, Vec<Tool>)> {
+        self.slots.iter().map(|slot| {
+            if let Ok(mut st) = slot.state.try_lock() {
+                if st.conn.as_mut().is_some_and(|c| !matches!(c.child.try_wait(), Ok(None))) {
+                    self.mark_down(slot, &mut st, "the connector stopped".into());
+                }
+            }
+            let shown = slot.shown();
+            (slot.spec.name.clone(), shown.up, shown.tools.clone())
+        }).collect()
     }
 
     /// Up servers, with when a down one will be tried again (seconds) — for logs and tests.
@@ -261,21 +333,14 @@ impl McpHub {
 
     /// The tools of the servers that are up.
     pub async fn tools(&self) -> Vec<Tool> {
-        let mut all = Vec::new();
-        for slot in &self.slots {
-            let st = slot.state.lock().await;
-            if st.conn.is_some() {
-                all.extend(st.tools.iter().cloned());
-            }
-        }
-        all
+        self.slots.iter().flat_map(|slot| slot.shown().tools.clone()).collect()
     }
 
     /// The prompt section with the connectors' instructions, if any.
-    pub async fn prompt_section(&self) -> Option<String> {
+    pub fn prompt_section(&self) -> Option<String> {
         let mut parts = Vec::new();
         for slot in &self.slots {
-            if let Some(i) = &slot.state.lock().await.instructions {
+            if let Some(i) = &slot.shown().instructions {
                 parts.push((slot.spec.name.clone(), i.clone()));
             }
         }
@@ -285,13 +350,7 @@ impl McpHub {
     /// `ToolSearch`: up to 5 tools of running servers; each becomes callable in this conversation.
     pub async fn search(&self, conv: &mut Conversation, query: &str) -> Vec<Tool> {
         self.revive_due().await;
-        let mut all = Vec::new();
-        for slot in &self.slots {
-            let st = slot.state.lock().await;
-            if st.conn.is_some() {
-                all.extend(st.tools.iter().cloned());
-            }
-        }
+        let all = self.tools().await;
         let found: Vec<Tool> = mcp::search(&all, query).into_iter().cloned().collect();
         for t in &found {
             conv.found.insert(t.name.clone());
@@ -315,7 +374,7 @@ impl McpHub {
             return Err(format!("no connector named {server:?}"));
         };
         let mut st = slot.state.lock().await;
-        let up = st.conn.is_some() && st.tools.iter().any(|t| t.name == name);
+        let up = st.conn.is_some() && slot.shown().tools.iter().any(|t| t.name == name);
         if let Some(why) = mcp::gate(up, conv.found.contains(name), mcp::allowed(&slot.spec, tool)) {
             return Err(why.to_string());
         }
@@ -334,7 +393,7 @@ impl McpHub {
                 (a, o)
             }
             Err(e) => {
-                self.mark_down(&mut st, e.clone());
+                self.mark_down(slot, &mut st, e.clone());
                 (Err(format!("the connector failed: {e}")), "failed")
             }
         };
@@ -345,8 +404,10 @@ impl McpHub {
 
     /// Stop every server (their process groups are killed).
     pub async fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
         for slot in &self.slots {
             slot.state.lock().await.conn = None;
+            *slot.shown() = Shown::default();
         }
     }
 }

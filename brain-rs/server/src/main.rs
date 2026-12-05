@@ -81,6 +81,20 @@ async fn main() {
             eprintln!("[Brain:{name}] hooks loaded from {}", home.join("hooks.json").display());
         }
     }
+    // The owner's connectors (D-MIND-13): started in the background, serving waits for none.
+    let connectors = launch.nous_home.as_ref().and_then(|home| {
+        noesis_brain_server::connectors::Connectors::start(
+            home,
+            launch.settings.data_dir.as_deref(),
+            launch.uv.clone(),
+            &|name| std::env::var(name).ok(),
+            noesis_brain_server::mcp::Timeouts::default(),
+        )
+    });
+    if let Some(c) = &connectors {
+        eprintln!("[Brain:{name}] starting connectors: {}", c.names().join(", "));
+        let _ = brain.connectors.set(c.clone());
+    }
     // The built-in research tools (P4L step 5c): a separate process the app names in NOUS_TOOLS.
     let mut builtin = None;
     if let Some(server) = launch.tools.clone() {
@@ -127,6 +141,9 @@ async fn main() {
     app.brain.close_hooks().await; // stopping the Brain stops every hook still running
     if let Some(tools) = builtin {
         tools.close().await;
+    }
+    if let Some(c) = connectors {
+        c.close().await;
     }
     if let Err(e) = served {
         eprintln!("[Brain] server stopped: {e}");

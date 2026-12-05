@@ -78,14 +78,16 @@ theorem search_only_matches {α} (score : α → Nat) (limit ms) :
 
 /-! ## Connector status (P-CHATLIB-03) -/
 
-/-- What is told of each configured server: its name, and that it is not running. -/
-def status (names : List String) : List (String × Bool) := names.map (fun n => (n, false))
+/-- What is told of each configured server: its name, and whether this Brain is running it
+    (`up`; the Python Brain starts none, so it is false for every name there). -/
+def status (up : String → Bool) (names : List String) : List (String × Bool) := names.map (fun n => (n, up n))
 
-theorem status_names_only (names) : (status names).map Prod.fst = names ∧ ∀ x ∈ status names, x.2 = false := by
+theorem status_names_only (up) (names) :
+    (status up names).map Prod.fst = names ∧ ∀ x ∈ status up names, x.2 = up x.1 := by
   constructor
   · simp [status, Function.comp_def]
   · intro x hx
-    simp [status] at hx
+    simp only [status, List.mem_map] at hx
     obtain ⟨_, _, rfl⟩ := hx
     rfl
 
