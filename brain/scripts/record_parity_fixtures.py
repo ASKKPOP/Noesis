@@ -56,6 +56,7 @@ from scripts.parity_grid_models import grid_models_fixture
 from scripts.parity_grid_chat import grid_chat_fixture
 from scripts.parity_float_repr import float_repr_fixture
 from scripts.parity_ticks import ticks_quiet_fixture
+from scripts.parity_grid_mind import ticks_grid_mind_fixture
 from scripts.parity_grid_ticks import ticks_grid_body_fixture
 from scripts.parity_clock import own_clock_fixture
 from scripts.parity_hooks_wired import hooks_wired_fixture
@@ -502,6 +503,13 @@ def prompts_fixture() -> dict[str, Any]:
         ("build_decision_prompt", ["learn the market", None, None]),
         ("build_decision_prompt", ["learn the market", "survey the stalls", ["never bid above budget"]]),
         ("build_decision_prompt", ["learn the market", "", []]),
+        ("build_decision_prompt", ["learn the market", None, None, {"here": "a", "here_name": "Agora", "reachable": []}]),
+        ("build_decision_prompt", ["learn the market", "survey the stalls", ["never bid above budget"],
+                                   {"here": "a", "here_name": "광장", "reachable": [
+                                       {"id": "g", "name": "Garden", "description": "é" * 130},
+                                       {"id": "l", "name": "Library", "description": ""}]}]),
+        ("build_decision_prompt", ["learn the market", None, None,
+                                   {"here": "a", "here_name": "Agora", "reachable": [{"id": "g", "name": "Garden", "description": "Roses."}]}]),
         ("build_skill_distill_prompt", ["earn a living", ["survey the market", "post a listing", "settle"]]),
         ("build_skill_distill_prompt", ["nothing done", []]),
         ("build_social_prompt", [[], [], [], None]),
@@ -526,7 +534,29 @@ def prompts_fixture() -> dict[str, Any]:
         "build_social_prompt": decision_prompts.build_social_prompt,
         "build_economic_decision_prompt": economic_prompts.build_economic_decision_prompt,
     }
-    return {"cases": [{"builder": name, "args": args, "prompt": fns[name](*args)} for name, args in calls]}
+    return {"cases": [{"builder": name, "args": args, "prompt": fns[name](*args)} for name, args in calls],
+            "places": [{"args": list(a), "places": decision_prompts.places_from(*a)} for a in _places_cases()]}
+
+
+def _places_cases() -> list[tuple[Any, ...]]:
+    """The roster and region feeds of ``ticks_grid_mind`` (the same shapes, a fixed DID)."""
+    from scripts.parity_grid_mind import DECISIONS, REGIONS, ROSTER  # noqa: PLC0415
+
+    did = "did:noesis:nous:kai"
+    out = []
+    for _, feeds in DECISIONS:
+        def read(path: str, key: str, feeds: dict[str, Any] = feeds) -> list[Any]:
+            status, text = feeds[path]
+            try:
+                data = json.loads(text.replace("{did}", did))
+            except ValueError:
+                return []
+            return data[key] if 200 <= status < 300 and isinstance(data, dict) and isinstance(data.get(key), list) else []
+
+        case = (did, read(ROSTER, "nous"), read(REGIONS, "regions"), read(REGIONS, "connections"))
+        if case not in out:
+            out.append(case)
+    return out
 
 
 # ── telos manager (goal handling) ───────────────────────────────────────────
@@ -854,6 +884,7 @@ FIXTURES = {
     "local_chat": local_chat_fixture,
     "ticks_quiet": ticks_quiet_fixture,
     "ticks_grid_body": ticks_grid_body_fixture,
+    "ticks_grid_mind": ticks_grid_mind_fixture,
     "own_clock": own_clock_fixture,
     "ticks_mind": ticks_mind_fixture,
     "llm_tools": llm_tools_fixture,

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rust Brain on Grid ticks (P4–P5): design — 2026-12-05</title>
-<meta name="description" content="Approved 2026-12-05, PR 1 built: how the Rust Brain comes to act on its own on a Grid, pull request by pull request.">
+<meta name="description" content="Approved 2026-12-05, PRs 1–3 built: how the Rust Brain comes to act on its own on a Grid, pull request by pull request.">
 <style>:root{--bg:#fbfaf7;--fg:#1d1c1a;--mute:#6b6760;--line:#e4e0d8;--acc:#b4532a;--code:#f3f0ea}
 @media (prefers-color-scheme:dark){:root{--bg:#161514;--fg:#ece9e3;--mute:#a19c93;--line:#34312d;--acc:#e08a5c;--code:#262422}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 "DM Sans","Inter Tight",sans-serif}
@@ -19,7 +19,7 @@ a{color:var(--acc)}</style>
 <body>
 <main>
 <h1>Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design</h1>
-<p><b>Status:</b> approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1 and 2 are built (§0a, §0b), PRs 3–9 are not. <b>Date:</b> 2026-12-04, <b>revised</b> 2026-12-05 against <code>origin/main</code> 18d0b099. <b>Parent plan:</b> <code>2026-12-02-rust-brain-port-plan.md</code> §4. §1–§4 come from reading code, before PR 1; nothing in them was run. Line numbers are from the first reading (7f1b3cc8); <code>handler.py</code> has changed since, so go by the function names.</p>
+<p><b>Status:</b> approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1, 2 and 3 are built (§0a, §0b, §0c); PRs 4–9 and 3b are not. <b>Date:</b> 2026-12-04, <b>revised</b> 2026-12-05 against <code>origin/main</code> 18d0b099. <b>Parent plan:</b> <code>2026-12-02-rust-brain-port-plan.md</code> §4. §1–§4 come from reading code, before PR 1; nothing in them was run. Line numbers are from the first reading (7f1b3cc8); <code>handler.py</code> has changed since, so go by the function names.</p>
 <h2>0. What changed on 2026-12-05</h2>
 <p class="ko" lang="ko">2026-12-05 변경: Grid의 404 문제는 해결됨(PR 288), Grid 도구 사용(use_grid)을 PR 3에 포함, 커넥터는 Rust 채팅에서 실행됨(PR 301), 모델 비용과 결정 D7·D8 추가.</p>
 <ul><li>The Grid blocker (§1.5) is fixed: an enrolled Nous gets its place on its first act (PR 288, D-PLACE-01). PR 0 is done.</li><li>The Python Brain's mind cycles can now use the Grid (<code>use_grid</code>, P-CYCLEGRID-01/02). PR 3 has to port it.</li><li>The Rust Brain now starts the owner's connectors (PR 301), which changes decision D5.</li><li><b>Found: a Nous' own vote does not reach the Grid today</b> (§1.6), so the voting half of PR 7 waits for decision D9.</li><li>Found: the research cycle and <code>use_grid</code> can pay through the Grid's tools, so they move to a PR 3b after PR 8a (D10).</li><li>Added: the model-call cost (§2a), the Grid's reply route (§3, risk 2), follower cadence, and decisions D7 and D8.</li></ul>
@@ -36,6 +36,12 @@ a{color:var(--acc)}</style>
 <p>Copied from the Python Brain as it is, and worth a decision (each needs a change in Python first):</p>
 <ul><li>A failed read is cached as an empty world, so the Nous "notices" everything vanish and later come back. Python's own comment says the last reading is kept instead; the code does not.</li><li>Built objects are read as "a object": the Grid's feed names their kind <code>function_type</code>, which neither Brain reads.</li><li>The Grid's parcel feed has no <code>owner</code> field, so a parcel changing hands is seen only through <code>status</code>.</li></ul>
 <p>Not ported here: the "world around you" block that the Python Brain adds to its system prompt.</p>
+<h2>0c. PR 3 built (2026-12-05)</h2>
+<p class="ko" lang="ko">PR 3 구현됨: Grid에서 Rust Brain이 스스로 생각합니다. 계획·결정·성찰·도구 사이클을 Grid 밖과 같은 주기로 실행하며, 결정에 따라 Agora에서 말하거나 연결된 장소로 걸어갈 수 있고, 도구 사용 내역은 해시로 Grid에 남깁니다. Grid의 도구 사이클에는 소유자의 커넥터를 쓰지 않습니다(구현 중 정한 사항, 변경 가능). Grid 도구 사용은 PR 3b입니다. 시험용 가짜 Grid와 가짜 모델로만 검증했습니다.</p>
+<p>On a Grid the Rust Brain now thinks: after posting the tick's batch it runs the planner, the decision, reflection and the tool cycle on the same schedule as off a Grid. A decision reads where the Nous stands and may speak in the Agora or walk to a listed place; what a tool cycle ran is mirrored to the Grid as digests. Properties <code>P-GRIDMIND-01…04</code> (<code>P-GRIDTICK-05</code> retired); fixture <code>ticks_grid_mind.json</code>, extended <code>prompts.json</code>. Stub Grids and a scripted model only, <b>not on production</b>.</p>
+<p>Where it differs from §2:</p>
+<ul><li>No <code>wire.rs</code>: the code is in <code>server/mind.rs</code>, <code>server/tool_loop.rs</code>, <code>server/grid.rs</code>.</li><li><b>A tool cycle on a Grid is not offered the owner's connectors</b> (decided while building; the owner may change it). Python offers only built-in tools in a cycle, and a connector's name would otherwise reach the Grid's audit chain.</li><li><code>use_grid</code> and Grid tools in a cycle wait for PR 3b, as §4 D10 says.</li></ul>
+<p>Copied from the Python Brain: the decision's system prompt names the place as last seen, before this step looks; a region feed that cannot be read leaves the place named by its id.</p>
 <h2>1. What exists and what is missing</h2>
 <p class="ko" lang="ko">현재 상태: Rust Brain(새 설치의 기본 엔진)은 Grid에 가입하고 채팅에 답하지만, 틱이 전달되지 않아 스스로는 아무것도 하지 않습니다. Python에서도 꺼져 있는 기능(수면, 스킬, 마음 이론)은 옮기지 않습니다. 또한 현재 Nous 스스로의 투표는 Grid에 도달하지 않습니다(코드로 확인, 재현 안 함).</p>
 <h3>1.1 Already in Rust</h3>

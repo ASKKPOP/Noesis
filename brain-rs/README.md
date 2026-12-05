@@ -32,7 +32,9 @@ The deterministic faculties frozen by `brain/parity/fixtures/`:
 | `pytext` | Python's whitespace and `str()` rules, where they change a result |
 
 The program itself is `server/` (chat, the local mind, joining a Grid; on a Grid each tick of the Grid's
-clock moves the body, lets it see what changed around it, and posts its actions). Not ported yet: the thinking cycles of a Nous on a Grid, the
+clock moves the body, lets it see what changed around it, posts its actions and starts the mind and tool cycle: it
+plans, decides (it may speak or walk), reflects and researches). Not ported yet: on a Grid, the conversation, peer-inbox, work, social, economic and property
+cycles and the Grid tools in a cycle; the
 offline action queue, the RPC surface and P2P.
 
 ## Test

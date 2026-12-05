@@ -5,12 +5,14 @@
 //! tools, each call passes the PreToolUse hooks (a reason blocks it), runs, fires PostToolUse, and its
 //! output goes back to the model; any other stop ends the loop with the model's text. The cycle: when
 //! the Nous is curious (curiosity ≥ 0.6), every 50 ticks at most, it researches its top goal for up to
-//! 6 turns and keeps what it learned as a memory. Off the Grid nothing is posted.
+//! 6 turns and keeps what it learned as a memory. Off the Grid nothing is posted. On a Grid what ran
+//! is mirrored to its audit chain as digests only (P-GRIDMIND-03), and the cycle uses the built-in
+//! tools alone: the owner's connectors and the Grid's tools are not offered to it there (PR 3b).
 //!
 //! The tools are a [`ToolSet`]: the Nous's built-in tools served by a connector (step 5c), or a
 //! stand-in in tests. A Brain with no tools has no tool cycle. Fixed by `ticks_tools.json`.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use noesis_brain::json::{Object, Value};
 use noesis_brain::pytext::{py_repr, truthy};
@@ -192,8 +194,10 @@ impl Brain {
     /// `_should_run_tool_cycle`: tools to use, 50 ticks since the last cycle, and curiosity at 0.6 or
     /// more (as the drives stood before this tick moves them).
     pub fn tool_cycle_due(&self, tick: i64) -> bool {
-        // With no built-in tools, only a running connector is worth a cycle (model calls).
-        if self.tools.get().is_none() && !self.connectors.get().is_some_and(|c| c.any_running()) {
+        // With no built-in tools, only a running connector is worth a cycle (model calls), and a
+        // cycle on a Grid uses none.
+        let connector = self.grid.get().is_none() && self.connectors.get().is_some_and(|c| c.any_running());
+        if self.tools.get().is_none() && !connector {
             return false;
         }
         let mind = self.lock_mind();
@@ -208,14 +212,24 @@ impl Brain {
 
     /// `_run_tool_cycle`: research the topic and keep what was learned. Never fails the tick.
     pub async fn tool_cycle(self: &Arc<Self>, tick: i64, topic: String) {
-        let connectors = self.connectors.get();
+        let link = self.grid.get();
+        let connectors = self.connectors.get().filter(|_| link.is_none());
         if self.tools.get().is_none() && connectors.is_none() {
             return;
         }
         let system = format!("{TOOL_SYSTEM}{}", connectors.map(|c| c.section()).unwrap_or_default());
         let tools = CycleTools { builtin: self.tools.get().cloned(), connectors: connectors.map(|c| c.session()) };
         let user = format!("Briefly research and learn something relevant to: {topic}");
-        let Ok(result) = run_tools(self, &self.llm, &tools, &system, &user, TOOL_TURNS, tick).await else { return };
+        let ran: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+        let record = |c: Call<'_>| ran.lock().unwrap_or_else(|p| p.into_inner()).push(crate::brain::tool_used(c.tool, c.output_sha256, c.is_error));
+        let hooks = RunHooks { on_call: Some(&record), ..RunHooks::default() };
+        let result = run_tools_with(self, &self.llm, &tools, &system, &user, TOOL_TURNS, tick, &hooks).await;
+        // what ran is mirrored to the Grid, also when the model then fails (`_mirror_tool_use`)
+        let actions = std::mem::take(&mut *ran.lock().unwrap_or_else(|p| p.into_inner()));
+        if let (Some(link), false) = (link, actions.is_empty()) {
+            link.post_actions(tick, actions).await;
+        }
+        let Ok(result) = result else { return };
         if truthy(Some(&result.final_text)) {
             let text = match &result.final_text {
                 Value::Str(t) => t.clone(),

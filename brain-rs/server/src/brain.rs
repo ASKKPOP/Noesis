@@ -258,7 +258,7 @@ pub fn now_isoformat() -> String {
 }
 
 /// `_tool_actions_from_trace`, one call: the digest alone, never the input or the output.
-fn tool_used(tool: &Value, output_sha256: &str, is_error: bool) -> Value {
+pub(crate) fn tool_used(tool: &Value, output_sha256: &str, is_error: bool) -> Value {
     let s = |x: &str| Value::Str(x.to_string());
     let metadata = Value::Object(vec![("tool_name".into(), tool.clone()), ("output_sha256".into(), s(output_sha256)), ("is_error".into(), Value::Bool(is_error))]);
     Value::Object(vec![("action_type".into(), s("tool_used")), ("channel".into(), s("")), ("text".into(), s("")), ("metadata".into(), metadata)])
@@ -388,6 +388,7 @@ impl Brain {
     /// Nous's system prompt, the mood settles, and an answered turn is kept as a memory.
     /// Nothing reaches the Grid. A model failure leaves the mood unsettled and no memory.
     pub async fn chat(&self, request: &ChatRequest) -> ChatAnswer {
+        let location = self.place();
         let system = {
             let telos = self.lock_telos().clone();
             let mut thymos = lock(&self.thymos);
@@ -396,7 +397,7 @@ impl Brain {
             self.fire_hook("ChatReceived", &request.text, seen, vec![("message".into(), Value::Str(request.text.clone()))]);
             let mut input = SystemPromptInput::new(&self.nous.psyche, &thymos, &telos);
             input.grid_name = &self.grid_name;
-            input.location = &self.location;
+            input.location = &location;
             build_system_prompt(&input)
         };
         let prompt = chat::prompt(&self.nous.psyche.name, &request.history, &request.text);
@@ -574,6 +575,7 @@ impl Brain {
         let grid = self.chat_grid_tools(&tick).await;
         let on_grid = grid.is_some();
         let seen = self.seen_tick();
+        let location = self.place();
         let system = {
             let telos = self.lock_telos().clone();
             let mut thymos = lock(&self.thymos);
@@ -581,7 +583,7 @@ impl Brain {
             self.fire_hook("ChatReceived", &request.text, seen, vec![("message".into(), Value::Str(request.text.clone()))]);
             let mut input = SystemPromptInput::new(&self.nous.psyche, &thymos, &telos);
             input.grid_name = &self.grid_name;
-            input.location = &self.location;
+            input.location = &location;
             build_system_prompt(&input)
         };
         let asked: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
@@ -822,7 +824,7 @@ impl Brain {
             ("mood", s(thymos.current_mood())),
             ("emotions", s(&thymos.describe())),
             ("active_goals", Value::List(telos.active_goals().iter().map(|g| s(&g.description)).collect())),
-            ("location", s(&self.location)),
+            ("location", s(&self.place())),
             ("did", s(&self.did)),
             ("grid_name", s(&self.grid_name)),
             ("psyche", psyche_dict),

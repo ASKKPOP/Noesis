@@ -65,6 +65,33 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 96 — 2026‑12‑05 · the mind and tool cycle on a Grid (P4 PR 3)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: on a Grid the Rust Brain runs the planner, decision, reflection and tool cycle after posting each tick’s batch; a decision reads where the Nous stands and may speak in the Agora or walk to a listed place; a cycle’s calls are mirrored to the Grid as name, output digest and error flag.</li>
+    <li><b>Same as Python</b>: <code>ticks_grid_mind.json</code> (prompts and every speak, move and tool_used batch) and three place cases added to <code>prompts.json</code>.</li>
+    <li><b>Decided while building (owner may change)</b>: a tool cycle on a Grid is not offered the owner’s connectors; Python offers only built-in tools there, and a connector’s name would otherwise reach the audit chain.</li>
+    <li><b>Behaviour change to know</b>: a Rust Nous on a Grid now speaks, walks and researches with its built-in tools with no order, once its model is up.</li>
+    <li><b>Retired</b>: P‑GRIDTICK‑05 (no model step on a Grid). The old property test failed as expected on the first full run and was rewritten around the on‑Grid schedule.</li>
+    <li><b>Copied from Python</b>: the decision’s system prompt names the place as last seen; a failed region feed leaves the place named by its id.</li>
+    <li><b>Not done</b>: PRs 4–9 and 3b (Grid tools in cycles). Not tried on a real Grid, a real model or production.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ GridMind.tla (3 places, 3 calls,      Lean GridMind (theorem)                      PBT (cases x seeds)  Mutation caught
+               3 decisions: 263,432 distinct states)
+P-GRIDMIND-01  MoveOnlyToAReadPlace, NoMoveOffAGrid,      mem_reachable, otherEnd_walkable,            10,000 x 10          TLC (move anywhere), PBT (move anywhere;
+               StepEnds (liveness)                        move_only_listed                                                  one-way walked back), parity (channel)
+P-GRIDMIND-02  SpeechGoesOneWay                           speech_goes_one_way                          10,000 x 10          TLC (posted off a Grid), PBT (kept, not posted)
+P-GRIDMIND-03  MirrorIsWhatRan, NoMirrorOffAGrid,         failure_keeps_calls, mirror_is_what_ran      10,000 x 10          TLC (mirror skipped), PBT (no mirror after failure)
+               CycleCloses (liveness)
+P-GRIDMIND-04  OnlyBuiltInOnAGrid                         grid_cycle_offers_builtin_only               10,000 x 10          TLC (connector on a Grid), PBT (offered; makes
+                                                                                                                            a cycle due)
+P-GRIDTICK-01..04 re-run with the mind started: 10,000 x 10; mutation (no mind on a Grid) caught.
+Lean mutations: 4 caught (a fifth was equivalent). Ten-seed run: 10 seeds x 10,000, no failure (about 450-530 walks and 2,500 reflections reached a seed).
+verification/run.sh twice: 66 TLA+ specs, 609 Lean theorems, standard axioms only. cargo test: 171 passed, 0 failed; clippy clean.
+Brain with the live differential tests: 1767 passed. Swift: 108 tests, 2 skipped, 0 failures. Invariant gates: pass.
+Not verified: a real Grid or model; the real built-in tools on a Grid; production.</pre>
+
   <h2>Session 95 — 2026‑12‑05 · world sight on a Grid (P4 PR 2)</h2>
   <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
   <ul>
