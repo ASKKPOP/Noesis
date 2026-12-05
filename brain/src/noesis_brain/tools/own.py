@@ -186,7 +186,7 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
         return _out({"learned": name})
 
     def my_connectors(_: dict[str, Any]) -> str:
-        # no Brain starts the owner's connectors yet, so none is running
+        # this Brain starts none of the owner's connectors (the Rust Brain does), so none is running
         return _out([{"name": n, "running": False} for n in configured_connectors(handler._nous_home)])
 
     def ask_owner(inp: dict[str, Any]) -> str:
