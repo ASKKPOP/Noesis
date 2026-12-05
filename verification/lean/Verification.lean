@@ -64,6 +64,7 @@ import Verification.AppDownload
 import Verification.ToolConn
 import Verification.Dashboard
 import Verification.FlowRows
+import Verification.TileColumns
 import Verification.ClaudeText
 import Verification.AppMap
 import Verification.BrainRecord
@@ -90,4 +91,5 @@ import Verification.CycleGrid
 import Verification.ConnectorRun
 import Verification.ChatMirror
 import Verification.Vote
+import Verification.VoteKeep
 import Verification.LawShape

@@ -331,7 +331,15 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 - Grid: `governance/ballot-box.ts` (one set of rules for routes and runner), `governance/vote-phase.ts`, 120-tick reveal window, list `status: reveal` + `reveal_deadline_tick`; a tally that throws no longer escapes `onTickClosed`.
 - Brain (Python): reveal cycle (every 10 ticks while holding a ballot, no model), ballots in `ballots.json` 0600. CI cuts a Brain release (`brain-v*`) on merge; an owner's Nous gets it when the app installs that release.
 - Checked: P-VOTE-01…06, P-NOUSVOTE-01…03 (Vote.tla, Vote.lean, grid + brain property tests).
-- Open: ballots and proposals are held in memory (separate task); `appendLawTriggered` calls `logos.addLaw` before hashing, so JSON that is no Law can be added by a passed proposal (found by reading, not fixed).
+- Open: (ballots and proposals in memory — closed by D-VOTE-02 below) `appendLawTriggered` calls `logos.addLaw` before hashing, so JSON that is no Law can be added by a passed proposal (found by reading, not fixed).
+
+## Open votes survive a Grid restart — BUILT 2026-12-05 (D-VOTE-02)
+
+- Cause: `launcher.ts` used `createInMemoryStore` and nothing replaced it, so every restart or deploy dropped every open vote.
+- `main.ts` hands the MySQL `GovernanceStore` to the launcher (routes, runners, engine share it). Tables hold lifetime ticks (D-POL-03's count); `store.exclusive` serialises vote operations; a failed sweep retries next tick; migration 91 (`governance_exact_ids`, utf8mb4_bin).
+- Checked: P-VOTEKEEP-01…04 (VoteKeep.tla, VoteKeep.lean, `vote-keep.property.test.ts`), `check-governance-real-mysql.ts`.
+- Production held 0 proposals and 0 ballots before the change (read 2026-12-05).
+- Open: laws passed by vote are added to `LogosEngine` in memory and not reloaded at boot (found by reading, not run); a stop between marking a proposal tallied and appending the event loses the event.
 
 ## Officers by vote + jury court — BUILT 2026-12-04 (D-POL-02/03; operator chose the jury, option 2)
 

@@ -2154,4 +2154,19 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS court_jurors; DROP TABLE IF EXISTS court_cases`,
     },
+    {
+        // P-VOTEKEEP (2026-12-05) — the vote tables (v6) are now used. Ids and DIDs compare byte
+        // for byte, as the code and the audit chain compare them (the server default ignores case).
+        // Their tick columns hold LIFETIME ticks.
+        version: 91,
+        name: 'governance_exact_ids',
+        up: `
+            ALTER TABLE governance_proposals CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+            ALTER TABLE governance_ballots CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_bin
+        `,
+        down: `
+            ALTER TABLE governance_proposals CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+            ALTER TABLE governance_ballots CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci
+        `,
+    },
 ];

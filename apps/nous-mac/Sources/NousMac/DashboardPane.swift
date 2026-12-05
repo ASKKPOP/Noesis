@@ -196,15 +196,15 @@ struct DashboardPane: View {
 
     @ViewBuilder private var statTiles: some View {
         let all = files.tasks
-        StatTile(label: "Goals", value: String(activeGoals.count), caption: "active")
-        StatTile(label: "Tasks", value: String(all.count), caption: "\(all.filter { $0.status == "pending" }.count) to do")
-        StatTile(label: "Done", value: String(all.filter { $0.status == "done" }.count), caption: "of \(all.count) tasks", tint: .green)
+        StatTile(label: "Goals", value: String(activeGoals.count), caption: "active", accent: .blue)
+        StatTile(label: "Tasks", value: String(all.count), caption: "\(all.filter { $0.status == "pending" }.count) to do", accent: .indigo)
+        StatTile(label: "Done", value: String(all.filter { $0.status == "done" }.count), caption: "of \(all.count) tasks", tint: .green, accent: .green)
         StatTile(label: "Failed", value: String(all.filter { $0.status == "failed" }.count), caption: "after 3 tries",
-                 tint: all.contains { $0.status == "failed" } ? coral : .primary)
-        StatTile(label: "Scheduled", value: String(files.scheduled.filter { $0.status == "pending" || $0.status == "started" }.count), caption: "jobs waiting")
-        StatTile(label: "Deeds", value: live?["praxis"]["total_deeds"].text ?? "", caption: "\(live?["praxis"]["repertoire_size"].text ?? "–") verbs")
-        StatTile(label: "Research", value: live?["synopsis"]["count"].text ?? "", caption: "digests")
-        StatTile(label: "Skills", value: String(files.skills.filter { $0.enabled && $0.problem == nil }.count), caption: "on of \(files.skills.count)")
+                 tint: all.contains { $0.status == "failed" } ? coral : .primary, accent: coral)
+        StatTile(label: "Scheduled", value: String(files.scheduled.filter { $0.status == "pending" || $0.status == "started" }.count), caption: "jobs waiting", accent: .teal)
+        StatTile(label: "Deeds", value: live?["praxis"]["total_deeds"].text ?? "", caption: "\(live?["praxis"]["repertoire_size"].text ?? "–") verbs", accent: .orange)
+        StatTile(label: "Research", value: live?["synopsis"]["count"].text ?? "", caption: "digests", accent: .purple)
+        StatTile(label: "Skills", value: String(files.skills.filter { $0.enabled && $0.problem == nil }.count), caption: "on of \(files.skills.count)", accent: .pink)
     }
 
     // MARK: Tasks

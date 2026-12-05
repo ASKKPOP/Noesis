@@ -58,6 +58,8 @@ export class GovernanceEngine {
      */
     private procurementDeps?: ProcurementBridgeDeps;
     private policeLawDeps?: PoliceLawDeps;
+    /** A sweep still waiting for the database: the next tick does not start a second one. */
+    private sweeping = false;
 
     constructor(
         private readonly audit: AuditChain,
@@ -108,27 +110,40 @@ export class GovernanceEngine {
      *
      * Never rejects: the clock calls this without waiting, so a rejection would stop the Grid
      * process. A proposal that cannot be applied is logged and the others are still tallied
-     * (P-VOTE-06).
+     * (P-VOTE-06). A database failure leaves the proposal open for a later tick (P-VOTEKEEP-04).
+     *
+     * Each tally runs inside the store's `exclusive`, so no commit or reveal lands between the
+     * count and the outcome, and one sweep runs at a time (P-VOTEKEEP-03).
      */
     async onTickClosed(currentTick: number): Promise<void> {
-        for (const p of await this.store.getOpenProposals()) {
-            try {
-                const committed = await this.store.getCommittedDidsForProposal(p.proposal_id);
-                const revealed = await this.store.getRevealsForProposal(p.proposal_id);
-                if (!tallyDue(currentTick, p.deadline_tick, committed.length, revealed.length)) continue;
-                await appendProposalTallied(this.audit, {
-                    proposal_id: p.proposal_id,
-                    currentTick,
-                    store: this.store,
-                    registry: this.registry,
-                    logos: this.logos,
-                    ringDeps: this.ringDeps,
-                    procurementDeps: this.procurementDeps,
-                    policeLawDeps: this.policeLawDeps,
-                });
-            } catch (err) {
-                console.error(`[governance] tally of ${p.proposal_id} failed:`, err instanceof Error ? err.message : err);
+        if (this.sweeping) return;
+        this.sweeping = true;
+        try {
+            for (const p of await this.store.getOpenProposals()) {
+                try {
+                    await this.store.exclusive(async () => {
+                        const committed = await this.store.getCommittedDidsForProposal(p.proposal_id);
+                        const revealed = await this.store.getRevealsForProposal(p.proposal_id);
+                        if (!tallyDue(currentTick, p.deadline_tick, committed.length, revealed.length)) return;
+                        await appendProposalTallied(this.audit, {
+                            proposal_id: p.proposal_id,
+                            currentTick,
+                            store: this.store,
+                            registry: this.registry,
+                            logos: this.logos,
+                            ringDeps: this.ringDeps,
+                            procurementDeps: this.procurementDeps,
+                            policeLawDeps: this.policeLawDeps,
+                        });
+                    });
+                } catch (err) {
+                    console.error(`[governance] tally of ${p.proposal_id} failed:`, err instanceof Error ? err.message : err);
+                }
             }
+        } catch (err) {
+            console.error('[governance] cannot read the open proposals:', err instanceof Error ? err.message : err);
+        } finally {
+            this.sweeping = false;
         }
     }
 
