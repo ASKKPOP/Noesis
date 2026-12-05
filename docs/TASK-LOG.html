@@ -85,7 +85,7 @@ P-NOUSVOTE-01..03   actions of the model     door_and_claims_do_not_count       
 TLC bounds: 2 proposals, 2 voters, window 2, clock 0..6: 429,099 distinct states; larger run (both Brains) 6,512,288.
 Mutations caught: TLA+ 6/6, Lean 5, property tests all tried (Grid, Brain, parity, main.ts wiring).
 Seeds 11 202 3003 40404 505050 6060606 70707 8808 919 1234567: Grid and Brain passed on all ten. TLC: all 61 specs pass; Vote.tla 2 clean runs. lake build: 2 clean runs, standard axioms only.
-Not verified: the Rust Brain; a Brain release (the Python change reaches owners with the next brain-v*); the commit hash in TLA+/Lean (the property tests run it).</pre>
+Not verified: the Rust Brain; an owner’s app installing the new Brain release (CI cuts it on merge); the commit hash in TLA+/Lean (the property tests run it).</pre>
 
   <h2>Session 90 — 2026‑12‑04 · four open figures on the Immigration Center's info wall</h2>
   <p class="sub">Class B (counts over a snapshot; the read writes nothing). TLA+ models how it is called over the lifecycle of passes, residences, Civic-DIDs and land. Operator: “Do all here”: counts only, on the open <code>GET /api/v1/immigration/info</code>, under Noēsis's own rules.</p>

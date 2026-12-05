@@ -325,7 +325,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 
 - Two causes: `main.ts` built the `/brain/actions` runners without `governanceDeps` (every propose / commit / reveal dropped while the route answered 200); and the Grid counted on the first tick at the deadline while the Brain revealed only after it.
 - Grid: `governance/ballot-box.ts` (one set of rules for routes and runner), `governance/vote-phase.ts`, 120-tick reveal window, list `status: reveal` + `reveal_deadline_tick`; a tally that throws no longer escapes `onTickClosed`.
-- Brain (Python): reveal cycle (every 10 ticks while holding a ballot, no model), ballots in `ballots.json` 0600. Reaches an owner's Nous only with the next Brain release (`brain-v*`).
+- Brain (Python): reveal cycle (every 10 ticks while holding a ballot, no model), ballots in `ballots.json` 0600. CI cuts a Brain release (`brain-v*`) on merge; an owner's Nous gets it when the app installs that release.
 - Checked: P-VOTE-01…06, P-NOUSVOTE-01…03 (Vote.tla, Vote.lean, grid + brain property tests).
 - Open: ballots and proposals are held in memory (separate task); `appendLawTriggered` calls `logos.addLaw` before hashing, so JSON that is no Law can be added by a passed proposal (found by reading, not fixed).
 
