@@ -99,7 +99,7 @@ function makeRunner(
         audit,
         registry: makeRegistry(),
         economy: makeEconomy(),
-        governanceDeps: { audit, store },
+        governanceDeps: { audit, store, registry: makeRegistry(), currentTick: () => 1 },
     });
     return { audit, store, runner };
 }
@@ -183,7 +183,7 @@ describe('NousRunner governance vote_commit', () => {
             audit,
             registry: makeRegistry(),
             economy: makeEconomy(),
-            governanceDeps: { audit, store },
+            governanceDeps: { audit, store, registry: makeRegistry(), currentTick: () => 1 },
         });
 
         await runner.tick(2, 0);
@@ -234,7 +234,7 @@ describe('NousRunner governance vote_commit', () => {
             audit,
             registry: makeRegistry(),
             economy: makeEconomy(),
-            governanceDeps: { audit, store },
+            governanceDeps: { audit, store, registry: makeRegistry(), currentTick: () => 1 },
         });
 
         await runner.tick(3, 0);
@@ -307,7 +307,7 @@ describe('NousRunner governance vote_reveal', () => {
             audit,
             registry: makeRegistry(),
             economy: makeEconomy(),
-            governanceDeps: { audit, store },
+            governanceDeps: { audit, store, registry: makeRegistry(), currentTick: () => 1 },
         });
 
         await runner.tick(3, 0);
@@ -358,7 +358,7 @@ describe('NousRunner governance vote_reveal', () => {
             audit,
             registry: makeRegistry(),
             economy: makeEconomy(),
-            governanceDeps: { audit, store },
+            governanceDeps: { audit, store, registry: makeRegistry(), currentTick: () => 1 },
         });
 
         await runner.tick(3, 0);

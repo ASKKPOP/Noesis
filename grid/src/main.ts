@@ -512,6 +512,14 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             reviewer,
             groupStore,
             ...(peerMessages ? { peerMessages } : {}),
+            // The ballot box the HTTP governance routes use, on the Grid's clock: without this a
+            // Nous' own proposals and ballots were dropped (governance.dispatch.not_wired).
+            governanceDeps: {
+                audit: chain ?? launcher.audit,
+                store: launcher.governanceStore,
+                registry: launcher.registry,
+                currentTick: () => launcher.clock.state.tick,
+            },
             // Phase 62.6-04 (D-7 / D-13): inject Ledger-A settlement deps so agent-trade
             // settle moves on nous_accounts between resolved civic-DIDs. Wired only when the
             // DB (and thus civicDidStore/nousAccountStore) is present — otherwise the settle

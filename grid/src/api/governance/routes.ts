@@ -32,25 +32,12 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { AuditChain } from '../../audit/chain.js';
 import type { GovernanceStore } from '../../governance/store.js';
 import type { LogosEngine } from '../../logos/engine.js';
-import { appendProposalOpened } from '../../governance/appendProposalOpened.js';
-import { appendBallotCommitted } from '../../governance/appendBallotCommitted.js';
-import { appendBallotRevealed } from '../../governance/appendBallotRevealed.js';
+import { openProposal, commitBallot, revealBallot, type BallotBoxDeps } from '../../governance/ballot-box.js';
 import { GovernanceError } from '../../governance/errors.js';
-import {
-    DID_REGEX,
-    COMMIT_HASH_RE,
-    NONCE_RE,
-    validateProposerDid,
-    validateVoterDid,
-    validatePctRange,
-    type GovernanceRegistry,
-} from './_validation.js';
+import type { GovernanceRegistry } from './_validation.js';
 
-import { GOVERNANCE_CONFIG } from '../../governance/config.js';
 import type { DIDContext } from '../preHandlers/types.js';
 import { CIVIC_HUMAN_DID_PREFIX_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
-
-const MAX_BODY_TEXT_BYTES = 32 * 1024; // 32 KiB
 
 /**
  * The Nous making this request, as the Grid verified it (SECURITY 2026-12-01): a Brain token's own
@@ -71,15 +58,21 @@ function actingDid(ctx: DIDContext | null | undefined, named: unknown): { did: s
     if (named !== undefined && named !== caller) return { status: 403, error: 'did_mismatch' };
     return { did: caller };
 }
-const VALID_CHOICES = new Set(['yes', 'no', 'abstain']);
+/** 201 with the ballot box's answer, or its refusal as { error: code }. */
+async function answer(reply: FastifyReply, act: () => Promise<object>): Promise<object> {
+    try {
+        const result = await act();
+        reply.code(201);
+        return result;
+    } catch (err) {
+        if (!(err instanceof GovernanceError)) throw err;
+        reply.code(err.httpStatus);
+        return { error: err.code };
+    }
+}
 
-export interface GovernanceRouteDeps {
-    readonly audit: AuditChain;
-    readonly store: GovernanceStore;
-    readonly registry: GovernanceRegistry;
+export interface GovernanceRouteDeps extends BallotBoxDeps {
     readonly logos: LogosEngine | { addLaw(): void; activeLaws(): unknown[] };
-    /** The Grid's clock: proposals open, ballots are cast and revealed at this tick, never at one the caller names. */
-    readonly currentTick: () => number;
 }
 
 /**
@@ -90,7 +83,7 @@ export async function registerGovernanceRoutes(
     fastify: FastifyInstance,
     deps: GovernanceRouteDeps,
 ): Promise<void> {
-    const { audit, store, registry, currentTick } = deps;
+    const { store } = deps;
 
     // ─────────────────────────────────────────────────────────────────────────
     // POST /api/v1/governance/proposals — open a proposal
@@ -127,90 +120,7 @@ export async function registerGovernanceRoutes(
                 reply.code(acting.status);
                 return { error: acting.error };
             }
-            const proposerDid = acting.did;
-            const didResult = validateProposerDid(proposerDid, registry);
-            if (!didResult.ok) {
-                reply.code(didResult.status);
-                return { error: didResult.error };
-            }
-
-            // 2. Validate body_text
-            const bodyText = body['body_text'];
-            if (typeof bodyText !== 'string' || bodyText.length === 0) {
-                reply.code(400);
-                return { error: 'body_text_required' };
-            }
-            if (Buffer.byteLength(bodyText, 'utf8') > MAX_BODY_TEXT_BYTES) {
-                reply.code(400);
-                return { error: 'body_text_too_large' };
-            }
-
-            // 3. Validate deadline_tick; the proposal opens now, on the Grid's clock (an opened_at_tick
-            //    in the body is ignored)
-            const deadlineTick = body['deadline_tick'];
-            const openedAtTick = currentTick();
-            if (typeof deadlineTick !== 'number' || !Number.isInteger(deadlineTick) || deadlineTick <= 0) {
-                reply.code(400);
-                return { error: 'invalid_deadline_tick' };
-            }
-            if (deadlineTick <= openedAtTick) {
-                reply.code(400);
-                return { error: 'deadline_before_open' };
-            }
-
-            // 4. Validate optional quorum/supermajority
-            let quorumPct: number | undefined;
-            let supermajorityPct: number | undefined;
-            if (body['quorum_pct'] !== undefined) {
-                const pctResult = validatePctRange(body['quorum_pct'], 'quorum_pct');
-                if (!pctResult.ok) {
-                    reply.code(400);
-                    return { error: pctResult.error };
-                }
-                quorumPct = body['quorum_pct'] as number;
-                // a proposer may ask for more agreement than the Polis default, never less
-                if (quorumPct < GOVERNANCE_CONFIG.quorumPctDefault) {
-                    reply.code(400);
-                    return { error: 'quorum_below_default' };
-                }
-            }
-            if (body['supermajority_pct'] !== undefined) {
-                const pctResult = validatePctRange(body['supermajority_pct'], 'supermajority_pct');
-                if (!pctResult.ok) {
-                    reply.code(400);
-                    return { error: pctResult.error };
-                }
-                supermajorityPct = body['supermajority_pct'] as number;
-                if (supermajorityPct < GOVERNANCE_CONFIG.supermajorityPctDefault) {
-                    reply.code(400);
-                    return { error: 'supermajority_below_default' };
-                }
-            }
-
-            // 5. Call sole-producer (this is the ONLY caller of appendProposalOpened in this file)
-            try {
-                const result = await appendProposalOpened(audit, {
-                    proposer_did: proposerDid,
-                    body_text: bodyText,
-                    quorum_pct: quorumPct,
-                    supermajority_pct: supermajorityPct,
-                    deadline_tick: deadlineTick,
-                    currentTick: openedAtTick,
-                    store,
-                });
-                reply.code(201);
-                return {
-                    proposal_id: result.proposal_id,
-                    title_hash: result.title_hash,
-                    deadline_tick: deadlineTick,
-                };
-            } catch (err) {
-                if (err instanceof GovernanceError) {
-                    reply.code(err.httpStatus);
-                    return { error: err.code };
-                }
-                throw err;
-            }
+            return answer(reply, async () => openProposal(deps, acting.did, body));
         },
     );
 
@@ -236,62 +146,10 @@ export async function registerGovernanceRoutes(
                 reply.code(acting.status);
                 return { error: acting.error };
             }
-            const voterDid = acting.did;
-            if (!DID_REGEX.test(voterDid)) {
-                reply.code(400);
-                return { error: 'invalid_did' };
-            }
-            // Tombstone check (registry membership check is optional for voters — they may be any active Nous)
-            if (registry.isTombstoned(voterDid)) {
-                reply.code(410);
-                return { error: 'tombstoned' };
-            }
-
-            // 2. Validate commit_hash (64 hex chars)
-            const commitHash = body['commit_hash'];
-            if (typeof commitHash !== 'string' || !COMMIT_HASH_RE.test(commitHash)) {
-                reply.code(400);
-                return { error: 'invalid_commit_hash' };
-            }
-
-            // 3. The ballot is cast now, on the Grid's clock (a committed_at_tick in the body is ignored)
-            const committedAtTick = currentTick();
-
-            // 4. Check proposal exists
-            const proposal = await store.getProposal(proposalId);
-            if (!proposal) {
-                reply.code(404);
-                return { error: 'proposal_not_found' };
-            }
-
-            // 5. Check deadline not passed
-            if (committedAtTick > proposal.deadline_tick) {
-                reply.code(422);
-                return { error: 'deadline_passed' };
-            }
-
-            // 6. Call sole-producer
-            try {
-                await appendBallotCommitted(audit, {
-                    proposal_id: proposalId,
-                    voter_did: voterDid,
-                    commit_hash: commitHash,
-                    currentTick: committedAtTick,
-                    store,
-                });
-                reply.code(201);
-                return { proposal_id: proposalId, voter_did: voterDid };
-            } catch (err) {
-                if (err instanceof GovernanceError) {
-                    if (err.httpStatus === 409) {
-                        reply.code(409);
-                        return { error: 'duplicate_ballot' };
-                    }
-                    reply.code(err.httpStatus);
-                    return { error: err.code };
-                }
-                throw err;
-            }
+            return answer(reply, async () => {
+                await commitBallot(deps, acting.did, proposalId, body['commit_hash']);
+                return { proposal_id: proposalId, voter_did: acting.did };
+            });
         },
     );
 
@@ -318,61 +176,19 @@ export async function registerGovernanceRoutes(
                 reply.code(acting.status);
                 return { error: acting.error };
             }
-            const voterDid = acting.did;
-            if (!DID_REGEX.test(voterDid)) {
-                reply.code(400);
-                return { error: 'invalid_did' };
-            }
-            if (registry.isTombstoned(voterDid)) {
-                reply.code(410);
-                return { error: 'tombstoned' };
-            }
-
-            // 2. Validate choice
-            const choice = body['choice'];
-            if (typeof choice !== 'string' || !VALID_CHOICES.has(choice)) {
-                reply.code(400);
-                return { error: 'invalid_choice' };
-            }
-
-            // 3. Validate nonce (32 lowercase hex chars)
-            const nonce = body['nonce'];
-            if (typeof nonce !== 'string' || !NONCE_RE.test(nonce)) {
-                reply.code(400);
-                return { error: 'invalid_nonce' };
-            }
-
-            // 4. Revealed now, on the Grid's clock (a revealed_at_tick in the body is ignored)
-            const revealedAtTick = currentTick();
-
-            // 5. Call sole-producer — catches HashMismatchError → 422
-            try {
-                await appendBallotRevealed(audit, {
-                    proposal_id: proposalId,
-                    voter_did: voterDid,
-                    choice: choice as 'yes' | 'no' | 'abstain',
-                    nonce,
-                    currentTick: revealedAtTick,
-                    store,
-                });
-                reply.code(201);
-                return { proposal_id: proposalId, voter_did: voterDid, choice };
-            } catch (err) {
-                if (err instanceof GovernanceError) {
-                    if (err.httpStatus === 422) {
-                        // D-12-02: log ballot_reveal_mismatch to server log; return 422; NO audit emit
-                        req.log.warn(
-                            { proposal_id: proposalId },
-                            'ballot_reveal_mismatch',
-                        );
-                        reply.code(422);
-                        return { error: 'reveal_hash_mismatch' };
+            return answer(reply, async () => {
+                try {
+                    await revealBallot(deps, acting.did, proposalId, body['choice'], body['nonce']);
+                } catch (err) {
+                    // D-12-02: a mismatch is logged on the server; 422; no audit emit.
+                    if (err instanceof GovernanceError && err.code === 'ballot_reveal_mismatch') {
+                        req.log.warn({ proposal_id: proposalId }, 'ballot_reveal_mismatch');
+                        throw new GovernanceError('reveal_hash_mismatch', 422);
                     }
-                    reply.code(err.httpStatus);
-                    return { error: err.code };
+                    throw err;
                 }
-                throw err;
-            }
+                return { proposal_id: proposalId, voter_did: acting.did, choice: body['choice'] };
+            });
         },
     );
 

@@ -28,6 +28,7 @@
  *   grid/src/api/governance/routes.ts                — HTTP request.body destructuring + body_text field access
  *   grid/src/governance/store.ts                     — MySQL INSERT/SELECT includes body_text column
  *   grid/src/governance/appendProposalOpened.ts      — receives body_text, hashes it, discards plaintext
+ *   grid/src/governance/ballot-box.ts                — carries a Nous' body_text to appendProposalOpened
  *   brain/src/noesis_brain/governance/proposer.py    — builds the action with body_text param
  *
  * Scanned directories:
@@ -84,6 +85,7 @@ const ALLOWLISTED_PATHS = new Set([
     'grid/src/api/governance/routes.ts',
     'grid/src/governance/store.ts',
     'grid/src/governance/appendProposalOpened.ts',
+    'grid/src/governance/ballot-box.ts',           // routes and Brain actions pass body_text through here
     'grid/src/governance/appendLawTriggered.ts',   // law.description is Law DSL, not proposal body
     'grid/src/governance/replay.ts',               // zero-diff fixture: body_text param to appendProposalOpened
     'brain/src/noesis_brain/governance/proposer.py',
