@@ -12,9 +12,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
+use noesis_brain::clock::{follow_step, GRID_ERROR_WAIT};
 use noesis_brain::enroll::{self, Outcome, Registration};
 use noesis_brain::json::{dumps_compact, Value};
 
+use crate::brain::Brain;
 use crate::grid_tools::{GridCaller, Request};
 use crate::hooks::BoxFuture;
 
@@ -217,8 +219,6 @@ pub const CATALOG_TTL: Duration = Duration::from_secs(600);
 
 /// `HEARTBEAT_SECONDS`: the presence keep-alive (Phase 41 SLEEP-01).
 pub const HEARTBEAT_SECONDS: u64 = 60;
-/// How often the clock is read (several times a tick, as the Python follower does).
-pub const CLOCK_SECONDS: u64 = 7;
 
 impl GridLink {
     pub fn new(base_url: &str, tokens: Arc<TokenManager>) -> GridLink {
@@ -312,25 +312,43 @@ impl GridLink {
         }
     }
 
-    /// Read the Grid's clock once; the new tick when it changed. A Grid that restarted (its tick
-    /// went back) is followed too. `None` on any error or an unreadable clock.
-    pub async fn read_clock(&self) -> Option<i64> {
+    /// Read the Grid's clock once (`fetch_clock`): its tick, kept as the Brain's, and the wait
+    /// before the next look. `None` on any error, a non-2xx answer or an unreadable clock, which
+    /// leaves the kept tick as it was.
+    pub async fn read_clock(&self) -> Option<(i64, f64)> {
         let (status, text) = self.get("/api/v1/grid/clock").await.ok()?;
-        if status != 200 {
+        if !(200..300).contains(&status) {
             return None;
         }
-        let body = enroll::read_body(&text);
-        let tick = match noesis_brain::json::get(&body, "tick") {
-            Some(noesis_brain::json::Value::Int(t)) if *t >= 0 => *t,
-            _ => return None,
-        };
-        let old = self.tick.swap(tick, std::sync::atomic::Ordering::SeqCst);
-        (old != tick).then_some(tick)
+        let (tick, wait) = noesis_brain::clock::grid_clock(&enroll::read_body(&text))?;
+        self.tick.store(tick, std::sync::atomic::Ordering::SeqCst);
+        Some((tick, wait))
     }
 }
 
-/// The heartbeat and clock loops of a Brain on a Grid (until the process ends).
-pub fn spawn_loops(link: Arc<GridLink>, say: Arc<dyn Fn(String) + Send + Sync>) {
+/// One look at the Grid's clock (`follow_once`): deliver at most one tick to the Brain, after a
+/// restart of the Grid starting its cycle markers over. Returns the seconds to wait before the
+/// next look. The Python follower also waits 2 s for a socket bridge to deliver first; nothing
+/// else delivers ticks to a Rust Brain on a Grid, so there is nothing to wait for.
+pub async fn follow_once(brain: &Arc<Brain>, last: &mut Option<i64>, say: &(dyn Fn(String) + Send + Sync)) -> f64 {
+    let Some(link) = brain.grid.get() else { return GRID_ERROR_WAIT };
+    let clock = link.read_clock().await;
+    let before = *last;
+    let step = follow_step(last, clock);
+    if step.restarted {
+        say(format!("[Brain] Grid clock went back ({} -> {}): the Grid restarted; cooldowns reset", before.unwrap_or(-1), link.tick()));
+        brain.reset_tick_markers();
+    }
+    if let Some(tick) = step.deliver {
+        brain.tick(tick).await;
+    }
+    step.wait
+}
+
+/// The heartbeat and clock loops of a Brain on a Grid (until the process ends). With `deliver`
+/// off (`BRAIN_CLOCK_FOLLOW=off`) the clock is still read, for chat, and no tick is delivered.
+pub fn spawn_loops(brain: Arc<Brain>, deliver: bool, say: Arc<dyn Fn(String) + Send + Sync>) {
+    let Some(link) = brain.grid.get().cloned() else { return };
     let (hb, s1) = (link.clone(), say.clone());
     tokio::spawn(async move {
         loop {
@@ -339,14 +357,14 @@ pub fn spawn_loops(link: Arc<GridLink>, say: Arc<dyn Fn(String) + Send + Sync>) 
         }
     });
     tokio::spawn(async move {
+        let mut last = None;
         loop {
-            let before = link.tick();
-            if let Some(tick) = link.read_clock().await {
-                if before > tick {
-                    say(format!("[Brain] Grid clock went back ({before} -> {tick}): the Grid restarted"));
-                }
-            }
-            tokio::time::sleep(Duration::from_secs(CLOCK_SECONDS)).await;
+            let wait = if deliver {
+                follow_once(&brain, &mut last, say.as_ref()).await
+            } else {
+                link.read_clock().await.map_or(GRID_ERROR_WAIT, |(_, wait)| wait)
+            };
+            tokio::time::sleep(Duration::from_secs_f64(wait)).await;
         }
     });
 }

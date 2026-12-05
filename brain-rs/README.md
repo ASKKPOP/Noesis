@@ -30,8 +30,9 @@ The deterministic faculties frozen by `brain/parity/fixtures/`:
 | `ffi` | the C interface the Mac app calls |
 | `pytext` | Python's whitespace and `str()` rules, where they change a result |
 
-Not ported yet: the goal ledger (task queue), the runtime, configuration, the Grid wire client and RPC
-surface, memory storage, the LLM router and loops, and P2P.
+The program itself is `server/` (chat, the local mind, joining a Grid; on a Grid each tick of the Grid's
+clock moves the body and posts its actions). Not ported yet: the thinking cycles of a Nous on a Grid, the
+offline action queue, the RPC surface and P2P.
 
 ## Test
 

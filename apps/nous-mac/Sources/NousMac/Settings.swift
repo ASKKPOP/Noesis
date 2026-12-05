@@ -63,7 +63,7 @@ struct AppSettings: Codable, Equatable {
         keepNousRunningAfterQuit = try c.decodeIfPresent(Bool.self, forKey: .keepNousRunningAfterQuit) ?? d.keepNousRunningAfterQuit
         managedBrainVersion = try c.decodeIfPresent(String.self, forKey: .managedBrainVersion) ?? d.managedBrainVersion
         // Saved before the engine switch existed: the default, except for a Nous that joins a Grid, which
-        // keeps the Python Brain it ran on (the Rust Brain joins a Grid but does not act on its own there yet).
+        // keeps the Python Brain it ran on (the Rust Brain joins a Grid but does not think by itself there yet).
         brainEngine = try c.decodeIfPresent(BrainEngine.self, forKey: .brainEngine)
             ?? (BrainLaunch.joinsGrid(self) ? .python : d.brainEngine)
     }
