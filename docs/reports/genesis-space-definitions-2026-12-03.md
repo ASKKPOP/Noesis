@@ -1562,7 +1562,9 @@ The shape: a round ring would bend the rooms (a 107.5 m room on a 70 m ring sits
 | 6 | Grid side (first Mac): registry and links follow the new addresses. | Publish order agreed on the stack. |
 | 7 | Publish; live checks twice; wiki, report, task log. | |
 
-Open questions: (1) wing F once empty: remove it (five wings) or keep it and give its 12 parcels a new purpose by Polis law; (2) keep the ids F-01-d1 … F-04-d3 or give new ids; (3) the Life Support Watch: in its module, or in a base hall round the hub; (4) the 616 outer hull hatches: keep or draw as plating.
+Your answers (2026-12-04): (1) wing F stays; once its plant has moved, its 12 parcels stay empty shells with no offer and no zone until the Polis zones them (D-V3-40); (2) new ids for the plant, P-01-d1 … P-04-d3, with an old-to-new table, and wing F keeps the F ids; (3) the Life Support Watch stays with the plant in its module; (4) the outer hull hatches stay, drawn as flush, low-key docking hatches.
+
+Next: the first Mac's ok on the published-shape change, then steps 3 to 7.
 
 ## The centre's halls in the demo (2026-12-04)
 

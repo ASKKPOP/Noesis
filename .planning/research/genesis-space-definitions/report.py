@@ -243,13 +243,14 @@ svg text{{font-family:var(--sans);font-size:12px;fill:var(--ink)}} svg .sm{{font
 <tr><td>5</td><td>Viewer: draw the modules and spokes.</td><td>Preview screenshots to you before publishing.</td></tr>
 <tr><td>6</td><td>Grid side (first Mac): parcel registry and links follow the new addresses.</td><td>Publish order agreed on the stack.</td></tr>
 <tr><td>7</td><td>Publish; live checks twice; wiki (architecture, a decision entry), report, task log.</td><td>&nbsp;</td></tr></table>
-<p><b>Open questions for you:</b></p>
+<p><b>Your answers (2026-12-04):</b></p>
 <ol class="steps">
-<li><b>Wing F itself, once empty:</b> remove it (Genesis keeps five wings), or keep its structure and give its 12 parcels a new purpose by Polis law (for example more homes or offices)?</li>
-<li><b>The parcel ids:</b> keep F-01-d1 … F-04-d3 (the definitions, interiors and links keep working), or give the plant new ids (for example P-01-d1)?</li>
-<li><b>The Life Support Watch:</b> stays in its module with the plant, or moves to a base hall round the hub (option 3's idea)?</li>
-<li><b>The 616 outer hull hatches</b> (plan A): keep them as docking hatches, or draw them as plating?</li>
+<li><b>Wing F stays</b>; once its plant has moved, its 12 parcels stay empty shells with no offer and no zone until the Polis zones them (a space's purpose is the Polis's, never assigned: D-V3-40).</li>
+<li><b>New ids for the plant</b>: P-01-d1 &hellip; P-04-d3, with an old-to-new table (F-0s-dk &rarr; P-0s-dk) so the definitions and the Grid's links keep working; wing F keeps the F ids for its own parcels.</li>
+<li><b>The Life Support Watch stays with the plant</b>, in its module (the move already puts it in the centre).</li>
+<li><b>The outer hull hatches stay</b>, drawn as flush, low-key docking hatches in the hull skin (the "no doors" rule is for rooms).</li>
 </ol>
+<p class="muted">Next: the first Mac's ok on the published-shape change (a new plant-module structure; 12 parcels with new ids and addresses; wing F's parcels unzoned), then steps 3 to 7.</p>
 
 
 <h2>4. The kit: outer shell</h2>
