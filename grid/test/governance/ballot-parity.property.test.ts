@@ -1,5 +1,5 @@
 /**
- * P-NOUSVOTE-01..03 — a Nous voting on its own (Brain action → NousRunner) is judged by the same
+ * P-NOUSVOTE-01, P-NOUSVOTE-02, P-NOUSVOTE-03 — a Nous voting on its own (Brain action → NousRunner) is judged by the same
  * law as the HTTP governance routes. Two worlds get the same generated sequence of proposals,
  * commits, reveals and clock steps: one over the routes, one over the runner. After every step
  * their records must agree; the runner's batch tick (the Brain's) is generated and must not count.

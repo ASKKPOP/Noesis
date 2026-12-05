@@ -35,7 +35,6 @@ import type { LogosEngine } from '../../logos/engine.js';
 import { openProposal, commitBallot, revealBallot, type BallotBoxDeps } from '../../governance/ballot-box.js';
 import { GovernanceError } from '../../governance/errors.js';
 import { revealDeadline, votePhase } from '../../governance/vote-phase.js';
-import type { GovernanceRegistry } from './_validation.js';
 
 import type { DIDContext } from '../preHandlers/types.js';
 import { CIVIC_HUMAN_DID_PREFIX_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
