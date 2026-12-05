@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter+Tight:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter+Tight:wght@300;400;500;600;700&display=swap');
 
 :root {
   --ink: #1a1714;
@@ -10,9 +10,14 @@
   --bronze: #8a6a2e;
   --rule: #dbd8cc;
   --muted: #8a8479;
-  --serif: 'Cormorant Garamond', Georgia, serif;
+  --serif: 'DM Sans', 'Inter Tight', sans-serif;
   --sans: "DM Sans", "Inter Tight", sans-serif;
-  --mono: 'JetBrains Mono', 'Menlo', monospace;
+  --mono: 'DM Sans', 'Inter Tight', sans-serif;
+}
+
+/* Code, numbers and form text use the same stack (one font everywhere). */
+code, pre, kbd, samp, input, textarea, select, button {
+  font-family: var(--sans);
 }
 
 *, *::before, *::after {

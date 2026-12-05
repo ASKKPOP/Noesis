@@ -11,7 +11,7 @@ const SCOPED_CSS = `
   --muted:#a9b6c4; --muted2:#6b7b8c; --text:#e6edf3;
   --accent:#5fb0e8; --accent2:#46e0d0; --req:#3fb950; --opt:#9a86ff;
   --prod:#e0764a; --warn:#d8b24a; --hosted:#5fb0e8; --local:#46e0d0; --vio:#9a86ff;
-  --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  --mono:'DM Sans','Inter Tight',sans-serif;
   --sans:'DM Sans','Inter Tight',sans-serif; }
 .noesis-diagram svg { width:100%; height:auto; display:block; }
 .noesis-diagram text { font-family:var(--sans); fill:var(--text); }

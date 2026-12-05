@@ -39,7 +39,7 @@ export default function PortalLandingView({ tier = 'anonymous', displayName, pen
                 <small className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#f472b6]">
                     {COPY.HERO_TAGLINE}
                 </small>
-                <h1 className="text-[34px] font-normal leading-tight text-[#e8e8ec] mt-2 mb-3" style={{ fontFamily: 'Cormorant Garamond, Georgia, serif' }}>
+                <h1 className="text-[34px] font-normal leading-tight text-[#e8e8ec] mt-2 mb-3" style={{ fontFamily: '"DM Sans", "Inter Tight", sans-serif' }}>
                     {COPY.HERO_H1}
                 </h1>
                 <p className="text-xl text-[#9a9aa6] leading-snug mb-6">

@@ -4,8 +4,8 @@
  * Root landing page — service information + Sign In / Join entry points + live virtual map.
  *
  * Design matches /portal/auth: dark #020610, live CyberGrid isometric city as
- * fixed background, Cormorant Garamond display serif, terracotta #da7a4e CTAs,
- * JetBrains Mono labels, glass panels (rgba bg + backdrop blur).
+ * fixed background, DM Sans / Inter Tight for every text, terracotta #da7a4e CTAs,
+ * glass panels (rgba bg + backdrop blur).
  *
  * The "virtual map" section is a transparent framed window — the live CyberGrid
  * canvas shows through it; full interactive map lives at /worldmap.
@@ -26,13 +26,13 @@ const MAP_SRC = `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/worldmap/orbital`;
 // ── Shared styles ────────────────────────────────────────────────────────────
 
 const SANS = '"DM Sans", "Inter Tight", sans-serif';
-const SERIF = '"Cormorant Garamond", Georgia, serif';
-const MONO = '"JetBrains Mono", monospace';
+const SERIF = '"DM Sans", "Inter Tight", sans-serif';
+const MONO = '"DM Sans", "Inter Tight", sans-serif';
 
 // TRON-style neon wordmark — the Noēsis brand mark, shared with the world map
-// HUD and docs/noesis-logo.html. Hollow Orbitron letters + cyan tube glow.
+// HUD and docs/noesis-logo.html. Hollow letters + cyan tube glow.
 const wordmarkStyle: React.CSSProperties = {
-    fontFamily: '"Orbitron", monospace',
+    fontFamily: '"DM Sans", "Inter Tight", sans-serif',
     fontSize: 24,
     fontWeight: 900,
     letterSpacing: '0.16em',
@@ -145,9 +145,6 @@ export default function LandingView() {
             fontFamily: SANS,
             color: '#f5f0ea',
         }}>
-            {/* Orbitron — required by the neon wordmark */}
-            <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@900&display=swap" rel="stylesheet" />
-
             {/* Live isometric city — full-screen non-interactive background */}
             <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
                 <CyberGridBg hideHud />

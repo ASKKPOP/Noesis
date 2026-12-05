@@ -507,7 +507,7 @@ function InstCard(props: {
 /* Inlined Claude theme — same :root vars + chrome rules as dashboard/public/system-map.html,
  * so the page renders identically without depending on spec.css (docs-only, not served). */
 const THEME_CSS = `
-:root{--bg:#faf9f5;--surface:#fff;--surface-2:#f3f1ea;--surface-3:#efece2;--border:#e7e3d8;--border-strong:#d9d4c6;--text:#1f1e1d;--text-mid:#4a4843;--text-dim:#78756c;--accent:#c96442;--accent-soft:#f0d9cf;--clay:#c96442;--sage:#5a7d6f;--amber:#b8862f;--blue:#4a6fa5;--plum:#8a6a9e;--ok:#4f8a5b;--warn:#c89a3c;--crit:#c25a4a;--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;--serif:"Tiempos Text","Iowan Old Style","Palatino Linotype",Georgia,"Times New Roman",serif;--sans:"DM Sans","Inter Tight",sans-serif;}
+:root{--bg:#faf9f5;--surface:#fff;--surface-2:#f3f1ea;--surface-3:#efece2;--border:#e7e3d8;--border-strong:#d9d4c6;--text:#1f1e1d;--text-mid:#4a4843;--text-dim:#78756c;--accent:#c96442;--accent-soft:#f0d9cf;--clay:#c96442;--sage:#5a7d6f;--amber:#b8862f;--blue:#4a6fa5;--plum:#8a6a9e;--ok:#4f8a5b;--warn:#c89a3c;--crit:#c25a4a;--mono:"DM Sans","Inter Tight",sans-serif;--serif:"DM Sans","Inter Tight",sans-serif;--sans:"DM Sans","Inter Tight",sans-serif;}
 .wrap{max-width:940px;margin:0 auto;padding:2.5rem 1.5rem 5rem;font-family:var(--sans);background:var(--bg);color:var(--text);line-height:1.65;-webkit-font-smoothing:antialiased;}
 .wrap *{box-sizing:border-box;}
 .topnav{display:flex;align-items:center;gap:.6rem;font-size:.82rem;color:var(--text-dim);margin-bottom:2.2rem;flex-wrap:wrap;}
