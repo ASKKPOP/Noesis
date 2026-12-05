@@ -51,6 +51,11 @@ class WorkCycle:
         # work_id -> the tick before which this Work is left alone
         self._wait_until: dict[str, int] = {}
 
+    def forget_waits(self) -> None:
+        """The Grid's clock started again: every wait was counted on the old one. A new
+        dict, so a cycle still running writes its waits into the old one."""
+        self._wait_until = {}
+
     async def run(self, tick: int) -> int:
         """Take this Nous's steps. Returns how many writes the Grid applied. Never raises."""
         try:
@@ -60,6 +65,7 @@ class WorkCycle:
             log.debug("work cycle: could not read the Works", exc_info=True)
             return 0
         applied = 0
+        waits = self._wait_until
         for card in cards:
             if applied >= self._per_cycle:
                 break
@@ -67,7 +73,7 @@ class WorkCycle:
             if step is None:
                 continue
             work_id = card["work_id"]
-            if self._wait_until.get(work_id, -1) > tick:
+            if waits.get(work_id, -1) > tick:
                 continue
             body = await self._body_for(step, card)
             new_card = None
@@ -79,10 +85,10 @@ class WorkCycle:
                 except Exception:
                     log.debug("work cycle: write failed", exc_info=True)
             if not isinstance(new_card, dict):
-                self._wait_until[work_id] = tick + self._retry_after
+                waits[work_id] = tick + self._retry_after
                 continue
             applied += 1
-            self._wait_until.pop(work_id, None)
+            waits.pop(work_id, None)
             if self._remember is not None:
                 try:
                     self._remember(self._memory_of(step, card, body or {}), tick)

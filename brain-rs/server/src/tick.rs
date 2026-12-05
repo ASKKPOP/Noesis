@@ -64,6 +64,11 @@ pub struct Mind {
     pub last_tool_tick: i64,
     /// `_last_conversation_tick` (`conversation.rs`).
     pub last_conversation_tick: i64,
+    /// `_last_work_tick` and the Works left alone (`work.rs`).
+    pub last_work_tick: i64,
+    pub work_waits: crate::work::Waits,
+    /// `_current_intent`: what the last decision was about; empty before the first.
+    pub intent: String,
     /// `_last_peer_inbox_tick` (`inbox.rs`).
     pub last_inbox_tick: i64,
     /// `_pending_actions`: what a cycle queued for the next tick's actions.
@@ -94,6 +99,9 @@ impl Default for Mind {
             failed_since_reflection: 0,
             last_tool_tick: -10_000,
             last_conversation_tick: -10_000,
+            last_work_tick: -10_000,
+            work_waits: Default::default(),
+            intent: String::new(),
             last_inbox_tick: -10_000,
             pending_actions: Vec::new(),
             aisthesis: Aisthesis::default(),
@@ -243,6 +251,8 @@ impl Brain {
         mind.last_tool_tick = fresh.last_tool_tick;
         mind.last_conversation_tick = fresh.last_conversation_tick;
         mind.last_inbox_tick = fresh.last_inbox_tick;
+        mind.last_work_tick = fresh.last_work_tick;
+        mind.work_waits.forget(); // its waits are ticks of the old count too
         mind.last_tick_seen = None;
     }
 

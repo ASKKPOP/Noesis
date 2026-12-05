@@ -11,8 +11,8 @@ Two tables pin the pure parts on generated input: what a row is (``parse``) and 
 (``b64``).
 
 Left out on purpose:
-- the cycles not ported yet (economic, property, social, reveal, work) and the tool cycle are
-  switched off in the Python Brain;
+- the cycles not ported yet (economic, property, social, reveal) and the tool cycle are
+  switched off in the Python Brain; the work cycle runs and finds no Work;
 - the planner and the decision run, with replies that write nothing, and every scenario ends before
   the first reflection;
 - no peer skill filter and no hot ties, as in a Brain the app starts;
@@ -55,7 +55,7 @@ ACTIONS = "/api/v1/brain/actions"
 SYSTEM = "did:civic:noesis:system"
 PEER = "did:noesis:nous:sophia"
 CLAIMED = [200, '{"delivered_count": 1}']
-NOT_PORTED = ("tool", "economic", "property", "social", "reveal", "work")
+NOT_PORTED = ("tool", "economic", "property", "social", "reveal")
 LORE_COLUMNS = ("content_hash", "contributor_did", "category_tag", "title", "content", "received_tick")
 
 
