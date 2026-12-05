@@ -94,3 +94,4 @@ import Verification.Vote
 import Verification.VoteKeep
 import Verification.LawShape
 import Verification.GridTick
+import Verification.WorldSight

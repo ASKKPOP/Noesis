@@ -5,8 +5,12 @@ follower chose, the batches posted to ``/api/v1/brain/actions`` (byte for byte, 
 presence), the cycle markers, and after chosen looks the state, hashes, drives and tables.
 The Rust Brain replays the same clock answers (``brain-rs/server/tests/grid_tick_parity.rs``).
 
-Not covered here: aisthesis, the conversation, work and peer-inbox cycles (later pull requests);
-every other Grid path answers 404, so they do nothing."""
+The ``world_*`` scenarios add aisthesis: the scripted Grid also answers the parcel and object
+feeds (``WORLD``, one pair for every ``SIGHT_EVERY`` looks), and each look records which feeds it
+read. In the other scenarios the feeds answer 404, so the Nous sees an empty world.
+
+Not covered here: the conversation, work and peer-inbox cycles (later pull requests); every other
+Grid path answers 404, so they do nothing."""
 from __future__ import annotations
 
 import asyncio
@@ -36,6 +40,59 @@ CIVIC = "did:civic:genesis:0007"
 SEED = bytes(range(32))
 CLOCK = "/api/v1/grid/clock"
 ACTIONS = "/api/v1/brain/actions"
+PARCELS = "/api/v1/civic/parcels"
+OBJECTS = "/api/v1/orbital/objects"
+#: Looks between two reads of the feeds (``_get_world_sight``).
+SIGHT_EVERY = 20
+
+
+def _feed(key: str, items: Any, status: int = 200) -> list[Any]:
+    return [status, json.dumps({key: items}, ensure_ascii=False)]
+
+
+def _parcels(items: Any, status: int = 200) -> list[Any]:
+    return _feed("parcels", items, status)
+
+
+def _objects(items: Any, status: int = 200) -> list[Any]:
+    return _feed("objects", items, status)
+
+
+_HOME = {"id": "p-001", "zone": "residential", "status": "available", "structure": None}
+_SHOP = {"id": "p-002", "zone": "shopping", "status": "owned", "owner": "did:civic:genesis:0001", "structure": "market"}
+_CORE = {"object_id": "o-1", "function_type": "solar", "zone": "orbit-1", "status": "active"}
+_DOCK = {"id": 2, "kind": "dock", "sector": "north", "status": "building"}
+#: Values the feeds may hold that the Python Brain turns into text.
+_ODD_PARCELS: list[Any] = [
+    7, "a string", None, [1, 2], {}, {"id": None, "zone": None, "status": None},
+    {"parcel_id": 12.5, "zone": 3, "status": True, "owner": {"did": "d", "n": [1, 2.0, "x'y"]}, "structure": [False, None]},
+    {"id": "dup", "zone": "first"}, {"id": "dup", "zone": "second", "status": "owned"}, {"id": "ünï-π", "zone": "광장 \U0001f30d"},
+]
+_ODD_OBJECTS: list[Any] = [
+    {"name": "beacon"}, {"type": "relay", "kind": None}, {"id": 1e300, "kind": {"a": 1}, "zone": ["z"]}, "not an object",
+    {"object_id": True, "id": False, "sector": 0, "status": 1e-7},
+]
+_MANY = [{"id": f"n-{i:03d}", "zone": "manufacture", "status": "available"} for i in range(20)]
+_LONG = [{"id": f"long-{i}", "zone": f"quarter of the {'very ' * 20}long name {i}", "status": "available"} for i in range(6)]
+
+#: (parcels, objects) the Grid serves for looks 1-20, 21-40, ... (a pair of [status, body]).
+WORLD: list[list[Any]] = [
+    [_parcels([_HOME, _SHOP]), _objects([_CORE])],                      # the first sight: nothing is noticed
+    [_parcels([_HOME, _SHOP]), _objects([_CORE])],                      # unchanged
+    [_parcels([{**_HOME, "status": "owned"}, _SHOP]), _objects([_CORE])],  # one change (below the memory threshold)
+    [_parcels([{**_HOME, "status": "owned"}]), _objects([_CORE, _DOCK])],  # one gone, one new
+    [_parcels(_MANY), _objects([{**_CORE, "status": "idle"}])],            # more than twelve changes
+    [_parcels(_MANY + _LONG), _objects([])],                               # a memory longer than 300 characters
+    [_parcels(_ODD_PARCELS), _objects(_ODD_OBJECTS)],
+    [_parcels([_HOME]), [500, ""]],                                        # one feed fails
+    [[503, ""], [503, ""]],                                                # both fail: all vanishes
+    [_parcels([_HOME, _SHOP]), _objects([_CORE])],                         # and is there again
+    [[200, "not json"], [200, "[1]"]],
+    [_parcels([_HOME]), _objects([_CORE])],
+    [[200, "{}"], _objects("no list")],
+    [_parcels([_HOME], 201), _objects([_CORE], 302)],
+    [_parcels({"p": 1}), [200, '{"parcels": []}']],
+]
 
 
 def _tick(tick: Any, rate: Any = 30000, status: int = 200) -> list[Any]:
@@ -83,6 +140,8 @@ class _Grid:
         self.posts: list[str] = []
         self.unsigned = 0
         self.other: set[str] = set()
+        self.feeds: dict[str, list[Any]] = {}
+        self.reads: list[str] = []
         self.url = ""
         self.runner: web.AppRunner | None = None
 
@@ -95,6 +154,11 @@ class _Grid:
         if request.method == "POST" and request.path == ACTIONS:
             self.posts.append(body.decode("utf-8"))
             return web.Response(status=POST_STATUS.get(len(self.posts) - 1, 200), body=b'{"accepted": 1}')
+        if request.method == "GET" and request.path in (PARCELS, OBJECTS):
+            self.reads.append(request.path)
+            if request.path in self.feeds:
+                status, text = self.feeds[request.path]
+                return web.Response(status=status, body=text.encode(), content_type="application/json")
         self.other.add(f"{request.method} {request.path}")
         return web.Response(status=404, text="not found")
 
@@ -129,12 +193,13 @@ def _markers(handler: Any) -> list[int]:
     return [handler._last_synopsis_tick, handler._last_plan_tick, handler._last_decision_tick, handler._last_tool_tick]
 
 
-async def _run(name: str, spec: dict[str, Any], looks: list[Any], snapshot_at: Any, tmp: Path) -> dict[str, Any]:
+async def _run(name: str, spec: dict[str, Any], looks: list[Any], snapshot_at: Any, tmp: Path,
+               config: str = KAI, world: list[list[Any]] | None = None) -> dict[str, Any]:
     grid = _Grid()
     await grid.start()
     data_dir = tmp / "brain-data"
     model = _closed_port_url()
-    app = create_brain_app(nous_name="kai", config_data=yaml.safe_load(KAI), data_dir=str(data_dir), llm_provider="ollama",
+    app = create_brain_app(nous_name="kai", config_data=yaml.safe_load(config), data_dir=str(data_dir), llm_provider="ollama",
                            ollama_host=model, small_model_override="qwen3:4b", primary_model_override="qwen3:4b",
                            large_model_override="qwen3:4b")
     handler = app.handler
@@ -155,7 +220,10 @@ async def _run(name: str, spec: dict[str, Any], looks: list[Any], snapshot_at: A
     try:
         for i, answer in enumerate(looks):
             grid.clock = answer
-            before = len(grid.posts)
+            if world is not None:
+                parcels, objects = world[i // SIGHT_EVERY]
+                grid.feeds = {PARCELS: parcels, OBJECTS: objects}
+            before, read = len(grid.posts), len(grid.reads)
             wait = await follow_once(client, handler, state, sleep=no_wait)
             await _brain_settle()
             posts = grid.posts[before:]
@@ -166,7 +234,8 @@ async def _run(name: str, spec: dict[str, Any], looks: list[Any], snapshot_at: A
             quiet = all('"action_type":"noop"' in p and p.count('"action_type"') == 1 for p in posts)
             # The long run records only what is not a plain noop batch; the digest covers the rest.
             if name != "long_body" or snap or not quiet:
-                step: dict[str, Any] = {"look": i, "wait": wait, "posts": posts, "markers": _markers(handler)}
+                step: dict[str, Any] = {"look": i, "wait": wait, "posts": posts, "markers": _markers(handler),
+                                        "reads": grid.reads[read:]}
                 if snap:
                     step.update(_snapshot(handler, data_dir, given))
                 steps.append(step)
@@ -174,7 +243,7 @@ async def _run(name: str, spec: dict[str, Any], looks: list[Any], snapshot_at: A
         await client.aclose()
         await grid.stop()
     assert grid.unsigned == 0, "a request without the Nous's token"
-    return {"name": name, "yaml": KAI, "nous_name": "kai", "did": handler.did, "civic_did": CIVIC,
+    return {"name": name, "yaml": config, "nous_name": "kai", "did": handler.did, "civic_did": CIVIC,
             "memories": spec["memories"], "tasks": spec["tasks"], "lore": spec["lore"], "steps": steps,
             "posted": total, "posts_sha256": everything.hexdigest()}
 
@@ -188,16 +257,25 @@ def ticks_grid_body_fixture() -> dict[str, Any]:
     lived = {"memories": MEMORIES, "tasks": TASKS, "lore": LORE}
     fresh: dict[str, Any] = {"memories": [], "tasks": [], "lore": []}
     long_looks = [_tick(t) for t in range(1, LONG_TICKS + 1)] + [_tick(1), _tick(2)]
+    world_looks = [_tick(t) for t in range(1, len(WORLD) * SIGHT_EVERY + 1)]
+    # The state right after each reading, and one look later (the percepts are gone again).
+    at_a_reading = lambda i: i % SIGHT_EVERY in (0, 1)  # noqa: E731
     try:
         out = []
-        for name, spec, looks, snapshot_at in (
-            ("kai_lived_in", lived, LOOKS, lambda i: True),
-            ("long_body", fresh, long_looks, lambda i: (i + 1) in LONG_STATES or i >= LONG_TICKS),
+        for name, spec, looks, snapshot_at, extra in (
+            ("kai_lived_in", lived, LOOKS, lambda i: True, {}),
+            ("long_body", fresh, long_looks, lambda i: (i + 1) in LONG_STATES or i >= LONG_TICKS, {}),
+            ("world_seen", lived, world_looks, at_a_reading, {"world": WORLD}),
+            ("world_floor", fresh, world_looks, at_a_reading,
+             {"world": WORLD, "config": KAI + "\naisthesis:\n  salience_floor: 0.5\n"}),
         ):
             with tempfile.TemporaryDirectory() as tmp, _env({}):
-                out.append(asyncio.run(_run(name, spec, looks, snapshot_at, Path(tmp))))
+                out.append(asyncio.run(_run(name, spec, looks, snapshot_at, Path(tmp), **extra)))
         return {"now_form": NOW_FORM.pattern, "seed_hex": SEED.hex(), "post_status": {str(k): v for k, v in POST_STATUS.items()},
-                "looks": {"kai_lived_in": LOOKS, "long_body": {"consecutive": LONG_TICKS, "then": [1, 2]}},
+                "looks": {"kai_lived_in": LOOKS, "long_body": {"consecutive": LONG_TICKS, "then": [1, 2]},
+                          "world_seen": {"consecutive": len(world_looks), "then": []},
+                          "world_floor": {"consecutive": len(world_looks), "then": []}},
+                "world": WORLD, "sight_every": SIGHT_EVERY,
                 "scenarios": out}
     finally:
         for logger in quiet:

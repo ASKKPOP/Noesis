@@ -5,6 +5,7 @@
 //! stays the live one until cut-over (R5).
 
 pub mod agents;
+pub mod aisthesis;
 pub mod ananke;
 pub mod bios;
 pub mod board;

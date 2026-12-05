@@ -269,6 +269,17 @@ impl GridLink {
         Some((status, noesis_brain::json::parse(&text)?))
     }
 
+    /// `fetch_parcels` / `fetch_objects`: the list under `key`, empty when the answer is not a 2xx
+    /// JSON object holding one.
+    pub async fn fetch_list(&self, path: &str, key: &str) -> Vec<noesis_brain::json::Value> {
+        use noesis_brain::json::{get, Value};
+        let Some((200..=299, Value::Object(body))) = self.get_json(path).await else { return Vec::new() };
+        match get(&body, key) {
+            Some(Value::List(items)) => items.clone(),
+            _ => Vec::new(),
+        }
+    }
+
     /// `_fetch_operator_settings`: the owner's settings for this Brain. `Err` stops the start, as
     /// the Python Brain exits when the Grid does not answer 200.
     pub async fn operator_settings(&self) -> Result<noesis_brain::json::Object, String> {

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use noesis_brain::aisthesis::Aisthesis;
 use noesis_brain::config::{parse_yaml, spawn, Nous};
 use noesis_brain::isotime::utc_isoformat;
 use noesis_brain::json::{self, Object, Value};
@@ -319,6 +320,7 @@ impl Brain {
         let nous = spawn(&settings.yaml)?;
         let config = parse_yaml(&settings.yaml)?;
         let bridge = BridgeGate::from_config(json::get(&config, "bridge"))?;
+        let aisthesis = Aisthesis::from_config(json::get(&config, "aisthesis"))?;
         let llm = build_router_with(&settings.llm, &config, grid_tiers)?;
         let (db, scratch) = match &settings.data_dir {
             Some(dir) => (Some(Mutex::new(Databases::open(dir, &settings.did).map_err(|Fault(e)| e)?)), None),
@@ -327,7 +329,7 @@ impl Brain {
         Ok(Brain {
             thymos: Mutex::new(nous.thymos.clone()),
             telos: Mutex::new(nous.telos.clone()),
-            mind: Mutex::new(Mind::default()),
+            mind: Mutex::new(Mind { aisthesis, ..Mind::default() }),
             tick_guard: TickGuard::default(),
             ledger: Mutex::new(store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?),
             mind_step_inflight: AtomicBool::new(false),
@@ -827,7 +829,7 @@ impl Brain {
             ("thymos", obj(vec![("mood", s(thymos.current_mood())), ("emotions", Value::Object(emotions))])),
             ("telos", obj(vec![("active_goals", Value::List(goals))])),
             ("memory_highlights", Value::List(highlights)),
-            ("aisthesis", obj(vec![("percept_count", Value::Int(0)), ("percepts", Value::List(Vec::new())), ("world_size", Value::Int(0))])),
+            ("aisthesis", self.lock_mind().aisthesis.snapshot()),
             ("praxis", praxis),
             ("synopsis", synopsis),
             ("scheduler", scheduler),

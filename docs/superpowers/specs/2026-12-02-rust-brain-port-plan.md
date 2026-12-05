@@ -225,4 +225,5 @@ when chosen; removing it is P7.
 
 **P3b part 2 built 2026-12-04.** The Rust stream on a Grid sends the working messages live (`chat_turn_with`, `run_tools_with` hooks, `ask_owner`, Stop), as the Python Brain does (fixture `grid_chat.json` stream scenarios; P-CHATCTL-04 in Rust). P3 still to do: the offline action queue, the WSS subscriber, the RPC socket. Then P4–P5: the mind acting on Grid ticks.
 
-**P4 PR 1 built 2026-12-05.** The Rust Brain acts on Grid ticks with its body (`P-GRIDTICK-01…05`, fixture `ticks_grid_body.json`). Order and decisions for the rest: `2026-12-04-rust-p4-p5-grid-ticks-design.md`.
+**P4 PR 1 built 2026-12-05.** The Rust Brain acts on Grid ticks with its body (`P-GRIDTICK-01…05`, fixture `ticks_grid_body.json`).
+**P4 PR 2 built 2026-12-05.** It perceives the parcels and built objects around it there (`P-SIGHT-01…04`). Order and decisions for the rest: `2026-12-04-rust-p4-p5-grid-ticks-design.md`.
