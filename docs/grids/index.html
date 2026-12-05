@@ -918,12 +918,21 @@ const M = {
   foil: new T.MeshStandardMaterial({ color: 0xffffff, map: foilTexture(), metalness: 1, roughness: 0.32, side: T.DoubleSide }),
   truss: new T.MeshStandardMaterial({ color: 0x9aa1ab, metalness: 0.7, roughness: 0.38 }),
   radiator: new T.MeshStandardMaterial({ color: 0xeceae4, metalness: 0.05, roughness: 0.75, side: T.DoubleSide }),
-  glass: new T.MeshStandardMaterial({ color: 0x223044, metalness: 0.9, roughness: 0.08 }),
   reactor: new T.MeshStandardMaterial({ color: 0x0e2230, emissive: 0x6fd8ff, emissiveIntensity: 2.2 }),
   gen: new T.MeshStandardMaterial({ color: 0x241a33, emissive: 0xb48cff, emissiveIntensity: 1.4, metalness: 0.4, roughness: 0.3 }),
   car: new T.MeshStandardMaterial({ color: 0x333333, emissive: 0xffc070, emissiveIntensity: 2.5 }),
   navR: new T.MeshBasicMaterial({ color: 0xff3030 }), navG: new T.MeshBasicMaterial({ color: 0x6fd8ff }),
+  armour: new T.MeshStandardMaterial({ color: 0x5a616b, map: panelTexture('#4a5059', 3), metalness: 0.6, roughness: 0.46 }),
+  bronze: new T.MeshStandardMaterial({ color: 0xb08a5a, metalness: 0.75, roughness: 0.35 }),
+  deck: new T.MeshStandardMaterial({ color: 0xe6e1d8, map: panelTexture('#e2ddd3', 4), metalness: 0.45, roughness: 0.5 }),
+  amber: new T.MeshBasicMaterial({ color: 0xff9a4a, toneMapped: false }), hallLit: new T.MeshBasicMaterial({ color: 0x6fd8ff, toneMapped: false }),
 };
+// the operations ring's lit sections: one at each ring hall's angle round the spine (the hall's frame in the model)
+function ringHallAngles(halls, x0, x1) { return (halls || []).filter(h => h.frame && h.frame.origin && h.frame.origin[0] >= x0 && h.frame.origin[0] < x1).map(h => Math.atan2(h.frame.origin[2], h.frame.origin[1])); }
+// the government core's stepped decks: four slabs along the spine from 35% of the section to just before the
+// Immigration sphere's front (nothing enters the sphere), radii stepping down toward it
+function coreDecks(x0, x1, rs) { const len = x1 - x0, xc = x0 + len * 0.65, front = xc - 23 * rs - 1, a = x0 + len * 0.35; if (front - a < 4) return [];
+  const w = (front - a) / 4; return [78, 64, 50, 38].map((r, i) => ({ x0: a + i * w, x1: a + (i + 1) * w, r: r * rs })); }
 M.spoke = M.hull.clone(); M.spoke.map = M.hull.map.clone(); M.spoke.map.repeat.set(2, 6); M.spoke.map.needsUpdate = true;
 function add(mesh, parent) { mesh.castShadow = true; mesh.receiveShadow = true; (parent || station).add(mesh); return mesh; }
 function put(m, p, r) { if (p) m.position.copy(p); if (r) m.rotation.copy(r); return add(m); }
@@ -960,13 +969,25 @@ function sectionBody(s, si) {
     legs.forEach(a => rod(radial(r, a, s.x0 + 24 * RS), radial(r, a, s.x1), 0.9, M.truss));
     for (let x = s.x0 + 24 * RS; x < s.x1 - st; x += st) legs.forEach((a, k) => { const b = legs[(k + 1) % 4]; rod(radial(r, a, x), radial(r, b, x + st), 0.5, M.truss); });
   } else if (s.name === 'operations_ring') { // the ring holds the Civic Center: model/src/hall.ts has the same radius and tube
-    ringX(xm, 48 * RS, 9 * RS, M.hull);
-    for (let k = 0; k < 4; k++) rod(radial(6 * RS, k * Math.PI / 2, xm), radial(40 * RS, k * Math.PI / 2, xm), 1.5, M.truss);
+    ringX(xm, 48 * RS, 9 * RS, M.armour); // a thick armoured torus (operator 2026-12-04, 3rd reference)
+    const arc = 0.42;
+    ringHallAngles(MODEL.halls, s.x0, s.x1).forEach(a => { // the hall's section lit, centred on the hall's own angle
+      const m = new T.Mesh(new T.TorusGeometry(48 * RS, 9.25 * RS, 12, 24, arc), M.hallLit); m.position.set(xm, 0, 0); m.rotation.set(0, Math.PI / 2, a + Math.PI / 2 - arc / 2); station.add(m); });
+    for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, m = new T.Mesh(new T.BoxGeometry(1.2, 0.5, 1.6), M.amber); m.position.copy(radial((48 + 9.3) * RS, a, xm)); m.lookAt(new T.Vector3(xm, 0, 0)); station.add(m); } // running lights
+    for (let k = 0; k < 4; k++) rod(radial(6 * RS, k * Math.PI / 2 + Math.PI / 4, xm), radial(40 * RS, k * Math.PI / 2 + Math.PI / 4, xm), 1.5, M.truss); // spokes between the halls
   } else if (s.name === 'government_core') { // the sphere holds the Immigration Center: model/src/hall.ts has the same radius and centre
     const xc = s.x0 + len * 0.65;
     cylX(s.x0 + len * 0.35, s.x0 + len * 0.55, 15 * RS, M.foil, 48);
     put(new T.Mesh(new T.SphereGeometry(23 * RS, 48, 32), M.hull), new T.Vector3(xc, 0, 0));
-    put(new T.Mesh(new T.SphereGeometry(23.4 * RS, 48, 32, 0, Math.PI * 2, 0, Math.PI / 3), M.glass), new T.Vector3(xc, 0, 0), new T.Euler(0, 0, -Math.PI / 2));
+    // no glass cap (D-V3-50: no windows). A layered disc of stepped decks on the hub side of the sphere, four docking arms
+    // where arrivals come in, bronze rims and amber deck-edge lights (operator 2026-12-04, 2nd reference)
+    const decks = coreDecks(s.x0, s.x1, RS);
+    decks.forEach(d => { cylX(d.x0, d.x1, d.r, M.deck, 64); cylX(d.x1 - Math.min(0.8, (d.x1 - d.x0) / 3), d.x1, d.r + 0.5, M.bronze, 64); });
+    if (decks.length) { const d0 = decks[0];
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, mid = (d0.x0 + d0.x1) / 2, arm = new T.Mesh(new T.BoxGeometry(Math.max(2, d0.x1 - d0.x0), 50 * RS, 10 * RS), M.hullDark);
+        arm.position.copy(radial(d0.r + 25 * RS, a, mid)); arm.rotation.x = a; add(arm);
+        const port = new T.Mesh(new T.BoxGeometry(Math.max(3, (d0.x1 - d0.x0) * 1.6), 8 * RS, 18 * RS), M.armour); port.position.copy(radial(d0.r + 54 * RS, a, mid)); port.rotation.x = a; add(port); }
+      for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, m = new T.Mesh(new T.BoxGeometry(0.6, 0.6, 1.4), M.amber); m.position.copy(radial(d0.r + 0.6, a, d0.x0 + 0.4)); m.lookAt(new T.Vector3(d0.x0 + 0.4, 0, 0)); station.add(m); } }
     ringX(s.x0 + len * 0.81, 36 * RS, 6 * RS, M.hullDark);
   } else {
     cylX(s.x0, s.x1, 12 * RS, M.hull, 48);
@@ -978,6 +999,10 @@ const HUB_N0 = station.children.length;
 cylX(HUB.x0, HUB.x1, HUB.radius, M.hull, 64);
 const genRing = ringX(HUB.gravityGeneratorX, HUB.radius * 1.42, 2.4 * RS, M.gen);
 for (let k = 0; k <= 3; k++) ringX(HUB.x0 + (HUB.x1 - HUB.x0) * (0.03 + 0.94 * k / 3), HUB.radius * 1.05, 1.6 * RS, M.hullDark);
+// service block clusters on the hub between the wings (operator 2026-12-04, 3rd reference): outside the hull, clear of
+// the collars and of the wings' spokes
+{ const L = HUB.x1 - HUB.x0; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6;
+    for (const f of [0.18, 0.24, 0.76, 0.82]) { const x = HUB.x0 + L * f, b = new T.Mesh(new T.BoxGeometry(L * 0.04, 5 * RS, 9 * RS), M.armour); b.position.copy(radial(HUB.radius + 2.5 * RS, a, x)); b.rotation.x = a; add(b); } } }
 LBL_SPOTS.push(['hub · gravity generator', new T.Vector3(HUB.gravityGeneratorX, HUB.radius * 1.8, 0)]);
 tagNew(station, HUB_N0, { type: 'hub' });
 const navs = [];
@@ -997,9 +1022,26 @@ function deckTexture(base, seed) {
   for (let i = 0; i <= 512; i += P) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
   g.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) for (const [dx, dy] of [[6, 6], [P - 6, 6], [6, P - 6], [P - 6, P - 6]]) g.fillRect(i * P + dx - 1.5, j * P + dy - 1.5, 3, 3); // rivets
   g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, 250, 512, 12); // walkway stripe
+  // operator 2026-12-04 (EXTERIOR.md, ref 1): recessed channels round the plates, conduit channels across some, hex
+  // hardpoints where equipment bolts on, and slat vents where heat goes out
+  g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3;
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const v = hash(i, j, seed, 13), x = i * P, y = j * P;
+    g.strokeRect(x + 7, y + 7, P - 14, P - 14);
+    if (v < 0.22) { g.fillStyle = 'rgba(0,0,0,.55)'; for (let q = 0; q < 4; q++) g.fillRect(x + 14, y + 16 + q * 7, P * 0.45, 3); }
+    else if (v < 0.36) { g.fillStyle = 'rgba(20,24,30,.8)'; g.beginPath(); for (let t = 0; t < 6; t++) { const a = t * Math.PI / 3; g.lineTo(x + P - 9 + 6 * Math.cos(a), y + P - 9 + 6 * Math.sin(a)); } g.fill(); }
+    else if (v < 0.5) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x + 7, y + P / 2 - 2, P - 14, 4); } }
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 M.deckIn = new T.MeshStandardMaterial({ color: 0xc9cdd4, map: deckTexture('#c4c8cf', 11), metalness: 0.55, roughness: 0.42 });
+// each wing's own hull skin (EXTERIOR.md): white plating on the home and office wings, weathered dark on the cargo wing,
+// gunmetal on the workshop wing, light grey on the plant wing; a wing not listed keeps the shared deck plating
+const SKIN = { A: '#e9e7e2', B: '#eeece8', C: '#5e4d40', D: '#dddbd6', E: '#41464d', F: '#d3d6d8' };
+const SKIN_MAT = new Map();
+function wingDeck(a, inner) {
+  const base = Object.hasOwn(SKIN, a.id) ? SKIN[a.id] : null; if (!base) return inner ? M.deckIn : M.deckOut;
+  const key = a.id + (inner ? 'i' : 'o'); if (!SKIN_MAT.has(key)) SKIN_MAT.set(key, new T.MeshStandardMaterial({ color: 0xffffff, map: deckTexture(base, inner ? 21 : 22), metalness: 0.5, roughness: 0.45 }));
+  return SKIN_MAT.get(key);
+}
 M.deckOut = new T.MeshStandardMaterial({ color: 0x8a919c, map: deckTexture('#80868f', 12), metalness: 0.6, roughness: 0.5 });
 M.trim = new T.MeshStandardMaterial({ color: 0xd8dbe0, metalness: 0.7, roughness: 0.3 });
 function strip(pa, pb, uvA, uvB, mat) {
@@ -1018,7 +1060,7 @@ function buildWing(a) {
   // the faces are plated in metres: one texture tile is DECK_TILE m along the wing and across it (no stretching)
   const arcLen = (r) => r * a.span, along1 = i => i / NSEG;
   const alongIn = i => i / NSEG * arcLen(a.rIn) / DECK_TILE, alongOut = i => i / NSEG * arcLen(a.rOut) / DECK_TILE;
-  const inner = strip(corner[0], corner[1], alongIn, alongIn, M.deckIn), outer = strip(corner[3], corner[2], alongOut, alongOut, M.deckOut);
+  const inner = strip(corner[0], corner[1], alongIn, alongIn, wingDeck(a, true)), outer = strip(corner[3], corner[2], alongOut, alongOut, wingDeck(a, false));
   [inner, outer].forEach(m => { const uv = m.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * a.W / DECK_TILE); uv.needsUpdate = true; grp.add(m); });
   const wt = windowTexture(a, null);
   a.sideMat = new T.MeshStandardMaterial({ map: wt, emissiveMap: wt, emissive: 0xffffff, emissiveIntensity: 1.25, metalness: 0.4, roughness: 0.5 });
@@ -1169,6 +1211,52 @@ function crustLayer(name, rows, k, rad, color, facade) {
   mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'crust:' + name;
   return mesh;
 }
+// ---------- each wing's module form (operator 2026-12-04; EXTERIOR.md) ----------
+// A landed exterior block keeps its exact volume; what stands in it is drawn in its wing's form: A a hab pod, B a faceted
+// armour pod, C a stack of cargo containers, D banded cylinders end to end, E an armoured hall with heat vents and a fan
+// radiator, F tanks and radiator fins. blockForm is pure: the parts in the block's own frame (x along the wing, y out of
+// the hull from the mount's foot, z across), every one inside [-L/2, L/2] x [0, H] x [-W/2, W/2]. p: 'box', 'cyl' (axis
+// along x, 24 sides), 'cyl8' (8 sides), 'disc' (axis along y). Colours are armour tones, cargo colours (wing C only) or a
+// light (glow); never a window.
+const FORM_SKIRT = 0.55;
+const CARGO = [[0.85, 0.41, 0.18], [0.18, 0.56, 0.62], [0.9, 0.85, 0.75], [0.29, 0.33, 0.39], [0.54, 0.29, 0.16], [0.75, 0.34, 0.23], [0.24, 0.48, 0.54]];
+const BANDS = [[0.69, 0.38, 0.23], [0.31, 0.43, 0.54], [0.54, 0.42, 0.29], [0.42, 0.36, 0.48]];
+const POD = [0.93, 0.93, 0.91], SHELL = [0.94, 0.93, 0.91], DARK = [0.24, 0.26, 0.29], GUN = [0.29, 0.31, 0.34], CYAN = [0.44, 0.85, 1], AMBER = [1, 0.54, 0.23], TANK = [0.95, 0.95, 0.94], FIN = [0.79, 0.8, 0.82];
+function blockForm(wing, b, hh) {
+  const L = Math.max(0.2, Number(b.L) || 0), W = Math.max(0.2, Number(b.W) || 0), H = Math.max(0.2, Number(b.H) || 0), out = [];
+  const y0 = Math.min(FORM_SKIRT, H * 0.4), hy = H - y0, rmax = Math.min(hy, W) / 2;
+  const push = (p, c, sz, col, glow) => out.push({ p, c, s: sz, col, glow: !!glow });
+  if (wing === 'A') {        // a hab pod with a light band at its middle
+    const r = rmax * 0.92, cy = y0 + rmax;
+    push('cyl', [0, cy, 0], [L - Math.min(1, L * 0.1), 2 * r, 2 * r], POD); // a gap at each end: one pod per block, not a pipe
+    push('cyl', [0, cy, 0], [Math.min(0.8, L * 0.08), 2 * rmax, 2 * rmax], CYAN, true);
+  } else if (wing === 'B') { // a faceted armour pod, its ends lit
+    const r = rmax * 0.93, cy = y0 + rmax, e = Math.min(0.4, L * 0.05);
+    push('cyl8', [0, cy, 0], [L - 2 * e, 2 * r, 2 * r], SHELL);
+    for (const sg of [-1, 1]) push('cyl8', [sg * (L / 2 - e / 2), cy, 0], [e, 2 * rmax, 2 * rmax], CYAN, true);
+  } else if (wing === 'C') { // cargo containers stacked in rows, colour by kind of goods
+    const nx = Math.max(1, Math.min(8, Math.floor(L / 3.1))), nz = Math.max(1, Math.min(4, Math.floor(W / 4.8))), ny = Math.max(1, Math.min(4, Math.floor(hy / 2.7)));
+    const cx = L / nx, cz = W / nz, cyh = hy / ny;
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const stack = 1 + Math.floor(hh(40 + i * 7 + k) * ny);
+      for (let j = 0; j < stack; j++) push('box', [-L / 2 + (i + 0.5) * cx, y0 + (j + 0.5) * cyh, -W / 2 + (k + 0.5) * cz], [cx * 0.9, cyh * 0.92, cz * 0.9], CARGO[Math.floor(hh(60 + i * 11 + k * 3 + j) * CARGO.length)]); }
+  } else if (wing === 'D') { // banded cylinder modules joined end to end
+    const n = L > 24 ? 3 : L > 8 ? 2 : 1, gap = n > 1 ? Math.min(0.8, L * 0.05) : 0, seg = (L - gap * (n - 1)) / n, r = rmax * 0.92, cy = y0 + rmax, band = BANDS[Math.floor(hh(70) * BANDS.length)];
+    for (let i = 0; i < n; i++) { const x = -L / 2 + i * (seg + gap) + seg / 2;
+      push('cyl', [x, cy, 0], [seg, 2 * r, 2 * r], POD);
+      push('cyl', [x - seg / 2 + Math.min(0.5, seg * 0.1) / 2, cy, 0], [Math.min(0.5, seg * 0.1), 2 * rmax, 2 * rmax], band);
+      if (i < n - 1) push('cyl', [x + seg / 2 + gap / 2, cy, 0], [gap, r, r], GUN); }
+  } else if (wing === 'E') { // an armoured hall (the chamfered body is the crust layer), heat vents, a fan radiator on top
+    for (let k = 0; k < 3; k++) push('box', [-L * 0.25 + k * L * 0.25, y0 + hy * 0.25, W / 2 - 0.03], [L * 0.16, Math.min(0.18, hy * 0.08), 0.05], AMBER, true);
+    const fr = Math.min(L, W) * 0.22; push('disc', [0, H - 0.05, 0], [2 * fr, 0.1, 2 * fr], DARK); push('disc', [0, H - 0.08, 0], [2 * fr * 1.08, 0.04, 2 * fr * 1.08], AMBER, true); // the rim shows round the dark fan
+  } else if (wing === 'F') { // two tanks along the block, radiator fins across its far end
+    const r = Math.min(hy / 2, W / 4) * 0.9, tl = L * 0.55;
+    for (const sg of [-1, 1]) push('cyl', [-L / 2 + tl / 2 + L * 0.03, y0 + r, sg * W / 4], [tl, 2 * r, 2 * r], TANK);
+    const n = Math.max(1, Math.floor(L * 0.35 / 0.9)), slot = L * 0.35 / n;
+    for (let i = 0; i < n; i++) push('box', [L / 2 - L * 0.35 + (i + 0.5) * slot, y0 + hy * 0.45, 0], [Math.min(0.12, slot * 0.5), hy * 0.9, W * 0.9], FIN);
+  }
+  return out;
+}
+const FORMS = []; // per block: its wing, block and parts (the test handle reads it)
 const CRUST = {};
 {
   const all = (MODEL.exteriors || []).flatMap(e => { const a = WING_BY.get(e.wing); return a ? e.blocks.map(b => [a, b]) : []; });
@@ -1183,14 +1271,15 @@ const CRUST = {};
     const hh = k => hash(i, a.id.charCodeAt(0), 5, k);
     // armour tones only: light armour, white armour, mid armour, dark machine (no bronze, no Earth materials)
     const ARM = [[0.79, 0.80, 0.83], [0.92, 0.92, 0.89], [0.54, 0.57, 0.61], [0.23, 0.25, 0.27]];
-    const tone = ARM[Math.min(3, Math.floor(hh(36) * 4))];
+    const tone = a.id === 'E' ? ARM[hh(36) < 0.2 ? 2 : 3] : ARM[Math.min(3, Math.floor(hh(36) * 4))]; // wing E: gunmetal halls (EXTERIOR.md)
     const lit = Math.max(0, Math.min(1, Number(b.lit) || 0)), seed = Math.floor(hh(38) * 997);
     const at = h => foot.clone().addScaledVector(n, h);
     PICK_PTS.push({ p: at(b.H / 2), info: { type: 'block', a, b, i } });
     // the standoff mount: a dark frame narrower than the module, bolted to the hull (never a wider plinth)
     skirt.push([at(SKIRT_H / 2), q, [Math.max(0.6, b.L - 1.2), SKIRT_H, Math.max(0.6, b.W - 1.2)], [0.23, 0.25, 0.27], 0, seed]);
-    // the module: one chamfered armour body, the block's full height above the mount
-    body.push([at(SKIRT_H + (b.H - SKIRT_H) / 2), q, [b.L, b.H - SKIRT_H, b.W], tone, lit, seed]);
+    // the module: wing E's armoured hall is the chamfered armour body; other wings draw their form (blockForm)
+    const form = blockForm(a.id, b, hh); FORMS.push({ wing: a.id, b, parts: form, foot, q, t, n, c });
+    if (a.id === 'E' || !form.length) body.push([at(SKIRT_H + (b.H - SKIRT_H) / 2), q, [b.L, b.H - SKIRT_H, b.W], tone, lit, seed]);
   });
   CRUST.blocks = crustLayer('body', body, 1, 0.5, 0xffffff, true); // first: tests find the crust by its count; k = 1 is a 45° chamfer
   CRUST.tiers = crustLayer('tier', tier, 1, 0.5, 0xffffff, true); // none: no setback tiers on a space module
@@ -1199,6 +1288,23 @@ const CRUST = {};
   station.add(CRUST.blocks, CRUST.tiers, CRUST.skirts, CRUST.plant);
   LOOK_LAYERS.push(CRUST.plant);
   applyLook();
+  // the forms, as a few instanced meshes: one per primitive and finish
+  const GEO = { box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(0.5, 0.5, 1, 24, 1).rotateZ(Math.PI / 2), cyl8: new T.CylinderGeometry(0.5, 0.5, 1, 8, 1).rotateZ(Math.PI / 2), disc: new T.CylinderGeometry(0.5, 0.5, 1, 24, 1) };
+  const bins = new Map(), mx = new T.Matrix4(), P = new T.Vector3(), Sc = new T.Vector3(), col = new T.Color();
+  FORMS.forEach(f => f.parts.forEach(pt => { const key = pt.p + (pt.glow ? '|glow' : ''); if (!bins.has(key)) bins.set(key, []); bins.get(key).push([f, pt]); }));
+  CRUST.forms = [];
+  for (const [key, list] of bins) {
+    const [prim, glow] = key.split('|'), mat = glow ? new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }) : new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.45, roughness: 0.48 });
+    const mesh = new T.InstancedMesh(GEO[prim], mat, list.length);
+    list.forEach(([f, pt], i) => {
+      P.copy(f.foot).addScaledVector(f.t, pt.c[0]).addScaledVector(f.n, pt.c[1]).addScaledVector(f.c, pt.c[2]);
+      mesh.setMatrixAt(i, mx.compose(P, f.q, Sc.set(pt.s[0], pt.s[1], pt.s[2])));
+      mesh.setColorAt(i, col.setRGB(pt.col[0], pt.col[1], pt.col[2], T.SRGBColorSpace));
+    });
+    mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.frustumCulled = false; mesh.castShadow = !glow; mesh.receiveShadow = !glow; mesh.name = 'form:' + key;
+    station.add(mesh); CRUST.forms.push(mesh);
+  }
 }
 // ---------- structure detail, from detail/<area>.json: ribs, plating, windows, antennas, dishes, radiators, ports… ----------
 // Every part is built in its own surface frame - e1 along (the wing / the spine axis), e2 across, e3 out of the hull,
@@ -2461,7 +2567,7 @@ function frame(now) {
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { earth: { GEO, subsolar, geoWorld, sunWorld, EARTH_ROT, EARTH_STATE, EARTH_IMG, SUN, EC, RE, ALT, orbitGroup, earthTilt }, traffic: { setTraffic, TRAFFIC, trafficLines, trafficPlan, TRAFFIC_URL, TRAFFIC_MINUTES, TRAFFIC_MAX }, court: { setCourt, COURT, courtLines, attachCourtBoard, COURT_URL, COURT_LABEL }, controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
+window.__gridScene = { forms: { blockForm, FORMS, ringHallAngles, coreDecks, FORM_SKIRT }, earth: { GEO, subsolar, geoWorld, sunWorld, EARTH_ROT, EARTH_STATE, EARTH_IMG, SUN, EC, RE, ALT, orbitGroup, earthTilt }, traffic: { setTraffic, TRAFFIC, trafficLines, trafficPlan, TRAFFIC_URL, TRAFFIC_MINUTES, TRAFFIC_MAX }, court: { setCourt, COURT, courtLines, attachCourtBoard, COURT_URL, COURT_LABEL }, controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
 
       })();
       embedBridge(grid, data.commit);

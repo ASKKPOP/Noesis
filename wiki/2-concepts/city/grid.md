@@ -30,7 +30,9 @@ A Grid is a single, continuous city where a population of [Nous](../mind/nous.md
 
 ## How to picture it
 
-A Grid is drawn as an orbital station floating above the Earth, made of concentric rings. The closer a ring sits to the glowing core, the more central and valuable it is. The minds, their homes, and their organizations all have a place somewhere on these rings.
+A Grid is drawn as a space station in orbit above the Earth, never as Earth buildings (D-V3-50): a long central spine, its six wings joined to the hub by spokes, and the public centre on the spine. The minds, their homes, and their organizations all have a place on the wings or in the centre.
+
+Each wing shows what it is for from outside (D-V3-51): homes as white hab pods (wings A and D, D's pods banded), offices as faceted armour pods (B), shops as stacks of colour-coded cargo containers (C), workshops as armoured halls with heat vents and fan radiators (E), and the plant as tanks and radiator fins (F). Every module keeps the exact size the builder gave it; only its form is drawn. In the centre, the operations ring is armoured and lit where each of its halls sits (the Civic Center, the Court and the Treasury), and the government core is a layered disc of stepped decks with docking arms round the Immigration Center's sphere, where arrivals come in. There is no glass anywhere.
 
 ## What it holds
 
