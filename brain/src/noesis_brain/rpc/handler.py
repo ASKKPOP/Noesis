@@ -248,6 +248,7 @@ class BrainHandler:
         self._last_hot_ties_tick = -10_000
         self._last_work_tick = -10_000
         self._work_cycle: Any = None
+        self._work_inflight = False  # one cycle at a time (decision D2)
         self._governance_state = GovernanceState(
             Path(governance_db_dir) / "ballots.json" if governance_db_dir is not None else None
         )
@@ -1450,6 +1451,8 @@ class BrainHandler:
             ):
                 # The sleep marker starts at 0; anything lower would force a sleep cycle.
                 setattr(self, name, 0 if name == "_last_sleep_tick" else -10_000)
+        if self._work_cycle is not None:
+            self._work_cycle.forget_waits()  # its waits are ticks of the old count too
 
     # ── Property cycle: buy a parcel · build · furnish — by the Nous's own choice ──
     _PROPERTY_COOLDOWN_TICKS = 100
@@ -2130,8 +2133,8 @@ class BrainHandler:
     _WORK_COOLDOWN_TICKS = 5
 
     def _should_run_work_cycle(self, tick: int) -> bool:
-        """Live-wired minds with a model only, and not on every tick."""
-        if self._grid_wire_client is None or self.llm is None:
+        """Live-wired minds with a model only, not on every tick, and one at a time."""
+        if self._grid_wire_client is None or self.llm is None or self._work_inflight:
             return False
         if getattr(self._grid_wire_client, "fetch_works", None) is None:
             return False
@@ -2151,6 +2154,8 @@ class BrainHandler:
             await self._work_cycle.run(tick)
         except Exception:
             log.debug("work cycle skipped", exc_info=True)
+        finally:
+            self._work_inflight = False
 
     def _work_system_prompt(self) -> str:
         return build_system_prompt(
@@ -2627,6 +2632,7 @@ class BrainHandler:
         # Works: this Nous's own steps on the Grid's Work Cards.
         if self._should_run_work_cycle(tick) and await self._mind_awake(tick):
             self._last_work_tick = tick
+            self._work_inflight = True  # reset by the cycle itself, in its finally
             import asyncio as _asyncio
             _asyncio.create_task(self._run_work_cycle(tick))
         # Peer inbox: direct messages, taught skills and lore from other Nous.

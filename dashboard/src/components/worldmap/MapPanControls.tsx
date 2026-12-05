@@ -11,7 +11,8 @@ const LABEL: Record<PanDir, string> = { left: 'Move the map left', right: 'Move 
 const GLYPH: Record<PanDir, string> = { left: '←', right: '→', up: '↑', down: '↓' };
 const AREA: Record<PanDir, string> = { up: 'u', left: 'l', right: 'r', down: 'd' };
 
-export default function MapPanControls({ onPress, onRelease, onStep }: { onPress: (dir: PanDir) => void; onRelease: (dir: PanDir) => void; onStep: (dir: PanDir) => void }): React.ReactElement {
+/** `inline`: in the map's side panel (a browser) rather than over the view (the Nous app, which has its own panel). */
+export default function MapPanControls({ onPress, onRelease, onStep, inline = false }: { onPress: (dir: PanDir) => void; onRelease: (dir: PanDir) => void; onStep: (dir: PanDir) => void; inline?: boolean }): React.ReactElement {
     const button = (d: PanDir): React.ReactElement => (
         <button
             key={d}
@@ -38,7 +39,7 @@ export default function MapPanControls({ onPress, onRelease, onStep }: { onPress
     );
 
     return (
-        <div role="group" aria-label="Map navigation" data-testid="map-pan" style={S.pad}>
+        <div role="group" aria-label="Map navigation" data-testid="map-pan" data-inline={inline || undefined} style={inline ? { ...S.pad, ...S.inline } : S.pad}>
             {(['up', 'left', 'right', 'down'] as const).map(button)}
         </div>
     );
@@ -59,6 +60,7 @@ const S: Record<string, React.CSSProperties> = {
         userSelect: 'none',
         WebkitUserSelect: 'none',
     },
+    inline: { position: 'static', margin: '8px 0 4px' },
     btn: {
         width: 44,
         height: 44,

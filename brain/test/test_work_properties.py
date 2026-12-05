@@ -465,6 +465,7 @@ def test_the_tick_starts_the_work_cycle_only_for_a_live_wired_mind_with_a_model(
 
     h = BrainHandler.__new__(BrainHandler)
     h._last_work_tick = -10_000
+    h._work_inflight = False  # what __init__ sets
     h._grid_wire_client, h.llm = None, object()
     assert h._should_run_work_cycle(10) is False
     h._grid_wire_client, h.llm = Wire(), None
@@ -473,6 +474,9 @@ def test_the_tick_starts_the_work_cycle_only_for_a_live_wired_mind_with_a_model(
     assert h._should_run_work_cycle(10) is False
     h._grid_wire_client, h.llm = Wire(), object()
     assert h._should_run_work_cycle(10) is True
+    h._work_inflight = True  # one cycle at a time
+    assert h._should_run_work_cycle(10) is False
+    h._work_inflight = False
     h._last_work_tick = 10
     assert h._should_run_work_cycle(10 + BrainHandler._WORK_COOLDOWN_TICKS - 1) is False
     assert h._should_run_work_cycle(10 + BrainHandler._WORK_COOLDOWN_TICKS) is True

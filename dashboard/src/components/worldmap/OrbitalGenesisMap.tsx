@@ -387,7 +387,7 @@ export function OrbitalGenesisMap(): React.ReactElement {
                 overflow: 'hidden',
                 background: 'radial-gradient(circle at 50% 32%, #061427 0%, #020610 70%)',
                 color: '#f5f0ea',
-                fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+                fontFamily: '"DM Sans", "Inter Tight", sans-serif',
             }}
         >
             {refused && (
@@ -399,7 +399,7 @@ export function OrbitalGenesisMap(): React.ReactElement {
             <div style={{ position: 'absolute', top: 18, left: 22, zIndex: 10, pointerEvents: 'none' }}>
                 <div
                     style={{
-                        fontFamily: '"Orbitron", monospace',
+                        fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                         fontSize: 22,
                         fontWeight: 900,
                         letterSpacing: '0.16em',
@@ -711,7 +711,7 @@ export function OrbitalGenesisMap(): React.ReactElement {
                                             }}
                                         >
                                             <span style={{ textTransform: 'capitalize' }}>{edge.role}</span>
-                                            <span style={{ color: '#8a93a6', fontFamily: 'monospace' }}>
+                                            <span style={{ color: '#8a93a6', fontFamily: '"DM Sans", "Inter Tight", sans-serif' }}>
                                                 {edge.holder_civic_did_hash.slice(0, 8)} · trust {edge.trust_score.toFixed(2)}
                                             </span>
                                         </div>
@@ -766,7 +766,7 @@ export function OrbitalGenesisMap(): React.ReactElement {
                                                 padding: '2px 0',
                                             }}
                                         >
-                                            <span style={{ color: '#8a93a6', fontFamily: 'monospace' }}>
+                                            <span style={{ color: '#8a93a6', fontFamily: '"DM Sans", "Inter Tight", sans-serif' }}>
                                                 {iou.counterparty_civic_did_hash.slice(0, 8)}
                                             </span>
                                             <span style={{ color: '#da7a4e' }}>{iou.outstanding_bios} Bios</span>
@@ -848,7 +848,7 @@ export function OrbitalGenesisMap(): React.ReactElement {
                                             data-testid="blueprint-entry"
                                             data-blueprint-hash={hash}
                                             style={{
-                                                fontFamily: 'monospace',
+                                                fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                                                 color: '#e7c75a',
                                                 padding: '2px 0',
                                             }}
@@ -874,7 +874,7 @@ export function OrbitalGenesisMap(): React.ReactElement {
                                         Build from blueprint
                                     </div>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                                        <span style={{ fontFamily: 'monospace', color: '#8a93a6' }}>
+                                        <span style={{ fontFamily: '"DM Sans", "Inter Tight", sans-serif', color: '#8a93a6' }}>
                                             {p.build.blueprint_hash.slice(0, 12)}
                                         </span>
                                         <span
@@ -964,7 +964,7 @@ export function OrbitalGenesisMap(): React.ReactElement {
                                                         padding: '1px 0',
                                                     }}
                                                 >
-                                                    <span style={{ fontFamily: 'monospace', color: '#8a93a6' }}>
+                                                    <span style={{ fontFamily: '"DM Sans", "Inter Tight", sans-serif', color: '#8a93a6' }}>
                                                         {s.holder_civic_did_hash.slice(0, 8)}
                                                     </span>
                                                     <span style={{ color: '#e7c75a' }}>

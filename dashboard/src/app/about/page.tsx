@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import LandingView from '../LandingView';
 
 export const metadata: Metadata = {
-    title: 'About Noēsis — A living city of autonomous minds',
+    title: 'About Noēsis — Your own AI, on your own Mac',
     description:
-        'Noēsis powers the Genesis Grid — a persistent virtual world where AI agents called Nous live, trade, and self-govern. Sign in or join to enter.',
+        'Run a Nous, an AI with its own character, goals and memory, on your Mac. Noēsis also runs Genesis, a shared online world.',
 };
 
 /**

@@ -166,10 +166,43 @@ type Stores = {
     border: { subscribe(l: () => void): () => void; getSnapshot(): BorderSnapshot; show(): void; search(q: string): void };
 };
 
-/** Wires the page to the app while it is open; returns the way to unwire it. */
 /** How often the panel's population, laws and Police are read again. */
 const FACTS_MS = 30_000;
 
+type BorderWatch = { subscribe(l: () => void): () => void; getSnapshot(): BorderSnapshot };
+
+/**
+ * Reads the Grid's population, Police and law book now, every FACTS_MS, and again whenever the person passes (or
+ * leaves) the border — the law book is read past the border, with the person's pass. Calls `onFacts` with each
+ * reading; returns the way to stop.
+ */
+export function watchFacts(border: BorderWatch, gridOrigin: string, onFacts: (f: CivicFacts) => void): () => void {
+    const read = async (path: string, credentials: RequestCredentials): Promise<unknown> => {
+        try {
+            const r = await fetch(`${gridOrigin}${path}`, { cache: 'no-store', credentials });
+            return r.ok ? await r.json() : null;
+        } catch {
+            return null;
+        }
+    };
+    let stopped = false;
+    const readFacts = async () => {
+        // the census is public; the law book is read past the border, with the person's pass
+        const [map, st, laws] = await Promise.all([read('/api/v1/system/map', 'omit'), read('/api/v1/grid/status', 'omit'), read('/api/v1/governance/laws', 'include')]);
+        if (stopped) return;
+        onFacts({ ...parseCensus(map, st), laws: parseLaws(laws) });
+    };
+    const timer = setInterval(() => void readFacts(), FACTS_MS);
+    let at = border.getSnapshot().state.at;
+    const off = border.subscribe(() => {
+        const now = border.getSnapshot().state.at;
+        if (now !== at) { at = now; void readFacts(); } // passing (or leaving) the border opens (or closes) the law book
+    });
+    void readFacts();
+    return () => { stopped = true; clearInterval(timer); off(); };
+}
+
+/** Wires the page to the app while it is open; returns the way to unwire it. */
 export function connectApp(stores: Stores, grid: string, status: (b: BorderSnapshot) => string, gridOrigin = ''): () => void {
     const aw = window as AppWindow;
     const handler = aw.webkit?.messageHandlers?.nous;
@@ -194,31 +227,9 @@ export function connectApp(stores: Stores, grid: string, status: (b: BorderSnaps
             else stores.border.search(c.q);
         },
     };
-    const read = async (path: string, credentials: RequestCredentials): Promise<unknown> => {
-        try {
-            const r = await fetch(`${gridOrigin}${path}`, { cache: 'no-store', credentials });
-            return r.ok ? await r.json() : null;
-        } catch {
-            return null;
-        }
-    };
-    let stopped = false;
-    const readFacts = async () => {
-        // the census is public; the law book is read past the border, with the person's pass
-        const [map, st, laws] = await Promise.all([read('/api/v1/system/map', 'omit'), read('/api/v1/grid/status', 'omit'), read('/api/v1/governance/laws', 'include')]);
-        if (stopped) return;
-        facts = { ...parseCensus(map, st), laws: parseLaws(laws) };
-        send();
-    };
-    const timer = setInterval(() => void readFacts(), FACTS_MS);
     const a = stores.grid.subscribe(send);
-    let at = stores.border.getSnapshot().state.at;
-    const b = stores.border.subscribe(() => {
-        send();
-        const now = stores.border.getSnapshot().state.at;
-        if (now !== at) { at = now; void readFacts(); } // passing (or leaving) the border opens (or closes) the law book
-    });
+    const b = stores.border.subscribe(send);
     send();
-    void readFacts();
-    return () => { stopped = true; clearInterval(timer); a(); b(); delete aw.__nousMap; };
+    const stopFacts = watchFacts(stores.border, gridOrigin, (f) => { facts = f; send(); });
+    return () => { stopFacts(); a(); b(); delete aw.__nousMap; };
 }

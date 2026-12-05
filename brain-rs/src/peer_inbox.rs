@@ -150,7 +150,8 @@ pub fn b64encode(bytes: &[u8]) -> String {
 
 /// `base64.b64decode(text)` without `validate`, as CPython 3.14 reads it: only ASCII is taken;
 /// every character outside the alphabet is skipped; `=` counts only after the last data
-/// character, where it must make up the last group of four.
+/// character, where it must make up the last group of four. (3.12 differs when data follows a
+/// complete padding: it stops there. The parity table leaves such texts out.)
 pub fn b64decode(text: &str) -> Option<Vec<u8>> {
     if !text.is_ascii() {
         return None;

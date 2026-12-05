@@ -65,6 +65,26 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 100 — 2026‑12‑05 · a Rust Nous takes its steps on Works (P4 PR 6b)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/work.rs</code>: every five ticks, one cycle at a time, the Nous takes its own step on its Grid’s Works, at most two applied writes a cycle.</li>
+    <li><b>Changed in Python</b> (D2): one work cycle at a time; a Grid restart forgets the wait list.</li>
+    <li><b>Behaviour</b>: a Rust Nous on a Grid now answers, builds, tests, verifies, deploys and announces with no order. A Claude Nous costs money. Without built-in tools it builds and tests nothing.</li>
+    <li><b>Mistake fixed (PR 5’s)</b>: main’s <code>tests</code> check failed from 3eeded79 on. The inbox fixture held base64 inputs that CPython 3.12 (CI) and 3.14 (local checks) read differently. Local checks had never run 3.12. The inputs are left out now, and the fix was merged on its own first.</li>
+    <li><b>Not done</b>: PRs 7–9 and 3b. Tool calls made while building or testing are not mirrored to the Grid (both Brains). Not tried on a real Grid, model or production.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ GridWork.tla               Lean GridWork.lean                       PBT on Rust (cases x seeds)  Mutation caught
+P-NOUSWORK-03   Work.tla NoLostWrite (as before) NousWork.lean (as before)               10,000 x 2                   Rust (three writes; stale version; duplicate Work)
+P-NOUSWORK-04   OneAtATime, NoOldWait,          forget_leaves_none, never_two,          10,000 x 2                   TLA (3), Lean (3), Rust, Python (4, by examples)
+                CycleEnds                       an_old_cycle_writes_no_wait
+TLC bounds: 2 Works, ticks 0..8, wait 2, retry 3, 2 restarts: 20,081 states generated, 6,219 distinct.
+Python Brain: P-NOUSWORK-04 by examples only (test_work_cycle_guard.py), not by generated cases.
+verification/run.sh twice: 68 TLA+ specs, 621 Lean theorems. cargo test: 186 passed; clippy clean.
+Brain with the live differential tests: 1,782 passed. Parity fixtures also on Python 3.12. Swift: 108 run, 2 skipped, 0 failures. Invariant gates: pass.
+Not verified: a real Grid; a real model; production.</pre>
+
   <h2>Session 99 — 2026‑12‑05 · the rules of a Work in Rust (P4 PR 6a)</h2>
   <p class="sub">Class B (pure logic). Operator: keep going through the approved Rust Grid ticks order.</p>
   <ul>

@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–5 and 6a are built (§0a–§0f); PRs 6b–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–6 are built (§0a–§0g); PRs 7–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -98,6 +98,20 @@ region feed that cannot be read leaves the place named by its id.
 - Nothing in the Rust Brain runs these rules yet: the cycle that reads cards and sends steps is PR 6b. So a Rust
   Nous behaves as before.
 - Tested class B: both properties on 10,000 generated cases with two seeds; the Lean theorems already stood.
+
+## 0g. PR 6b built (2026-12-05)
+
+- A Rust Nous on a Grid now runs the work cycle: every five ticks, when its model is up and the last cycle has
+  ended, it reads the Works it builds and the ones waiting for a verifier, and takes its own step on each, at most
+  two applied writes a cycle. A refused or impossible step is left for 120 ticks.
+- The code is `brain-rs/server/src/work.rs` and the fixture `ticks_grid_work.json` (flat, like the other tick
+  pieces; §3's `cycles/work.rs` and `grid_work.json` were the working names).
+- In both Brains: one work cycle at a time, and a Grid restart forgets the waits, also against a cycle that is
+  still running (D2). Checked in `P-NOUSWORK-04`.
+- Without built-in tools the Rust Brain builds and tests nothing: the prompt would tell the model it can search
+  and run code. No Grid tools inside a cycle (PR 3b).
+- A Claude Nous now spends money on Work steps with no order. Tool calls made while building or testing are not
+  mirrored to the Grid's audit chain, in either Brain (unchanged; not fixed here).
 
 ## 1. What exists and what is missing
 

@@ -59,7 +59,7 @@ export default function GridCard({ origin, name, grid, registryLoaded, zoneLabel
     return (
         <div
             role="region" aria-label={t('aboutGrid', { name: d.title })}
-            style={{ position: 'fixed', zIndex: 10, top, left: 22, width: 300, maxHeight: `calc(100vh - ${top + 230}px)`, overflowY: 'auto', fontFamily: "'JetBrains Mono', ui-monospace, monospace", background: 'rgba(2,6,16,.86)', border: '1px solid rgba(0,212,255,.22)', borderRadius: 12, padding: '14px 16px', backdropFilter: 'blur(14px)', fontSize: 11.5, lineHeight: 1.6, color: '#8a93a6', pointerEvents: 'auto' }}
+            style={{ position: 'fixed', zIndex: 10, top, left: 22, width: 300, maxHeight: `calc(100vh - ${top + 230}px)`, overflowY: 'auto', fontFamily: '"DM Sans", "Inter Tight", sans-serif', background: 'rgba(2,6,16,.86)', border: '1px solid rgba(0,212,255,.22)', borderRadius: 12, padding: '14px 16px', backdropFilter: 'blur(14px)', fontSize: 11.5, lineHeight: 1.6, color: '#8a93a6', pointerEvents: 'auto' }}
         >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
                 <div style={{ color: '#3fa6bd', fontSize: 14, textTransform: 'capitalize' }}>{d.title}</div>
