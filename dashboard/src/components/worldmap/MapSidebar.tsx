@@ -8,7 +8,7 @@
  * facts (appMapState). The crew viewer's own control panel is hidden while it is embedded here.
  */
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import type { GridStationSnapshot, GridStationStore } from '@/lib/stores/grid-station-store';
 import type { BorderStore } from '@/lib/stores/border-store';
 import BorderPanel from './border-panel';
@@ -44,7 +44,8 @@ const SEVERITY: Record<string, string> = { info: '#5b8def', warning: '#d6a24a', 
 export default function MapSidebar({ store, border, snap, grid, gridOrigin }: { store: GridStationStore; border: BorderStore; snap: GridStationSnapshot; grid: string; gridOrigin: string }): React.ReactElement {
     const b = useSyncExternalStore(border.subscribe, border.getSnapshot, border.getSnapshot);
     const [facts, setFacts] = useState<CivicFacts>(NO_FACTS);
-    useEffect(() => watchFacts(border, gridOrigin, setFacts), [border, gridOrigin]);
+    // a ref callback, not an effect: the facts are read while the panel is on the page
+    const factsRef = useCallback((el: HTMLElement | null) => (el ? watchFacts(border, gridOrigin, setFacts) : undefined), [border, gridOrigin]);
 
     const { load, map, sales, occupants, outside, camera, labels, quality, grid: aim, rooms, inside } = snap;
     const st = appMapState(snap, b, grid, '', facts);
@@ -61,7 +62,7 @@ export default function MapSidebar({ store, border, snap, grid, gridOrigin }: { 
     const lawTitles = st.border.laws.join(' · ');
 
     return (
-        <aside className="map-sidebar" style={S.side} aria-label="Map panel" data-testid="map-sidebar">
+        <aside ref={factsRef} className="map-sidebar" style={S.side} aria-label="Map panel" data-testid="map-sidebar">
             {/* a narrow window: the panel goes under the map, full width, and scrolls with the page */}
             <style>{NARROW}</style>
             <Section title="View" testId="side-view-switch">
