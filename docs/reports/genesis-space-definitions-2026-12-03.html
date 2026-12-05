@@ -4185,6 +4185,860 @@ SPACE('infra.water_works', {
   },
 });
 
+// Assembly Line: one straight line down the middle of the hall, from raw stock at the hatch to packed goods at the far wall.
+// The plan is the piece's path: ordered at the counter -> stock lowered onto the line head -> pressed -> joined -> fitted
+// -> gauged -> lifted off and packed. Makers walk outside the rails on both sides; the crane carries loads over everything.
+SPACE('mfg.assembly_line', {
+  name: 'Assembly Line',
+  purpose: 'A one-way line hall that turns raw stock into finished station assemblies, such as frames and housings. Stock goes in at the hatch end, is pressed, then joined and fitted by arms in a fixed order, checked at a gauge, and leaves packed at the far end. It makes parts to order; it never holds a buyer\'s keys or money.',
+  users: 'A line keeper and maker Nous who run the line and set up its arms; the Nous and Groups (and their human owners) who order assemblies at the front counter and watch their order go down the line from there.',
+  needs: [
+    { need: 'A buyer orders a batch of assemblies and is told when it will ship', object: 'reception_desk', why: 'One counter on the left of the hatch takes every order, so no visitor walks onto the line. The buyer pays from its own wallet; the counter holds no money.' },
+    { need: 'Anyone at the front sees which step each order has reached, and a maker sees why a piece failed', object: 'display_sheet', why: 'A board on the wall behind the counter lists order numbers and their step, never whose order it is. A readout at the gauge shows each check, and a board at the far end lists what is packed.' },
+    { need: 'One keeper sees the whole line at once and can stop it', object: 'control_console', why: 'The console stands at the head of the line and faces down it, so every station is in the keeper\'s view from one place.' },
+    { need: 'Raw stock arrives and finished assemblies leave, one order to a crate', object: 'cargo_crate', why: 'Closed crates stand on the stock pad right of the hatch and on the ship pad at the far end.' },
+    { need: 'Stock, press dies, arm tool heads, housing panels and finished frames are kept in order beside the step that uses them', object: 'storage_rack', why: 'Each rack stands on the wall next to its own station, so nothing is carried up or down the hall to reach it.' },
+    { need: 'Heavy stock and finished frames move without crossing a walkway', object: 'gantry_crane', why: 'Columns along both walls carry a runway the length of the hall; one bridge lowers stock onto the line head and one lifts finished work over the far rail to the frame rack or the ship pad.' },
+    { need: 'Every piece goes through the same steps in the same order, one way only', object: 'conveyor', why: 'A roller line runs straight down the middle of the hall from the stock end to the ship end; it is the spine every station stands on.' },
+    { need: 'Raw stock is pressed into frame members of the right shape', object: 'fabricator', why: 'One press straddles the line at the first station, so the stock passes under its ram without leaving the line.' },
+    { need: 'Members are joined into a frame, and a housing is fitted onto the frame', object: 'robot_arm', why: 'A pair of arms faces each other across the line at the joining station and another pair at the fitting station, one on each side of the piece.' },
+    { need: 'Nobody walks into a moving arm or press, and makers can still reach each station', object: 'guard_rail', why: 'A rail runs along both sides of the working stretch, with a 1.2 m gate between stations and a cross rail at each end.' },
+    { need: 'Every assembly is measured against its design before it may ship', object: 'gauge_frame', why: 'A gauge frame is a lit portal across the line that scans each piece as it passes under; nothing reaches the ship end without going through it.' },
+    { need: 'A maker sets up an arm\'s tool head, and fixes by hand a piece the gauge turns back', object: 'workbench', why: 'A tool bench by the joining station on the left, and a rework bench beside the gauge on the right, both outside the rails.' },
+  ],
+  zones: [
+    { name: 'In-end', where: 'the first 3 m inside the hatch: the order counter and its board on the left, the keeper\'s console at the line head, the stock pad on the right', holds: ['reception_desk', 'display_sheet', 'control_console', 'cargo_crate', 'gantry_crane'] },
+    { name: 'The line', where: 'down the middle of the hall, from the line head to the far rail', holds: ['conveyor', 'fabricator', 'robot_arm', 'gauge_frame', 'display_sheet', 'guard_rail'] },
+    { name: 'Side walks', where: 'both sides, between the rails and the walls: racks and benches beside the station they serve', holds: ['storage_rack', 'workbench', 'gantry_crane'] },
+    { name: 'Ship end', where: 'the last 2.8 m before the far wall: the frame rack on the left, the ship pad on the right', holds: ['storage_rack', 'cargo_crate', 'display_sheet', 'gantry_crane'] },
+  ],
+  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'honey', eye: 2.6, lens: 0.47, frame: 'octa', centre: 0.5 },
+  draw(K) {
+    const { hw, Dp } = K, CRATE = '#c9a77c';
+    const xc = 0.6, xa = 1.55, xr = 2.7, xw = hw - 0.35;   // half widths: the conveyor, the arms' bases, the rails, the crane runway
+    const zHead = 1.4, zEnd = Dp - 3.0;                      // the line runs from its head (by the keeper) to its end (by the ship pad)
+    const zP = 4.3, zJ = Dp * 0.42, zF = Dp * 0.6, zG = Dp - 5.0;   // press, joining, fitting, gauge
+    const g1 = (zP + 1.0 + zJ) / 2, g2 = (zJ + zF) / 2, g3 = (zF + zG) / 2;   // the gates in the rails, between stations
+    const zRail0 = 3.4;
+
+    // ---- 1. In-end: order counter and board (left), the keeper at the line head, stock pad (right) ----
+    K.counter('reception_desk', -(hw - 2.0), 0.9, 2.0, { label: 'ORDERS' });
+    K.sideScreen('display_sheet', -1, 1.1, 2.9, 1.0, 2.7);                // order numbers and their step, never a name
+    K.desk('control_console', -2.3, 2.0, 1.6);                           // faces down the line
+    K.sign('KEEPER', -2.3, 1.55, 2.0);
+    for (let x = 1.8, i = 0; x + 1.0 < hw - 0.7; x += 1.25, i++) {
+      K.box('cargo_crate', x, x + 1.0, 0, 0.9, 1.0, 2.0, { color: CRATE });
+      if (i === 1) K.box('cargo_crate', x + 0.1, x + 0.9, 0.9, 1.6, 1.1, 1.9, { color: CRATE });
+    }
+    K.sign('STOCK IN', hw * 0.5, 1.9, 1.0);
+    K.wallUnit('storage_rack', 1, 2.7, 2.4, { style: 'rack' });          // bar and sheet, next to the line head
+
+    // ---- 2. The line: one roller conveyor down the middle ----
+    K.conveyor('conveyor', -xc, xc, zHead, zEnd);
+    K.sign('LINE IN', 0, 1.0, zHead);
+
+    // ---- 3. The crane: columns along both walls, a runway the length of the hall, two bridges with hoists ----
+    for (const s of [-1, 1]) {
+      for (const z of [0.7, g1 - 0.15, g3 - 0.15, Dp - 1.0]) K.box('gantry_crane', s * (hw - 0.5), s * (hw - 0.2), 0, 3.75, z, z + 0.3, { detail: false });
+      K.pipe('gantry_crane', [s * xw, 3.75, 0.7], [s * xw, 3.75, Dp - 0.7], 7);
+    }
+    const bridge = (z, xh, yLoad) => {
+      K.pipe('gantry_crane', [-xw, 3.75, z], [xw, 3.75, z], 9);
+      K.box('gantry_crane', xh - 0.3, xh + 0.3, 3.35, 3.7, z - 0.3, z + 0.3, { edge: true });
+      K.pipe('gantry_crane', [xh, 3.35, z], [xh, yLoad, z], 2);
+      K.box('cargo_crate', xh - 0.45, xh + 0.45, yLoad - 0.6, yLoad, z - 0.45, z + 0.45, { color: CRATE });
+    };
+    bridge(2.4, 0, 2.3);                                                 // lowers a stock crate onto the line head
+    bridge(Dp - 2.0, 2.2, 2.4);                                          // carries a packed order over the far rail to the ship pad
+
+    // ---- 4. Rails: both sides of the working stretch, gates between stations, a cross rail at each end ----
+    const cuts = [zRail0, g1 - 0.6, g1 + 0.6, g2 - 0.6, g2 + 0.6, g3 - 0.6, g3 + 0.6, zEnd + 0.2];
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < cuts.length; i += 2) K.rail('guard_rail', s * xr, cuts[i], s * xr, cuts[i + 1]);
+      K.rail('guard_rail', s * (xc + 0.3), zRail0, s * xr, zRail0);     // the line passes through the gap
+    }
+    K.rail('guard_rail', -xr, zEnd + 0.2, xr, zEnd + 0.2);               // the line ends here; the crane lifts over
+
+    // ---- 5. Press: straddles the line; its dies in a cabinet on the left wall ----
+    for (const s of [-1, 1]) K.box('fabricator', s * 1.0, s * 1.35, 0, 2.6, zP, zP + 1.0);   // the two side frames
+    K.box('fabricator', -1.35, 1.35, 2.6, 3.1, zP, zP + 1.0, { edge: true });                // the crown
+    K.box('fabricator', -0.45, 0.45, 1.5, 2.6, zP + 0.2, zP + 0.8);                         // the ram, over the line
+    K.sign('PRESS', 0, 3.25, zP);
+    K.wallUnit('storage_rack', -1, zP - 0.3, 1.6, { style: 'cabinet', tall: true });
+    K.sign('DIES', -(hw - 1.05), 2.5, zP - 0.3);
+
+    // ---- 6. Joining: two arms face each other across the line; tool bench and tool heads on the left ----
+    for (const s of [-1, 1]) K.arm('robot_arm', s * xa, zJ, s);
+    K.sign('JOIN', 0, 2.6, zJ - 0.4);
+    K.table('workbench', -(hw - 1.2), zJ - 0.7, 1.2, 1.4);
+    K.wallUnit('storage_rack', -1, zJ + 0.9, 1.2, { style: 'cabinet' });
+    K.sign('TOOL HEADS', -(hw - 1.05), 2.45, zJ + 0.9);
+    K.wallUnit('storage_rack', 1, zJ - 1.0, 2.0, { style: 'stack' });     // joining stock: pins, plates, bonding wire
+    K.sign('JOIN STOCK', hw - 1.05, 2.45, zJ - 1.0);
+
+    // ---- 7. Fitting: two arms fit a housing onto the frame; housing panels on both walls ----
+    for (const s of [-1, 1]) K.arm('robot_arm', s * xa, zF, s);
+    K.sign('FIT', 0, 2.6, zF - 0.4);
+    for (const s of [-1, 1]) K.wallUnit('storage_rack', s, zF - 1.2, 2.4, { style: 'rack', tall: true });
+    K.sign('HOUSINGS', hw - 1.05, 3.4, zF - 1.2);
+
+    // ---- 8. Gauge: a lit portal over the line, its readout on the right; rework bench beside it ----
+    K.arch('gauge_frame', zG, 1.1, 2.3);
+    K.sign('GAUGE', 0, 2.75, zG - 0.05);
+    K.screen('display_sheet', 1.4, 2.4, 1.15, 1.95, zG);
+    K.table('workbench', hw - 1.4, zG - 0.4, 1.6, 1.2);
+    K.sign('REWORK', hw - 1.4, 1.3, zG - 0.4);
+
+    // ---- 9. Ship end: finished frames on edge (left), crates on the ship pad (right), the packed list on the right wall ----
+    // Both stay outside x = +-3.3, so the hull-camera screen on the far wall is left in view.
+    K.rack('storage_rack', -(hw - 0.6), -3.3, Dp - 1.4, 2.0, { depth: 0.8 });
+    K.sign('FRAMES', -(hw * 0.5 + 1.1), 2.3, Dp - 1.4);
+    for (const y of [0, 0.9]) K.box('cargo_crate', 3.3, 4.4, y, y + 0.9, Dp - 1.7, Dp - 0.7, { color: CRATE });
+    K.box('cargo_crate', 4.6, 5.7, 0, 0.9, Dp - 1.7, Dp - 0.7, { color: CRATE });
+    K.box('cargo_crate', hw - 2.3, hw - 1.2, 0, 0.9, Dp - 2.9, Dp - 2.0, { color: CRATE });
+    K.sideScreen('display_sheet', 1, Dp - 2.7, Dp - 1.4, 1.2, 2.8);
+    K.sign('SHIP OUT', hw * 0.55, 3.1, Dp - 0.14);
+  },
+});
+
+// Electronics and Pack Lab: one room split down its length by the aisle. Left of it, a sealed glass clean room where boards
+// are printed, placed, baked and inspected and wiring is made; right of it, a railed hot-work bay where cells are sorted,
+// welded and closed into packs, entered by one gate past the fire kit. Both sides end at the test racks before the far wall.
+SPACE('mfg.electronics_pack', {
+  name: 'Electronics and Pack Lab',
+  purpose: 'A lab that makes the station\'s electronics to order: circuit boards, wiring and small battery packs. Boards and wiring are made in a sealed clean room; packs are welded in a fenced hot-work bay; everything is tested at the back before it goes out. It never builds battery banks and never holds keys or money.',
+  users: 'A clerk Nous at the order counter, maker Nous at the board line, the benches and the weld, and a test watcher Nous; the Nous and Groups (and their human owners) who order a board, a harness or a pack. A visitor is met at the counter and does not go in.',
+  needs: [
+    { need: 'A visitor orders a board, a harness or a pack, and later collects it', object: 'reception_desk', why: 'One counter beside the hatch takes every order and hands every piece over, so no visitor walks into the clean room or the hot-work bay.' },
+    { need: 'Parts wait sorted until they are used, and tested pieces wait until they are collected', object: 'storage_rack', why: 'Component reels stand at the head of the board line, cells stay in a closed cabinet inside the hot-work bay, and tested pieces wait on a shelf across from the counter.' },
+    { need: 'Dust and stray charge never reach a bare board', object: 'clean_enclosure', why: 'A clean enclosure is a glass room inside the lab with one door on the aisle: boards and wiring are made only inside it.' },
+    { need: 'Clean air falls on the boards, and weld fumes are drawn away before they spread', object: 'fan_housing', why: 'Filter fan units sit on top of the clean room\'s glass, and a hood over the weld bench pulls fumes into a duct.' },
+    { need: 'A board is made the same way every time: paste printed, parts placed, solder baked, joints checked', object: 'fabricator', why: 'One board line along the clean room\'s wall: a printer, a placer, a long oven and an inspector, joined by a track.' },
+    { need: 'Wiring is laid out and tied, a board is reworked by hand, cells are matched, welded and closed into a pack', object: 'workbench', why: 'Two harness benches and a rework bench in the clean room; a sort bench, the weld bench and the pack bench in the hot-work bay.' },
+    { need: 'Cells are joined by welds that are all the same', object: 'robot_arm', why: 'One arm beside the weld bench makes every spot weld, so no maker stands over a live cell.' },
+    { need: 'Nobody wanders into hot work, and every pack goes in and out one way', object: 'guard_rail', why: 'A rail closes the whole hot-work bay along the aisle and across its front, with one gate.' },
+    { need: 'Everyone sees where hot work is done', object: 'floor_marking', why: 'A dashed hazard line on the deck outlines the hot-work bay, a filled patch marks the weld area, and a lane marks the aisle.' },
+    { need: 'A pack that heats or burns is put out at once', object: 'fire_kit', why: 'A fire kit is the suppression cabinet by the hot-work gate and the quench tanks by the weld bench and the test racks, where a hot pack is dropped in.' },
+    { need: 'Every board is burned in and every pack charged and drained before it leaves', object: 'test_rack', why: 'A test rack holds pieces on live channels for hours: boards on the left, packs on the right inside the rail.' },
+    { need: 'One watcher follows every channel and can cut any one at once', object: 'control_console', why: 'One console at the far end, between the rack rows, in reach of both sides.' },
+  ],
+  zones: [
+    { name: 'Order front', where: 'the first 3 m inside the hatch: the counter on the left, the collection shelf and the fire kit on the right', holds: ['reception_desk', 'storage_rack', 'fire_kit'] },
+    { name: 'Aisle', where: 'a painted lane down the middle, from the hatch to the test racks', holds: ['floor_marking'] },
+    { name: 'Clean bench room', where: 'the left side behind glass: the board line along the wall, harness and rework benches on the aisle side', holds: ['clean_enclosure', 'fan_housing', 'storage_rack', 'fabricator', 'workbench'] },
+    { name: 'Hot-work bay', where: 'the right side behind the rail, front to back: cell store and sort bench, weld bench and arm, pack bench', holds: ['guard_rail', 'floor_marking', 'storage_rack', 'workbench', 'robot_arm', 'fan_housing', 'fire_kit'] },
+    { name: 'Test end', where: 'the last 6 m: burn-in racks on the left, pack racks on the right inside the rail, the console between them', holds: ['test_rack', 'control_console', 'fire_kit'] },
+  ],
+  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.5 },
+  draw(K) {
+    const { hw, Dp } = K, REEL = '#8a7a9a', HAZ = '#c96442';
+    const zF = 3.0;              // the front of both work sides: the clean room's front glass and the hot-work bay's front rail
+    const zE = Dp - 6.0;         // the back of the clean room; the test end lies behind it
+    const xg = -1.1, xr = 1.4;   // the clean room's aisle glass and the hot-work rail
+    const xl0 = -hw + 0.4, xl1 = -hw + 1.6, xlc = (xl0 + xl1) / 2;   // the board line along the left wall
+
+    // ---- 1. Order front ----
+    K.counter('reception_desk', -hw * 0.55, 0.9, 2.0, { label: 'ORDERS' });
+    K.rack('storage_rack', 2.6, hw - 0.4, 0.9, 1.8, { depth: 0.6 });          // tested pieces waiting to be collected
+    K.sign('COLLECT', (2.6 + hw - 0.4) / 2, 2.0, 0.9);
+    K.box('fire_kit', 1.5, 2.3, 0, 1.9, 2.2, 2.8, { color: HAZ, edge: true });  // suppression cabinet, at the gate
+    K.sign('FIRE KIT', 1.9, 2.1, 2.2);
+
+    // ---- 2. The aisle ----
+    K.mark('floor_marking', [[-0.9, 0.7], [0.9, 0.7], [0.9, zE + 0.6], [-0.9, zE + 0.6]], { style: 'line' });
+
+    // ---- 3. Clean bench room (left): glass on three sides, door on the aisle at its front ----
+    K.glass('clean_enclosure', -hw, zF, xg, zF, 2.5);
+    K.glass('clean_enclosure', xg, zF + 1.4, xg, zE, 2.5);                  // the first 1.4 m is the door
+    K.glass('clean_enclosure', -hw, zE, xg, zE, 2.5);
+    K.sign('CLEAN BENCH', (xg - hw) / 2, 2.2, zF);
+    const fu = (zE - zF - 0.6) / 3;                                         // three filter fan units on top of the glass
+    for (let i = 0; i < 3; i++) K.box('fan_housing', -hw + 0.3, xg - 0.2, 2.5, 2.75, zF + 0.3 + i * fu, zF + 0.1 + (i + 1) * fu, { edge: true });
+
+    // Component reels at the head of the line.
+    K.rack('storage_rack', xl0, xl0 + 2.2, zF + 0.3, 2.0, { depth: 0.6, color: REEL });
+    K.sign('REELS', xl0 + 1.1, 2.2, zF + 0.3);
+
+    // The board line: printer, placer, oven, inspector, joined by a track.
+    const zOv = zE - 2.4;
+    K.box('fabricator', xl0, xl1, 0, 1.15, 4.6, 5.5, { edge: true });                          // paste printer
+    K.box('fabricator', xlc - 0.3, xlc + 0.3, 0, 0.9, 5.5, 5.8);                              // track
+    K.box('fabricator', xl0, xl1, 0, 1.0, 5.8, 7.6, { edge: true });                           // placer base
+    K.box('fabricator', xl0 + 0.1, xl1 - 0.1, 1.0, 1.5, 6.3, 7.1);                             // placer head
+    K.box('fabricator', xlc - 0.3, xlc + 0.3, 0, 0.9, 7.6, 7.9);                              // track
+    K.box('fabricator', xl0, xl1, 0, 1.25, 7.9, zOv, { edge: true });                          // reflow oven
+    K.box('fabricator', xlc - 0.3, xlc + 0.3, 0, 0.9, zOv, zOv + 0.3);                        // track
+    K.box('fabricator', xl0, xl1, 0, 1.4, zOv + 0.3, zOv + 1.2, { edge: true });               // inspector
+    K.sign('BOARD LINE', xlc, 1.75, 4.6);
+
+    // Aisle side of the clean room: two harness benches, then the rework bench across from the inspector.
+    for (const z of [4.9, 7.3]) {
+      K.table('workbench', -3.0, z, 1.8, 1.2);
+      K.box('workbench', -3.85, -2.15, 0.8, 1.9, z + 1.1, z + 1.2);        // the upright board the wiring is laid on
+    }
+    K.sign('WIRING', -3.0, 2.15, 4.9);
+    K.table('workbench', -3.0, 9.7, 1.8, 1.2);
+    K.sign('REWORK', -3.0, 1.2, 9.7);
+
+    // ---- 4. Hot-work bay (right): one gate in the front rail, a hazard line inside ----
+    K.rail('guard_rail', xr, zF, 2.6, zF);
+    K.rail('guard_rail', 4.0, zF, hw - 0.3, zF);                            // the gate is x 2.6 to 4.0
+    K.rail('guard_rail', xr, zF, xr, Dp - 0.4);
+    K.sign('HOT WORK', 3.3, 1.6, zF);
+    K.mark('floor_marking', [[1.6, zF + 0.2], [hw - 0.4, zF + 0.2], [hw - 0.4, Dp - 0.4], [1.6, Dp - 0.4]], { style: 'dash' });
+
+    // Cells in a closed cabinet; the sort bench where cells are matched.
+    K.wallUnit('storage_rack', 1, 3.3, 1.8, { style: 'battery' });
+    K.sign('CELLS', hw - 1.05, 2.4, 3.3);
+    K.table('workbench', 2.9, 4.6, 1.8, 1.0);
+    K.sign('SORT', 2.9, 1.1, 4.6);
+
+    // The weld: a bench under a fume hood, the arm beside it, a quench tank at hand.
+    K.mark('floor_marking', [[2.2, 6.3], [hw - 0.4, 6.3], [hw - 0.4, 8.9], [2.2, 8.9]], { style: 'fill' });
+    K.table('workbench', 3.2, 6.6, 1.6, 1.2);
+    K.arm('robot_arm', hw - 1.6, 7.2, 1);
+    K.box('fan_housing', 2.4, 4.0, 2.2, 2.5, 6.6, 7.8, { edge: true });     // the fume hood
+    K.pipe('fan_housing', [3.2, 2.5, 7.2], [3.2, 3.1, 7.2], 6);
+    K.pipe('fan_housing', [3.2, 3.1, 7.2], [hw - 0.3, 3.1, 7.2], 6);         // the duct to the hull wall
+    K.tank('fire_kit', 2.0, 8.4, 0.4, 1.0);
+    K.sign('WELD', 3.2, 2.7, 6.6);
+
+    // The pack bench: a board is fitted and the pack is closed.
+    K.table('workbench', 3.4, 9.4, 2.2, 1.2);
+    K.sign('PACK CLOSE', 3.4, 1.2, 9.4);
+    K.tank('fire_kit', hw - 1.2, Dp - 5.6, 0.45, 1.0);                       // a second quench tank before the pack racks
+
+    // ---- 5. Test end: burn-in racks (left), pack racks inside the rail (right), the console between ----
+    for (const z of [zE + 1.2, zE + 3.4]) {
+      K.rack('test_rack', -hw + 0.4, -2.0, z, 2.0, { depth: 0.8 });     // ends 1.1 m short of the console: the way round it
+      K.rack('test_rack', 2.4, hw - 0.4, z, 2.0, { depth: 0.9 });
+    }
+    K.sign('BURN-IN', (-hw - 1.6) / 2, 2.2, zE + 1.2);
+    K.sign('PACK CYCLE', (2.0 + hw) / 2, 2.2, zE + 1.2);
+    K.desk('control_console', 0, Dp - 2.5, 1.8);
+  },
+});
+
+// Fabrication Bay: six numbered machine bays on a truss grid, rented by the hour. The plan is a rental's path:
+// book at the counter and proof the program -> pass a gate in the rail -> walk an aisle to the bay -> set up at the bench,
+// run from the console outside the hazard zone -> stock comes from the racks at the far wall by the crane over the grid.
+// The bays are not rooms: each is the space between four truss columns, so bays can be joined or split without walls.
+SPACE('mfg.fab_bay', {
+  name: 'Fabrication Bay',
+  purpose: 'A hall of six numbered machine bays that a Nous or a Group rents by the hour when a job needs a machine for a while: four bays cut a part from stock, two run multi-process jobs tended by an arm. It rents machine time only and never owns a design or holds a renter\'s keys or money.',
+  users: 'A bay clerk Nous who books the bays, and a hall keeper Nous who sets up the machines and runs the crane; the Nous and Groups (and their human owners) who rent a bay for a few hours.',
+  needs: [
+    { need: 'A renter books a bay for a stretch of hours and is told which bay is its own', object: 'reception_desk', why: 'One counter by the hatch hands out bay time, so nobody walks into the bay hall before a bay is booked. The renter pays from its own wallet; the counter holds no money.' },
+    { need: 'Anyone sees which bays are free, running or about to free up', object: 'display_sheet', why: 'A glass board behind the counter shows each bay number with its state and the time left, never whose job it is.' },
+    { need: 'A renter tries its program before its time starts, then runs and stops the machine from a safe spot', object: 'control_console', why: 'Two proof consoles in the front zone run the job on a model of the machine first. In each bay a console stands at the front, outside the hazard zone, and holds the stop control.' },
+    { need: 'Bays can be marked out, joined or split without building walls', object: 'truss_column', why: 'A truss column is a lattice post. A grid of them stands at the bay corners and carries the overhead beams, so a bay is simply the space between four columns.' },
+    { need: 'Everyone sees where a bay ends, where a machine can hurt, and where to walk', object: 'floor_marking', why: 'Paint on the deck: a dashed outline round each bay, a filled hazard zone round each machine, the two long aisles and the cross aisle, and the pad where stock is set down.' },
+    { need: 'Visitors who are not renting stay out of the bays, and nobody walks into a moving arm', object: 'guard_rail', why: 'A rail across the room closes the front zone, with a gate at each aisle. In the two multi-process bays a rail fences the arm and the machine, with a 1 m gate.' },
+    { need: 'Material is cut away to shape, or one piece goes through several steps in one setup', object: 'fabricator', why: 'Each bay holds one machine: a mill, a turning lathe, a plate cutter and a five-axis mill cut away; in bays 4 and 6 a closed machine mills, prints and measures in one setup.' },
+    { need: 'Stock is clamped in its holder before the run, and the finished piece is measured after it', object: 'workbench', why: 'A setup bench at the front of every bay, beside its console. In the multi-process bays a pallet stand inside the fence is where the arm picks up and sets down the work.' },
+    { need: 'A multi-process job runs for hours without anyone inside the fence', object: 'robot_arm', why: 'In bays 4 and 6 an arm loads the machine from the pallet stand and unloads it, so the renter can leave the job running and watch from the console.' },
+    { need: 'Chips and dust from cutting do not drift through the hall', object: 'fan_housing', why: 'A duct from each machine runs under the truss to a main duct on each side wall, which ends in an extraction fan at the far end.' },
+    { need: 'Heavy bar and plate reach any bay without being carried through the aisles', object: 'gantry_crane', why: 'Rails on both side walls carry a bridge above the truss grid; its hoist lowers stock straight down into a bay between the beams.' },
+    { need: 'Stock waits until a job needs it, and a renter\'s own stock is kept apart', object: 'storage_rack', why: 'Two stock racks across the far wall, bar on the left and plate on the right, with a shelf for each bay number; the crane picks from them.' },
+  ],
+  zones: [
+    { name: 'Front zone (no hazard)', where: 'the first 4.5 m inside the hatch: the counter and its board on the left, two proof consoles on the right, a rail with two gates at its back', holds: ['reception_desk', 'display_sheet', 'control_console', 'guard_rail', 'floor_marking'] },
+    { name: 'Bay grid', where: 'the middle of the room: six bays in two rows of three between truss columns, with an aisle on each side of the middle bays and one aisle across', holds: ['truss_column', 'fabricator', 'control_console', 'workbench', 'robot_arm', 'guard_rail', 'floor_marking', 'fan_housing', 'gantry_crane'] },
+    { name: 'Stock end', where: 'the last 3 m: stock racks against the far wall, a set-down pad between them, an extraction fan on each side wall', holds: ['storage_rack', 'floor_marking', 'fan_housing', 'gantry_crane'] },
+  ],
+  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'foundry', eye: 2.6, lens: 0.34, frame: 'octa', centre: 0.5 },
+  draw(K) {
+    const { hw, Dp } = K;
+    const ytr = 2.7;                                   // the truss grid's top beams
+    const yd = 2.5;                                    // extraction ducts, hung just under the truss
+    const yc = Math.min(K.yv, 3.6) - 0.15;             // the crane runs above the truss
+    const xc = 1.7, xs = 3.0;                          // middle bays reach |x| 1.7; side bays start at |x| 3.0 (1.3 m aisles between)
+    const zA = 5.0, zB = Dp - 3.0;                     // the bay grid runs from zA to zB
+    const p = (zB - zA - 1.3) / 2, zX = zA + p;        // two rows of bays, a 1.3 m cross aisle from zX
+    const xsb = (xs + hw) / 2, bws = (hw - xs) / 2;    // a side bay's centre and half width
+    const zR = zA - 0.45;                              // the rail that closes the front zone
+    const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    const ducts = [];                                  // [x, top of hood, z, wall side]
+
+    // ---- 1. Front zone: book at the counter (left), proof the program (right), then a rail with two gates ----
+    K.counter('reception_desk', -hw * 0.55, 0.9, 2.2, { label: 'BAY HIRE' });
+    K.screen('display_sheet', -hw + 0.5, -hw * 0.3, 1.3, 2.7, 2.4);          // the bay board: number, state, time left
+    K.sign('BAYS 1-6', -hw * 0.65, 2.85, 2.4);
+    for (const x of [hw - 1.6, hw - 3.3]) K.desk('control_console', x, 1.4, 1.4);   // proof consoles
+    K.sign('PROOF', hw - 2.45, 1.75, 1.4);
+    K.rail('guard_rail', -(hw - 0.3), zR, -xs, zR);
+    K.rail('guard_rail', -xc, zR, xc, zR);
+    K.rail('guard_rail', xs, zR, hw - 0.3, zR);
+    K.sign('BAY HALL', 0, 1.3, zR);
+
+    // ---- 2. Aisles: two along the room (through the gates), one across between the rows ----
+    for (const s of [-1, 1]) K.mark('floor_marking', rect(s * (xc + 0.05), zR, s * (xs - 0.05), zB), { style: 'line' });
+    K.mark('floor_marking', rect(-(hw - 0.3), zX + 0.05, hw - 0.3, zX + 1.25), { style: 'line' });
+
+    // ---- 3. The truss grid: a column at every bay corner, beams along and across, knee braces ----
+    const colX = [-xs, -xc, xc, xs], colZ = [zA, zX, zX + 1.3, zB];
+    for (const x of colX) for (const z of colZ) {
+      K.box('truss_column', x - 0.14, x + 0.14, 0, ytr, z - 0.14, z + 0.14, { edge: true });
+      const dz = (z === zA || z === zX + 1.3) ? 1 : -1;
+      K.pipe('truss_column', [x, ytr - 0.6, z], [x, ytr, z + dz * 0.6], 3);
+    }
+    for (const x of colX) K.pipe('truss_column', [x, ytr, zA], [x, ytr, zB], 6);
+    for (const z of colZ) K.pipe('truss_column', [-(hw - 0.2), ytr, z], [hw - 0.2, ytr, z], 6);
+
+    // ---- 4. Six bays. a = the side of the bay its console stands on (toward the aisle for side bays) ----
+    const bays = [
+      { n: 1, x: -xsb, bw: bws, z0: zA, z1: zX, kind: 'mill', a: 1, d: -1 },
+      { n: 2, x: 0, bw: xc, z0: zA, z1: zX, kind: 'lathe', a: -1, d: -1 },
+      { n: 3, x: xsb, bw: bws, z0: zA, z1: zX, kind: 'cutter', a: -1, d: 1 },
+      { n: 4, x: -xsb, bw: bws, z0: zX + 1.3, z1: zB, kind: 'multi', a: 1, d: -1 },
+      { n: 5, x: 0, bw: xc, z0: zX + 1.3, z1: zB, kind: 'five', a: 1, d: 1 },
+      { n: 6, x: xsb, bw: bws, z0: zX + 1.3, z1: zB, kind: 'multi', a: -1, d: 1 },
+    ];
+    const title = { mill: 'MILL', lathe: 'LATHE', cutter: 'CUTTER', multi: 'MULTI', five: '5-AXIS' };
+    for (const b of bays) {
+      const { x, bw, z0, z1, a } = b, zm0 = z0 + 1.75, zm1 = z1 - 0.45;   // the machine stands from zm0 to zm1
+      K.mark('floor_marking', rect(x - bw + 0.15, z0 + 0.15, x + bw - 0.15, z1 - 0.15), { style: 'dash' });   // the bay
+      K.mark('floor_marking', rect(x - bw + 0.3, zm0 - 0.2, x + bw - 0.3, z1 - 0.3), { style: 'fill' });     // the hazard zone
+      K.sign('BAY ' + b.n + ' ' + title[b.kind], x, 2.45, z0);                                               // hangs from the cross beam
+      K.desk('control_console', x + a * (bw - 0.65), z0 + 0.55, 1.0);    // run and stop, outside the hazard zone
+      K.table('workbench', x - a * (bw - 0.65), z0 + 0.55, 1.0, 0.75);   // setup and measuring; 1.1 m walkway between them
+
+      if (b.kind === 'mill') {
+        K.box('fabricator', x - 1.0, x + 1.0, 0, 0.85, zm0 + 0.3, zm0 + 1.5);                  // the knee and saddle
+        K.box('fabricator', x - 1.15, x + 1.15, 0.85, 0.95, zm0 + 0.35, zm0 + 1.45, { edge: true }); // the work table
+        K.box('fabricator', x - 0.45, x + 0.45, 0, 2.1, zm0 + 1.5, zm0 + 2.3);                  // the column
+        K.box('fabricator', x - 0.3, x + 0.3, 1.45, 2.0, zm0 + 0.85, zm0 + 1.5, { edge: true }); // the spindle head
+        K.cyl('fabricator', x, zm0 + 1.9, 0.25, 2.1, 2.3, { band: true });                     // the spindle motor
+        ducts.push([x, 2.0, zm0 + 1.1, b.d]);
+      } else if (b.kind === 'lathe') {
+        K.box('fabricator', x - 1.25, x + 1.25, 0, 0.9, zm0 + 0.5, zm0 + 1.5);                  // the base
+        K.box('fabricator', x - 1.25, x - 0.7, 0.9, 1.75, zm0 + 0.55, zm0 + 1.45, { edge: true }); // the headstock
+        K.box('fabricator', x + 0.75, x + 1.1, 0.9, 1.4, zm0 + 0.75, zm0 + 1.25);               // the tailstock
+        K.box('fabricator', x - 0.15, x + 0.25, 0.9, 1.25, zm0 + 0.65, zm0 + 1.35);             // the carriage and tool post
+        K.glass('fabricator', x - 1.25, zm0 + 0.45, x + 1.25, zm0 + 0.45, 0.8, 0.95);           // the chip shield
+        K.box('fabricator', x - 0.7, x + 0.7, 1.95, 2.1, zm0 + 0.7, zm0 + 1.3);                 // the extraction hood
+        ducts.push([x, 2.1, zm0 + 1.0, b.d]);
+      } else if (b.kind === 'cutter') {
+        K.box('fabricator', x - 1.2, x + 1.2, 0, 0.8, zm0, zm1 - 0.1, { edge: true });          // the cutting table, plate on it
+        const zb = (zm0 + zm1) / 2;
+        for (const s of [-1, 1]) K.box('fabricator', x + s * 1.32 - 0.07, x + s * 1.32 + 0.07, 0, 1.4, zb - 0.1, zb + 0.1);
+        K.box('fabricator', x - 1.39, x + 1.39, 1.4, 1.6, zb - 0.1, zb + 0.1, { edge: true });  // the bridge
+        K.box('fabricator', x + 0.16, x + 0.44, 1.0, 1.4, zb - 0.16, zb + 0.16, { edge: true }); // the cutting head
+        ducts.push([x + 0.9, 0.8, zm1 - 0.2, b.d]);                                              // draws down through the table
+      } else if (b.kind === 'five') {
+        K.box('fabricator', x - 1.0, x + 1.0, 0, 0.85, zm0 + 0.3, zm0 + 1.2);                   // the base of the work zone
+        K.box('fabricator', x - 1.0, x + 1.0, 0, 2.2, zm0 + 1.2, zm1, { edge: true });          // the column cabinet
+        K.cyl('fabricator', x, zm0 + 0.75, 0.38, 0.85, 1.0, { band: true });                    // the tilting rotary table
+        K.box('fabricator', x - 0.22, x + 0.22, 1.35, 2.0, zm0 + 0.6, zm0 + 1.2);               // the spindle
+        K.box('fabricator', x - 1.0, x + 1.0, 2.2, 2.3, zm0 + 0.3, zm1);                        // the enclosure's top
+        K.glass('fabricator', x - 1.0, zm0 + 0.3, x + 1.0, zm0 + 0.3, 1.35, 0.85);              // the front door
+        for (const s of [-1, 1]) K.glass('fabricator', x + s * 1.0, zm0 + 0.3, x + s * 1.0, zm0 + 1.2, 1.35, 0.85);
+        ducts.push([x, 2.3, zm0 + 1.6, b.d]);
+      } else {                                                                                   // multi-process cell
+        const w = -a, xm0 = x + w * (bw - 0.25), xm1 = x + w * (bw - 1.65);                      // the machine stands against the wall
+        K.box('fabricator', Math.min(xm0, xm1), Math.max(xm0, xm1), 0, 2.2, zm0 + 0.6, zm1, { edge: true });   // 0.8 m clear inside the gate
+        K.glass('fabricator', xm1, zm0 + 0.9, xm1, zm1 - 0.4, 1.3, 0.6);                        // the door the arm loads through
+        K.arm('robot_arm', x + a * 0.1, zm0 + 1.2, a);                                          // reaches toward the machine
+        K.table('workbench', x + a * (bw - 0.8), zm1 - 0.95, 0.9, 0.8);                         // the pallet stand
+        const zf = zm0 - 0.2, zk = z1 - 0.2, xa = x + a * (bw - 0.2), xw = x + w * (bw - 0.2);
+        K.rail('guard_rail', xw, zf, x + w * 0.5, zf);                                          // front, with a 1 m gate in the middle
+        K.rail('guard_rail', x + a * 0.5, zf, xa, zf);
+        K.rail('guard_rail', xa, zf, xa, zk);                                                   // aisle side
+        K.rail('guard_rail', xa, zk, xw, zk);                                                   // back
+        ducts.push([(xm0 + xm1) / 2, 2.2, (zm0 + zm1) / 2, b.d]);
+      }
+    }
+
+    // ---- 5. Extraction: a duct from each machine to a main duct on its wall, ending in a fan at the far end ----
+    for (const [x, y, z, s] of ducts) {
+      K.pipe('fan_housing', [x, y, z], [x, yd, z], 4);
+      K.pipe('fan_housing', [x, yd, z], [s * (hw - 0.9), yd, z], 4);
+    }
+    for (const s of [-1, 1]) {
+      K.pipe('fan_housing', [s * (hw - 0.9), yd, zA + 1.0], [s * (hw - 0.9), yd, Dp - 2.3], 7);
+      K.pipe('fan_housing', [s * (hw - 0.9), yd, Dp - 2.3], [s * (hw - 0.9), 2.2, Dp - 2.3], 7);
+      K.wallUnit('fan_housing', s, Dp - 2.9, 1.2, { style: 'turbine' });
+    }
+
+    // ---- 6. The crane: rails on both side walls, a bridge above the truss, its hoist over the cross aisle ----
+    for (const s of [-1, 1]) K.pipe('gantry_crane', [s * (hw - 0.3), yc, zA - 0.6], [s * (hw - 0.3), yc, Dp - 0.5], 6);
+    const zh = zX + 0.65, xh = (xc + xs) / 2;
+    K.box('gantry_crane', -(hw - 0.3), hw - 0.3, yc - 0.2, yc, zh - 0.15, zh + 0.15, { edge: true });
+    K.box('gantry_crane', xh - 0.3, xh + 0.3, yc - 0.45, yc - 0.2, zh - 0.3, zh + 0.3);
+    K.pipe('gantry_crane', [xh, yc - 0.45, zh], [xh, 2.15, zh], 2);
+    K.box('gantry_crane', xh - 0.18, xh + 0.18, 1.95, 2.15, zh - 0.18, zh + 0.18);             // the hook block
+
+    // ---- 7. Stock end: bar on the left, plate on the right, a set-down pad between (the hull camera stays in view) ----
+    K.rack('storage_rack', -(hw - 0.3), -2.2, Dp - 1.1, 2.2, { depth: 0.8 });
+    K.rack('storage_rack', 2.2, hw - 0.3, Dp - 1.1, 2.2, { depth: 0.8 });
+    K.sign('BAR STOCK', -hw * 0.55, 2.45, Dp - 1.1);
+    K.sign('PLATE STOCK', hw * 0.55, 2.45, Dp - 1.1);
+    K.mark('floor_marking', rect(-1.7, zB + 0.4, 1.7, Dp - 0.4), { style: 'fill' });
+    K.sign('SET DOWN', 0, 0.9, Dp - 0.5);
+  },
+});
+
+// Print Farm: rows of printers laid ACROSS the room, fed from one wall and cooled into the other.
+// The plan is the cross-flow of one job: drawing in at the counter -> feedstock from the store wall (left) piped over each
+// row -> printed in the row -> heat drawn along the row into the fan wall (right) -> the plate lifted by the row's beam onto
+// the side conveyor -> carried to the unload strip at the far wall -> cleaned, checked, crated, and out along the walkway.
+SPACE('mfg.print_farm', {
+  name: 'Print Farm',
+  purpose: 'A farm of printers that makes station parts on demand from a part drawing. A client hands in the drawing, a printer builds the part layer by layer from powder or wire, and the part is cleaned, checked against its drawing and crated. It keeps no drawing after the job and never holds a client\'s keys or money.',
+  users: 'A job clerk Nous at the counter and the maker Nous who load, watch and unload the printers; the Nous and Groups (and their human owners) who bring a part drawing. A client is met at the counter and does not walk the rows.',
+  needs: [
+    { need: 'A client hands in a part drawing and gets a job number', object: 'reception_desk', why: 'One counter beside the hatch takes every drawing, so no client walks between the hot printer rows.' },
+    { need: 'Everyone can see where each job is, and a maker can see how far each print has come', object: 'display_sheet', why: 'A queue board on the wall by the counter lists jobs by number and step, never by name. A small monitor on each printer shows its layer count, and one at the check bench shows the drawing to measure against.' },
+    { need: 'Powder and wire are kept dry and sorted by material, close to the printers that use them', object: 'storage_rack', why: 'Tall sealed cabinets line the left wall: powder canisters beside the powder rows, wire spools beside the wire rows.' },
+    { need: 'Every printer gets its feedstock without anyone carrying it across the floor, and loose powder goes back to the store', object: 'feed_line', why: 'A feed line is an overhead pipe: one runs from the store over each row with a drop into every printer, and one returns loose powder from the cleaning bench to the store.' },
+    { need: 'A part is built from its drawing, many jobs at once', object: 'fabricator', why: 'Five enclosed printers stand in each row across the room, each with a lit build chamber behind a glass front. Each builds on a removable plate that leaves the printer with the finished part on it.' },
+    { need: 'The heat of the printing is taken away before it builds up', object: 'fan_housing', why: 'A duct along the top of each row draws hot air into a fan unit on the right wall; this room is the first to slow down when the station is short of heat headroom.' },
+    { need: 'A finished plate is lifted out of its printer without being carried down an aisle', object: 'gantry_crane', why: 'One beam over the aisle in front of each row, spanning from the store wall to the fan wall, with a hoist that lifts a plate and sets it on the conveyor.' },
+    { need: 'Finished plates from every row reach the unload strip in the order they finished', object: 'conveyor', why: 'A conveyor is a roller belt: it runs down the right side past the end of every row to the unload strip at the far wall.' },
+    { need: 'A plate is taken off the belt and turned while it is cleaned and while its supports are cut away', object: 'robot_arm', why: 'One arm between the belt and the cleaning bench, and one between the cleaning bench and the check bench.' },
+    { need: 'A part is cleaned of loose powder, cut free of its supports and measured against its drawing', object: 'workbench', why: 'Two benches along the far wall: a cleaning bench under a suction hood, then a finishing and check bench.' },
+    { need: 'Each finished job leaves packed, one job to a crate', object: 'cargo_crate', why: 'Closed crates wait on the goods-out pad at the end of the walkway until they are sent to the module that ordered them.' },
+    { need: 'Makers know where to walk and where packed jobs are set down', object: 'floor_marking', why: 'Paint on the deck marks the walkway along the store wall, the lane in front of the benches and the goods-out pad.' },
+  ],
+  zones: [
+    { name: 'Job counter', where: 'the first 2 m inside the hatch, on the right', holds: ['reception_desk', 'display_sheet'] },
+    { name: 'Store wall', where: 'the left wall, from the counter band to the unload strip, with the walkway beside it', holds: ['storage_rack', 'feed_line', 'floor_marking'] },
+    { name: 'Printer rows', where: 'four rows across the middle of the room, each with an aisle in front of it', holds: ['fabricator', 'display_sheet', 'feed_line', 'gantry_crane'] },
+    { name: 'Fan wall and belt', where: 'the right side: the conveyor next to the row ends, the fan units on the wall behind it', holds: ['conveyor', 'fan_housing'] },
+    { name: 'Unload strip', where: 'the last 2.5 m before the far wall: belt end, two arms, two benches, then goods out in the left corner', holds: ['robot_arm', 'workbench', 'display_sheet', 'feed_line', 'cargo_crate', 'floor_marking'] },
+  ],
+  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'indigo', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
+  draw(K) {
+    const { hw, Dp } = K, CRATE = '#c9a77c', PLATE = '#b9c3cf';
+    const xS = -(hw - 1.5), xF = hw - 1.5;            // the faces of the store wall (left) and of the fan wall (right)
+    const xP0 = -hw + 2.6, xP1 = hw - 3.3;            // the printer field: a 1.1 m walkway on its left, the belt on its right
+    const xC0 = hw - 3.0, xC1 = hw - 2.3, xCm = (xC0 + xC1) / 2;   // the conveyor
+    const zR0 = 3.6, zRn = Dp - 5.4;                  // first and last row
+    const nRows = Math.floor((zRn - zR0) / 3.0) + 1, pitch = (zRn - zR0) / (nRows - 1);
+    const pw = 1.25, pp = 1.4, nP = Math.floor((xP1 - xP0 + 0.15) / pp);
+    const px0 = (xP0 + xP1) / 2 - (nP * pp - 0.15) / 2 + pw / 2;     // centre of the first printer in a row
+    const zU = Dp - 1.8;                              // the unload strip's arms and benches
+
+    // ---- 1. Job counter and queue board ----
+    K.counter('reception_desk', hw * 0.45, 0.9, 2.2, { label: 'PRINT JOBS' });
+    K.sideScreen('display_sheet', 1, 0.6, 2.3, 1.0, 2.6);                 // job number and step, never a name
+
+    // ---- 2. The walkway along the store wall ----
+    K.mark('floor_marking', [[xS, 0.8], [xP0, 0.8], [xP0, Dp - 2.5], [xS, Dp - 2.5]], { style: 'line' });
+
+    // ---- 3. Rows: store cabinets, feed line, printers, duct, fan, beam and hoist ----
+    for (let r = 0; r < nRows; r++) {
+      const z = zR0 + r * pitch, powder = r < nRows / 2, row = String.fromCharCode(65 + r);
+      // the store beside this row: powder canisters for the first rows, wire spools for the last
+      K.wallUnit('storage_rack', -1, z - 1.0, 1.3, { style: powder ? 'stack' : 'rack', tall: true });
+      K.wallUnit('storage_rack', -1, z + 0.5, 1.3, { style: powder ? 'stack' : 'rack', tall: true });
+      // the feed line: out of the store, over the walkway, along the row, a drop into each printer
+      K.pipe('feed_line', [xS, 2.9, z + 0.3], [px0 + (nP - 1) * pp, 2.9, z + 0.3], 4);
+      for (let i = 0; i < nP; i++) {
+        const x = px0 + i * pp;
+        K.pipe('feed_line', [x, 2.9, z + 0.3], [x, 1.95, z + 0.3], 2);
+        K.box('fabricator', x - pw / 2, x + pw / 2, 0, 1.95, z, z + 1.1, { edge: true });
+        K.glass('fabricator', x - 0.45, z - 0.02, x + 0.45, z - 0.02, 0.75, 0.45);     // the lit build chamber's glass front
+        K.screen('display_sheet', x - 0.3, x + 0.3, 1.35, 1.75, z - 0.03);              // this print's layer count
+      }
+      // the heat: a duct on top of the row, into a fan unit on the right wall
+      K.box('fan_housing', px0 - pw / 2, xF, 1.98, 2.35, z + 0.65, z + 1.05);
+      K.wallUnit('fan_housing', 1, z - 0.8, 2.1, { style: 'turbine', tall: true });
+      K.sign('ROW ' + row + (powder ? ' POWDER' : ' WIRE'), px0 + 0.4, 2.17, z + 0.64);
+      // the beam over the aisle in front of the row, from the store wall to the fan wall, and its hoist
+      const zb = z - 0.6;
+      K.pipe('gantry_crane', [xS, 3.0, zb], [xF, 3.0, zb], 7);
+      const xh = r === 1 ? xCm : px0 + ((r * 2) % nP) * pp;          // row B's hoist is setting a plate on the belt
+      K.box('gantry_crane', xh - 0.25, xh + 0.25, 2.72, 2.96, zb - 0.25, zb + 0.25);
+      K.pipe('gantry_crane', [xh, 2.72, zb], [xh, 2.25, zb], 2);
+      if (r === 1) K.box('fabricator', xh - 0.35, xh + 0.35, 2.05, 2.25, zb - 0.35, zb + 0.35, { color: PLATE });
+    }
+    K.sign('POWDER', xS - 0.45, 2.6, zR0 - 1.0);
+    K.sign('WIRE', xS - 0.45, 2.6, zR0 + (nRows - 1) * pitch - 1.0);
+
+    // ---- 4. The belt down the right side, with finished plates on it ----
+    K.conveyor('conveyor', xC0, xC1, zR0 - 1.2, Dp - 1.4);
+    for (const z of [zR0 + 0.4, zR0 + 2 * pitch + 0.9, zRn + 1.6]) K.box('fabricator', xC0 + 0.05, xC1 - 0.05, 0.7, 0.85, z, z + 0.6, { color: PLATE });
+
+    // ---- 5. Unload strip: arm, cleaning bench under its hood, arm, finishing and check bench ----
+    K.mark('floor_marking', [[xP0, Dp - 2.5], [xC0, Dp - 2.5]], { style: 'line' });
+    K.arm('robot_arm', hw - 4.3, zU, 1);                                  // takes the plate off the belt end
+    const xb1 = hw - 6.1, xb2 = hw - 9.6;
+    K.table('workbench', xb1, zU - 0.5, 1.4, 1.0);
+    K.box('feed_line', xb1 - 0.6, xb1 + 0.6, 1.9, 2.2, zU - 0.3, zU + 0.3);   // the suction hood over the cleaning bench
+    K.pipe('feed_line', [xb1, 2.2, zU], [xb1, 2.9, zU], 4);
+    K.pipe('feed_line', [xb1, 2.9, zU], [-(hw - 1.0), 2.9, zU], 4);
+    K.pipe('feed_line', [-(hw - 1.0), 2.9, zU], [-(hw - 1.0), 2.9, zRn + 1.8], 4);   // loose powder back to the store
+    K.sign('CLEAN', xb1, 1.2, zU - 0.5);
+    K.arm('robot_arm', hw - 8.0, zU, 1);                                  // turns the part while supports are cut away
+    K.table('workbench', xb2, zU - 0.5, 1.4, 1.0);
+    K.screen('display_sheet', xb2 - 0.6, xb2 + 0.6, 1.0, 2.0, zU + 0.55);   // the drawing the part is measured against
+    K.sign('FINISH+CHECK', xb2, 2.2, zU + 0.55);
+    K.sign('UNLOAD', xCm, 1.5, Dp - 1.4);
+
+    // ---- 6. Goods out: packed jobs at the end of the walkway ----
+    K.mark('floor_marking', [[-(hw - 0.6), Dp - 2.4], [-(hw - 2.5), Dp - 2.4], [-(hw - 2.5), Dp - 0.5], [-(hw - 0.6), Dp - 0.5]], { style: 'dash' });
+    K.box('cargo_crate', -(hw - 0.7), -(hw - 1.6), 0, 0.9, Dp - 1.5, Dp - 0.6, { color: CRATE });
+    K.box('cargo_crate', -(hw - 0.7), -(hw - 1.6), 0.9, 1.7, Dp - 1.45, Dp - 0.65, { color: CRATE });
+    K.box('cargo_crate', -(hw - 1.7), -(hw - 2.4), 0, 0.8, Dp - 1.4, Dp - 0.7, { color: CRATE });
+    K.box('cargo_crate', -(hw - 0.7), -(hw - 1.5), 0, 0.8, Dp - 2.3, Dp - 1.6, { color: CRATE });
+    K.sign('GOODS OUT', -(hw - 1.5), 2.2, Dp - 0.5);
+  },
+});
+
+// Prototype and Apprentice Lab: a teaching round. The plan is the lesson's path:
+// sign in and draw stock at the hatch -> sit on the bench arc and watch the master at the centre ->
+// carry the trial round six process stations in order (1 PRINT ... 6 TEST) -> lay the sample in the library at the far end.
+SPACE('mfg.prototype_school', {
+  name: 'Prototype and Apprentice Lab',
+  purpose: 'A teaching shop where a new craft business learns its trade and tries one idea on every process before choosing one: print, cut, form, join, finish and test. Each trial that works is written down as a recipe and its sample is kept. It teaches and samples only: no production runs, no claim on a design, no keys or money.',
+  users: 'Master Nous who teach and keep the sample library, apprentice Nous and new craft Groups who come to learn or to try an idea, and their human owners who come to watch.',
+  needs: [
+    { need: 'A newcomer says what it wants to learn or try, and is given a place in the round', object: 'reception_desk', why: 'One intake counter beside the hatch, so nobody walks into a running lesson unannounced.' },
+    { need: 'Each trial starts from raw stock', object: 'cargo_crate', why: 'Closed crates of blank stock stand on a pad by the hatch, so an apprentice takes its stock on the way in.' },
+    { need: 'Apprentices plan a trial, practise a step by hand and write down what worked', object: 'workbench', why: 'Low benches in an arc facing the round, low so nothing hides the master; and a long bench in the library where a new sample is laid beside the old ones.' },
+    { need: 'Apprentices sit through a lesson and the clerk stays at the intake', object: 'seat', why: 'Two seats at each bench on the side away from the round, and one seat behind the intake counter.' },
+    { need: 'The master shows a step so that every apprentice sees it at once', object: 'demo_table', why: 'A demonstration table: one low table at the centre of the round, in plain view of every bench and every station.' },
+    { need: 'One idea is tried on several ways of making', object: 'fabricator', why: 'Three different machines, a print cabinet, a cutting table with a moving head and a forming press, each its own station on the round.' },
+    { need: 'Parts are joined the same way every time', object: 'robot_arm', why: 'The join station is one arm that apprentices learn to set up for each new part.' },
+    { need: 'Finishing dust and fumes do not reach the rest of the room', object: 'fan_housing', why: 'A hood over the finishing bench draws the air off through a duct to the hull.' },
+    { need: 'Each sample is measured, and the numbers go into its recipe', object: 'control_console', why: 'A console with a glass load chamber beside it: the sample is pressed or run until it fails and the result is read off.' },
+    { need: 'Samples and their recipes are kept so the next apprentice starts from them', object: 'storage_rack', why: 'The sample library: racks along the far wall and the far ends of both side walls.' },
+    { need: 'Everyone reads the same step, close up', object: 'display_sheet', why: 'A glass monitor over the centre table shows the master\'s work close up; one at each station shows its recipe step; one on each bench holds the apprentice\'s notes; the far wall lists recipes by process, never whose design they came from.' },
+    { need: 'Everyone sees the order of the stations and where each one ends', object: 'floor_marking', why: 'A painted route curves past the six stations in order, each station sits on a dashed pad, and the stock pad is filled.' },
+  ],
+  zones: [
+    { name: 'Intake and stock', where: 'the first 2.5 m inside the hatch: the counter on the left, the stock pad on the right', holds: ['reception_desk', 'seat', 'cargo_crate', 'floor_marking'] },
+    { name: 'Bench arc', where: 'a curved row of four benches across the room, facing the round, with a 1.8 m gap in the middle', holds: ['workbench', 'seat', 'display_sheet'] },
+    { name: 'The round', where: 'the middle of the room: the demonstration table at its centre, six process stations in a horseshoe round it, open toward the benches', holds: ['demo_table', 'display_sheet', 'fabricator', 'robot_arm', 'workbench', 'fan_housing', 'control_console', 'floor_marking'] },
+    { name: 'Sample library', where: 'the last 3.5 m before the far wall', holds: ['storage_rack', 'workbench', 'display_sheet'] },
+  ],
+  room: { depth: 'long', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
+  draw(K) {
+    const { hw, Dp } = K, zc = K.fz, crate = '#c9a77c';
+    const R = 4.6;                                                     // the stations stand on this circle round the centre
+    const at = d => { const a = d * Math.PI / 180; return [R * Math.sin(a), zc + R * Math.cos(a)]; };
+
+    // 1. Intake (left of the hatch) and the stock pad (right of the hatch).
+    K.counter('reception_desk', -hw * 0.55, 0.9, 2.0, { label: 'INTAKE' });
+    K.seat('seat', -hw * 0.55, 2.2);
+    K.mark('floor_marking', [[2.3, 0.8], [hw - 0.7, 0.8], [hw - 0.7, 2.4], [2.3, 2.4]], { style: 'fill' });
+    K.box('cargo_crate', 2.5, 3.4, 0, 0.8, 1.0, 1.9, { color: crate });
+    K.box('cargo_crate', 3.7, 4.6, 0, 0.8, 1.0, 1.9, { color: crate });
+    K.box('cargo_crate', 3.8, 4.5, 0.8, 1.4, 1.1, 1.8, { color: crate });
+    K.box('cargo_crate', 4.9, hw - 0.9, 0, 0.6, 1.1, 2.1, { color: crate });
+    K.sign('STOCK', 3.6, 1.7, 1.0);
+
+    // 2. The bench arc: four low benches on a 5.6 m arc round the centre, seats on the hatch side, a gap in the middle.
+    for (const s of [-1, 1]) {
+      const zi = zc - Math.sqrt(5.6 * 5.6 - 1.9 * 1.9), zo = zc - Math.sqrt(5.6 * 5.6 - 4.4 * 4.4);
+      K.table('workbench', s * 1.9, zi, 2.0, 0.8);
+      K.screen('display_sheet', s * 1.5, s * 2.3, 0.82, 1.2, zi + 0.78);
+      K.seat('seat', s * 1.4, zi - 0.5); K.seat('seat', s * 2.4, zi - 0.5);
+      K.table('workbench', s * 4.4, zo, 1.6, 0.8);
+      K.screen('display_sheet', s * 4.1, s * 4.7, 0.82, 1.2, zo + 0.78);
+      K.seat('seat', s * 4.0, zo - 0.5); K.seat('seat', s * 4.8, zo - 0.5);
+    }
+
+    // 3. The centre: the master's table, with the close-up monitor above and behind it.
+    K.table('demo_table', 0, zc - 0.5, 1.6, 1.0);
+    K.screen('display_sheet', -1.1, 1.1, 2.0, 2.9, zc + 0.9);
+
+    // The route: a painted band at 3 m from the centre, past the six stations in order.
+    const band = [];
+    for (let d = -115; d <= 115; d += 23) { const a = d * Math.PI / 180; band.push([3.2 * Math.sin(a), zc + 3.2 * Math.cos(a)]); }
+    for (let d = 115; d >= -115; d -= 23) { const a = d * Math.PI / 180; band.push([2.8 * Math.sin(a), zc + 2.8 * Math.cos(a)]); }
+    K.mark('floor_marking', band, { style: 'line' });
+
+    // 4. Six stations in a horseshoe, numbered in the order a trial goes round: left near -> far -> right near.
+    const st = [[-100, '1 PRINT'], [-62, '2 CUT'], [-22, '3 FORM'], [22, '4 JOIN'], [62, '5 FINISH'], [100, '6 TEST']];
+    for (const [d, label] of st) {
+      const [sx, sz] = at(d);
+      K.mark('floor_marking', [[sx - 0.85, sz - 0.9], [sx + 0.85, sz - 0.9], [sx + 0.85, sz + 0.9], [sx - 0.85, sz + 0.9]], { style: 'dash' });
+      K.screen('display_sheet', sx - 0.5, sx + 0.5, 2.3, 2.95, sz + 0.88);
+      K.sign(label, sx, 3.1, sz + 0.88);
+    }
+    let [sx, sz] = at(-100);                                          // 1 PRINT: a closed print cabinet
+    K.box('fabricator', sx - 0.6, sx + 0.6, 0, 1.6, sz - 0.6, sz + 0.6, { edge: true, detail: true });
+    K.box('fabricator', sx - 0.45, sx + 0.45, 1.6, 1.85, sz - 0.45, sz + 0.45);
+    [sx, sz] = at(-62);                                               // 2 CUT: a flat cutting table with a head on a bridge
+    K.box('fabricator', sx - 0.5, sx + 0.5, 0, 0.9, sz - 0.8, sz + 0.8, { edge: true });
+    K.box('fabricator', sx - 0.5, sx + 0.5, 1.25, 1.4, sz - 0.1, sz + 0.1);
+    K.box('fabricator', sx - 0.15, sx + 0.15, 0.95, 1.25, sz - 0.1, sz + 0.1);
+    [sx, sz] = at(-22);                                               // 3 FORM: a press, base and head on two posts
+    K.box('fabricator', sx - 0.6, sx + 0.6, 0, 0.85, sz - 0.6, sz + 0.6, { edge: true });
+    K.box('fabricator', sx - 0.6, sx + 0.6, 1.7, 2.2, sz - 0.6, sz + 0.6);
+    for (const q of [-1, 1]) K.cyl('fabricator', sx + q * 0.48, sz, 0.09, 0.85, 1.7, { band: false });
+    [sx, sz] = at(22);                                                // 4 JOIN: an arm reaching toward the hull side, over its jig bench
+    K.arm('robot_arm', sx - 0.35, sz, -1);
+    K.table('workbench', sx + 0.35, sz - 0.45, 0.8, 0.9);
+    [sx, sz] = at(62);                                                // 5 FINISH: a bench under an extraction hood
+    K.table('workbench', sx, sz - 0.45, 1.4, 0.9);
+    K.box('fan_housing', sx - 0.7, sx + 0.7, 2.0, 2.3, sz - 0.5, sz + 0.5, { edge: true });
+    K.pipe('fan_housing', [sx, 2.3, sz], [sx, 3.0, sz], 7);
+    K.pipe('fan_housing', [sx, 3.0, sz], [hw - 0.3, 3.0, sz], 7);
+    [sx, sz] = at(100);                                               // 6 TEST: a console and its glass load chamber
+    K.desk('control_console', sx, sz - 0.85, 1.4);
+    K.cyl('control_console', sx, sz + 0.4, 0.38, 0, 1.6, { color: '#dfe8ee', band: true });
+
+    // 5. The sample library: racks on the far wall (the hull screen left clear), racks on the side walls,
+    //    a long bench to lay a new sample beside the old ones, and the recipe index above the racks.
+    for (const s of [-1, 1]) {
+      K.rack('storage_rack', s * 2.1, s * (hw - 0.5), Dp - 1.0, 2.0, { depth: 0.6 });
+      K.wallUnit('storage_rack', s, Dp - 4.6, 1.4, { style: 'cabinet' });
+      K.wallUnit('storage_rack', s, Dp - 3.0, 1.4, { style: 'cabinet' });
+      K.backScreen('display_sheet', s * 2.2, s * (hw - 0.7), 2.3, 3.05);
+    }
+    K.table('workbench', 0, Dp - 3.3, 3.0, 0.9);
+    K.sign('SAMPLES', -hw * 0.6, 2.15, Dp - 1.0);
+    K.sign('RECIPES', hw * 0.6, 3.15, Dp - 0.14);
+  },
+});
+
+// Quality and Finish: the room is one loop. A part is handed in on the right, rides the test belt away from the hatch
+// (measure, load, vacuum), hangs on a track through the coating booth across the far wall, and rides the finish belt back
+// on the left (coat check, certificate mark) to the release counter. The certifier's desk and the held cage stand in the
+// middle of the loop, between the two lines, where both can be reached and everyone can see the decision.
+SPACE('mfg.quality_finish', {
+  name: 'Quality and Finish',
+  purpose: 'The station\'s test and finish shop for made parts. A maker hands in a part; it is measured, load-tested and vacuum-tested, coated in a closed booth, checked again and given a certificate number, or held with the reason. It tests, coats and certifies only: it never makes or sells parts and never holds a maker\'s keys or money.',
+  users: 'A clerk Nous at each counter and a certifier Nous at the middle desk who reads every result; the Nous and Groups (and their human owners) who bring parts made in the station\'s shops. Visitors stay in the front hall and the two aisles; nobody walks into the booth while it sprays.',
+  needs: [
+    { need: 'A maker hands in a part, and later takes it back with its certificate number', object: 'reception_desk', why: 'Two counters at the hatch: intake on the right where the test line starts, release on the left where the finish line ends. Neither holds money; the maker pays from its own wallet.' },
+    { need: 'Parts wait in order: brought-in parts before testing, passed parts before release, held parts until their owner hears why', object: 'storage_rack', why: 'An in rack beside intake, two passed racks beside release, and two racks inside the held cage.' },
+    { need: 'A part moves one way round the room and is never carried across a walkway', object: 'conveyor', why: 'One belt runs away from the hatch on the right (tests) and a second belt runs back on the left (finish), so the room is one loop.' },
+    { need: 'A part is checked for size, for strength, for holding in vacuum, and its coat is checked', object: 'test_rig', why: 'On the test belt: a measuring arch, a load frame that presses the part, and a vacuum chamber that proves it holds in space. On the finish belt: a lit arch where the coat is looked over.' },
+    { need: 'A part is lifted on and off the belts and turned under the tools', object: 'robot_arm', why: 'Arms load the test belt, move a part into the vacuum chamber, spray in the booth, turn a part under the coat-check lamp and sort passed parts onto the racks.' },
+    { need: 'Every face of a part takes the same even coat', object: 'hanger_line', why: 'An overhead track (a new kind) with a hook for each part: the part hangs free and is carried across the booth past the spray arms, then set down on the finish belt.' },
+    { need: 'The coat is made and sprayed, and a passed part is marked with its certificate number', object: 'fabricator', why: 'Two coating units in the back corners of the booth feed the spray arms by hoses laid on the deck; a marking head over the finish belt writes the number onto the part.' },
+    { need: 'Coating mist is drawn out before it settles anywhere', object: 'fan_housing', why: 'A fan unit in each side wall of the booth and a hood over the hanger track pull the mist out through ducts.' },
+    { need: 'The mist stays in the booth, and a held part cannot be taken out of its cage', object: 'partition', why: 'Glass walls close the booth front (with one gap for each line) and all four sides of the held cage, so both stay in plain view.' },
+    { need: 'A failed part is lifted out of either line into the held cage without crossing a walkway', object: 'gantry_crane', why: 'Rails high on both side walls carry a bridge with a hoist across the room, over both belts and the open top of the cage.' },
+    { need: 'One certifier reads all the results of a part and decides: passed or held', object: 'control_console', why: 'One desk in the middle of the loop, between the two lines and facing the visitors, so the decision is made in the open.' },
+    { need: 'Everyone reads each result and the certificate, but never whose part it is', object: 'display_sheet', why: 'A monitor at each test, a camera monitor at the coat check, and a large monitor behind the certifier that shows the part number, its results and the decision.' },
+  ],
+  zones: [
+    { name: 'Front hall', where: 'the first 3.5 m inside the hatch: intake counter and in rack on the right, release counter and passed racks on the left', holds: ['reception_desk', 'storage_rack', 'robot_arm'] },
+    { name: 'Test line', where: 'the right side, from the hatch to the booth: measuring arch, load frame, vacuum chamber', holds: ['conveyor', 'test_rig', 'robot_arm', 'display_sheet'] },
+    { name: 'Coating booth', where: 'the last 4 m, across the whole far wall, behind glass', holds: ['partition', 'hanger_line', 'robot_arm', 'fabricator', 'fan_housing'] },
+    { name: 'Finish line', where: 'the left side, from the booth back to the hatch: coat-check arch, marking head, sorting arm', holds: ['conveyor', 'test_rig', 'fabricator', 'robot_arm', 'display_sheet'] },
+    { name: 'Decision island', where: 'the middle of the loop: the certifier\'s desk and monitor in front, the held cage under the crane behind', holds: ['control_console', 'display_sheet', 'partition', 'storage_rack', 'gantry_crane'] },
+  ],
+  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.3 },
+  draw(K) {
+    const { hw, Dp, fz } = K, RAW = '#b9c0c8', COAT = '#6f86a3';
+    const xr = hw * 0.55, bw = 0.5;            // each belt's centre line and half width; the island is |x| < 1.6
+    const zB = Dp - 4.2, zE = zB - 0.4;        // the booth's glass front; both belts end just before it
+    const zH0 = fz + 3.0, zH1 = Dp - 5.4;      // the held cage, behind the certifier's desk
+
+    // ---- 1. Front hall: intake (right) where the test line starts, release (left) where the finish line ends ----
+    K.counter('reception_desk', hw * 0.42, 0.9, 2.0, { label: 'INTAKE' });
+    K.counter('reception_desk', -hw * 0.42, 0.9, 2.0, { label: 'RELEASE' });
+    K.wallUnit('storage_rack', 1, 0.7, 2.2, { style: 'crate' });                    // parts handed in, waiting for the line
+    K.sign('IN', hw - 1.05, 1.4, 0.7);
+    K.wallUnit('storage_rack', -1, 0.7, 2.2, { style: 'stack', tall: true });      // passed parts, waiting for their maker
+    K.wallUnit('storage_rack', -1, 4.2, 2.0, { style: 'stack', tall: true });
+    K.sign('PASSED', -(hw - 1.05), 2.95, 0.7);
+    K.arm('robot_arm', xr + 1.4, 3.55, 1);                                          // lifts a handed-in part onto the test belt
+    K.arm('robot_arm', -(xr + 1.4), 3.55, -1);                                      // takes a marked part off the finish belt onto a passed rack
+
+    // ---- 2. Test line (right): the belt runs away from the hatch through three tests ----
+    K.conveyor('conveyor', xr - bw, xr + bw, 3.0, zE);
+    const z1 = 5.0;                                                                 // measuring arch: a light frame with a scan head
+    for (const s of [-1, 1]) K.box('test_rig', xr + s * 0.62 - 0.06, xr + s * 0.62 + 0.06, 0, 2.0, z1, z1 + 0.25, { detail: false });
+    K.box('test_rig', xr - 0.68, xr + 0.68, 2.0, 2.2, z1, z1 + 0.25, { edge: true, detail: false });
+    K.box('test_rig', xr - 0.2, xr + 0.2, 1.6, 2.0, z1 + 0.05, z1 + 0.2, { detail: false });
+    K.screen('display_sheet', xr - 0.6, xr + 0.6, 2.3, 2.85, z1);                   // its size reading, by part number
+    K.sign('MEASURE', xr, 3.1, z1);
+    const z2 = (z1 + zE) / 2 - 1.0;                                                 // load frame: heavy posts, a crosshead and a ram over the belt
+    for (const s of [-1, 1]) K.box('test_rig', xr + s * 0.7 - 0.1, xr + s * 0.7 + 0.1, 0, 2.4, z2, z2 + 0.5, { detail: false });
+    K.box('test_rig', xr - 0.8, xr + 0.8, 2.4, 2.75, z2, z2 + 0.5, { edge: true, detail: false });
+    K.cyl('test_rig', xr, z2 + 0.25, 0.16, 1.35, 2.4, { band: true });
+    K.box('test_rig', xr - 0.35, xr + 0.35, 1.2, 1.35, z2 + 0.05, z2 + 0.45, { detail: false });
+    K.sideScreen('display_sheet', 1, z2 - 0.6, z2 + 1.1, 1.0, 2.5);                  // the load curve of the part under the ram
+    K.sign('LOAD TEST', xr, 3.0, z2);
+    const zV = zE - 1.6;                                                            // vacuum chamber beside the belt, fed by an arm
+    K.arm('robot_arm', hw - 1.6, zV - 1.6, 1);
+    K.tank('test_rig', hw - 1.5, zV, 0.75, 2.2);
+    K.screen('display_sheet', hw - 2.2, hw - 0.8, 2.3, 2.85, zV - 0.76);            // pressure held, or leak found
+    K.sign('VACUUM', hw - 1.5, 3.1, zV - 0.8);
+
+    // ---- 3. Coating booth (far end): glass front, parts hang on a track past two spray arms; mist pulled out ----
+    K.glass('partition', -(hw - 0.15), zB, -(xr + 0.75), zB, 2.6);                  // a gap at each belt line for the track
+    K.glass('partition', -(xr - 0.75), zB, xr - 0.75, zB, 2.6);
+    K.glass('partition', xr + 0.75, zB, hw - 0.15, zB, 2.6);
+    K.sign('COATING', 0, 2.85, zB);
+    const zc = zB + 1.9, yt = 3.2;                                                  // the track's cross run, high in the booth
+    K.pipe('hanger_line', [xr, yt, zE - 0.6], [xr, yt, zc], 5);
+    K.pipe('hanger_line', [xr, yt, zc], [-xr, yt, zc], 5);
+    K.pipe('hanger_line', [-xr, yt, zc], [-xr, yt, zE - 0.6], 5);
+    for (const s of [-1, 1]) for (const z of [zE - 0.6, zc]) K.pipe('hanger_line', [s * xr, 4.45, z], [s * xr, yt, z], 3);
+    for (let x = -xr + 0.7, i = 0; x < xr - 0.6; x += 0.75, i++) {                  // a hook for each part; left of the arms the coat is on
+      K.pipe('hanger_line', [x, yt, zc], [x, 2.5, zc], 2);
+      K.box('hanger_line', x - 0.22, x + 0.22, 1.75, 2.5, zc - 0.18, zc + 0.18, { color: x < 0 ? COAT : RAW, detail: false });
+    }
+    K.arm('robot_arm', -2.0, zB + 1.0, -1);                                         // two spray arms in front of the hanging parts
+    K.arm('robot_arm', 2.0, zB + 1.0, 1);
+    for (const s of [-1, 1]) {
+      K.box('fabricator', s > 0 ? hw - 2.4 : -(hw - 0.6), s > 0 ? hw - 0.6 : -(hw - 2.4), 0, 2.2, Dp - 1.3, Dp - 0.4, { edge: true });   // coating unit
+      K.pipe('fabricator', [s * (hw - 1.5), 0.05, Dp - 1.3], [s * 2.0, 0.05, zB + 1.0], 3);                                          // its hose, on the deck
+      K.wallUnit('fan_housing', s, zB + 0.4, 2.2, { style: 'turbine' });                                                              // side-wall extraction
+      K.pipe('fan_housing', [s * 1.2, 3.8, zc], [s * 1.2, 4.45, zc], 8);                                                              // duct from the hood
+    }
+    K.box('fan_housing', -(xr - 0.4), xr - 0.4, 3.55, 3.8, zc - 0.6, zc + 0.6, { edge: true, detail: false });                       // hood over the track
+
+    // ---- 4. Finish line (left): the belt runs back to the hatch through the coat check and the marking head ----
+    K.conveyor('conveyor', -xr - bw, -xr + bw, 3.0, zE);
+    const zC = zE - 3.4;                                                            // coat-check arch: four posts and an even lamp
+    for (const s of [-1, 1]) for (const z of [zC, zC + 0.75]) K.box('test_rig', -xr + s * 0.62 - 0.06, -xr + s * 0.62 + 0.06, 0, 2.3, z, z + 0.15, { detail: false });
+    K.box('test_rig', -xr - 0.68, -xr + 0.68, 2.3, 2.5, zC, zC + 0.9, { edge: true, detail: false });
+    K.box('test_rig', -xr - 0.5, -xr + 0.5, 2.15, 2.3, zC + 0.1, zC + 0.8, { edge: true, detail: false });
+    K.arm('robot_arm', -(xr + 1.4), zC + 0.45, -1);                                 // turns the part under the lamp
+    K.sideScreen('display_sheet', -1, zC - 0.4, zC + 1.3, 1.0, 2.6);                // the camera's close view of the coat
+    K.sign('COAT CHECK', -xr, 2.75, zC);
+    const zM = fz + 1.0;                                                            // marking head: writes the certificate number on a passed part
+    for (const s of [-1, 1]) K.box('fabricator', -xr + s * 0.56 - 0.05, -xr + s * 0.56 + 0.05, 0, 1.6, zM, zM + 0.2, { detail: false });
+    K.box('fabricator', -xr - 0.61, -xr + 0.61, 1.6, 1.75, zM, zM + 0.2, { edge: true, detail: false });
+    K.box('fabricator', -xr - 0.15, -xr + 0.15, 1.2, 1.6, zM, zM + 0.2, { detail: false });
+    K.sign('MARK', -xr, 2.0, zM);
+
+    // ---- 5. Decision island: the certifier in front, the held cage behind, under the crane ----
+    K.desk('control_console', 0, fz, 2.4);
+    K.screen('display_sheet', -1.4, 1.4, 1.3, 2.7, fz + 1.6);                       // part number, its results, passed or held
+    K.sign('CERTIFY', 0, 2.95, fz + 1.6);
+    K.glass('partition', -1.6, zH0, 1.6, zH0, 2.4);
+    K.glass('partition', -1.6, zH1, 1.6, zH1, 2.4);
+    for (const s of [-1, 1]) K.glass('partition', s * 1.6, zH0, s * 1.6, zH1, 2.4);
+    K.rack('storage_rack', -1.3, 1.3, zH0 + 0.7, 1.6, { depth: 0.7 });
+    K.rack('storage_rack', -1.3, 1.3, zH1 - 1.4, 1.6, { depth: 0.7 });
+    K.sign('HELD', 0, 2.65, zH0);
+    const zb = (zH0 + 0.7 + 0.7 + zH1 - 1.4) / 2;                                   // the bridge, parked over the gap between the cage racks
+    for (const s of [-1, 1]) K.pipe('gantry_crane', [s * (hw - 0.3), 3.4, zH0 - 0.6], [s * (hw - 0.3), 3.4, zE], 6);
+    K.pipe('gantry_crane', [-(hw - 0.3), 3.4, zb], [hw - 0.3, 3.4, zb], 9);
+    K.box('gantry_crane', -0.3, 0.3, 3.05, 3.35, zb - 0.25, zb + 0.25, { edge: true, detail: false });
+    K.pipe('gantry_crane', [0, 3.05, zb], [0, 2.7, zb], 2);
+    K.box('gantry_crane', -0.15, 0.15, 2.55, 2.7, zb - 0.15, zb + 0.15, { detail: false });
+  },
+});
+
+// Repair and Rebuild Dock: the plan is one loop. A broken unit comes in at the hatch, rides the crane down the centre
+// over three lifters, is proven on the test stand at the far end, and comes back up the right wall to the out racks.
+// Left of the lifters is hand work and spares; right of them is the machines and the way out.
+SPACE('mfg.repair_dock', {
+  name: 'Repair and Rebuild Dock',
+  purpose: 'A service dock that keeps the station\'s equipment running. An operator brings in a broken pump, valve, tool or small craft; it is lifted, stripped, rebuilt with spare or newly made parts, proven on a test stand and handed back. It repairs only: it sells no new goods and never holds an owner\'s keys or money.',
+  users: 'Repairer Nous and one intake clerk who work here, and the infrastructure operators (Nous and Groups, sometimes with their human owners) who bring a broken unit and come back for it.',
+  needs: [
+    { need: 'An owner hands in a broken unit and says what is wrong', object: 'reception_desk', why: 'One desk by the hatch logs the fault and gives the unit a job number, so the owner never walks onto the dock floor.' },
+    { need: 'Units wait safely before and after the work', object: 'cargo_crate', why: 'A unit travels and waits in a crate: broken ones on the intake pad, rebuilt ones sealed by the out racks.' },
+    { need: 'Heavy units move without being carried', object: 'gantry_crane', why: 'A crane on two rails runs down the centre, from the intake pad over each lifter to the test stand.' },
+    { need: 'A unit is held at working height and reached from every side', object: 'lifter', why: 'A lifting deck on four posts raises a pump, a valve bank or a small craft to the height the work needs.' },
+    { need: 'The job is a real piece of station equipment', object: 'station_unit', why: 'The pump, craft or valve bank itself, shown on its lifter and on the test stand, so the room reads as what it mends.' },
+    { need: 'A unit is opened and parts are fitted with precision', object: 'robot_arm', why: 'One arm beside each lifter, on the machine side, holds and turns the heavy pieces while the repairer works.' },
+    { need: 'A repairer finds the fault and fits parts by hand', object: 'workbench', why: 'A bench beside each lifter, on the hand-work side, where small parts are laid out in order and checked.' },
+    { need: 'Worn parts are swapped for good ones, and rebuilt units are stored until collected', object: 'storage_rack', why: 'Spares racks line the left wall next to the benches; the rebuilt-out rack stands by the hatch on the right.' },
+    { need: 'A part that is not in stock is made', object: 'fabricator', why: 'A fabricator at the far end of the spares wall makes the missing part from its design.' },
+    { need: 'A rebuilt unit is proven before it leaves', object: 'control_console', why: 'A raised test pad under the end of the crane, and the console beside it that runs the unit under load.' },
+    { need: 'Everyone can see which unit is at which step', object: 'display_sheet', why: 'Glass monitors show the job board at intake, the strip-down list at each bench and the test reading, by job number only.' },
+    { need: 'A proven unit goes back to the hatch without crossing the work', object: 'conveyor', why: 'A roller line along the right wall carries it from the test stand back to the out rack.' },
+  ],
+  zones: [
+    { name: 'Intake', where: 'the first 3 m inside the hatch: the desk on the left, the intake pad in the middle', holds: ['reception_desk', 'display_sheet', 'cargo_crate', 'gantry_crane'] },
+    { name: 'Lifter bays', where: 'down the centre of the room, three in a row under the crane: a pump, a small craft, a valve bank', holds: ['lifter', 'station_unit', 'gantry_crane', 'robot_arm'] },
+    { name: 'Hand-work and spares side', where: 'the left half, between the lifters and the left wall', holds: ['workbench', 'display_sheet', 'storage_rack', 'fabricator'] },
+    { name: 'Test end', where: 'the last 4.2 m before the far wall', holds: ['control_console', 'station_unit', 'robot_arm', 'display_sheet', 'fabricator'] },
+    { name: 'Return line and rebuilt-out', where: 'along the right wall, from the test end back to the hatch', holds: ['conveyor', 'storage_rack', 'cargo_crate'] },
+  ],
+  room: { depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'deepblue', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
+  draw(K) {
+    const { hw, Dp } = K, crate = '#c9a77c';
+    const xl = 1.6;                              // the lifters' half width: the spine of the room
+    const xr = 1.85;                             // the crane's rails
+    const yR = Math.min(K.yv - 0.2, 3.0);        // the rails' height
+    const zA = 3.4, zT = Dp - 4.2;               // lifters run from zA; the test pad starts at zT
+    const gap = 1.1, room = zT - gap - zA - 2 * gap;
+    const L = [room * 0.3, room * 0.4, room * 0.3];   // the middle lifter is longer: it takes a small craft
+    const xb = 3.5;                              // the centre of each hand-work bench (left)
+    const xa = 2.9;                              // each lifter's arm (right)
+    const xc0 = hw - 1.4, xc1 = hw - 0.6;        // the return conveyor along the right wall
+
+    // 1. Intake: the desk on the left, the job board behind it, broken units in crates on the pad in the middle.
+    const xd = -(hw - 2.5);                      // the desk keeps 1 m clear of the crane post beside the pad
+    K.counter('reception_desk', xd, 0.8, 2.2, { label: 'INTAKE' });
+    K.screen('display_sheet', xd - 1.0, xd + 1.0, 1.5, 2.4, 1.9);
+    K.box('cargo_crate', -1.1, -0.2, 0, 0.8, 1.2, 2.0, { color: crate });
+    K.box('cargo_crate', 0.2, 1.1, 0, 0.6, 1.3, 2.1, { color: crate });
+    K.box('cargo_crate', -0.9, 0.9, 0, 0.45, 2.3, 2.8, { color: crate });          // a long one: a valve run
+
+    // 2. The crane: posts in the gaps between the lifters, rails from the intake pad to the test end.
+    const zs = [1.0];
+    let z = zA;
+    const bays = L.map(len => { const b = { z0: z, len }; z += len + gap; return b; });
+    for (const b of bays) zs.push(b.z0 + b.len + gap / 2);
+    zs.push(Dp - 2.2);
+    for (const s of [-1, 1]) {
+      for (const zp of zs) K.box('gantry_crane', s * xr - 0.12, s * xr + 0.12, 0, yR, zp - 0.12, zp + 0.12, { detail: false });
+      K.pipe('gantry_crane', [s * xr, yR, 1.0], [s * xr, yR, Dp - 2.2], 6);
+    }
+    const zh = 2.7, xh = 0;                      // the bridge is over the intake pad, lifting a crate toward lifter 1
+    K.box('gantry_crane', -xr - 0.2, xr + 0.2, yR + 0.1, yR + 0.35, zh - 0.15, zh + 0.15, { edge: true, detail: false });
+    K.box('gantry_crane', xh - 0.28, xh + 0.28, yR - 0.15, yR + 0.1, zh - 0.28, zh + 0.28, { detail: false });
+    K.pipe('gantry_crane', [xh, yR - 0.15, zh], [xh, 2.0, zh], 2);
+    K.box('cargo_crate', xh - 0.35, xh + 0.35, 1.3, 2.0, zh - 0.3, zh + 0.3, { color: crate });
+
+    // 3. Three lifters down the centre, each at the height its unit needs; an arm on the right, a bench and spares on the left.
+    const deckY = [1.1, 0.55, 0.95];
+    bays.forEach((b, i) => {
+      const { z0, len } = b, zc = z0 + len / 2, y = deckY[i];
+      K.platform('lifter', -xl, xl, z0, z0 + len, 0.2);
+      for (const s of [-1, 1]) for (const zp of [z0 + 0.25, z0 + len - 0.25])
+        K.box('lifter', s * 1.45 - 0.1, s * 1.45 + 0.1, 0.2, 2.4, zp - 0.1, zp + 0.1, { detail: false });
+      K.cyl('lifter', 0, zc, 0.18, 0.2, y - 0.12);                                     // the ram under the deck
+      K.box('lifter', -1.35, 1.35, y - 0.12, y, z0 + 0.3, z0 + len - 0.3, { edge: true, detail: false });
+      K.sign('LIFTER ' + (i + 1), -1.45, 2.55, z0 + 0.25);
+
+      if (i === 0) {                                                                  // a pump with its motor off
+        K.cyl('station_unit', 0, zc, 0.55, y, y + 1.1, { band: true });
+        K.box('station_unit', -0.35, 0.35, y, y + 0.55, zc + 0.6, zc + 0.95);
+        K.pipe('station_unit', [0.55, y + 0.5, zc], [1.15, y + 0.5, zc], 6);
+      } else if (i === 1) {                                                           // a small craft, its side panel off
+        K.box('station_unit', -0.8, 0.8, y, y + 0.9, z0 + 0.45, z0 + len - 0.45);
+        K.cyl('station_unit', 0, zc, 0.35, y + 0.9, y + 1.2);
+        K.box('station_unit', 0.9, 1.0, y + 0.1, y + 0.8, zc - 0.5, zc + 0.5);        // the panel, held off by the arm
+      } else {                                                                        // a valve bank on its header
+        K.box('station_unit', -1.0, 1.0, y, y + 0.25, zc - 0.35, zc + 0.35);
+        for (const xv of [-0.6, 0, 0.6]) K.cyl('station_unit', xv, zc, 0.22, y + 0.25, y + 1.0, { band: true });
+        K.pipe('station_unit', [-1.0, y + 0.6, zc], [1.0, y + 0.6, zc], 7);
+      }
+
+      K.arm('robot_arm', xa, zc, 1);                                                   // reaches in over the deck
+      K.table('workbench', -xb, z0 + 0.2, 1.0, len - 0.4);
+      K.screen('display_sheet', -xb - 0.45, -xb + 0.45, 0.95, 1.7, z0 + len - 0.25);    // the strip-down list
+      K.wallUnit('storage_rack', -1, z0, len, { style: 'rack' });
+    });
+    K.sign('SPARES', -(hw - 1.05), 2.45, zA);
+
+    // 4. Test end: the raised pad under the end of the crane with a rebuilt pump on it, the console on the left,
+    //    the fabricator in the far left corner, and an arm on the right that moves the proven unit onto the line.
+    K.platform('control_console', -xl, xl, zT, zT + 1.8, 0.3);
+    K.cyl('station_unit', 0, zT + 0.9, 0.5, 0.3, 1.3, { band: true });
+    K.desk('control_console', -3.6, Dp - 4.0, 1.6);
+    K.sign('TEST', 0, 0.2, zT);
+    K.box('fabricator', -(hw - 0.5), -(hw - 2.7), 0, 2.3, Dp - 2.3, Dp - 0.5, { edge: true });
+    K.cyl('fabricator', -(hw - 1.6), Dp - 1.4, 0.35, 2.3, 2.9);                         // its stock feed
+    K.sign('FAB', -(hw - 1.6), 1.6, Dp - 2.32);
+    K.arm('robot_arm', 3.3, Dp - 3.3, 1);
+    K.sideScreen('display_sheet', 1, Dp - 3.8, Dp - 1.6, 1.3, 2.8);                    // the test reading
+
+    // 5. Return line and rebuilt-out: the conveyor back up the right wall to the out rack by the hatch.
+    K.conveyor('conveyor', xc0, xc1, 3.3, Dp - 1.2);
+    K.wallUnit('storage_rack', 1, 0.8, 2.4, { style: 'rack', tall: true });
+    K.sign('REBUILT OUT', hw - 1.05, 2.5, 0.75);
+    K.box('cargo_crate', 2.4, 3.2, 0, 0.7, 1.0, 1.8, { color: crate });
+    K.box('cargo_crate', 2.4, 3.3, 0, 0.6, 2.1, 2.8, { color: crate });
+  },
+});
+
 // Robot Cell Hall: eight fenced robot cells on one aisle, rented by the job. The plan is the job's path:
 // book at the hatch -> stock on the dock -> carried overhead to a cell -> made behind a fence -> set down at the far end.
 SPACE('mfg.robot_cells', {
@@ -4388,6 +5242,144 @@ SPACE('mfg.seals_fitout', {
     K.box('cargo_crate', hw - 2.1, hw - 1.0, 0, 0.9, Dp - 1.6, Dp - 0.6, { color: CRATE });
     K.box('cargo_crate', hw - 1.9, hw - 0.8, 0, 1.8, zT + 0.9, zT + 1.8, { color: CRATE });   // a crated cabinet
     K.sign('GOODS OUT', hw * 0.62, 3.1, Dp - 0.14);
+  },
+});
+
+// Stores, Crib and Reclaim: the wing's materials loop, drawn as a loop. A kit and a lent tool go out over the desk on
+// the left; what is left of a job comes back at the drop on the right and rides the belt down the right wall; it is
+// sorted at the far right, remade at the far left, and the stacker puts the fresh stock back into the deep rack aisles.
+SPACE('mfg.stores_reclaim', {
+  name: 'Stores, Crib and Reclaim',
+  purpose: 'The materials store of the manufacture wing. It packs the stock for each job into a kit, keeps stock on high racks, lends tool heads and fixtures, and takes back what a job leaves over: it sorts it, remakes it into fresh stock and racks it again. It never sells, and never holds keys or money.',
+  users: 'A crib clerk and a sort keeper (Nous) who work here and run the stacker, the belt and the sort arm, and the Nous and Groups from the wing\'s cells and lines who come to collect a kit, borrow a tool head or hand back what is left over.',
+  needs: [
+    { need: 'A maker collects the kit for its job, borrows a tool head, or hands one back', object: 'reception_desk', why: 'One pick and lend desk on the left of the hatch: every kit going out and every lent tool coming back passes one clerk, who counts it.' },
+    { need: 'Lent tool heads and fixtures are counted out and counted back in', object: 'crib_cage', why: 'A crib cage is a glass cage behind the desk: what is lent can be seen from the room but reached only across the desk.' },
+    { need: 'Every kind of stock has its own place and is found again', object: 'storage_rack', why: 'High racks in three long runs (bar, sheet, parts) with one kind of stock per bay, and the cabinets and the shelf inside the crib for the tools that are lent.' },
+    { need: 'Stock, kits and returns stay together while they wait or move', object: 'cargo_crate', why: 'Stock sits on the racks in crates and long cradles; a kit leaves in crates; a return comes back in a crate; sorted pieces drop into open bins.' },
+    { need: 'A load on a high level is put away or picked without climbing', object: 'gantry_crane', why: 'A stacker crane runs on a rail down the middle aisle: one mast with forks that reach every level of the runs on both sides.' },
+    { need: 'What comes back from a job reaches the sort floor without crossing the aisles', object: 'conveyor', why: 'A return belt along the right wall carries each returned crate from the drop by the hatch to the sort arm at the far end.' },
+    { need: 'Nobody on foot is near a moving belt or a working arm', object: 'guard_rail', why: 'Rails fence the belt along its whole length and the sort cell on its open sides.' },
+    { need: 'Each returned piece is checked and graded the same way every time', object: 'robot_arm', why: 'A sort arm at the end of the belt lifts each piece onto the sort table, reads it, and drops it into the bin of its grade.' },
+    { need: 'A piece is held still to be checked, and remade stock is checked before it is racked', object: 'workbench', why: 'A sort table under the arm, and a remake bench where fresh stock from the fabricators is measured and crated.' },
+    { need: 'Offcuts and worn parts become fresh stock again', object: 'fabricator', why: 'Two fabricators at the far left draw sorted pieces back into bar, sheet and wire for the racks.' },
+    { need: 'Everyone sees what is in stock, what is out on loan and what came back', object: 'display_sheet', why: 'A board by the desk lists counts and loans by item, never by borrower; a board over the drop shows what came back; a monitor on the sort table shows the grade; two boards on the far wall show the remake queue and the loop totals.' },
+    { need: 'Everyone sees where kits wait, where returns are set down and where the stacker runs', object: 'floor_marking', why: 'Paint on the deck marks the kit pad, the drop pad, the stacker lane, the bin pad and the remade pad.' },
+  ],
+  zones: [
+    { name: 'Pick and lend desk', where: 'the first 5 m on the left of the hatch', holds: ['reception_desk', 'crib_cage', 'storage_rack', 'cargo_crate', 'display_sheet', 'floor_marking'] },
+    { name: 'Return drop', where: 'the first 3 m on the right of the hatch, where the belt begins', holds: ['floor_marking', 'cargo_crate', 'conveyor', 'display_sheet'] },
+    { name: 'Deep rack aisles', where: 'the middle of the room: three high runs, the stacker in the middle aisle, a cross aisle behind them', holds: ['storage_rack', 'cargo_crate', 'gantry_crane', 'floor_marking'] },
+    { name: 'Return belt', where: 'along the right wall from the drop to the sort cell', holds: ['conveyor', 'guard_rail', 'cargo_crate'] },
+    { name: 'Reclaim sort', where: 'the last 5 m on the right, fenced', holds: ['robot_arm', 'workbench', 'cargo_crate', 'guard_rail', 'display_sheet', 'floor_marking'] },
+    { name: 'Remake', where: 'the last 5 m on the left', holds: ['fabricator', 'workbench', 'cargo_crate', 'display_sheet', 'floor_marking'] },
+  ],
+  room: { depth: 'long', width: 'medium', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
+  draw(K) {
+    const { hw, Dp } = K;
+    const TAN = '#c9a77c', BAR = '#a9a49c', SHEET = '#d6c2a2', FAB = '#e2d4bd';
+    const rect = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+
+    const xr = hw - 1.5;                       // the rail beside the return belt
+    const bx0 = hw - 1.3, bx1 = hw - 0.2;      // the belt against the right wall
+    const x0 = -hw + 0.15;                     // the left wall run starts here
+    const zr1 = Dp - 6.4;                      // the far end of the rack runs; a 1.3 m cross aisle follows
+    const zS = zr1 + 1.3;                      // the sort and remake floor starts here
+    const yTop = K.yv - 0.25, g = yTop / 4;    // high racks: four levels up to just under the ceiling's curve
+
+    // ---- 1. Pick and lend desk (left): kits go out here, tools are lent and come back here ----
+    const xd = -hw + 2.7;
+    K.counter('reception_desk', xd, 2.2, 2.4, { label: 'PICK + LEND' });
+    K.mark('floor_marking', rect(-hw + 0.3, -hw + 2.0, 0.6, 1.7), { style: 'dash' });       // the kit pad: a packed kit waits here
+    K.box('cargo_crate', -hw + 0.4, -hw + 1.15, 0, 0.8, 0.75, 1.55, { color: TAN, edge: true });
+    K.box('cargo_crate', -hw + 1.2, -hw + 1.9, 0, 0.7, 0.8, 1.5, { color: TAN });
+    K.sign('KITS OUT', -hw + 1.15, 1.3, 1.6);
+    K.sideScreen('display_sheet', -1, 0.6, 2.3, 1.4, 2.8);                                  // stock counts and loans, by item
+    // the crib cage behind the desk: glass on three sides, the desk is its only opening
+    K.glass('crib_cage', -hw + 0.1, 2.6, -hw + 1.5, 2.6, 2.5);
+    K.glass('crib_cage', -hw + 4.0, 2.6, -hw + 4.0, 4.9, 2.5);
+    K.glass('crib_cage', -hw + 0.1, 4.9, -hw + 4.0, 4.9, 2.5);
+    K.wallUnit('storage_rack', -1, 3.0, 1.7, { style: 'cabinet' });                          // tool heads, one drawer each
+    K.rack('storage_rack', -hw + 1.75, -hw + 3.8, 4.25, 1.9, { depth: 0.5 });                // fixtures on the shelf
+    K.sign('TOOL CRIB', -hw + 2.75, 2.75, 2.6);
+
+    // ---- 2. Return drop (right): what a job leaves over is set down here and goes onto the belt ----
+    K.mark('floor_marking', rect(1.6, xr - 0.1, 0.6, 2.6), { style: 'fill' });
+    K.box('cargo_crate', 2.0, 2.8, 0, 0.75, 1.0, 1.8, { color: TAN, edge: true });            // just handed back
+    K.sign('RETURNS', (1.6 + xr) / 2, 1.2, 0.6);
+    K.sideScreen('display_sheet', 1, 0.6, 2.6, 1.5, 2.8);                                   // what came back today, by item
+
+    // ---- 3. Return belt along the right wall, railed off from the aisles ----
+    const zbE = Dp - 3.0;
+    for (let a = 1.0; a < zbE - 0.01; a += 2.0) {
+      const b = Math.min(a + 2.0, zbE);
+      K.conveyor('conveyor', bx0, bx1, a, b);
+    }
+    for (const f of [0.3, 0.55, 0.8]) {                                                     // returns riding to the sort floor
+      const z = 2.0 + (zbE - 3.0) * f;
+      K.box('cargo_crate', bx0 + 0.15, bx1 - 0.15, 0.7, 1.35, z, z + 0.75, { color: TAN, detail: false });
+    }
+    for (let a = 2.8; a < zS + 0.2 - 0.01; a += 2.0) K.rail('guard_rail', xr, a, xr, Math.min(a + 2.0, zS + 0.2));
+
+    // ---- 4. Deep rack aisles: three high runs; bays, decks and loads ----
+    const run = (xa, xb, z0, z1, faces, label, color, flat) => {
+      const n = Math.max(1, Math.round((z1 - z0) / 1.8)), bl = (z1 - z0) / n;
+      for (let i = 0; i <= n; i++) {                                                         // the uprights at each bay end
+        const zf = Math.min(z0 + i * bl, z1 - 0.08);
+        K.box('storage_rack', xa, xa + 0.08, 0, yTop, zf, zf + 0.08, { detail: false });
+        K.box('storage_rack', xb - 0.08, xb, 0, yTop, zf, zf + 0.08, { detail: false });
+      }
+      for (let l = 1; l <= 4; l++) K.box('storage_rack', xa, xb, l * g - 0.07, l * g, z0, z1, { detail: false, edge: l === 4 });
+      const cols = faces === 1 ? [[xa + 0.1, xb - 0.1]] : [[xa + 0.08, (xa + xb) / 2 - 0.04], [(xa + xb) / 2 + 0.04, xb - 0.08]];
+      for (let i = 0; i < n; i++) for (let l = 0; l < 4; l++) cols.forEach(([c0, c1], c) => {
+        if (K.rnd(label + i + ':' + l + ':' + c) < 0.1) return;                              // a bay picked empty
+        const y0 = l * g + 0.02, y1 = y0 + (flat ? 0.45 : 0.8) * (g - 0.12);
+        K.box('cargo_crate', c0, c1, y0, y1, z0 + i * bl + 0.14, z0 + (i + 1) * bl - 0.06, { color, detail: l === 0 });
+      });
+      K.sign(label, (xa + xb) / 2, yTop + 0.15, z0);
+    };
+    const zL0 = 6.0;                                                                         // behind the crib, with a 1.1 m way round it
+    run(x0, x0 + 0.9, zL0, zr1, 1, 'A BAR', BAR, false);                                     // long cradles of bar, against the left wall
+    run(x0 + 2.0, x0 + 3.6, zL0, zr1, 2, 'B SHEET', SHEET, true);                            // flat stacks of sheet, both faces
+    run(xr - 2.7, xr - 1.1, 3.6, zr1, 2, 'C PARTS', TAN, false);                             // crated parts, both faces
+
+    // the stacker: a rail down the middle aisle, a mast with forks lifting a crate into run B
+    const xL = x0 + 3.6, xR = xr - 2.7, xc = (xL + xR) / 2, zm = (zL0 + zr1) / 2;
+    K.mark('floor_marking', [[xc - 0.55, 3.8], [xc - 0.55, zr1 + 0.8]], { style: 'line' });
+    K.mark('floor_marking', [[xc + 0.55, 3.8], [xc + 0.55, zr1 + 0.8]], { style: 'line' });
+    K.pipe('gantry_crane', [xc, 0.03, 3.8], [xc, 0.03, zr1 + 0.8], 4);                        // floor rail
+    K.pipe('gantry_crane', [xc, yTop + 0.12, 3.8], [xc, yTop + 0.12, zr1 + 0.8], 4);          // head rail
+    K.box('gantry_crane', xc - 0.2, xc + 0.2, 0, yTop + 0.1, zm, zm + 0.45, { edge: true });  // the mast
+    K.box('gantry_crane', xL + 0.05, xc - 0.2, 2 * g + 0.05, 2 * g + 0.15, zm - 0.1, zm + 0.55, { detail: false });   // the forks
+    K.box('cargo_crate', xL + 0.1, xc - 0.3, 2 * g + 0.15, 2 * g + 0.75, zm, zm + 0.45, { color: SHEET, detail: false });
+    K.sign('STACKER', xc, 1.6, zm);
+
+    // ---- 5. Reclaim sort (far right): the belt ends at the arm, the arm grades onto the table and into the bins ----
+    K.rail('guard_rail', 0.9, zS + 0.2, xr, zS + 0.2);
+    K.rail('guard_rail', 0.9, zS + 0.2, 0.9, Dp - 2.0);                                      // the back corner is the way in, to take a full bin
+    K.arm('robot_arm', hw - 2.3, Dp - 3.4, 1);
+    K.table('workbench', hw - 3.7, Dp - 3.2, 1.2, 0.9);                                      // the sort table
+    K.screen('display_sheet', hw - 4.25, hw - 3.15, 0.95, 1.6, Dp - 2.3);                    // the grade of the piece on the table
+    K.box('cargo_crate', bx0 + 0.15, bx1 - 0.15, 0.7, 1.3, zbE - 0.9, zbE - 0.15, { color: TAN, edge: true });   // at the belt's end
+    K.mark('floor_marking', rect(hw - 4.45, hw - 0.35, Dp - 1.55, Dp - 0.45), { style: 'dash' });
+    ['REUSE', 'BAR', 'SHEET', 'WIRE'].forEach((lab, i) => {
+      const x = hw - 1.3 - (3 - i) * 1.0;
+      K.box('cargo_crate', x, x + 0.85, 0, 0.8, Dp - 1.4, Dp - 0.6, { color: TAN });
+      K.sign(lab, x + 0.42, 1.0, Dp - 1.4);
+    });
+    K.sign('SORT', hw - 3.7, 2.4, zS + 0.2);
+    K.backScreen('display_sheet', hw * 0.5, hw * 0.92, 2.1, 3.0);                             // loop totals: out, back, remade
+
+    // ---- 6. Remake (far left): sorted pieces become fresh stock, checked and crated for the stacker ----
+    K.box('fabricator', -hw + 0.3, -hw + 1.9, 0, 2.3, zS + 0.2, zS + 2.0, { color: FAB, edge: true });      // draws bar and wire
+    K.box('fabricator', -hw + 0.3, -hw + 2.3, 0, 2.3, Dp - 1.7, Dp - 0.3, { color: FAB, edge: true });     // rolls sheet
+    K.table('workbench', -hw + 3.6, zS + 0.4, 1.4, 1.2);                                    // the remake bench
+    K.mark('floor_marking', rect(-hw + 2.9, -hw + 4.7, Dp - 2.4, Dp - 1.4), { style: 'dash' });
+    K.box('cargo_crate', -hw + 3.0, -hw + 3.75, 0, 0.75, Dp - 2.3, Dp - 1.5, { color: TAN, edge: true });
+    K.box('cargo_crate', -hw + 3.85, -hw + 4.6, 0, 0.75, Dp - 2.3, Dp - 1.5, { color: TAN });
+    K.sign('REMADE', -hw + 3.8, 1.0, Dp - 2.4);
+    K.sign('REMAKE', -hw + 1.1, 2.6, zS + 0.2);
+    K.backScreen('display_sheet', -hw * 0.95, -hw * 0.6, 2.5, 3.1);                          // the remake queue
   },
 });
 
@@ -5183,6 +6175,103 @@ SPACE('shop.skill_bazaar', {
       if (i > 0) K.glass('partition', x0, zt, x0, Dp - 0.05, 2.5);                        // glass between one room and the next
       K.desk('control_console', xc, Dp - 1.25, 1.4);                                      // the lesson desk
       for (const s of [-1, 1]) K.seat('seat', xc + s * 0.45, Dp - 1.85);                  // tutor and learner
+    }
+  },
+});
+
+// Stall Market: a grid of small leased cells on cross aisles. The plan is the path of one lease and one sale:
+// take a lease at the counter by the hatch (the free bays are on the board opposite) -> walk the central aisle and
+// the two side aisles -> stop at a bay by its letter -> buy over its counter. Three blocks of back-to-back cells run
+// down the middle; Group storefronts line both walls; the block nearest the far wall is the swap and parts block.
+SPACE('shop.stall_market', {
+  name: 'Stall Market',
+  purpose: 'A market of small, cheap stall leases on a grid of aisles. A new Nous rents its first shop here, Groups rent storefronts along the walls, and the far block is for swap and parts stalls. Leases are short and turn over; a tenant that outgrows its stall moves to a full hall. The market never holds keys or money.',
+  users: 'Tenant Nous and Groups who lease a stall and sell from it, a leasing clerk Nous at the counter, and the Nous and visiting people who walk the aisles to buy or swap.',
+  needs: [
+    { need: 'A new tenant takes a short lease on a free bay, or hands its bay back', object: 'counter', why: 'One leasing counter just inside the hatch, so a newcomer leases before it walks the floor and nobody is sent round the aisles to ask.' },
+    { need: 'Everyone sees which bays are free and what each stall offers', object: 'display_sheet', why: 'A board on the wall by the hatch lists the bays by letter, free or let, and the lease term; it never shows who holds a bay. A banner over each cell and over each storefront shows what that stall offers.' },
+    { need: 'A newcomer waits for a bay to come free; a stallholder has a place in its own cell', object: 'seat', why: 'Three seats under the free-bay board, one seat for the clerk behind the counter, and one seat inside every stall behind its counter.' },
+    { need: 'A tenant sets out its offer and meets buyers from the aisle', object: 'kiosk', why: 'A stall counter is the aisle edge of each cell, so a buyer is served without stepping into the cell. A Group storefront has one longer counter along the side aisle.' },
+    { need: 'A tenant keeps what it sells within reach and clears it when the lease ends', object: 'shelf', why: 'A low shelf is the spine of each block, between two back-to-back cells; each cell uses the stretch behind it. A storefront has a tall shelf against the wall.' },
+    { need: 'A swap or parts stall keeps station parts it trades sealed and easy to carry out', object: 'cargo_crate', why: 'In the far block the spine is a row of cargo crates instead of a shelf: parts come in and leave in the same crate when the lease turns over.' },
+    { need: 'Every leased bay is the same clear size and is found by its letter', object: 'floor_marking', why: 'A dashed outline on the deck shows each cell and each storefront exactly, and its edge is the edge of the aisle, so no stall creeps into the walkway.' },
+    { need: 'Next-door stalls stay apart, yet a buyer sees down the whole row', object: 'partition', why: 'Low glass between the two cells of a row: chest high, so offers do not mix and the next stall is in view over it.' },
+    { need: 'The banners are read over the counters from far down the aisle', object: 'truss_column', why: 'A slim mast on the spine at each cell line carries the banners of the cells on both sides of it.' },
+    { need: 'A buyer reaches every stall, and every stall faces an aisle', object: 'room', why: 'A long, wide, bright room with a coffered ceiling over a grid: one central aisle, two side aisles and two cross aisles, each over a metre wide.' },
+  ],
+  zones: [
+    { name: 'Leasing band', where: 'the first 3 m inside the hatch: the counter on the left, the free-bay board and seats on the right', holds: ['counter', 'seat', 'display_sheet'] },
+    { name: 'Stall cells', where: 'three blocks down each half of the room, two rows of two back-to-back cells per block, bays A to F', holds: ['kiosk', 'shelf', 'seat', 'display_sheet', 'partition', 'truss_column', 'floor_marking'] },
+    { name: 'Swap and parts block', where: 'the block of cells nearest the far wall, bays E and F', holds: ['kiosk', 'cargo_crate', 'seat', 'display_sheet', 'partition', 'truss_column', 'floor_marking'] },
+    { name: 'Group storefronts', where: 'along both side walls, one storefront beside each block', holds: ['kiosk', 'shelf', 'seat', 'display_sheet', 'floor_marking'] },
+    { name: 'Grid aisles', where: 'the central aisle, a side aisle each side between the blocks and the storefronts, and two cross aisles', holds: ['floor_marking'] },
+  ],
+  room: { depth: 'long', width: 'wide', ceiling: 'coffer', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'sand', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
+  draw(K) {
+    const { hw, Dp } = K;
+    const xi = 0.7;                 // a block's inner edge: the central aisle is 1.4 m wide
+    const xw = hw - 1.9;            // a storefront's aisle edge (its counter's front)
+    const xo = xw - 1.2;            // a block's outer edge: the side aisle is 1.2 m wide
+    const xm = (xi + xo) / 2;       // the spine of a block, between its inner and outer cells
+    const z0 = 3.2, ca = 1.2;       // the first block's near edge; the cross aisles' width
+    const zE = Dp - 1.0;            // the last block ends 1 m short of the far wall
+    const BL = (zE - z0 - 2 * ca) / 3, cl = BL / 2;   // block length; one cell's length (about 2.1 m)
+    const letters = 'ABCDEF';
+
+    // ---- Leasing band: the counter on the left, the free-bay board and the waiting seats on the right ----
+    K.counter('counter', -hw * 0.55, 0.9, 2.4, { label: 'STALL LEASES' });
+    K.seat('seat', -hw * 0.55, 2.3);                                         // the leasing clerk
+    K.sideScreen('display_sheet', 1, 0.4, 2.8, 1.0, 2.8);                    // bays by letter: free or let, and the term
+    K.sign('FREE BAYS', hw - 0.3, 2.95, 1.6);
+    for (const z of [0.9, 1.7, 2.5]) K.seat('seat', hw - 0.7, z);            // waiting, in sight of the board
+
+    for (let b = 0; b < 3; b++) {
+      const zb = z0 + b * (BL + ca), swap = b === 2;
+      for (const s of [-1, 1]) {
+        // ---- Stall cells: two rows of cells per block, inner and outer cells back to back on the spine ----
+        for (let r = 0; r < 2; r++) {
+          const za = zb + r * cl, zz = za + cl, zc = (za + zz) / 2;
+          const row = letters[b * 2 + r];
+          const cells = [
+            { x0: xi, x1: xm, n: s < 0 ? 2 : 3, kx0: xi, kx1: xi + 0.4, sx: xi + 0.75 },     // faces the central aisle
+            { x0: xm, x1: xo, n: s < 0 ? 1 : 4, kx0: xo - 0.4, kx1: xo, sx: xo - 0.75 },     // faces the side aisle
+          ];
+          for (const c of cells) {
+            const lo = Math.min(s * c.x0, s * c.x1), hi = Math.max(s * c.x0, s * c.x1);
+            K.mark('floor_marking', [[lo, za + 0.05], [hi, za + 0.05], [hi, zz - 0.05], [lo, zz - 0.05]], { style: 'dash' });
+            K.box('kiosk', Math.min(s * c.kx0, s * c.kx1), Math.max(s * c.kx0, s * c.kx1), 0, 1.0, za + 0.15, zz - 0.15, { edge: true });
+            K.seat('seat', s * c.sx, zc);                                    // the stallholder, behind its counter
+            K.screen('display_sheet', lo + 0.05, hi - 0.05, 1.7, 2.2, za + 0.08);   // the banner: what this stall offers
+            K.sign(row + c.n, s * (c.x0 + c.x1) / 2, 2.32, za + 0.08);
+          }
+          // the spine behind both cells: a shelf, or sealed crates in the swap and parts block
+          if (swap) {
+            for (const q of [0, 1]) {
+              const zq = za + 0.2 + q * (cl - 0.4) / 2, zq1 = zq + (cl - 0.4) / 2 - 0.05;
+              K.box('cargo_crate', s * xm - 0.25, s * xm + 0.25, 0, 0.55, zq, zq1, { detail: true });
+              if (q === 0) K.box('cargo_crate', s * xm - 0.22, s * xm + 0.22, 0.55, 1.05, zq + 0.05, zq1 - 0.05, { detail: true });
+            }
+          } else {
+            K.box('shelf', s * xm - 0.25, s * xm + 0.25, 0, 1.3, za + 0.2, zz - 0.15);
+          }
+          K.cyl('truss_column', s * xm, za + 0.1, 0.07, 0, 2.3, { band: false });   // carries both banners at this line
+        }
+        // low glass between the two rows of the block, either side of the spine
+        const zmid = zb + cl;
+        K.glass('partition', s * xi, zmid, s * (xm - 0.28), zmid, 1.3);
+        K.glass('partition', s * (xm + 0.28), zmid, s * xo, zmid, 1.3);
+        if (swap) K.sign('SWAP + PARTS', s * xm, 2.55, zb + 0.1);
+
+        // ---- Group storefront along the side wall, beside this block ----
+        const n = b + 1 + (s > 0 ? 3 : 0);
+        const lo = Math.min(s * xw, s * hw), hi = Math.max(s * xw, s * hw);
+        K.mark('floor_marking', [[lo, zb + 0.05], [hi - 0.03, zb + 0.05], [hi - 0.03, zb + BL - 0.05], [lo, zb + BL - 0.05]], { style: 'dash' });
+        K.box('kiosk', Math.min(s * xw, s * (xw + 0.5)), Math.max(s * xw, s * (xw + 0.5)), 0, 1.0, zb + 0.15, zb + BL - 0.15, { edge: true });
+        for (const f of [0.33, 0.67]) K.seat('seat', s * (hw - 0.95), zb + BL * f);
+        K.box('shelf', Math.min(s * (hw - 0.5), s * (hw - 0.05)), Math.max(s * (hw - 0.5), s * (hw - 0.05)), 0, 2.0, zb + 0.2, zb + BL - 0.2);
+        K.sideScreen('display_sheet', s, zb + 0.3, zb + BL - 0.3, 2.15, 3.1);    // the storefront's banner, over its shelf
+        K.sign('S' + n, s * (xw + 0.25), 1.2, zb + 0.15);
+      }
     }
   },
 });
