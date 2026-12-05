@@ -24,6 +24,7 @@ import type { AuditChain } from '../audit/chain.js';
 import { payloadPrivacyCheck } from '../audit/broadcast-allowlist.js';
 import type { LogosEngine } from '../logos/engine.js';
 import type { Law } from '../logos/types.js';
+import { isLaw } from '../logos/law-shape.js';
 import { LAW_TRIGGERED_KEYS, type LawTriggeredPayload } from '../logos/types.js';
 import { GOVERNANCE_FORBIDDEN_KEYS } from './types.js';
 
@@ -55,8 +56,10 @@ export async function appendLawTriggered(
     audit: AuditChain,
     input: AppendLawTriggeredInput,
 ): Promise<void> {
-    // 1. Add law to LogosEngine BEFORE audit.append (DB-write-first pattern)
-    input.logos.addLaw(input.law);
+    // 1. Add law to LogosEngine BEFORE audit.append (DB-write-first pattern). Only a law: other
+    //    bills (police, decks, procurement) pass through here and the Grid applies them itself.
+    if (isLaw(input.law)) input.logos.addLaw(input.law);
+    else console.warn('[governance] an enacted bill is not a law; not added to the law engine');
 
     // 2. Build closed payload
     const law_hash = computeLawHash(input.law);

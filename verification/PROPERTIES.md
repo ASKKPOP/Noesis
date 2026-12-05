@@ -338,6 +338,9 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-NOUSVOTE-01 | A Nous acting on its own (Brain action) is judged by the same rules as the HTTP routes and leaves the same record. | verification/tla/Vote.tla | verification/lean/Verification/Vote.lean | grid/test/governance/ballot-parity.property.test.ts |
 | P-NOUSVOTE-02 | The Nous acting is the one the Grid authenticated; a DID named in the request or the action changes nothing. | verification/tla/Vote.tla | verification/lean/Verification/Vote.lean | grid/test/governance/ballot-parity.property.test.ts |
 | P-NOUSVOTE-03 | Every tick a vote is judged and recorded at is the Grid's; the tick the Brain sends changes nothing. | verification/tla/Vote.tla | verification/lean/Verification/Vote.lean | grid/test/governance/ballot-parity.property.test.ts |
+| P-LAWSHAPE-01 | Only a well-formed law is ever in the law engine, so evaluating the laws never throws, whatever bills pass. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
+| P-LAWSHAPE-02 | A well-formed law that passes is in the engine exactly as passed; a later law with its id replaces it. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
+| P-LAWSHAPE-03 | A passed bill that is not a law leaves the engine as it was, and is recorded and handed on as before. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
 
 ## Stated limits
 
