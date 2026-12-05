@@ -347,7 +347,7 @@ function drawRain(ctx: CanvasRenderingContext2D, drops: RainDrop[], night: boole
         ctx.fillStyle = night
             ? `rgba(0,255,136,${drop.alpha})`
             : `rgba(0,212,255,${drop.alpha * 0.6})`;
-        ctx.font = '12px Courier New';
+        ctx.font = '12px "DM Sans", "Inter Tight", sans-serif';
         for (let i = 0; i < drop.len; i++) {
             ctx.globalAlpha = ((drop.len - i) / drop.len) * drop.alpha;
             ctx.fillText(drop.chars[i % drop.chars.length]!, drop.x, drop.y - i * 14);
@@ -670,7 +670,7 @@ export default function CyberWorldMap(): React.ReactElement {
     const panelInfo = panel ? DISTRICT_INFO[panel.distId] : null;
 
     return (
-        <div style={{ width:'100vw', height:'100vh', background:'#020610', overflow:'hidden', fontFamily:"'Courier New',monospace", color:'#00d4ff', userSelect:'none', position:'relative' }}>
+        <div style={{ width:'100vw', height:'100vh', background:'#020610', overflow:'hidden', fontFamily:'"DM Sans", "Inter Tight", sans-serif', color:'#00d4ff', userSelect:'none', position:'relative' }}>
 
             {/* Canvas */}
             <canvas
@@ -715,7 +715,7 @@ export default function CyberWorldMap(): React.ReactElement {
                     <button
                         key={label}
                         onClick={toggle}
-                        style={{ background: active ? 'rgba(0,212,255,0.25)' : 'rgba(0,212,255,0.07)', border:'1px solid rgba(0,212,255,0.35)', color:'#00d4ff', fontFamily:"'Courier New',monospace", fontSize:10, letterSpacing:2, padding:'7px 14px', cursor:'pointer', textTransform:'uppercase', textShadow:'0 0 6px #00d4ff88', boxShadow: active ? '0 0 20px rgba(0,212,255,0.5)' : 'none' }}
+                        style={{ background: active ? 'rgba(0,212,255,0.25)' : 'rgba(0,212,255,0.07)', border:'1px solid rgba(0,212,255,0.35)', color:'#00d4ff', fontFamily:'"DM Sans", "Inter Tight", sans-serif', fontSize:10, letterSpacing:2, padding:'7px 14px', cursor:'pointer', textTransform:'uppercase', textShadow:'0 0 6px #00d4ff88', boxShadow: active ? '0 0 20px rgba(0,212,255,0.5)' : 'none' }}
                     >
                         {label}
                     </button>
@@ -758,7 +758,7 @@ export default function CyberWorldMap(): React.ReactElement {
                 <div style={{ position:'fixed', top:'50%', left:'50%', transform:'translate(-50%,-50%)', zIndex:200, background:'rgba(2,6,16,0.97)', border:`1px solid ${panelDist.color}66`, padding:32, minWidth:360, boxShadow:`0 0 60px ${panelDist.color}33` }}>
                     <button
                         onClick={() => setPanel(null)}
-                        style={{ position:'absolute', top:12, right:12, background:'none', border:'1px solid rgba(0,212,255,0.3)', color:'rgba(0,212,255,0.53)', fontFamily:"'Courier New',monospace", fontSize:10, padding:'4px 10px', cursor:'pointer' }}
+                        style={{ position:'absolute', top:12, right:12, background:'none', border:'1px solid rgba(0,212,255,0.3)', color:'rgba(0,212,255,0.53)', fontFamily:'"DM Sans", "Inter Tight", sans-serif', fontSize:10, padding:'4px 10px', cursor:'pointer' }}
                     >
                         ✕ CLOSE
                     </button>
