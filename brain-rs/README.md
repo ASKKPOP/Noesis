@@ -14,6 +14,7 @@ The deterministic faculties frozen by `brain/parity/fixtures/`:
 | `ananke` | the five drives |
 | `chronos` | subjective time and tick-based recency |
 | `thymos` | the six emotions and mood |
+| `aisthesis` | what appeared, vanished or changed in the Grid's parcels and built objects |
 | `json` | JSON read and written the way Python's `json` module does |
 | `hashing` | canonical-JSON SHA-256 and the active-Telos hash |
 | `parsing` | tolerant parsing of model replies (five parsers) |
@@ -31,7 +32,7 @@ The deterministic faculties frozen by `brain/parity/fixtures/`:
 | `pytext` | Python's whitespace and `str()` rules, where they change a result |
 
 The program itself is `server/` (chat, the local mind, joining a Grid; on a Grid each tick of the Grid's
-clock moves the body and posts its actions). Not ported yet: the thinking cycles of a Nous on a Grid, the
+clock moves the body, lets it see what changed around it, and posts its actions). Not ported yet: the thinking cycles of a Nous on a Grid, the
 offline action queue, the RPC surface and P2P.
 
 ## Test

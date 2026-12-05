@@ -19,13 +19,15 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use noesis_brain::aisthesis::Aisthesis;
 use noesis_brain::body::Body;
 use noesis_brain::json::{self, Value};
 use noesis_brain::praxis::{ActionSeen, PraxisTracker};
 use noesis_brain::pyint::parse_int;
-use noesis_brain::pytext::{py_repr, py_str, strip, truthy};
+use noesis_brain::pytext::{first_chars, py_repr, py_str, strip, truthy};
 use noesis_brain::reminders::ReminderStore;
 use noesis_brain::synopsis::synthesize;
+use noesis_brain::thymos::Emotion;
 
 use crate::brain::{now_isoformat, Brain};
 use crate::mind::MindDue;
@@ -38,6 +40,8 @@ pub const GOAL_STALE_TICKS: i64 = 500;
 pub const GOAL_PRIORITY_FLOOR: f64 = 0.1;
 /// Lore entries cited per tick.
 pub const LORE_K: i64 = 3;
+/// Calls to the world sight between two reads of the Grid.
+pub const SIGHT_EVERY: i64 = 20;
 
 /// What the tick keeps between ticks (all of it in memory, as in Python: a restart begins anew).
 pub struct Mind {
@@ -58,6 +62,12 @@ pub struct Mind {
     pub failed_since_reflection: i64,
     /// `_last_tool_tick` (`tool_loop.rs`).
     pub last_tool_tick: i64,
+    /// What the Nous perceives of its surroundings (`noesis_brain::aisthesis`), on a Grid.
+    pub aisthesis: Aisthesis,
+    /// `_world_sight_cache`: the parcels and the built objects last read from the Grid.
+    pub sight: Option<(Vec<Value>, Vec<Value>)>,
+    /// `_world_sight_counter`.
+    pub sight_counter: i64,
 }
 
 impl Default for Mind {
@@ -75,6 +85,9 @@ impl Default for Mind {
             last_decision_tick: -10_000,
             failed_since_reflection: 0,
             last_tool_tick: -10_000,
+            aisthesis: Aisthesis::default(),
+            sight: None,
+            sight_counter: 0,
         }
     }
 }
@@ -146,6 +159,11 @@ impl Brain {
         if !self.tick_guard.begin() {
             return false;
         }
+        // On a Grid the surroundings are read first (the one wait before the body); the body then
+        // perceives them where Python does.
+        if let Some(link) = self.grid.get().cloned() {
+            self.refresh_world_sight(&link).await;
+        }
         let (due, actions) = self.quiet_tick(tick);
         // As in Python, where a hook task runs only once the tick body yields: the hooks the body
         // fired start now, after it (and its synopsis) read and wrote what they do.
@@ -156,6 +174,40 @@ impl Brain {
         }
         self.tick_guard.end();
         true
+    }
+
+    /// `_get_world_sight`: the parcels and objects, read again on every 20th call (P-SIGHT-01).
+    /// A read that fails is kept as an empty list, as in Python; it never stops the tick.
+    async fn refresh_world_sight(&self, link: &crate::grid::GridLink) {
+        let due = {
+            let mut mind = self.lock_mind();
+            mind.sight_counter += 1;
+            mind.sight.is_none() || mind.sight_counter % SIGHT_EVERY == 1
+        };
+        if due {
+            let parcels = link.fetch_list("/api/v1/civic/parcels", "parcels").await;
+            let objects = link.fetch_list("/api/v1/orbital/objects", "objects").await;
+            self.lock_mind().sight = Some((parcels, objects));
+        }
+    }
+
+    /// The aisthesis step of `_on_tick`: what changed around the Nous is remembered and stirs
+    /// curiosity. A memory that cannot be written leaves the mood as it was.
+    fn perceive(&self, tick: i64) {
+        let (salient, description) = {
+            let mut mind = self.lock_mind();
+            let Mind { sight, aisthesis, .. } = &mut *mind;
+            let Some((parcels, objects)) = sight else { return };
+            aisthesis.perceive(parcels, objects);
+            (aisthesis.salient(), aisthesis.describe())
+        };
+        if salient == 0 {
+            return;
+        }
+        let content = first_chars(&description, 300).to_string();
+        if self.with_memory(|conn| store::record_event(conn, &content, &self.did, tick, &now_isoformat())).is_ok() {
+            self.lock_thymos().feel(Emotion::Curiosity, (0.1 * salient as f64).min(0.3), "perceived change");
+        }
     }
 
     /// The tick's batch to the Grid, in the background as Python's task sends it: once, and not
@@ -186,6 +238,9 @@ impl Brain {
         self.run_due_task(tick);
         self.fire_due_reminders(tick);
         self.lock_telos().evolve(tick, GOAL_STALE_TICKS, GOAL_PRIORITY_FLOOR);
+        if self.grid.get().is_some() {
+            self.perceive(tick);
+        }
         let synopsis_due = {
             let mut mind = self.lock_mind();
             let due = self.db.is_some() && tick - mind.last_synopsis_tick >= SYNOPSIS_EVERY;

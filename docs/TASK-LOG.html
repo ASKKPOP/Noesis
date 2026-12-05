@@ -65,6 +65,31 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 95 — 2026‑12‑05 · world sight on a Grid (P4 PR 2)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: on a Grid the Rust Brain reads the parcel and object feeds at its first tick and every 20th; what appeared or vanished becomes a memory and stirs curiosity; <code>/local/state</code> shows the percepts (<code>brain-rs/src/aisthesis.rs</code>).</li>
+    <li><b>Same as Python</b>: <code>ticks_grid_body.json</code> gains <code>world_seen</code> and <code>world_floor</code> (15 feed readings over 300 ticks: memories, mood, state, hashes, which feeds each tick read).</li>
+    <li><b>Differs</b>: a redirected feed is followed by the Rust client and refused by Python’s; the “world around you” prompt block is not ported.</li>
+    <li><b>Copied from Python, not fixed</b>: a failed read is cached as an empty world, so everything seems to vanish and come back; built objects read as “a object” (the feed says <code>function_type</code>); the parcel feed has no <code>owner</code>.</li>
+    <li><b>Slip found and fixed in my own test</b>: one test locked the same mutex twice and hung; the first run was killed after about 25 minutes.</li>
+    <li><b>Not done</b>: PRs 3–9. Not tried on a real Grid or production; slow feeds not tested (each read may wait 10 s before the tick body).</li>
+  </ul>
+<pre>Class: A
+Property     TLA+ WorldSight.tla (2 things x 2 statuses,   Lean WorldSight (theorem)                       PBT (cases x seeds)  Mutation caught
+             read every 3 calls, 8 ticks: 4,716 states)
+P-SIGHT-01   ReadsOnSchedule                               due_when_cached, reads_are_apart                1,000 x 2            TLC (schedule changed), PBT (read on call % 20 = 0)
+P-SIGHT-02   EveryStartedTickDone, Finishes (liveness)     (none: the model has no failing read to prove)  1,000 x 2            not broken separately
+P-SIGHT-03   OnlyRealChange                                first_look_is_silent, same_world_is_silent,     1,000 x 2            TLC (first look noisy), Lean (cap removed),
+                                                           noticed_differs, at_most_twelve,                                     PBT (13 percepts; first look noisy)
+                                                           all_kept_when_few, comings_and_goings_first
+P-SIGHT-04   MemoryOnlyAfterARead                          curiosity_bounded, one_memory_at_most           1,000 x 2            TLC (memory without a change), PBT (changes made salient)
+Seeds 11 and 4242 (release): 34,922 and 35,641 ticks, 2,269 and 2,298 readings, 1,159 and 1,166 remembered.
+verification/run.sh twice: 65 TLA+ specs, 603 Lean theorems, standard axioms only. cargo test: 166 passed; clippy clean.
+Brain with the live differential tests: 1765 passed, ruff clean. Swift: 108 tests, 2 skipped, 0 failures. Invariant gates: pass.
+Parity: grid_tick_parity.rs replays ticks_grid_body.json byte for byte.
+Not verified: a real Grid; production; slow feeds.</pre>
+
   <h2>Session 94 — 2026‑12‑05 · the Rust Brain acts on Grid ticks (P4 PR 1)</h2>
   <p class="sub">Class A (behaviour over time). Operator: “Approve, start PR 1” of the Rust Grid ticks design, with all its recommended answers.</p>
   <ul>

@@ -70,7 +70,7 @@ enum BrainLaunch {
             (executable, arguments, directory, config) = (s.python, ["-m", "noesis_brain"], s.brainDir, s.configPath)
         case .rust:
             // It joins a Grid too since port piece P3a (2026-12-04): it enrols, stays present and keeps the
-            // Grid's time, and acts through chat. Each Grid tick moves its body (P4 PR 1); it starts no thinking
+            // Grid's time, and acts through chat. Each Grid tick moves its body and lets it see what changed (P4 PR 1–2); it starts no thinking
             // cycle there yet (P4–P5).
             guard let program = rustProgram, isExecutable(program) else { return .failure(LaunchProblem(rustMissing)) }
             guard !s.configPath.isEmpty else { return .failure(LaunchProblem(noConfig)) }

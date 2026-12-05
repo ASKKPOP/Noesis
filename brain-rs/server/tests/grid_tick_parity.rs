@@ -2,6 +2,9 @@
 //! P-GRIDTICK-04): the same clock answers, look by look, give the same wait, the same batches posted
 //! to `/api/v1/brain/actions` byte for byte, the same cycle markers, and after the recorded looks the
 //! same state, hashes, drives, reminders and table rows. The model is unreachable.
+//!
+//! The `world_*` scenarios are aisthesis (PR 2, P-SIGHT-03): the same parcel and object feeds are
+//! read on the same looks, and what the Nous notices, remembers and feels is the same.
 
 mod stub;
 
@@ -19,6 +22,8 @@ use stub::{mask_now, Stub};
 
 const CLOCK: &str = "GET /api/v1/grid/clock";
 const ACTIONS: &str = "POST /api/v1/brain/actions";
+const PARCELS: &str = "/api/v1/civic/parcels";
+const OBJECTS: &str = "/api/v1/orbital/objects";
 
 fn fixture() -> J {
     let path = format!("{}/../../brain/parity/fixtures/ticks_grid_body.json", env!("CARGO_MANIFEST_DIR"));
@@ -70,7 +75,14 @@ fn every_look_at_the_grid_clock_does_what_python_does() {
             let (mut posted, mut hash) = (0usize, Sha256::new());
             for (i, (status, body)) in looks(&doc, name).into_iter().enumerate() {
                 let post_status = doc["post_status"][posted.to_string()].as_u64().unwrap_or(200);
-                stub.set_script(&json!({CLOCK: [{"status": status, "body": body}], ACTIONS: [{"status": post_status, "body": "{\"accepted\": 1}"}]}));
+                let mut script = json!({CLOCK: [{"status": status, "body": body}], ACTIONS: [{"status": post_status, "body": "{\"accepted\": 1}"}]});
+                if name.starts_with("world_") {
+                    let every = doc["sight_every"].as_u64().unwrap() as usize;
+                    for (path, answer) in [PARCELS, OBJECTS].iter().zip(doc["world"][i / every].as_array().unwrap()) {
+                        script[format!("GET {path}")] = json!([{"status": answer[0], "body": answer[1]}]);
+                    }
+                }
+                stub.set_script(&script);
                 let wait = follow_once(&brain, &mut last, &|_| {}).await;
                 brain.settle().await;
                 let sent = stub.sent();
@@ -95,6 +107,8 @@ fn every_look_at_the_grid_clock_does_what_python_does() {
                 next_step += 1;
                 assert_eq!(wait, step["wait"].as_f64().unwrap(), "{what}: wait");
                 assert_eq!(json!(posts), step["posts"], "{what}: posted batches");
+                let reads: Vec<&str> = sent.iter().filter_map(|r| r["path"].as_str()).filter(|p| [PARCELS, OBJECTS].contains(p)).collect();
+                assert_eq!(json!(reads), step["reads"], "{what}: feeds read");
                 let mind = brain.lock_mind();
                 assert_eq!(
                     json!([mind.last_synopsis_tick, mind.last_plan_tick, mind.last_decision_tick, mind.last_tool_tick]),

@@ -5,7 +5,8 @@
 //! the Python Brain does (`brain/parity/fixtures/local_http.json`, `sqlite.json`).
 //! Step 2: the model clients, the chat and the local-AI routes (`llm_wire.json`,
 //! `local_chat.json`). Later pieces: the mind off the Grid, joining a Grid and chat there, and
-//! the body acting on Grid ticks (`ticks_grid_body.json`); the mind's cycles on a Grid are not ported yet.
+//! the body acting on Grid ticks and perceiving its surroundings (`ticks_grid_body.json`); the mind's
+//! cycles on a Grid are not ported yet.
 
 pub mod board;
 pub mod brain;

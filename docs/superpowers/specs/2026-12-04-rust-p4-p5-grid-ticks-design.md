@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PR 1 is built (§0a), PRs 2–9 are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1 and 2 are built (§0a, §0b), PRs 3–9 are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -33,6 +33,22 @@ Where it differs from §2:
 Limits: a Grid restart is noticed only when the clock is read below the last tick; a panic inside a tick would stop
 the follower (not handled, not tested). `aisthesis` (PR 2), the conversation and peer-inbox cycles still run in the
 Python Brain only.
+
+## 0b. PR 2 built (2026-12-05)
+
+On a Grid the Rust Brain now perceives its surroundings: it reads the parcel and object feeds at its first tick and
+every 20th, and what appeared or vanished becomes a memory and stirs curiosity (`brain-rs/src/aisthesis.rs`,
+`server/tick.rs`, `server/grid.rs`; no `server/wire.rs`). `/local/state` shows the percepts. Properties
+`P-SIGHT-01…04`; fixture `ticks_grid_body.json` (`world_seen`, `world_floor`). Stub Grids only, **not on production**.
+
+Copied from the Python Brain as it is, and worth a decision (each needs a change in Python first):
+
+- A failed read is cached as an empty world, so the Nous "notices" everything vanish and later come back. Python's
+  own comment says the last reading is kept instead; the code does not.
+- Built objects are read as "a object": the Grid's feed names their kind `function_type`, which neither Brain reads.
+- The Grid's parcel feed has no `owner` field, so a parcel changing hands is seen only through `status`.
+
+Not ported here: the "world around you" block that the Python Brain adds to its system prompt.
 
 ## 1. What exists and what is missing
 
