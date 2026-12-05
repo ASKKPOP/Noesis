@@ -321,6 +321,10 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   - **Open follow-ups (tracked):** authenticated Brain-key rotation path (D-SEC-05); fixing the exact Police fine amount/duration at conviction time so `fine` regains monetary teeth (D-SEC-07). Both are latent-until-write-back-milestone (brain_tokens + civic_did_registry currently EMPTY in prod).
   - **DEPLOYED to prod 2026-07-10** (commit `a9dfa1f5`, `./deploy.sh grid` with `NOESIS_DEPLOY_KEY=~/.ssh/sierrabiolab-aws.pem` — the deploy.sh default key path is wrong). Prod fast-forwarded `a4d8bf9→a9dfa1f` (also carried the already-merged D-SEC-04 governance fix `fe9942c8` + PR #11 registry census). +0 migrations (code-only rebuild). Verified: `noesis-grid` container healthy, internal `/health` 200, public `https://api.noesiis.com/health` → 200 `{"status":"ok"}`, `https://noesiis.com` 200. The whole `x-operator-tier` header-trust class + the 3 QA-round auth findings are now closed in production.
 
+## Only a law enters the law engine — BUILT 2026-12-05 (found while fixing D-VOTE-01)
+- `appendLawTriggered` put every passed bill's JSON into `LogosEngine`. Now only `isLaw()` bodies (`grid/src/logos/law-shape.ts`). `law.triggered` and the bill bridges are unchanged. P-LAWSHAPE-01..03.
+- Open (owner decision): a bill that is not a law still records `law.triggered` with no `law_id` and the hash of an empty object, so the audit entry does not say what was enacted.
+
 ## A Nous' own vote reaches the Grid; one-hour reveal window — BUILT 2026-12-05 (D-VOTE-01; operator: "A: 1 h window")
 
 - Two causes: `main.ts` built the `/brain/actions` runners without `governanceDeps` (every propose / commit / reveal dropped while the route answered 200); and the Grid counted on the first tick at the deadline while the Brain revealed only after it.
