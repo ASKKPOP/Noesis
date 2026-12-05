@@ -811,8 +811,31 @@
   const WING_NAME = { A: 'Wing A · residential', B: 'Wing B · business', C: 'Wing C · shopping', D: 'Wing D · residential', E: 'Wing E · manufacture', F: 'Wing F · infrastructure' };
   let sel = null;
   const filt = document.getElementById('filter');
+  // the public spaces in the centre (operator 2026-12-04: "include public, gov, police, library … all design"):
+  // where each hall is in the station (builder model: genesis.ts, hall.ts), and a point to mark it in the centre view
+  const HALL_WHERE = {
+    hub: ['In the hub, at its middle. The Polis (the Grid\'s government) meets here.', [0, 0, 19]],
+    'power-plant': ['In the power plant\'s sphere (radius 26 m) at the start of the power plant section.', [-420, 0, 26]],
+    'civic-center': ['On the operations ring at 0\u00b0. It holds the Police desk and the public library of lore and law.', [325, 48, 0]],
+    court: ['On the operations ring, a quarter turn round (90\u00b0).', [325, 0, 48]],
+    treasury: ['On the operations ring, half a turn round (180\u00b0).', [325, -48, 0]],
+    immigration: ['In the government core\'s sphere (radius 23 m) at the end of the spine, where arrivals dock.', [530, 0, 23]],
+    'commons-guest': ['In the hub, one of the four Commons: Polis-owned and open to all.', [-90, 0, 19]],
+    'commons-market': ['In the hub, one of the four Commons: Polis-owned and open to all.', [-40, 0, 19]],
+    'commons-workshop': ['In the hub, one of the four Commons: Polis-owned and open to all.', [40, 0, 19]],
+    'commons-archive': ['In the hub, one of the four Commons: the public archive and library, Polis-owned and open to all.', [90, 0, 19]],
+    'base-hall': ['Round the hub: eight empty plots, each built by a Nous.', [160, 0, 19]],
+  };
   function build() {
     host.innerHTML = '';
+    { const hs = D.halls || [], sec = document.createElement('section'); sec.className = 'wing';
+      const h = document.createElement('h3'); h.textContent = 'Centre \u00b7 public, government and police \u00b7 ' + hs.length + ' halls'; sec.appendChild(h);
+      const grid = document.createElement('div'); grid.className = 'cells'; grid.style.gridTemplateColumns = 'repeat(6, minmax(0,1fr))';
+      hs.forEach(d => { const b = document.createElement('button'); b.className = 'cell'; b.dataset.id = d.parcel; b.title = d.title;
+        const c = document.createElement('canvas'); c.width = 360; c.height = 200; b.appendChild(c);
+        const n = document.createElement('span'); n.className = 'nm'; n.textContent = d.title; b.appendChild(n);
+        b.onclick = () => show(d.parcel, true); grid.appendChild(b); drawInterior(c, d); });
+      sec.appendChild(grid); host.appendChild(sec); }
     'ABCDEF'.split('').forEach(w => {
       const ds = DEFS.filter(d => d.wing === w); if (!ds.length) return;
       const sec = document.createElement('section'); sec.className = 'wing';
@@ -829,11 +852,26 @@
     });
     applyFilter();
   }
-  function applyFilter() { const q = (filt.value || '').toLowerCase(); host.querySelectorAll('.cell').forEach(b => { const d = DEFS.find(x => x.parcel === b.dataset.id); const hay = (d.parcel + ' ' + d.charter.title + ' ' + ARCH[d.archetype].name + ' ' + d.zoneName + ' ' + d.shell.shellMix + ' ' + d.shell.accent).toLowerCase(); b.classList.toggle('dim', !!q && !hay.includes(q)); }); }
+  function applyFilter() { const q = (filt.value || '').toLowerCase(); host.querySelectorAll('.cell').forEach(b => { const d = DEFS.find(x => x.parcel === b.dataset.id); if (!d) { const h = (D.halls || []).find(x => x.parcel === b.dataset.id); b.classList.toggle('dim', !!q && !(h && (h.title + ' ' + h.zoneName + ' hall centre public').toLowerCase().includes(q))); return; } const hay = (d.parcel + ' ' + d.charter.title + ' ' + ARCH[d.archetype].name + ' ' + d.zoneName + ' ' + d.shell.shellMix + ' ' + d.shell.accent).toLowerCase(); b.classList.toggle('dim', !!q && !hay.includes(q)); }); }
   filt.oninput = applyFilter;
   function row(k, v) { return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function showHall(d, scroll) {
+    const id = d.parcel, ds = designOf(d), w = HALL_WHERE[id] || ['In the centre.', [0, 0, 19]]; sel = id;
+    host.querySelectorAll('.cell').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+    detail.innerHTML = '<div class="dhead"><div><div class="k">Centre \u00b7 hall \u00b7 ' + esc(d.zoneName) + '</div><h3>' + esc(d.title) + '</h3><p>' + esc(ds ? ds.purpose : '') + '</p><p class="muted">' + esc(w[0]) + '</p></div></div>' +
+      '<figure class="wide"><canvas id="bigCentre" width="1400" height="640"></canvas><figcaption>Where it is: the station\'s centre, this hall marked (the builder model\'s sizes).</figcaption></figure>' +
+      '<figure class="wide"><canvas id="bigInterior" width="1200" height="560"></canvas><figcaption>Interior view from the near end' + (ds && ds.room && ds.room.theme ? ': colour theme ' + esc(ds.room.theme) : '') + '; the numbers match the list below. No doors and no entrance frame; a hull-camera screen, never a window (D-V3-50).</figcaption></figure><div id="objlist"></div>';
+    drawCentre(document.getElementById('bigCentre'), w[1], d.title);
+    const shown = drawInterior(document.getElementById('bigInterior'), d, true), nm = k => esc(String(k).replace(/_/g, ' '));
+    if (ds) document.getElementById('objlist').innerHTML = '<h4>Purpose</h4><p>' + esc(ds.purpose) + '</p><p class="muted small">Who uses it: ' + esc(ds.users) + '</p><h4>What that purpose needs, and the object that meets each need</h4><table class="needs"><tr><th>#</th><th>Need</th><th>Object</th><th>Why this object</th></tr>' +
+      ds.needs.map(n => '<tr><td class="n">' + (n.object === 'room' ? '\u00b7' : (shown.indexOf(n.object) + 1 || '\u00b7')) + '</td><td>' + esc(n.need) + '</td><td><b>' + (n.object === 'room' ? 'the room' : nm(n.object)) + '</b></td><td>' + esc(n.why) + '</td></tr>').join('') + '</table>' +
+      '<h4>Zones</h4><ul class="objs">' + ds.zones.map(z => '<li><b>' + esc(z.name) + '</b> ' + esc(z.where) + ': ' + (z.holds || []).map(nm).join(', ') + '</li>').join('') + '</ul>';
+    if (scroll) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    history.replaceState(null, '', '#' + id);
+  }
   function show(id, scroll) {
+    { const hh = (D.halls || []).find(x => x.parcel === id); if (hh) return showHall(hh, scroll); }
     const d = DEFS.find(x => x.parcel === id), a = ARCH[d.archetype], v = d.shell; sel = id;
     host.querySelectorAll('.cell').forEach(b => b.classList.toggle('on', b.dataset.id === id));
     const purpose = String(d.charter.purpose).replace(/,?\s*accent [a-z-]+/gi, '');
@@ -865,7 +903,7 @@
       const c = document.createElement('canvas'); c.width = 600; c.height = 280; b.appendChild(c);
       const t = document.createElement('span'); t.innerHTML = d.hall ? '<b>' + esc(d.title) + '</b> <small>hall · ' + esc(d.zoneName) + '</small>' : '<b>' + esc(ARCH[d.archetype].name) + '</b> <small>' + esc(d.zoneKind) + ' · e.g. ' + esc(d.parcel) + '</small>';
       b.appendChild(t); { const ds = designOf(d), em = document.createElement('em'); em.textContent = ds ? ds.purpose.split(/(?<=[.:;])\s/)[0] : (d.hall ? '' : ARCH[d.archetype].kindOfSpace); b.appendChild(em); }
-      if (!d.hall) b.onclick = () => show(d.parcel, true); else b.disabled = true;
+      b.onclick = () => show(d.parcel, true);
       host2.appendChild(b); drawInterior(c, d);
     });
   }
@@ -876,7 +914,7 @@
   // Spine sections from the builder model (genesis.ts, hall.ts): radiators -600..-420, power plant -420..-250 (sphere r 26),
   // hub -250..250 (r 19; the Polis chamber inside; wings join at x = +-230), operations ring 250..400 (torus R 48, tube 9;
   // Civic Center 0 deg, Court 90 deg, Treasury 180 deg), government core 400..600 (Immigration sphere r 23 at x = 530).
-  function drawCentre(cv) {
+  function drawCentre(cv, mark, markName) {
     const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, faces = [], labels = [];
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
@@ -951,8 +989,12 @@
     lab([0, 0, 34], 'hub', 'Polis chamber and the four Commons');
     lab([325, 58, 6], 'Civic Center (0°, far side)'); lab([325, 0, 62], 'Court (90°)'); lab([325, -58, -6], 'Treasury (180°)');
     lab([520, 0, 90], 'government core', 'Immigration Center; arrivals dock at the arms');
+    if (mark) { const q = proj(mark); ctx.save(); ctx.strokeStyle = '#C96442'; ctx.lineWidth = 4; ctx.shadowColor = '#C96442'; ctx.shadowBlur = 16;
+      for (const r of [14, 26]) { ctx.beginPath(); ctx.arc(q[0], q[1], r * Wc / 1400, 0, 7); ctx.stroke(); }
+      ctx.shadowBlur = 0; ctx.fillStyle = '#C96442'; ctx.fillRect(q[0] + 30 * Wc / 1400, q[1] - 34 * Wc / 1400, ctx.measureText(markName || '').width * 1.9 + 24, 34 * Wc / 1400);
+      ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(Wc / 60) + 'px ui-sans-serif,system-ui,sans-serif'; ctx.fillText(markName || '', q[0] + 40 * Wc / 1400, q[1] - 10 * Wc / 1400); ctx.restore(); }
   }
   { const cc = document.getElementById('centreView'); if (cc) drawCentre(cc); }
-  show((location.hash || '').slice(1) && DEFS.some(d => d.parcel === location.hash.slice(1)) ? location.hash.slice(1) : 'E-06-d2', false);
+  show((location.hash || '').slice(1) && (DEFS.some(d => d.parcel === location.hash.slice(1)) || (D.halls || []).some(h => h.parcel === location.hash.slice(1))) ? location.hash.slice(1) : 'E-06-d2', false);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => sel && show(sel, false));
 })();
