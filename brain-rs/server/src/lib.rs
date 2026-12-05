@@ -4,8 +4,8 @@
 //! Step 1: the Mac app's read routes over the Brain's data folder, answering exactly as
 //! the Python Brain does (`brain/parity/fixtures/local_http.json`, `sqlite.json`).
 //! Step 2: the model clients, the chat and the local-AI routes (`llm_wire.json`,
-//! `local_chat.json`). Joining a Grid is a later piece; until then a Nous on a Grid runs on
-//! the Python Brain.
+//! `local_chat.json`). Later pieces: the mind off the Grid, joining a Grid and chat there, and
+//! the body acting on Grid ticks (`ticks_grid_body.json`); the mind's cycles on a Grid are not ported yet.
 
 pub mod board;
 pub mod brain;

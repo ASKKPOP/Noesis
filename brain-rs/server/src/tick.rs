@@ -1,5 +1,5 @@
-//! A local Nous's tick without the model (port piece P4L step 1): what `BrainHandler._on_tick`
-//! does for a Nous that is not on a Grid while its mind rests, in the same order:
+//! A Nous's tick without the model: what `BrainHandler._on_tick` does while its mind rests, in
+//! the same order (P4L step 1 off a Grid; P4 PR 1 on a Grid):
 //!
 //! 1. the mood decays;
 //! 2. one due scheduled task runs (`remember` writes a memory, `reminder` sets a reminder);
@@ -11,9 +11,10 @@
 //! 8. lore is searched for the goal list; each hit is a `lore_cited` deed;
 //! 9. praxis journals the tick's deeds.
 //!
-//! The cycles that need the model (planner, decision, reflection, tools) are step 2 of P4L.
-//! Every effect stays inside the Brain: off the Grid the tick's actions go nowhere.
-//! Fixed by `brain/parity/fixtures/ticks_quiet.json`.
+//! Off a Grid the cycles that need the model (planner, decision, reflection, tools) start after
+//! the body (`mind.rs`) and the tick's actions go nowhere (`ticks_quiet.json`). On a Grid the
+//! actions are posted to it as one batch and no model step starts yet (P-GRIDTICK-04/05,
+//! `ticks_grid_body.json`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -78,6 +79,27 @@ impl Default for Mind {
     }
 }
 
+/// `Action.to_dict` for the tick body's actions (no channel, no text).
+fn action(verb: &str, metadata: &[(&str, &str)]) -> Value {
+    let text = |s: &str| Value::Str(s.to_string());
+    Value::Object(vec![
+        ("action_type".into(), text(verb)),
+        ("channel".into(), text("")),
+        ("text".into(), text("")),
+        ("metadata".into(), Value::Object(metadata.iter().map(|(k, v)| (k.to_string(), text(v))).collect())),
+    ])
+}
+
+/// What praxis journals of an action: its verb and its metadata's keys.
+fn seen(action: &Value) -> ActionSeen {
+    let Value::Object(fields) = action else { return ActionSeen { verb: String::new(), metadata_keys: vec![] } };
+    let metadata_keys = match json::get(fields, "metadata") {
+        Some(Value::Object(m)) => m.iter().map(|(k, _)| k.clone()).collect(),
+        _ => vec![],
+    };
+    ActionSeen { verb: py_text(json::get(fields, "action_type")), metadata_keys }
+}
+
 /// `str(value)` of a JSON value.
 pub(crate) fn py_text(v: Option<&Value>) -> String {
     match v {
@@ -124,16 +146,40 @@ impl Brain {
         if !self.tick_guard.begin() {
             return false;
         }
-        let due = self.quiet_tick(tick);
+        let (due, actions) = self.quiet_tick(tick);
         // As in Python, where a hook task runs only once the tick body yields: the hooks the body
         // fired start now, after it (and its synopsis) read and wrote what they do.
         self.start_hook_calls();
-        self.start_mind(tick, due).await;
+        match self.grid.get().cloned() {
+            Some(link) => self.post_tick(link, tick, actions),
+            None => self.start_mind(tick, due).await,
+        }
         self.tick_guard.end();
         true
     }
 
-    fn quiet_tick(&self, tick: i64) -> MindDue {
+    /// The tick's batch to the Grid, in the background as Python's task sends it: once, and not
+    /// kept when it fails.
+    fn post_tick(&self, link: Arc<crate::grid::GridLink>, tick: i64, actions: Vec<Value>) {
+        let sent = tokio::spawn(async move { link.post_actions(tick, actions).await });
+        let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
+        background.retain(|h| !h.is_finished());
+        background.push(sent);
+    }
+
+    /// `reset_tick_markers`: the Grid restarted and counts from 0 again; every cycle's cooldown is
+    /// `tick - last >= n`, so each marker returns to a fresh Brain's value (P-GRIDTICK-03).
+    pub fn reset_tick_markers(&self) {
+        let fresh = Mind::default();
+        let mut mind = self.lock_mind();
+        mind.last_synopsis_tick = fresh.last_synopsis_tick;
+        mind.last_plan_tick = fresh.last_plan_tick;
+        mind.last_decision_tick = fresh.last_decision_tick;
+        mind.last_tool_tick = fresh.last_tool_tick;
+        mind.last_tick_seen = None;
+    }
+
+    fn quiet_tick(&self, tick: i64) -> (MindDue, Vec<Value>) {
         self.lock_mind().last_tick_seen = Some(tick);
         self.lock_mind().hook_calls.push(crate::brain_hooks::HookCall::Tick(tick));
         self.lock_thymos().decay();
@@ -153,7 +199,7 @@ impl Brain {
         let tool = self.tool_cycle_due(tick);
         let plan = self.planner_due(tick);
         let decide = !plan && self.decision_due(tick);
-        let mut actions: Vec<ActionSeen> = Vec::new();
+        let mut actions: Vec<Value> = Vec::new();
         let reflect;
         {
             let mut mind = self.lock_mind();
@@ -162,9 +208,14 @@ impl Brain {
             reflect = self.reflection_due();
             let mut mind = self.lock_mind();
             let events = mind.body.on_tick(tick);
-            actions.extend(events.drive_crossings.iter().map(|_| ActionSeen { verb: "drive_crossed".into(), metadata_keys: vec![] }));
+            actions.extend(events.drive_crossings.iter().map(|c| {
+                action(
+                    "drive_crossed",
+                    &[("drive", c.drive.as_str()), ("level", c.level.as_str()), ("direction", c.direction.as_str())],
+                )
+            }));
             if events.starved {
-                actions.push(ActionSeen { verb: "bios_death".into(), metadata_keys: vec!["cause".into()] });
+                actions.push(action("bios_death", &[("cause", "starvation")]));
             }
         }
         let query = self.lock_telos().describe();
@@ -178,18 +229,19 @@ impl Brain {
         {
             let mut mind = self.lock_mind();
             mind.lore_ready = true;
-            actions.extend(cited.into_iter().map(|_| ActionSeen { verb: "lore_cited".into(), metadata_keys: vec!["content_hash".into()] }));
+            actions.extend(cited.iter().map(|hash| action("lore_cited", &[("content_hash", hash)])));
             if actions.is_empty() {
-                actions.push(ActionSeen { verb: "noop".into(), metadata_keys: vec![] });
+                actions.push(action("noop", &[]));
             }
-            mind.praxis.observe(&actions, tick);
+            let seen: Vec<ActionSeen> = actions.iter().map(seen).collect();
+            mind.praxis.observe(&seen, tick);
         }
         // Python runs the synopsis as a background task that starts once the tick returns;
         // nothing after it in the tick reads or writes what it reads.
         if synopsis_due {
             self.run_synopsis(tick);
         }
-        MindDue { tool, plan, decide, reflect }
+        (MindDue { tool, plan, decide, reflect }, actions)
     }
 
     /// `_run_due_task`: at most one due task; a failure is written on the task, never raised.

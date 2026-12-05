@@ -1,7 +1,7 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** proposal, not approved; nothing is built. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
-**Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. Nothing here was run; all of it comes from reading code.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PR 1 is built (§0a), PRs 2–9 are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
 ## 0. What changed on 2026-12-05
@@ -14,6 +14,25 @@ Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed sin
 - Added: the model-call cost (§2a), the Grid's reply route (§3, risk 2), follower cadence, and decisions D7 and D8.
 
 Short names: `handler.py` = `brain/src/noesis_brain/rpc/handler.py`; `server/` = `brain-rs/server/src/`.
+
+## 0a. PR 1 built (2026-12-05)
+
+On a Grid the Rust Brain now follows the Grid's clock, runs the tick body on each new number, posts that tick's
+actions, and resets the cycle markers when the clock is seen to go back. It starts no thinking cycle there. This
+closes the first three rows of §1.2 and the follower-cadence row. Properties `P-GRIDTICK-01…05`; fixture
+`ticks_grid_body.json`. Verified against stub Grids only, **not on production**.
+
+Where it differs from §2:
+
+- No `server/wire.rs`: the post is in `server/tick.rs` and `server/grid.rs`.
+- No 2-second wait before the first tick: nothing else delivers ticks to a Rust Brain.
+- Added `P-GRIDTICK-05` (no model call or mind step on a Grid yet) and the switch `BRAIN_CLOCK_FOLLOW=off`, as in Python.
+- A failed post is dropped. Python keeps it on a transport error or 5xx and sends it again (PR 9, D3).
+- The post waits up to 30 s for an answer; Python waits 10 s.
+
+Limits: a Grid restart is noticed only when the clock is read below the last tick; a panic inside a tick would stop
+the follower (not handled, not tested). `aisthesis` (PR 2), the conversation and peer-inbox cycles still run in the
+Python Brain only.
 
 ## 1. What exists and what is missing
 
@@ -248,6 +267,8 @@ leave with the *next* tick's batch.
 8. **Exact bytes.** Grid JSON read with Python's rules (`NaN`, duplicate keys, `int()`); see `brain/parity/README.md`.
 
 ## 4. Decisions for the owner
+
+All approved as recommended on 2026-12-05.
 
 - **D1. Fix the Grid runner first (PR 0)?** Settled: done in PR 288.
 - **D2. Add in-flight guards (conversation, economic, property, social, work)?** Recommended: yes, in Python

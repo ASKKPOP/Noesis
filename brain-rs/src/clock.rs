@@ -1,4 +1,5 @@
-//! A Nous's own clock (`own_clock.py`, D-MIND-10), the pure part: when a tick is due, how
+//! A Nous's clocks, the pure part: its own clock (`own_clock.py`, D-MIND-10) and, further down,
+//! following a Grid's clock (`wire/clock_follower.py`). For its own: when a tick is due, how
 //! `clock.json` is read and written, how long to wait between looks. The loop that sleeps and
 //! delivers is in the server (`brain-rs/server/src/main.rs`).
 //!
@@ -87,4 +88,54 @@ pub fn save_text(state: &ClockState) -> String {
 /// Seconds between two looks: a quarter tick, within [1, 15].
 pub fn look_wait(period: f64) -> f64 {
     MIN_WAIT.max(MAX_WAIT.min(period / LOOKS_PER_TICK))
+}
+
+/// The wait after a Grid clock that could not be read (`clock_follower.ERROR_WAIT_SECONDS`).
+pub const GRID_ERROR_WAIT: f64 = 10.0;
+/// The wait when the Grid does not say its tick rate.
+const GRID_DEFAULT_WAIT: f64 = 7.5;
+
+/// The Grid's clock as one answer states it: the tick and how long to wait before the next look
+/// (a quarter of a tick, 1–15 s). `None` when the answer holds no tick (a whole number ≥ 0).
+#[allow(clippy::manual_clamp)] // `clamp` keeps a NaN rate NaN; Python's min/max give 15
+pub fn grid_clock(answer: &json::Object) -> Option<(i64, f64)> {
+    let tick = match json::get(answer, "tick") {
+        Some(Value::Int(t)) if *t >= 0 => *t,
+        _ => return None,
+    };
+    let rate = match json::get(answer, "tickRateMs") {
+        Some(Value::Int(n)) => Some(*n as f64),
+        Some(Value::Float(x)) => Some(*x),
+        Some(Value::BigInt(t)) => Some(if t.starts_with('-') { f64::MIN } else { f64::MAX }),
+        _ => None,
+    };
+    let wait = match rate {
+        // `rate <= 0` is false for NaN, and Python's min/max then keep the upper bound
+        Some(r) if r <= 0.0 => GRID_DEFAULT_WAIT,
+        Some(r) => (r / 1000.0 / LOOKS_PER_TICK).min(MAX_WAIT).max(MIN_WAIT),
+        None => GRID_DEFAULT_WAIT,
+    };
+    Some((tick, wait))
+}
+
+/// What one look at the Grid's clock leads to (`clock_follower.follow_once`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GridLook {
+    /// The tick to deliver now, if any.
+    pub deliver: Option<i64>,
+    /// The clock went back: the Grid restarted, so the cycle markers start over first.
+    pub restarted: bool,
+    pub wait: f64,
+}
+
+/// One look, given the last tick delivered. `last` takes the new tick before it is delivered, so
+/// a tick that then fails is not retried. Ticks not looked at are never delivered (P-GRIDTICK).
+pub fn follow_step(last: &mut Option<i64>, clock: Option<(i64, f64)>) -> GridLook {
+    let Some((tick, wait)) = clock else { return GridLook { deliver: None, restarted: false, wait: GRID_ERROR_WAIT } };
+    if *last == Some(tick) {
+        return GridLook { deliver: None, restarted: false, wait };
+    }
+    let restarted = last.is_some_and(|l| tick < l);
+    *last = Some(tick);
+    GridLook { deliver: Some(tick), restarted, wait }
 }

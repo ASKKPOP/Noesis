@@ -1,7 +1,8 @@
 //! P-GRIDJOIN-01 (port piece P3a) on the real `GridLink`, against a scripted Grid, over generated
 //! clock answers: the Brain's tick is always the last valid tick the Grid's clock reported (never
 //! one it made up; a paused Grid leaves it, a restarted Grid takes it back to the new count; an
-//! error or an unreadable clock leaves it unchanged); a read says "new tick" exactly when it changed;
+//! error or an unreadable clock leaves it unchanged); a read answers a tick exactly when the clock was
+//! readable (which new tick is delivered is `grid_tick_properties.rs`);
 //! and every request the Brain sends the Grid (clock, heartbeat, settings, the Nous API relay —
 //! P-CHATCTL-01) carries its own token.
 //!
@@ -114,7 +115,7 @@ fn p_gridjoin_01_the_tick_is_the_grid_s() {
                 expected = *t;
             }
             prop_assert_eq!(after, expected, "the tick is the last valid tick the Grid reported");
-            prop_assert_eq!(new, (after != before).then_some(after), "\"new tick\" exactly when it changed");
+            prop_assert_eq!(new.map(|c| c.0), matches!(a, Clock::Tick(_)).then_some(after), "a read answers a tick exactly when the clock was readable");
         }
         prop_assert!(seen.iter().all(|(_, own)| *own), "every request carries the Nous's own token: {:?}", seen);
         prop_assert_eq!(seen.len(), answers.len() + 3);

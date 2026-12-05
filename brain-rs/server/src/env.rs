@@ -17,6 +17,8 @@ pub struct Launch {
     /// `BRAIN_HTTP_HOST`, stripped, or this machine only (`http_host_from_env`, P-BRAINHOST-01).
     pub host: String,
     pub port: u16,
+    /// Whether a Brain on a Grid is ticked by the Grid's clock.
+    pub follow_clock: bool,
     /// `BRAIN_OWN_CLOCK=on`: the Nous keeps its own clock.
     pub own_clock: bool,
     /// `BRAIN_OWN_CLOCK_SECONDS`, 5–3600, default 30.
@@ -91,6 +93,8 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
             llm,
         },
         secret,
+        // `BRAIN_CLOCK_FOLLOW=off`: on a Grid, deliver no tick (as the Python Brain).
+        follow_clock: get("BRAIN_CLOCK_FOLLOW").is_none_or(|v| strip(&v).to_lowercase() != "off"),
         // On a Grid the Grid is the only clock (P-OWNCLOCK-01).
         own_clock: grid.is_none() && noesis_brain::clock::own_clock_enabled(get("BRAIN_OWN_CLOCK").as_deref()),
         clock_period: noesis_brain::clock::parse_period(get("BRAIN_OWN_CLOCK_SECONDS").as_deref()),

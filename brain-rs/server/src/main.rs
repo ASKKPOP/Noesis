@@ -111,12 +111,7 @@ async fn main() {
         }
     }
     if let Some(link) = grid_link {
-        let _ = brain.grid.set(link.clone());
-        let say: Arc<dyn Fn(String) + Send + Sync> = Arc::new(|line: String| eprintln!("{line}"));
-        noesis_brain_server::grid::spawn_loops(link, say);
-        // Not yet (port pieces P4–P5): the mind acting on Grid ticks. On a Grid this Brain is
-        // present, keeps the Grid's time and acts through chat; it does not act on its own.
-        eprintln!("[Brain:{name}] on a Grid: present, following the Grid clock; acting through chat");
+        let _ = brain.grid.set(link);
     }
     let app = Arc::new(App { brain, secret: launch.secret, streaming: Default::default() });
     // The Nous's own clock (D-MIND-10), off a Grid only (on a Grid the Grid is the only clock).
@@ -133,6 +128,14 @@ async fn main() {
         }
     };
     eprintln!("[Brain:{name}] Rust Brain listening on {}:{}", launch.host, launch.port);
+    // On a Grid: presence, and the Grid's clock. Each new tick runs the body and posts what it did
+    // (port piece P4 PR 1). Not yet (P4–P5): the mind's cycles on a Grid; it thinks through chat.
+    if app.brain.grid.get().is_some() {
+        let say: Arc<dyn Fn(String) + Send + Sync> = Arc::new(|line: String| eprintln!("{line}"));
+        noesis_brain_server::grid::spawn_loops(app.brain.clone(), launch.follow_clock, say);
+        let ticks = if launch.follow_clock { "its body acts on each Grid tick" } else { "no tick (BRAIN_CLOCK_FOLLOW=off)" };
+        eprintln!("[Brain:{name}] on a Grid: present; {ticks}; no thinking cycles yet, it thinks through chat");
+    }
     let shutdown = async {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM handler");
         tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }

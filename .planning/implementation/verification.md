@@ -41,7 +41,8 @@ clients (`P-LOCALCHAT-01…06`, `brain-rs/server/src/{chat,llm}.rs`), the app's 
 its own clock and quiet tick (`P-QUIETTICK-01…05`, `brain-rs/server/src/{clock,tick}.rs`) and its mind off the Grid
 (`P-LOCALMIND-01…05`, `brain-rs/server/src/mind.rs`), its hooks wired in (`P-HOOKWIRE-01…05`,
 `brain-rs/server/src/brain_hooks.rs`) its tool-use calls (`P-TOOLWIRE-01…04`, `brain-rs/server/src/llm.rs`) its tool cycle
-(`P-TOOLLOOP-01…04`, `brain-rs/server/src/tool_loop.rs`) and its tools' connector (`P-TOOLCONN-01…03`).
+(`P-TOOLLOOP-01…04`, `brain-rs/server/src/tool_loop.rs`) and its tools' connector (`P-TOOLCONN-01…03`);
+since 2026-12-05 also the Rust Brain acting on Grid ticks (`P-GRIDTICK-01…05`, `brain-rs/server/src/{grid,tick}.rs`).
 Everything else written before
 2026-11-23 is unverified.
 
