@@ -229,3 +229,4 @@ when chosen; removing it is P7.
 **P4 PR 2 built 2026-12-05.** It perceives the parcels and built objects around it there (`P-SIGHT-01…04`). Order and decisions for the rest: `2026-12-04-rust-p4-p5-grid-ticks-design.md`.
 **P4 PR 3 built 2026-12-05.** Its planner, decision, reflection and tool cycle run there; it may speak and walk (`P-GRIDMIND-01…04`, fixture `ticks_grid_mind.json`).
 **P4 PR 4 built 2026-12-05.** It answers the people who write to it in the Portal there, one cycle at a time in both Brains (`P-CONV-01…03`, fixture `ticks_grid_talk.json`).
+**P4 PR 5 built 2026-12-05.** It reads its Grid inbox there: private words and notices remembered, lore kept and served (`P-DM-01`, `P-DM-09` on the Rust code; fixture `ticks_grid_inbox.json`).

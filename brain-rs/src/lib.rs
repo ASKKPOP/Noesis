@@ -25,6 +25,7 @@ pub mod level;
 pub mod mcp;
 pub mod memory;
 pub mod parsing;
+pub mod peer_inbox;
 pub mod prompts;
 pub mod psyche;
 pub mod pyint;

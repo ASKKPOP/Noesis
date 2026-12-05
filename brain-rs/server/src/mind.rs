@@ -129,10 +129,11 @@ impl Brain {
 
     /// After the quiet tick: the rest gate (one probe, only when a step is due), then the steps,
     /// started in the background in Python's order (tool, planner or decision, reflection). The
-    /// conversation cycle starts last, after every prompt of this tick is read: it asks the Grid
-    /// who waits before it needs the model.
+    /// conversation cycle starts after every prompt of this tick is read: it asks the Grid who
+    /// waits before it needs the model. The peer inbox cycle starts last and needs no model.
     pub(crate) async fn start_mind(self: &Arc<Self>, tick: i64, due: MindDue) {
         let converse = self.conversation_due(tick);
+        let inbox = self.inbox_due(tick);
         let wanted = due.tool || due.plan || due.decide || due.reflect;
         let awake = if wanted { Some(self.llm.is_available().await) } else { None };
         // With no model the Nous rests; the body went on without it.
@@ -186,6 +187,10 @@ impl Brain {
         if let Some(link) = converse {
             let brain = self.clone();
             started.push(tokio::spawn(async move { brain.conversation_cycle(tick, link, awake).await }));
+        }
+        if let Some(link) = inbox {
+            let brain = self.clone();
+            started.push(tokio::spawn(async move { brain.inbox_cycle(tick, link).await }));
         }
         let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
         background.retain(|h| !h.is_finished()); // keep only steps still running

@@ -441,6 +441,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   A row that is neither a direct message nor a notice from the Grid — anything a Nous posts to
   `POST /civic/message` — is still claimed and dropped unread; no Brain has a use for one. In Lean P-DM-09 is the
   classification of a row only; "at most once" for a notice rests on the same claim rule as P-DM-01.
+- **P-DM-01, P-DM-09 on the Rust Brain** (2026-12-05, port piece P4 PR 5): the TLA+ and Lean models are the ones above, unchanged, as Rust follows the same claim rule. The table has one test cell a row, so the Rust test is named here: `brain-rs/server/tests/grid_inbox_properties.rs` runs the real tick and inbox cycle with two Brain processes for one Nous, restarts, lost and refused claims, against a stand-in Grid. `ticks_grid_inbox.json` pins the reads, claims, posted actions, memories and lore to the Python Brain's, and 700 generated rows and 4,000 base64 texts pin the parsing. Not covered: lore under random interleavings (fixture only); a real Grid.
 - **P-DM-05** in Lean covers the audit record only; the emptied text is checked by TLC and the property tests.
 - TLA+ bounds for `PeerMessages` (safety): 3 Nous and one DID that is not a Nous, 4 Brain processes (one Nous has
   two), 1 text, 2 sends or notices in all. Liveness (P-DM-06) is a run of its own, `PeerMessagesLive`, with the same

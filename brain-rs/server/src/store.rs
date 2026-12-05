@@ -157,6 +157,40 @@ pub fn ensure_lore(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// `LoreStore.retrieve_by_hash`: the title and content of a held entry.
+pub fn lore_by_hash(conn: &Connection, content_hash: &str) -> rusqlite::Result<Option<(String, String)>> {
+    let sql = "SELECT title, content FROM lore_entries WHERE content_hash = ?";
+    let mut stmt = conn.prepare(sql)?;
+    let mut found = stmt.query_map(params![content_hash], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    found.next().transpose()
+}
+
+/// `LoreStore.add` for an entry not held yet (`on_message` asks `has` first), then the eviction of
+/// the oldest beyond `capacity`.
+pub fn lore_keep(conn: &Connection, lore: &noesis_brain::peer_inbox::Lore, contributor_did: &str, capacity: i64) -> rusqlite::Result<()> {
+    if lore_by_hash(conn, &lore.content_hash)?.is_some() {
+        return Ok(());
+    }
+    conn.execute(
+        "INSERT OR REPLACE INTO lore_entries
+               (content_hash, contributor_did, category_tag, title, content, received_tick)
+               VALUES (?, ?, ?, ?, ?, ?)",
+        params![lore.content_hash, contributor_did, "observation", lore.title, lore.content, 0],
+    )?;
+    let count: i64 = conn.query_row("SELECT COUNT(*) FROM lore_entries", [], |r| r.get(0))?;
+    if count > capacity {
+        conn.execute(
+            "DELETE FROM lore_entries WHERE content_hash IN (
+                    SELECT content_hash FROM lore_entries
+                    ORDER BY received_tick ASC
+                    LIMIT ?
+                )",
+            params![count - capacity],
+        )?;
+    }
+    Ok(())
+}
+
 /// `str.isalnum()` for a word: every character a letter or a number by its Unicode general
 /// category (L*, Nd, Nl, No). Not `char::is_alphanumeric`, which also takes marks and symbols
 /// that are only "alphabetic" by derivation (Devanagari vowel signs, circled letters), so a goal

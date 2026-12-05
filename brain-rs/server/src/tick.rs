@@ -64,6 +64,10 @@ pub struct Mind {
     pub last_tool_tick: i64,
     /// `_last_conversation_tick` (`conversation.rs`).
     pub last_conversation_tick: i64,
+    /// `_last_peer_inbox_tick` (`inbox.rs`).
+    pub last_inbox_tick: i64,
+    /// `_pending_actions`: what a cycle queued for the next tick's actions.
+    pub pending_actions: Vec<Value>,
     /// What the Nous perceives of its surroundings (`noesis_brain::aisthesis`), on a Grid.
     pub aisthesis: Aisthesis,
     /// `_world_sight_cache`: the parcels and the built objects last read from the Grid.
@@ -90,6 +94,8 @@ impl Default for Mind {
             failed_since_reflection: 0,
             last_tool_tick: -10_000,
             last_conversation_tick: -10_000,
+            last_inbox_tick: -10_000,
+            pending_actions: Vec::new(),
             aisthesis: Aisthesis::default(),
             sight: None,
             sight_counter: 0,
@@ -99,7 +105,7 @@ impl Default for Mind {
 }
 
 /// `Action.to_dict` for the tick body's actions (no channel, no text).
-fn action(verb: &str, metadata: &[(&str, &str)]) -> Value {
+pub(crate) fn action(verb: &str, metadata: &[(&str, &str)]) -> Value {
     let text = |s: &str| Value::Str(s.to_string());
     Value::Object(vec![
         ("action_type".into(), text(verb)),
@@ -236,6 +242,7 @@ impl Brain {
         mind.last_decision_tick = fresh.last_decision_tick;
         mind.last_tool_tick = fresh.last_tool_tick;
         mind.last_conversation_tick = fresh.last_conversation_tick;
+        mind.last_inbox_tick = fresh.last_inbox_tick;
         mind.last_tick_seen = None;
     }
 
@@ -292,6 +299,8 @@ impl Brain {
         {
             let mut mind = self.lock_mind();
             mind.lore_ready = true;
+            // What the cycles queued since the last tick goes first, then this tick's citations.
+            actions.append(&mut mind.pending_actions);
             actions.extend(cited.iter().map(|hash| action("lore_cited", &[("content_hash", hash)])));
             if actions.is_empty() {
                 actions.push(action("noop", &[]));

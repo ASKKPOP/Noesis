@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–4 are built (§0a–§0d); PRs 5–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–5 are built (§0a–§0e); PRs 6–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -79,6 +79,17 @@ region feed that cannot be read leaves the place named by its id.
   until they write again. Also, only the first two listed threads are looked at, so two that keep failing (a blank
   reply, a refused post) can hold the others back.
 - Checked against stub Grids and a scripted model only.
+
+## 0e. PR 5 built (2026-12-05)
+
+- Rust: `src/peer_inbox.rs` (what a row is, what a text does) and `server/src/inbox.rs` (the cycle). Flat files, as
+  in PR 4. Fixture `ticks_grid_inbox.json` (not `grid_inbox.json`). Nothing changed in Python.
+- Every message is claimed before it is handled, so no one-at-a-time guard is needed. No model is asked.
+- A taught skill is dropped. Lore a peer sends is kept when its hash is right; a request for held lore is answered
+  with the next tick's actions. No stock Brain sends a lore request today.
+- Found while building, true of both Brains and **not changed**: every received lore entry is stored with tick 0,
+  so once the 50-entry library is full the eviction cannot tell old from new among received entries.
+- Checked against stub Grids only.
 
 ## 1. What exists and what is missing
 
