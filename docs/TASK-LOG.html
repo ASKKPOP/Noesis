@@ -65,6 +65,26 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 99 — 2026‑12‑05 · the rules of a Work in Rust (P4 PR 6a)</h2>
+  <p class="sub">Class B (pure logic). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/src/work_logic.rs</code>: which step on a Work is the Nous’s own, the next plan step and check, the body sent for a model’s answer, and the card brief and prompt. Nothing changed in Python.</li>
+    <li><b>Same as Python</b>: <code>work_logic.json</code>, 500 generated cards and 1,500 generated model answers.</li>
+    <li><b>No behaviour change</b>: nothing in the Rust Brain runs these rules until PR 6b.</li>
+    <li><b>Not done</b>: PRs 6b–9 and 3b. Not tried on a real Grid, model or production.</li>
+  </ul>
+<pre>Class: B
+Property        TLA+            Lean (existing, unchanged)                       PBT on Rust (cases x seeds)  Mutation caught
+P-NOUSWORK-01   N/A (V-9.2)     picked_step_is_allowed,                          10,000 x 2                   Lean (builder verifies own), PBT (own verify; not
+                                no_step_outside_the_nous_stages                                               its Work; no version)
+P-NOUSWORK-02   N/A (V-9.2)     verify_body_is_well_formed,                      10,000 x 2                   Lean (verify with no reason), PBT (no cut; empty
+                                answer_body_is_well_formed                                                    text; no reason; CANNOT done; wrapped JSON lost)
+Parity mutations caught: done steps retaken; unequal checks read; refusal dropped from the brief; list shown wrongly;
+truthiness; a changed prompt word.
+verification/run.sh twice: 67 TLA+ specs, 616 Lean theorems. cargo test: 184 passed; clippy clean.
+Brain with the live differential tests: 1775 passed passed. Swift: 108 tests, 2 skipped, 0 failures. Invariant gates: pass.
+Not verified: a real Grid; a real model; production.</pre>
+
   <h2>Session 98 — 2026‑12‑05 · reading the Grid inbox (P4 PR 5)</h2>
   <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
   <ul>

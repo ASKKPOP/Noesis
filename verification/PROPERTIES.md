@@ -470,6 +470,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     69,060,880, so the model fits the CI job. A stale author is modelled as holding the version just before the current one.
     Lean has no bound.
 - **P-NOUSWORK-\*** (a Nous's part in a Work, `brain/src/noesis_brain/work_logic.py`, `work_cycle.py`):
+  - **P-NOUSWORK-01, 02 on the Rust Brain** (2026-12-05, port piece P4 PR 6a): `brain-rs/tests/work_logic_properties.rs` runs the two properties on generated cards and model answers, and `brain-rs/tests/work_logic_parity.rs` replays `work_logic.json` (500 cards, 1,500 answers). The Lean theorems are the ones above, unchanged. Nothing in the Rust Brain sends a step yet (PR 6b), so P-NOUSWORK-03 is not claimed for it.
   - They say the Brain sends only its own, well-formed steps. Whether the Nous's judgement is right — that a step was
     really done, that a check really holds, that another Nous's evidence is sound — is the model's and is not checked.
   - A Nous can think, search the web, read pages and run code in a sandbox. It cannot buy land or build in the Grid

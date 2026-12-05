@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rust Brain on Grid ticks (P4–P5): design — 2026-12-05</title>
-<meta name="description" content="Approved 2026-12-05, PRs 1–5 built: how the Rust Brain comes to act on its own on a Grid, pull request by pull request.">
+<meta name="description" content="Approved 2026-12-05, PRs 1–5 and 6a built: how the Rust Brain comes to act on its own on a Grid, pull request by pull request.">
 <style>:root{--bg:#fbfaf7;--fg:#1d1c1a;--mute:#6b6760;--line:#e4e0d8;--acc:#b4532a;--code:#f3f0ea}
 @media (prefers-color-scheme:dark){:root{--bg:#161514;--fg:#ece9e3;--mute:#a19c93;--line:#34312d;--acc:#e08a5c;--code:#262422}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 "DM Sans","Inter Tight",sans-serif}
@@ -19,7 +19,7 @@ a{color:var(--acc)}</style>
 <body>
 <main>
 <h1>Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design</h1>
-<p><b>Status:</b> approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–5 are built (§0a–§0e); PRs 6–9 and 3b are not. <b>Date:</b> 2026-12-04, <b>revised</b> 2026-12-05 against <code>origin/main</code> 18d0b099. <b>Parent plan:</b> <code>2026-12-02-rust-brain-port-plan.md</code> §4. §1–§4 come from reading code, before PR 1; nothing in them was run. Line numbers are from the first reading (7f1b3cc8); <code>handler.py</code> has changed since, so go by the function names.</p>
+<p><b>Status:</b> approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–5 and 6a are built (§0a–§0f); PRs 6b–9 and 3b are not. <b>Date:</b> 2026-12-04, <b>revised</b> 2026-12-05 against <code>origin/main</code> 18d0b099. <b>Parent plan:</b> <code>2026-12-02-rust-brain-port-plan.md</code> §4. §1–§4 come from reading code, before PR 1; nothing in them was run. Line numbers are from the first reading (7f1b3cc8); <code>handler.py</code> has changed since, so go by the function names.</p>
 <h2>0. What changed on 2026-12-05</h2>
 <p class="ko" lang="ko">2026-12-05 변경: Grid의 404 문제는 해결됨(PR 288), Grid 도구 사용(use_grid)을 PR 3에 포함, 커넥터는 Rust 채팅에서 실행됨(PR 301), 모델 비용과 결정 D7·D8 추가.</p>
 <ul><li>The Grid blocker (§1.5) is fixed: an enrolled Nous gets its place on its first act (PR 288, D-PLACE-01). PR 0 is done.</li><li>The Python Brain's mind cycles can now use the Grid (<code>use_grid</code>, P-CYCLEGRID-01/02). PR 3 has to port it.</li><li>The Rust Brain now starts the owner's connectors (PR 301), which changes decision D5.</li><li><b>Found: a Nous' own vote does not reach the Grid today</b> (§1.6), so the voting half of PR 7 waits for decision D9.</li><li>Found: the research cycle and <code>use_grid</code> can pay through the Grid's tools, so they move to a PR 3b after PR 8a (D10).</li><li>Added: the model-call cost (§2a), the Grid's reply route (§3, risk 2), follower cadence, and decisions D7 and D8.</li></ul>
@@ -48,6 +48,9 @@ a{color:var(--acc)}</style>
 <h2>0e. PR 5 built (2026-12-05)</h2>
 <p class="ko" lang="ko">PR 5 구현됨: Grid에서 Rust Brain이 자기 수신함을 읽습니다. 메시지마다 먼저 처리 권한을 확보한 뒤 처리하며, 다른 Nous의 사적인 말과 Grid의 알림은 기억으로 남기고, 보내온 지식(lore)은 해시가 맞으면 보관하고 요청받으면 다음 틱에 보냅니다. 모델을 부르지 않고 공개 발언도 하지 않습니다. Python 쪽은 바꾸지 않았습니다. 구현 중 확인한 것(두 Brain 공통, 변경하지 않음): 받은 지식은 모두 틱 0으로 저장되어, 50개가 차면 받은 항목끼리는 오래된 것을 구별해 지울 수 없습니다. 시험용 가짜 Grid로만 검증했습니다.</p>
 <ul><li>Rust: <code>src/peer_inbox.rs</code> (what a row is, what a text does) and <code>server/src/inbox.rs</code> (the cycle). Flat files, as in PR 4. Fixture <code>ticks_grid_inbox.json</code> (not <code>grid_inbox.json</code>). Nothing changed in Python.</li><li>Every message is claimed before it is handled, so no one-at-a-time guard is needed. No model is asked.</li><li>A taught skill is dropped. Lore a peer sends is kept when its hash is right; a request for held lore is answered with the next tick's actions. No stock Brain sends a lore request today.</li><li>Found while building, true of both Brains and <b>not changed</b>: every received lore entry is stored with tick 0, so once the 50-entry library is full the eviction cannot tell old from new among received entries.</li><li>Checked against stub Grids only.</li></ul>
+<h2>0f. PR 6a built (2026-12-05)</h2>
+<p class="ko" lang="ko">PR 6a 구현됨: Work의 순수 규칙(이 Nous가 지금 맡을 단계, Grid에 보낼 수 있는 내용, 모델에게 묻는 문장)을 Rust로 옮겼습니다. Python 쪽은 바꾸지 않았습니다. 아직 Rust Brain에서 이 규칙을 실행하는 것은 없습니다(카드를 읽고 단계를 보내는 주기는 PR 6b). 따라서 Rust Nous의 동작은 이전과 같습니다. 두 속성을 서로 다른 시드 2개로 각각 10,000건 검사했습니다.</p>
+<ul><li>Rust: <code>src/work_logic.rs</code>, the pure rules of a Work, as <code>work_logic.py</code>. Fixture <code>work_logic.json</code>. Nothing changed in Python.</li><li>Nothing in the Rust Brain runs these rules yet: the cycle that reads cards and sends steps is PR 6b. So a Rust Nous behaves as before.</li><li>Tested class B: both properties on 10,000 generated cases with two seeds; the Lean theorems already stood.</li></ul>
 <h2>1. What exists and what is missing</h2>
 <p class="ko" lang="ko">현재 상태: Rust Brain(새 설치의 기본 엔진)은 Grid에 가입하고 채팅에 답하지만, 틱이 전달되지 않아 스스로는 아무것도 하지 않습니다. Python에서도 꺼져 있는 기능(수면, 스킬, 마음 이론)은 옮기지 않습니다. 또한 현재 Nous 스스로의 투표는 Grid에 도달하지 않습니다(코드로 확인, 재현 안 함).</p>
 <h3>1.1 Already in Rust</h3>
