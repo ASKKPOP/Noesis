@@ -128,14 +128,15 @@ impl Brain {
     }
 
     /// After the quiet tick: the rest gate (one probe, only when a step is due), then the steps,
-    /// started in the background in Python's order (planner or decision, then reflection).
+    /// started in the background in Python's order (tool, planner or decision, reflection). The
+    /// conversation cycle starts last, after every prompt of this tick is read: it asks the Grid
+    /// who waits before it needs the model.
     pub(crate) async fn start_mind(self: &Arc<Self>, tick: i64, due: MindDue) {
-        if !(due.tool || due.plan || due.decide || due.reflect) {
-            return;
-        }
-        if !self.llm.is_available().await {
-            return; // the Nous rests; the body went on without it
-        }
+        let converse = self.conversation_due(tick);
+        let wanted = due.tool || due.plan || due.decide || due.reflect;
+        let awake = if wanted { Some(self.llm.is_available().await) } else { None };
+        // With no model the Nous rests; the body went on without it.
+        let due = if awake == Some(true) { due } else { MindDue::default() };
         let mut started = Vec::new();
         if due.tool {
             self.lock_mind().last_tool_tick = tick;
@@ -182,6 +183,10 @@ impl Brain {
                 brain.reflection_inflight.store(false, Ordering::SeqCst);
             }));
         }
+        if let Some(link) = converse {
+            let brain = self.clone();
+            started.push(tokio::spawn(async move { brain.conversation_cycle(tick, link, awake).await }));
+        }
         let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
         background.retain(|h| !h.is_finished()); // keep only steps still running
         background.extend(started);
@@ -227,12 +232,12 @@ impl Brain {
         Some(ranked_memories(&pool, query, tick, k, prefix).into_iter().map(str::to_string).collect())
     }
 
-    fn remember(&self, content: &str, tick: i64) {
+    pub(crate) fn remember(&self, content: &str, tick: i64) {
         let _ = self.with_memory(|conn| store::record_event(conn, content, &self.did, tick, &now_isoformat()));
     }
 
     /// The model's answer as text, or nothing (a failure, or a reply that is not text).
-    async fn ask(&self, prompt: &str, options: &Options) -> Option<String> {
+    pub(crate) async fn ask(&self, prompt: &str, options: &Options) -> Option<String> {
         match self.llm.generate(prompt, options).await {
             Ok(Reply { text: Value::Str(text), .. }) => Some(text),
             _ => None,

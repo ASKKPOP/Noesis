@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1, 2 and 3 are built (§0a, §0b, §0c); PRs 4–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–4 are built (§0a–§0d); PRs 5–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -67,6 +67,18 @@ Where it differs from §2:
 
 Copied from the Python Brain: the decision's system prompt names the place as last seen, before this step looks; a
 region feed that cannot be read leaves the place named by its id.
+
+## 0d. PR 4 built (2026-12-05)
+
+- Python first (D2): the conversation cycle now runs one at a time (`_conversation_inflight`).
+- Rust: `server/src/conversation.rs` (not `server/cycles/`: one file did not need a folder). Fixture
+  `ticks_grid_talk.json` (not `grid_conversation.json`, to match the other tick fixtures).
+- It asks the Grid who waits first and probes the model only then, or uses the tick's own probe.
+- Found while building, true of both Brains and **not changed**: a message a person writes while the model is
+  composing is stored before the reply, so the Grid no longer lists the thread and that message is not answered
+  until they write again. Also, only the first two listed threads are looked at, so two that keep failing (a blank
+  reply, a refused post) can hold the others back.
+- Checked against stub Grids and a scripted model only.
 
 ## 1. What exists and what is missing
 

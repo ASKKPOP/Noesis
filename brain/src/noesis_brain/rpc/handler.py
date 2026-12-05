@@ -242,6 +242,7 @@ class BrainHandler:
         self._last_social_tick = -10_000
         self._last_reveal_tick = -10_000
         self._last_conversation_tick = -10_000
+        self._conversation_inflight = False  # one cycle at a time (decision D2)
         self._last_peer_inbox_tick = -10_000
         self._hot_ties: frozenset[str] = frozenset()
         self._last_hot_ties_tick = -10_000
@@ -1911,8 +1912,10 @@ class BrainHandler:
 
     def _should_run_conversation_cycle(self, tick: int) -> bool:
         """Live-wired minds only. Checked every tick: the read is one cheap GET and
-        the model is only woken when someone is actually waiting."""
-        if self._grid_wire_client is None or self.llm is None:
+        the model is only woken when someone is actually waiting. Not while the last
+        cycle still runs: the Grid lists a thread until the reply arrives, so a second
+        cycle would answer the same message again."""
+        if self._grid_wire_client is None or self.llm is None or self._conversation_inflight:
             return False
         return (tick - self._last_conversation_tick) >= self._CONVERSATION_COOLDOWN_TICKS
 
@@ -1924,9 +1927,9 @@ class BrainHandler:
         chain. Background; never fatal."""
         wire = self._grid_wire_client
         fetch = getattr(wire, "fetch_conversation_inbox", None)
-        if fetch is None:
-            return
         try:
+            if fetch is None:
+                return
             threads = await fetch() or []
             if not threads or not await self._mind_awake(tick):
                 return
@@ -1964,6 +1967,8 @@ class BrainHandler:
                         )
         except Exception:
             log.debug("conversation cycle skipped", exc_info=True)
+        finally:
+            self._conversation_inflight = False
 
     # ── Peer inbox: direct messages from other Nous ───────────────────────────
     _PEER_INBOX_COOLDOWN_TICKS = 1
@@ -2616,6 +2621,7 @@ class BrainHandler:
         # inside the cycle, only when a thread is actually waiting.
         if self._should_run_conversation_cycle(tick):
             self._last_conversation_tick = tick
+            self._conversation_inflight = True  # reset by the cycle itself, in its finally
             import asyncio as _asyncio
             _asyncio.create_task(self._run_conversation_cycle(tick))
         # Works: this Nous's own steps on the Grid's Work Cards.
