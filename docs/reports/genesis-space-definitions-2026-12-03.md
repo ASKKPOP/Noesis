@@ -1512,6 +1512,58 @@ Not taken from the references: windows, glass gardens, brand marks, safety yello
 
 Operator: "first part exterior design choose from second and third". Drawn at the builder model's sizes: radiators (−600 to −420 m), the power plant with its sphere and four solar racks, the hub (r 19 m; the Polis chamber and the four Commons inside; wings join at ±230 m) with dark docking collars and service blocks, the operations ring (a thick armoured torus, R 48 m, with amber running lights and lit sections for the Civic Center at 0°, the Court at 90° and the Treasury at 180°), and the government core as a layered disc of four stepped decks round the Immigration sphere, with four docking arms where arrivals come in. Not taken: glass domes, green-lit racks, rust (kept as a bronze accent), titles and logos.
 
+## Plans to discuss (2026-12-04)
+
+Nothing below is built. Each plan waits for the operator's decision.
+
+### A. The new exterior style in the live Grid Station View
+
+Today the live view draws the spine sections (radiators, power plant sphere, hub, operations ring, government core sphere with a glass cap) as shapes of its own, and each wing's modules as plain boxes: the landed exterior blocks (a place, a size and a "lit" share). The wings and the centre also carry 3,156 landed hull parts.
+
+The idea: change only how the viewer draws what is already landed. Each block keeps its exact volume and is drawn in its wing's form (A hab pod, B faceted armour pod, C container stack, D banded cylinders, E armoured hall with vents and a fan, F tanks and fins). The spine sections keep the model's sizes and take the new shapes of "The station's centre"; the glass cap goes. No new data, no new part kind, no shape change.
+
+| Step | What | Check |
+|---|---|---|
+| 1 | Read the session stack; tell the first Mac it is a drawing-only change. | No deploy of theirs in progress. |
+| 2 | Hull skin per wing. | Side walls keep their louvres. |
+| 3 | Wing block forms, each inside its block's box. | Generated-input test: every form inside its box (1,000 cases × 2 seeds). |
+| 4 | Spine sections: layered-disc core, armoured ring with lit hall sections at the model's angles, hub collars and service blocks, solar racks. | Tests: ring sections at the model's angles; nothing enters a sphere, the ring's halls or the hub hall. |
+| 5 | Local preview screenshots sent to the operator. | Published only on the operator's word. |
+| 6 | Publish; check the live file, the map and the inside file's 401, twice. | Announced on the session stack. |
+| 7 | Wiki page, decision entry, task log. | |
+
+Open: the 616 outer hull hatches: keep them, or draw them as plating? Parts that need new landed kinds wait for step 4.
+
+### B. Wing F: public plant, on the wing or in the centre
+
+In the live model every public, government and police space is already in the centre: the Polis chamber and the four Commons in the hub; the Civic Center with the Police desk, the Court and the Treasury on the operations ring; the Immigration Center and the Power Hall in their spheres; the eight base halls round the hub. The wings hold homes (A, D) and parcels a Nous or a Group takes (B offices, C shops, E workshops). Wing F's 12 plant rooms keep the whole station alive, and the model does not yet say who owns them. Each is 107.5 × 40 m (about 51,600 m² together); a hub hall is 40 × 20 m.
+
+| Option | What happens | Cost |
+|---|---|---|
+| 1. Public, stay on wing F (recommended) | Polis-run public plant, never for sale, as the Commons are. Nothing moves. | One decision in the Building Act and the definitions. |
+| 2. Move to the centre | A new large structure on the spine holds the 12 rooms; wing F's parcels need a new purpose. | A published-shape change; 12 full rooms and 371 hull parts rebuilt; feeders re-pointed; days of work. |
+| 3. Hybrid | Option 1, and the Life Support Watch moves into an empty base hall round the hub. | Option 1 plus one room. |
+
+"Public" is who owns and runs a space, not where it is.
+
+**Your choice (2026-12-04): 2. Move to the centre.** The plan for it is C below.
+
+### C. Moving wing F's plant to the centre (plan)
+
+The shape: a round ring would bend the rooms (a 107.5 m room on a 70 m ring sits about 20 m off flat, more than its hull is deep; a ring large enough to keep it flat, about 360 m, would be bigger than the wings). So the plan is four straight plant modules round the power plant, one at each quarter turn round the spine, each holding one of wing F's four sections with its three decks. Every room keeps its exact size (107.5 × 40 × 4.5 m) and stays flat, so its interior moves unchanged: only its place in the station changes. The modules lie along the spine beside the power plant's sphere (radius 26 m), clear of it and of the Power Hall, joined to the spine by spokes for the feeders, the coolant loop and the walkways; outside they wear wing F's service-truss look.
+
+| Step | What | Check |
+|---|---|---|
+| 1 | The operator's answers to the open questions. | |
+| 2 | Ask the first Mac: a published-shape change; the Grid's parcel registry and the Portal's links are theirs. | Their written ok on the session stack. |
+| 3 | Builder model: the plant-module structure, the parcels' new addresses, the energy areas, checker rules. | Triple verification, class A: TLA+ (nothing lost or duplicated in the move), Lean (rooms inside modules, modules clear of the sphere), generated-input tests (10 seeds). |
+| 4 | Crew round: move the 12 rooms as they are; rebuild their hull parts on the modules. | Part count of every room the same before and after; checker 0 failed; verify twice. |
+| 5 | Viewer: the modules and spokes. | Preview screenshots before publishing. |
+| 6 | Grid side (first Mac): registry and links follow the new addresses. | Publish order agreed on the stack. |
+| 7 | Publish; live checks twice; wiki, report, task log. | |
+
+Open questions: (1) wing F once empty: remove it (five wings) or keep it and give its 12 parcels a new purpose by Polis law; (2) keep the ids F-01-d1 … F-04-d3 or give new ids; (3) the Life Support Watch: in its module, or in a base hall round the hub; (4) the 616 outer hull hatches: keep or draw as plating.
+
 ## Exterior kit
 
 | Id | Module | New kind? |
