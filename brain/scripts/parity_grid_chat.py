@@ -72,6 +72,11 @@ def _grid(method: str = "GET") -> dict[str, Any]:
     return {"method": method, "path": "/local/grid", "secret": SECRET, "content_type": "application/json", "body": ""}
 
 
+def _tools(method: str = "GET", secret: str = SECRET) -> dict[str, Any]:
+    """`/local/tools`: the tools a streamed chat turn would offer right now."""
+    return {"method": method, "path": "/local/tools", "secret": secret, "content_type": "application/json", "body": ""}
+
+
 DUES = _j(200, '{"dues": [{"due_id": "due-1", "period": 3, "amount_wei": "20", "status": "open", "due_tick": 40}], "count": 1, "standing": "met"}')
 
 SCENARIOS: list[dict[str, Any]] = [
@@ -219,6 +224,12 @@ SCENARIOS: list[dict[str, Any]] = [
      "requests": [_stream({"text": "Use the bigger model."}), _stream({"text": "Yes, change it"}),
                   _stream({"text": "Join the Grid."}), _stream({"text": "yes, change it"}), _stream({"text": "Yes, change it"}),
                   _stream({"text": "Use Claude."}), _chat({"text": "Yes, change it"}), _stream({"text": "Yes, change it"})]},
+    # the list of tools: on a Grid (a shadowed name once, the catalog read once), with a catalog
+    # that cannot be read, off a Grid, and only for the secret and GET
+    {"name": "tools_list_grid", "tick": 5, "script": {"GET /api/v1/brain/catalog": [CAT]},
+     "requests": [_tools(), _tools(), _tools("POST"), _tools(secret="wrong")]},
+    {"name": "tools_list_no_catalog", "tick": 5, "script": {"GET /api/v1/brain/catalog": [_j(503, "{}")]}, "requests": [_tools()]},
+    {"name": "tools_list_off_grid", "tick": 6, "off_grid": True, "script": {}, "requests": [_tools()]},
     {"name": "off_grid_stream_ask", "tick": 2, "off_grid": True, "script": {
         "GET /api/tags": [TAGS],
         "POST /api/chat": [_calls(("memory_recent", {"limit": 2}), content="Let me remember."),

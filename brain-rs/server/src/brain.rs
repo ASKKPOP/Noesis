@@ -412,6 +412,43 @@ impl Brain {
         ChatAnswer::Reply(reply_text)
     }
 
+    /// `_chat_grid_tools`: the Grid catalog's tools, or none off a Grid, when the catalog cannot be
+    /// read or when it offers nothing.
+    async fn chat_grid_tools(&self, tick: &Arc<dyn Fn() -> i64 + Send + Sync>) -> Option<crate::grid_tools::GridTools> {
+        let link = self.grid.get()?;
+        let catalog = link.catalog().await?;
+        let grid = crate::grid_tools::GridTools::from_catalog(&catalog, Arc::new(link.caller()), tick.clone());
+        Some(grid).filter(|g| !crate::tool_loop::ToolSet::specs(g).is_empty())
+    }
+
+    /// `BrainHandler.local_tools` (`GET /local/tools`): the tools a streamed chat turn would offer
+    /// right now, in the same order. Every model client here can use tools. Runs no tool.
+    pub async fn local_tools(self: &Arc<Self>) -> Value {
+        use crate::tool_loop::ToolSet;
+        let tick: Arc<dyn Fn() -> i64 + Send + Sync> = Arc::new(|| 0);
+        let own = crate::own_tools::OwnTools {
+            brain: self.clone(),
+            tick: tick.clone(),
+            ask: Some(Arc::new(|_, _| {}) as crate::own_tools::Ask),
+            plan: Some(Arc::new(|_| {}) as crate::own_tools::Plan),
+            propose: Some(Arc::new(|_, _, _| {}) as crate::own_tools::Propose),
+        };
+        let tools = crate::own_tools::ChatTools { own, grid: self.chat_grid_tools(&tick).await };
+        let list = tools
+            .specs()
+            .into_iter()
+            .map(|s| {
+                let kind = if tools.own.has(&s.name) { "own".to_string() } else { tools.grid.as_ref().and_then(|g| g.kind(&s.name)).unwrap_or_default() };
+                Value::Object(vec![("name".into(), Value::Str(s.name)), ("kind".into(), Value::Str(kind)), ("description".into(), Value::Str(s.description))])
+            })
+            .collect();
+        Value::Object(vec![
+            ("model_tools".into(), Value::Bool(true)),
+            ("grid".into(), Value::Bool(tools.grid.is_some())),
+            ("tools".into(), Value::List(list)),
+        ])
+    }
+
     /// `BrainHandler.local_grid` (`GET /local/grid`): the Grid this Nous lives in — the Grid, its
     /// Civic-DID, the last Grid tick, its account and dues read now with its own token (null when the
     /// Grid does not answer), and the last chat acts. `{"joined": false}` off a Grid.
@@ -503,12 +540,7 @@ impl Brain {
                 Arc::new(move || brain.seen_tick())
             }
         };
-        let grid = match &link {
-            Some(link) => link.catalog().await.map(|catalog| crate::grid_tools::GridTools::from_catalog(&catalog, Arc::new(link.caller()), tick.clone())),
-            None => None,
-        };
-        // `_chat_grid_tools`: a catalog that offers nothing is no Grid tools.
-        let grid = grid.filter(|g| !crate::tool_loop::ToolSet::specs(g).is_empty());
+        let grid = self.chat_grid_tools(&tick).await;
         let on_grid = grid.is_some();
         let seen = self.seen_tick();
         let system = {
