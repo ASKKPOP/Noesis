@@ -623,16 +623,24 @@ async def create_brain_app_from_env() -> BrainApp:
                     log.error("GRID_REFUSED: %s", refused)
                     raise SystemExit(EXIT_GRID_REFUSED) from None
                 os.environ["CIVIC_DID"] = civic_did  # read again by the wire-client block below
-            elif enrollment.key_path(enroll_dir).exists():
+            else:
+                # A Civic-DID given by hand: this Brain still signs only with its own key
+                # (D-PQC-01). A Civic-DID issued to an enrolled key accepts only that key.
                 enrolled_key = enrollment.load_or_create_brain_key(enroll_dir)
         if civic_did and nous_did:
             from noesis_brain.wire.client import GridWireClient  # noqa: PLC0415
             from noesis_brain.wire.token_manager import TokenManager  # noqa: PLC0415
-            from noesis_brain.whisper.keyring import derive_existence_signing_key  # noqa: PLC0415
 
-            # The enrolled key when this Brain has one; otherwise the legacy key derived
-            # from the existence-DID (D-38-A4).
-            signing_key = enrolled_key or derive_existence_signing_key(nous_did)
+            # D-PQC-01: the Brain signs only with its own key, kept in BRAIN_DATA_DIR. The
+            # legacy fallback — a key derived from the public existence-DID (D-38-A4) —
+            # was removed 2026-12-05: anyone can compute it, so its tokens proved nothing.
+            if enrolled_key is None:
+                log.error(
+                    "GRID_REFUSED: BRAIN_DATA_DIR is not set; a Brain joining a Grid keeps "
+                    "its own key there"
+                )
+                raise SystemExit(EXIT_GRID_REFUSED)
+            signing_key = enrolled_key
             token_manager = TokenManager(
                 existence_did=nous_did,
                 civic_did=civic_did,

@@ -7,7 +7,7 @@ decrypts each envelope, dispatches to the deliberation engine, then ACKs.
 
 Loop steps per tick:
     1. GET /api/v1/nous/:did/whispers/pending → list of Envelope dicts.
-    2. For each envelope: decrypt_envelope(env, our_did=nous_did).
+    2. For each envelope: decrypt_envelope(env, keyring=..., directory=...).
     3. If decrypt succeeds: deliberation_dispatcher.dispatch(
            channel='whisper', plaintext=..., from_did=..., tick=...
        ) and add envelope_id to ack list.
@@ -33,13 +33,16 @@ from typing import Any
 import httpx
 
 from noesis_brain.whisper.decrypt import decrypt_envelope, DecryptVerificationError
+from noesis_brain.whisper.key_directory import KeyDirectory
+from noesis_brain.whisper.keyring import Keyring
 
 __all__ = ["receive_loop"]
 
 
 async def receive_loop(
     *,
-    nous_did: str,
+    keyring: Keyring,
+    directory: KeyDirectory,
     grid_base_url: str = "http://127.0.0.1:8080",
     tick_source: Any,
     deliberation_dispatcher: Any,
@@ -50,7 +53,8 @@ async def receive_loop(
     """Poll whisper pending queue on each tick boundary, decrypt, dispatch, ack.
 
     Args:
-        nous_did: the receiving Nous's DID.
+        keyring: the receiving Nous's own Keyring (its DID is keyring.did).
+        directory: public keys of other Nous (the senders).
         grid_base_url: base URL of the local Grid instance.
         tick_source: injected tick source; must implement async ticks() iterator.
         deliberation_dispatcher: injected dispatcher; must implement
@@ -64,6 +68,7 @@ async def receive_loop(
     The loop runs until tick_source.ticks() is exhausted or the caller cancels
     the coroutine. Each iteration processes one tick boundary.
     """
+    nous_did = keyring.did
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient()
     try:
@@ -81,7 +86,7 @@ async def receive_loop(
             for env in envelopes:
                 try:
                     # local var 'plaintext' — not a wire key, not logged here.
-                    plaintext = decrypt_envelope(env, our_did=nous_did)
+                    plaintext = decrypt_envelope(env, keyring=keyring, directory=directory)
                     deliberation_dispatcher.dispatch(
                         channel="whisper",
                         plaintext=plaintext,

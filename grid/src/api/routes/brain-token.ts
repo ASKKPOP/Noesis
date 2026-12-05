@@ -16,7 +16,7 @@
  * so no extra npm packages are needed.
  */
 
-import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { BrainTokenStore } from '../../db/stores/brain-token-store.js';
@@ -70,6 +70,21 @@ function verifyEd25519Sig(
     } catch {
         return false;
     }
+}
+
+/** PKCS#8 DER prefix of a raw 32-byte Ed25519 seed (RFC 8410). */
+const ED25519_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex');
+
+/**
+ * D-PQC-01 — the Ed25519 public key (JWK `x`) that anyone can compute from a DID: the key of
+ * seed SHA-256(UTF-8(did)). The Brain used it as a fallback signing key until 2026-12-05
+ * (finding F-2 of the post-quantum analysis); since the DID is public, a token signed with it
+ * proves nothing. The register route refuses it.
+ */
+export function didDerivedEd25519X(did: string): string {
+    const seed = createHash('sha256').update(did, 'utf8').digest();
+    const priv = createPrivateKey({ key: Buffer.concat([ED25519_PKCS8_PREFIX, seed]), format: 'der', type: 'pkcs8' });
+    return createPublicKey(priv).export({ format: 'jwk' }).x as string;
 }
 
 /** How far a Brain's issued_at may be from the Grid clock, in seconds (a replay window). */
@@ -172,6 +187,11 @@ export async function registerBrainTokenRoutes(
             }
 
             const jwk = public_key_jwk as Record<string, unknown>;
+
+            // D-PQC-01: a key computable from the public DID proves nothing — never bind it.
+            if (jwk['x'] === didDerivedEd25519X(brain_did)) {
+                return reply.code(403).send({ error: 'brain_key_derivable' });
+            }
 
             // Verify civic_did is active in the registry (when store is wired)
             const civicStore = services.civicDidStore;

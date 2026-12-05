@@ -10,11 +10,12 @@
  *   6. revoke: with stub government session marks row revoked → 200
  *   7. SECURITY (D-SEC-05): public re-register cannot overwrite the key or un-revoke
  *   8. ROUTE_DID_POLICY has explicit entries for both new routes
+ *   9. P-BRAINKEY-01 (D-PQC-01): a key derivable from the public DID is never bound
  */
 
 import fc from 'fast-check';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { generateKeyPairSync, sign as cryptoSign, createPrivateKey, createPublicKey } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign as cryptoSign, createPrivateKey, createPublicKey } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
@@ -25,6 +26,7 @@ import { NousRegistry } from '../../src/registry/registry.js';
 import type { FastifyInstance } from 'fastify';
 import type { BrainTokenRecord } from '../../src/db/stores/brain-token-store.js';
 import { ROUTE_DID_POLICY } from '../../src/api/policy.js';
+import { didDerivedEd25519X } from '../../src/api/routes/brain-token.js';
 import { keyPairPromise } from '../../src/api/portal/auth.js';
 import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/index.js';
 import type { CivicDidRecord } from '../../src/civic-registry/index.js';
@@ -32,6 +34,8 @@ import type { CivicDidRecord } from '../../src/civic-registry/index.js';
 const GRID_NAME = 'genesis';
 const BRAIN_DID = 'did:noesis:nous:brain-test-001';
 const CIVIC_DID = 'did:civic:noesis:brain-civic-001';
+/** PyNaCl SigningKey(SHA-256(BRAIN_DID)).verify_key — computed in Python, pasted here. */
+const GOLDEN_DERIVED_X = 'LDc47xXUidX6u9XNP8EYiH8cLuq_5gUxrAiy1SE3MwU';
 
 // ── In-memory BrainTokenStore stub ───────────────────────────────────────────
 
@@ -119,6 +123,20 @@ function generateBrainKeyPair() {
         return sig.toString('base64url');
     }
 
+    return { publicKeyJwk, signCanonical };
+}
+
+/** The Ed25519 key pair of seed SHA-256(did) — the removed Brain fallback (F-2). */
+function derivedBrainKeyPair(did: string) {
+    const seed = createHash('sha256').update(did, 'utf8').digest();
+    const privateKey = createPrivateKey({
+        key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]), format: 'der', type: 'pkcs8',
+    });
+    const x = createPublicKey(privateKey).export({ format: 'jwk' }).x as string;
+    const publicKeyJwk = { kty: 'OKP', crv: 'Ed25519', x, alg: 'EdDSA' };
+    const signCanonical = (brain_did: string, civic_did: string, pkJwk: Record<string, unknown>, issued_at: number, expires_at: number) =>
+        cryptoSign(null, Buffer.from(JSON.stringify({ brain_did, civic_did, public_key_jwk: pkJwk, issued_at, expires_at }), 'utf8'), privateKey)
+            .toString('base64url');
     return { publicKeyJwk, signCanonical };
 }
 
@@ -244,6 +262,50 @@ describe('POST /api/v1/brain/token/register — error cases', () => {
 
         expect(res.statusCode).toBe(400);
         expect(res.json()).toMatchObject({ error: 'invalid_request' });
+    });
+});
+
+describe('P-BRAINKEY-01: a key derivable from the public DID is never bound (D-PQC-01)', () => {
+    it('didDerivedEd25519X equals the PyNaCl SigningKey(SHA-256(did)) public key (golden vector)', () => {
+        // nacl.signing.SigningKey(hashlib.sha256(b"did:noesis:nous:brain-test-001").digest()).verify_key, base64url
+        expect(didDerivedEd25519X(BRAIN_DID)).toBe(GOLDEN_DERIVED_X);
+    });
+
+    it('for any Nous DID, registering the derived key is refused with 403 and nothing is stored; an own key is not', async () => {
+        const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
+        const RUNS = Number(process.env.FC_RUNS ?? 1000);
+        console.log(`[brain-token derivable key] seed=${SEED} runs=${RUNS}`);
+        const brainStore = makeMockBrainTokenStore();
+        const { app } = buildTestApp({ withBrainStore: brainStore });
+        await app.ready();
+        const nousDid = fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,20}$/).map((s) => `did:noesis:nous:${s}`);
+        let n = 0;
+        await fc.assert(fc.asyncProperty(nousDid, async (brainDid) => {
+            n += 1;
+            const remoteAddress = `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`; // a fresh address each case (the per-IP rate limit)
+            const now = Math.floor(Date.now() / 1000);
+            const { publicKeyJwk, signCanonical } = derivedBrainKeyPair(brainDid);
+            const payload = {
+                brain_did: brainDid, civic_did: CIVIC_DID, public_key_jwk: publicKeyJwk,
+                issued_at: now, expires_at: now + 86400, signature: signCanonical(brainDid, CIVIC_DID, publicKeyJwk, now, now + 86400),
+            };
+            const res = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', remoteAddress, payload });
+            expect(res.statusCode).toBe(403);
+            expect(res.json()).toMatchObject({ error: 'brain_key_derivable' });
+            expect(await brainStore.getByDid(brainDid)).toBeNull();
+        }), { seed: SEED, numRuns: RUNS });
+        // Control: the Brain's own (random) key for the same citizenship still registers.
+        const now = Math.floor(Date.now() / 1000);
+        const own = generateBrainKeyPair();
+        const res = await app.inject({
+            method: 'POST', url: '/api/v1/brain/token/register', remoteAddress: '192.0.2.1',
+            payload: {
+                brain_did: BRAIN_DID, civic_did: CIVIC_DID, public_key_jwk: own.publicKeyJwk,
+                issued_at: now, expires_at: now + 86400, signature: own.signCanonical(BRAIN_DID, CIVIC_DID, own.publicKeyJwk, now, now + 86400),
+            },
+        });
+        expect(res.statusCode).toBe(200);
+        await app.close();
     });
 });
 

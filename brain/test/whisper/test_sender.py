@@ -12,12 +12,11 @@ import base64
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
+from noesis_brain.whisper.key_directory import UnknownWhisperKey
 from noesis_brain.whisper.sender import send_whisper
 from noesis_brain.whisper.trade_guard import TradeKeywordRejected
 
-
-ALICE = "did:noesis:alice000000000000000000000000000000"
-BOB   = "did:noesis:bob0000000000000000000000000000000"
+from .keys import ALICE, BOB, directory, keyring
 PLAINTEXT = "Hello, this is a test whisper message."
 
 
@@ -43,7 +42,8 @@ async def test_happy_path_returns_grid_response():
     """send_whisper should call Grid and return the envelope_id + ciphertext_hash."""
     client = make_mock_client()
     result = await send_whisper(
-        sender_did=ALICE,
+        keyring=keyring(ALICE),
+            directory=directory(BOB),
         recipient_did=BOB,
         plaintext=PLAINTEXT,
         tick=42,
@@ -59,7 +59,8 @@ async def test_post_body_does_not_contain_plaintext():
     """The POST body must contain ciphertext_blob_b64, never the original plaintext."""
     client = make_mock_client()
     await send_whisper(
-        sender_did=ALICE,
+        keyring=keyring(ALICE),
+            directory=directory(BOB),
         recipient_did=BOB,
         plaintext=PLAINTEXT,
         tick=42,
@@ -91,7 +92,8 @@ async def test_trade_keyword_raises_before_http():
     client = make_mock_client()
     with pytest.raises(TradeKeywordRejected):
         await send_whisper(
-            sender_did=ALICE,
+            keyring=keyring(ALICE),
+            directory=directory(BOB),
             recipient_did=BOB,
             plaintext="I want to buy some ousia today",
             tick=10,
@@ -108,7 +110,8 @@ async def test_each_trade_keyword_blocks_send(keyword: str):
     client = make_mock_client()
     with pytest.raises(TradeKeywordRejected):
         await send_whisper(
-            sender_did=ALICE,
+            keyring=keyring(ALICE),
+            directory=directory(BOB),
             recipient_did=BOB,
             plaintext=f"please {keyword} now",
             tick=1,
@@ -135,7 +138,8 @@ async def test_deterministic_ciphertext_same_inputs():
         client = AsyncMock()
         client.post = AsyncMock(side_effect=capture_call)
         await send_whisper(
-            sender_did=ALICE,
+            keyring=keyring(ALICE),
+            directory=directory(BOB),
             recipient_did=BOB,
             plaintext="Hello determinism",
             tick=5,
@@ -164,7 +168,8 @@ async def test_different_counters_produce_different_ciphertexts():
         client = AsyncMock()
         client.post = AsyncMock(side_effect=capture_call)
         await send_whisper(
-            sender_did=ALICE,
+            keyring=keyring(ALICE),
+            directory=directory(BOB),
             recipient_did=BOB,
             plaintext="Same message",
             tick=5,
@@ -173,3 +178,43 @@ async def test_different_counters_produce_different_ciphertexts():
         )
 
     assert captured[0] != captured[1], "different counters must produce different ciphertexts"
+
+
+@pytest.mark.asyncio
+async def test_unknown_recipient_is_refused_before_http():
+    """D-PQC-01: no key in the directory → refused; the key is never derived from the DID."""
+    client = make_mock_client()
+    with pytest.raises(UnknownWhisperKey):
+        await send_whisper(
+            keyring=keyring(ALICE),
+            directory=directory(),
+            recipient_did=BOB,
+            plaintext="hello",
+            tick=1,
+            counter=0,
+            http_client=client,
+        )
+    assert client.post.call_count == 0
+
+
+@pytest.mark.asyncio
+async def test_same_tick_and_counter_different_message_never_share_a_nonce():
+    """D-PQC-01: a repeated (tick, counter) — e.g. after a Grid restart — gives a new nonce
+    for a different message, so no two messages are sealed under one nonce."""
+    nonces: list[str] = []
+
+    async def capture_call(*args, **kwargs):
+        nonces.append(kwargs["json"]["nonce_b64"])
+        resp = MagicMock()
+        resp.raise_for_status = MagicMock()
+        resp.json.return_value = {"envelope_id": "x", "ciphertext_hash": "y"}
+        return resp
+
+    for text in ("first message", "second message"):
+        client = AsyncMock()
+        client.post = AsyncMock(side_effect=capture_call)
+        await send_whisper(
+            keyring=keyring(ALICE), directory=directory(BOB), recipient_did=BOB,
+            plaintext=text, tick=0, counter=0, http_client=client,
+        )
+    assert nonces[0] != nonces[1]

@@ -23,6 +23,9 @@ libc = "0.2"
 rusqlite = { version = "0.37", features = ["bundled"] }
 sha2 = "0.10"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+# D-PQC-01: every HTTPS client is built on rustls + aws-lc-rs preferring X25519MLKEM768 (src/tls.rs).
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12", "logging"] }
+webpki-roots = "1"
 ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
 # The chat stream's body (already in the tree through axum).
 futures-core = "0.3"

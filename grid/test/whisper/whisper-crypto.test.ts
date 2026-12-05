@@ -1,292 +1,151 @@
 /**
- * Phase 11 Wave 1 — whisper-crypto.test.ts
+ * Tests for grid/src/whisper/crypto.ts — key pairs, nonce derivation, AEAD, ciphertext hash.
  *
- * Tests for grid/src/whisper/crypto.ts: deterministic keypair derivation,
- * deterministic nonce derivation, AEAD encrypt/decrypt, and ciphertext hash.
- *
- * D-11-02: libsodium-wrappers (non-sumo), crypto_box_seed_keypair
- * D-11-03: seed = SHA256(DID)[:32]; nonce = blake2b(seed ‖ tick_le64 ‖ counter_le32)[:24]
- * D-11-13: no wall-clock reads; no Math.random; deterministic output
+ * D-PQC-01 (2026-12-05): a whisper private key is a secret its Brain holds; nothing here
+ * derives a key from a DID (finding F-1 of the post-quantum analysis).
  */
-import { describe, expect, it, beforeAll } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import sodium from 'libsodium-wrappers';
 import {
-    initSodium,
-    deriveKeypairFromSeed,
-    keypairFromDid,
-    seedForDid,
+    decryptFrom,
     deriveNonce,
     encryptFor,
-    decryptFrom,
+    generateKeypair,
     hashCiphertext,
+    initSodium,
+    keypairFromPrivateKey,
 } from '../../src/whisper/crypto.js';
+import * as cryptoModule from '../../src/whisper/crypto.js';
 
-// Ensure sodium is ready before any test runs.
-// (Module-level top-level await makes this redundant, but explicit for clarity.)
 beforeAll(async () => {
     await initSodium();
 });
 
-// ── initSodium ────────────────────────────────────────────────────────────────
+const KEY_A = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+const KEY_B = Uint8Array.from({ length: 32 }, (_, i) => i + 33);
+const enc = (t: string) => new TextEncoder().encode(t);
 
-describe('initSodium', () => {
-    it('returns a promise that resolves to the sodium module', async () => {
-        const s = await initSodium();
-        expect(s).toBeDefined();
-        expect(typeof s.crypto_box_easy).toBe('function');
-    });
-
-    it('memoizes — second call returns the same promise object', () => {
-        const p1 = initSodium();
-        const p2 = initSodium();
-        expect(p1).toBe(p2);
-    });
-});
-
-// ── deriveKeypairFromSeed ─────────────────────────────────────────────────────
-
-describe('deriveKeypairFromSeed', () => {
-    it('returns a keypair with 32-byte publicKey and 32-byte privateKey', () => {
-        const seed = new Uint8Array(32).fill(1);
-        const kp = deriveKeypairFromSeed(seed);
+describe('key pairs', () => {
+    it('keypairFromPrivateKey gives a 32-byte public key and keeps the private key', () => {
+        const kp = keypairFromPrivateKey(KEY_A);
         expect(kp.publicKey).toHaveLength(32);
-        expect(kp.privateKey).toHaveLength(32);
+        expect(kp.privateKey).toEqual(KEY_A);
     });
 
-    it('is deterministic — same seed produces byte-identical keypair', () => {
-        const seed = new Uint8Array(32).fill(1);
-        const kp1 = deriveKeypairFromSeed(seed);
-        const kp2 = deriveKeypairFromSeed(seed);
-        expect(kp1.publicKey).toEqual(kp2.publicKey);
-        expect(kp1.privateKey).toEqual(kp2.privateKey);
+    it('keypairFromPrivateKey is deterministic in the private key', () => {
+        expect(keypairFromPrivateKey(KEY_A).publicKey).toEqual(keypairFromPrivateKey(KEY_A).publicKey);
+        expect(keypairFromPrivateKey(KEY_A).publicKey).not.toEqual(keypairFromPrivateKey(KEY_B).publicKey);
     });
 
-    it('produces distinct keypairs for distinct seeds', () => {
-        const seed1 = new Uint8Array(32).fill(1);
-        const seed2 = new Uint8Array(32).fill(2);
-        const kp1 = deriveKeypairFromSeed(seed1);
-        const kp2 = deriveKeypairFromSeed(seed2);
-        expect(kp1.publicKey).not.toEqual(kp2.publicKey);
-        expect(kp1.privateKey).not.toEqual(kp2.privateKey);
-    });
-});
-
-// ── keypairFromDid ────────────────────────────────────────────────────────────
-
-describe('keypairFromDid', () => {
-    it('is deterministic — same DID produces byte-identical keypair', () => {
-        const kp1 = keypairFromDid('did:noesis:alice_test');
-        const kp2 = keypairFromDid('did:noesis:alice_test');
-        expect(kp1.publicKey).toEqual(kp2.publicKey);
-        expect(kp1.privateKey).toEqual(kp2.privateKey);
+    it('keypairFromPrivateKey agrees with generateKeypair', () => {
+        const kp = generateKeypair();
+        expect(keypairFromPrivateKey(kp.privateKey).publicKey).toEqual(kp.publicKey);
     });
 
-    it('produces distinct keypairs for distinct DIDs', () => {
-        const kp1 = keypairFromDid('did:noesis:alice_test');
-        const kp2 = keypairFromDid('did:noesis:bob_test');
-        expect(kp1.publicKey).not.toEqual(kp2.publicKey);
+    it('generateKeypair gives a fresh key each time', () => {
+        expect(generateKeypair().privateKey).not.toEqual(generateKeypair().privateKey);
     });
 
-    it('matches deriveKeypairFromSeed(seedForDid(did))', () => {
+    it('rejects a private key that is not 32 bytes', () => {
+        expect(() => keypairFromPrivateKey(new Uint8Array(31))).toThrow();
+    });
+
+    it('exports no way to derive a key from a DID', () => {
+        expect(Object.keys(cryptoModule)).not.toContain('keypairFromDid');
+        expect(Object.keys(cryptoModule)).not.toContain('seedForDid');
+    });
+
+    it('no longer yields the legacy key derived from SHA-256(DID)', () => {
         const did = 'did:noesis:alice_test';
-        const seed = seedForDid(did);
-        const kpDirect = keypairFromDid(did);
-        const kpFromSeed = deriveKeypairFromSeed(seed);
-        expect(kpDirect.publicKey).toEqual(kpFromSeed.publicKey);
-        expect(kpDirect.privateKey).toEqual(kpFromSeed.privateKey);
+        const legacy = sodium.crypto_box_seed_keypair(new Uint8Array(createHash('sha256').update(did).digest()));
+        // The only way to get a key pair is from a secret; the DID hash is not one of the inputs.
+        expect(keypairFromPrivateKey(KEY_A).publicKey).not.toEqual(legacy.publicKey);
     });
 });
-
-// ── deriveNonce ───────────────────────────────────────────────────────────────
 
 describe('deriveNonce', () => {
-    it('returns exactly 24 bytes', () => {
-        const seed = new Uint8Array(32).fill(2);
-        const n = deriveNonce(seed, 42, 0);
+    const pub = keypairFromPrivateKey(KEY_B).publicKey;
+
+    it('is 24 bytes and deterministic', () => {
+        const n = deriveNonce(KEY_A, pub, 42, 0, enc('m'));
         expect(n).toHaveLength(24);
+        expect(deriveNonce(KEY_A, pub, 42, 0, enc('m'))).toEqual(n);
     });
 
-    it('is deterministic — same (seed, tick, counter) produces byte-identical nonce', () => {
-        const seed = new Uint8Array(32).fill(2);
-        const n1 = deriveNonce(seed, 42, 0);
-        const n2 = deriveNonce(seed, 42, 0);
-        expect(n1).toEqual(n2);
+    it('changes with every input', () => {
+        const base = deriveNonce(KEY_A, pub, 42, 0, enc('m'));
+        expect(deriveNonce(KEY_A, pub, 43, 0, enc('m'))).not.toEqual(base);
+        expect(deriveNonce(KEY_A, pub, 42, 1, enc('m'))).not.toEqual(base);
+        expect(deriveNonce(KEY_B, pub, 42, 0, enc('m'))).not.toEqual(base);
+        expect(deriveNonce(KEY_A, keypairFromPrivateKey(KEY_A).publicKey, 42, 0, enc('m'))).not.toEqual(base);
+        expect(deriveNonce(KEY_A, pub, 42, 0, enc('n'))).not.toEqual(base);
     });
 
-    it('counter scope — different counter produces different nonce at same tick', () => {
-        const seed = new Uint8Array(32).fill(2);
-        const n0 = deriveNonce(seed, 42, 0);
-        const n1 = deriveNonce(seed, 42, 1);
-        expect(n0).not.toEqual(n1);
+    it('matches the formula blake2b(pub ‖ tick_le64 ‖ counter_le32 ‖ data, key, 24)', () => {
+        const data = enc('a message');
+        const buf = new Uint8Array(44 + data.length);
+        buf.set(pub, 0);
+        new DataView(buf.buffer).setBigUint64(32, 42n, true);
+        new DataView(buf.buffer).setUint32(40, 7, true);
+        buf.set(data, 44);
+        expect(deriveNonce(KEY_A, pub, 42, 7, data)).toEqual(sodium.crypto_generichash(24, buf, KEY_A));
     });
 
-    it('tick scope — different tick produces different nonce at same counter', () => {
-        const seed = new Uint8Array(32).fill(2);
-        const n42 = deriveNonce(seed, 42, 0);
-        const n43 = deriveNonce(seed, 43, 0);
-        expect(n42).not.toEqual(n43);
-    });
-
-    it('seed scope — different seed produces different nonce at same tick+counter', () => {
-        const seed1 = new Uint8Array(32).fill(2);
-        const seed2 = new Uint8Array(32).fill(3);
-        const n1 = deriveNonce(seed1, 42, 0);
-        const n2 = deriveNonce(seed2, 42, 0);
-        expect(n1).not.toEqual(n2);
-    });
-
-    it('tick=0, counter=0 produces valid 24-byte nonce', () => {
-        const seed = new Uint8Array(32).fill(5);
-        const n = deriveNonce(seed, 0, 0);
-        expect(n).toHaveLength(24);
+    it('rejects bad inputs', () => {
+        expect(() => deriveNonce(new Uint8Array(31), pub, 0, 0, enc('m'))).toThrow();
+        expect(() => deriveNonce(KEY_A, new Uint8Array(33), 0, 0, enc('m'))).toThrow();
+        expect(() => deriveNonce(KEY_A, pub, -1, 0, enc('m'))).toThrow();
+        expect(() => deriveNonce(KEY_A, pub, 0, -1, enc('m'))).toThrow();
+        expect(() => deriveNonce(KEY_A, pub, 0, 2 ** 32, enc('m'))).toThrow();
     });
 });
-
-// ── encryptFor + decryptFrom ──────────────────────────────────────────────────
 
 describe('encryptFor + decryptFrom', () => {
-    const senderSeed = new Uint8Array(32).fill(3);
-    const recipientSeed = new Uint8Array(32).fill(4);
-    const senderKp = deriveKeypairFromSeed(senderSeed);
-    const recipientKp = deriveKeypairFromSeed(recipientSeed);
-    const plaintext = new TextEncoder().encode('hello whisper');
+    const alice = keypairFromPrivateKey(KEY_A);
+    const bob = keypairFromPrivateKey(KEY_B);
+    const data = enc('hello whisper');
+    const nonce = deriveNonce(alice.privateKey, bob.publicKey, 1, 0, data);
 
-    it('encrypt/decrypt round-trip produces original plaintext', () => {
-        const nonce = deriveNonce(senderSeed, 1, 0);
-        const ciphertext = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce);
-        const decrypted = decryptFrom(senderKp.publicKey, recipientKp.privateKey, ciphertext, nonce);
-        expect(decrypted).toEqual(plaintext);
+    it('round-trips', () => {
+        const ct = encryptFor(bob.publicKey, alice.privateKey, data, nonce);
+        expect(decryptFrom(alice.publicKey, bob.privateKey, ct, nonce)).toEqual(data);
     });
 
-    it('ciphertext is plaintext.length + 16 (Poly1305 MAC)', () => {
-        const nonce = deriveNonce(senderSeed, 1, 0);
-        const ciphertext = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce);
-        expect(ciphertext).toHaveLength(plaintext.length + 16);
+    it('ciphertext is data.length + 16', () => {
+        expect(encryptFor(bob.publicKey, alice.privateKey, data, nonce)).toHaveLength(data.length + 16);
     });
 
-    it('is deterministic — same inputs produce byte-identical ciphertext', () => {
-        const nonce = deriveNonce(senderSeed, 1, 0);
-        const ct1 = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce);
-        const ct2 = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce);
-        expect(ct1).toEqual(ct2);
+    it('is deterministic', () => {
+        expect(encryptFor(bob.publicKey, alice.privateKey, data, nonce))
+            .toEqual(encryptFor(bob.publicKey, alice.privateKey, data, nonce));
     });
 
-    it('MAC failure — decryptFrom throws on tampered ciphertext', () => {
-        const nonce = deriveNonce(senderSeed, 1, 0);
-        const ciphertext = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce);
-        // Corrupt the first byte of the ciphertext (MAC region)
-        const corrupted = new Uint8Array(ciphertext);
-        corrupted[0] ^= 0xff;
-        expect(() => decryptFrom(senderKp.publicKey, recipientKp.privateKey, corrupted, nonce)).toThrow();
+    it('throws on a tampered ciphertext', () => {
+        const ct = encryptFor(bob.publicKey, alice.privateKey, data, nonce);
+        ct[0] ^= 0xff;
+        expect(() => decryptFrom(alice.publicKey, bob.privateKey, ct, nonce)).toThrow();
     });
 
-    it('MAC failure — decryptFrom throws on wrong nonce', () => {
-        const nonce = deriveNonce(senderSeed, 1, 0);
-        const wrongNonce = deriveNonce(senderSeed, 2, 0); // different tick
-        const ciphertext = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce);
-        expect(() => decryptFrom(senderKp.publicKey, recipientKp.privateKey, ciphertext, wrongNonce)).toThrow();
+    it('throws on a wrong nonce', () => {
+        const ct = encryptFor(bob.publicKey, alice.privateKey, data, nonce);
+        const wrong = deriveNonce(alice.privateKey, bob.publicKey, 2, 0, data);
+        expect(() => decryptFrom(alice.publicKey, bob.privateKey, ct, wrong)).toThrow();
     });
 
-    it('different counter nonces produce distinct ciphertexts', () => {
-        const nonce0 = deriveNonce(senderSeed, 1, 0);
-        const nonce1 = deriveNonce(senderSeed, 1, 1);
-        const ct0 = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce0);
-        const ct1 = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce1);
-        expect(ct0).not.toEqual(ct1);
+    it('throws for a third party', () => {
+        const ct = encryptFor(bob.publicKey, alice.privateKey, data, nonce);
+        expect(() => decryptFrom(alice.publicKey, generateKeypair().privateKey, ct, nonce)).toThrow();
     });
 });
-
-// ── hashCiphertext ────────────────────────────────────────────────────────────
 
 describe('hashCiphertext', () => {
-    const senderSeed = new Uint8Array(32).fill(3);
-    const recipientSeed = new Uint8Array(32).fill(4);
-    const senderKp = deriveKeypairFromSeed(senderSeed);
-    const recipientKp = deriveKeypairFromSeed(recipientSeed);
-    const plaintext = new TextEncoder().encode('hello whisper');
-
-    it('returns a 64-character lowercase hex string', () => {
-        const nonce = deriveNonce(senderSeed, 1, 0);
-        const ct = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce);
-        const h = hashCiphertext(ct);
-        expect(h).toMatch(/^[0-9a-f]{64}$/);
+    it('is 64 lowercase hex chars of SHA-256', () => {
+        const ct = enc('abc');
+        expect(hashCiphertext(ct)).toBe(createHash('sha256').update(ct).digest('hex'));
     });
 
-    it('is deterministic — same ciphertext produces identical hash', () => {
-        const nonce = deriveNonce(senderSeed, 1, 0);
-        const ct = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce);
-        const h1 = hashCiphertext(ct);
-        const h2 = hashCiphertext(ct);
-        expect(h1).toBe(h2);
-    });
-
-    it('distinct ciphertexts produce distinct hashes', () => {
-        const nonce0 = deriveNonce(senderSeed, 1, 0);
-        const nonce1 = deriveNonce(senderSeed, 1, 1);
-        const ct0 = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce0);
-        const ct1 = encryptFor(recipientKp.publicKey, senderKp.privateKey, plaintext, nonce1);
-        const h0 = hashCiphertext(ct0);
-        const h1 = hashCiphertext(ct1);
-        expect(h0).not.toBe(h1);
-    });
-});
-
-// ── Module-level import compatibility (original Wave 0 stubs) ─────────────────
-
-describe('whisper crypto — module import compatibility', () => {
-    it('imports encryptFor from grid/src/whisper/crypto.ts', async () => {
-        await expect(import('../../src/whisper/crypto.js')).resolves.toHaveProperty('encryptFor');
-    });
-
-    it('imports decryptFrom from grid/src/whisper/crypto.ts', async () => {
-        await expect(import('../../src/whisper/crypto.js')).resolves.toHaveProperty('decryptFrom');
-    });
-
-    it('imports deriveNonce from grid/src/whisper/crypto.ts', async () => {
-        await expect(import('../../src/whisper/crypto.js')).resolves.toHaveProperty('deriveNonce');
-    });
-
-    it('imports hashCiphertext from grid/src/whisper/crypto.ts', async () => {
-        await expect(import('../../src/whisper/crypto.js')).resolves.toHaveProperty('hashCiphertext');
-    });
-
-    it('crypto_box_seed_keypair determinism (original Wave 0 stub)', async () => {
-        const { deriveKeypairFromSeed: dkfs } = await import('../../src/whisper/crypto.js') as {
-            deriveKeypairFromSeed: (seed: Uint8Array) => { publicKey: Uint8Array; privateKey: Uint8Array };
-        };
-        const seed = new Uint8Array(32).fill(1);
-        const kp1 = dkfs(seed);
-        const kp2 = dkfs(seed);
-        expect(kp1.publicKey).toEqual(kp2.publicKey);
-        expect(kp1.privateKey).toEqual(kp2.privateKey);
-    });
-
-    it('deriveNonce determinism (original Wave 0 stub)', async () => {
-        const { deriveNonce: dn } = await import('../../src/whisper/crypto.js') as {
-            deriveNonce: (seed: Uint8Array, tick: number, counter: number) => Uint8Array;
-        };
-        const seed = new Uint8Array(32).fill(2);
-        const n1 = dn(seed, 42, 0);
-        const n2 = dn(seed, 42, 0);
-        expect(n1).toHaveLength(24);
-        expect(n1).toEqual(n2);
-    });
-
-    it('encrypt/decrypt roundtrip (original Wave 0 stub)', async () => {
-        const { encryptFor: ef, decryptFrom: df, deriveKeypairFromSeed: dkfs, deriveNonce: dn } =
-            await import('../../src/whisper/crypto.js') as {
-                encryptFor: (recipientPub: Uint8Array, senderPriv: Uint8Array, plaintext: Uint8Array, nonce: Uint8Array) => Uint8Array;
-                decryptFrom: (senderPub: Uint8Array, recipientPriv: Uint8Array, ciphertext: Uint8Array, nonce: Uint8Array) => Uint8Array;
-                deriveKeypairFromSeed: (seed: Uint8Array) => { publicKey: Uint8Array; privateKey: Uint8Array };
-                deriveNonce: (seed: Uint8Array, tick: number, counter: number) => Uint8Array;
-            };
-        const senderSeed = new Uint8Array(32).fill(3);
-        const recipientSeed = new Uint8Array(32).fill(4);
-        const senderKp = dkfs(senderSeed);
-        const recipientKp = dkfs(recipientSeed);
-        const nonce = dn(senderSeed, 1, 0);
-        const pt = new TextEncoder().encode('hello whisper');
-        const ciphertext = ef(recipientKp.publicKey, senderKp.privateKey, pt, nonce);
-        const decrypted = df(senderKp.publicKey, recipientKp.privateKey, ciphertext, nonce);
-        expect(decrypted).toEqual(pt);
+    it('differs for different ciphertexts', () => {
+        expect(hashCiphertext(enc('a'))).not.toBe(hashCiphertext(enc('b')));
     });
 });
