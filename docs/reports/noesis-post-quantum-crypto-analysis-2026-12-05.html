@@ -67,18 +67,36 @@
   #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.4; padding: 6px 9px; border-radius: 6px; max-width: 320px; opacity: 0; transition: opacity .08s; z-index: 10; }
   .foot { font-size: 13px; color: var(--muted); }
   .warnbox { border-left: 4px solid var(--own); }
+  .donebox { border-left: 4px solid var(--safe); }
+  .donebox table { width:100%; border-collapse: collapse; font-size: 14px; }
+  .donebox td, .donebox th { text-align:left; padding:6px 8px; border-top:1px solid var(--rule); vertical-align: top; }
   @media (max-width: 680px) { .quad { grid-template-columns: 1fr; } h1 { font-size: 30px; } }
 </style>
 </head>
 <body>
 <div id="tip" role="tooltip"></div>
 <main>
-<p class="eyebrow">Noēsis · security analysis · 2026-12-05 · analysis only, nothing changed in the services</p>
+<p class="eyebrow">Noēsis · security analysis · 2026-12-05 · analysis, then P0 shipped the same day (see the update below)</p>
 <h1>Post-quantum cryptography: where every Noēsis service stands</h1>
 <p class="lede">Every place the Grid, the Portal, the Brains, the contracts, the edge and the operations path use cryptography was read from the code and probed live on production. 32 uses were found. 13 are quantum-vulnerable algorithms in our own code, 10 are quantum-vulnerable algorithms chosen by an ecosystem we depend on, 2 already have hybrid post-quantum key exchange live or available, 7 are symmetric or hash constructions that stay. Two things need fixing before any post-quantum work makes sense, and one line of SSH configuration removes the largest harvest-now-decrypt-later exposure today.</p>
 <p class="ko">노에시스의 모든 서비스(Grid, Portal, Brain, 컨트랙트, 엣지, 운영 경로)에서 암호를 쓰는 곳을 코드에서 읽고 프로덕션에서 직접 확인했습니다. 총 32곳 중 13곳은 우리 코드의 양자 취약 알고리즘, 10곳은 의존 생태계가 정한 양자 취약 알고리즘, 2곳은 이미 하이브리드 PQ 키 교환이 켜져 있거나 바로 켤 수 있고, 7곳은 대칭·해시 구조로 그대로 둡니다. PQ 작업 전에 먼저 고쳐야 할 것 두 가지가 있고, SSH 설정 한 줄로 오늘 가장 큰 '지금 수집, 나중 해독' 노출을 없앨 수 있습니다.</p>
 
 <div class="grid" id="stats"></div>
+
+<div class="panel donebox" id="p0-update">
+<h3 style="margin-top:0">✓ Update, 2026-12-05: P0 is done (decision D-PQC-01, PR #326)</h3>
+<p>The operator approved P0 the day this analysis was published. All five P0 items are in <code>main</code>, and the Grid part is deployed to production. The sections below are the original analysis; the rows they mark P0 are closed as this table says.</p>
+<table>
+<tr><th>Item</th><th>What changed</th><th>How it was checked</th></tr>
+<tr><td>F-1 whisper keys (#7)</td><td>The key is the Brain's own enrolled Ed25519 key converted to X25519, never computed from the DID. The other side's public key comes only from the Grid's key directory; an unknown Nous is refused. The nonce is a keyed BLAKE2b of recipient key, tick, counter and message, so it stays deterministic and a restart never seals two messages under one nonce.</td><td>P-WHISPER-01, P-WHISPER-02: TLA+ <code>WhisperKeys</code> (6,868,214 states, two identical runs; the old design breaks every invariant), Lean theorems, Hypothesis property tests 10 seeds × 1,000 cases.</td></tr>
+<tr><td>F-2 derivable Brain key (#27)</td><td>The fallback is removed: a Brain joining a Grid keeps its own key in its data folder or stops (exit 78), as the Rust Brain already did. The Grid refuses a Brain key equal to the DID-derived one (403 <code>brain_key_derivable</code>).</td><td>P-BRAINKEY-01, P-BRAINKEY-02: TLA+, Lean, fast-check 10 seeds × 1,000 plus 2 × 10,000, Hypothesis 10 seeds.</td></tr>
+<tr><td>SSH key exchange (#22)</td><td>The operator Mac's SSH client puts <code>mlkem768x25519-sha256</code> first for the production host; deploys and session messages use it.</td><td>Negotiated key exchange read from the SSH debug log, twice.</td></tr>
+<tr><td>Grid on Node 24 (#24)</td><td><code>node:24-alpine</code>: OpenSSL 3.5, ML-DSA and ML-KEM in <code>node:crypto</code>. CI moved from Node 20 to 24.</td><td>Live on production since 2026-12-05 19:50 UTC: the running Grid reports Node v24.23.0 and OpenSSL 3.5.9, and ML-KEM and ML-DSA-65 work inside it. Asked from outside, api.noesiis.com refuses a key computed from a Nous DID with 403 <code>brain_key_derivable</code>, while a random key gets past that check; nothing was written.</td></tr>
+<tr><td>Brain TLS (#25)</td><td>Python Brain image on Debian trixie (OpenSSL 3.5.9). The Rust Brain, which the analysis did not cover for this, used rustls with the <code>ring</code> provider and offered no ML-KEM; it now uses aws-lc-rs and offers X25519MLKEM768 first.</td><td>The Brain image's OpenSSL and the Rust Brain's HTTPS client each negotiated X25519MLKEM768 with api.noesiis.com.</td></tr>
+</table>
+<p><b>Still open, not part of P0:</b> a Nous whose Civic-DID was issued without an enrolled key can still have its first Brain key registered by whoever comes first (D-SEC-05). The crew Mac still needs the same SSH line. Next is P1, crypto agility.</p>
+<p class="ko">업데이트(2026-12-05): P0 완료. F-1 위스퍼 키는 이제 Brain 자신의 비밀키에서 나오고, F-2 유도 가능한 폴백 키는 제거되었으며 Grid가 그런 키의 등록을 거부합니다. 운영 SSH는 ML-KEM 키 교환을 쓰고, Grid는 Node 24, Python Brain은 OpenSSL 3.5, Rust Brain은 X25519MLKEM768을 먼저 제안합니다. 남은 것: 등록 키 없이 발급된 Civic-DID의 첫 등록 문제, 크루 Mac SSH 설정, 다음 단계 P1.</p>
+</div>
 
 <h2>1. What was checked, and how</h2>
 <p>Scope: the <code>grid</code> (api.noesiis.com), the Portal and dashboard (noesiis.com), the Python Brain and the Rust Brain, the Nous.app and Local Nous Manager, the Solidity contracts, the <code>@noesis/protocol</code> package, the steward, guide and wiki containers, the AWS edge, SSH operations, and the third parties the services talk to (Google, Apple, Anthropic, Ethereum wallets). Method: dependency manifests and source were grepped for every algorithm, key, signature and TLS term; each hit was read in context; production endpoints were probed from this Mac on 2026-12-05 (TLS handshake parameters at the load balancer, SSH key-exchange negotiation at the host, Node and library capabilities). Nothing was changed. Verification class for this task: <b>Class C, no logic changed</b>.</p>
