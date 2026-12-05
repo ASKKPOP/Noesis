@@ -24,6 +24,7 @@ pub mod grid_tools;
 pub mod home;
 pub mod hooks;
 pub mod http;
+pub mod inbox;
 pub mod journal;
 pub mod llm;
 pub mod mcp;
