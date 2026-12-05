@@ -151,7 +151,7 @@ async def test_lore_with_invalid_category_is_dropped():
     assert h._pending_actions == []
 
 
-# ── vote (commit + reveal, VOTE-05) ──────────────────────────────────────────
+# ── vote (commit; the reveal is test_vote_reveal.py, VOTE-05) ──────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_commits_ballot_on_open_proposal():
     h = _handler()
@@ -166,25 +166,6 @@ async def test_commits_ballot_on_open_proposal():
     assert a.metadata["proposal_id"] == "prop-1"
     assert len(a.metadata["commit_hash"]) == 64
     assert h._governance_state.recall("prop-1") is not None   # ballot remembered for reveal
-
-
-@pytest.mark.asyncio
-async def test_reveals_committed_ballot_after_deadline_without_llm():
-    h = _handler()
-    # committed earlier
-    from noesis_brain.governance.voter import build_commit_action
-    build_commit_action("prop-1", "yes", h.did, h._governance_state)
-    past = dict(PROPOSAL, deadline_tick=90, status="reveal")
-    h._grid_wire_client = _wire(proposals=[past])
-    h.llm = _llm_saying('{"action": "none"}')
-
-    await h._run_social_cycle(100)
-
-    reveal = [a for a in h._pending_actions if a.action_type == ActionType.VOTE_REVEAL]
-    assert len(reveal) == 1
-    assert reveal[0].metadata["proposal_id"] == "prop-1"
-    assert reveal[0].metadata["choice"] == "yes"
-    assert h._governance_state.recall("prop-1") is None       # forgotten after reveal
 
 
 @pytest.mark.asyncio

@@ -231,7 +231,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
-            payload: { voter_did: ALICE, choice: 'maybe', nonce: VALID_NONCE, revealed_at_tick: 6 },
+            payload: { voter_did: ALICE, choice: 'maybe', nonce: VALID_NONCE, revealed_at_tick: 101 },
         });
         expect(res.statusCode).toBe(400);
     });
@@ -243,7 +243,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
-            payload: { voter_did: ALICE, choice: 'yes', nonce: 'tooshort', revealed_at_tick: 6 },
+            payload: { voter_did: ALICE, choice: 'yes', nonce: 'tooshort', revealed_at_tick: 101 },
         });
         expect(res.statusCode).toBe(400);
     });
@@ -256,7 +256,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
-            payload: { voter_did: ALICE, choice: 'yes', nonce: VALID_NONCE, revealed_at_tick: 6 },
+            payload: { voter_did: ALICE, choice: 'yes', nonce: VALID_NONCE, revealed_at_tick: 101 },
         });
         expect(res.statusCode).toBe(404);
     });
@@ -268,7 +268,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
-            payload: { voter_did: BOB, choice: 'yes', nonce: VALID_NONCE, revealed_at_tick: 6 },
+            payload: { voter_did: BOB, choice: 'yes', nonce: VALID_NONCE, revealed_at_tick: 101 },
         });
         expect(res.statusCode).toBe(410);
     });
@@ -292,7 +292,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
-            payload: { voter_did: ALICE, choice: 'no', nonce: VALID_NONCE, revealed_at_tick: 6 },
+            payload: { voter_did: ALICE, choice: 'no', nonce: VALID_NONCE, revealed_at_tick: 101 },
         });
         expect(res.statusCode).toBe(422);
 
@@ -317,7 +317,7 @@ describe('POST /api/v1/governance/proposals/:id/ballots/reveal', () => {
         const res = await app.inject({
             method: 'POST',
             url: `/api/v1/governance/proposals/${proposalId}/ballots/reveal`,
-            payload: { voter_did: ALICE, choice: 'yes', nonce: VALID_NONCE, revealed_at_tick: 6 },
+            payload: { voter_did: ALICE, choice: 'yes', nonce: VALID_NONCE, revealed_at_tick: 101 },
         });
         expect(res.statusCode).toBe(201);
         const body = JSON.parse(res.body) as { proposal_id: string; voter_did: string; choice: string };

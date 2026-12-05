@@ -138,7 +138,7 @@ describe('Governance → RFP bridge (procurement bill enactment)', () => {
         });
         await enactYes(store, 'prop-procurement-1', 4);
 
-        await engine.onTickClosed(100);
+        await engine.onTickClosed(101);
 
         const tallied = audit.query({ eventType: 'proposal.tallied' });
         expect(tallied).toHaveLength(1);
@@ -173,7 +173,7 @@ describe('Governance → RFP bridge (procurement bill enactment)', () => {
         await enactYes(store, 'prop-bad-budget', 4);
 
         // Must not throw
-        await expect(engine.onTickClosed(100)).resolves.toBeUndefined();
+        await expect(engine.onTickClosed(101)).resolves.toBeUndefined();
 
         // Bill still enacted (tally passes) but no procurement insert
         const tallied = audit.query({ eventType: 'proposal.tallied' });
@@ -206,7 +206,7 @@ describe('Governance → RFP bridge (procurement bill enactment)', () => {
         });
         await enactYes(store, 'prop-no-zone', 4);
 
-        await expect(engine.onTickClosed(100)).resolves.toBeUndefined();
+        await expect(engine.onTickClosed(101)).resolves.toBeUndefined();
 
         const inserts = insertCalls().filter(q => q.includes('INSERT INTO procurement_notices'));
         expect(inserts).toHaveLength(0);
@@ -228,7 +228,7 @@ describe('Governance → RFP bridge (procurement bill enactment)', () => {
         });
         await enactYes(store, 'prop-normal', 4);
 
-        await engine.onTickClosed(100);
+        await engine.onTickClosed(101);
 
         expect(audit.query({ eventType: 'proposal.tallied' })[0].payload.outcome).toBe('passed');
 
@@ -258,7 +258,7 @@ describe('Governance → RFP bridge (procurement bill enactment)', () => {
         });
         await enactYes(store, 'prop-no-deps', 4);
 
-        await expect(engine.onTickClosed(100)).resolves.toBeUndefined();
+        await expect(engine.onTickClosed(101)).resolves.toBeUndefined();
 
         const tallied = audit.query({ eventType: 'proposal.tallied' });
         expect(tallied[0].payload.outcome).toBe('passed');
@@ -280,7 +280,7 @@ describe('Build-job bills (operator 2026-12-01: civic zones only)', () => {
             deadline_tick: 100, currentTick: 1, store, _proposalIdOverride: 'prop-build-job',
         });
         await enactYes(store, 'prop-build-job', 4);
-        await engine.onTickClosed(100);
+        await engine.onTickClosed(101);
         await new Promise((r) => setTimeout(r, 20));
         return insertCalls().filter((q) => q.includes('INSERT INTO procurement_notices'));
     }

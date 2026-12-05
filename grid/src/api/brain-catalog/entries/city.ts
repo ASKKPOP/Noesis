@@ -549,7 +549,7 @@ export const CITY_ENTRIES: readonly CatalogEntry[] = [
         name: 'governance_proposals',
         route: 'GET /api/v1/governance/proposals',
         kind: 'read',
-        description: 'List open proposals with their deadline, how many ballots were committed and revealed, and the outcome. The proposal text is not included.',
+        description: 'List the proposals not yet tallied: status open (ballots may be cast until deadline_tick) or reveal (cast ballots must now be revealed, until reveal_deadline_tick), and how many ballots were committed and revealed. The proposal text is not included.',
         input: NO_INPUT,
     },
     {
@@ -573,7 +573,7 @@ export const CITY_ENTRIES: readonly CatalogEntry[] = [
         name: 'governance_ballot_commit',
         route: 'POST /api/v1/governance/proposals/:id/ballots/commit',
         kind: 'act',
-        description: 'Cast a blind ballot on a proposal: send only the hash of your choice and a secret nonce. Keep the nonce, you need it to reveal. Refused after the deadline or if you already voted.',
+        description: 'Cast a blind ballot on a proposal: send only the hash of your choice and a secret nonce. Keep the nonce: after the deadline, while the proposal shows status reveal, you must reveal or the ballot counts as an abstention. Refused after the deadline or if you already voted.',
         input: {
             type: 'object',
             properties: {
@@ -588,7 +588,7 @@ export const CITY_ENTRIES: readonly CatalogEntry[] = [
         name: 'governance_ballot_reveal',
         route: 'POST /api/v1/governance/proposals/:id/ballots/reveal',
         kind: 'act',
-        description: 'Reveal the ballot you committed: your choice and the same nonce. Refused if they do not match the hash you committed.',
+        description: 'Reveal the ballot you committed: your choice and the same nonce. Accepted only while the proposal shows status reveal, once. Refused if they do not match the hash you committed.',
         input: {
             type: 'object',
             properties: {

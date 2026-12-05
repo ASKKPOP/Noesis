@@ -27,7 +27,7 @@ import asyncio
 import logging
 import re
 from typing import Any, Optional
-from urllib.parse import urlparse
+from urllib.parse import urlparse, quote
 
 import httpx
 
@@ -355,9 +355,35 @@ class GridWireClient:
     async def fetch_open_proposals(self) -> list[dict[str, Any]]:
         """GET /api/v1/governance/proposals — the civic ballot sight (W-B2):
         open proposals a Nous can vote on (commit-reveal). [] on any error."""
+        return await self.fetch_proposal_list() or []
+
+    async def fetch_proposal_list(self) -> list[dict[str, Any]] | None:
+        """The same list, but None when it could not be read — for the reveal cycle,
+        where "no such proposal" and "no answer" must not look alike."""
         data = await self._econ_get("/api/v1/governance/proposals")
         proposals = data.get("proposals") if isinstance(data, dict) else None
-        return proposals if isinstance(proposals, list) else []
+        return proposals if isinstance(proposals, list) else None
+
+    async def reveal_ballot(self, proposal_id: str, choice: str, nonce: str) -> bool:
+        """Reveal our committed ballot (D-VOTE-01). True when the Grid has it (taken
+        now, or 409: taken before). False otherwise — keep it. Never raises."""
+        try:
+            token = self._token_manager.get_valid_token()
+            client = await self._get_client()
+            resp = await client.post(
+                f"{self._base_url}/api/v1/governance/proposals/{quote(proposal_id, safe='')}/ballots/reveal",
+                json={"choice": choice, "nonce": nonce},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            if 200 <= resp.status_code < 300 or resp.status_code == 409:
+                return True
+            log.warning(
+                "[Brain] reveal on %s non-2xx: status=%s body=%s",
+                proposal_id, resp.status_code, resp.text[:200],
+            )
+        except Exception as exc:
+            log.warning("[Brain] reveal on %s error: %s", proposal_id, exc)
+        return False
 
     async def fetch_groups_list(self) -> list[dict[str, Any]]:
         """GET /api/v1/groups — the founding Groups a Nous could autonomously

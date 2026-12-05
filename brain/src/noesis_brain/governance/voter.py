@@ -1,24 +1,18 @@
 """brain/src/noesis_brain/governance/voter.py
 
-Brain-side governance voter — builds VOTE_COMMIT and VOTE_REVEAL Actions.
+Brain-side governance voter — builds VOTE_COMMIT Actions.
 
 Phase 12 Wave 3 — VOTE-02 / VOTE-03 / D-12-07.
 
-Workflow (D-12-02):
+Workflow (D-12-02, D-VOTE-01):
   1. Commit phase: Brain calls build_commit_action().
      - Generates a cryptographic nonce (secrets.token_hex).
      - Computes commit_hash = sha256(choice|nonce|voter_did).
      - Stores (choice, nonce) in GovernanceState.remember().
      - Returns VOTE_COMMIT Action with {proposal_id, commit_hash}.
 
-  2. Reveal phase: Brain calls build_reveal_action().
-     - Retrieves (choice, nonce) from GovernanceState.recall().
-     - Returns VOTE_REVEAL Action with {proposal_id, choice, nonce}.
-     - Calls GovernanceState.forget() AFTER building the action.
-
-The Grid NousRunner dispatches each Action to its sole-producer emitter:
-  VOTE_COMMIT → appendBallotCommitted (injects voter_did, committed_at_tick)
-  VOTE_REVEAL → appendBallotRevealed  (injects voter_did, revealed_at_tick)
+  2. Reveal phase: once the Grid lists the proposal as 'reveal', the handler's
+     reveal cycle posts (choice, nonce) and forgets them when the Grid has them.
 
 evaluate_choice is a v2.2 placeholder — v2.3 will replace it with
 telos-driven LLM evaluation (D-12-07 / deferred to v2.3).
@@ -35,14 +29,6 @@ from noesis_brain.governance.commit_reveal import (
 )
 from noesis_brain.governance.state import GovernanceState
 from noesis_brain.rpc.types import Action, ActionType
-
-
-class NoCommittedBallotError(Exception):
-    """Raised by build_reveal_action when no committed ballot exists for proposal_id."""
-
-    def __init__(self, proposal_id: str) -> None:
-        super().__init__(f"voter: no committed ballot found for proposal_id={proposal_id!r}")
-        self.proposal_id = proposal_id
 
 
 def build_commit_action(
@@ -90,50 +76,6 @@ def build_commit_action(
             "commit_hash": commit_hash,
         },
     )
-
-
-def build_reveal_action(
-    proposal_id: str,
-    voter_did: str,
-    state: GovernanceState,
-) -> Action:
-    """Build a VOTE_REVEAL Action from the committed entry in GovernanceState.
-
-    Retrieves (choice, nonce) from state.recall(), builds the Action, then
-    calls state.forget() to remove the entry. If no committed entry exists,
-    raises NoCommittedBallotError.
-
-    Args:
-        proposal_id: The proposal being revealed.
-        voter_did: The voting Nous's DID (not forwarded in metadata — Grid injects).
-        state: Per-Nous GovernanceState (mutable — forget() called after build).
-
-    Returns:
-        Action(action_type=VOTE_REVEAL, metadata={'proposal_id', 'choice', 'nonce'}).
-
-    Raises:
-        NoCommittedBallotError: if no committed ballot entry exists for proposal_id.
-    """
-    entry = state.recall(proposal_id)
-    if entry is None:
-        raise NoCommittedBallotError(proposal_id)
-
-    action = Action(
-        action_type=ActionType.VOTE_REVEAL,
-        channel="",
-        text="",
-        metadata={
-            "proposal_id": proposal_id,
-            "choice": entry.choice,
-            "nonce": entry.nonce,
-        },
-    )
-
-    # Forget AFTER building — ensures action has the correct values even if
-    # forget() were to raise (it shouldn't, but defensive ordering).
-    state.forget(proposal_id)
-
-    return action
 
 
 def evaluate_choice(proposal_body: str, telos: object | None = None, iris_runtime: object | None = None) -> str:
