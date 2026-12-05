@@ -20,6 +20,15 @@ use crate::tool_loop::ToolSet;
 
 pub const TEXT_MAX: usize = 500;
 pub const MEMORY_MAX: i64 = 20;
+/// `SEARCH_SCAN`: how many of the newest memories a search reads.
+pub const SEARCH_SCAN: i64 = 2000;
+const SEARCH_TRIM: [char; 12] = ['.', ',', ';', ':', '!', '?', '"', '\'', '(', ')', '[', ']'];
+/// The skill library: its size, how many a list shows, and a skill's field lengths.
+pub const SKILLS_MAX: i64 = 100;
+pub const SKILL_LIST_MAX: i64 = 20;
+pub const SKILL_NAME_MAX: usize = 64;
+pub const SKILL_DESCRIPTION_MAX: usize = 200;
+pub const SKILL_INSTRUCTIONS_MAX: usize = 1000;
 /// `QUESTION_MAX`, `CHOICE_MAX`: the question to the owner and each of its answers.
 pub const QUESTION_MAX: usize = 300;
 pub const CHOICE_MAX: usize = 40;
@@ -69,6 +78,38 @@ fn text(raw: Option<&Value>) -> Result<String, String> {
     }
 }
 
+fn limit_of(raw: Option<&Value>) -> i64 {
+    match raw {
+        Some(Value::Int(n)) => (*n).clamp(1, MEMORY_MAX),
+        _ => 10,
+    }
+}
+
+/// `configured_connectors`: the names in `NOUS_HOME/mcp.json` that have a command, sorted.
+pub fn configured_connectors(home: Option<&std::path::Path>) -> Vec<String> {
+    let Some(text) = home.and_then(|h| std::fs::read_to_string(h.join("mcp.json")).ok()) else { return Vec::new() };
+    let Some(Value::Object(top)) = json::parse(&text) else { return Vec::new() };
+    let Some(Value::Object(servers)) = json::get(&top, "mcpServers") else { return Vec::new() };
+    let mut names: Vec<String> = servers
+        .iter()
+        .filter(|(name, s)| {
+            noesis_brain::mcp::valid_name(name)
+                && matches!(s, Value::Object(o) if matches!(json::get(o, "command"), Some(Value::Str(c)) if !noesis_brain::pytext::strip(c).is_empty()))
+        })
+        .map(|(name, _)| name.clone())
+        .collect();
+    names.sort();
+    names
+}
+
+/// A non-blank string of at most `max` characters, stripped.
+fn field(raw: Option<&Value>, max: usize) -> Option<String> {
+    match raw {
+        Some(Value::Str(s)) if !noesis_brain::pytext::strip(s).is_empty() && s.chars().count() <= max => Some(noesis_brain::pytext::strip(s).to_string()),
+        _ => None,
+    }
+}
+
 pub struct OwnTools {
     pub brain: Arc<Brain>,
     /// The tick the chat turn uses (`max(_last_tick_seen, 0)`): the Grid's tick on a Grid.
@@ -80,8 +121,8 @@ pub struct OwnTools {
 }
 
 impl OwnTools {
-    pub fn names() -> [&'static str; 7] {
-        ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list"]
+    pub fn names() -> [&'static str; 11] {
+        ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list", "memory_search", "my_skills", "my_skill_learn", "my_connectors"]
     }
 
     /// Whether `name` is one of these tools (`ask_owner` and `plan_set` only on a stream).
@@ -102,11 +143,7 @@ impl OwnTools {
                 Ok(out(&Value::Object(keys.iter().map(|k| (k.to_string(), json::get(&s, k).cloned().unwrap_or(Value::Null))).collect())))
             }
             "memory_recent" => {
-                let limit = match get("limit") {
-                    None => 10,
-                    Some(Value::Int(n)) => (*n).clamp(1, MEMORY_MAX),
-                    Some(_) => 10,
-                };
+                let limit = limit_of(get("limit"));
                 let rows = self.brain.with_memory(|conn| crate::store::recent_memories(conn, limit)).map_err(|e| e.0)?;
                 Ok(out(&Value::List(rows.iter().map(|m| obj(vec![("tick", m.tick.clone()), ("content", m.content.clone())])).collect())))
             }
@@ -184,6 +221,67 @@ impl OwnTools {
                         .map(|r| obj(vec![("id", Value::Str(r.id.clone())), ("note", Value::Str(r.note.clone())), ("due_tick", r.due_tick.map_or(Value::Null, Value::Int))]))
                         .collect(),
                 )))
+            }
+            "memory_search" => {
+                let query = text(get("query"))?;
+                let limit = limit_of(get("limit")) as usize;
+                let rows = self.brain.with_memory(|conn| crate::store::recent_memories(conn, SEARCH_SCAN)).map_err(|e| e.0)?;
+                let query = query.to_lowercase();
+                let words: std::collections::BTreeSet<&str> = noesis_brain::pytext::split_words(&query).map(|w| w.trim_matches(SEARCH_TRIM)).filter(|w| !w.is_empty()).collect();
+                // how many of the query's words the memory holds, ignoring case
+                let mut found: Vec<(usize, &crate::store::Memory)> = rows
+                    .iter()
+                    .filter_map(|m| {
+                        let Value::Str(content) = &m.content else { return None };
+                        let content = content.to_lowercase();
+                        let score = words.iter().filter(|w| content.contains(**w)).count();
+                        (score > 0).then_some((score, m))
+                    })
+                    .collect();
+                // a stable sort: among equal scores the newer memory stays first
+                found.sort_by_key(|f| std::cmp::Reverse(f.0));
+                Ok(out(&Value::List(found.iter().take(limit).map(|(_, m)| obj(vec![("tick", m.tick.clone()), ("content", m.content.clone())])).collect())))
+            }
+            "my_skills" => match get("name") {
+                None | Some(Value::Null) => {
+                    let rows = self.brain.with_memory(|conn| crate::store::skills_list(conn, SKILL_LIST_MAX)).map_err(|e| e.0)?;
+                    Ok(out(&Value::List(rows.into_iter().map(|(n, d, u)| obj(vec![("name", n), ("description", d), ("uses", u)])).collect())))
+                }
+                Some(name) => {
+                    let found = match name {
+                        Value::Str(n) => self.brain.with_memory(|conn| crate::store::skill_get(conn, n)).map_err(|e| e.0)?,
+                        _ => None,
+                    };
+                    let (n, d, i) = found.ok_or("you have no skill with that name")?;
+                    Ok(out(&obj(vec![("name", n), ("description", d), ("instructions", i)])))
+                }
+            },
+            "my_skill_learn" => {
+                let name = match get("name") {
+                    Some(Value::Str(n))
+                        if (1..=SKILL_NAME_MAX).contains(&n.len())
+                            && n.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+                            && n.bytes().any(|c| c.is_ascii_alphanumeric()) => n.clone(),
+                    _ => return Err("name must be 1-64 letters, digits, _ or -".into()),
+                };
+                let description = field(get("description"), SKILL_DESCRIPTION_MAX).ok_or_else(|| format!("description is required, at most {SKILL_DESCRIPTION_MAX} characters"))?;
+                let instructions = field(get("instructions"), SKILL_INSTRUCTIONS_MAX).ok_or_else(|| format!("instructions are required, at most {SKILL_INSTRUCTIONS_MAX} characters"))?;
+                // one lock: the checks and the insert see the same library
+                self.brain.with_memory(|conn| {
+                    if crate::store::skill_get(conn, &name).map_err(|e| e.0)?.is_some() {
+                        return Err("you already have a skill with that name".to_string());
+                    }
+                    if crate::store::skill_count(conn).map_err(|e| e.0)? >= SKILLS_MAX {
+                        return Err(format!("your skill library is full ({SKILLS_MAX})"));
+                    }
+                    crate::store::skill_add(conn, &name, &description, &instructions, &crate::brain::now_isoformat()).map_err(|e| e.0)
+                })?;
+                Ok(out(&obj(vec![("learned", Value::Str(name))])))
+            }
+            "my_connectors" => {
+                // no Brain starts the owner's connectors yet, so none is running
+                let names = configured_connectors(self.brain.nous_home.get().map(|p| p.as_path()));
+                Ok(out(&Value::List(names.into_iter().map(|n| obj(vec![("name", Value::Str(n)), ("running", Value::Bool(false))])).collect())))
             }
             "ask_owner" if self.ask.is_some() => {
                 let question = match get("question") {
@@ -280,6 +378,31 @@ impl ToolSet for OwnTools {
                 ),
             },
             ToolSpec { name: "reminders_list".into(), description: "Your reminders that have not fired yet.".into(), input_schema: { let _ = s; none() } },
+            ToolSpec {
+                name: "memory_search".into(),
+                description: "Find memories holding words of your query, best match first.".into(),
+                input_schema: schema(
+                    vec![
+                        ("query", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(TEXT_MAX as i64))])),
+                        ("limit", obj(vec![("type", Value::Str("integer".into())), ("minimum", Value::Int(1)), ("maximum", Value::Int(MEMORY_MAX))])),
+                    ],
+                    &["query"],
+                ),
+            },
+            ToolSpec { name: "my_skills".into(), description: "The skills you have written down. With a name, that skill's instructions.".into(), input_schema: schema(vec![("name", s("string"))], &[]) },
+            ToolSpec {
+                name: "my_skill_learn".into(),
+                description: "Write down a procedure of your own as a skill, to use again.".into(),
+                input_schema: schema(
+                    vec![
+                        ("name", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(SKILL_NAME_MAX as i64))])),
+                        ("description", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(SKILL_DESCRIPTION_MAX as i64))])),
+                        ("instructions", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(SKILL_INSTRUCTIONS_MAX as i64))])),
+                    ],
+                    &["name", "description", "instructions"],
+                ),
+            },
+            ToolSpec { name: "my_connectors".into(), description: "The connectors your human set up for you, and whether each is running.".into(), input_schema: none() },
         ]
         .into_iter()
         .chain(self.ask.is_some().then(|| ToolSpec {

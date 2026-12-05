@@ -80,7 +80,8 @@ def test_off_the_grid_chat_has_only_the_own_tools() -> None:
     assert h._last_chat_actions == [{"tool": "goals_list", "kind": "own", "refused": False}]
     assert h._chat_action_log == []  # the Live State's Grid section lists acts in a Grid only
     offered = set(model.turns[0][1])
-    assert {"my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list"} == offered
+    assert {"my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list",
+            "memory_search", "my_skills", "my_skill_learn", "my_connectors"} == offered
     system = model.turns[0][2].system_prompt
     assert "nothing you do here reaches a Grid" in system and "Grid's law decides" not in system
     assert "Use your own tools if their last message needs it" in model.turns[0][0][0]["content"]

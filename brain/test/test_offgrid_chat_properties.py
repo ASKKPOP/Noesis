@@ -37,7 +37,8 @@ CASES = int(os.environ.get("PBT_CASES") or 1000)
 SETTINGS = settings(max_examples=CASES, deadline=None, suppress_health_check=list(HealthCheck))
 print(f"[test_offgrid_chat_properties] PBT_SEED={SEED} PBT_CASES={CASES}")
 
-OWN = ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list"]
+OWN = ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list",
+       "memory_search", "my_skills", "my_skill_learn", "my_connectors"]
 GRID = [t["name"] for t in CATALOG["tools"]]
 GRID_PATHS = {BASE + t["path"].split("/:")[0] for t in CATALOG["tools"]}
 

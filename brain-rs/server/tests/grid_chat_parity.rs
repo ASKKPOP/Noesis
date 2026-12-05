@@ -73,6 +73,12 @@ async fn chat_on_a_grid_is_python_s() {
         };
         assert_eq!(settings.did, scenario["did"].as_str().unwrap());
         let brain = Arc::new(Brain::open(&settings).unwrap());
+        if let Some(mcp) = scenario["mcp_json"].as_str() {
+            let home = tmp.path().join("home");
+            std::fs::create_dir_all(&home).unwrap();
+            std::fs::write(home.join("mcp.json"), mcp).unwrap();
+            brain.nous_home.set(home).unwrap();
+        }
         if scenario["off_grid"].as_bool().unwrap() {
             // Off a Grid (owner 2026-12-04): no link; the tick is the Brain's own.
             brain.lock_mind().last_tick_seen = Some(scenario["tick"].as_i64().unwrap());

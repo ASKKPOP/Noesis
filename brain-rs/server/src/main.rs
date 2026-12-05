@@ -76,6 +76,7 @@ async fn main() {
     let brain = Arc::new(brain);
     // The Nous's hooks (D-MIND-11): only with a home folder that holds a valid hooks.json.
     if let Some(home) = &launch.nous_home {
+        let _ = brain.nous_home.set(home.clone());
         if brain.start_hooks(home) {
             eprintln!("[Brain:{name}] hooks loaded from {}", home.join("hooks.json").display());
         }

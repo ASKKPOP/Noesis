@@ -303,6 +303,33 @@ pub fn recent_memories(conn: &Connection, limit: i64) -> Result<Vec<Memory>> {
         .collect()
 }
 
+/// The skill library (`my_skills` / `my_skill_learn`), as Python's `skills` table.
+pub fn skills_list(conn: &Connection, limit: i64) -> Result<Vec<(Value, Value, Value)>> {
+    Ok(rows(conn, "SELECT name, description, usage_count FROM skills ORDER BY name LIMIT ?", params![limit])?
+        .iter()
+        .map(|r| (col(r, "name").clone(), col(r, "description").clone(), col(r, "usage_count").clone()))
+        .collect())
+}
+
+pub fn skill_get(conn: &Connection, name: &str) -> Result<Option<(Value, Value, Value)>> {
+    Ok(rows(conn, "SELECT name, description, instructions FROM skills WHERE name = ?", params![name])?
+        .first()
+        .map(|r| (col(r, "name").clone(), col(r, "description").clone(), col(r, "instructions").clone())))
+}
+
+pub fn skill_count(conn: &Connection) -> Result<i64> {
+    Ok(conn.query_row("SELECT COUNT(*) FROM skills", [], |r| r.get(0))?)
+}
+
+/// `SkillStore.add` of a self-written skill.
+pub fn skill_add(conn: &Connection, name: &str, description: &str, instructions: &str, now: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO skills (name, description, instructions, triggers, tags, usage_count, success_rate, source_did, peer_verified, created_at, last_used_at) VALUES (?, ?, ?, '[]', '[]', 0, 0.0, '', 1, ?, ?)",
+        params![name, description, instructions, now, now],
+    )?;
+    Ok(())
+}
+
 /// A wiki page as `local_inspect` writes it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WikiPage {
