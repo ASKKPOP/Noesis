@@ -343,6 +343,9 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-VOTEKEEP-02 | A vote's voting window and reveal window are counted in the ticks the Grid ran: a restart neither shortens nor lengthens them, no proposal is tallied before its window, and an open one is tallied once its time has run. | verification/tla/VoteKeep.tla | verification/lean/Verification/VoteKeep.lean | grid/test/governance/vote-keep.property.test.ts |
 | P-VOTEKEEP-03 | Vote operations never overlap: a proposal is tallied at most once, the tally counts exactly the reveals accepted, and nothing is accepted after the tally. | verification/tla/VoteKeep.tla | verification/lean/Verification/VoteKeep.lean | grid/test/governance/vote-keep.property.test.ts |
 | P-VOTEKEEP-04 | A database write that fails closes nothing: the proposal stays open and a later sweep tallies it. | verification/tla/VoteKeep.tla | verification/lean/Verification/VoteKeep.lean | grid/test/governance/vote-keep.property.test.ts |
+| P-LAWSHAPE-01 | Only a well-formed law is ever in the law engine, so evaluating the laws never throws, whatever bills pass. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
+| P-LAWSHAPE-02 | A well-formed law that passes is in the engine exactly as passed; a later law with its id replaces it. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
+| P-LAWSHAPE-03 | A passed bill that is not a law leaves the engine as it was, and is recorded and handed on as before. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
 
 ## Stated limits
 

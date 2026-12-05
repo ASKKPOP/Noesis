@@ -65,6 +65,21 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>Session 93 — 2026‑12‑05 · only a law enters the law engine</h2>
+  <p class="sub">Class A (enactment, part of voting). Follow-up of Session 91, done overnight on the operator’s “doing until tomorrow”.</p>
+  <ul>
+    <li><b>Fixed</b>: every passed bill’s JSON went into the law engine. One with <code>status: active</code> and no rule would be listed as an active law and would make law evaluation throw (nothing calls evaluation today). Now only a well-formed law goes in; police, deck and procurement bills behave as before.</li>
+    <li><b>Correction</b>: the follow-up card said a failing check could leave a law active with no audit entry. None of those checks can fail; that was wrong.</li>
+    <li><b>Open, for the operator</b>: for a bill that is not a law, <code>law.triggered</code> carries no <code>law_id</code> and the hash of <code>{}</code>.</li>
+  </ul>
+<pre>Class: A
+Property          TLA+ (LawShape.tla)   Lean (LawShape.lean)                    PBT (cases x seeds)
+P-LAWSHAPE-01     OnlyLaws              accepted_evaluates, only_laws           10,000 x 10
+P-LAWSHAPE-02     LastKept              law_kept                                10,000 x 10
+P-LAWSHAPE-03     RecordedOnce          not_law_unchanged, recorded_once        10,000 x 10
+TLC bounds: 2 ids, 2 versions, 4 bills: 7,381 distinct states, 2 clean runs. Mutations caught: TLA+ 3, Lean 2, property test 7.
+Not verified: the police/deck/procurement bridges are not re-modelled here (their own tests cover them).</pre>
+
   <h2>Session 92 — 2026‑12‑05 · open votes survive a Grid restart (D‑VOTE‑02)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (voting). Follow-up of Session 91.</p>
   <ul>
