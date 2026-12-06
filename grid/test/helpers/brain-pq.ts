@@ -46,7 +46,7 @@ export function pqBindBody(did: string, ed: TestKey, pq: TestKey, issuedAt: numb
     };
 }
 
-/** An in-memory BrainTokenStore: insert-once (keeping an ML-DSA key issued with, D-PQC-07), bind-once (as brain-token-store.ts). */
+/** An in-memory BrainTokenStore: insert-once (keeping an ML-DSA key issued with, D-PQC-07), bind-once unless an administrator allowed the key (D-PQC-08), as brain-token-store.ts. */
 export function memoryBrainStore() {
     const rows = new Map<string, BrainTokenRecord>();
     const store = {
@@ -55,10 +55,19 @@ export function memoryBrainStore() {
         async getByDid(did: string) { const r = rows.get(did); return r ? { ...r } : null; },
         async isRevoked(did: string) { return rows.get(did)?.revoked ?? false; },
         async revoke(did: string) { const r = rows.get(did); if (!r || r.revoked) return false; r.revoked = true; return true; },
-        async bindPqKey(did: string, jwk: Record<string, unknown>) {
+        async bindPqKey(did: string, jwk: Record<string, unknown>, kid: string) {
             const r = rows.get(did);
-            if (!r || r.revoked || (r.pqPublicKeyJwk !== null && r.pqPublicKeyJwk !== undefined)) return false;
+            const bound = r?.pqPublicKeyJwk !== null && r?.pqPublicKeyJwk !== undefined;
+            if (!r || r.revoked || (bound && (r.pqRebindKid ?? null) !== kid)) return false;
             r.pqPublicKeyJwk = { ...jwk };
+            r.pqRebindKid = null;
+            return true;
+        },
+        // D-PQC-08: as brain-token-store.ts allowPqRebind (a live row with a key bound).
+        async allowPqRebind(did: string, kid: string) {
+            const r = rows.get(did);
+            if (!r || r.revoked || r.pqPublicKeyJwk === null || r.pqPublicKeyJwk === undefined) return false;
+            r.pqRebindKid = kid;
             return true;
         },
     };

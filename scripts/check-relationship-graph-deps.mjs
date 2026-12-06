@@ -71,7 +71,8 @@ const ALLOWLIST_FILE = resolve(repoRoot, 'grid/src/audit/broadcast-allowlist.ts'
 // 2026-12-01: +7 lines for treasury.founding_grant (allowlist 167 → 168, D-MONEY-11 founding base). Re-pinned.
 // 2026-12-04: +8 lines for police.officer_appointed / police.officer_removed (allowlist 168 → 170, D-POL-01). Re-pinned.
 // 2026-12-04: +6 lines for court.jury_drawn / court.verdict (allowlist 170 → 172, D-POL-03). Re-pinned.
-const ALLOWLIST_BASELINE_LINES = 1132;
+// 2026-12-06: +6 lines for portal.brain_pq_rebind_allowed (allowlist 172 → 173, D-PQC-08). Re-pinned.
+const ALLOWLIST_BASELINE_LINES = 1138;
 
 let hadError = false;
 

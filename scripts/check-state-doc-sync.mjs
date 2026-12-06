@@ -247,9 +247,9 @@ function checkAllowlistCount() {
   }
   const arrayBody = arrayMatch[1];
   const members = arrayBody.match(/^\s+'[a-z][a-z0-9_.]+'/gm) ?? [];
-  if (members.length !== 172) {
+  if (members.length !== 173) {
     failures.push(
-      `ALLOWLIST_MEMBERS count mismatch: expected 172 entries, found ${members.length}.\n` +
+      `ALLOWLIST_MEMBERS count mismatch: expected 173 entries, found ${members.length}.\n` +
       `  Phase 48b reached 86; the Economic Reality Loop / Organs / Loop-Wiring programs grew it\n` +
       `  to 120 (due.* / procurement.* / orbital.* / human.approval.*); W4 adds\n` +
       `  portal.account_endowed (121, D-MONEY-09); W-C3 adds orbital.object_upgraded (158);\n` +
@@ -261,10 +261,15 @@ function checkAllowlistCount() {
       `  D-MONEY-11 founding base adds treasury.founding_grant (168).\n` +
       `  D-POL-01 Police officers adds police.officer_appointed + police.officer_removed (169-170).\n` +
       `  D-POL-03 jury court adds court.jury_drawn + court.verdict (171-172).\n` +
+      `  D-PQC-08 Brain key recovery adds portal.brain_pq_rebind_allowed (173).\n` +
       `  Bump this literal + append below when extending.`,
     );
   }
 
+  // D-PQC-08: portal.brain_pq_rebind_allowed at position 173.
+  if (!text.includes("'portal.brain_pq_rebind_allowed'")) {
+    failures.push('ALLOWLIST_MEMBERS missing portal.brain_pq_rebind_allowed (D-PQC-08, position 173).');
+  }
   // D-POL-03: the two court events at positions 171-172.
   for (const name of ['court.jury_drawn', 'court.verdict']) {
     if (!text.includes(`'${name}'`)) failures.push(`ALLOWLIST_MEMBERS missing ${name} (D-POL-03, positions 171-172).`);

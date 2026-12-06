@@ -786,6 +786,12 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     //   actorDid = case_id; sole producer grid/src/audit/append-court-event.ts
     'court.jury_drawn',                    // (171)
     'court.verdict',                       // (172)
+    // D-PQC-08 (post-quantum plan P2): a tier-5 Portal administrator allows one ML-DSA-44 key to
+    // replace a Brain's bound bearer-token key (a Brain that lost its key) — Allowlist 172 → 173.
+    // portal.brain_pq_rebind_allowed (173): closed 6-key {brain_did_hash, new_kid, old_kid,
+    //   operator_id, reason_hash, tick}; actorDid = brain_did_hash;
+    //   sole producer grid/src/audit/append-portal-brain-pq-rebind-allowed.ts
+    'portal.brain_pq_rebind_allowed',      // (173)
 ] as const;
 
 /**

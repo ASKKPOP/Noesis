@@ -21,7 +21,7 @@
  */
 
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
-import { verifyDetached, isRoleJwk } from '../../crypto/suite.js';
+import { verifyDetached, isRoleJwk, kidOf } from '../../crypto/suite.js';
 import { decidePqBind, PQ_BIND_PURPOSE } from '../brain-bearer-key.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
@@ -276,6 +276,7 @@ export async function registerBrainTokenRoutes(
             }
             const message = Buffer.from(JSON.stringify({ purpose: PQ_BIND_PURPOSE, brain_did, pq_public_key_jwk, issued_at }), 'utf8');
             const rec = await store.getByDid(brain_did);
+            const kid = await kidOf(pq_public_key_jwk as Parameters<typeof kidOf>[0]);
             const verdict = decidePqBind({
                 rec,
                 nowS: Math.floor(Date.now() / 1000),
@@ -283,16 +284,17 @@ export async function registerBrainTokenRoutes(
                 edOk: rec !== null && verifyEd25519Sig(rec.publicKeyJwk, message, signature),
                 pqOk: verifyDetached('brain-token', pq_public_key_jwk, message, signature_pq),
                 pub: pq_public_key_jwk.pub as string,
+                kid,
             });
             if (verdict.kind === 'refuse') return reply.code(verdict.status).send({ error: verdict.error });
-            if (verdict.kind === 'bind' && !(await store.bindPqKey(brain_did, pq_public_key_jwk))) {
+            if (verdict.kind === 'bind' && !(await store.bindPqKey(brain_did, pq_public_key_jwk, kid))) {
                 // Lost a race with another binding (or a revoke): answer by what is stored now.
                 const now = await store.getByDid(brain_did);
                 if (!now || now.revoked || now.pqPublicKeyJwk?.['pub'] !== pq_public_key_jwk.pub) {
                     return reply.code(409).send({ error: 'pq_key_already_bound' });
                 }
             }
-            req.log.info({ event: 'brain_token.pq_key_bound', brain_did, again: verdict.kind === 'same' });
+            req.log.info({ event: 'brain_token.pq_key_bound', brain_did, again: verdict.kind === 'same', replaced: verdict.kind === 'bind' && !!rec?.pqPublicKeyJwk });
             return reply.code(200).send({ ok: true, brain_did, suite: 'ml-dsa-44' });
         },
     );
