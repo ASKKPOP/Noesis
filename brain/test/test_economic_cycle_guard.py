@@ -60,3 +60,13 @@ async def test_a_tick_during_a_slow_cycle_starts_no_second_one():
             break
         await asyncio.sleep(0.01)
     assert h._econ_inflight is False
+
+
+@pytest.mark.parametrize("price,bids", [("300", True), ("６００", False), ("²", False), ("٣", False)])
+def test_a_price_is_ascii_digits_only(price, bids):
+    """The Grid takes /^\\d+$/ (ASCII): anything else is a refusal paid for with a thought."""
+    h = _handler()
+    action = h._economic_action_from_decision(
+        {"action": "bid_rfp", "notice_id": "n", "price_wei": price, "artifact_spec": "x"},
+        None, [{"notice_id": "n", "budget_wei": "5000"}], 0)
+    assert (action is not None) is bids

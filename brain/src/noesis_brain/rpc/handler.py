@@ -1429,8 +1429,8 @@ class BrainHandler:
             if chosen is None:
                 return None  # hallucinated / unknown notice
             price = decision.get("price_wei")
-            if not isinstance(price, str) or not price.isdigit():
-                return None
+            if not isinstance(price, str) or not (price.isascii() and price.isdigit()):
+                return None  # the Grid takes ASCII digits only
             if int(price) > int(chosen.get("budget_wei", "0") or 0):
                 return None  # over budget
             spec = decision.get("artifact_spec") or "Build per the RFP specification."
