@@ -17,6 +17,11 @@ Where the key comes from (D-PQC-01):
     post-quantum analysis). The Keyring no longer knows anyone's DID-to-key
     mapping: other Nous's public keys come from a KeyDirectory.
 
+D-PQC-09 (2026-12-06): a Keyring may also hold the Brain's ML-KEM-768 key (`brain-kem.key`).
+    Hybrid whispers (crypto/hybrid.py) to and from it use both keys. Once the Grid has bound
+    that KEM key (`kem_bound`), the Keyring opens only hybrid whispers: a classical one is refused
+    (no downgrade, P-KEMPQ-04). A Keyring without a bound KEM key opens classical whispers as before.
+
 SECURITY:
     - The private key lives in memory only; this module never writes it.
     - evict() drops the key on bios.death.
@@ -27,15 +32,19 @@ SECURITY:
 from nacl.bindings import crypto_box, crypto_box_open, crypto_scalarmult_base  # type: ignore[import]
 from nacl.signing import SigningKey, VerifyKey  # type: ignore[import]
 
-from noesis_brain.crypto import suite
+from noesis_brain.crypto import hybrid, suite
 
-__all__ = ["Keyring", "KeyringEvicted", "whisper_public_key_from_jwk"]
+__all__ = ["HybridRequired", "Keyring", "KeyringEvicted", "whisper_public_key_from_jwk"]
 
 _KEY_BYTES = 32
 
 
 class KeyringEvicted(RuntimeError):
     """The Keyring's key was dropped (bios.death); it can no longer encrypt or decrypt."""
+
+
+class HybridRequired(ValueError):
+    """A classical whisper reached a Nous whose ML-KEM-768 key is bound: refused (D-PQC-09)."""
 
 
 def whisper_public_key_from_jwk(jwk: dict) -> bytes:
@@ -53,17 +62,23 @@ def whisper_public_key_from_jwk(jwk: dict) -> bytes:
 class Keyring:
     """The whisper key pair of one Nous, built from a secret the Brain holds."""
 
-    def __init__(self, did: str, private_key: bytes) -> None:
+    def __init__(self, did: str, private_key: bytes, kem_key: suite.KemKey | None = None, kem_bound: bool = False) -> None:
         if len(private_key) != _KEY_BYTES:
             raise ValueError(f"private_key must be {_KEY_BYTES} bytes")
+        if kem_bound and kem_key is None:
+            raise ValueError("a bound KEM key needs the key")
         self.did = did
         self._priv: bytes | None = bytes(private_key)
         self._pub: bytes = crypto_scalarmult_base(self._priv)
+        self._kem: suite.KemKey | None = kem_key
+        self.kem_bound = kem_bound
 
     @classmethod
-    def from_signing_key(cls, did: str, signing_key: SigningKey) -> "Keyring":
-        """The Keyring of the Brain whose enrolled Ed25519 key is `signing_key`."""
-        return cls(did, bytes(signing_key.to_curve25519_private_key()))
+    def from_signing_key(cls, did: str, signing_key: SigningKey, kem_key: suite.KemKey | None = None,
+                         kem_bound: bool = False) -> "Keyring":
+        """The Keyring of the Brain whose enrolled Ed25519 key is `signing_key` (and, D-PQC-09,
+        whose ML-KEM-768 key is `kem_key`; `kem_bound` once the Grid has bound it)."""
+        return cls(did, bytes(signing_key.to_curve25519_private_key()), kem_key, kem_bound)
 
     # ── Internal ──────────────────────────────────────────────────────────────
 
@@ -92,12 +107,28 @@ class Keyring:
         return crypto_box(data, nonce, recipient_pub, self._key())
 
     def decrypt_from(self, sender_pub: bytes, ciphertext: bytes, nonce: bytes) -> bytes:
-        """Decrypt a ciphertext from `sender_pub` with this Nous's private key.
+        """Decrypt a classical whisper from `sender_pub` with this Nous's private key.
 
-        Raises nacl.exceptions.CryptoError on MAC failure — never returns garbage.
+        Raises nacl.exceptions.CryptoError on MAC failure — never returns garbage, and
+        HybridRequired once this Nous's KEM key is bound (D-PQC-09: no downgrade).
         """
+        if self.kem_bound:
+            raise HybridRequired(f"{self.did} takes only hybrid whispers")
         return crypto_box_open(ciphertext, nonce, sender_pub, self._key())
 
+    def seal_hybrid(self, recipient_pub: bytes, recipient_kem: bytes, data: bytes) -> bytes:
+        """A hybrid whisper (X25519 + ML-KEM-768) to a recipient with a KEM key (D-PQC-09)."""
+        return hybrid.whisper_seal(self._key(), recipient_pub, recipient_kem, data)
+
+    def open_hybrid(self, sender_pub: bytes, blob: bytes) -> bytes:
+        """Open a hybrid whisper. Raises hybrid.HybridError when it does not open or when this
+        Keyring holds no KEM key."""
+        secret = self._key()
+        if self._kem is None:
+            raise hybrid.HybridError(f"{self.did} holds no ML-KEM-768 key")
+        return hybrid.whisper_open(secret, self._kem, sender_pub, blob)
+
     def evict(self) -> None:
-        """Drop the private key (bios.death). Later calls raise KeyringEvicted."""
+        """Drop the private keys (bios.death). Later calls raise KeyringEvicted."""
         self._priv = None
+        self._kem = None

@@ -14,6 +14,11 @@ D-PQC-06 (P2, step 3b): the Brain also holds an ML-DSA-44 bearer-token key (FIPS
 seed in `brain-token-pq.key`. Its JWK is `kty, alg, pub` (kty AKP), its kid the thumbprint of
 `{alg, kty, pub}`. Once the Grid has bound it, the Brain's bearer tokens are signed with it
 (`pq_sign_jwt`); ML-DSA signatures are randomised, so two tokens of one payload differ.
+
+D-PQC-09 (P3, hybrid key agreement): the Brain also holds an ML-KEM-768 key (FIPS 203), a 64-byte
+seed (d || z) in `brain-kem.key`. Its JWK is `kty, alg, pub` (kty AKP, alg ML-KEM-768), its kid the
+thumbprint of `{alg, kty, pub}`. Whispers and P2P offers to this Brain are sealed with it and with
+its X25519 key together (crypto/hybrid.py). Encapsulation draws fresh randomness from OpenSSL.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ from typing import Any
 import jwt  # PyJWT
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA44PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mlkem import MLKEM768PrivateKey, MLKEM768PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 from nacl.signing import SigningKey  # type: ignore[import]
 
@@ -37,6 +43,14 @@ _KEY_BYTES = 32
 TOKEN_PQ_SUITE = "ml-dsa-44"
 _PQ = {"alg": "ML-DSA-44", "kty": "AKP"}
 PQ_SEED_BYTES = 32
+KEM_SUITE = "ml-kem-768"
+_KEM = {"alg": "ML-KEM-768", "kty": "AKP"}
+KEM_SEED_BYTES = 64
+KEM_PUBLIC_BYTES = 1184
+KEM_CIPHERTEXT_BYTES = 1088
+KEM_SHARED_BYTES = 32
+#: A Brain's ML-KEM-768 key, for other modules' annotations (they never name the algorithm).
+KemKey = MLKEM768PrivateKey
 
 
 def b64url(data: bytes) -> str:
@@ -134,3 +148,65 @@ def pq_sign_jwt(key: MLDSA44PrivateKey, payload: dict[str, Any]) -> str:
     body = json.dumps(payload, separators=(",", ":"))
     signing_input = f"{b64url(header.encode('utf-8'))}.{b64url(body.encode('utf-8'))}"
     return f"{signing_input}.{b64url(pq_sign(key, signing_input.encode('ascii')))}"
+
+
+# ── D-PQC-09: the ML-KEM-768 key (hybrid whispers and P2P offers) ──────────────────────────
+
+
+def kem_key_from_seed(seed: bytes) -> MLKEM768PrivateKey:
+    """The ML-KEM-768 key of a 64-byte seed d || z (FIPS 203 KeyGen_internal; the same in every
+    language)."""
+    if len(seed) != KEM_SEED_BYTES:
+        raise ValueError("an ML-KEM-768 seed is 64 bytes")
+    return MLKEM768PrivateKey.from_seed_bytes(seed)
+
+
+def kem_public_bytes(key: MLKEM768PrivateKey) -> bytes:
+    """The 1184-byte encapsulation key."""
+    return key.public_key().public_bytes_raw()
+
+
+def kem_public_jwk(key: MLKEM768PrivateKey) -> dict[str, str]:
+    """The KEM key as a JWK: kty, alg, pub — in that order."""
+    return {"kty": _KEM["kty"], "alg": _KEM["alg"], "pub": b64url(kem_public_bytes(key))}
+
+
+def kem_kid(key: MLKEM768PrivateKey) -> str:
+    """RFC 7638 thumbprint of {alg, kty, pub} (sorted, no spaces), SHA-256."""
+    canonical = json.dumps(kem_public_jwk(key), separators=(",", ":"), sort_keys=True).encode("utf-8")
+    return b64url(hashlib.sha256(canonical).digest())
+
+
+def kem_public_bytes_from_jwk(jwk: Any) -> bytes:
+    """The 1184-byte encapsulation key of an ML-KEM-768 JWK {kty: AKP, alg: ML-KEM-768, pub}.
+
+    Raises:
+        ValueError: if the JWK is not an ML-KEM-768 public key that OpenSSL accepts.
+    """
+    if not isinstance(jwk, dict) or jwk.get("kty") != _KEM["kty"] or jwk.get("alg") != _KEM["alg"]:
+        raise ValueError("not an ML-KEM-768 JWK")
+    pub = jwk.get("pub")
+    if not isinstance(pub, str):
+        raise ValueError("not an ML-KEM-768 JWK")
+    try:
+        raw = base64.urlsafe_b64decode(pub + "=" * (-len(pub) % 4))
+    except ValueError:
+        raise ValueError("not an ML-KEM-768 JWK") from None
+    if len(raw) != KEM_PUBLIC_BYTES or b64url(raw) != pub:  # one spelling per key, as the Grid stores it
+        raise ValueError("an ML-KEM-768 public key is 1184 bytes")
+    MLKEM768PublicKey.from_public_bytes(raw)  # the modulus check of FIPS 203 §7.2
+    return raw
+
+
+def kem_encapsulate(public: bytes) -> tuple[bytes, bytes]:
+    """(shared secret, ciphertext) for the encapsulation key `public`; fresh randomness each call."""
+    shared, ciphertext = MLKEM768PublicKey.from_public_bytes(public).encapsulate()
+    return shared, ciphertext
+
+
+def kem_decapsulate(key: MLKEM768PrivateKey, ciphertext: bytes) -> bytes:
+    """The shared secret of `ciphertext` (implicit rejection: a bad ciphertext gives an unrelated
+    secret, never an error, so the AEAD that follows is what refuses it)."""
+    if len(ciphertext) != KEM_CIPHERTEXT_BYTES:
+        raise ValueError("an ML-KEM-768 ciphertext is 1088 bytes")
+    return key.decapsulate(ciphertext)

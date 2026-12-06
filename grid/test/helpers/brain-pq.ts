@@ -4,7 +4,7 @@
  * BrainTokenStore with the same bind-once rule as the MySQL one.
  */
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { kidOf } from '../../src/crypto/suite.js';
+import { kidOf, kemKeyFromSeed, kemPublicJwk } from '../../src/crypto/suite.js';
 import type { BrainTokenRecord, BrainTokenStore } from '../../src/db/stores/brain-token-store.js';
 
 export interface TestKey { readonly priv: KeyObject; readonly jwk: Record<string, string>; readonly alg: string }
@@ -46,6 +46,23 @@ export function pqBindBody(did: string, ed: TestKey, pq: TestKey, issuedAt: numb
     };
 }
 
+/** D-PQC-09: the ML-KEM-768 key of a 64-byte seed, JWK {kty, alg, pub} as the Brains publish it. */
+export function kemKey(seed: Buffer): { jwk: { kty: 'AKP'; alg: 'ML-KEM-768'; pub: string }; seed: Buffer } {
+    return { jwk: kemPublicJwk(kemKeyFromSeed(seed).publicBytes), seed };
+}
+
+/** The register-kem body: the Ed25519 signature, and the ML-DSA-44 one when `pqSigner` is given. */
+export function kemBindBody(did: string, ed: TestKey, kemJwk: Record<string, string>, issuedAt: number, o: { pqSigner?: TestKey | null } = {}) {
+    const message = Buffer.from(JSON.stringify({ purpose: 'noesis-brain-kem-key-v1', brain_did: did, kem_public_key_jwk: kemJwk, issued_at: issuedAt }), 'utf8');
+    return {
+        brain_did: did,
+        kem_public_key_jwk: kemJwk,
+        issued_at: issuedAt,
+        signature: sign(null, message, ed.priv).toString('base64url'),
+        ...(o.pqSigner ? { signature_pq: sign(null, message, o.pqSigner.priv).toString('base64url') } : {}),
+    };
+}
+
 /** An in-memory BrainTokenStore: insert-once (keeping an ML-DSA key issued with, D-PQC-07), bind-once unless an administrator allowed the key (D-PQC-08), as brain-token-store.ts. */
 export function memoryBrainStore() {
     const rows = new Map<string, BrainTokenRecord>();
@@ -61,6 +78,13 @@ export function memoryBrainStore() {
             if (!r || r.revoked || (bound && (r.pqRebindKid ?? null) !== kid)) return false;
             r.pqPublicKeyJwk = { ...jwk };
             r.pqRebindKid = null;
+            return true;
+        },
+        // D-PQC-09: as brain-token-store.ts bindKemKey (a live row without a KEM key; bound for good).
+        async bindKemKey(did: string, jwk: Record<string, unknown>) {
+            const r = rows.get(did);
+            if (!r || r.revoked || (r.kemPublicKeyJwk !== null && r.kemPublicKeyJwk !== undefined)) return false;
+            r.kemPublicKeyJwk = { ...jwk };
             return true;
         },
         // D-PQC-08: as brain-token-store.ts allowPqRebind (a live row with a key bound).

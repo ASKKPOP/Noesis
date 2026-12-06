@@ -2234,4 +2234,12 @@ export const MIGRATIONS: Migration[] = [
         up: `ALTER TABLE brain_tokens ADD COLUMN pq_rebind_kid VARCHAR(64) NULL AFTER pq_public_key_jwk`,
         down: `ALTER TABLE brain_tokens DROP COLUMN pq_rebind_kid`,
     },
+    {
+        // D-PQC-09: the Brain's ML-KEM-768 key {kty: AKP, alg: ML-KEM-768, pub} for hybrid whispers and
+        // P2P offers, bound once. NULL: none bound — that Brain takes classical whispers and offers.
+        version: 99,
+        name: 'brain_token_kem_key',
+        up: `ALTER TABLE brain_tokens ADD COLUMN kem_public_key_jwk JSON NULL AFTER pq_rebind_kid`,
+        down: `ALTER TABLE brain_tokens DROP COLUMN kem_public_key_jwk`,
+    },
 ];

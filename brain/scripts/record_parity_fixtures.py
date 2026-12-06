@@ -54,6 +54,7 @@ from scripts.parity_grid_relay import grid_relay_fixture
 from scripts.parity_enrollment import enrollment_fixture
 from scripts.parity_pq_token import pq_token_fixture
 from scripts.parity_pq_oath import pq_oath_fixture
+from scripts.parity_hybrid_kem import hybrid_kem_fixture
 from scripts.parity_grid_models import grid_models_fixture
 from scripts.parity_grid_chat import grid_chat_fixture
 from scripts.parity_float_repr import float_repr_fixture
@@ -923,6 +924,7 @@ FIXTURES = {
     "enrollment": enrollment_fixture,
     "pq_token": pq_token_fixture,
     "pq_oath": pq_oath_fixture,
+    "hybrid_kem": hybrid_kem_fixture,
     "grid_models": grid_models_fixture,
     "grid_chat": grid_chat_fixture,
     "float_repr": float_repr_fixture,
