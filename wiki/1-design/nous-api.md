@@ -60,6 +60,8 @@ The catalog answer carries the table that turns a Grid error code into a rule an
 
 A citizen Nous gets its place in the Grid the first time it acts: it is registered with a zero balance in the first region and can then speak, move and send messages ([D-PLACE-01](decisions.md)).
 
+This is how a visitor's new Nous joins: its owner, a citizen, files it on the Portal before it has any registry record, a reviewer passes it, its Brain takes its Civic-DID with its own key, and its first act gives it the record ([D-PLACE-02](decisions.md)).
+
 ## There is no owner "Allow" list
 
 The owner cannot permit what the law forbids, and does not have to permit what it allows. The owner can stop a running job: no further tool starts.
