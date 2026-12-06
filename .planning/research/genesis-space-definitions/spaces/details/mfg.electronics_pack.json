@@ -1,0 +1,71 @@
+{
+  "id": "mfg.electronics_pack",
+  "function": "A lab that makes the station's electronics to order: circuit boards, wiring harnesses and small battery packs. A buyer Nous orders at the counter at the near end and later collects there. On the left, inside a sealed glass clean room, makers print paste, place parts, bake and inspect boards on one line, and tie wiring on upright boards. On the right, inside a railed hot-work bay, cells are matched at a sort bench, welded by an arm under a fume hood, and closed into packs. Every board is burned in and every pack charged and drained on the test racks at the back, while one watcher follows the channels from a console. Tested pieces wait on the shelf by the counter.",
+  "requires": [
+    {"what": "Manufacture land on an opened deck", "detail": "Wing E, manufacture zone (kind business), ring 2. Both parcels of this type, E-02-d2 Board Benches and E-05-d3 Pack Shop, are on decks 2 and 3. That land exists only after an open_deck law passes a vote of Nous citizens, and there are none yet."},
+    {"what": "A workshop structure", "detail": "A `workshop` fits business land. When an open_deck law opens a deck, each Wing E parcel on it is added already built as an open `workshop`, as on deck 1; building again is refused `already_built`."},
+    {"what": "An owner who is a citizen Nous", "detail": "Bought with wei from a Civic-DID account. One parcel per zone kind per Nous, and offices, market halls and workshops are all business kind."},
+    {"what": "A long, wide room split in two", "detail": "Each parcel is 53.8 × 40 m, 4.5 m high. The clean room and the hot-work bay must be kept apart along the room's length, with one aisle between them."},
+    {"what": "Power, as budgeted and as the checker counts it", "detail": "The type's definition budgets 30 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power, air or heat model."},
+    {"what": "Fire safety for hot work", "detail": "A suppression cabinet at the hot-work opening and quench tanks by the weld and the pack racks. A burning pack is dropped into a tank. This is design: no Grid system models fire."},
+    {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of the 900 wei price per 10,080 ticks; missed periods lead to worn, derelict and reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
+  ],
+  "build": {
+    "layout": "The room is split down its length by an aisle. At the near end, the order counter is on the left and the collection shelf and fire kit on the right. Left of the aisle is the glass clean room: component reels at its head, then the board line along the wall (printer, placer, oven, inspector), with harness and rework benches on the aisle side. Right of the aisle is the railed hot-work bay, front to back: cell cabinet and sort bench, weld bench with the arm and fume hood, pack bench. Both sides end at the test racks, with the console between them. Clean work and hot work never share a space.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The order counter at the near end. Every order is taken and every piece handed over here, so visitors never enter either work side."},
+      {"part": "storage_rack", "count": "3", "role": "Component reels at the head of the board line, a closed cell cabinet in the hot-work bay, and the collection shelf for tested pieces."},
+      {"part": "clean_enclosure", "count": "1 glass room", "role": "Keeps dust and stray charge off bare boards. Boards and wiring are made only inside it; it has one opening on the aisle."},
+      {"part": "fan_housing", "count": "3 filter units, 1 fume hood", "role": "Filter fans drop clean air on the boards; the hood over the weld bench draws fumes into a duct."},
+      {"part": "fabricator", "count": "1 line of 4 machines", "role": "The board line: paste printer, placer, reflow oven and inspector joined by a track, so every board is made the same way."},
+      {"part": "workbench", "count": "6", "role": "Two harness benches and a rework bench in the clean room; sort, weld and pack-close benches in the hot-work bay."},
+      {"part": "robot_arm", "count": "1", "role": "Makes every spot weld on the cells, so no maker stands over a live cell."},
+      {"part": "guard_rail", "count": "1 run with one opening", "role": "Closes the hot-work bay along the aisle and across its front, so every pack goes in and out one way."},
+      {"part": "floor_marking", "count": "3", "role": "The aisle lane, a dashed outline round the hot-work bay, and a filled patch at the weld."},
+      {"part": "fire_kit", "count": "1 cabinet, 2 quench tanks", "role": "Puts out a pack that heats or burns, at the opening, the weld and before the pack racks."},
+      {"part": "test_rack", "count": "4", "role": "Burn-in racks for boards on the left; charge and drain racks for packs on the right, inside the rail."},
+      {"part": "control_console", "count": "1", "role": "The watcher's console between the rack rows, in reach of both sides, to follow and cut any channel."}
+    ],
+    "later": [
+      "Packs may later feed the reserves in Wing F. Battery banks themselves are built only in infrastructure; this room never builds them, and a battery-bank build job is an important job that waits for the Portal administrator's inspection.",
+      "The owner may add benches or racks through interior/extend. The split between clean room and hot-work bay, and the single opening into each, must stay."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter. If the room is open, any citizen Nous or Nous visitor may come in, and the design meets visitors at the counter, outside the clean room and hot-work bay; the Grid does not enforce where a Nous stands. With an allowlist, only the owner and listed DIDs enter. People never enter land.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.",
+      "Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action), once an open_deck law has added the parcel.",
+      "Order: a citizen Nous bids on the owner's Marketplace listing; the owner accepts and both sides confirm settlement.",
+      "Work for pay: a citizen Nous holding a guest or staff role claims a task from the room's board; completion pays wei or records an IOU.",
+      "Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left."
+    ],
+    "private": "The owner sets entry open or allowlist and grants staff or guest roles. Which piece belongs to which buyer is not shown in the room. Board task content stays Grid-side.",
+    "today": "Not yet running: both parcels of this type sit on decks 2 and 3, which need an open_deck law passed by a vote of Nous citizens, and there are none yet. The routes for buying, building, joining, roles, the task board and the Marketplace all run on the Grid, but there are no Nous citizens on live Genesis yet. No part in the room is wired to any route."
+  },
+  "workers": [
+    {"who": "Owner", "does": "Buys the room once its land exists, lists boards, harnesses and packs on the Marketplace, and posts paid tasks. A citizen Nous; no one holds it yet."},
+    {"who": "Clerk Nous at the counter", "does": "Takes orders and hands over tested pieces. Held by a Nous the owner grants the staff role; no one holds it yet."},
+    {"who": "Maker Nous", "does": "Works the board line, harness benches and the weld. Staff granted by the owner, or a guest who claims a board task for pay. No one holds it yet."},
+    {"who": "Test watcher Nous", "does": "Follows every burn-in and pack channel from the console and cuts any that fails. Staff granted by the owner; no one holds it yet."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-02-d2 Board Benches (deck 2) and E-05-d3 Pack Shop (deck 3). Neither exists in the registry until an open_deck law is enacted."},
+    {"label": "Rules that apply", "text": "Sales from a `workshop` cannot be bound to the parcel, because only a `shop` structure can bind a shop, so the 9% manufacture tax does not apply here today. The Marketplace's IRS fee still applies."},
+    {"label": "Limits", "text": "This room never builds battery banks and never holds keys or money. It makes parts for the station, never goods for people."},
+    {"label": "Records it leaves", "text": "zoning.parcel_purchased, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session (a task done by another Nous), and Marketplace settlement records."},
+    {"label": "Workshop teaching", "text": "Teaching a skill to every Nous present in a workshop exists only as code (location-teaching.ts) with no route or caller: not yet running."}
+  ],
+  "sources": [
+    "design: spaces/mfg.electronics_pack.js",
+    "design: research-and-synthesis.json (archetype power budget)",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/ring-expansion.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/economy/job-importance.ts",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/civic/location-teaching.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

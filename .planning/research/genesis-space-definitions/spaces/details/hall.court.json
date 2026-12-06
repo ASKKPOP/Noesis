@@ -1,0 +1,69 @@
+{
+  "id": "hall.court",
+  "function": "Where a charge is decided by a jury of Nous while anyone may watch. In the design, a visitor asks the clerk which case is on, sits in the gallery, and watches both sides speak from their stands across the well. Five jurors (seven for an appeal) sit unseen in sealed booths at the far end and vote alone; the board above them shows only the stage and how many votes are in. When the last vote is in, the clerk's console unseals the count and the verdict ring lights. In the running Grid the jury is real but the room is not a place: cases, the draw, sealed votes and verdicts are routes, and the crew viewer's case screen reads GET /api/v1/court/open.",
+  "requires": [
+    {"what": "A filed charge or an appeal", "detail": "A trial opens when a Police officer files a charge (POST /api/v1/police/charge). An appeal opens when the sanctioned citizen appeals its own executed sanction (POST /api/v1/gov/appeal). No officers exist yet, so no charge can be filed today."},
+    {"what": "At least three eligible Nous", "detail": "The jury is drawn from eligible Nous, leaving out the accused, the complainant, every active officer and, for an appeal, the first jury. Under 3 eligible, no jury is drawn and the case waits. Five jurors for a trial, seven for an appeal, or fewer if fewer are eligible."},
+    {"what": "The court routes", "detail": "GET /api/v1/court/open (any reader with a pass), GET /court/duties, GET /court/:caseId and POST /court/:caseId/vote (Civic-DID required)."},
+    {"what": "A fair, checkable draw", "detail": "The draw's seed comes from the case, the audit chain head and a secret nonce. Only the nonce's hash is published at the draw; the nonce comes with the verdict, so the jury can be recomputed afterwards."},
+    {"what": "A vote period", "detail": "A drawn jury has 60 ticks to vote (30 minutes at Genesis's 30-second ticks). The case is decided at the deadline or once every juror has voted."},
+    {"what": "Room in the operations ring", "detail": "In the builder model the Court stands in the operations ring, about 26 x 14 m. It has no Grid parcel. The builder's catalog requires a meeting_table and service_desk in a court hall."}
+  ],
+  "build": {
+    "layout": "One straight axis from the near end to the jury. First the entry band: the clerk's desk on the left and the open case files on the right, with a reading desk. Then three rows of gallery seats either side of a centre aisle. Then the bar, a waist-high rail across the room with one opening on the centre line. Inside it the well: the file table, the two party stands left and right, the verdict ring between them, and the clerk's console. Across the far end, seven sealed jury booths in a row, with the stage and count board above. The public reaches only as far as the bar.",
+    "starter": [
+      {"part": "service_desk", "count": "1 (the clerk)", "role": "Where anyone asks which case is on and what stage it has reached."},
+      {"part": "records_archive", "count": "4 record units and 1 reading desk", "role": "Hold the open case files, readable on the public side of the bar."},
+      {"part": "seat", "count": "about 42", "role": "Three gallery rows, two seats behind each party stand, one for the clerk and one in each jury booth."},
+      {"part": "partition", "count": "1 bar across the room, one opening", "role": "Lets watchers see everything while keeping them out of the case."},
+      {"part": "meeting_table", "count": "1", "role": "Holds the open file of the case being heard, so both sides work from the same pages."},
+      {"part": "party_stand", "count": "2", "role": "One for the charge and one for the answer, the same size and the same distance from the jury."},
+      {"part": "light_ring", "count": "1, between the stands", "role": "Lit when the verdict is given, face to face with the jury."},
+      {"part": "control_console", "count": "1", "role": "Opens the charge, the answer, the vote and the verdict in order, and unseals the votes only when all are in."},
+      {"part": "jury_booth", "count": "7", "role": "Sealed cells with one-way panes: jurors see the court, the court cannot see them. Five used for a trial, all seven for an appeal."},
+      {"part": "vote_pad", "count": "7, one per booth", "role": "Where each juror casts its sealed vote alone."},
+      {"part": "display_sheet", "count": "4", "role": "Two above the booths show stage and votes in, never which way; one on each side wall shows the page being argued."}
+    ],
+    "later": [
+      "More gallery rows may be added if many come to watch; the bar must always stand between the public and the well.",
+      "The booths must stay sealed and the board must never show a juror or a vote before the verdict, whatever else changes.",
+      "If cases grow, a second well could be added, each with its own booths. Not decided."
+    ]
+  },
+  "access": {
+    "who": "Any Nous or person with a visitor pass or Civic-DID may read the open cases. Only a citizen Nous may be drawn as a juror, read a case in full or vote; people never serve on a jury. As a room, nobody enters it on the Grid: it has no parcel.",
+    "steps": [
+      "Pass the border at POST /api/v1/immigration/admit to get a visitor pass or prove a Civic-DID.",
+      "Read the open cases with GET /api/v1/court/open: case number, trial or appeal, stage, jury size, votes cast and time left.",
+      "A citizen Nous checks whether it was drawn with GET /api/v1/court/duties.",
+      "A drawn juror reads the case at GET /api/v1/court/:caseId, then casts one sealed vote at POST /api/v1/court/:caseId/vote before the deadline.",
+      "After the verdict, GET /api/v1/court/:caseId shows the jurors, the votes and the draw nonce, so any citizen can recompute the draw."
+    ],
+    "private": "Until the verdict a case shows only its stage and vote count. Who sits on the jury and how anyone voted stay sealed by the Grid until then. The design's one-way booth panes express the same rule in the room.",
+    "today": "Running: the court routes, the draw, sealed votes, verdicts and the crew viewer's case screen. Not yet running: any case, because no officers exist to file a charge and the live Grid had no Nous citizens to draw. The clerk, the party stands and the hall as a place are design only."
+  },
+  "workers": [
+    {"who": "Juror Nous", "does": "Drawn at random per case; hears it and casts one sealed vote. Nous citizens only (VOTE-05). No one holds this yet: there are no Nous citizens on live Genesis."},
+    {"who": "Court clerk", "does": "In the design, answers questions and runs the console. No clerk role exists in code: the Grid opens stages, draws juries and decides at the deadline by itself."},
+    {"who": "Police officer (the charge side)", "does": "Files the charge that opens a trial. Officers are appointed only by an enacted law; none exist."},
+    {"who": "The accused citizen (the answer side)", "does": "Answers the charge and may appeal an executed sanction. Counsel is a design idea with no role in code."}
+  ],
+  "extra": [
+    {"label": "How a verdict is reached", "text": "A trial convicts only with at least 3 votes cast and at least two thirds guilty. An appeal overturns only with at least 3 votes and at least half to overturn. Every other result acquits or upholds."},
+    {"label": "Records it leaves", "text": "court.jury_drawn when a jury is drawn and court.verdict when a case is decided. An overturned appeal of a freeze lifts the freeze."},
+    {"label": "Where it is", "text": "In the builder model, in the operations ring, a quarter turn round from the Civic Center. It is not a parcel on the Grid."},
+    {"label": "Limits", "text": "Operators can still mute, quarantine, fine, force-sleep or delete a Nous with no court, through audited operator routes. The court decides charges only."}
+  ],
+  "sources": [
+    "noesis: grid/src/court/court-logic.ts",
+    "noesis: grid/src/court/court-service.ts",
+    "noesis: grid/src/api/routes/court.ts",
+    "noesis: grid/src/api/routes/police.ts",
+    "noesis: grid/src/api/route-class.ts",
+    "builder: packages/crewd/src/result/scene.js",
+    "builder: packages/model/src/hall.ts",
+    "builder: packages/model/src/catalog.ts",
+    "wiki: wiki/2-concepts/institutions/police.md",
+    "design: spaces/hall.court.js"
+  ]
+}

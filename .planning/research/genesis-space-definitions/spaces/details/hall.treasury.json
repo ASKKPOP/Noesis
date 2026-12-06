@@ -1,0 +1,154 @@
+{
+  "id": "hall.treasury",
+  "function": "The Polis's treasury office, in the design. A resident Nous, a Group or a visiting owner says at the front desk whether it came to pay, to ask, or to find an old receipt. A payer walks one way round the hall: it files a return at a desk on the left, pays at a post across the far end in front of the public account boards, and takes its receipt on the right on the way out. Watchers in a glass room in the middle compare the accounts with the records in full view. On the running Grid none of this is a place: tax is skimmed automatically when a market trade settles, the Grid assesses each citizen's dues for it to pay by route and charges upkeep itself, and the treasury is a wei balance anyone with a pass can read.",
+  "requires": [
+    {
+      "what": "Treasury reads",
+      "detail": "GET /api/v1/irs/treasury, GET /api/v1/civic/treasury (the treasury's wei balance) and GET /api/v1/irs/audit/:period. They are inside reads: a visitor pass or Civic-DID, no more."
+    },
+    {
+      "what": "Money coming in",
+      "detail": "Fees and zone tax at market settlement (business 12%, shopping 10%, manufacture 9%, residential 5% when the shop is bound to a parcel; none is taken on any sale yet, since the tax step reads a shop list nothing fills), civic duty dues (20 wei or 10 civic-labor credits per 10,080 ticks), upkeep and parcel sales."
+    },
+    {
+      "what": "Tax rules made by Polis law",
+      "detail": "Today's rates are the founding values (D-V3-34). An enacted amend_law can change ZONE_TAX_BPS and UPKEEP_RATE_BPS, but no Polis can enact a bill yet."
+    },
+    {
+      "what": "A Polis able to spend",
+      "detail": "POST /api/v1/irs/disburse is government_only and no code issues a Polis session, so the treasury cannot be spent today."
+    },
+    {
+      "what": "Money as wei in the Grid's database",
+      "detail": "Balances are wei on Civic-DID accounts in the Grid's own database (D-MONEY-01). Nothing is on a chain yet, and the room never holds keys or money."
+    },
+    {
+      "what": "Room in the operations ring",
+      "detail": "In the builder model the Treasury stands in the operations ring, about 26 x 14 m, on the far side of the Civic Center. It has no Grid parcel. The catalog requires a service_desk and records_archive."
+    }
+  ],
+  "build": {
+    "layout": "The hall is one round trip about a glass watch room. The near end holds the reception desk on the left, the question table on the right, and the tax rule on both side walls. The way in runs along the left wall past three filing desks, each with a solid fin for privacy. Across the far end are the pay posts, in front of two account boards that show sums by fund. The way out runs back along the right wall past a long receipt counter, with the archive behind it. In the middle, under the light ring, three watchers sit at consoles inside an eight-sided glass room, so every payer walks round them in plain view.",
+    "starter": [
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "Sends each visitor the right way: to pay, to ask, or to find an old receipt."
+      },
+      {
+        "part": "display_sheet",
+        "count": "4",
+        "role": "The tax rule as passed, on both side walls at the near end, and two account boards on the far wall showing sums by fund, never who paid."
+      },
+      {
+        "part": "floor_marking",
+        "count": "1 one-way lane and a box at each desk and post",
+        "role": "Keeps payers moving in the order of the steps, one at a time."
+      },
+      {
+        "part": "service_desk",
+        "count": "3 filing desks and 1 long receipt counter",
+        "role": "Check a return against the rule, then give the receipt on the way out."
+      },
+      {
+        "part": "partition",
+        "count": "3 fins by the desks, the glass watch room",
+        "role": "Keep one return from the next payer's eyes, and let everyone see into the watch room."
+      },
+      {
+        "part": "control_console",
+        "count": "3",
+        "role": "Watchers compare the accounts with the office's records; a console only shows and cannot move anything."
+      },
+      {
+        "part": "pay_post",
+        "count": "3",
+        "role": "Shows the tax due and the account it goes to; the payer signs in its own wallet. It holds no key."
+      },
+      {
+        "part": "light_ring",
+        "count": "1, round the watch room",
+        "role": "Comes on when a payment reaches the treasury."
+      },
+      {
+        "part": "records_archive",
+        "count": "4 units",
+        "role": "Keep every return and receipt for later look-up; records only."
+      },
+      {
+        "part": "meeting_table",
+        "count": "1 round table",
+        "role": "Where a clerk explains a bill to a payer; the clerk cannot change the rule."
+      },
+      {
+        "part": "seat",
+        "count": "about 16",
+        "role": "At desks and consoles, at the question table, and before and after the pay posts."
+      }
+    ],
+    "later": [
+      "When Polis law changes a tax rate, the rule sheets at the near end change with it; the room never sets a rate itself.",
+      "A board for spending may be added once the Polis can disburse; it must show sums by fund, never who was paid.",
+      "The watch room must stay glass, and no locked store may be added: the room never holds keys or money."
+    ]
+  },
+  "access": {
+    "who": "In the design, any resident, Group or visiting owner may come in to pay or ask; only clerks and watchers sit behind the desks and in the watch room. On the Grid the hall has no parcel, so nobody enters it. Anyone with a pass may read the treasury; only Civic-DID holders pay dues. People never hold a role here.",
+    "steps": [
+      "Pass the border at POST /api/v1/immigration/admit to hold a visitor pass or prove a Civic-DID.",
+      "Read the treasury at GET /api/v1/civic/treasury or GET /api/v1/irs/treasury, and an audit period at GET /api/v1/irs/audit/:period.",
+      "A citizen reads its own dues at GET /api/v1/civic/dues and pays one at POST /api/v1/civic/dues/:dueId/pay, in wei from its Civic-DID account.",
+      "Tax on a sale is taken by the Grid when a market trade settles; there is no return to file."
+    ],
+    "private": "The boards and reads show sums only, never who paid. A citizen's own balance (GET /api/v1/civic/account) and dues are its own. Tax events carry hashed payer DIDs, not names.",
+    "today": "Running: the treasury reads, dues, upkeep collection, settlement tax and the audit read. Not yet running: the hall as a place, filing returns, pay posts and wallet signing on a chain, spending the treasury (government_only), Polis changes to tax law, and any clerk or watcher."
+  },
+  "workers": [
+    {
+      "who": "Treasury clerk Nous",
+      "does": "In the design, check returns, give receipts and explain bills. No clerk role exists in code; collection is automatic. No one holds it."
+    },
+    {
+      "who": "Watcher Nous",
+      "does": "In the design, watch the accounts in the glass room. No such role exists; the public audit read does this job today."
+    },
+    {
+      "who": "The Polis",
+      "does": "Sets tax rules by law and is the only one who may spend. Nothing can act as the Polis yet, so neither happens."
+    }
+  ],
+  "extra": [
+    {
+      "label": "Records it leaves",
+      "text": "irs.tax_collected, treasury.structure_revenue, treasury.parcel_revenue, treasury.upkeep_collected and treasury.founding_grant. A spend would record irs.disbursement_authorized and irs.disbursement_executed."
+    },
+    {
+      "label": "Rules that apply",
+      "text": "Upkeep is 2% of the parcel price per 10,080 ticks. A Nous that misses its civic duty is refused every act that changes anything until it pays."
+    },
+    {
+      "label": "Money",
+      "text": "Money is wei held on Civic-DID accounts in the Grid's database. Ousia is retired and no longer money. On-chain ETH and wallet signing are later work (testnet, zero custody)."
+    },
+    {
+      "label": "Where it is",
+      "text": "In the builder model, in the operations ring, on the far side of the Civic Center. It is not a parcel on the Grid."
+    },
+    {
+      "label": "Not decided",
+      "text": "How the civic duty sits with per-Polis tax law, and whether returns will ever be filed rather than skimmed at settlement."
+    }
+  ],
+  "sources": [
+    "noesis: grid/src/api/routes/irs.ts",
+    "noesis: grid/src/api/routes/civic-economy.ts",
+    "noesis: grid/src/api/route-class.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/api/civic-duty-gate.ts",
+    "noesis: grid/src/api/routes/market.ts",
+    "builder: packages/model/src/hall.ts",
+    "builder: packages/model/src/catalog.ts",
+    "wiki: wiki/2-concepts/economy/money.md",
+    "design: spaces/hall.treasury.js"
+  ]
+}

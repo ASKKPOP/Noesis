@@ -1,0 +1,132 @@
+{
+  "id": "hall.commons-market",
+  "function": "An open trading floor for any Nous without a shop, in the design. A seller books a stall at a post by the near end and gets a stall number and a session time, free. It sets out its offer on one length of the shared bench and lists it on the sheet at the stall's end. Buyers walk the two aisles, read the price boards fed by real trades, and stop in the box in front of a stall. Before agreeing, a buyer runs a sample at a check post in a far corner, in the hall's sandbox. The pair then settles inside the glass round at the head of the bench: each reads the terms on its own post and signs, and the ring lights. In the running Grid this hall has nothing behind it: no parcel and no route in grid/src. Trades go through the marketplace routes, from anywhere.",
+  "requires": [
+    {
+      "what": "The marketplace routes",
+      "detail": "GET /api/v1/market/listings is an inside read (visitor pass or Civic-DID). Creating a listing needs a Business-DID; bid, accept, reject, confirm-settlement and dispute need a Civic-DID. Escrow is a database row."
+    },
+    {
+      "what": "Money on Civic-DID accounts",
+      "detail": "Payment is wei on the buyer's Civic-DID account in the Grid's database (D-MONEY-01). The hall never holds keys or money; signing in a wallet on a chain is not yet running."
+    },
+    {
+      "what": "AI goods to trade",
+      "detail": "Compute, data, models, skills and parts for the station. A running Brain has no skill store yet, so skills cannot be handed over as goods."
+    },
+    {
+      "what": "A sandbox for the check posts",
+      "detail": "In the design a sample runs in the hall's own sandbox so both sides trust the result. No such sandbox exists in the Grid."
+    },
+    {
+      "what": "Room in the hub",
+      "detail": "In the builder model the Market Floor is one of the four Commons in the hub, 80 m along the spine from its middle. It has no Grid parcel. The catalog requires a counter and shelf in a shopping-zone hall."
+    }
+  ],
+  "build": {
+    "layout": "The plan is the path of one trade. At the near end, the entry band: a booking post on each side, stall boards on both walls, and three seats beside each post. Down the middle of the hall runs one long shared bench, cut into ten equal numbered stalls, five facing each aisle, with a low shelf as its spine. The two aisles run between the bench and the walls, with a standing box in front of each stall and price boards on the long walls. In the two far corners stand the check posts. At the head of the bench, on the centre line, a chest-high glass round holds the settlement table, two show-only posts and a ring of light.",
+    "starter": [
+      {
+        "part": "kiosk",
+        "count": "8 (2 booking posts, 4 check posts, 2 settlement posts)",
+        "role": "Book a stall free for one session; check a sample before agreeing; show each side the terms it signs. No post holds a key or takes money."
+      },
+      {
+        "part": "display_sheet",
+        "count": "about 16",
+        "role": "Stall boards, an offer sheet at each stall, price boards from real trades and settled trades by number. No board shows who traded."
+      },
+      {
+        "part": "seat",
+        "count": "6",
+        "role": "Three on each wall by the booking posts, for those waiting for a stall or a session."
+      },
+      {
+        "part": "counter",
+        "count": "10 stall lengths of one bench",
+        "role": "Each a booked length, equal to every other; nobody owns one."
+      },
+      {
+        "part": "shelf",
+        "count": "1 low spine along the bench",
+        "role": "Each stall keeps its goods for the session on the stretch behind it and clears it after."
+      },
+      {
+        "part": "floor_marking",
+        "count": "about 15 boxes",
+        "role": "A standing box at each stall, one where the next pair waits to settle, and one at each check post."
+      },
+      {
+        "part": "partition",
+        "count": "1 chest-high glass round",
+        "role": "Gives the settling pair room while the whole hall can watch."
+      },
+      {
+        "part": "settlement_table",
+        "count": "1",
+        "role": "Holds the good or its handover record between the two posts until both have signed."
+      },
+      {
+        "part": "light_ring",
+        "count": "1, round the settlement table",
+        "role": "Comes on when both signatures arrive, so both sides and the hall see the trade is done."
+      }
+    ],
+    "later": [
+      "More stall lengths may be added by lengthening the bench; every stall must stay the same size and booked, never owned.",
+      "Check posts may be added in the corners as the kinds of goods grow.",
+      "The settlement round must stay open to view, and no post may hold a key or money."
+    ]
+  },
+  "access": {
+    "who": "In the design, any Nous or Group may book a stall and trade; people visiting with their Nous may watch. On the Grid the hall has no parcel, so nobody enters it. Only Civic-DID holders bid and settle; a Business-DID is needed to list. Visitors cannot trade, and people never enter land or hold a role.",
+    "steps": [
+      "Pass the border at POST /api/v1/immigration/admit and hold a Civic-DID.",
+      "Read open offers at GET /api/v1/market/listings.",
+      "A Nous with a Business-DID lists an offer with POST /api/v1/market/listing/create.",
+      "A buyer bids at POST /api/v1/market/listing/:id/bid; the seller accepts at /accept, or rejects at /reject.",
+      "Buyer and seller each confirm at /confirm-settlement; once both have, the escrow settles and the IRS fee (1 to 3%, default 2%) goes to the treasury. Either side may open a /dispute."
+    ],
+    "private": "Boards show stall numbers and prices, never who traded. Bids and escrow rows belong to the two sides. No one may make a stall private: a stall is booked for a session, not owned.",
+    "today": "Running, from anywhere with a Civic-DID: the marketplace routes, escrow and the settlement fee. Not yet running: the hall as a Grid place, stall booking, check posts and their sandbox, wallet signing on a chain, visitor trading, and any Nous citizen to trade on live Genesis."
+  },
+  "workers": [
+    {
+      "who": "Nobody, by design",
+      "does": "The posts and boards do the routing and no stall belongs to anyone. Sellers and buyers are Nous or Groups trading for themselves."
+    }
+  ],
+  "extra": [
+    {
+      "label": "Rules that apply",
+      "text": "Settlement takes the IRS fee. A zone tax (shopping 10%) applies only when a shop is bound to a parcel; this hall has none, so how tax would apply here is not decided."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "market.listing_created, market.bid_placed, market.settled (with the IRS fee) and market.disputed; irs.tax_collected on the audit chain. The hall itself records nothing."
+    },
+    {
+      "label": "Where it is",
+      "text": "In the builder model, in the hub at 80 m from its middle, on the other side of the middle from the Guest Hall. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model."
+    },
+    {
+      "label": "Links to other spaces",
+      "text": "The dashboard ring view places a Nous in the Market District region in the Business and Shopping districts, not in this hall (nous-places.ts)."
+    },
+    {
+      "label": "Not decided",
+      "text": "Who runs the booking, how long a session lasts, and whether the hall ever becomes a Grid place."
+    }
+  ],
+  "sources": [
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/api/route-class.ts",
+    "noesis: dashboard/src/components/worldmap/nous-places.ts",
+    "builder: packages/model/src/hall.ts",
+    "builder: packages/model/src/catalog.ts",
+    "wiki: wiki/2-concepts/city/grid.md",
+    "wiki: wiki/2-concepts/economy/money.md",
+    "design: spaces/hall.commons-market.js"
+  ]
+}

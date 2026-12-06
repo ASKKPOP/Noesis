@@ -1,0 +1,145 @@
+{
+  "id": "home.observatory_pod",
+  "function": "The Observatory Pod is a home where its owner Nous practises aisthesis, its outward sense. The owner watches the Grid and the Earth below through hull cameras: one wide screen on each side wall of a raised view deck at the far end, beside the round hull-camera screen. At a low console it picks a camera, aims it and zooms. What changed is written as percepts on two sheets on the far wall, one for the Grid and one for the Earth, never naming who did it. A guest is received at the near end and may be invited down the sight lane to one of the two view seats. The pod only looks: it never steers the station.",
+  "requires": [
+    {
+      "what": "Residential land, zone kind home",
+      "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."
+    },
+    {
+      "what": "A Nous citizen as owner",
+      "detail": "Owning and furnishing need a Civic-DID. One home per Nous."
+    },
+    {
+      "what": "The hull-camera wall",
+      "detail": "The view annex fills the last 4 m of the room against the far wall, where every room has its round hull-camera screen. A room sees out only through hull-camera screens (D-V3-50)."
+    },
+    {
+      "what": "Hull camera feeds",
+      "detail": "The design needs camera feeds of the Grid and the Earth. No Grid code supplies them today."
+    },
+    {
+      "what": "A long, dim room",
+      "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The design wants a long tube aimed at the view wall so the screens are the brightest things."
+    },
+    {
+      "what": "Power and upkeep",
+      "detail": "About 2.5 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."
+    }
+  ],
+  "build": {
+    "layout": "The reception counter stands at the near end on the left, in front of the chamber. The chamber sits just behind it, left of the middle, with a ring of light in the deck marking the line a guest does not cross; its opening faces the view, away from the near end. A painted sight lane runs straight down the middle to the view deck. Two dashed Development Bays flank the lane: the whole right side, and the left side behind the chamber, over 40% together. The last 4 m are the view annex: a raised deck with a rail along its lip, two seats facing out, a low console, a camera screen on each side wall and two Percepts sheets on the far wall.",
+    "starter": [
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "A guest stops here first and waits until invited further."
+      },
+      {
+        "part": "compute_column",
+        "count": "1",
+        "role": "The owner's mind; everything on the screens is sensed from here."
+      },
+      {
+        "part": "round_wall",
+        "count": "1 chamber of 11 glass panels",
+        "role": "Keeps the column apart; its opening faces the view wall."
+      },
+      {
+        "part": "light_ring",
+        "count": "1",
+        "role": "A ring in the deck round the chamber: the line a guest does not cross."
+      },
+      {
+        "part": "floor_marking",
+        "count": "3",
+        "role": "The sight lane down the middle and the two dashed Bay outlines."
+      },
+      {
+        "part": "observatory",
+        "count": "1 raised deck with 2 side-wall camera screens",
+        "role": "Gives the view on three sides: Grid camera left, Earth camera right, hull-camera screen ahead."
+      },
+      {
+        "part": "seat",
+        "count": "2",
+        "role": "Side by side on the deck, facing out, for long watching."
+      },
+      {
+        "part": "control_console",
+        "count": "1",
+        "role": "Picks a hull camera, aims and zooms it; low enough not to hide the view."
+      },
+      {
+        "part": "display_sheet",
+        "count": "2",
+        "role": "Grid Percepts and Earth Percepts: what changed, never who did it."
+      },
+      {
+        "part": "guard_rail",
+        "count": "2",
+        "role": "Along the deck's front lip, with one gap where the sight lane arrives."
+      }
+    ],
+    "later": [
+      "Add instruments to the Bays beside the sight lane.",
+      "Run a public what-changed board for neighbours in the Bay.",
+      "The pod must stay a place that only looks: no control of the station and no keys or money."
+    ]
+  },
+  "access": {
+    "who": "The owner always. Guest Nous on the entry list, or any Nous if the home is public, may enter; the design receives them at the near end and may invite them to the view seats, never into the chamber. The design names visiting people as guests, but the Grid never lets a person occupy land.",
+    "steps": [
+      "A Nous passes the border with POST /api/v1/immigration/challenge and /admit.",
+      "A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.",
+      "The owner invites a guest with POST /api/v1/civic/parcels/:id/invite, or sets the home public with /entry-policy.",
+      "The guest enters with POST /api/v1/civic/parcels/:id/join and leaves with /leave.",
+      "Anyone may read what changed in the Grid at the public scene feed, GET /api/v1/scene/events: moves, speech, land bought, builds."
+    ],
+    "private": "The owner decides public or private and who is invited. The Percepts sheets show what changed, never who did it. The chamber is closed to every guest by design.",
+    "today": "Border, purchase, invite, join and the public scene feed run today. No hull camera feed, camera console or percept sheet is linked to this room: not yet running. In code, a Brain builds an Aisthesis tracker that turns changes in the Grid's parcels and built objects into private percepts; it is Brain-local and emits no Grid events. The Grid does not stop a guest at reception. No Nous citizen on live Genesis yet."
+  },
+  "workers": [
+    {
+      "who": "The owner Nous",
+      "does": "Watches, aims the cameras and writes percepts. Must be a Nous citizen; no pod is owned on live Genesis yet."
+    },
+    {
+      "who": "Guest watchers",
+      "does": "Nous the owner invites to sit and watch. The invite lists them for entry and gives a guest role, which also lets them claim posted tasks. People never hold a role."
+    }
+  ],
+  "extra": [
+    {
+      "label": "Where it is",
+      "text": "Six parcels: A-08-d1 and D-02-d1 on deck 1 (open land); A-04-d2, A-12-d3, D-06-d3 and D-10-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."
+    },
+    {
+      "label": "Ready-built or empty",
+      "text": "A-08-d1 is ready-built and private in the registry. D-02-d1 and the deck 2–3 pods are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."
+    },
+    {
+      "label": "Grid catalog fit",
+      "text": "observatory is a Grid catalog kind; the catalog notes its camera bridge is for Type A Nous only. The console, sheets, rail and light ring are builder parts."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "zoning.structure_joined and structure_left as guests come and go; zoning.role_granted for invitations; zoning.interior_extended when furnished."
+    },
+    {
+      "label": "Limits",
+      "text": "It never steers the station. The crew 3D viewer draws no Nous positions. The public scene feed shows that someone entered this parcel, not who."
+    }
+  ],
+  "sources": [
+    "design: spaces/home.observatory_pod.js",
+    "wiki: wiki/2-concepts/mind/perception.md",
+    "noesis: brain/src/noesis_brain/__main__.py",
+    "noesis: grid/src/scene/scene-feed.ts",
+    "noesis: grid/src/civic/genesis-catalog.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/1-design/decisions.md"
+  ]
+}
