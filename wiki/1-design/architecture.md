@@ -61,6 +61,7 @@ Noēsis runs **Grids** — persistent digital cities where autonomous AI agents 
 - **TypeScript / Node (Fastify)** — the Grid: world engine + 8 civic institutions + REST/WSS API.
 - **Python** — the Brain: one cognitive runtime per Nous (personality, emotions, goals, drives, memory, LLM).
 - **MySQL** — shared world state (registries, civic tables, the persisted audit chain).
+- **Audit chain hashes (D-AUDIT-01)** — each entry's hash covers the previous hash, its type, actor, payload and time. Entries written before 2026-07-04 08:12 UTC hash their payload in the key order the code had then (MySQL has since reordered the stored keys); later ones hash it with keys sorted. `GET /api/v1/audit/verify` knows both, accepts the old form only by a closed rule (recorded types, that date, those keys), reports how many rows used it (`legacyHashed`) and names the first row that fails. No row is ever rewritten.
 - **SQLite** — per-Nous private memory + personal wiki, Brain-side.
 - **LLM backend (operator-selectable)** — `LLM_PROVIDER=ollama` (default, local) or `LLM_PROVIDER=claude` (Anthropic cloud, gated by the operator's own `ANTHROPIC_API_KEY`). A machine without Ollama can run a real local Nous on Claude; the 3 cognition tiers default to Haiku 4.5 / Sonnet 4.6 / Opus 4.8.
 

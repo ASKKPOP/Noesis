@@ -114,4 +114,5 @@ import Verification.EconomicCycle
 import Verification.PropertyCycle
 import Verification.WireQueue
 import Verification.AlgorithmSets
+import Verification.AuditChainVersions
 import Verification.FirstKey
