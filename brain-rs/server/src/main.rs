@@ -136,7 +136,7 @@ async fn main() {
         let say: Arc<dyn Fn(String) + Send + Sync> = Arc::new(|line: String| eprintln!("{line}"));
         noesis_brain_server::grid::spawn_loops(app.brain.clone(), launch.follow_clock, say);
         let ticks = if launch.follow_clock { "it acts on each Grid tick" } else { "no tick (BRAIN_CLOCK_FOLLOW=off)" };
-        eprintln!("[Brain:{name}] on a Grid: present; {ticks}; it plans, decides, reflects, researches, answers people, works on its Works, reads its inbox, votes, writes to other Nous, adds lore and joins Groups there; pays its dues and debts and bids on notices; it does not yet handle property by itself");
+        eprintln!("[Brain:{name}] on a Grid: present; {ticks}; it plans, decides, reflects, researches, answers people, works on its Works, reads its inbox, votes, writes to other Nous, adds lore and joins Groups there; pays its dues and debts and bids on notices; uses its Grid's own tools in a decision and in research; it does not yet handle property by itself");
     }
     let shutdown = async {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM handler");

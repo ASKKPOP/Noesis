@@ -344,10 +344,17 @@ impl Brain {
         if let Some(places) = &places {
             self.lock_mind().place = Some(places.here_name.clone());
         }
+        // `_chat_grid_tools`: the Grid's tools when its catalog can be read and offers some.
+        let grid_tools = self.cycle_grid_tools(tick).await;
         let lesson_refs: Vec<&str> = lessons.iter().map(String::as_str).collect();
-        let prompt = build_decision_prompt(&goal, task.as_ref().map(|t| t.description.as_str()), &lesson_refs, places.as_ref());
-        let options =
-            Options { system_prompt: Some(system), temperature: 0.7, max_tokens: 256, json_mode: true, ..Options::default() };
+        let prompt = build_decision_prompt(&goal, task.as_ref().map(|t| t.description.as_str()), &lesson_refs, places.as_ref(), grid_tools.is_some());
+        let options = Options {
+            system_prompt: Some(system.clone()),
+            temperature: 0.7,
+            max_tokens: 256,
+            json_mode: true,
+            ..Options::default()
+        };
         let Some(text) = self.ask(&prompt, &options).await else { return };
         let Some(decision) = parse_decision(&text) else { return };
         let get = |k: &str| json::get(&decision, k);
@@ -391,7 +398,13 @@ impl Brain {
                 link.post_actions(tick, vec![step_action("move", "", "", region)]).await;
                 self.remember(&format!("Walked from {} to {}", places.here_name, dest.name), tick);
             }
-            _ => {} // `use_grid` is not offered here yet (PR 3b)
+            // Only when it was offered: the Grid's tools were usable when the question was put.
+            Some(Value::Str(a)) if a == "use_grid" => {
+                let Some(grid_tools) = grid_tools else { return };
+                let note = first(&text_of("note"), 300);
+                self.use_grid(tick, &grid_tools, &system, &goal, &note).await;
+            }
+            _ => {}
         }
     }
 

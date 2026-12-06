@@ -92,8 +92,8 @@ pub fn places_from(did: &str, roster: &[Value], regions: &[Value], connections: 
 }
 
 /// Fast actor: one small step now. `work_task` is offered only when there is a task, `move` only
-/// when there is a place to walk to.
-pub fn build_decision_prompt(goal_desc: &str, task_desc: Option<&str>, lessons: &[&str], places: Option<&Places>) -> String {
+/// when there is a place to walk to, `use_grid` only when the Grid's tools are usable.
+pub fn build_decision_prompt(goal_desc: &str, task_desc: Option<&str>, lessons: &[&str], places: Option<&Places>, grid_tools: bool) -> String {
     let task_desc = task_desc.filter(|t| !t.is_empty());
     let mut lines = vec![
         "Decide what to do right now, in one small step.".to_string(),
@@ -122,6 +122,10 @@ pub fn build_decision_prompt(goal_desc: &str, task_desc: Option<&str>, lessons: 
     options.push(r#"- {"action": "speak", "text": "<something short worth saying publicly>"}"#);
     if places.is_some() {
         options.push(r#"- {"action": "move", "to": "<id of one place listed above>"}"#);
+    }
+    if grid_tools {
+        // D-MIND-16: act through the Grid's own API; the Grid's law decides each call
+        options.push(r#"- {"action": "use_grid", "note": "<what to find out or do with your Grid's tools>"}"#);
     }
     options.push(r#"- {"action": "rest", "note": "<why>"}"#);
     lines.extend([String::new(), "Choose exactly ONE and respond with ONLY that JSON object:".to_string(), options.join("\n")]);
