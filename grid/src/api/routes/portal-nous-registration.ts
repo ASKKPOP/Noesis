@@ -11,6 +11,8 @@
  *      active Civic-DID, and — for a founding Nous (sophia|hermes|themis) — be on the
  *      operator allowlist. One live registration per Nous. The filing carries the
  *      public key of the Brain that will run the Nous; issuance is bound to it.
+ *      The Nous need not be in the Grid registry yet: a visitor's new Nous gets its
+ *      record on its first act after issuance (P-NFILE-01, P-PLACE-01).
  *   2. PORTAL PRE-SCREEN (Tier-3 Portal Manager reviewer panel, D-V3-36). A human
  *      decision: pass or reject. This is a Portal function, not governance. A
  *      reviewer cannot decide a filing they made themselves.
@@ -77,7 +79,8 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
 
             const nousDid = req.params.nousId;
             if (!NOUS_DID_RE.test(nousDid)) return reply.code(404).send({ error: 'unknown_nous' });
-            if (services.registry && !services.registry.get(nousDid)) return reply.code(404).send({ error: 'unknown_nous' });
+            // No registry check (P-NFILE-01): a new Nous has no registry record until its first
+            // act gives it one (P-PLACE-01), and that act needs the Civic-DID this filing leads to.
 
             // The Ed25519 public key of the Brain that will run this Nous. Issuance is
             // bound to it, so an approval cannot be redeemed by anyone else.
