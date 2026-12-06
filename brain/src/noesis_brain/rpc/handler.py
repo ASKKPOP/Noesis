@@ -240,6 +240,7 @@ class BrainHandler:
         self._pending_distill: list[str] = []
         # W-B: social/civic cycle — outreach, teaching, lore, commit-reveal voting.
         self._last_social_tick = -10_000
+        self._social_inflight = False  # one cycle at a time (decision D2)
         self._last_reveal_tick = -10_000
         self._last_conversation_tick = -10_000
         self._conversation_inflight = False  # one cycle at a time (decision D2)
@@ -2192,8 +2193,8 @@ class BrainHandler:
     _SOCIAL_COOLDOWN_TICKS = 60
 
     def _should_run_social_cycle(self, tick: int) -> bool:
-        """Social timescale: live-wired minds only + cooldown."""
-        if self._grid_wire_client is None or self.llm is None:
+        """Social timescale: live-wired minds only, cooldown, and one at a time."""
+        if self._grid_wire_client is None or self.llm is None or self._social_inflight:
             return False
         return (tick - self._last_social_tick) >= self._SOCIAL_COOLDOWN_TICKS
 
@@ -2361,7 +2362,9 @@ class BrainHandler:
                 pid = decision.get("proposal_id")
                 choice = decision.get("choice")
                 chosen = next((p for p in open_props if p.get("proposal_id") == pid), None)
-                if chosen is not None and choice in ("yes", "no", "abstain"):
+                # A text id only: the Grid takes no other, and the reveal cycle looks
+                # ballots up by text, so one held under a number would be dropped.
+                if chosen is not None and isinstance(pid, str) and choice in ("yes", "no", "abstain"):
                     self._pending_actions.append(
                         build_commit_action(pid, choice, self.did, self._governance_state)
                     )
@@ -2383,6 +2386,8 @@ class BrainHandler:
                     )
         except Exception as exc:  # never let a social cycle take down the tick
             log.warning("[Brain] social cycle failed: %s", exc)
+        finally:
+            self._social_inflight = False
 
     def _social_memory(self, content: str, tick: int) -> None:
         if self.memory is not None and hasattr(self.memory, "record_event"):
@@ -2615,6 +2620,7 @@ class BrainHandler:
         # temperature/purpose, and reveals must never wait behind a busy mind).
         if self._should_run_social_cycle(tick) and await self._mind_awake(tick):
             self._last_social_tick = tick
+            self._social_inflight = True  # reset by the cycle itself, in its finally
             import asyncio as _asyncio
             _asyncio.create_task(self._run_social_cycle(tick))
         # The second half of a vote: no model, no rest gate (D-VOTE-01).

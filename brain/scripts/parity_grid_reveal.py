@@ -37,7 +37,7 @@ from scripts.parity_local import _rows
 from scripts.parity_mind import KAI, NOW, NOW_FORM, _mask
 
 PROPOSALS = "/api/v1/governance/proposals"
-NOT_PORTED = ("tool", "economic", "property", "social", "conversation", "peer_inbox", "work")
+NOT_PORTED = ("tool", "economic", "property", "conversation", "peer_inbox", "work")
 ODD_ID = "pid with space/?x=1&y=#%2F 별"
 NONCE = "0123456789abcdef0123456789ABCDEF"
 

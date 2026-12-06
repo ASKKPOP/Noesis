@@ -32,6 +32,7 @@ pub mod mind;
 pub mod own_tools;
 pub mod reveal;
 pub mod schema;
+pub mod social;
 pub mod store;
 pub mod tick;
 pub mod tls;

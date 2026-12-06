@@ -81,6 +81,7 @@ async fn grid(State(world): State<Arc<Mutex<World>>>, request: Request) -> Respo
 
 fn kind(body: &str) -> &'static str {
     [
+        (stub::SOCIAL_MARKER, "social"),
         ("You are planning how to pursue", "plan"),
         ("Decide what to do right now", "decision"),
         ("You are building this Work", "act"),
@@ -184,6 +185,7 @@ async fn works_on_a_grid_do_what_python_does() {
         let world = Arc::new(Mutex::new(World {
             replies: scenario["model"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_array().unwrap().clone()))
                 .chain([("tags".to_string(), scenario["tags"].as_array().unwrap().clone())])
+                .chain([stub::social_idle()])
                 .collect(),
             ..World::default()
         }));
