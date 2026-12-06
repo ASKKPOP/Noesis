@@ -136,18 +136,25 @@ impl Brain {
         let inbox = self.inbox_due(tick);
         let work = self.work_due(tick);
         let social = self.social_due(tick);
-        let wanted = due.tool || due.plan || due.decide || due.reflect || work.is_some() || social.is_some();
+        let economic = self.economic_due(tick);
+        let wanted = due.tool || due.plan || due.decide || due.reflect || work.is_some() || social.is_some() || economic.is_some();
         let awake = if wanted { Some(self.llm.is_available().await) } else { None };
         // With no model the Nous rests; the body went on without it.
         let due = if awake == Some(true) { due } else { MindDue::default() };
         let work = work.filter(|_| awake == Some(true));
         let social = social.filter(|_| awake == Some(true));
+        let economic = economic.filter(|_| awake == Some(true));
         let mut started = Vec::new();
         if due.tool {
             self.lock_mind().last_tool_tick = tick;
             let topic = self.tool_topic(); // read when the cycle starts, as Python's task does
             let brain = self.clone();
             started.push(tokio::spawn(async move { brain.tool_cycle(tick, topic).await }));
+        }
+        if let Some(link) = economic {
+            self.start_economic(tick);
+            let brain = self.clone();
+            started.push(tokio::spawn(async move { brain.economic_cycle(tick, link).await }));
         }
         if due.plan || due.decide {
             {
