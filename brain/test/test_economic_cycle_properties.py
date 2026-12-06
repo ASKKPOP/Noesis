@@ -1,4 +1,4 @@
-"""Property test for the economic cycle (P-ECON-01..05).
+"""Property test for the economic cycle: P-ECON-01, P-ECON-02, P-ECON-03, P-ECON-04, P-ECON-05.
 
 Generated sequences of ticks, changes at the Grid (balance, due, notices, debts), slow model
 answers, refused payments and Grid restarts, run through the real on_tick and
