@@ -103,10 +103,12 @@ theorem store_allow (r r' : Rec Key) (k : Key) (h : allowPq r k = some r') :
     subst h; exact ⟨hc.1, hc.2, rfl, rfl, rfl⟩
   · simp [hc] at h
 
-/-- P-PQREBIND-03: an allowance opens nothing by itself: every token is answered as before it. -/
-theorem allowance_opens_nothing (readable : Key → Bool) (r : Rec Key) (k : Key) (t : Token Key) :
-    accepts readable { r with rebind := some k } t = accepts readable r t := by
-  cases t <;> rfl
+/-- P-PQREBIND-03: an allowance (only ever taken by a row with a key bound, `store_allow`) opens
+    nothing by itself: every token is answered as before it. -/
+theorem allowance_opens_nothing (readable : Key → Bool) (r : Rec Key) (k : Key) (hb : r.pq.isSome)
+    (t : Token Key) : accepts readable { r with rebind := some k } t = accepts readable r t := by
+  obtain ⟨b, hb'⟩ := Option.isSome_iff_exists.mp hb
+  cases t <;> simp [accepts, hb']
 
 /-- P-PQREBIND-02: a bound key is replaced (`bind` on a Brain with another key bound) only by the
     key the allowance names. -/
@@ -132,9 +134,9 @@ theorem store_replaces_only_allowed (r r' : Rec Key) (b k : Key) (hb : r.pq = so
   have h1 := store_binds_once r k (by simp [h])
   have h2 := store_binds_that_key r r' k h
   refine ⟨?_, h2.1, h2.2.2⟩
-  rcases h1.1 with hn | ha
-  · simp [hb] at hn
+  rcases h1.1 with ha | ⟨hn, _⟩
   · exact ha
+  · simp [hb] at hn
 
 /-- P-PQREBIND-03 (P-BRAINPQ-01 through a rebind): once replaced, no Ed25519 token opens and the old key is closed. -/
 theorem rebind_keeps_no_downgrade (readable : Key → Bool) (r r' : Rec Key) (b k : Key) (hne : b ≠ k)
