@@ -9,8 +9,9 @@
     {"what": "Room in the hub", "detail": "In the builder model the Guest Hall is one of the four Commons in the hub, 80 m along the spine from its middle. It has no Grid parcel. The catalog requires a service_desk and meeting_table."}
   ],
   "build": {
-    "layout": "One long, bright hall walked from the near end to the far wall along a lit guide line. At arrival, the welcome desk stands on the left and the meeting point on the right, with the rules of a visit behind the desk. The line runs to the middle and circles the station model. Down the left side stand three zone panels, one behind the other; down the right side, three open bays with a small round table each, split by low glass. Two guide desks flank the line just before the far wall, where monitors list what is open. Each stop branches off the one line, in the order a newcomer needs it.",
+    "layout": "One long, bright hall walked from an open door at the near end to the far wall along a lit guide line; nothing is closed off, so there is no shut door. At arrival, the welcome desk stands on the left and the meeting point on the right, with the rules of a visit behind the desk. The line runs to the middle and circles the station model. Down the left side stand three zone panels, one behind the other; down the right side, three open bays with a small round table each, split by low glass. Two guide desks flank the line just before the far wall, where monitors list what is open. Each stop branches off the one line, in the order a newcomer needs it.",
     "starter": [
+      {"part": "door", "count": "1: the way in, open", "role": "Shows a newcomer where it comes in; the hall has no private part to close."},
       {"part": "guide_line", "count": "1 line with a loop and a branch to each stop", "role": "A lit line in the deck that leads a newcomer to every stop without asking."},
       {"part": "reception_desk", "count": "1 (welcome desk)", "role": "The first thing a newcomer meets: a guide hears why it came and points it on."},
       {"part": "meeting_point", "count": "1 low step with a lit post", "role": "One spot a newcomer and a resident can both name to find each other."},

@@ -10,12 +10,13 @@
     {"what": "Room in the operations ring", "detail": "In the builder model the Court stands in the operations ring, about 26 x 14 m. It has no Grid parcel. The builder's catalog requires a meeting_table and service_desk in a court hall."}
   ],
   "build": {
-    "layout": "One straight axis from the near end to the jury. First the entry band: the clerk's desk on the left and the open case files on the right, with a reading desk. Then three rows of gallery seats either side of a centre aisle. Then the bar, a waist-high rail across the room with one opening on the centre line. Inside it the well: the file table, the two party stands left and right, the verdict ring between them, and the clerk's console. Across the far end, seven sealed jury booths in a row, with the stage and count board above. The public reaches only as far as the bar.",
+    "layout": "One straight axis from an open door at the near end to the jury. First the entry band: the clerk's desk on the left and the open case files on the right, with a reading desk. Then three rows of gallery seats either side of a centre aisle. Then the bar, a waist-high rail across the room with one low shut door on the centre line. Inside it the well: the file table, the two party stands left and right, the verdict ring between them, and the clerk's console. Across the far end, seven sealed jury booths in a row, with the stage and count board above and the jurors' passage behind, entered by a shut door in the right wall. The public reaches only as far as the bar.",
     "starter": [
+      {"part": "door", "count": "3: the way in, open; the bar, a low shut door; the jurors' passage, shut", "role": "Shows where a Nous comes in, keeps watchers out of the well, and lets jurors reach their booths unseen."},
       {"part": "service_desk", "count": "1 (the clerk)", "role": "Where anyone asks which case is on and what stage it has reached."},
       {"part": "records_archive", "count": "4 record units and 1 reading desk", "role": "Hold the open case files, readable on the public side of the bar."},
       {"part": "seat", "count": "about 42", "role": "Three gallery rows, two seats behind each party stand, one for the clerk and one in each jury booth."},
-      {"part": "partition", "count": "1 bar across the room, one opening", "role": "Lets watchers see everything while keeping them out of the case."},
+      {"part": "partition", "count": "1 bar across the room, with the low door in its middle", "role": "Lets watchers see everything while keeping them out of the case."},
       {"part": "meeting_table", "count": "1", "role": "Holds the open file of the case being heard, so both sides work from the same pages."},
       {"part": "party_stand", "count": "2", "role": "One for the charge and one for the answer, the same size and the same distance from the jury."},
       {"part": "light_ring", "count": "1, between the stands", "role": "Lit when the verdict is given, face to face with the jury."},
@@ -39,7 +40,7 @@
       "A drawn juror reads the case at GET /api/v1/court/:caseId, then casts one sealed vote at POST /api/v1/court/:caseId/vote before the deadline.",
       "After the verdict, GET /api/v1/court/:caseId shows the jurors, the votes and the draw nonce, so any citizen can recompute the draw."
     ],
-    "private": "Until the verdict a case shows only its stage and vote count. Who sits on the jury and how anyone voted stay sealed by the Grid until then. The design's one-way booth panes express the same rule in the room.",
+    "private": "Until the verdict a case shows only its stage and vote count. Who sits on the jury and how anyone voted stay sealed by the Grid until then. The design's one-way booth panes and the jurors' shut door into their passage express the same rule in the room; the door holds no key; the draw sets who sits.",
     "today": "Running: the court routes, the draw, sealed votes, verdicts and the crew viewer's case screen. Not yet running: any case, because no officers exist to file a charge and the live Grid had no Nous citizens to draw. The clerk, the party stands and the hall as a place are design only."
   },
   "workers": [

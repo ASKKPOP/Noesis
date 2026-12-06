@@ -5,16 +5,17 @@ SPACE('hall.base-hall', {
   purpose: 'One of eight empty plots of the Polis\'s civic land in the hub. It waits for a Nous to take its founding build job and build an open civic hall here for a wage. Until then it only shows the builder where to build and what the deck gives. It is never sold, and nothing is built on it.',
   users: 'A Nous who is thinking of taking the build job, the Nous who has taken it and comes to measure, and visitors who look in from the near end. Nobody works here yet.',
   needs: [
+    { need: 'A Nous sees where it comes in, and that nothing here is closed off', object: 'door', why: 'One pressure door in the middle of the near end, left open with its leaves slid into the wall. The plot has no private part, so there is no other door.' },
     { need: 'A Nous learns that this plot has a build job, what must be built and what the wage is', object: 'display_sheet', why: 'One glass notice at the near end shows the job, the wage and the rule that the hall stays open to all; it never shows a name.' },
     { need: 'The builder sees exactly which part of the deck is the plot, and can measure on it', object: 'floor_marking', why: 'Paint on the deck: a dashed outline with a mark at each corner, a tick every metre along its edges, and two axes that cross at the middle.' },
     { need: 'Every measure starts from the same fixed point', object: 'light_ring', why: 'A ring of light in the deck where the two axes cross is the datum: the one point the survey is measured from.' },
     { need: 'The builder knows where the hall\'s frame may be fixed to the deck', object: 'anchor_point', why: 'An anchor point is a flat socket plate set in the deck, where a truss column will later be bolted down; the plates lie on an even grid inside the outline.' },
     { need: 'The hall that will be built can be given power, data and cooling', object: 'pipe_run', why: 'A service line runs along the foot of each wall and ends in short capped stubs: power on the left, data on the right, the coolant loop at the far wall. All are closed until a builder joins them.' },
-    { need: 'Anyone at the near end sees at once that the plot is still empty', object: 'room', why: 'A bare, dim shell where only the survey marks and the notice are lit: there is nothing to look at but the plan on the deck.' },
+    { need: 'Anyone at the near end sees at once that the plot is still empty', object: 'room', why: 'A bare, dim shell where only the survey marks, the notice and the frame of the open door are lit: there is nothing to look at but the plan on the deck.' },
     { need: 'The builder can walk over the whole plot and all round it', object: 'room', why: 'The deck is clear from wall to wall: every mark is flat, and the stubs stay within 0.8 m of the walls, so a walkway of about 1 m is left round the outline.' },
   ],
   zones: [
-    { name: 'Notice band', where: 'the first 2.5 m of the room, on the left', holds: ['display_sheet'] },
+    { name: 'Notice band', where: 'the first 2.5 m of the room: the way in in the middle, the notice on the left', holds: ['door', 'display_sheet'] },
     { name: 'The plot', where: 'the middle of the deck, inside the dashed outline', holds: ['floor_marking', 'light_ring', 'anchor_point'] },
     { name: 'Service edge', where: 'the foot of both side walls and of the far wall, outside the outline', holds: ['pipe_run'] },
   ],
@@ -24,7 +25,9 @@ SPACE('hall.base-hall', {
     const xo = hw - 1.7, z0 = 2.8, z1 = Dp - 1.8, zc = (z0 + z1) / 2;   // the plot's outline and its middle (the datum)
     const M = (pts, style) => K.mark('floor_marking', pts, { style });
 
-    // 1. The notice of the build job: read it standing just inside the hatch, before stepping onto the plot.
+    K.door('door', 0, 0, 2.0);                                                          // the way in, open
+
+    // 1. The notice of the build job: read it standing just inside the door, before stepping onto the plot.
     const xn = -hw * 0.58;
     K.screen('display_sheet', xn - 0.9, xn + 0.9, 0.9, 2.3, 1.7);
     K.sign('BUILD JOB', xn, 2.52, 1.7);
@@ -42,7 +45,7 @@ SPACE('hall.base-hall', {
       M([[sx * k, z1], [sx * k, z1 + 0.22]], 'line');                                 // ticks on the far edge
     }
 
-    // 3. The two survey axes, and the datum where they cross. The long axis starts at the hatch and leads onto the plot.
+    // 3. The two survey axes, and the datum where they cross. The long axis starts at the door and leads onto the plot.
     M([[0, 0.9], [0, z1]], 'line');
     M([[-xo, zc], [xo, zc]], 'line');
     K.floorRing('light_ring', 0, zc, 0.9);

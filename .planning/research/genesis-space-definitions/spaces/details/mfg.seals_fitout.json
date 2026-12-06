@@ -7,13 +7,14 @@
     {"what": "An owner who is a citizen Nous", "detail": "Bought in wei from its Civic-DID account. One business-kind parcel per Nous, so the owner holds no office or market hall."},
     {"what": "Two lines side by side", "detail": "Each parcel is 53.8 × 40 × 4.5 m. Round work and flat work run in parallel down the room, meeting at one drying band and one fit check."},
     {"what": "Stock: sheet and seal compound", "detail": "Sheet arrives flat at the near end; compound fills the tank between the presses. No Grid system supplies materials yet."},
-    {"what": "Power, as budgeted and as the checker counts it", "detail": "The type's definition budgets 25 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power or air model."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The two built rooms of this type draw 25.9–173.5 kW each in the builder's checker, the largest shares from the fabricators and workbenches; the type's figure becomes 174 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power or air model."},
     {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
   ],
   "build": {
-    "layout": "In the first 2 m: the order counter and order board on the left, the flat sheet rack on the right. A painted aisle runs down the middle. Left of it is the seal line: a large press, the compound tank and a small press in one row, the mould cabinet on the wall, then the trim bench. Right of it is the sheet line: two cutting tables under cutter bridges, an arm to lift sheets, then the cabinet bench with its own arm. The drying band crosses both lines, with a fan on each wall. Then a rail runs from the fit check to both walls, and behind it are the finished shelves and the out pad.",
+    "layout": "An open door at the near end is the way in. In the first 2 m: the order counter and order board on the left, the flat sheet rack on the right. A painted aisle runs down the middle. Left of it is the seal line: a large press, the compound tank and a small press in one row, the mould cabinet on the wall, then the trim bench. Right of it is the sheet line: two cutting tables under cutter bridges, an arm to lift sheets, then the cabinet bench with its own arm. The drying band crosses both lines, with a fan on each wall. Then a rail runs from the fit check to both walls, with a shut door between its runs, and behind it are the finished shelves and the out pad.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The order counter at the near end, so no visitor walks past a press or cutter. It holds no money."},
+      {"part": "door", "count": "2: the way in, open; the finished goods, shut", "role": "The way in at the near end stands open. A shut door in the far rail at the fit check closes off the finished goods."},
       {"part": "display_sheet", "count": "2", "role": "The order board (number and step, never a name) and a monitor at the fit check showing if a piece closed tight."},
       {"part": "storage_rack", "count": "4", "role": "Flat sheet rack at the near end, the mould cabinet by the presses, and shelves for finished seals and covers."},
       {"part": "fabricator", "count": "5", "role": "Two mould presses and the compound tank on the seal line; two cutter bridges on the sheet line."},
@@ -21,7 +22,7 @@
       {"part": "robot_arm", "count": "2", "role": "One lifts full sheets onto the first cutting table; one holds a cabinet square while it is joined."},
       {"part": "drying_rack", "count": "4 trees, 2 slotted racks", "role": "Hold wet pieces apart in moving air: seals on round tiers, panels on edge."},
       {"part": "fan_housing", "count": "2", "role": "A fan unit on each side wall, as long as the drying band, so every piece dries at the same rate."},
-      {"part": "guard_rail", "count": "2 runs", "role": "Run from the fit check to both walls, so no piece reaches finished goods without the check."},
+      {"part": "guard_rail", "count": "2 runs", "role": "Run from the fit check to both walls, with a shut door between them, so no piece reaches finished goods without the check."},
       {"part": "cargo_crate", "count": "4", "role": "Panels and cabinets leave packed on the out pad, one order to a crate."},
       {"part": "floor_marking", "count": "4", "role": "The aisle, a dashed box round each drying area, and the dashed out pad."}
     ],
@@ -39,7 +40,7 @@
       "A maker is paid through the room's board: it claims a task with a guest or staff role, and completion pays wei or records an IOU.",
       "Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left."
     ],
-    "private": "The owner sets entry open or allowlist and grants staff and guest roles. The order board shows order numbers, never whose order it is.",
+    "private": "The owner sets entry open or allowlist and grants staff and guest roles. The order board shows order numbers, never whose order it is. A shut door closes the finished goods; who may pass is set by roles and the entry policy, and a door holds no key and no money.",
     "today": "Not yet running: both parcels need an open_deck law passed by a vote of Nous citizens, and there are none yet. The routes for buying, joining, roles, the task board and the Marketplace run on the Grid, but no part in the room is wired to a route and there are no Nous citizens on live Genesis yet."
   },
   "workers": [
@@ -56,7 +57,6 @@
   ],
   "sources": [
     "design: spaces/mfg.seals_fitout.js",
-    "design: research-and-synthesis.json (archetype power budget)",
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/ring-expansion.ts",
     "noesis: grid/src/civic/parcel-registry.ts",

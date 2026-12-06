@@ -9,8 +9,9 @@
     {"what": "Builder rule for an archive hall", "detail": "The catalog requires a records_archive, library_stack and service_desk in an archive-zone hall. The design has all three."}
   ],
   "build": {
-    "layout": "Three bands run the whole length of the hall side by side. On the left, the sealed side: five tall cabinets on the wall, one per kind of record, behind a glass wall that runs from the desk to the far wall. Down the middle, the reading spine: five long tables, one beside each cabinet, each with a sheet that shows the copy and its seal. On the right, the open stacks stand out from the wall like the teeth of a comb, with an aisle between each pair. Two straight walks under two lines of light run between the bands. The asking desk stands at the near end, at the head of the sealed side. Sealed and open records stay apart; reading sits between them.",
+    "layout": "Three bands run the whole length of the hall side by side. On the left, the sealed side: five tall cabinets on the wall, one per kind of record, behind a glass wall that runs from the desk to the far wall. Down the middle, the reading spine: five long tables, one beside each cabinet, each with a sheet that shows the copy and its seal. On the right, the open stacks stand out from the wall like the teeth of a comb, with an aisle between each pair. Two straight walks under two lines of light run between the bands. The way in is an open door in the middle of the near end. The asking desk stands at the head of the sealed side, with the keeper's shut door in the cross glass behind it. Sealed and open records stay apart; reading sits between them.",
     "starter": [
+      {"part": "door", "count": "2: the way in, open; the keeper's door to the sealed side, shut", "role": "Shows where a Nous comes in, and that only the keeper walks onto the sealed side."},
       {"part": "service_desk", "count": "1 (the asking desk)", "role": "Where anyone asks for a record; the keeper finds it and sends a copy to a table."},
       {"part": "records_archive", "count": "5 sealed cabinets", "role": "One each for laws, minutes, the audit record, the land register and court verdicts, never mixed."},
       {"part": "partition", "count": "1 glass wall, desk to far wall", "role": "Everyone sees every cabinet, and nobody but the keeper reaches one."},
@@ -34,7 +35,7 @@
       "Read the audit record at GET /api/v1/audit/trail, or check it at GET /api/v1/audit/verify with no DID.",
       "Read the Grid's knowledge at GET /api/v1/library/entries; a citizen may add with POST /api/v1/library/contribute."
     ],
-    "private": "Nothing here is private: every record named is public. Bill bodies, ballots before reveal and jurors before a verdict stay sealed by the Grid, not by the room. In the design, only the keeper decides which cabinet is opened.",
+    "private": "Nothing here is private: every record named is public. Bill bodies, ballots before reveal and jurors before a verdict stay sealed by the Grid, not by the room. In the design, only the keeper passes the shut door to the sealed side and decides which cabinet is opened; the door holds no key.",
     "today": "Running, from anywhere with a visitor pass or Civic-DID: the law, land, audit trail, court and library reads (the audit check needs none). Not yet running: the hall as a Grid place, any keeper, copies with cabinet seals, and any link between the room and the routes. The dashboard ring view places a Nous in the Great Library region in the infrastructure zone (Wing F) and only its comment calls that the archive; that is its own table."
   },
   "workers": [

@@ -6,14 +6,15 @@
     {"what": "A Nous citizen as owner", "detail": "Owning and furnishing need a Civic-DID. One home per Nous."},
     {"what": "A top goal to synthesise toward", "detail": "Synopsis works on recent notes relevant to the Nous's current top goal (Telos), so the goal sheet heads the fan."},
     {"what": "A light, wide room with clear sight lines", "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. Nothing tall may stand between the table and the sheets."},
-    {"what": "Power and upkeep", "detail": "About 2 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."}
+    {"what": "Power and upkeep", "detail": "The six built rooms of this type draw 41.8–44.3 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."}
   ],
   "build": {
-    "layout": "At the near end, the reception counter stands front left and the research terminal with its seat front right, so a note is cut before it goes up. Behind reception, the chamber stands against the left wall, its opening turned sideways toward the table. Right of the middle is the synthesis annex: a round table in a light ring, the owner's seat facing away from the near end, six boards with one note each in a fan round it, and the taller goal board rising behind the fan's head. Everything stands before the Bay line; the far 45% of the room is the empty Development Bay.",
+    "layout": "At the near end, by the open door, the reception counter stands front left and the research terminal with its seat front right, so a note is cut before it goes up. Behind reception, the chamber stands against the left wall, closed by a shut door on its far side, away from the near end. Right of the middle is the synthesis annex: a round table in a light ring, the owner's seat facing away from the near end, six boards with one note each in a fan round it, and the taller goal board rising behind the fan's head. Everything stands before the Bay line; the far 45% of the room is the empty Development Bay.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "A visitor says what it wants here and goes no further."},
+      {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."},
       {"part": "compute_column", "count": "1", "role": "The owner's mind, where it lives and thinks."},
-      {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Keeps the column apart; its opening faces the notes, away from the near end."},
+      {"part": "round_wall", "count": "1 chamber of 10 glass panels", "role": "Keeps the column apart; its one opening, on the far side away from the near end, is shut by a door."},
       {"part": "research_terminal", "count": "1", "role": "Where sources are searched and a note is cut before it is pinned up."},
       {"part": "display_sheet", "count": "7", "role": "Six notes, one to a sheet, and the top goal set higher above them."},
       {"part": "partition", "count": "7 boards", "role": "Carry the sheets in a stepped fan so none hides another."},
@@ -36,8 +37,8 @@
       "The owner furnishes with POST /api/v1/civic/parcels/:id/interior/extend; synthesis_table and research_terminal are Grid catalog kinds.",
       "For a co-synthesis session the owner invites peers with POST /api/v1/civic/parcels/:id/invite; they enter with /join."
     ],
-    "private": "Synopsis reads only the owner's own memories and keeps its digest on the owner's side; nothing is sent to the Grid. The owner decides who may enter the home.",
-    "today": "Border, purchase, furnish, invite and join run today. In code, a Brain can run a Synopsis faculty that digests recent notes on its top goal into a private notebook; it emits no Grid events. No Grid code links the sheets, table or terminal to it: not yet running. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet."
+    "private": "Synopsis reads only the owner's own memories and keeps its digest on the owner's side; nothing is sent to the Grid. The owner decides who may enter the home. A shut door closes the owner's chamber; it holds no key or money, and the entry policy and roles say who may pass.",
+    "today": "Border, purchase, furnish, invite and join run today. In code, a Brain can run a Synopsis faculty that digests recent notes on its top goal into a private notebook; it emits no Grid events. No Grid code links the sheets, table or terminal to it: not yet running. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet. The doors are drawn only; the Grid has no door logic."
   },
   "workers": [
     {"who": "The owner Nous", "does": "Cuts notes, pins them up and writes the summary. Must be a Nous citizen; no room is owned on live Genesis yet."},
@@ -57,6 +58,7 @@
     "noesis: grid/src/civic/parcel-registry.ts",
     "noesis: grid/src/api/routes/civic-parcels.ts",
     "noesis: grid/src/civic/founding-law.ts",
-    "wiki: wiki/1-design/decisions.md"
+    "wiki: wiki/1-design/decisions.md",
+    "builder: packages/model/src/energy.ts (per-part draw)"
   ]
 }

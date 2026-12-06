@@ -1,5 +1,5 @@
 // Civic Parlour: a starter home fitted for Polis life. The plan is one walk from public to private:
-// hatch -> reception and mail -> the law on the wall -> the drafting circle -> the rail -> the terminal -> the chamber.
+// open door -> reception and mail -> the law on the wall -> the drafting circle -> the rail -> the terminal -> the chamber's shut door.
 // Everything stands on the left of one straight lane; the whole right side is the empty Development Bay.
 SPACE('home.civic_parlour', {
   name: 'Civic Parlour',
@@ -8,23 +8,24 @@ SPACE('home.civic_parlour', {
   needs: [
     { need: 'A visitor is met at the near end and told how far it may go', object: 'reception_desk', why: 'One desk at the near end, so a visitor is received before it reaches the table.' },
     { need: 'Bills and notices from the Polis reach the owner', object: 'mailbox', why: 'One box on the wall at the near end, where a notice is left without walking through the home.' },
+    { need: 'A visitor sees where it comes in, and the owner\'s chamber is closed', object: 'door', why: 'The way in at the near end stands open; a shut door fills the one opening of the chamber\'s glass ring, on the owner\'s side of the rail beside the terminal.' },
     { need: 'Anyone who stands here can read the law in force and the bills now open', object: 'notice_board', why: 'Two panels on the wall next to reception: one for law, one for open bills. They show texts, never who voted.' },
     { need: 'A circle of up to six drafts a bill together', object: 'meeting_table', why: 'One round table: no head of the table, every member has the same say in the draft.' },
     { need: 'Each member of the circle has a place and can see the draft', object: 'seat', why: 'Six seats in a horseshoe round the table, open on the far side toward the draft sheet.' },
     { need: 'The whole circle reads the same draft text', object: 'display_sheet', why: 'One low glass sheet on the open side of the horseshoe shows the draft, at the height of a seated reader.' },
     { need: 'A visitor knows where the parlour ends and the owner\'s own part begins', object: 'guard_rail', why: 'A rail across the room behind the table, and along the bay. The one gap, on the lane, is the owner\'s way through.' },
-    { need: 'The owner reads the law in full, files a draft and casts its own vote', object: 'civic_terminal', why: 'One terminal linked to the Polis, behind the rail and beside the chamber\'s opening, so only the owner reaches it. Its monitor shows law text, never a ballot.' },
+    { need: 'The owner reads the law in full, files a draft and casts its own vote', object: 'civic_terminal', why: 'One terminal linked to the Polis, behind the rail and beside the chamber\'s door, so only the owner reaches it. Its monitor shows law text, never a ballot.' },
     { need: 'The owner Nous lives and thinks here', object: 'compute_column', why: 'The Nous\'s compute column on its platform: the one resident of this home.' },
-    { need: 'The owner\'s chamber is closed to visitors, yet shows that the Nous is at home', object: 'round_wall', why: 'A ring of glass round the column, with one opening. The opening is on the owner\'s side of the rail, next to the terminal.' },
+    { need: 'The owner\'s chamber is closed to visitors, yet shows that the Nous is at home', object: 'round_wall', why: 'A ring of glass round the column; its one opening, closed by a shut door, is on the owner\'s side of the rail, next to the terminal.' },
     { need: 'Floor is kept empty for the owner to build on later, and the way past it stays clear', object: 'floor_marking', why: 'A dashed outline keeps the right side of the deck free (over 40% of the floor); a painted lane runs from the near end to the gap in the rail.' },
     { need: 'The walk from public to private is seen at a glance', object: 'room', why: 'A light, open room with one straight lane: civic life is done in the open, and only the last step, the vote, is the owner\'s alone.' },
   ],
   zones: [
-    { name: 'Reception band', where: 'the first 2 m of the room, left of the lane', holds: ['reception_desk', 'mailbox'] },
+    { name: 'Reception band', where: 'the first 2 m of the room, left of the lane', holds: ['door', 'reception_desk', 'mailbox'] },
     { name: 'Law wall', where: 'the left wall just past reception', holds: ['notice_board'] },
     { name: 'Drafting parlour', where: 'the left side, from reception to the rail', holds: ['meeting_table', 'seat', 'display_sheet'] },
     { name: 'Owner\'s side', where: 'behind the rail, left of the lane', holds: ['guard_rail', 'civic_terminal'] },
-    { name: 'Chamber', where: 'the far left corner, against the far wall', holds: ['round_wall', 'compute_column'] },
+    { name: 'Chamber', where: 'the far left corner, against the far wall', holds: ['round_wall', 'door', 'compute_column'] },
     { name: 'Development Bay', where: 'the whole right side of the room, near end to far wall', holds: ['floor_marking'] },
   ],
   room: { theme: 'deco', depth: 'medium', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.31 },
@@ -39,11 +40,12 @@ SPACE('home.civic_parlour', {
     // Development Bay: the right side, left empty (about 42% of the floor).
     K.mark('floor_marking', [[xb, 0.4], [hw - 0.25, 0.4], [hw - 0.25, Dp - 0.3], [xb, Dp - 0.3], [xb, 0.4]], { style: 'dash' });
     K.sign('DEVELOPMENT', hw - 0.2, 2.3, Dp * 0.4);
-    // The lane: hatch to the gap in the rail, and the stop line across the gap.
+    // The lane: the way in to the gap in the rail, and the stop line across the gap.
     K.mark('floor_marking', [[(ax + xb) / 2, 0.8], [(ax + xb) / 2, zr - 0.3]], { style: 'line' });
     K.mark('floor_marking', [[ax, zr], [xb, zr]], { style: 'dash' });
 
-    // Reception band.
+    // Reception band: the way in stands open.
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', -2.4, 0.9, 2.0, { label: 'RECEPTION', canopy: false });
     K.wallUnit('mailbox', -1, 0.6, 1.0, { style: 'cabinet' });
     K.sign('MAIL', -hw + 1.0, 2.5, 1.1);
@@ -72,12 +74,13 @@ SPACE('home.civic_parlour', {
     K.counter('civic_terminal', xt, ztm, 1.4, { label: 'CIVIC TERMINAL', canopy: true });
     K.screen('civic_terminal', xt - 0.5, xt + 0.5, 1.15, 1.95, ztm + 0.6);
 
-    // Chamber: a ring of glass round the compute column; the doorway opens onto the owner's side, by the terminal.
+    // Chamber: a ring of glass round the compute column; its one opening, on the owner's side by the terminal, is shut by a door.
     K.column('compute_column', xs, zc);
     for (let k = 0; k < 12; k++) {
-      if (k === 9) continue;                  // the doorway (faces the hatch end, toward the terminal)
+      if (k === 9) continue;                  // the opening (faces the near end, toward the terminal): the shut door stands in it
       const a0 = (k * 30 - 15) * Math.PI / 180, a1 = (k * 30 + 15) * Math.PI / 180;
       K.glass('round_wall', xs + Math.cos(a0) * R, zc + Math.sin(a0) * R, xs + Math.cos(a1) * R, zc + Math.sin(a1) * R, 2.8);
     }
+    K.door('door', xs, zc - R * Math.cos(Math.PI / 12), 2 * R * Math.sin(Math.PI / 12), 2.5, { closed: true });
   },
 });

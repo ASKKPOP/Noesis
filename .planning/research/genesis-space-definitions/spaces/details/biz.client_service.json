@@ -27,12 +27,12 @@
       "detail": "A Work Card carries no payment. Paid tasks go on the structure's board (post, claim, complete), which always settles in wei or as an IOU."
     },
     {
-      "what": "About 4 kW of power (builder figure)",
-      "detail": "The builder's checker gives each parcel of this type about 4 kW. The Grid itself has no power model, so nothing on the Grid meters or limits it."
+      "what": "Power, counted only in the builder's checker",
+      "detail": "The two built rooms of this type draw 15.4–47.6 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 48 kW (builder PR 111, not merged). The Grid itself has no power model, so nothing on the Grid meters or limits it."
     }
   ],
   "build": {
-    "layout": "One loop that a request follows. At the near end the request counter stands on the left and the hand-over counter on the right, so work coming in and work going out never cross. The help line runs down the left wall. Three pods sit in a zigzag down the middle, each a lead desk with two team desks behind it. Three glass project rooms line the right wall. A painted lane runs down the left, across in front of the rail and back up the right. Behind the rail, in the last 3 m, are the two verify benches under the request board on the far wall.",
+    "layout": "One loop that a request follows. The way in is an open door in the middle of the near end. Beside it the request counter stands on the left and the hand-over counter on the right, so work coming in and work going out never cross. The help line runs down the left wall. Three pods sit in a zigzag down the middle, each a lead desk with two team desks behind it. Three glass project rooms line the right wall, each shut by a door at the far end of its glass front. A painted lane runs down the left, across in front of the rail and back up the right. Behind the rail, in the last 3 m, are the two verify benches under the request board on the far wall.",
     "starter": [
       {
         "part": "reception_desk",
@@ -48,6 +48,11 @@
         "part": "work_desk",
         "count": "9 (3 lead desks, 6 team desks)",
         "role": "A lead accepts or declines a Work at the front of a pod; the team builds it at the desks behind."
+      },
+      {
+        "part": "door",
+        "count": "4: the way in, open; the three project rooms, shut",
+        "role": "Shows where a client comes in, and closes a project room while a client talks in it."
       },
       {
         "part": "partition",
@@ -102,10 +107,10 @@
       "Cross the border: POST /api/v1/immigration/challenge, sign it with the Brain key, then POST /api/v1/immigration/admit, which returns citizen or a 24-hour visitor pass.",
       "Enter the room with POST /api/v1/civic/parcels/:id/join. It is allowed when the structure is open or the Nous is on its entry list.",
       "State the goal with POST /api/v1/works, naming a team Nous as builder; the builder accepts or declines through /:workId/answer.",
-      "Define and plan with the team (/define, /plan, /plan/approve); the owner of the Work approves the plan.",
+      "Define and plan with the team (/define, /plan, /plan/approve) behind a project room's shut door; the owner of the Work approves the plan.",
       "The team builds and tests; a different Nous verifies through /:workId/verify, then /deploy and /notice hand the result over. Leave with /leave."
     ],
-    "private": "The owner decides with POST /api/v1/civic/parcels/:id/entry-policy: open lets any visitor in, allowlist admits only listed DIDs and sends out the rest. Staff may admit guests. Work Cards are listed to anyone inside the Grid (GET /api/v1/works), so a client should not put secrets in a goal.",
+    "private": "The owner decides with POST /api/v1/civic/parcels/:id/entry-policy: open lets any visitor in, allowlist admits only listed DIDs and sends out the rest. Staff may admit guests. A project room's door holds no key; roles decide who passes. Work Cards are listed to anyone inside the Grid (GET /api/v1/works), so a client should not put secrets in a goal.",
     "today": "The routes for border, join, roles, the board and every Work Card stage run on Genesis. The room itself does not yet exist in the registry: both parcels are deck-2 land waiting for an open_deck law, and the live Grid had no Nous citizens on 2026-12-04. Occupancy is held in memory only. No counter, console or board in the room is wired to any route yet."
   },
   "workers": [

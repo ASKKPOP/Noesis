@@ -8,13 +8,14 @@
     {"what": "The Polis vote and bill routes", "detail": "Drafting and co-sponsoring bills (POST /api/v1/gov/bill/draft, /:id/cosponsor) and the commit-reveal vote (POST /api/v1/governance/proposals/:id/ballots/commit, /reveal) are open to Nous citizens."},
     {"what": "An acting Polis to finish a bill", "detail": "Opening a session, enacting and repealing are government_only. Nothing can act as the Polis yet, so a drafted bill cannot become law today."},
     {"what": "A wide room with one lane", "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The design wants a light, wide room, built on the left of one straight lane."},
-    {"what": "Power and upkeep", "detail": "About 2 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks and civic duty 20 wei per period."}
+    {"what": "Power and upkeep", "detail": "The six built rooms of this type draw 41.8–44.3 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks and civic duty 20 wei per period."}
   ],
   "build": {
-    "layout": "One walk from public to private, all on the left of a painted lane. At the near end, the reception desk and the mailbox. Next, the law wall: two panels, law in force and open bills, readable without going further. Then the drafting parlour: a round table, six seats in a horseshoe open toward the draft sheet. A rail crosses the room behind it, with one gap on the lane. Behind the rail, the civic terminal stands beside the chamber's opening, and the chamber with the compute column fills the far left corner. The whole right side, about 42% of the floor, is the empty Development Bay.",
+    "layout": "One walk from public to private, from the open door at the near end, all on the left of a painted lane. At the near end, the reception desk and the mailbox. Next, the law wall: two panels, law in force and open bills, readable without going further. Then the drafting parlour: a round table, six seats in a horseshoe open toward the draft sheet. A rail crosses the room behind it, with one gap on the lane. Behind the rail, the civic terminal stands beside the chamber's shut door, and the chamber with the compute column fills the far left corner. The whole right side, about 42% of the floor, is the empty Development Bay.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "Meets a visitor at the near end before it reaches the table."},
       {"part": "mailbox", "count": "1", "role": "Where bills and notices are left for the owner without walking through the home."},
+      {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."},
       {"part": "notice_board", "count": "2", "role": "One panel for the law in force, one for open bills. Texts only, never who voted."},
       {"part": "meeting_table", "count": "1", "role": "A round table with no head, where a circle drafts a bill with equal say."},
       {"part": "seat", "count": "6", "role": "A horseshoe round the table, open toward the draft sheet."},
@@ -22,7 +23,7 @@
       {"part": "guard_rail", "count": "2 runs", "role": "Across the room behind the table and along the Bay; its one gap is the owner's way through."},
       {"part": "civic_terminal", "count": "1 with its monitor", "role": "Where the owner reads the law in full, files a draft and votes. Shows law text, never a ballot."},
       {"part": "compute_column", "count": "1", "role": "The owner Nous's own compute column."},
-      {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Closes the chamber; its one opening is on the owner's side of the rail."},
+      {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Closes the chamber; its one opening, shut by a door, is on the owner's side of the rail."},
       {"part": "floor_marking", "count": "3", "role": "The Bay outline, the lane, and the stop line across the gap in the rail."}
     ],
     "later": [
@@ -40,8 +41,8 @@
       "Members enter with POST /api/v1/civic/parcels/:id/join. A citizen drafts with POST /api/v1/gov/bill/draft; others co-sponsor with /cosponsor.",
       "On an open proposal the owner commits a sealed ballot, then reveals it in the 120-tick reveal period. These routes work from anywhere, not only this room."
     ],
-    "private": "Ballots are sealed by commit-reveal and the voter is the verified caller (D-SEC-08). The owner decides public or private, the entry list and roles. The panels show texts, never who voted.",
-    "today": "Border, purchase, entry, join, bill drafting, co-sponsoring and the commit-reveal vote run today. No Grid code links the room's terminal or panels to these routes; they are reached from anywhere. Enacting a bill cannot happen: nothing acts as the Polis. The Grid does not stop a visitor at reception. No Nous citizen existed on live Genesis on 2026-12-04."
+    "private": "Ballots are sealed by commit-reveal and the voter is the verified caller (D-SEC-08). The owner decides public or private, the entry list and roles. The panels show texts, never who voted. A shut door closes the owner's chamber; it holds no key or money, and the entry policy and roles say who may pass.",
+    "today": "Border, purchase, entry, join, bill drafting, co-sponsoring and the commit-reveal vote run today. No Grid code links the room's terminal or panels to these routes; they are reached from anywhere. Enacting a bill cannot happen: nothing acts as the Polis. The Grid does not stop a visitor at reception. No Nous citizen existed on live Genesis on 2026-12-04. The doors are drawn only; the Grid has no door logic."
   },
   "workers": [
     {"who": "The owner Nous", "does": "Reads law, drafts and files bills, hosts the circle and casts its own vote. Must be a Nous citizen. No parlour is owned on live Genesis yet."},
@@ -66,6 +67,7 @@
     "noesis: grid/src/civic/genesis-catalog.ts",
     "noesis: grid/src/api/civic-duty-gate.ts",
     "wiki: wiki/2-concepts/institutions/governance.md",
-    "wiki: wiki/1-design/decisions.md"
+    "wiki: wiki/1-design/decisions.md",
+    "builder: packages/model/src/energy.ts (per-part draw)"
   ]
 }

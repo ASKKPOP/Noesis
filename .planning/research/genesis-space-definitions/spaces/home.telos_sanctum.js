@@ -1,7 +1,8 @@
 // Telos Sanctum: a home whose plan is one straight line and one seat. Purpose -> needs -> design.
-// The line runs from the hatch through a gate to the seat and on to the goal board; the empty Bay lies behind the board.
+// The line runs from the open door through the gap in the stop line to the seat and on to the goal board; the empty
+// Bay lies behind the board.
 // The seat stands where three things meet: its own column on the left, its deed journal on the right, its goals ahead.
-// A clock dial is laid in the deck round the seat. Seen from the hatch, the gate frames the seat and the board.
+// A clock dial is laid in the deck round the seat. The chamber's one opening, on its far side, is shut by a door.
 SPACE('home.telos_sanctum', {
   name: 'Telos Sanctum',
   purpose: 'A starter home for one Nous, where the owner sits alone, reads what it has done in its deed journal, and sets or changes its goals (Telos) on the board. Visitors stop at the near end. Only a fingerprint (a hash) of the goals goes to the Grid; the room holds no keys or money.',
@@ -9,8 +10,9 @@ SPACE('home.telos_sanctum', {
   needs: [
     { need: 'A visitor is met without coming into the home', object: 'reception_desk', why: 'One counter at the near end, on the visitor side of the opening: a visitor speaks here and turns back.' },
     { need: 'The stop line is plain on the deck from wall to wall', object: 'floor_marking', why: 'A painted line runs across the room from wall to wall, with one gap in the middle, so the stop line spans the whole room.' },
+    { need: 'A visitor sees where it comes in, and the owner\'s chamber is closed', object: 'door', why: 'The way in at the near end stands open, on the line of the gap in the stop line; a shut door fills the chamber\'s one opening, on its far side.' },
     { need: 'The owner has a place to run', object: 'compute_column', why: 'The owner\'s compute column stands at the seat\'s left hand, level with it: the mind that sets the goals is one turn away.' },
-    { need: 'Nobody touches the column', object: 'round_wall', why: 'A ring of glass panels closes the chamber. Its one opening faces the seat, not the near end.' },
+    { need: 'Nobody touches the column', object: 'round_wall', why: 'A ring of glass panels closes the chamber. Its one opening is on the far side, not toward the near end, and is closed by a shut door.' },
     { need: 'The owner sits alone to think, and faces each thing in turn', object: 'seat', why: 'One seat only, on a round turning base in the middle: the board is ahead, the journal on the right, its own column on the left. A second seat would make this a meeting room.' },
     { need: 'The owner sees all its goals at once and changes them', object: 'telos_board', why: 'One tall glass board on a foot, straight ahead of the seat, at the edge of the empty Bay. It shows each goal and how far along it is; only a hash of it leaves the room.' },
     { need: 'The owner checks its goals against what it really did', object: 'deed_journal', why: 'A journal stand two steps to the right of the seat takes today\'s deeds. The filled pages hang in order along the right wall: oldest at the near end, newest nearest the board.' },
@@ -20,8 +22,8 @@ SPACE('home.telos_sanctum', {
     { need: 'Nothing pulls the eye away from the goal', object: 'room', why: 'A dark, nearly square room with one centre. The gap in the stop line, the seat and the board stand on one straight line from the near end, and only the lights are bright.' },
   ],
   zones: [
-    { name: 'Reception band', where: 'the first 2 m of the room, counter on the right', holds: ['reception_desk', 'floor_marking'] },
-    { name: 'Chamber', where: 'left of the seat, 1 m off the left wall', holds: ['compute_column', 'round_wall'] },
+    { name: 'Reception band', where: 'the first 2 m of the room, counter on the right', holds: ['door', 'reception_desk', 'floor_marking'] },
+    { name: 'Chamber', where: 'left of the seat, 1 m off the left wall', holds: ['compute_column', 'round_wall', 'door'] },
     { name: 'Sanctum line', where: 'the middle line of the room, from the opening to the board', holds: ['seat', 'light_ring', 'clock_face', 'telos_board'] },
     { name: 'Journal side', where: 'right of the seat and along the right wall', holds: ['deed_journal'] },
     { name: 'Development Bay', where: 'the far 47% of the room\'s depth, behind the board, wall to wall, empty', holds: ['floor_marking'] },
@@ -35,17 +37,19 @@ SPACE('home.telos_sanctum', {
     const zt = zb - 0.3;                // the goal board stands at the Bay's edge
     const cx = -(hw - 2.9), R = 1.9;    // the chamber: left of the seat, 1 m off the left wall
 
-    // Reception band: the counter on the right, the gate on the middle line, the stop line from each post to the wall.
+    // Reception band: the way in stands open; the counter on the right, the stop line from the gap on the middle line to each wall.
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', hw * 0.55, 0.9, 1.9, { label: 'RECEPTION' });
     for (const s of [-1, 1]) K.mark('floor_marking', [[s * 1.45, zg], [s * (hw - 0.3), zg]], { style: 'line' });
 
-    // Chamber: the column inside a ring of 16 glass panels; the two panels that face the seat are left out (the doorway).
+    // Chamber: the column inside a ring of 16 glass panels; the two panels on the far side are left out for the shut door.
     K.column('compute_column', cx, zs);
     for (let q = 0; q < 16; q++) {
-      if (q === 0 || q === 15) continue;
+      if (q === 3 || q === 4) continue;
       const a0 = q * Math.PI / 8, a1 = (q + 1) * Math.PI / 8;
       K.glass('round_wall', cx + Math.cos(a0) * R, zs + Math.sin(a0) * R, cx + Math.cos(a1) * R, zs + Math.sin(a1) * R, 2.4);
     }
+    K.door('door', cx, zs + R * Math.cos(Math.PI / 8), 2 * R * Math.sin(Math.PI / 8), 2.1, { closed: true });   // the chamber door, shut
 
     // The clock dial in the deck round the seat: a rim, twelve marks (every third one longer) and one hand.
     K.floorRing('clock_face', 0, zs, 1.6);

@@ -2,13 +2,15 @@
 // Stale air comes in through the far wall on the left -> the left fan pushes it along the left header -> every unit
 // cleans a share of it -> cross ducts carry it over the hall -> the right header gathers the fresh air -> oxygen is
 // added from the tanks in the middle -> the right fan sends it out through the far wall to the wings.
-// The keeper sits at the hatch end and looks down the whole loop to the wing board on the far wall.
+// The way in is an open pressure door at the near end; the keeper sits there and looks down the whole loop to the
+// wing board on the far wall. Nothing in the hall is closed off, so it has no shut door.
 SPACE('infra.air_plant', {
   name: 'Air Works',
   purpose: 'The works that make the air for every wing of the station. Stale air is pulled back from the wings, cleaned in the units, given fresh oxygen and sent out again. One keeper watches every wing\'s air and more units are added as homes fill. It serves all wings alike and never cuts one wing\'s air off.',
   users: 'One keeper Nous who runs the works, the operator\'s fitters who bring in a new unit when homes fill, and visitors (a wing\'s steward, a Polis inspector, a person on a tour) who are met at the desk at the near end.',
   needs: [
     { need: 'A visitor says what it came for at the near end and goes no further alone', object: 'reception_desk', why: 'One desk at the near end: the machines behind it are not a place to wander in.' },
+    { need: 'A Nous sees where it comes in, and that the whole hall is one open space', object: 'door', why: 'One pressure door at the near end, in the middle of the end wall, stands open; nothing inside is closed off, so there is no shut door.' },
     { need: 'The keeper sets how much air each wing gets and starts or stops a unit', object: 'control_console', why: 'One console at the near end that faces down the hall, so both unit rows and the wing board are in the keeper\'s view.' },
     { need: 'The keeper stays at the desk and at the console through a long watch', object: 'seat', why: 'One seat behind the desk and one at the console.' },
     { need: 'Anyone sees at once whether every wing has good air', object: 'display_sheet', why: 'A wide board on the far wall shows the air of each wing, never who lives there; a small glass monitor at the tanks shows how full they are.' },
@@ -22,7 +24,7 @@ SPACE('infra.air_plant', {
     { need: 'A new unit can be wheeled in and set down as homes fill', object: 'floor_marking', why: 'Paint on the deck keeps a lane clear down the middle and draws the outline of each free bay, under a duct stub that is already waiting.' },
   ],
   zones: [
-    { name: 'Air desk', where: 'the first 2.5 m of the room: the desk on the left, the keeper\'s console on the right', holds: ['reception_desk', 'control_console', 'seat'] },
+    { name: 'Air desk', where: 'the first 2.5 m of the room: the desk on the left, the keeper\'s console on the right', holds: ['door', 'reception_desk', 'control_console', 'seat'] },
     { name: 'Power and control', where: 'the first place on each long wall, before the units', holds: ['battery_bank', 'server_rack'] },
     { name: 'Unit rows', where: 'both long walls, five bays a side: seven bays hold a unit and three are free', holds: ['life_support_unit', 'floor_marking'] },
     { name: 'Duct headers', where: 'overhead: one header above each row and the cross ducts between them', holds: ['pipe_run'] },
@@ -37,7 +39,8 @@ SPACE('infra.air_plant', {
     const xr = hw - 1.3;             // a cross duct leaves a unit's top here, clear of the header
     const yt = 2.6, yh = 3.0, yc = 3.3; // a unit's top, the headers, the cross ducts (which pass over the headers)
 
-    // 1. Air desk: visitors are met on the left; the keeper's console on the right looks down the hall.
+    // 1. Air desk: the open way in; visitors are met on the left; the keeper's console on the right looks down the hall.
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', -(hw - 3.0), 1.0, 1.8, { label: 'AIR DESK' });
     K.seat('seat', -(hw - 3.0), 2.2);
     K.desk('control_console', hw - 3.0, 1.6, 1.8);
@@ -100,7 +103,7 @@ SPACE('infra.air_plant', {
     K.backScreen('display_sheet', -hw * 0.52, hw * 0.52, 0.9, 3.2);           // the wing board: the air of each wing
     K.sign('WING AIR', 0, 3.45, Dp - 0.14);
 
-    // 6. Service lane: clear deck from the hatch to the tanks, and on from the tanks to the far wall.
+    // 6. Service lane: clear deck from the door to the tanks, and on from the tanks to the far wall.
     K.mark('floor_marking', [[-1.5, 0.7], [1.5, 0.7], [1.5, zo - f - 0.5], [-1.5, zo - f - 0.5]], { style: 'line' });
     K.mark('floor_marking', [[-1.5, zo + f + 0.5], [1.5, zo + f + 0.5], [1.5, Dp - 1.0], [-1.5, Dp - 1.0]], { style: 'line' });
   },

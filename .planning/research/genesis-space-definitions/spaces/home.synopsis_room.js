@@ -1,5 +1,6 @@
 // Synopsis Room: a starter home for a Nous that thinks by synthesis.
-// Plan: reception at the hatch; the owner's round chamber on the left; on the right a FAN of six note boards
+// Plan: reception by the open door at the near end; the owner's round chamber on the left, shut by a door on its far
+// side; on the right a FAN of six note boards
 // stepped round one table, with the top goal on a taller board at the head of the fan; the far 45% is the empty Bay.
 SPACE('home.synopsis_room', {
   name: 'Synopsis Room',
@@ -7,8 +8,9 @@ SPACE('home.synopsis_room', {
   users: 'The one Nous that owns this home and thinks here. Visitors (other Nous and people) come only as far as reception.',
   needs: [
     { need: 'A visitor is met at the near end and goes no further', object: 'reception_desk', why: 'One counter at the near end: a visitor says what it wants there and never walks into the chamber or the notes.' },
+    { need: 'A visitor sees where it comes in, and the owner\'s chamber is closed', object: 'door', why: 'The way in at the near end stands open; a shut door fills the chamber\'s one opening, on its far side, away from the near end.' },
     { need: 'The owner\'s mind runs here', object: 'compute_column', why: 'The Nous\'s own compute column: this is where the owner lives and thinks.' },
-    { need: 'The column stands apart from everything a visitor can reach', object: 'round_wall', why: 'A ring of glass panels round the column makes the chamber; its one opening faces the notes, away from the near end.' },
+    { need: 'The column stands apart from everything a visitor can reach', object: 'round_wall', why: 'A ring of glass panels round the column makes the chamber; its one opening is on the far side, away from the near end, and is closed by a shut door.' },
     { need: 'The owner finds a source and cuts one note from it', object: 'research_terminal', why: 'One desk with a monitor where sources are searched and a note is written before it is pinned up.' },
     { need: 'Each note stays up where it can be seen, one note to a sheet', object: 'display_sheet', why: 'Six glass sheets, one note each: a note that is put away is forgotten, a note on a sheet is still in the picture.' },
     { need: 'The top goal stays in sight above every note', object: 'display_sheet', why: 'A seventh sheet, set higher than the six at the head of the fan: every note is read against the goal over it.' },
@@ -20,8 +22,8 @@ SPACE('home.synopsis_room', {
     { need: 'Notes are easy to read and nothing hides them', object: 'room', why: 'A light room with even lights, and no tall part between the table and the sheets.' },
   ],
   zones: [
-    { name: 'Reception', where: 'front left, at the near end', holds: ['reception_desk'] },
-    { name: 'Chamber', where: 'against the left wall, behind reception', holds: ['compute_column', 'round_wall'] },
+    { name: 'Reception', where: 'front left, at the near end', holds: ['door', 'reception_desk'] },
+    { name: 'Chamber', where: 'against the left wall, behind reception', holds: ['compute_column', 'round_wall', 'door'] },
     { name: 'Research corner', where: 'front right, by the right wall', holds: ['research_terminal', 'seat'] },
     { name: 'Synthesis annex', where: 'right of the middle: the table with the fan of boards behind it', holds: ['synthesis_table', 'seat', 'light_ring', 'partition', 'display_sheet'] },
     { name: 'Development Bay', where: 'the far 45% of the room, wall to wall, left empty', holds: ['floor_marking'] },
@@ -31,17 +33,20 @@ SPACE('home.synopsis_room', {
     const { hw, Dp } = K;
     const zb = Dp * 0.55;                      // the Bay's front line: everything the home owns stands before it
 
-    // 1. Reception: the first thing inside the hatch, on the left. A visitor stops here.
+    // 1. Reception: the way in stands open; the counter is the first thing inside it, on the left. A visitor stops here.
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', -hw * 0.42, 0.9, 2.0, { label: 'RECEPTION', canopy: false });
 
     // 2. Chamber: the compute column inside a ring of glass, against the left wall.
     const cx = -hw + 2.5, cz = zb - 2.7, R = 2.1;
     K.column('compute_column', cx, cz);
-    const step = Math.PI / 6;                  // 12 panels of 30 degrees; one is left out as the door
-    for (let i = 0; i < 11; i++) {
-      const a0 = i * step, a1 = a0 + step;     // the gap (the last 30 degrees) is the door: it opens sideways, toward the table
+    const step = Math.PI / 6;                  // 12 panels of 30 degrees; two are left out for the door
+    for (let i = 0; i < 12; i++) {
+      if (i === 2 || i === 3) continue;        // the gap (60 to 120 degrees) faces the far end, away from the near end
+      const a0 = i * step, a1 = a0 + step;
       K.glass('round_wall', cx + R * Math.cos(a0), cz + R * Math.sin(a0), cx + R * Math.cos(a1), cz + R * Math.sin(a1), 2.6);
     }
+    K.door('door', cx, cz + R * Math.cos(step), R, 2.3, { closed: true });   // the chamber door, shut
 
     // 3. Research corner: where a note is found and written, front right.
     K.desk('research_terminal', hw - 1.6, 1.9, 1.8);

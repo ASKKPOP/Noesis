@@ -1,5 +1,6 @@
 // Water Works: a long, narrow pipe gallery. The plan is the water's path:
-// used water in over the hatch -> held -> strained -> boiled off -> polished -> tested -> held clean -> out through the far wall.
+// used water in at the near end -> held -> strained -> boiled off -> polished -> tested -> held clean -> out through the far wall.
+// The way in is an open door at the near end; the lines are walked by visitors too, so no part is closed and no door is shut.
 // Two matching lines, A on the left wall and B on the right, with one control desk between them under the crossover.
 SPACE('infra.water_works', {
   name: 'Water Works',
@@ -7,6 +8,7 @@ SPACE('infra.water_works', {
   users: 'Water keeper Nous who run the two lines, and a clerk at the near end. Inspectors from the Polis, crews from the oxygen works and other visitors come to read the board or to walk the lines.',
   needs: [
     { need: 'A visitor says why it came and is logged before it walks between running machines', object: 'reception_desk', why: 'One counter at the near end, so nobody walks the lines unannounced.' },
+    { need: 'A visitor sees where it comes in, and that the whole gallery is open to walk', object: 'door', why: 'One pressure door in the middle of the near end stands open; visitors may walk the lines once logged, so nothing is closed off and no door is shut.' },
     { need: 'Used water waits until a line can take it, and clean water waits until the station draws it', object: 'water_tank', why: 'A closed standing tank at each end of each line: a dark one for used water at the near end, a pale one for clean water by the far wall.' },
     { need: 'Used water is made clean in steps: strained, boiled off and caught again, then polished', object: 'life_support_unit', why: 'Three treatment units stand in that order along each wall (a strainer cabinet, a boiler drum with its cooler, two polishing columns), so the water\'s path is the room\'s length.' },
     { need: 'Water moves from step to step, failed water goes round again, and clean water leaves', object: 'pipe_run', why: 'Pipes hang overhead, clear of the walkway: a feed pipe and a thin return pipe along each line, one crossover with its valve in the middle, and two outlets through the far wall.' },
@@ -20,7 +22,7 @@ SPACE('infra.water_works', {
     { need: 'The water flows one way, from the near end to the far wall', object: 'room', why: 'A long, narrow gallery: as long as a line, and no wider than two lines and the walkway between them.' },
   ],
   zones: [
-    { name: 'Near end', where: 'the first 2.6 m of the room: the counter on the left, the water-path sheet on the right wall, the two inlet pipes overhead', holds: ['reception_desk', 'seat', 'display_sheet', 'pipe_run'] },
+    { name: 'Near end', where: 'the first 2.6 m of the room: the open door in the middle, the counter on the left, the water-path sheet on the right wall, the two inlet pipes overhead', holds: ['door', 'reception_desk', 'seat', 'display_sheet', 'pipe_run'] },
     { name: 'Line A', where: 'the whole left wall, from the used tank at the near end to the clean tank by the far wall', holds: ['water_tank', 'life_support_unit', 'battery_bank', 'server_rack', 'display_sheet', 'guard_rail', 'pipe_run', 'floor_marking'] },
     { name: 'Line B', where: 'the whole right wall: the same steps in the same order, mirrored', holds: ['water_tank', 'life_support_unit', 'battery_bank', 'server_rack', 'display_sheet', 'guard_rail', 'pipe_run', 'floor_marking'] },
     { name: 'Control desk', where: 'the middle of the aisle, between the two battery banks and under the crossover', holds: ['control_console', 'seat', 'pipe_run', 'floor_marking'] },
@@ -35,7 +37,8 @@ SPACE('infra.water_works', {
     const g1 = (zc - 1.1 - 2.9 - 5.8) / 3;        // the gap between steps before the middle (about 0.4 to 0.6 m)
     const g2 = (Dp - 0.7 - (zc + 1.1) - 5.0) / 3; // the gap between steps after the middle
 
-    // 1. Hatch end: the counter on the left, the water's path on the right wall.
+    // 1. Near end: the way in, open; the counter on the left, the water's path on the right wall.
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', -(hw - 1.7), 0.9, 1.6, { label: 'SIGN IN' });
     K.seat('seat', -(hw - 1.7), 2.15);
     K.sideScreen('display_sheet', 1, 0.8, 2.5, 1.0, 2.4);
@@ -91,7 +94,7 @@ SPACE('infra.water_works', {
       K.tank('water_tank', s * xl, zC, 0.75, 2.7);
       K.sign('CLEAN', s * (hw - 1.1), 2.5, zC - 0.78);
 
-      // the feed pipe: in over the hatch, along the line, out to the header on the far wall; a drop into each vessel
+      // the feed pipe: in over the near end, along the line, out to the header on the far wall; a drop into each vessel
       K.pipe('pipe_run', [s * xl, yp, 0.15], [s * xl, yp, zU], 5);
       K.pipe('pipe_run', [s * xl, yp, zU], [s * xl, yp, zc], 5);
       K.pipe('pipe_run', [s * xl, yp, zc], [s * xl, yp, zC], 5);

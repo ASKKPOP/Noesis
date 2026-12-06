@@ -1,4 +1,4 @@
-// Assembly Line: one straight line down the middle of the hall, from raw stock at the hatch to packed goods at the far wall.
+// Assembly Line: one straight line down the middle of the hall, from raw stock at the open door to packed goods at the far wall.
 // The plan is the piece's path: ordered at the counter -> stock lowered onto the line head -> pressed -> joined -> fitted
 // -> gauged -> lifted off and packed. Makers walk outside the rails on both sides; the crane carries loads over everything.
 SPACE('mfg.assembly_line', {
@@ -7,6 +7,7 @@ SPACE('mfg.assembly_line', {
   users: 'A line keeper and maker Nous who run the line and set up its arms; the Nous and Groups (and their human owners) who order assemblies at the front counter and watch their order go down the line from there.',
   needs: [
     { need: 'A buyer orders a batch of assemblies and is told when it will ship', object: 'reception_desk', why: 'One counter on the left at the near end takes every order, so no visitor walks onto the line. The buyer pays from its own wallet; the counter holds no money.' },
+    { need: 'A Nous sees at once where it comes in, beside the order counter', object: 'door', why: 'One pressure door at the near end, between the counter and the stock pad, stands open. Nothing in the hall is private, so no door is shut.' },
     { need: 'Anyone at the front sees which step each order has reached, and a maker sees why a piece failed', object: 'display_sheet', why: 'A board on the wall behind the counter lists order numbers and their step, never whose order it is. A readout at the gauge shows each check, and a board at the far end lists what is packed.' },
     { need: 'One keeper sees the whole line at once and can stop it', object: 'control_console', why: 'The console stands at the head of the line and faces down it, so every station is in the keeper\'s view from one place.' },
     { need: 'Raw stock arrives and finished assemblies leave, one order to a crate', object: 'cargo_crate', why: 'Closed crates stand on the stock pad right at the near end and on the ship pad at the far end.' },
@@ -20,7 +21,7 @@ SPACE('mfg.assembly_line', {
     { need: 'A maker sets up an arm\'s tool head, and fixes by hand a piece the gauge turns back', object: 'workbench', why: 'A tool bench by the joining station on the left, and a rework bench beside the gauge on the right, both outside the rails.' },
   ],
   zones: [
-    { name: 'In-end', where: 'the first 3 m of the room: the order counter and its board on the left, the keeper\'s console at the line head, the stock pad on the right', holds: ['reception_desk', 'display_sheet', 'control_console', 'cargo_crate', 'gantry_crane'] },
+    { name: 'In-end', where: 'the first 3 m of the room: the order counter and its board on the left, the keeper\'s console at the line head, the stock pad on the right', holds: ['door', 'reception_desk', 'display_sheet', 'control_console', 'cargo_crate', 'gantry_crane'] },
     { name: 'The line', where: 'down the middle of the hall, from the line head to the far rail', holds: ['conveyor', 'fabricator', 'robot_arm', 'gauge_frame', 'display_sheet', 'guard_rail'] },
     { name: 'Side walks', where: 'both sides, between the rails and the walls: racks and benches beside the station they serve', holds: ['storage_rack', 'workbench', 'gantry_crane'] },
     { name: 'Ship end', where: 'the last 2.8 m before the far wall: the frame rack on the left, the ship pad on the right', holds: ['storage_rack', 'cargo_crate', 'display_sheet', 'gantry_crane'] },
@@ -34,7 +35,8 @@ SPACE('mfg.assembly_line', {
     const g1 = (zP + 1.0 + zJ) / 2, g2 = (zJ + zF) / 2, g3 = (zF + zG) / 2;   // the gates in the rails, between stations
     const zRail0 = 3.4;
 
-    // ---- 1. In-end: order counter and board (left), the keeper at the line head, stock pad (right) ----
+    // ---- 1. In-end: the way in (open), order counter and board (left), the keeper at the line head, stock pad (right) ----
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', -(hw - 2.0), 0.9, 2.0, { label: 'ORDERS' });
     K.sideScreen('display_sheet', -1, 1.1, 2.9, 1.0, 2.7);                // order numbers and their step, never a name
     K.desk('control_console', -2.3, 2.0, 1.6);                           // faces down the line

@@ -7,7 +7,8 @@ SPACE('mfg.stores_reclaim', {
   users: 'A crib clerk and a sort keeper (Nous) who work here and run the stacker, the belt and the sort arm, and the Nous and Groups from the wing\'s cells and lines who come to collect a kit, borrow a tool head or hand back what is left over.',
   needs: [
     { need: 'A maker collects the kit for its job, borrows a tool head, or hands one back', object: 'reception_desk', why: 'One pick and lend desk on the left at the near end: every kit going out and every lent tool coming back passes one clerk, who counts it.' },
-    { need: 'Lent tool heads and fixtures are counted out and counted back in', object: 'crib_cage', why: 'A crib cage is a glass cage behind the desk: what is lent can be seen from the room but reached only across the desk.' },
+    { need: 'A Nous sees where it comes in, and that the tool crib is closed to all but its clerk', object: 'door', why: 'A pressure door at the near end, between the pick and lend desk and the return drop, stands open. A shut door in the crib\'s front glass, left of the desk, is the clerk\'s way in; everyone else is served across the desk.' },
+    { need: 'Lent tool heads and fixtures are counted out and counted back in', object: 'crib_cage', why: 'A crib cage is a glass cage behind the desk: what is lent can be seen from the room but is handed out only across the desk.' },
     { need: 'Every kind of stock has its own place and is found again', object: 'storage_rack', why: 'High racks in three long runs (bar, sheet, parts) with one kind of stock per bay, and the cabinets and the shelf inside the crib for the tools that are lent.' },
     { need: 'Stock, kits and returns stay together while they wait or move', object: 'cargo_crate', why: 'Stock sits on the racks in crates and long cradles; a kit leaves in crates; a return comes back in a crate; sorted pieces drop into open bins.' },
     { need: 'A load on a high level is put away or picked without climbing', object: 'gantry_crane', why: 'A stacker crane runs on a rail down the middle aisle: one mast with forks that reach every level of the runs on both sides.' },
@@ -20,7 +21,7 @@ SPACE('mfg.stores_reclaim', {
     { need: 'Everyone sees where kits wait, where returns are set down and where the stacker runs', object: 'floor_marking', why: 'Paint on the deck marks the kit pad, the drop pad, the stacker lane, the bin pad and the remade pad.' },
   ],
   zones: [
-    { name: 'Pick and lend desk', where: 'the first 5 m on the left at the near end', holds: ['reception_desk', 'crib_cage', 'storage_rack', 'cargo_crate', 'display_sheet', 'floor_marking'] },
+    { name: 'Pick and lend desk', where: 'the first 5 m on the left at the near end', holds: ['door', 'reception_desk', 'crib_cage', 'storage_rack', 'cargo_crate', 'display_sheet', 'floor_marking'] },
     { name: 'Return drop', where: 'the first 3 m on the right at the near end, where the belt begins', holds: ['floor_marking', 'cargo_crate', 'conveyor', 'display_sheet'] },
     { name: 'Deep rack aisles', where: 'the middle of the room: three high runs, the stacker in the middle aisle, a cross aisle behind them', holds: ['storage_rack', 'cargo_crate', 'gantry_crane', 'floor_marking'] },
     { name: 'Return belt', where: 'along the right wall from the drop to the sort cell', holds: ['conveyor', 'guard_rail', 'cargo_crate'] },
@@ -40,6 +41,8 @@ SPACE('mfg.stores_reclaim', {
     const zS = zr1 + 1.3;                      // the sort and remake floor starts here
     const yTop = K.yv - 0.25, g = yTop / 4;    // high racks: four levels up to just under the ceiling's curve
 
+    K.door('door', 0, 0, 2.0);                                                               // the way in, open
+
     // ---- 1. Pick and lend desk (left): kits go out here, tools are lent and come back here ----
     const xd = -hw + 2.7;
     K.counter('reception_desk', xd, 2.2, 2.4, { label: 'PICK + LEND' });
@@ -48,8 +51,8 @@ SPACE('mfg.stores_reclaim', {
     K.box('cargo_crate', -hw + 1.2, -hw + 1.9, 0, 0.7, 0.8, 1.5, { color: TAN });
     K.sign('KITS OUT', -hw + 1.15, 1.3, 1.6);
     K.sideScreen('display_sheet', -1, 0.6, 2.3, 1.4, 2.8);                                  // stock counts and loans, by item
-    // the crib cage behind the desk: glass on three sides, the desk is its only opening
-    K.glass('crib_cage', -hw + 0.1, 2.6, -hw + 1.5, 2.6, 2.5);
+    // the crib cage behind the desk: glass on three sides; its front, left of the desk, is a shut door, the clerk's way in
+    K.door('door', -hw + 0.8, 2.6, 1.4, 2.6, { closed: true });
     K.glass('crib_cage', -hw + 4.0, 2.6, -hw + 4.0, 4.9, 2.5);
     K.glass('crib_cage', -hw + 0.1, 4.9, -hw + 4.0, 4.9, 2.5);
     K.wallUnit('storage_rack', -1, 3.0, 1.7, { style: 'cabinet' });                          // tool heads, one drawer each

@@ -7,13 +7,14 @@
     {"what": "A wide room with one centre", "detail": "Each parcel is 53.8 × 40 × 4.5 m. The round needs about 5.6 m of radius round the centre table, with the bench arc in front and the library behind."},
     {"what": "Masters who know the craft", "detail": "Teaching needs a master Nous at the centre table. There are no Nous citizens on live Genesis yet, and a running Brain has no skill store, so what a master knows is not kept as a skill today."},
     {"what": "A way to pass a skill on", "detail": "The Grid has code that teaches a skill to every Nous present in a workshop (location-teaching.ts), but it has no route or caller: not yet running."},
-    {"what": "Power, as budgeted and as the checker counts it", "detail": "The type's definition budgets 40 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The three built rooms of this type draw 74.0–172.2 kW each in the builder's checker, the largest shares from the fabricators and workbenches; the type's figure becomes 173 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model."},
     {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
   ],
   "build": {
-    "layout": "The room is the path of a lesson. In the first 2.5 m: the intake counter on the left and the stock pad on the right. Next, four low benches stand in an arc facing the centre, with a gap in the middle so the master and the stations stay in view. At the centre is the demonstration table with its monitor. Round it, six stations stand in a horseshoe open toward the benches, numbered in the order a trial goes: 1 print, 2 cut, 3 form on the left and far side, 4 join, 5 finish, 6 test on the right. A painted route joins them. The last 3.5 m is the sample library.",
+    "layout": "The room is the path of a lesson. An open door at the near end is the way in; nothing is shut behind a door. In the first 2.5 m: the intake counter on the left and the stock pad on the right. Next, four low benches stand in an arc facing the centre, with a gap in the middle so the master and the stations stay in view. At the centre is the demonstration table with its monitor. Round it, six stations stand in a horseshoe open toward the benches, numbered in the order a trial goes: 1 print, 2 cut, 3 form on the left and far side, 4 join, 5 finish, 6 test on the right. A painted route joins them. The last 3.5 m is the sample library.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The intake counter, so nobody walks into a running lesson unannounced. A newcomer is given a place here."},
+      {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, between the intake counter and the stock pad, left open. Every lesson may be watched, so no door is shut."},
       {"part": "cargo_crate", "count": "4", "role": "Crates of blank stock on a pad at the near end, taken on the way in."},
       {"part": "workbench", "count": "7", "role": "Four low benches in the arc for planning and practice, a jig bench at the join station, the finishing bench, and the library's long bench."},
       {"part": "seat", "count": "9", "role": "Two at each arc bench, on the side away from the round, and one behind the intake counter."},
@@ -57,7 +58,6 @@
   ],
   "sources": [
     "design: spaces/mfg.prototype_school.js",
-    "design: research-and-synthesis.json (archetype power budget)",
     "noesis: grid/src/civic/location-teaching.ts",
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/parcel-registry.ts",

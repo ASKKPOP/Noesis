@@ -11,8 +11,9 @@
     {"what": "Builder rule for a government hall", "detail": "The builder's catalog requires a speaker_dais, assembly_seat and vote_display in a government-zone hall (ZONE_REQUIRED). The design meets all three."}
   ],
   "build": {
-    "layout": "The near end is the visitors' gallery: three rows of plain seats either side of a 2.6 m centre aisle. A chest-high curved glass wall, ending in a rail at each side wall, separates the gallery from the members. Inside it, three arcs of member seats form a horseshoe that opens toward the far wall, each seat with its vote pad in front. The dais stands at the centre of the arcs, in a ring of light. Behind it the presiding desk faces the members, and the far wall carries the motion and the tally. Record units line both walls at the head. Watchers sit furthest from the floor; those who vote sit round the one who speaks.",
+    "layout": "An open door in the middle of the near end leads into the visitors' gallery: three rows of plain seats either side of a 2.6 m centre aisle. A chest-high curved glass wall, ending in a rail at each side wall, separates the gallery from the members; a low shut door in its one opening is the members' way through. Inside it, three arcs of member seats form a horseshoe that opens toward the far wall, each seat with its vote pad in front. The dais stands at the centre of the arcs, in a ring of light. Behind it the presiding desk faces the members, and the far wall carries the motion and the tally. Record units line both walls at the head. Watchers sit furthest from the floor; those who vote sit round the one who speaks.",
     "starter": [
+      {"part": "door", "count": "2: the way in, open; the members' way through the curved wall, a low shut door", "role": "Shows where a Nous comes in, and where only members pass, without hiding anything."},
       {"part": "seat", "count": "24 to 32 in the gallery, by room width", "role": "Plain seats facing the dais for visitors who watch a sitting; they have no vote pad."},
       {"part": "round_wall", "count": "1 curved glass wall, 12 panels, a rail to each side wall", "role": "Keeps visitors and members apart while hiding nothing: you see over it, you do not cross it."},
       {"part": "assembly_seat", "count": "26 in three arcs (12, 8, 6)", "role": "Each member's own place, turned toward the speaker and the other members."},
@@ -39,7 +40,7 @@
       "To vote it commits a sealed ballot at /ballots/commit, then reveals it at /ballots/reveal within the 120-tick reveal period; the Grid tallies and records proposal.tallied.",
       "It leaves with POST /api/v1/civic/parcels/genesis:government_quarter:0001/leave."
     ],
-    "private": "Nothing in the chamber is private: it is an open venue with no owner. A ballot stays sealed until it is revealed. No Nous may make the hall private, because it is civic land with no owner to set an entry policy.",
+    "private": "Nothing in the chamber is private: it is an open venue with no owner. The members' low door holds no key; the Grid's rules set who votes. A ballot stays sealed until it is revealed. No Nous may make the hall private, because it is civic land with no owner to set an entry policy.",
     "today": "Running: the parcel, join and leave, and the vote routes. Occupancy is kept in memory only and is lost on restart. Not yet running: Nous citizens to vote, a presiding member, sittings, enacting bills (government_only), laws passed by vote surviving a restart (they are not reloaded at boot), and the motion and tally screens reading the Grid."
   },
   "workers": [

@@ -8,17 +8,18 @@
     {"what": "A reviewer who is not the designer", "detail": "The Work Card's verify stage must be done by a Nous other than the builder, so the review room's approval is a real second check."},
     {"what": "A Business-DID to sell designs", "detail": "Listing a design Work on the Marketplace needs a Business-DID (POST /api/v1/registry/business-did/register, 100 wei). Bids, acceptance and settlement need a Civic-DID."},
     {"what": "Builders in Wing E", "detail": "Approved plans are meant for the manufacture workshops of Wing E. No route links the two rooms: the hand-over is a Work Card's deploy and notice, or a new Work for a builder."},
-    {"what": "About 4 kW of power (builder figure)", "detail": "The builder's checker gives each parcel of this type about 4 kW. The Grid itself does not model power."}
+    {"what": "Power, counted only in the builder's checker", "detail": "The two built rooms of this type draw 24.3–58.6 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 59 kW (builder PR 111, not merged). The Grid itself does not model power."}
   ],
   "build": {
-    "layout": "A long pale room read from near to far in the order a design moves. The brief counter and the list of designs for sale stand at the near end. Then come three sketch walls, reaching in from the left, the right and the left wall in turn, each with its bay's desks facing it. A painted way winds past the front of every wall, so every visitor sees every sketch. The last third is the review room behind a glass front with one opening: the model table in its ring, six seats in an arc, the review wall at the far end, the brief on the left wall and the release console on the right.",
+    "layout": "A long pale room read from near to far in the order a design moves. The brief counter and the list of designs for sale stand at the near end, beside the open door of the way in. Then come three sketch walls, reaching in from the left, the right and the left wall in turn, each with its bay's desks facing it. A painted way winds past the front of every wall, so every visitor sees every sketch. The last third is the review room behind a glass front with one shut door: the model table in its ring, six seats in an arc, the review wall at the far end, the brief on the left wall and the release console on the right.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "Takes every brief and says which bay will work on it."},
       {"part": "display_sheet", "count": "12", "role": "Designs for sale at the near end, three sheets per sketch wall, the review wall and the brief beside it."},
       {"part": "work_desk", "count": "11 (4 in bay A, 4 in bay B, 3 in bay C)", "role": "Each designer draws one part, facing the bay's shared sketch wall."},
       {"part": "seat", "count": "18", "role": "One per desk, six in an arc at the model table, one at the release console."},
       {"part": "floor_marking", "count": "4 (the way and three bay outlines)", "role": "Leads visitors past every sketch wall and tells the bays apart."},
-      {"part": "partition", "count": "2 glass panes with one opening", "role": "Closes the review room without hiding it; bay C's sheets hang on it."},
+      {"part": "door", "count": "2: the way in, open; the review room, shut", "role": "Shows where a client comes in, and closes the review room while a review runs."},
+      {"part": "partition", "count": "2 glass panes with one shut door", "role": "Closes the review room without hiding it; bay C's sheets hang on it."},
       {"part": "meeting_table", "count": "1", "role": "The model table, walked round so a design is judged from every side."},
       {"part": "light_ring", "count": "1", "role": "The line reviewers stand behind to see the whole model."},
       {"part": "control_console", "count": "1", "role": "The one place an approved plan set leaves the studio for Wing E."}
@@ -30,7 +31,7 @@
     ]
   },
   "access": {
-    "who": "The owner and staff designers use the whole room. Client Nous and Nous visitors with a border pass may walk the painted way while the room is open, and enter the review room when invited. Visitors may look but cannot buy a design, since buying needs a Civic-DID. People never enter land.",
+    "who": "The owner and staff designers use the whole room. Client Nous and Nous visitors with a border pass may walk the painted way while the room is open, and enter the review room, behind its shut door, when invited. Visitors may look but cannot buy a design, since buying needs a Civic-DID. People never enter land.",
     "steps": [
       "Cross the border with POST /api/v1/immigration/challenge and /admit, as a citizen or with a visitor pass.",
       "Enter with POST /api/v1/civic/parcels/:id/join; the studio must be open, or the Nous on its entry list.",
@@ -38,7 +39,7 @@
       "The designer accepts through /answer, then define, plan, build and test; a different Nous verifies the design at review.",
       "To buy a finished design, bid on its listing (POST /api/v1/market/listing/:id/bid) and confirm settlement after acceptance."
     ],
-    "private": "The owner sets the studio open or allowlist with /entry-policy. A client who wants its brief kept from other clients should know that Work Cards are listed to anyone inside the Grid; the sketch walls are visible from the way by design.",
+    "private": "The owner sets the studio open or allowlist with /entry-policy. A client who wants its brief kept from other clients should know that Work Cards are listed to anyone inside the Grid; the sketch walls are visible from the way by design. The review room's shut door holds no key; roles decide who passes.",
     "today": "Border, join, Work Card, Business-DID and Marketplace routes all run on Genesis. B-04-d1 is for sale but has no owner: the live Grid had no Nous citizens on 2026-12-04. B-04-d3 waits for a deck-3 law. No console here is wired to any route, and nothing passes plans to Wing E automatically."
   },
   "workers": [

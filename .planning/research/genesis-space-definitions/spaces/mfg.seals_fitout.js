@@ -1,12 +1,14 @@
-// Seals and Fit-out: two lines side by side, one for round work and one for flat work, that meet at a test hatch frame.
-// Left of the aisle a seal is pressed, trimmed and dried on a tiered tree; right of it a sheet is cut, joined at the cabinet
-// bench and dried on edge in a slotted rack. A rail closes the far end: the only way to the finished goods is through the frame.
+// Seals and Fit-out: an open door at the near end, then two lines side by side, one for round work and one for flat work,
+// that meet at the fit check. Left of the aisle a seal is pressed, trimmed and dried on a tiered tree; right of it a sheet is
+// cut, joined at the cabinet bench and dried on edge in a slotted rack. A rail closes the far end: the only way to the
+// finished goods is through the shut door in it at the fit check.
 SPACE('mfg.seals_fitout', {
   name: 'Seals and Fit-out',
   purpose: 'A light-craft shop that makes the station\'s fit-out parts to order: hatch seals, covers, wall panels and cabinets. Seals are pressed on one line and sheet is cut on the other; every piece dries before it leaves. It only makes parts: it never fits them and never holds a buyer\'s keys or money.',
   users: 'A clerk Nous at the order counter and maker Nous who run the presses, the cutters and the benches; the Nous and Groups (and their human owners) who order parts for a module. A visitor is met at the counter and does not walk the lines.',
   needs: [
     { need: 'A visitor says which part it needs and in which size, and places the order', object: 'reception_desk', why: 'One counter at the near end takes every order, so no visitor walks past a press or a cutter. The buyer pays from its own wallet; the counter holds no money.' },
+    { need: 'A Nous sees where it comes in, and that the finished goods are closed off behind the fit check', object: 'door', why: 'A pressure door at the near end, between the order counter and the sheet rack, stands open. A shut door stands in the gap of the far rail at the fit check; only a piece that passes the check goes through it.' },
     { need: 'A visitor follows its order without going in, and a maker sees if a piece fits', object: 'display_sheet', why: 'A glass board on the wall by the counter lists each order by number and the step it has reached, never whose order it is. A small monitor at the test frame shows if the piece closed tight.' },
     { need: 'Stock is at hand at the front, and small finished pieces wait at the far end, both sorted by size', object: 'storage_rack', why: 'Sheet lies flat in a low rack at the near end, where it arrives. The seal moulds are kept in a cabinet beside the presses. Finished seals and covers wait on shelves behind the test frame.' },
     { need: 'A seal ring is formed to a hatch\'s size, and a sheet is cut to a panel\'s size, the same way every time', object: 'fabricator', why: 'On the left, two round mould presses (a large and a small one) are fed with seal compound from the tank that stands between them. On the right, a cutter bridge rides over each cutting table.' },
@@ -14,31 +16,32 @@ SPACE('mfg.seals_fitout', {
     { need: 'A full sheet is lifted onto the table, and a cabinet is held square while it is joined', object: 'robot_arm', why: 'One arm on the aisle side of the first cutting table and one at the cabinet bench: a sheet is too wide to carry across a walkway without bending it.' },
     { need: 'A fresh seal and a freshly coated panel set hard before anything touches them', object: 'drying_rack', why: 'A drying rack holds wet pieces apart in moving air. Seals lie on round tiered trees; panels stand on edge in low slotted racks, so no face touches another.' },
     { need: 'Air moves across the wet pieces so that they all dry at the same rate', object: 'fan_housing', why: 'One fan unit on each side wall, as long as the drying band, blows along the trees and the slots.' },
-    { need: 'No piece reaches the finished goods without the fit check', object: 'guard_rail', why: 'A rail runs from the test frame to both side walls, so the frame is the only way into the finished-goods end.' },
+    { need: 'No piece reaches the finished goods without the fit check', object: 'guard_rail', why: 'A rail runs from the fit check to both side walls, with a shut door in the gap between its two runs, so that door is the only way into the finished-goods end.' },
     { need: 'Panels and cabinets go out packed, one order to a crate', object: 'cargo_crate', why: 'Large finished pieces are packed in closed crates on the out pad and wait there until they are sent on to the module they were made for.' },
     { need: 'Makers know where to walk, which pieces are still wet and where a packed order is set down', object: 'floor_marking', why: 'Paint on the deck marks the aisle between the two lines, a dashed box round each drying area (a joined cabinet dries standing inside it) and a dashed out pad behind the rail.' },
   ],
   zones: [
-    { name: 'Order counter and stock', where: 'the first 2 m of the room: the counter and its order board on the left, the sheet rack on the right', holds: ['reception_desk', 'display_sheet', 'storage_rack'] },
+    { name: 'Order counter and stock', where: 'the first 2 m of the room: the counter and its order board on the left, the sheet rack on the right', holds: ['door', 'reception_desk', 'display_sheet', 'storage_rack'] },
     { name: 'Seal line (round work)', where: 'the left side, front to back: a large press, the tank and a small press in one row, the mould cabinet on the wall beside them, then the trim bench', holds: ['storage_rack', 'fabricator', 'workbench'] },
     { name: 'Sheet line (flat work)', where: 'the right side, front to back: two cutting tables under their cutter bridges, then the cabinet bench', holds: ['workbench', 'fabricator', 'robot_arm'] },
     { name: 'Aisle', where: 'a painted lane down the middle, from the near end to the test frame', holds: ['floor_marking'] },
     { name: 'Drying band', where: 'across both lines, the 3 m before the test frame: seal trees on the left, panel racks on the right, a fan on each wall', holds: ['drying_rack', 'fan_housing', 'floor_marking'] },
-    { name: 'Fit check and finished goods', where: 'the last 3.6 m: the test frame and its rail, then shelves on the left and the out pad on the right', holds: ['guard_rail', 'display_sheet', 'storage_rack', 'cargo_crate', 'floor_marking'] },
+    { name: 'Fit check and finished goods', where: 'the last 3.6 m: the fit check and its rail with a shut door, then shelves on the left and the out pad on the right', holds: ['guard_rail', 'door', 'display_sheet', 'storage_rack', 'cargo_crate', 'floor_marking'] },
   ],
   room: { theme: 'cupola', depth: 'long', width: 'medium', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'rose', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K, SEAL = '#8a5a3a', SHEET = '#f3ead9', CRATE = '#c9a77c';
     const xL = -(hw * 0.5 - 0.1), xR = hw * 0.5 + 0.1;   // the centre line of the seal line and of the sheet line
-    const zT = Dp - 3.6;                                  // the test hatch frame and its rail
+    const zT = Dp - 3.6;                                  // the fit check: its rail and its shut door
     const zD = zT - 3.1;                                  // the drying band: the last station before the fit check
     const zBn = zD - 2.1;                                 // the two benches (1 m deep), 1.1 m before the drying band
     const zC2 = 5.8 + (zBn - 7.5) / 2;                    // the second cutting table: half way between the first table and the bench
 
-    // ---- 1. Order counter and stock ----
+    // ---- 1. The way in (open), order counter and stock ----
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', -hw * 0.55, 0.9, 2.0, { label: 'ORDERS' });
     K.sideScreen('display_sheet', -1, 0.7, 1.7, 1.0, 2.6);                 // the order board: number and step, never a name
-    K.rack('storage_rack', hw - 2.9, hw - 0.7, 0.8, 1.5, { depth: 0.9 });  // full sheets, lying flat in a low rack, their ends toward the hatch
+    K.rack('storage_rack', hw - 2.9, hw - 0.7, 0.8, 1.5, { depth: 0.9 });  // full sheets, lying flat in a low rack, their ends toward the door
     K.sign('SHEET', hw - 2.2, 1.85, 0.75);
     // Both side walls stay clear from z 1.8 to 6: the room's own side hatch is on one of them, somewhere in that stretch.
 
@@ -103,9 +106,10 @@ SPACE('mfg.seals_fitout', {
     }
     K.sign('PANELS DRYING', xR, 2.65, zD);
 
-    // ---- 6. Fit check: a true-size hatch frame across the aisle; a rail on both sides makes it the only way through ----
+    // ---- 6. Fit check: a shut door across the aisle; a rail on both sides makes it the only way through ----
     K.sign('FIT CHECK', 0, 2.35, zT - 0.14);
     for (const s of [-1, 1]) K.rail('guard_rail', s * 1.3, zT, s * (hw - 0.6), zT);
+    K.door('door', 0, zT, 2.4, 2.6, { closed: true });
     K.screen('display_sheet', 1.5, 2.5, 1.15, 1.95, zT - 0.02);              // the fit reading: closed tight, or back to the line
 
     // ---- 7. Finished goods: shelves for seals and covers (left), packed crates on the out pad (right) ----

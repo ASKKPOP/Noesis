@@ -1,10 +1,12 @@
-// Blueprint and Parts Store: catalog -> counter -> rack aisles -> kit yard, then the goods come back to the hatch on a
-// belt along the right wall. The plan is a loop: the buyer walks up the left, the order rides down the right.
+// Blueprint and Parts Store: open door -> catalog -> counter -> rack aisles -> kit yard (shut door), then the goods come
+// back to the near end on a belt along the right wall. The plan is a loop: the buyer walks up the left, the order rides
+// down the right.
 SPACE('shop.parts_store', {
   name: 'Blueprint and Parts Store',
   purpose: 'A store that sells what a builder on wing E needs: blueprints, single parts and whole building kits. A buyer finds an item in the catalog, sees it on the rack, orders at the counter and collects it at the front. The buyer pays from its own wallet: the store never holds keys or money and never builds anything itself.',
   users: 'Clerk and picker Nous who work the counters, the aisles and the crane, and the builder Nous, Groups and visiting owners who come to buy for a build on wing E.',
   needs: [
+    { need: 'A buyer sees where it comes in, and that the kit yard is closed to it', object: 'door', why: 'A pressure door at the near end, between the catalog and the loading strip, stands open while the store is open. A shut door in the one opening of the kit yard\'s front rail keeps buyers away from the crane; a clerk passes it.' },
     { need: 'A buyer finds the item it wants and where it stands', object: 'kiosk', why: 'Three catalog stations at the near end list every blueprint, part and kit with its aisle and its price, so nobody searches the racks blind.' },
     { need: 'A buyer asks, orders and agrees the price with a clerk', object: 'counter', why: 'Two counters in one line between the near end and the aisles, one for parts and kits and one for blueprints: every order passes a clerk on the way in and on the way out.' },
     { need: 'A clerk stays at its counter', object: 'seat', why: 'One seat behind each counter, with the release console within reach behind it.' },
@@ -19,11 +21,11 @@ SPACE('shop.parts_store', {
     { need: 'A buyer knows which order is its own', object: 'light_ring', why: 'A ring of light in the deck comes on under the crate that is paid for and ready to take out.' },
   ],
   zones: [
-    { name: 'Catalog and counters', where: 'the first 5 m of the room, on the left', holds: ['kiosk', 'counter', 'seat', 'control_console', 'display_sheet'] },
+    { name: 'Catalog and counters', where: 'the first 5 m of the room, on the left', holds: ['door', 'kiosk', 'counter', 'seat', 'control_console', 'display_sheet'] },
     { name: 'Loading strip', where: 'the first 3.5 m of the room, on the right, where the belt ends', holds: ['floor_marking', 'cargo_crate', 'light_ring', 'guard_rail', 'conveyor'] },
     { name: 'Rack aisles', where: 'the middle of the room: three rack runs and the drawer wall on the left, with one cross aisle half way', holds: ['shelf', 'display_sheet'] },
     { name: 'Goods belt', where: 'along the right wall, from the kit yard to the loading strip', holds: ['conveyor', 'guard_rail', 'cargo_crate'] },
-    { name: 'Kit yard', where: 'the last 5 m, behind a rail with one opening for the clerk', holds: ['cargo_crate', 'gantry_crane', 'floor_marking', 'guard_rail', 'display_sheet'] },
+    { name: 'Kit yard', where: 'the last 5 m, behind a rail whose one opening is a shut door for the clerk', holds: ['door', 'cargo_crate', 'gantry_crane', 'floor_marking', 'guard_rail', 'display_sheet'] },
   ],
   room: { theme: 'pewter', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
   draw(K) {
@@ -37,6 +39,8 @@ SPACE('shop.parts_store', {
     const Lb = (zs1 - zs0 - 1.2) / 2, zm0 = zs0 + Lb, zm1 = zm0 + 1.2;   // two rack blocks with a 1.2 m cross aisle between
     const zk0 = Dp - 5.2, zg = Dp - 2.8;                        // the front rail of the kit yard; the crane's beam
     const xr = hw - 1.95, bx0 = hw - 1.6, bx1 = hw - 0.5;       // the rail beside the belt; the belt against the right wall
+
+    K.door('door', 0, 0, 2.2);                                  // the way in, open
 
     // ---- 1. Catalog: three stations on the left, the first thing a buyer meets ----
     for (const f of [0.76, 0.56, 0.36]) {
@@ -55,7 +59,7 @@ SPACE('shop.parts_store', {
     K.desk('control_console', -(hw + 0.3) / 2, zC + 1.8, 1.2);                 // the release console, behind the two clerks
     K.sideScreen('display_sheet', -1, zC - 0.3, zC + 1.7, 1.2, 2.8);            // the stock board
 
-    // ---- 3. Loading strip: right of the hatch, where the belt ends and a paid order waits ----
+    // ---- 3. Loading strip: right of the door, where the belt ends and a paid order waits ----
     const px0 = 1.9, px1 = hw - 0.5, pz0 = 0.9, pz1 = 3.3;
     K.mark('floor_marking', rect(px0, px1, pz0, pz1), { style: 'line' });
     for (let xs = px0 + 0.15; xs + 1.3 <= px1 - 0.1; xs += 0.8)                 // hazard stripes: loads move here
@@ -85,7 +89,7 @@ SPACE('shop.parts_store', {
     for (const [b0, b1] of [[zs0, zm0], [zm1, zs1]])
       for (const [z0, z1] of split(b0, b1, 1.6))
         for (const [, x0, x1] of runs) bay(x0, x1, z0, z1 - 0.06);
-    for (const [label, x0, x1] of runs) {                                       // the end of each run faces the hatch and names the run
+    for (const [label, x0, x1] of runs) {                                       // the end of each run faces the door and names the run
       const ze = label[0] === 'C' ? zs0 - 1.55 : zs0;
       K.box('shelf', x0, x1, 0, 2.0, ze - 0.14, ze - 0.04, { edge: true });
       K.sign(label, (x0 + x1) / 2, 2.3, ze - 0.14);
@@ -113,7 +117,8 @@ SPACE('shop.parts_store', {
 
     // ---- 6. Kit yard: three kits on their pads behind a rail, the crane over them, the kit's blueprint on the far wall ----
     K.rail('guard_rail', -(hw - 0.7), zk0, -0.6, zk0);
-    K.rail('guard_rail', 0.6, zk0, xr, zk0);                                    // the gap in the middle is the clerk's gate
+    K.rail('guard_rail', 0.6, zk0, xr, zk0);                                    // the gap in the middle is the clerk's way in,
+    K.door('door', 0, zk0, 0.84, 2.6, { closed: true });                        // shut: its frame fills the gap between the rails
     for (const s of [-1, 1]) K.mark('floor_marking', rect(s * (hw - 0.42), s * (hw - 0.18), zk0, Dp - 0.5), { style: 'line' });   // the crane's tracks
     const rows = [Dp - 4.3, Dp - 3.3, Dp - 2.3], cols = [-0.9, 0.05];
     const kits = [                                                              // [col, row, crates high], outer column first

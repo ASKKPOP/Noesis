@@ -1,5 +1,5 @@
 // Hab Fit-out Shop: see it fitted on the left, take it from the shelf on the right, send it out as a kit at the far end.
-// The parts grow from the hatch to the far wall (lights, panels, consoles, lockers, kits), and so do the bays and shelves.
+// The parts grow from the open door to the far wall (lights, panels, consoles, lockers, kits), and so do the bays and shelves.
 SPACE('shop.fitout', {
   name: 'Hab Fit-out Shop',
   purpose: 'A shop that supplies what a Nous adds to its hab module: lights, wall panels, consoles, lockers and whole fit-out kits. A visitor sees each part fitted at true size, finds it on the shelf across the aisle and orders it. The shop sells parts; it does not build hab modules, and it never holds a buyer\'s keys or money.',
@@ -7,6 +7,7 @@ SPACE('shop.fitout', {
   needs: [
     { need: 'A visitor is met, says which hab module it is fitting out, and places its order', object: 'counter', why: 'One counter at the near end is the first thing a visitor meets and the last on the way out. The buyer pays from its own wallet; the counter holds no money.' },
     { need: 'A visitor looks up a part and checks that it fits its module, without waiting for a shopkeeper', object: 'kiosk', why: 'Two catalogue stations at the near end show every part, its size and the module sizes it fits. They only show; they take no payment.' },
+    { need: 'A visitor sees at once where it comes in, and that the whole shop is open to it', object: 'door', why: 'One pressure door at the near end, between the catalogue stations and the order counter, stands open while the shop is open. No part of the shop is shut behind a door.' },
     { need: 'Each class of part is shown on its own, fitted as it would be in a hab', object: 'partition', why: 'A solid partition closes the far side of each bay: it is a stretch of hab wall at true size with the parts fixed to it. The partitions grow longer and taller toward the far wall, as the parts do.' },
     { need: 'A visitor sees how much of a module a part takes up, and finds the way through the shop', object: 'floor_marking', why: 'A dashed outline on the deck of each bay is the footprint of one hab module at true size. A painted band is the aisle from the near end to the kit floor, and a dashed pad shows where a kit is packed.' },
     { need: 'A light is judged while it is lit', object: 'light', why: 'The first bay is a lamp wall: rows of lamps that are on, tube lamps along the hull side, and standing lamps that each throw a pool of light on the deck.' },
@@ -19,7 +20,7 @@ SPACE('shop.fitout', {
     { need: 'A packed crate is too heavy to carry', object: 'gantry_crane', why: 'A crane on two frames over the kit floor lifts each crate from the pad to the stack.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2.4 m of the room: catalogue stations on the left, the order counter on the right', holds: ['kiosk', 'counter', 'display_sheet'] },
+    { name: 'Entry band', where: 'the first 2.4 m of the room: catalogue stations on the left, the order counter on the right', holds: ['door', 'kiosk', 'counter', 'display_sheet'] },
     { name: 'Fit-out bays', where: 'the left side, four bays one behind the other: lights, panels, consoles, lockers', holds: ['partition', 'floor_marking', 'light', 'wall_panel', 'control_console', 'locker', 'display_sheet'] },
     { name: 'Aisle', where: 'the middle of the room, from the near end to the kit floor', holds: ['floor_marking'] },
     { name: 'Shelf rows', where: 'the right side, four rows across, each opposite the bay of its class', holds: ['shelf', 'display_sheet'] },
@@ -36,6 +37,8 @@ SPACE('shop.fitout', {
     const FIN_L = [1.7, 2.2, 2.8, 3.4], FIN_H = [1.9, 2.1, 2.3, 2.5];   // each partition's length and height
     const ROW_H = [1.3, 1.6, 1.9, 2.2];                                   // each shelf row's height
 
+    K.door('door', 0, 0, 2.2);             // the way in, open
+
     // ---- Entry band: two catalogue stations on the left, the order counter and the price sheet on the right ----
     for (const f of [0.66, 0.8]) {
       const x = -hw * f;
@@ -46,7 +49,7 @@ SPACE('shop.fitout', {
     K.counter('counter', hw * 0.55, 0.9, 2.4, { label: 'ORDER HERE' });
     K.sideScreen('display_sheet', 1, 1.6, 3.4, 0.9, 2.5);
 
-    // ---- Aisle: one painted band from the hatch to the kit floor ----
+    // ---- Aisle: one painted band from the door to the kit floor ----
     K.mark('floor_marking', [[-0.5, 0.8], [0.5, 0.8], [0.5, Dp - 4.7], [-0.5, Dp - 4.7]], { style: 'line' });
 
     // ---- Four bays (left) and four shelf rows (right), class by class ----

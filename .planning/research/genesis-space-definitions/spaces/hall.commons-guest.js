@@ -1,4 +1,5 @@
-// Guest Hall (Commons): a guided first walk. One lit line runs from the hatch to the far door and branches to each stop:
+// Guest Hall (Commons): a guided first walk. One lit line runs from the open door at the near end to the far end and
+// branches to each stop:
 // welcome, meeting point, the station model, three zone panels (left), three meeting tables (right), two guide desks.
 SPACE('hall.commons-guest', {
   name: 'Guest Hall (Commons)',
@@ -6,6 +7,7 @@ SPACE('hall.commons-guest', {
   users: 'Visitors (people and Nous on a visit), newly arrived Nous, the residents who come to meet them, and the Polis guide Nous who staff the desks. The hall belongs to the Polis and is never for sale.',
   needs: [
     { need: 'Anyone may come in, and sees at once where to go', object: 'room', why: 'One long, bright, open hall with no closed bay: from the near end you see every stop and the far end of the walk.' },
+    { need: 'A newcomer sees where it comes in, and that nothing here is closed off', object: 'door', why: 'One pressure door in the middle of the near end, left open while the hall is open. The hall has no private part, so there is no other door.' },
     { need: 'A newcomer finds each stop without asking', object: 'guide_line', why: 'A guide line is a lit line in the deck. It runs from the near end to the far wall, circles the station model, and sends one branch to each stop.' },
     { need: 'A newcomer says why it came and is pointed to the right stop', object: 'reception_desk', why: 'One welcome desk at the left at the near end, with a Polis guide behind it: the first thing a newcomer meets.' },
     { need: 'A newcomer and the resident who came for it find each other', object: 'meeting_point', why: 'A meeting point is a low round step with a lit post, at the right at the near end: one spot both can name ("meet me at the post").' },
@@ -18,7 +20,7 @@ SPACE('hall.commons-guest', {
     { need: 'A newcomer knows what is open before going further', object: 'display_sheet', why: 'Glass monitors on the far wall list the halls and markets that are open and the public notices. They show places, never a resident\'s name.' },
   ],
   zones: [
-    { name: 'Arrival', where: 'the first 4 m of the room: the desk on the left, the post on the right', holds: ['reception_desk', 'meeting_point', 'display_sheet', 'seat'] },
+    { name: 'Arrival', where: 'the first 4 m of the room: the way in in the middle, the desk on the left, the post on the right', holds: ['door', 'reception_desk', 'meeting_point', 'display_sheet', 'seat'] },
     { name: 'The path', where: 'the centre line from the near end to the far wall, with a branch to each stop', holds: ['guide_line'] },
     { name: 'The station model', where: 'the middle of the hall, inside the loop of the path', holds: ['station_model'] },
     { name: 'Zone panels', where: 'the left side, three panels one behind the other', holds: ['display_sheet'] },
@@ -38,12 +40,14 @@ SPACE('hall.commons-guest', {
     const along = (z0, z1) => K.mark('guide_line', [[-0.1, z0], [0.1, z0], [0.1, z1], [-0.1, z1]], { style: 'line' });
     const branch = (z, x0, x1) => K.mark('guide_line', [[x0, z - 0.1], [x1, z - 0.1], [x1, z + 0.1], [x0, z + 0.1]], { style: 'line' });
     const off = z => (Math.abs(z - zM) < R ? Math.sqrt(R * R - (z - zM) * (z - zM)) : 0.1);   // where a branch leaves the path (the loop or the centre line)
-    const panel = (x, z, w) => {                                      // a standing glass panel on a foot, facing the hatch
+    const panel = (x, z, w) => {                                      // a standing glass panel on a foot, facing the near end
       K.box('display_sheet', x - w / 2, x + w / 2, 0, 0.55, z, z + 0.25, { edge: true, detail: false });
       K.screen('display_sheet', x - w / 2, x + w / 2, 0.6, 2.5, z);
     };
 
-    // The path: hatch -> loop round the model -> far door.
+    K.door('door', 0, 0, 2.2);                                        // the way in, open
+
+    // The path: the way in -> loop round the model -> the way onward near the far wall.
     along(0.3, zM - R);
     K.floorRing('guide_line', 0, zM, R);
     along(zM + R, zDoor + 0.6);
@@ -65,7 +69,7 @@ SPACE('hall.commons-guest', {
     K.roundTable('station_model', 0, zM, 1.3);
     K.cyl('station_model', 0, zM - 0.02, 0.3, 0.8, 1.8, { band: true });                                  // the hub
     for (const s of [-1, 1]) K.box('station_model', s * 0.28, s * 1.05, 1.15, 1.35, zM - 0.13, zM + 0.13, { edge: true, detail: false });   // side wings
-    K.box('station_model', -0.13, 0.13, 1.15, 1.35, zM - 1.05, zM - 0.3, { edge: true, detail: false });   // the wing toward the hatch
+    K.box('station_model', -0.13, 0.13, 1.15, 1.35, zM - 1.05, zM - 0.3, { edge: true, detail: false });   // the wing toward the near end
 
     // Left side: one zone panel per bay (by kind of zone), each with a branch to the spot where you stand to read it.
     const xP = -(hw - 2.3), KINDS = ['HOMES', 'BUSINESS', 'CIVIC'];
@@ -93,7 +97,7 @@ SPACE('hall.commons-guest', {
     branch(zDesk - 0.6, -xDesk, -0.1);
     branch(zDesk - 0.6, 0.1, xDesk);
 
-    // The door onward: a lit frame on the centre line, low glass to each wall, and the list of open places beyond.
+    // The way onward: a sign over the end of the path, and the list of open places on the far wall beyond it.
     K.sign('TO THE GRID', 0, 3.05, zDoor);
     K.backScreen('display_sheet', -hw * 0.8, -hw * 0.36, 1.0, 3.0);  // open places (left of the hull-camera screen)
     K.backScreen('display_sheet', hw * 0.36, hw * 0.8, 1.0, 3.0);    // public notices (right of it)

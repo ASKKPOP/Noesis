@@ -1,16 +1,18 @@
 // Treasury and Tax Office: one round trip about a glass watch room. A payer goes in along the left (file), across the
 // far end (pay, in front of the public account boards) and out along the right (receipt, records). The accounts are
-// watched in the middle of the room, in glass, where every payer walks round them.
+// watched in the middle of the room, in glass, where every payer walks round them. The way in is an open door at the
+// near end; the watch room's one doorway is closed by a shut door.
 SPACE('hall.treasury', {
   name: 'Treasury and Tax Office',
   purpose: 'The Polis\'s treasury office. Its accounts are kept and watched here in full view, and residents and businesses come to file, pay their taxes and take a receipt. The tax rules are the Polis\'s law: this room only receives, records and answers questions. It never holds keys or money.',
   users: 'Treasury clerk Nous at the desks, watcher Nous in the watch room, and the resident Nous, Groups and visiting owners who come to pay or to ask.',
   needs: [
     { need: 'A newcomer says what it came for: to pay, to ask, or to get an old receipt again', object: 'reception_desk', why: 'One desk at the near end sends each visitor the right way, so a visitor with a question does not walk the whole round.' },
+    { need: 'A Nous sees where it comes in, and that only watchers enter the watch room', object: 'door', why: 'The way in stands open in the middle of the near end. A shut door closes the watch room\'s one doorway, which faces the near end; its seven glass sides stay clear, so the accounts are still watched in full view.' },
     { need: 'Anyone can read the tax rule in force, and see what came in and what was spent', object: 'display_sheet', why: 'Glass sheets on the walls: the rule as the Polis passed it, on both sides of the near end, and two account boards on the far wall that show sums by fund, never who paid.' },
     { need: 'Payers move one way, in the order of the steps, and do not meet head-on', object: 'floor_marking', why: 'Paint on the deck: one lane runs in along the left, across the far end and out along the right, and a dashed box at each desk and post is the spot for one payer at a time.' },
     { need: 'A payer\'s return is checked against the rule, and after it has paid it is given its receipt', object: 'service_desk', why: 'Three filing desks on the left, each with a glass monitor for the return, and one long receipt counter on the right that the payer walks along on its way out.' },
-    { need: 'One payer\'s return is not read by the next, and the watchers are not disturbed', object: 'partition', why: 'A solid fin stands beside each filing desk\'s monitor. Glass walls close the watch room: everyone sees into it, and its one opening faces the near end.' },
+    { need: 'One payer\'s return is not read by the next, and the watchers are not disturbed', object: 'partition', why: 'A solid fin stands beside each filing desk\'s monitor. Glass walls close the watch room: everyone sees into it, and its one door faces the near end.' },
     { need: 'The treasury accounts are kept and watched', object: 'control_console', why: 'Three consoles in the watch room, where watchers compare each account on the chain with the office\'s records. A console only shows the accounts; it cannot move anything.' },
     { need: 'A payer sees exactly the sum its own wallet is about to pay', object: 'pay_post', why: 'A pay post is a standing post with a glass monitor that only shows: the tax due and the treasury account it goes to. The payer signs in its own wallet; the post holds no key and takes no money.' },
     { need: 'Everyone sees the moment a payment reaches the treasury', object: 'light_ring', why: 'A ring of light in the deck round the watch room comes on when a payment lands in the account on the chain.' },
@@ -20,9 +22,9 @@ SPACE('hall.treasury', {
     { need: 'The Polis\'s accounts are watched in public', object: 'room', why: 'A bright eight-sided hall with one centre: the glass watch room stands under the light ring in the middle, the payers walk round it, and there is no locked store anywhere.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 3 m of the room: reception on the left, the question table on the right', holds: ['reception_desk', 'meeting_table', 'seat', 'display_sheet'] },
+    { name: 'Entry band', where: 'the first 3 m of the room: the way in in the middle, reception on the left, the question table on the right', holds: ['door', 'reception_desk', 'meeting_table', 'seat', 'display_sheet'] },
     { name: 'Filing side (the way in)', where: 'along the left wall, three desks one after the other', holds: ['service_desk', 'partition', 'seat', 'floor_marking'] },
-    { name: 'Watch room', where: 'the middle of the room, an eight-sided glass room under the light ring', holds: ['partition', 'control_console', 'seat', 'light_ring'] },
+    { name: 'Watch room', where: 'the middle of the room, an eight-sided glass room under the light ring', holds: ['partition', 'door', 'control_console', 'seat', 'light_ring'] },
     { name: 'Pay line', where: 'across the far end, in front of the account boards on the far wall', holds: ['pay_post', 'display_sheet', 'seat', 'floor_marking'] },
     { name: 'Receipt and records side (the way out)', where: 'along the right wall, from the far end back to the near end', holds: ['service_desk', 'records_archive', 'seat', 'floor_marking'] },
   ],
@@ -34,6 +36,8 @@ SPACE('hall.treasury', {
     const zW = Dp - 4.0;                                // the cross walk behind the watch room
     const zp = Dp - 2.0;                                // the pay posts
     const xl = -(hw - 3.3), xr = hw - 3.7, w = 0.15;    // the lane: its centre on the way in and on the way out, and half its width
+
+    K.door('door', 0, 0, 2.2);                          // the way in, open
 
     // The lane: in along the left, across the far end, out along the right (one U about the watch room).
     K.mark('floor_marking', [[xl - w, 1.0], [xl - w, zW + w], [xr + w, zW + w], [xr + w, 3.3], [xr - w, 3.3], [xr - w, zW - w], [xl + w, zW - w], [xl + w, 1.0]], { style: 'line' });
@@ -52,7 +56,7 @@ SPACE('hall.treasury', {
     K.sideScreen('display_sheet', 1, 0.9, 2.9, 1.2, 2.7);
     K.sign('ASK', hw - 2.3, 1.5, 1.1);
 
-    // 1 FILE: three desks along the left wall. The fin on the hatch side of each desk hides its monitor from the desk before it.
+    // 1 FILE: three desks along the left wall. The fin on the near side of each desk hides its monitor from the desk before it.
     for (let i = 0; i < 3; i++) {
       const z0 = zA + i * bay;
       K.wall('partition', -hw, -(hw - 1.5), z0, 2.2);
@@ -64,11 +68,12 @@ SPACE('hall.treasury', {
     }
     K.wall('partition', -hw, -(hw - 1.5), zE, 2.2);     // the fin that closes the last desk
 
-    // The watch room: eight glass sides, one doorway (1.1 m) in the side that faces the hatch.
+    // The watch room: eight glass sides, one doorway (1.1 m) in the side that faces the near end, closed by a shut door.
     const pt = k => { const a = -Math.PI / 8 + k * Math.PI / 4; return [R * Math.sin(a), zc - R * Math.cos(a)]; };
     for (let k = 1; k < 8; k++) { const a = pt(k), b = pt(k + 1); K.glass('partition', a[0], a[1], b[0], b[1], 2.6); }
     K.glass('partition', pt(0)[0], zc - ap, -0.55, zc - ap, 2.6);
     K.glass('partition', 0.55, zc - ap, pt(1)[0], zc - ap, 2.6);
+    K.door('door', 0, zc - ap, 1.1, 2.3, { closed: true });
     K.sign('WATCH', 0, 2.85, zc - ap);
     for (const x of [-1.3, 0, 1.3]) {                   // a watcher sits on the doorway side and looks over its console to the pay line
       K.seat('seat', x, zc - 0.55);
@@ -97,7 +102,7 @@ SPACE('hall.treasury', {
     const zR0 = 3.9, seg = (zE - zR0) / 3;
     for (let i = 0; i < 3; i++) K.box('service_desk', hw - 3.0, hw - 2.5, 0, 1.05, zR0 + i * seg, zR0 + (i + 1) * seg, { edge: true });
     K.sign('RECEIPT', hw - 2.75, 1.5, zR0 + 2 * seg);   // the far end: a payer comes here first, straight from the pay line
-    K.sign('LOOK-UP', hw - 2.75, 1.5, zR0);             // the hatch end: an old receipt is found again
+    K.sign('LOOK-UP', hw - 2.75, 1.5, zR0);             // the near end: an old receipt is found again
     K.seat('seat', hw - 2.0, zR0 + seg * 2.5);
     K.seat('seat', hw - 2.0, zR0 + seg * 0.5);
     const len = (zE - zR0 - 0.2 - 3 * 0.25) / 4;

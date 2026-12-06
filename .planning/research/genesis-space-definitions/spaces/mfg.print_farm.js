@@ -8,6 +8,7 @@ SPACE('mfg.print_farm', {
   users: 'A job clerk Nous at the counter and the maker Nous who load, watch and unload the printers; the Nous and Groups (and their human owners) who bring a part drawing. A client is met at the counter and does not walk the rows.',
   needs: [
     { need: 'A client hands in a part drawing and gets a job number', object: 'reception_desk', why: 'One counter at the near end takes every drawing, so no client walks between the hot printer rows.' },
+    { need: 'A client sees at once where it comes in, beside the job counter', object: 'door', why: 'One pressure door at the near end, left of the job counter, stands open. Nothing in the farm is private, so no door is shut.' },
     { need: 'Everyone can see where each job is, and a maker can see how far each print has come', object: 'display_sheet', why: 'A queue board on the wall by the counter lists jobs by number and step, never by name. A small monitor on each printer shows its layer count, and one at the check bench shows the drawing to measure against.' },
     { need: 'Powder and wire are kept dry and sorted by material, close to the printers that use them', object: 'storage_rack', why: 'Tall sealed cabinets line the left wall: powder canisters beside the powder rows, wire spools beside the wire rows.' },
     { need: 'Every printer gets its feedstock without anyone carrying it across the floor, and loose powder goes back to the store', object: 'feed_line', why: 'A feed line is an overhead pipe: one runs from the store over each row with a drop into every printer, and one returns loose powder from the cleaning bench to the store.' },
@@ -21,7 +22,7 @@ SPACE('mfg.print_farm', {
     { need: 'Makers know where to walk and where packed jobs are set down', object: 'floor_marking', why: 'Paint on the deck marks the walkway along the store wall, the lane in front of the benches and the goods-out pad.' },
   ],
   zones: [
-    { name: 'Job counter', where: 'the first 2 m of the room, on the right', holds: ['reception_desk', 'display_sheet'] },
+    { name: 'Job counter', where: 'the first 2 m of the room, on the right, beside the open door', holds: ['door', 'reception_desk', 'display_sheet'] },
     { name: 'Store wall', where: 'the left wall, from the counter band to the unload strip, with the walkway beside it', holds: ['storage_rack', 'feed_line', 'floor_marking'] },
     { name: 'Printer rows', where: 'four rows across the middle of the room, each with an aisle in front of it', holds: ['fabricator', 'display_sheet', 'feed_line', 'gantry_crane'] },
     { name: 'Fan wall and belt', where: 'the right side: the conveyor next to the row ends, the fan units on the wall behind it', holds: ['conveyor', 'fan_housing'] },
@@ -39,7 +40,8 @@ SPACE('mfg.print_farm', {
     const px0 = (xP0 + xP1) / 2 - (nP * pp - 0.15) / 2 + pw / 2;     // centre of the first printer in a row
     const zU = Dp - 1.8;                              // the unload strip's arms and benches
 
-    // ---- 1. Job counter and queue board ----
+    // ---- 1. The way in (open), job counter and queue board ----
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', hw * 0.45, 0.9, 2.2, { label: 'PRINT JOBS' });
     K.sideScreen('display_sheet', 1, 0.6, 2.3, 1.0, 2.6);                 // job number and step, never a name
 

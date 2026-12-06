@@ -65,6 +65,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑06 · doors in every room, and the design problems the operator ruled on</h2>
+  <p class="sub">Class C (report designs, text and renderer; a builder data figure and the script that sets it; no Grid, Brain or builder runtime logic changed). Operator answers to the design problems found in the detail sections: zone tax “charge tax”; power figures “by your recommend”; refused parts “we need discuss more detail”; doors “yes need door … so build door” (reverses the 2026‑12‑04 no-door rule, so the inside reads clearly); immigration entry_gate “do”; Power Hall wording “agree”.</p>
+  <ul>
+    <li><b>Doors</b>: new kit part <code>K.door</code> (renderer and checker): open at the near end as a slim lit frame, shut at each private part as a tinted see-through door, across the room, on a side wall or in a lengthwise wall. The checker now requires a door need in every design and allows 13 needs (12 plus the door); KIT.md rule rewritten. Six agents placed doors in all 61 designs; three more restored every need the first pass had merged or relabelled to fit the old cap, so the door is purely additive (checked by a diff against the committed designs).</li>
+    <li><b>Immigration Center</b>: an <code>entry_gate</code> at the end of each of its four lanes, a door from the dock and a door on into the Grid. <b>Power Hall</b>: “120 MW of heat, enough for 42 MW of electric power; the turbines make 32 MW”.</li>
+    <li><b>Power</b>: each type’s hand-written <code>powerKW</code> was 10–100× below its parts’ draw. Builder PR 111: <code>scripts/archetype-power.ts</code> sets it to the largest built room’s draw by <code>energy.ts</code> (per-part figures unchanged), <code>--check</code> guards drift. The 50 parcel types’ detail sections now state the built range.</li>
+    <li><b>Checked</b>: design checker 61/61 and details checker 61/61, twice; the door rule failed all 61 before the doors; HTML rebuilt twice, same bytes; browser sweep of 156 parcels twice and 11 halls, every page with the six sections and a door, no console errors. Builder: <code>--check</code> failed before and passed twice after; model tests 61/61 twice.</li>
+    <li><b>Not done here</b>: charging zone tax (first Mac, asked on the stack); refused parts (59 of 61 designs, 81 distinct parts) held for discussion with the operator.</li>
+  </ul>
   <h2>studio — 2026‑12‑05 · six detail sections for every space in the space-definitions report</h2>
   <p class="sub">Class C (report text and its renderer; no Grid, Brain or builder logic changed). Operator: “Update more detailly each type space … 1. what function, 2. what required, 3. design &amp; what build inside, 4. how can access via Nous, 5. who’s work in there, 6. extra”, done by subagents.</p>
   <ul>

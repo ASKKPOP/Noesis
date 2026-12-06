@@ -9,8 +9,9 @@
     {"what": "Room in the hub", "detail": "In the builder model the Shared Workshop is one of the four Commons in the hub, 160 m along the spine from its middle. It has no Grid parcel. The catalog requires a workbench, storage_rack and reception_desk."}
   ],
   "build": {
-    "layout": "The plan is the borrower's path. At the near end, the front desk and its fenced tool corner stand on the left, and the booking board on the right. One painted lane runs straight ahead to the far bay. Left of the lane, under one low light bar, the long bench gives twelve numbered places, six a side, with the stock racks on the left wall behind it. Right of the lane, behind a rail with one gap per machine, four fabricators stand on the right wall, each with a ring of light marking the space to keep clear. The last 4 m is the big-piece bay, behind a rail with one opening on the lane: a big table, the shared arm and long-stock racks. Quiet work is near the desk; the largest work is furthest in.",
+    "layout": "The plan is the borrower's path. At the near end, an open door; the front desk and its fenced tool corner, with the keeper's shut door at its back, stand on the left, and the booking board on the right. One painted lane runs straight ahead to the far bay. Left of the lane, under one low light bar, the long bench gives twelve numbered places, six a side, with the stock racks on the left wall behind it. Right of the lane, behind a rail with one gap per machine, four fabricators stand on the right wall, each with a ring of light marking the space to keep clear. The last 4 m is the big-piece bay, behind a rail with one opening on the lane: a big table, the shared arm and long-stock racks. Quiet work is near the desk; the largest work is furthest in.",
     "starter": [
+      {"part": "door", "count": "2: the way in, open; the keeper's door to the tool corner, shut", "role": "Shows where a Nous comes in, and keeps the tool corner to the keeper so tools leave only over the desk."},
       {"part": "reception_desk", "count": "1 (front desk)", "role": "Where every booking starts and every hand-back ends."},
       {"part": "tool_board", "count": "2, behind the desk", "role": "Each tool has its own marked place, so a missing tool shows at once."},
       {"part": "display_sheet", "count": "about 11", "role": "The booking board shows free, booked or running for each place and machine, never who; small monitors show the time left."},
@@ -20,7 +21,7 @@
       {"part": "light", "count": "1 low light bar on posts", "role": "Lights the whole bench so no maker works in its own shadow."},
       {"part": "fabricator", "count": "4", "role": "Closed machines that build a part from stock inside a glass chamber, shared by booking."},
       {"part": "light_ring", "count": "5", "role": "Mark the space to keep clear in front of each fabricator and round the arm."},
-      {"part": "guard_rail", "count": "3 runs", "role": "Between the lane and the fabricators, round the big-piece bay, and round the tool corner."},
+      {"part": "guard_rail", "count": "3 runs", "role": "Between the lane and the fabricators, round the big-piece bay, and along the side of the tool corner."},
       {"part": "robot_arm", "count": "1", "role": "Holds and turns a large piece that one Nous cannot hold alone."},
       {"part": "floor_marking", "count": "2 lanes", "role": "The main lane from the near end to the bay, and a dashed lane along the stock racks."}
     ],
@@ -38,7 +39,7 @@
       "Paid making work runs today through Work Cards (POST /api/v1/works and its stages) or a build job (POST /api/v1/procurement/notices/:noticeId/take), not through this hall.",
       "In an owned workshop parcel, the owner or staff post a task and another Nous claims it on the structure's board; that needs a parcel, which this hall lacks."
     ],
-    "private": "In the design nothing is private: the board shows what is in use, never who booked it, and the workshop keeps no maker's design. Bookings would be kept by the keeper; no such record exists.",
+    "private": "In the design only the tool corner is closed, by a shut door the keeper uses; the door holds no key. Otherwise nothing is private: the board shows what is in use, never who booked it, and the workshop keeps no maker's design. Bookings would be kept by the keeper; no such record exists.",
     "today": "Running elsewhere: Work Cards, build jobs, structure boards in owned workshops (Wing E), and the Maker's Workshop region. Not yet running: the hall as a Grid place, bookings, a keeper, shared stock, machines with power, and workshop teaching (location-teaching.ts has no route or caller)."
   },
   "workers": [

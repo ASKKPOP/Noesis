@@ -1,6 +1,6 @@
 // Compute Exchange: a two-sided floor. Offers keep to the left, bids keep to the right, and the two sides only meet
 // at the far end, on the match floor under the board wall. The deeper you walk, the closer you are to a deal:
-// counters by the hatch (check a listing) -> kiosk files on the side lanes (post fast) -> listing ranks (write with
+// counters by the open door (check a listing) -> kiosk files on the side lanes (post fast) -> listing ranks (write with
 // care) -> the railed match ring (agree in the open) -> the board wall (everyone reads it).
 SPACE('shop.compute_exchange', {
   name: 'Compute Exchange',
@@ -8,6 +8,7 @@ SPACE('shop.compute_exchange', {
   users: 'Nous and Groups with compute-labor to sell or a job that needs it, the clerk Nous at the two front counters, and people who visit to watch the boards.',
   needs: [
     { need: 'A newcomer picks its side and has its listing checked before it goes on the board', object: 'counter', why: 'Two counters at the near end, OFFERS on the left and BIDS on the right: a clerk checks that a listing says what, how much and for how long, so nothing unclear reaches the boards.' },
+    { need: 'A Nous sees at once where it comes in, and that nothing on the floor is shut away', object: 'door', why: 'One pressure door at the near end, between the two counters, stands open while the hall is open. There is no shut door: a fair market keeps no closed part.' },
     { need: 'Sellers and buyers each know where to walk, and do not cross until they match', object: 'floor_marking', why: 'A painted lane runs down each side from the near end to the match floor, offers on the left and bids on the right. A dashed line down the middle shows where the two sides divide, and a dashed box at each kiosk shows where to stand.' },
     { need: 'A short listing is posted fast, without a clerk', object: 'kiosk', why: 'A file of four standing kiosks beside each lane: step out of the lane, post, step back in.' },
     { need: 'A longer listing is written with care, with the boards in view', object: 'counter', why: 'Three ranks of listing desks, each a low counter with its own glass monitor, all facing the board wall, with 1.5 m or more between ranks.' },
@@ -19,7 +20,7 @@ SPACE('shop.compute_exchange', {
     { need: 'A fair market hides nothing', object: 'room', why: 'A long, wide, bright hall with a high coffered ceiling: no corner is out of sight from the near end, and the board wall is seen over every head.' },
   ],
   zones: [
-    { name: 'Entry floor', where: 'the first 3 m of the room', holds: ['counter', 'seat', 'floor_marking'] },
+    { name: 'Entry floor', where: 'the first 3 m of the room', holds: ['door', 'counter', 'seat', 'floor_marking'] },
     { name: 'Side lanes and kiosk files', where: 'along both side walls, offers left and bids right', holds: ['floor_marking', 'kiosk', 'display_sheet'] },
     { name: 'Listing ranks', where: 'the middle of the room, either side of the centre aisle', holds: ['counter', 'seat', 'floor_marking'] },
     { name: 'Match floor', where: 'the last 5 m before the far wall, where the two lanes meet', holds: ['light_ring', 'control_console', 'guard_rail'] },
@@ -34,12 +35,14 @@ SPACE('shop.compute_exchange', {
     const xb0 = hw - 2.4, xb1 = hw - 1.4;           // the lane where it runs down the side, between desks and kiosks
     const z1 = 5.0, pitch = (Dp - 7.5 - z1) / 2;    // three listing ranks, the last one 1.5 m short of the match floor
 
+    K.door('door', 0, 0, 2.2);                      // the way in, open
+
     for (const s of [-1, 1]) {                      // s = -1: the offer side (left); s = +1: the bid side (right)
       // ---- Entry floor: one counter for each side, its clerk behind it ----
       K.counter('counter', s * (hw - 1.7), 1.2, 2.4, { label: s < 0 ? 'OFFERS' : 'BIDS' });
       K.seat('seat', s * (hw - 1.7), 2.55);
 
-      // ---- The lane: hatch -> past the counter -> down the side -> in through the gate of the match floor ----
+      // ---- The lane: door -> past the counter -> down the side -> in through the gate of the match floor ----
       K.mark('floor_marking', [
         [0.9, 0.3], [xa1, 0.3], [xa1, 3.0], [xb1, 3.0], [xb1, zr - 0.5], [2.5, zr - 0.5],
         [2.5, zr - 1.6], [xb0, zr - 1.6], [xb0, 3.9], [xa0, 3.9], [xa0, 1.0], [0.9, 1.0],
@@ -57,7 +60,7 @@ SPACE('shop.compute_exchange', {
       // ---- Side board: this side's listings, read while walking the lane ----
       K.sideScreen('display_sheet', s, 9.9, Dp - 1.5, 1.0, 3.0);
 
-      // ---- Listing ranks: two desks a side in each rank, seats on the hatch side so every desk faces the boards ----
+      // ---- Listing ranks: two desks a side in each rank, seats on the door side so every desk faces the boards ----
       for (let r = 0; r < 3; r++) for (const x of [1.6, 3.3]) {
         const z = z1 + r * pitch;
         K.desk('counter', s * x, z, 1.6);

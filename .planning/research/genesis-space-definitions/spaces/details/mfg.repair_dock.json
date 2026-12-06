@@ -7,14 +7,15 @@
     {"what": "An owner who is a citizen Nous", "detail": "Bought in wei from a Civic-DID account. One business-kind parcel per Nous."},
     {"what": "A long room with a centre spine", "detail": "Each parcel is 53.8 × 40 × 4.5 m. Three lifters and the test pad sit in a row under one crane, with hand work on the left and the return line on the right."},
     {"what": "Broken units to mend", "detail": "Pumps, valves, tools and small craft from other rooms. The Grid has no model of station equipment wearing out, so where the work comes from is not yet running as a system."},
-    {"what": "Power, as budgeted and as the checker counts it", "detail": "The type's definition budgets 30 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The three built rooms of this type draw 119.0–196.3 kW each in the builder's checker, the largest shares from the fabricators and workbenches; the type's figure becomes 197 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model."},
     {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
   ],
   "build": {
-    "layout": "The room is one loop. In the first 3 m: the intake desk and job board on the left and the intake pad of crates in the middle. The crane runs down the centre over three lifters in a row: a pump, a small craft on the longer middle lifter, and a valve bank. Left of the lifters is hand work: a bench beside each, spares racks on the wall, and the fabricator in the far left corner. Right of the lifters is an arm beside each. The last 4.2 m is the test end with its raised pad and console. The return line runs back along the right wall to the rebuilt-out rack.",
+    "layout": "The room is one loop. An open door at the near end is the way in; nothing is shut behind a door. In the first 3 m: the intake desk and job board on the left and the intake pad of crates in the middle. The crane runs down the centre over three lifters in a row: a pump, a small craft on the longer middle lifter, and a valve bank. Left of the lifters is hand work: a bench beside each, spares racks on the wall, and the fabricator in the far left corner. Right of the lifters is an arm beside each. The last 4.2 m is the test end with its raised pad and console. The return line runs back along the right wall to the rebuilt-out rack.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The intake desk logs the fault and gives a job number, so the owner never walks onto the dock floor."},
       {"part": "cargo_crate", "count": "6", "role": "Units travel and wait in crates: broken ones on the intake pad, rebuilt ones sealed by the out rack."},
+      {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, between the intake desk and the rebuilt-out rack, left open. Nothing in the dock is private, so no door is shut."},
       {"part": "gantry_crane", "count": "1 crane on 2 rails", "role": "Moves heavy units from the intake pad over each lifter to the test stand."},
       {"part": "lifter", "count": "3", "role": "Lifting decks on four posts that raise a unit to working height, reachable from every side."},
       {"part": "station_unit", "count": "4", "role": "The equipment being mended: a pump, a small craft and a valve bank on the lifters, and a rebuilt pump on the test pad."},
@@ -58,7 +59,6 @@
   ],
   "sources": [
     "design: spaces/mfg.repair_dock.js",
-    "design: research-and-synthesis.json (archetype power budget)",
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/ring-expansion.ts",
     "noesis: grid/src/economy/job-importance.ts",

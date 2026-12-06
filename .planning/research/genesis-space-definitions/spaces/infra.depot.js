@@ -1,12 +1,14 @@
 // Spares and Logistics Depot: spares that are kept ready stand in bays along both walls, because that is where the
 // feed lines are; freight crates need no feed, so they stand in four lanes in the middle, under the crane. Crews swap
-// a module at the front and never pass the rail; freight comes and goes through two hatches in the far wall.
+// a module at the front and never pass the rail; they come in at an open door at the near end, and keepers pass the rail
+// at a shut door in the left aisle. Freight comes and goes through two shut doors in the far wall.
 SPACE('infra.depot', {
   name: 'Spares and Logistics Depot',
   purpose: 'The station\'s store of swap-ready spares and its freight node. It keeps life support units, battery banks and server racks plugged in and tested, so a failed one can be swapped at once, and it sorts the crates that come from the hub\'s Freight berths. It sells nothing, repairs nothing, and never holds keys or money.',
-  users: 'A desk clerk, a store keeper and a crane keeper (Nous) who work here; crews from the air, power and compute rooms of the infrastructure wing, who come to swap a failed module for a ready one; freight carriers from the hub, who use the far hatches.',
+  users: 'A desk clerk, a store keeper and a crane keeper (Nous) who work here; crews from the air, power and compute rooms of the infrastructure wing, who come to swap a failed module for a ready one; freight carriers from the hub, who use the two freight doors in the far wall.',
   needs: [
     { need: 'A crew says which module failed and books its spare', object: 'reception_desk', why: 'One desk between the near end and the rail: every swap is booked here before a load moves.' },
+    { need: 'A crew sees where it comes in, and where the floor and the freight line are closed to it', object: 'door', why: 'An open pressure door in the middle of the near end is the way in; a shut door in the rail, in the left aisle, is the keepers\' way onto the floor; two shut freight doors in the far wall, one at each freight pad, lead to the hub.' },
     { need: 'A crew sees what is ready before it asks, and the keeper reads a test', object: 'display_sheet', why: 'A stock board at the near end counts the ready spares of each kind, never who drew one; a readout on the test bench shows the module under test.' },
     { need: 'A failed air unit can be replaced at once', object: 'life_support_unit', why: 'Spare life support units stand primed in their own bays on the right wall; a new one hangs on the crane, on its way into the empty slot.' },
     { need: 'A dead power bank can be replaced at once', object: 'battery_bank', why: 'Spare battery banks stand charged in bays on the left wall; a fresh one waits on the READY pad and the dead one stands on the OLD pad.' },
@@ -16,15 +18,15 @@ SPACE('infra.depot', {
     { need: 'A module too heavy to carry reaches any bay, lane or pad', object: 'gantry_crane', why: 'A rail high on each side wall, a bridge beam across the room and a hoist under it: the crane covers the whole floor.' },
     { need: 'Everyone sees where a module belongs and where loads move', object: 'floor_marking', why: 'Paint on the deck: a dashed slot for every bay (an empty slot means its spare is out), the two swap pads, the four crate lanes, the crane\'s way down each aisle and a freight pad at each end of the far wall.' },
     { need: 'No module goes into a bay or out to a crew untested', object: 'workbench', why: 'One test bench between the two freight pads: each new or returned module is plugged in and checked there before it is stored or crated.' },
-    { need: 'Nobody walks under a hanging load', object: 'guard_rail', why: 'A rail across the room keeps crews at the front: it opens at one opening for staff and where the crane brings loads to the swap pads. A second rail fences the pads from the desk side.' },
+    { need: 'Nobody walks under a hanging load', object: 'guard_rail', why: 'A rail across the room keeps crews at the front: it has a shut door for staff, and an opening where the crane brings loads to the swap pads. A second rail fences the pads from the desk side.' },
   ],
   zones: [
-    { name: 'Front desk', where: 'the first 4.7 m of the room, on the left; the deck at the near end stays clear for a crew that carries a module in', holds: ['reception_desk', 'display_sheet'] },
+    { name: 'Front desk', where: 'the first 4.7 m of the room, on the left, up to the staff door in the rail; the open door in the middle of the near end, and the deck behind it kept clear for a crew that carries a module in', holds: ['door', 'reception_desk', 'display_sheet'] },
     { name: 'Swap dock', where: 'the first 4.7 m of the room, on the right: the OLD pad, the READY pad and the striped strip where the crane comes in', holds: ['floor_marking', 'battery_bank', 'guard_rail'] },
     { name: 'Module bays', where: 'both side walls behind the rail: power banks and compute racks on the left, air units on the right, each in its own slot under a feed line', holds: ['battery_bank', 'server_rack', 'life_support_unit', 'pipe_run', 'floor_marking'] },
     { name: 'Crate stacks', where: 'the middle of the room behind the rail: four lanes, sorted by where the freight goes', holds: ['cargo_crate', 'floor_marking'] },
     { name: 'Crane ways', where: 'the two aisles between the bays and the crates, and the whole room overhead', holds: ['gantry_crane', 'floor_marking', 'life_support_unit'] },
-    { name: 'Freight line', where: 'the last 4.5 m: a freight pad at each end of the far wall, with the test bench between them', holds: ['floor_marking', 'cargo_crate', 'workbench', 'server_rack', 'display_sheet', 'pipe_run'] },
+    { name: 'Freight line', where: 'the last 4.5 m: a freight pad before each shut freight door in the far wall, with the test bench between them', holds: ['door', 'floor_marking', 'cargo_crate', 'workbench', 'server_rack', 'display_sheet', 'pipe_run'] },
   ],
   room: { theme: 'pewter', depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'indigo', eye: 2.6, lens: 0.4, frame: 'octa', centre: 0.5 },
   draw(K) {
@@ -35,12 +37,13 @@ SPACE('infra.depot', {
     const xi = 2.45;                              // half the width of the crate lanes in the middle
     const xf = hw - 1.5;                          // the front face of a module that stands in a wall bay
     const xa = (xi + xf) / 2;                     // the centre of each aisle: the crane carries modules along it
-    const zR = 4.7;                               // the rail: crews stay on the hatch side of it
+    const zR = 4.7;                               // the rail: crews stay on the near side of it
     const zB0 = 6.0, zB1 = Dp - 3.6, L = zB1 - zB0;   // the bays along both walls
     const yr = K.yv - 0.15;                       // the crane's rails, just under the curve of the ceiling
     const yh = 2.85;                              // the feed lines above the bays
 
-    // ---- 1. Front desk (left): book the swap; the stock board on the wall beside the hatch ----
+    // ---- 1. The way in, open; the front desk (left): book the swap; the stock board on the wall beside the door ----
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', -hw * 0.5, 2.4, 2.2, { label: 'SPARES' });
     K.sideScreen('display_sheet', -1, 0.7, 2.0, 1.4, 2.7);
     K.sign('IN STOCK', -(hw - 0.2), 2.95, 1.35);
@@ -57,8 +60,10 @@ SPACE('infra.depot', {
     for (let k = 0; k < 3; k++) { const xs = xa - 1.0 + k * 0.55; K.mark('floor_marking', [[xs, 3.45], [xs + 0.3, 3.45], [xs + 0.9, zR - 0.05], [xs + 0.6, zR - 0.05]], { style: 'fill' }); }
     K.rail('guard_rail', xa - 1.95, 1.3, xa - 1.95, zR);                                          // the dock is fenced from the desk side
 
-    // ---- 3. The rail across the room: a staff gate in the left aisle, a load gate where the crane's way meets the dock ----
+    // ---- 3. The rail across the room: a shut staff door in the left aisle, an open load gap where the crane's way meets
+    //      the dock (a door frame there would stand in the hanging load's path) ----
     K.rail('guard_rail', -(hw - 0.6), zR, -(xa + 0.6), zR);
+    K.door('door', -xa, zR, 1.2, 2.2, { closed: true });                                           // keepers only
     K.rail('guard_rail', -(xa - 0.6), zR, xa - 1.0, zR);
     K.rail('guard_rail', xa + 1.0, zR, hw - 0.6, zR);
     K.sign('CRANE FLOOR', 0, 1.4, zR);
@@ -115,10 +120,12 @@ SPACE('infra.depot', {
     K.pipe('gantry_crane', [xa, yr - 0.4, zc], [xa, yr - 0.55, zc], 2);
     K.box('life_support_unit', xa - 0.45, xa + 0.45, yr - 2.75, yr - 0.55, zc - 0.65, zc + 0.65, { color: LSU, edge: true }); // the new air unit, on the hook
 
-    // ---- 7. Hatch line: freight in on the left, freight out on the right, the test bench between them ----
+    // ---- 7. Freight line: freight in on the left, freight out on the right, each through a shut door in the far wall;
+    //      the test bench between them ----
     const xd = hw * 0.72;
     for (const s of [-1, 1]) {
       const c = s * xd;
+      K.door('door', c, Dp - 0.05, 2.0, 2.2, { closed: true });                                    // the freight door to the hub
       K.sign(s < 0 ? 'FROM HUB' : 'TO HUB', c, 2.9, Dp - 0.3);
       K.mark('floor_marking', rect(c - 1.0, c + 1.0, Dp - 2.9, Dp - 0.5), { style: 'fill' });     // the set-down pad
     }

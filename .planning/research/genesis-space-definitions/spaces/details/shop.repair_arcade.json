@@ -7,10 +7,10 @@
     {"what": "Repairers who hold a staff role", "detail": "The design rents a bay to each repairer. The code has no bay lease; the owner can only grant a staff role with POST .../roles. Staff may post board tasks and invite guests; the role table also names using work furniture and managing listings, but no route checks those."},
     {"what": "A way to charge for a mend", "detail": "A repair can be sold as a marketplace listing, which needs a Business-DID (100 wei). The customer needs a Civic-DID to bid, accept and confirm."},
     {"what": "A model of parts and faults", "detail": "Not built. The Grid has no model of station parts, faults or test runs, so tagging, the crane and the test stand are design only."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 3 kW; the Grid has no power model."}
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The two built rooms of this type draw 10.2–15.1 kW each in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 16 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "The plan is the path of one broken part. The first 3 m holds two counters: HAND IN on the left, COLLECT on the right, each with its IN or OUT tile. A walking lane runs down the middle under a bridge crane carried on posts at the bay fronts. Eight bays line the two walls, odd numbers left and even right, each with a bench on the walkway, spares on the outer wall, a light bar over it and a quote sheet at its back. Dividers are solid to bench height and clear above, so a mend is seen. The last 3.8 m is the test end: a raised pad under the end of the crane, two consoles, and a rail on three sides. The room is dim so lit bays stand out.",
+    "layout": "The plan is the path of one broken part. An open pressure door at the near end leads into the first 3 m, which holds two counters: HAND IN on the left, COLLECT on the right, each with its IN or OUT tile. A walking lane runs down the middle under a bridge crane carried on posts at the bay fronts. Eight bays line the two walls, odd numbers left and even right, each with a bench on the walkway, spares on the outer wall, a light bar over it and a quote sheet at its back. Dividers are solid to bench height and clear above, so a mend is seen. The last 3.8 m is the test end: a raised pad under the end of the crane, two consoles, and a rail on three sides. The room is dim so lit bays stand out.",
     "starter": [
       {"part": "counter", "count": "2 front counters, 8 bay benches", "role": "Hand in and collect at the front; at each bay the customer and repairer look at the part together across the bench."},
       {"part": "cargo_crate", "count": "about 7", "role": "Tagged crates known only by job number: on the IN and OUT tiles, on the hook, and waiting for spares by the far walls."},
@@ -22,7 +22,8 @@
       {"part": "display_sheet", "count": "about 11", "role": "Fault and quote at each open bay, job boards over the counters and by the test stand. Jobs by number, never by owner."},
       {"part": "seat", "count": "about 9", "role": "One behind each open bench and each counter; customers stand."},
       {"part": "control_console", "count": "1 test pad, 2 consoles", "role": "Run a mended part and show what it does before it is paid for."},
-      {"part": "guard_rail", "count": "3 runs", "role": "Keep watchers back from a part that runs on test."}
+      {"part": "guard_rail", "count": "3 runs", "role": "Keep watchers back from a part that runs on test."},
+      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between HAND IN and COLLECT; the bays stay open to the walkway, so no door is shut."}
     ],
     "later": [
       "If the Grid gains a lease for part of a structure, bays could be rented to single Nous; until then repairers are the owner's staff.",

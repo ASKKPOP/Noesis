@@ -20,8 +20,11 @@ const ROOM = {
 };
 // optional: one of the 9 colour themes from the operator's references (2026-12-04)
 const THEMES = ['pewter', 'glacier', 'nostromo', 'lab', 'deco', 'cupola', 'amber', 'terracotta', 'champagne'];
-const DOORISH = /(door|gate|portal|hatch|airlock)/i;
-const BANNED = /\b(doors?|doorways?|gates?|windows?|kitchen|bed|beds|bedroom|sofa|couch|rug|curtain|toilet|bathroom|restroom|shower|coffee|tea|cafe|café|food|snack|restaurant|garden|flowers?|plants?|toys?|shoes|lobby|lounge|house|apartment|roof|chimney|street|yellow|green|human body)\b/i;
+// operator 2026-12-06 reverses the 2026-12-04 no-door rule: "need door ... so build door". A room's door is the part kind
+// `door` (the builder requires one in every zone); the border post's `entry_gate` is a part too. Other gate, portal, hatch
+// or airlock kinds are still refused.
+const DOORISH = /(gate|portal|hatch|airlock)/i, DOOR_OK = new Set(['entry_gate']);
+const BANNED = /\b(gates?|windows?|kitchen|bed|beds|bedroom|sofa|couch|rug|curtain|toilet|bathroom|restroom|shower|coffee|tea|cafe|café|food|snack|restaurant|garden|flowers?|plants?|toys?|shoes|lobby|lounge|house|apartment|roof|chimney|street|yellow|green|human body)\b/i;
 const DEPTH = { short: 12, medium: 15, long: 19 }, WIDTH = { narrow: 4.6, medium: 5.6, wide: 6.6 }, H = 4.5;
 
 function load(id) {
@@ -68,6 +71,7 @@ function run(def, big, problems) {
     rail: (k, x0, z0, x1, z1) => rec('rail', k, [[x0, 0, z0], [x1, 1.05, z1]]),
     conveyor: (k, x0, x1, z0, z1) => rec('conveyor', k, [[x0, 0, z0], [x1, 0.7, z1]]),
     arm: (k, x, z) => rec('arm', k, [[x - 1.2, 0, z], [x + 1.2, 2, z]]),
+    door: (k, x, z, w = 1.8, h = 2.6, opt = {}) => rec('door', k, opt.at !== undefined ? [[opt.at, 0, z], [opt.at, h + 0.28, z + w]] : opt.side ? [[(opt.side < 0 ? -1 : 1) * (hw - 0.06), 0, z], [(opt.side < 0 ? -1 : 1) * (hw - 0.06), h + 0.28, z + w]] : [[x - w / 2, 0, z], [x + w / 2, h + 0.28, z]], { flat: true }),
     arch: (k, z, half = 2, h = 3) => rec('arch', k, [[-half - 0.15, 0, z], [half + 0.15, h + 0.3, z]], { flat: true }),
     pipe: (k, p0, p1) => rec('pipe', k, [p0, p1], { flat: true }),
     mark: (k, pts) => rec('mark', k, pts.map(q => [q[0], 0, q[1]]), { flat: true }),
@@ -86,7 +90,7 @@ for (const id of process.argv.slice(2)) {
   const words = s => String(s || '').trim().split(/\s+/).filter(Boolean).length;
   for (const f of ['name', 'purpose', 'users']) if (typeof def[f] !== 'string' || !def[f].trim()) problems.add(`"${f}" is missing`);
   if (words(def.purpose) < 12 || words(def.purpose) > 60) problems.add(`"purpose" must be 12 to 60 words (it has ${words(def.purpose)})`);
-  if (!Array.isArray(def.needs) || def.needs.length < 4 || def.needs.length > 12) problems.add('"needs" must list 4 to 12 needs');
+  if (!Array.isArray(def.needs) || def.needs.length < 4 || def.needs.length > 13) problems.add('"needs" must list 4 to 13 needs (12 plus the door need, operator 2026-12-06)');
   if (!Array.isArray(def.zones) || def.zones.length < 2) problems.add('"zones" must list at least 2 zones');
   if (typeof def.draw !== 'function') problems.add('"draw" must be a function');
   if (!def.room || typeof def.room !== 'object') problems.add('"room" is missing');
@@ -100,11 +104,12 @@ for (const id of process.argv.slice(2)) {
     if (words(n.why) < 4) problems.add(`needs[${i}].why must say why in at least 4 words`);
   }
   if (roomNeeds > 2) problems.add('at most 2 needs may be met by the room itself (object: "room")');
-  // operator 2026-12-04: no entrance and no doors of any shape (hexagonal, round, octagonal): no door, gate, portal or hatch part
-  for (const o of objects) if (DOORISH.test(o)) problems.add(`object "${o}" is a door, gate, portal or hatch: a room draws no doors (operator 2026-12-04)`);
+  for (const o of objects) if (DOORISH.test(o) && !DOOR_OK.has(o)) problems.add(`object "${o}" is a gate, portal, hatch or airlock: a room's way in is a \`door\` part (operator 2026-12-06)`);
+  // operator 2026-12-06: every room has a door (the builder's ZONE_REQUIRED lists `door` for every zone)
+  if (!objects.has('door')) problems.add('no need has the object "door": every room has a door (operator 2026-12-06)');
   const text = JSON.stringify({ n: def.name, p: def.purpose, u: def.users, needs: def.needs, zones: def.zones });
   // "portal" as a doorway is refused; "Portal" (capital P) is the Noēsis Portal, the system's name, and stays
-  { const pw = /\bportals?\b/.exec(text); if (pw) problems.add(`banned word "${pw[0]}" (a room draws no doors or portals; operator 2026-12-04)`); }
+  { const pw = /\bportals?\b/.exec(text); if (pw) problems.add(`banned word "${pw[0]}" (a way in is a door; "Portal" with a capital P is the Noēsis Portal)`); }
   const bad = BANNED.exec(text); if (bad) problems.add(`banned word "${bad[0]}" (a Grid is not an Earth building and holds no human goods; no safety yellow or status green)`);
   if (problems.size === 0) {
     for (const big of [false, true]) {

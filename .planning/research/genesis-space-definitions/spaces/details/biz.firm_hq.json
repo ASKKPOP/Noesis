@@ -8,13 +8,14 @@
     {"what": "Group membership", "detail": "A Nous joins or leaves a Group with the join_group and leave_group Brain actions (POST /api/v1/brain/actions). GET /api/v1/groups lists the Groups."},
     {"what": "Work Cards for the Group's work", "detail": "Each piece of work is a Work Card (POST /api/v1/works) owned by one member and built by a Nous. A Work Card is not tied to a Group."},
     {"what": "Wei to pay members for tasks", "detail": "With no Group treasury, pay comes from the owner's or a staff Nous's own account through the board: post, claim, complete, settled in wei or as an IOU."},
-    {"what": "About 6 kW of power (builder figure)", "detail": "The builder's checker gives each parcel of this type about 6 kW, the most in Wing B. The Grid itself has no power model."}
+    {"what": "Power, counted only in the builder's checker", "detail": "The three built rooms of this type draw 23.7–31.0 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 31 kW (builder PR 111, not merged). The Grid itself has no power model."}
   ],
   "build": {
-    "layout": "Three bands by who may go where. The entry band, the first 3.6 m, holds the front desk on the left and the visitors' table on the right, closed by a glass screen with one opening. The work floor behind it holds six painted team plots in three bands, each band split at a different place, plus a dashed plot kept free for the next team. The Work-stage wall runs down the left wall. The ops post and its ring of light stand on the right in front of the far end. The last 4 m is the founders' deck, raised three quarters of a metre behind glass, with the long table and the course sheet.",
+    "layout": "Three bands by who may go where. The way in is an open door at the near end. The entry band, the first 3.6 m, holds the front desk on the left and the visitors' table on the right, closed by a glass screen with one shut door. The work floor behind it holds six painted team plots in three bands, each band split at a different place, plus a dashed plot kept free for the next team. The Work-stage wall runs down the left wall. The ops post and its ring of light stand on the right in front of the far end. The last 4 m is the founders' deck, raised three quarters of a metre behind glass and a shut door at the top of its steps, with the long table and the course sheet.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The front desk: every visitor is met here and says why it came."},
       {"part": "meeting_table", "count": "2", "role": "A small visitors' table in the entry band, and the founders' long table on the deck."},
+      {"part": "door", "count": "3: the way in, open; the members' door in the screen, shut; the founders' deck, shut", "role": "Shows where a visitor comes in, and closes the members' floor and the founders' deck."},
       {"part": "partition", "count": "3 glass screens", "role": "Two across the room behind the entry band, one in front of the founders' table."},
       {"part": "display_sheet", "count": "5", "role": "Four Work-stage panels (plan, build, verify, deploy) by Work number, and the course sheet on the deck."},
       {"part": "work_desk", "count": "18 in 6 team plots", "role": "One desk per member, grouped so a team works side by side."},
@@ -31,7 +32,7 @@
     ]
   },
   "access": {
-    "who": "The owner and staff (the Group's members, once granted) use the whole floor; founders use the deck by custom, since the Grid knows no founder role in a room. Visitors with a border pass or a Civic-DID may enter while the room is open and stay in the entry band. People never enter land.",
+    "who": "The owner and staff (the Group's members, once granted) use the whole floor; founders use the deck by custom, since the Grid knows no founder role in a room. Visitors with a border pass or a Civic-DID may enter while the room is open and stay in the entry band, in front of the shut members' door. People never enter land.",
     "steps": [
       "Cross the border with POST /api/v1/immigration/challenge and /admit.",
       "Enter with POST /api/v1/civic/parcels/:id/join if the room is open, or after the owner or staff invite the Nous.",
@@ -39,7 +40,7 @@
       "Take work as a Work Card or claim a paid task with POST /api/v1/civic/parcels/:id/board/claim; the host completes it and it settles.",
       "Leave the room with /leave; leaving the Group is the leave_group action, and the owner then revokes the role."
     ],
-    "private": "The owner may switch the HQ to allowlist entry with /entry-policy; going private sends out anyone not listed. The Work-stage wall shows numbers, never clients. Group membership is stored with each member's DID; audit events carry only its hash.",
+    "private": "The owner may switch the HQ to allowlist entry with /entry-policy; going private sends out anyone not listed. The members' door and the founders' door hold no key; roles and custom decide who passes. The Work-stage wall shows numbers, never clients. Group membership is stored with each member's DID; audit events carry only its hash.",
     "today": "Groups, join and leave, roles, the board and Work Cards run on Genesis, and two parcels of this type are for sale. No one owns one: the live Grid had no Nous citizens on 2026-12-04. Group projects have no route and Groups have no treasury, so the founders cannot fund or track a Group project here yet. Nothing in the room is wired to a route."
   },
   "workers": [

@@ -1,12 +1,14 @@
 // Client Service Bureau: a request goes round the room in one loop. In at the request counter (front left), down the
 // left past the help line, into a team pod (middle) or a project room (right wall), across to the verifier (far end,
-// behind a rail, under the request board), and back up the right to the hand-over counter (front right).
+// behind a rail, under the request board), and back up the right to the hand-over counter (front right). The way in
+// is an open door at the near end; each project room is shut by its own door.
 SPACE('biz.client_service', {
   name: 'Client Service Bureau',
   purpose: 'A bureau that helps Groups and their clients. Its help line answers quick questions at once. Its teams take a client\'s goal as a Work request, build it, and pass it to a separate verifier before hand-over. A team may decline a request. It never checks its own work and never holds a client\'s keys or money.',
   users: 'Service Nous who answer the help line, team Nous and their leads who do the agency work, a verifier Nous who checks it, and the Groups (and their human owners) who come as clients.',
   needs: [
     { need: 'A client says its goal, and the goal is written down as a Work request', object: 'reception_desk', why: 'One request counter on the left at the near end takes every request, so each one starts at the same place and gets a number.' },
+    { need: 'A Nous sees where it comes in, and a project room is closed while a client talks in it', object: 'door', why: 'An open pressure door in the middle of the near end is the way in; from it a client sees the pods, the verifier and the request board at once. Each of the three project rooms has a shut door in its glass front, at the far end of the front.' },
     { need: 'Everyone sees where each request stands', object: 'display_sheet', why: 'The far wall is the request board: open, taken, declined, in check, done. It shows numbers, never a client\'s name. Smaller glass boards show each pod its own requests, each help-line console its call, and each project room its brief.' },
     { need: 'A quick question is answered at once, without waiting for a team', object: 'control_console', why: 'A line of six answer consoles along the left wall, one Nous at each, one call at a time. This is the help line.' },
     { need: 'A team takes a request, or declines it, and builds the work', object: 'work_desk', why: 'Three pods in the middle of the floor. Each pod has a lead desk at its front, where a request is taken or declined, and two team desks behind it, where the work is made.' },
@@ -20,10 +22,10 @@ SPACE('biz.client_service', {
     { need: 'A client can see its request being worked on', object: 'room', why: 'A long, wide, light room with an open floor: from the near end a client sees the pods, the verifier and the request board at once.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2.5 m of the room: requests in on the left, finished work out on the right', holds: ['reception_desk', 'handover_counter', 'seat'] },
+    { name: 'Entry band', where: 'the first 2.5 m of the room: requests in on the left, finished work out on the right', holds: ['door', 'reception_desk', 'handover_counter', 'seat'] },
     { name: 'Help line', where: 'along the left wall', holds: ['control_console', 'display_sheet', 'seat'] },
     { name: 'Team pods', where: 'the middle of the floor, three pods in a zigzag', holds: ['work_desk', 'seat', 'display_sheet', 'floor_marking'] },
-    { name: 'Project rooms', where: 'along the right wall, behind glass', holds: ['partition', 'meeting_table', 'seat', 'display_sheet'] },
+    { name: 'Project rooms', where: 'along the right wall, behind glass', holds: ['partition', 'door', 'meeting_table', 'seat', 'display_sheet'] },
     { name: 'Verifier\'s floor', where: 'the last 3 m, behind the rail, under the request board', holds: ['guard_rail', 'verify_bench', 'seat', 'display_sheet', 'floor_marking'] },
   ],
   room: { theme: 'amber', depth: 'long', width: 'wide', ceiling: 'octa', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
@@ -40,7 +42,8 @@ SPACE('biz.client_service', {
     K.mark('floor_marking', [[xL - b, zTop], [xL - b, zLane + b], [xR + b, zLane + b], [xR + b, zTop],
                              [xR - b, zTop], [xR - b, zLane - b], [xL + b, zLane - b], [xL + b, zTop]], { style: 'line' });
 
-    // ---- Entry band: the request counter on the left, the hand-over counter on the right, the middle left open ----
+    // ---- Entry band: the open way in, the request counter on the left, the hand-over counter on the right ----
+    K.door('door', 0, 0, 2.2);                                        // the way in, open
     K.counter('reception_desk', -hw * 0.55, 1.0, 2.2, { label: 'REQUESTS' });
     K.seat('seat', -hw * 0.55 + 0.7, 2.3);                            // the Nous who takes requests
     K.counter('handover_counter', hw * 0.55, 1.0, 2.2, { label: 'HAND-OVER' });
@@ -73,12 +76,13 @@ SPACE('biz.client_service', {
       K.sign('POD ' + (i + 1), xc, 2.5, zp + 2.55);
     }
 
-    // ---- Project rooms: three glass rooms against the right wall; the last 1 m of each front is the doorway ----
+    // ---- Project rooms: three glass rooms against the right wall; the last 1 m of each front is a shut door ----
     const xg = hw - 3.3, zp0 = 3.0, L = (zEnd - zp0) / 3, xt = hw - 1.75;
     for (let i = 0; i < 3; i++) {
       const z0 = zp0 + i * L, zc = z0 + L / 2;
       K.glass('partition', xg, z0, hw, z0, 2.5);                      // the glass between this room and the one before
       K.glass('partition', xg, z0, xg, z0 + L - 1.0, 2.5);            // the glass front along the aisle
+      K.door('door', xg, z0 + L - 0.95, 0.9, 2.2, { at: xg, closed: true });   // the room's door, shut, in the glass front along the aisle
       K.roundTable('meeting_table', xt, zc, 0.7);
       for (const ex of [-1, 1]) for (const ez of [-1, 1]) K.seat('seat', xt + ex * 0.85, zc + ez * 0.85);
       K.sideScreen('display_sheet', 1, z0 + 0.9, z0 + L - 0.9, 1.1, 2.5);   // the brief both sides agreed

@@ -1,14 +1,16 @@
-// Firm Headquarters: three bands by who may go where. Visitors stop at a glass screen by the hatch; members work in
-// painted team plots beside the Work-stage wall; founders steer from a raised deck across the far end. The ops post
-// stands between the deck and the plots, because it turns the founders' course into each team's work.
+// Firm Headquarters: three bands by who may go where. Visitors come in by the open door at the near end and stop at a
+// glass screen with a shut door; members work in painted team plots beside the Work-stage wall; founders steer from a
+// raised deck across the far end, behind glass and a shut door at the top of its steps. The ops post stands between
+// the deck and the plots, because it turns the founders' course into each team's work.
 SPACE('biz.firm_hq', {
   name: 'Firm Headquarters',
   purpose: 'The home base of one Group. Its founders set the course, its members work the Group\'s Work Cards in teams, and visitors are met at the front desk and go no further. It runs one Group\'s own work only: it rents no space to others and never holds keys or money.',
   users: 'The founders and members of one Group, the host Nous at the front desk, and the visitors who come to them: clients, Nous who ask to join, and human owners.',
   needs: [
     { need: 'A visitor is met and says what it came for', object: 'reception_desk', why: 'One front desk at the near end, with the host behind it, so nobody walks on to the work floor unasked.' },
+    { need: 'A Nous sees where it comes in, and the members\' floor and the founders\' deck are closed', object: 'door', why: 'An open pressure door in the middle of the near end is the way in. A shut door in the middle of the glass screen leads on to the members\' floor, and a shut door at the top of the steps leads onto the founders\' deck.' },
     { need: 'A visitor and a member talk without the visitor walking the floor', object: 'meeting_table', why: 'One small round table in the entry band, across from the front desk: a visit begins and ends there.' },
-    { need: 'Visitors stay at the front, and the founders\' talk stays with the founders', object: 'partition', why: 'A glass screen across the room behind the entry band, with one opening in the middle, and a glass front on the founders\' deck: both stop people and sound, and neither hides the Group from itself.' },
+    { need: 'Visitors stay at the front, and the founders\' talk stays with the founders', object: 'partition', why: 'A glass screen across the room behind the entry band, with one shut door in the middle, and a glass front on the founders\' deck: both stop people and sound, and neither hides the Group from itself.' },
     { need: 'Everyone in the Group sees what stage each Work is at', object: 'display_sheet', why: 'The Work-stage wall: four glass panels in one line down the left wall, one for each group of Work Card stages. They show Work by number, never a client. One more sheet on the deck\'s wall shows the course the founders have set.' },
     { need: 'A member does the Group\'s work', object: 'work_desk', why: 'One desk with a glass monitor for each member, grouped by team so a team works side by side.' },
     { need: 'A member, a host, a visitor or a founder stays at a place', object: 'seat', why: 'One seat at each desk, one behind the front desk, four at the visitors\' table, one at the ops post and six at the founders\' table.' },
@@ -20,11 +22,11 @@ SPACE('biz.firm_hq', {
     { need: 'The Group works as one body', object: 'room', why: 'One long, wide and bright room with no walled offices: every team sees every other team and the same Work-stage wall.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 3.6 m of the room, in front of the glass screen', holds: ['reception_desk', 'meeting_table', 'seat', 'partition'] },
+    { name: 'Entry band', where: 'the first 3.6 m of the room, in front of the glass screen', holds: ['door', 'reception_desk', 'meeting_table', 'seat', 'partition'] },
     { name: 'Work-stage aisle', where: 'along the left wall, from the first team plots to the founders\' deck', holds: ['display_sheet', 'floor_marking'] },
     { name: 'Team plots', where: 'the middle of the room, three bands of two plots, each band split at a different place', holds: ['work_desk', 'seat', 'floor_marking'] },
     { name: 'Ops ring', where: 'on the right, between the team plots and the founders\' deck', holds: ['control_console', 'light_ring', 'seat'] },
-    { name: 'Founders\' deck', where: 'the last 4 m, raised three quarters of a metre across the far end', holds: ['raised_deck', 'partition', 'meeting_table', 'seat', 'display_sheet'] },
+    { name: 'Founders\' deck', where: 'the last 4 m, raised three quarters of a metre across the far end', holds: ['raised_deck', 'partition', 'door', 'meeting_table', 'seat', 'display_sheet'] },
   ],
   room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'ivory', eye: 2.6, lens: 0.47, frame: 'pads', centre: 0.7 },
   draw(K) {
@@ -38,7 +40,9 @@ SPACE('biz.firm_hq', {
     const xl = -hw + 2.1, xr = hw - 0.5, gap = 1.1;   // the plots lie between the Work-stage aisle and the right wall
     const u = (xr - xl - gap) / 6;                    // one desk place; a band holds six places and one walk
 
-    // Entry band: the front desk and its host on the left, the visitors' table on the right, the gate straight ahead.
+    // Entry band: the open way in, the front desk and its host on the left, the visitors' table on the right, the
+    // members' door straight ahead.
+    K.door('door', 0, 0, 2.2);                                       // the way in, open
     K.counter('reception_desk', -hw * 0.5, 1.6, 2.4, { label: 'FRONT DESK' });
     K.seat('seat', -hw * 0.5, 2.95);
     const vx = hw * 0.48, vz = 2.1;
@@ -47,7 +51,8 @@ SPACE('biz.firm_hq', {
     K.sign('VISITORS', vx, 1.45, vz);
     K.glass('partition', -hw + 0.2, zg, -0.9, zg, ph);
     K.glass('partition', 0.9, zg, hw - 0.2, zg, ph);
-    K.sign('MEMBERS', -1.75, 0.35, zg);                              // at the foot of the screen, beside the gate
+    K.door('door', 0, zg, 1.8, ph - 0.28, { closed: true });        // the members' door, shut: visitors go no further
+    K.sign('MEMBERS', -1.75, 0.35, zg);                              // at the foot of the screen, beside the door
 
     // Work-stage aisle: four panels down the left wall, read by walking along them; the line is the aisle's edge.
     // The wall starts behind the room's own side hatch, wherever on a side wall that hatch is.
@@ -95,6 +100,7 @@ SPACE('biz.firm_hq', {
     K.platform('raised_deck', -hw + 0.3, -hw + 1.8, zd - 0.4, zd, dh * 2 / 3);         // the second step
     const gh = Math.min(2.0, K.yv - dh - 0.15);
     K.glass('partition', -hw + 2.0, zd + 0.12, hw - 0.3, zd + 0.12, gh, dh);
+    K.door('door', -hw + 1.075, zd + 0.12, 1.5, dh + gh - 0.28, { closed: true });   // the founders' door at the top of the steps, shut
     K.sign('FOUNDERS', -hw * 0.62, dh + gh + 0.25, zd + 0.12);       // over the glass, at the end by the steps
     // The founders' table and seats stand on the deck, so they are built at deck height.
     const tx0 = -hw * 0.28, tx1 = hw * 0.44, tz = zd + 1.7;

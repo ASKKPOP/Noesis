@@ -24,8 +24,13 @@
     }
   ],
   "build": {
-    "layout": "The plan is the path of one trade. At the near end, the entry band: a booking post on each side, stall boards on both walls, and three seats beside each post. Down the middle of the hall runs one long shared bench, cut into ten equal numbered stalls, five facing each aisle, with a low shelf as its spine. The two aisles run between the bench and the walls, with a standing box in front of each stall and price boards on the long walls. In the two far corners stand the check posts. At the head of the bench, on the centre line, a chest-high glass round holds the settlement table, two show-only posts and a ring of light.",
+    "layout": "The plan is the path of one trade. At the near end, an open door and the entry band: a booking post on each side, stall boards on both walls, and three seats beside each post. Down the middle of the hall runs one long shared bench, cut into ten equal numbered stalls, five facing each aisle, with a low shelf as its spine. The two aisles run between the bench and the walls, with a standing box in front of each stall and price boards on the long walls. In the two far corners stand the check posts. At the head of the bench, on the centre line, a chest-high glass round holds the settlement table, two show-only posts and a ring of light. Nothing is closed off, so no door is shut.",
     "starter": [
+      {
+        "part": "door",
+        "count": "1: the way in, open",
+        "role": "Shows where a Nous comes in; the floor and the settlement round stay open, so no door is shut."
+      },
       {
         "part": "kiosk",
         "count": "8 (2 booking posts, 4 check posts, 2 settlement posts)",
