@@ -57,6 +57,12 @@ jobs:
       - name: D-PQC-02 signature algorithms named only in the suite modules (PQC P1)
         run: node scripts/check-crypto-suite.mjs
 
+      - name: D-PQC-10 ecosystem verifiers accept a set of algorithms, never one (PQC P4)
+        run: node scripts/check-algorithm-sets.mjs
+
+      - name: D-PQC-10 cryptography inventory — no unreviewed quantum-vulnerable use (PQC P4)
+        run: node scripts/pqc-inventory.mjs --check
+
       - name: TENANT-02 check-operator-scope-typing (Phase 39)
         run: node scripts/check-operator-scope-typing.mjs
 

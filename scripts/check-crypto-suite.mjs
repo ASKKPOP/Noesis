@@ -4,6 +4,8 @@
  *
  * A signature algorithm is named in ONE module per language:
  *   grid/src/crypto/suite.ts · brain/src/noesis_brain/crypto/suite.py · brain-rs/src/suite.rs
+ * (and, for the Grid, its sibling grid/src/crypto/ecosystem.ts: the sets of algorithms accepted from
+ * keys someone else chooses, D-PQC-10; scripts/check-algorithm-sets.mjs checks those sets)
  * so moving to ML-DSA (P2) is a change there, not a hunt through the code. This gate fails when
  *   1. an algorithm or curve name appears as a string literal anywhere else in that code, or
  *   2. Grid code outside the suite imports a jose sign/verify/key primitive, or Brain code outside
@@ -20,14 +22,15 @@ const ROOT = join(fileURLToPath(import.meta.url), '..', '..');
 
 const SUITE_FILES = new Set([
     'grid/src/crypto/suite.ts',
+    'grid/src/crypto/ecosystem.ts',
     'brain/src/noesis_brain/crypto/suite.py',
     'brain-rs/src/suite.rs',
 ]);
 
-/** Files that check keys someone else chooses (not ours to migrate in this module). */
-const ECOSYSTEM = new Map([
-    ['grid/src/api/portal/google-signin.ts', "Google's ID token: Google picks the algorithm and publishes the JWKS"],
-]);
+/** Files that check keys someone else chooses (not ours to migrate in this module). Empty since
+ *  D-PQC-10: Google's ID token is verified by suite.ts `verifyEcosystemJwt` under the set in
+ *  crypto/ecosystem.ts. */
+const ECOSYSTEM = new Map([]);
 
 const NAMES = ['ES256K', 'ES256', 'ES384', 'ES512', 'EdDSA', 'Ed25519', 'ed25519', 'Ed448', 'P-256',
     'RS256', 'PS256', 'ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'];
@@ -80,7 +83,7 @@ for (const { dir, ext, comment } of SCAN) {
 }
 
 if (findings.length === 0) {
-    console.log(`[check-crypto-suite] OK — ${scanned} files; algorithms are named only in the suite modules (${ECOSYSTEM.size} ecosystem file).`);
+    console.log(`[check-crypto-suite] OK — ${scanned} files; algorithms are named only in the suite modules (${ECOSYSTEM.size} ecosystem files exempt).`);
     process.exit(0);
 }
 console.error('[check-crypto-suite] SIGNATURE ALGORITHMS OUTSIDE THE SUITE MODULE (D-PQC-02):');
