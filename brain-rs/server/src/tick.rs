@@ -251,8 +251,8 @@ impl Brain {
         }
     }
 
-    /// The tick's batch to the Grid, in the background as Python's task sends it: once, and not
-    /// kept when it fails.
+    /// The tick's batch to the Grid, in the background as Python's task sends it: once; one the Grid did
+    /// not take is kept by the offline queue (`queue.rs`) and sent again.
     fn post_tick(&self, link: Arc<crate::grid::GridLink>, tick: i64, actions: Vec<Value>) {
         let sent = tokio::spawn(async move { link.post_actions(tick, actions).await });
         let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());

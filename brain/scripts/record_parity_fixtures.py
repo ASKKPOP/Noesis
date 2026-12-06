@@ -71,6 +71,7 @@ from scripts.parity_grid_tools import ticks_grid_tools_fixture
 from scripts.parity_grid_reveal import ticks_grid_reveal_fixture
 from scripts.parity_grid_work import ticks_grid_work_fixture
 from scripts.parity_clock import own_clock_fixture
+from scripts.parity_wire_queue import wire_queue_fixture
 from scripts.parity_hooks_wired import hooks_wired_fixture
 from scripts.parity_mind import ticks_mind_fixture
 from scripts.parity_tool_cycle import ticks_tools_fixture
@@ -912,6 +913,7 @@ FIXTURES = {
     "property_logic": property_logic_fixture,
     "ticks_grid_tools": ticks_grid_tools_fixture,
     "own_clock": own_clock_fixture,
+    "wire_queue": wire_queue_fixture,
     "ticks_mind": ticks_mind_fixture,
     "llm_tools": llm_tools_fixture,
     "ticks_tools": ticks_tools_fixture,

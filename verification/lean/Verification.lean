@@ -112,3 +112,4 @@ import Verification.CivicOathPq
 import Verification.BrainPqRebind
 import Verification.EconomicCycle
 import Verification.PropertyCycle
+import Verification.WireQueue

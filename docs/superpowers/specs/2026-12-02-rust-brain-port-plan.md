@@ -243,4 +243,6 @@ when chosen; removing it is P7.
 **P4 PR 8b built 2026-12-06.** The pure part of the property cycle in Rust (`brain-rs/src/property.rs`; fixture `property_logic.json`; `P-PROPERTY-01`, `02`, `03`). The cycle itself is PR 8c.
 
 **P4 PR 8c built 2026-12-06.** The property cycle in Rust, off unless `BRAIN_PROPERTY_CYCLE=on` (`P-PROPERTY-04`, `05`, `06`; fixture `ticks_grid_property.json`).
+
+**P4 PR 9 built 2026-12-06.** The offline action queue in Rust (`brain-rs/server/src/queue.rs`): a batch the Grid did not take is kept and sent again through the batch route; it can lose events by design (`P-WIREQ-01` to `05`; fixture `wire_queue.json`). The approved design is complete.
 **P4 PR 3b built 2026-12-05.** Grid tools in the Rust mind's cycles: `use_grid` in the decision step and the Grid's tools in the research cycle (`P-CYCLEGRID-03`, `04`; fixture `ticks_grid_tools.json`).

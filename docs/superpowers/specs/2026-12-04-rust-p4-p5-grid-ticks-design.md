@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7, 8a, 3b, 8b and 8c are built (§0a–§0m); PR 9 is not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7, 8a, 3b, 8b, 8c and 9 are built (§0a–§0n); the approved design is complete. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -220,6 +220,30 @@ region feed that cannot be read leaves the place named by its id.
   asynchronously with the reflection; Python's test and the parity fixture cover it). Nothing was tried on a real
   Grid, a real model or production.
 
+## 0n. PR 9 built (2026-12-06)
+
+- The offline queue is in Rust (`brain-rs/server/src/queue.rs`) as Python's `wire/queue.py` and `GridWireClient.post_actions`,
+  `_enqueue_all`, `_maybe_replay` are: a batch the Grid answers with a transport error or a 5xx is kept, one SQLite row per
+  action under its idempotency key; after the next batch the Grid takes, the kept rows go through
+  `/api/v1/brain/events/batch` in batches of 100, oldest first, and the rows of a 2xx batch are deleted; a 4xx is said
+  and dropped. Every post to the Grid (tick body, mind, tool cycle, `/local` chat relay) goes through `GridLink::post_actions`,
+  so all of them are covered.
+- Python first: fixture `wire_queue.json` (`brain/scripts/parity_wire_queue.py`): 300 keys, 20 queue scripts at caps 1–8,
+  the real 10,000 cap, 52 post scripts with restarts. Rust replays all of it (`wire_queue_parity.rs`).
+- Differences, said: the Rust file is `<data folder>/wire-queue.db`, not `SOCKET_DIR` (`/tmp` by default), so a restart really
+  finds it; with no data folder there is no queue and a failed post is dropped, said. Python's last-seen-tick store in the same
+  file (`kv_store`) is not ported (nothing in Rust reads it).
+- Quirk kept on purpose: at the cap the oldest row is evicted *before* the new key is checked, so a duplicate of a kept event
+  still evicts one row.
+- **It can lose events, by design.** The cap evicts; the Grid records a key before it dispatches, so a dispatch that failed on
+  the Grid is not retried when the key comes again; a batch the Grid took whose answer was lost is sent again and answered as a
+  duplicate. The plan's "never loses" is not true and the properties do not say it.
+- Properties `P-WIREQ-01` (no key sent after the Grid took it), `02` (a restart keeps every row), `03` (the cap, the oldest goes
+  first), `04` (only a transport error or a 5xx keeps), `05` (only kept rows, oldest first; the loss is stated):
+  `WireQueue.tla`, `WireQueue.lean`, property tests on both Brains, each leg shown able to fail.
+- Not done / not verified: nothing was tried on a real Grid or on production; the Grid's own handling of a repeated key is
+  read from `brain-wire.ts`, not run here; the queue file has no size check beyond the row cap.
+
 ## 1. What exists and what is missing
 
 ### 1.1 Already in Rust
@@ -424,7 +448,7 @@ never exceeds the balance minus the reserve; an unreadable reply does nothing. T
 Rust: `server/cycles/property.rs`. Fixture `grid_property.json`. Keep it off unless `BRAIN_PROPERTY_CYCLE=on`.
 Property `P-PROPERTY-04`: at most one write per cycle; a lost answer is remembered as unknown, not refused.
 
-**PR 9 — Offline queue (optional).** Python: `wire/queue.py`, `_enqueue_all`, `_maybe_replay`. Rust:
+**PR 9 — Offline queue (optional). Built 2026-12-06 (§0n).** Python: `wire/queue.py`, `_enqueue_all`, `_maybe_replay`. Rust:
 `server/queue.rs`. Fixture `wire_queue.json` (idempotency keys). Properties: no duplicate send of one key; kept
 across restart; at 10,000 rows the oldest goes first. It *can* lose events by design, so the plan's "never
 loses" is not true: the cap evicts, and the Grid records the key *before* dispatch (`brain-wire.ts` batch route),
