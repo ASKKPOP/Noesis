@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Noēsis Grid guide map</title>
-<meta name="description" content="Flat guide map of a Noēsis Grid: every room on every deck, searchable, for citizens and visitors">
+<meta name="description" content="Flat guide map of a Noēsis Grid: every room on every floor, searchable, for citizens and visitors">
 <script>try{var t=localStorage.getItem('guide-theme');document.documentElement.dataset.theme=t==='dark'||t==='light'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
 <style>
 :root{color-scheme:light;--bg:#FAF9F5;--paper:#FFFFFF;--ink:#1F1E1D;--mute:#6B6862;--line:#E3DFD5;--clay:#C96442;--clay2:#B4552F;--band:#EFEBE2;--strip:#F3F0E8;--shadow:0 1px 2px rgba(31,30,29,.08),0 4px 16px rgba(31,30,29,.08);
@@ -45,7 +45,7 @@ button,input{font:inherit;color:inherit}
 .chip{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--band);font-size:12px;margin-right:4px}
 .ctl{position:fixed;right:12px;bottom:16px;display:flex;flex-direction:column;gap:10px;z-index:3}
 .decks{display:flex;flex-direction:column;overflow:hidden}
-.decks button{border:0;border-bottom:1px solid var(--line);background:var(--paper);padding:9px 0;width:46px;cursor:pointer;font-weight:600}
+.decks button{border:0;border-bottom:1px solid var(--line);background:var(--paper);padding:9px 10px;min-width:82px;white-space:nowrap;cursor:pointer;font-weight:600}
 .decks button:last-child{border-bottom:0}
 .decks button[aria-pressed=true]{background:var(--clay);color:#fff}
 .decks button.all{font-weight:500;color:var(--mute)}
@@ -89,7 +89,7 @@ svg text{font-family:"DM Sans", "Inter Tight", sans-serif;pointer-events:none}
   <div class="card" id="side" role="region" aria-live="polite" aria-label="Room"></div>
 </div>
 <div class="card status" id="status" role="status">Loading the Grid…</div>
-<div class="ctl"><div class="card decks" id="decks" role="group" aria-label="Deck to light up"></div>
+<div class="ctl"><div class="card decks" id="decks" role="group" aria-label="Floor to light up"></div>
 <div class="card zoom" role="group" aria-label="Zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit" aria-label="Show the whole Grid">⤢</button></div></div>
 <div class="card legend" id="legend"></div>
 <script>
@@ -362,7 +362,8 @@ function guideSearch(rooms, q) {
 
 // The guide map page's behaviour (inlined after guide-core.js by generateGuideMap). Reads data/<grid>.json, draws
 // guideLayout's rooms as SVG (every deck of every wing at once, stacked), and handles pan, zoom, pinch, the deck
-// highlight (d1, d2 … or every deck), search and the room card. All text
+// highlight (Floor 1, Floor 2 … or all floors: a deck is called a floor on the page, never "d1", which reads like a
+// dimension), search and the room card. All text
 // from the data is set with textContent; zone names become CSS variable names only when they are plain words.
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
@@ -496,9 +497,9 @@ function guideSearch(rooms, q) {
       sv('rect', { x: w.x - 3, y: w.y - 3, width: w.w + 6, height: w.h + 6, rx: 5, fill: 'var(--strip)', stroke: 'var(--line)' }, gBase);
       w.deckRows.forEach(function (d) { // the empty deck strip, under its rooms, and its name at the left
         sv('rect', { x: w.x, y: d.y, width: w.w, height: d.h, rx: 1.5, fill: 'var(--band)', opacity: 0.6 }, gBase);
-        label(gBase, w.x - 6, d.y + d.h / 2, 'd' + d.deck, 10, 'dl', 60);
+        label(gBase, w.x - 6, d.y + d.h / 2, 'Floor ' + d.deck, 10, 'dl', 90);
       });
-      var name = w.other ? 'Rooms outside any wing' : 'Wing ' + w.id + ' · ' + pretty(w.zone) + (w.decks ? ' · ' + w.decks + ' decks' : '');
+      var name = w.other ? 'Rooms outside any wing' : 'Wing ' + w.id + ' · ' + pretty(w.zone) + (w.decks ? ' · ' + w.decks + ' floors' : '');
       var ly = w.side === 'top' ? w.y - 10 : w.y + w.h + 18;
       label(gBase, w.x, ly, name, 13, 'wl', w.w * 0.7).setAttribute('text-anchor', 'start');
       if (!w.other) { // toward the hub: the arrow points at the spine band
@@ -519,7 +520,7 @@ function guideSearch(rooms, q) {
     L.rooms.forEach(function (r, i) {
       var dim = deck > 0 && r.deck !== null && r.deck !== deck; // another deck than the lit one: drawn, but faded
       var rect = sv('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 1.5, fill: zoneVar(r.zone), class: 'room' + (r === selected ? ' sel' : '') + (hits[i] ? ' hit' : '') + (dim ? ' dim' : ''), 'data-room': i }, gRooms);
-      var tip = sv('title', {}, rect); tip.textContent = r.name + (r.name !== r.id ? ' (' + r.id + ')' : '') + (r.deck === null ? '' : ' · deck d' + r.deck);
+      var tip = sv('title', {}, rect); tip.textContent = r.name + (r.name !== r.id ? ' (' + r.id + ')' : '') + (r.deck === null ? '' : ' · floor ' + r.deck);
       var fs = Math.max(2, Math.min(r.h * 0.2, r.w * 0.16, 7));
       var t1 = label(gLabels, r.x + r.w / 2, r.y + r.h / 2 - (r.name !== r.id ? fs * 0.6 : 0), r.name, fs, 'rl', r.w * 0.92);
       if (dim) t1.style.opacity = 0.35;
@@ -542,8 +543,8 @@ function guideSearch(rooms, q) {
       if (!d) b.className = 'all';
       b.onclick = function () { setDeck(d); }; box.appendChild(b);
     };
-    add(0, 'all', 'Every deck');
-    L.decks.slice().reverse().forEach(function (d) { add(d, 'd' + d, 'Light up deck ' + d); });
+    add(0, 'All floors', 'Every floor');
+    L.decks.slice().reverse().forEach(function (d) { add(d, 'Floor ' + d, 'Light up floor ' + d); });
   }
   function setDeck(d) { d = L && L.decks.indexOf(d) >= 0 ? d : 0; if (d === deck) return; deck = d; drawDecks(); drawRooms(); }
   function drawLegend(zones) {
@@ -555,7 +556,7 @@ function guideSearch(rooms, q) {
     var sc = el('div', null, 'scale'); var bar = el('div', null, 'bar'); bar.id = 'scaleBar'; var st = el('span'); st.id = 'scaleTxt';
     sc.append(bar, st, el('span', '· room sizes to scale; wings unrolled flat, gaps between them are not'));
     lg.appendChild(sc);
-    lg.appendChild(el('p', 'Every deck of a wing is drawn, stacked as in the wing itself: d1 is the floor, farthest from the spine; the top deck is nearest it. Pick a deck at the right to light it up. A dashed line is a spoke; a small square on it is an elevator stop.', 'decksnote'));
+    lg.appendChild(el('p', 'Every floor of a wing is drawn, stacked as in the wing itself: floor 1 is the lowest, farthest from the spine; the top floor is nearest it. Pick a floor at the right to light it up. A dashed line is a spoke; a small square on it is an elevator stop.', 'decksnote'));
   }
 
   // ---------- room card
@@ -577,7 +578,7 @@ function guideSearch(rooms, q) {
     if (r.sign && r.sign !== r.name) row('Sign', r.sign);
     row('Zone', cap(r.zone));
     row('Size', m1(r.size.length) + ' × ' + m1(r.size.width) + ' × ' + m1(r.size.height) + ' m');
-    row('Deck', r.deck === null ? 'Spine hall (reached from every deck)' : 'd' + r.deck + (r.deck === 1 ? ' · the floor, farthest from the spine' : r.deck === L.decks[L.decks.length - 1] ? ' · top deck, nearest the spine' : ''));
+    row('Floor', r.deck === null ? 'Spine hall (reached from every floor)' : 'Floor ' + r.deck + (r.deck === 1 ? ' · the lowest, farthest from the spine' : r.deck === L.decks[L.decks.length - 1] ? ' · the top floor, nearest the spine' : ''));
     if (r.wing) row('Wing', r.wing);
     if (r.state || r.offer) row('State', [r.state, r.offer].filter(Boolean).map(pretty).join(' · '));
     side.appendChild(dl);
@@ -605,7 +606,7 @@ function guideSearch(rooms, q) {
     res.slice(0, 40).forEach(function (h) {
       var r = h.room, b = el('button', null, 'res'); b.type = 'button'; b.setAttribute('role', 'option');
       var n = el('span', null, 'n'); var sw = el('span', null, 'sw'); sw.style.background = zoneVar(r.zone); n.append(sw, r.name);
-      b.append(n, el('span', r.id + ' · ' + (r.deck === null ? 'spine hall' : 'deck d' + r.deck) + ' · ' + pretty(r.zone) + (h.why.indexOf('part') === 0 ? ' · ' + h.why : ''), 's'));
+      b.append(n, el('span', r.id + ' · ' + (r.deck === null ? 'spine hall' : 'floor ' + r.deck) + ' · ' + pretty(r.zone) + (h.why.indexOf('part') === 0 ? ' · ' + h.why : ''), 's'));
       b.onclick = function () { select(r); };
       box.appendChild(b);
     });
