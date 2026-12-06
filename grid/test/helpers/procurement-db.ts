@@ -139,10 +139,10 @@ export function makeProcurementDb(): ProcurementDb {
             const e = escrow.get(String(p[2])); if (e) e.status = 'released';
             return done(e ? 1 : 0);
         }
-        if (q.startsWith('UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, verdict_by = ?, inspector_ref = ?, inspection_sig = ?, inspection_ts = ?')) {
-            const c = contracts.get(String(p[9]));
+        if (q.startsWith('UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, verdict_by = ?, inspector_ref = ?, inspection_sig = ?, inspection_sig_pq = ?, inspection_ts = ?')) {
+            const c = contracts.get(String(p[10]));
             if (!c || c.status !== 'built') return done(0);
-            c.status = p[0]; c.inspection_note = p[2]; c.paid_wei = String(p[3]); c.verdict_by = p[4]; c.inspector_ref = p[5]; c.inspection_sig = p[6]; c.inspection_ts = p[7];
+            c.status = p[0]; c.inspection_note = p[2]; c.paid_wei = String(p[3]); c.verdict_by = p[4]; c.inspector_ref = p[5]; c.inspection_sig = p[6]; c.inspection_sig_pq = p[7]; c.inspection_ts = p[8];
             c.settled_count = Number(c.settled_count) + 1; return done(1);
         }
         if (q.startsWith('SELECT c.contract_id, n.parcel_id, n.structure_name, n.title, n.spec, n.function_type, n.important_reason')) {

@@ -13,10 +13,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SignJWT, CompactSign, calculateJwkThumbprint, base64url, type JWK } from 'jose';
 import {
-    SUITES, ROLES, ROLE_SUITES, DEFAULT_SUITE, headerAccepted, parseSuiteConfig, loadKeyring,
+    SUITES, ROLES, ROLE_SUITES, DEFAULT_SUITES, headerAccepted, parseSuiteConfig, checkSuiteSet, loadKeyring,
     keyringFromJwk, generatePrivateJwk, signJwt, verifyJwt, signCompact, verifyCompact,
-    publicKeyring, verifyJwtWith, verifyCompactWith, publicJwks,
-    type Keyring, type Role, type SuiteId, type SuiteKey,
+    publicKeyring, verifyJwtWith, verifyCompactWith, publicJwks, signProofSet, verifyProofSet,
+    type Keyring, type Role, type SuiteId, type SuiteKey, type SuiteSet,
 } from '../../src/crypto/suite.js';
 
 const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
@@ -46,17 +46,34 @@ function arbRing(role: Role, mixed = false): fc.Arbitrary<Keyring> {
         mixed ? fc.uniqueArray(fc.constantFrom(...all), { maxLength: 2, selector: (k) => k.kid }) : fc.constant([]),
     ).map(([ks, extra]) => {
         const keys = [...ks, ...extra.filter((e) => !ks.some((k) => k.kid === e.kid))];
-        return { role, signer: ks[0]!, byKid: new Map(keys.map((k) => [k.kid, k as SuiteKey])) } as Keyring;
+        return { role, signer: ks[0]!, signers: [ks[0]!], byKid: new Map(keys.map((k) => [k.kid, k as SuiteKey])) } as Keyring;
     });
 }
 
 /** The rule, written apart from the code (P-SUITE-01): role, accepted suite, that suite's alg,
  *  the key's kid — or no kid and the role's only key. */
-const ALG_OF: Record<string, string> = { es256: 'ES256', ed25519: 'EdDSA' };
+const ALG_OF: Record<string, string> = { es256: 'ES256', ed25519: 'EdDSA', 'ml-dsa-44': 'ML-DSA-44', 'ml-dsa-65': 'ML-DSA-65' };
 const ACCEPTS: Record<string, string[]> = {
-    session: ['es256', 'ed25519'], credential: ['es256', 'ed25519'], pass: ['ed25519'],
-    brain: ['ed25519'], oath: ['ed25519', 'es256'], inspector: ['ed25519'],
+    session: ['es256', 'ed25519'], credential: ['es256', 'ed25519', 'ml-dsa-65'], pass: ['ed25519'],
+    brain: ['ed25519'], oath: ['ed25519', 'es256'], inspector: ['ed25519', 'ml-dsa-65'],
 };
+const PQ = new Set(['ml-dsa-44', 'ml-dsa-65']);
+/** A well-formed suite set (D-PQC-03), written apart from checkSuiteSet: non-empty, accepted by the
+ *  role, no repeats, at most one classical and one post-quantum suite. */
+function setOk(role: string, set: string[]): boolean {
+    return set.length > 0 && set.every((x) => (ACCEPTS[role] ?? []).includes(x)) && new Set(set).size === set.length
+        && set.filter((x) => PQ.has(x)).length <= 1 && set.filter((x) => !PQ.has(x)).length <= 1;
+}
+/** Every well-formed suite set of `role`, in ROLE_SUITES order. */
+function setsOf(role: Role): SuiteId[][] {
+    const all = ROLE_SUITES[role];
+    const out: SuiteId[][] = [];
+    for (let m = 1; m < 1 << all.length; m++) {
+        const set = all.filter((_, i) => m & (1 << i));
+        if (setOk(role, set)) out.push(set);
+    }
+    return out;
+}
 function oracle(role: string, header: { alg?: unknown; kid?: unknown }, key: { role: string; suite: string; kid: string }, onlyKey: boolean): boolean {
     return key.role === role && ACCEPTS[role]!.includes(key.suite) && header.alg === ALG_OF[key.suite]
         && (header.kid === undefined ? onlyKey : header.kid === key.kid);
@@ -145,9 +162,9 @@ describe('P-SUITE-03: rotations and restarts keep everything issued verifiable',
     const dirs: string[] = [];
     afterAll(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
 
-    type Cmd = { t: 'rotate'; role: Role; suite: SuiteId } | { t: 'sign'; role: Role } | { t: 'restart' };
+    type Cmd = { t: 'rotate'; role: Role; set: SuiteSet } | { t: 'sign'; role: Role } | { t: 'restart' };
     const cmd: fc.Arbitrary<Cmd> = fc.oneof(
-        anyRole.chain((role) => fc.constantFrom(...ROLE_SUITES[role]).map((suite) => ({ t: 'rotate', role, suite }) as Cmd)),
+        anyRole.chain((role) => fc.constantFrom(...setsOf(role)).map((set) => ({ t: 'rotate', role, set }) as Cmd)),
         anyRole.map((role) => ({ t: 'sign', role }) as Cmd),
         fc.constant({ t: 'restart' } as Cmd),
     );
@@ -156,25 +173,30 @@ describe('P-SUITE-03: rotations and restarts keep everything issued verifiable',
         await fc.assert(fc.asyncProperty(fc.array(cmd, { minLength: 1, maxLength: 8 }), async (cmds) => {
             const dir = mkdtempSync(join(tmpdir(), 'suite-'));
             dirs.push(dir);
-            const config: Record<Role, SuiteId> = { ...DEFAULT_SUITE };
+            const config: Record<Role, SuiteSet> = { ...DEFAULT_SUITES };
             const rings = new Map<Role, Keyring>();
             const ringOf = async (r: Role) => {
                 let k = rings.get(r);
                 if (!k) { k = await loadKeyring(r, dir, config[r]); rings.set(r, k); }
                 return k;
             };
-            const issued: { role: Role; token: string }[] = [];
+            const issued: { role: Role; token: string; proofs: string[]; set: SuiteSet }[] = [];
+            const payload = new Uint8Array([7, 7]);
             for (const c of cmds) {
-                if (c.t === 'rotate') { config[c.role] = c.suite; rings.delete(c.role); }
+                if (c.t === 'rotate') { config[c.role] = c.set; rings.delete(c.role); }
                 else if (c.t === 'restart') rings.clear();
                 else {
                     const k = await ringOf(c.role);
-                    expect(k.signer.suite).toBe(config[c.role]); // a new signature uses the configured suite
-                    issued.push({ role: c.role, token: await signJwt(k, { sub: 'x' }) });
+                    // new signatures use the configured set: the first suite for one, all for a proof set
+                    expect(k.signer.suite).toBe(config[c.role][0]);
+                    expect(k.signers.map((x) => x.suite)).toEqual([...config[c.role]]);
+                    issued.push({ role: c.role, token: await signJwt(k, { sub: 'x' }), proofs: await signProofSet(k, payload), set: config[c.role] });
                 }
                 for (const it of issued) {
                     const k = await ringOf(it.role);
                     expect(await verifyJwt(k, it.token).then(() => true, () => false)).toBe(true);
+                    // a proof set stays checkable under the set it was issued with (P-HYBRID-01)
+                    expect(await verifyProofSet(k, it.proofs, it.set).then(() => true, () => false)).toBe(true);
                     for (const other of ROLES) {
                         if (other === it.role) continue;
                         expect(await verifyJwt(await ringOf(other), it.token).then(() => true, () => false)).toBe(false);
@@ -192,21 +214,38 @@ describe('P-SUITE-03: rotations and restarts keep everything issued verifiable',
     }, 600_000);
 });
 
-describe('P-SUITE-04: GRID_SIG_SUITE takes only suites a role accepts', () => {
-    const entry = fc.tuple(fc.constantFrom(...ROLES, 'nobody', ''), fc.constantFrom(...SUITE_IDS, 'ml-dsa-44', ''));
+describe('P-SUITE-04: GRID_SIG_SUITE takes only suite sets a role accepts', () => {
+    const entry = fc.tuple(
+        fc.constantFrom(...ROLES, 'nobody', ''),
+        fc.array(fc.constantFrom(...SUITE_IDS, 'rsa', ''), { minLength: 0, maxLength: 3 }),
+    );
     it('parseSuiteConfig accepts exactly the well-formed configs, refuses the rest', async () => {
-        fc.assert(fc.property(fc.array(entry, { maxLength: 6 }), fc.constantFrom(',', ' , '), (entries, sep) => {
-            const text = entries.map(([r, s]) => `${r}=${s}`).join(sep);
-            const ok = entries.every(([r, s]) => (ROLES as readonly string[]).includes(r)
-                && (SUITE_IDS as string[]).includes(s) && ROLE_SUITES[r as Role].includes(s as SuiteId));
-            let got: Record<Role, SuiteId> | null = null;
+        fc.assert(fc.property(fc.array(entry, { maxLength: 6 }), fc.constantFrom(',', ' , '), fc.constantFrom('+', ' + '), (entries, sep, plus) => {
+            const text = entries.map(([r, set]) => `${r}=${set.join(plus)}`).join(sep);
+            const ok = entries.every(([r, set]) => (ROLES as readonly string[]).includes(r) && setOk(r, set.filter((x) => x !== '')));
+            let got: Record<Role, SuiteSet> | null = null;
             try { got = parseSuiteConfig(text); } catch { got = null; }
             if (!ok) { expect(got).toBeNull(); return; }
-            const want: Record<Role, SuiteId> = { ...DEFAULT_SUITE };
-            for (const [r, s] of entries) want[r as Role] = s as SuiteId;
+            const want: Record<string, string[]> = Object.fromEntries(ROLES.map((r) => [r, [...DEFAULT_SUITES[r]]]));
+            for (const [r, set] of entries) want[r] = set.filter((x) => x !== '');
             expect(got).toEqual(want);
-            for (const r of ROLES) expect(ROLE_SUITES[r]).toContain(got![r]);
+            for (const r of ROLES) expect(setOk(r, [...got![r]])).toBe(true);
         }), { seed: SEED, numRuns: RUNS });
+    });
+
+    it('checkSuiteSet agrees with the rule on every role and every list of suites', () => {
+        fc.assert(fc.property(anyRole, fc.array(fc.constantFrom(...SUITE_IDS), { maxLength: 4 }), (role, set) => {
+            let ok = true;
+            try { checkSuiteSet(role, set); } catch { ok = false; }
+            expect(ok).toBe(setOk(role, set));
+        }), { seed: SEED, numRuns: RUNS });
+    });
+
+    it('the defaults: credentials and inspector verdicts hybrid, the rest one classical suite', () => {
+        expect(parseSuiteConfig(undefined)).toEqual({
+            session: ['es256'], credential: ['es256', 'ml-dsa-65'], pass: ['ed25519'], brain: ['ed25519'],
+            oath: ['ed25519'], inspector: ['ed25519', 'ml-dsa-65'],
+        });
     });
 });
 
@@ -243,7 +282,7 @@ describe('a JWS without kid (made before key ids)', () => {
         const b = await keyringFromJwk('credential', await generatePrivateJwk('credential', 'ed25519'));
         const old = await new CompactSign(new Uint8Array([1])).setProtectedHeader({ alg: a.signer.alg }).sign(a.signer.privateKey);
         await expect(verifyCompact(a, old)).resolves.toBeDefined();
-        const two: Keyring = { role: 'credential', signer: a.signer, byKid: new Map([[a.signer.kid, a.signer], [b.signer.kid, b.signer]]) };
+        const two: Keyring = { role: 'credential', signer: a.signer, signers: [a.signer], byKid: new Map([[a.signer.kid, a.signer], [b.signer.kid, b.signer]]) };
         await expect(verifyCompact(two, old)).rejects.toThrow();
         await expect(verifyCompact(two, await signCompact(a, new Uint8Array([1])))).resolves.toBeDefined();
     });

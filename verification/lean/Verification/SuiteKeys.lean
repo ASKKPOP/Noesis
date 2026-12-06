@@ -4,6 +4,9 @@ P-SUITE-03, P-SUITE-04.
 
   grid/src/crypto/suite.ts   `ROLE_SUITES`, `headerAccepted`, `pickKey`, `parseSuiteConfig`, `loadKeyring`
 
+D-PQC-03 (P2) added the ML-DSA suites (credential and inspector accept ML-DSA-65); signing with a
+SET of suites (hybrid) is Verification/HybridSig.lean.
+
 A key id stands for the key (it is the RFC 7638 thumbprint). Rotation and restarts over time are
 the TLA+ spec verification/tla/SuiteKeys.tla; the property tests run the real code.
 -/
@@ -13,6 +16,8 @@ namespace SuiteKeys
 inductive Suite where
   | es256
   | ed25519
+  | mlDsa44
+  | mlDsa65
   deriving DecidableEq, Repr
 
 inductive Role where
@@ -23,15 +28,17 @@ inductive Role where
 def alg : Suite → String
   | .es256 => "ES256"
   | .ed25519 => "EdDSA"
+  | .mlDsa44 => "ML-DSA-44"
+  | .mlDsa65 => "ML-DSA-65"
 
 /-- `ROLE_SUITES`. -/
 def roleSuites : Role → List Suite
   | .session => [.es256, .ed25519]
-  | .credential => [.es256, .ed25519]
+  | .credential => [.es256, .ed25519, .mlDsa65]
   | .pass => [.ed25519]
   | .brain => [.ed25519]
   | .oath => [.ed25519, .es256]
-  | .inspector => [.ed25519]
+  | .inspector => [.ed25519, .mlDsa65]
 
 structure Key where
   role : Role

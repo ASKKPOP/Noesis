@@ -405,6 +405,8 @@ export class ProcurementStore {
         /** Who decided ('crew', or 'portal:<operator id>') and the verdict's signature, kept on the contract. */
         inspectorRef?: string;
         signature?: string;
+        /** D-PQC-03: the post-quantum half of a hybrid (v2) verdict; absent for a v1 verdict. */
+        signaturePq?: string;
     }): Promise<InspectResult> {
         const conn = await this.pool.getConnection();
         let out: InspectResult;
@@ -492,8 +494,8 @@ export class ProcurementStore {
             }
             await conn.query(`UPDATE labor_escrow SET status = 'released', attestation_ref = ?, updated_at = ? WHERE escrow_id = ?`, [`crew:${p.contractId}`, p.currentTick, String(c.escrow_id)]);
             await conn.query(
-                `UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, verdict_by = ?, inspector_ref = ?, inspection_sig = ?, inspection_ts = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
-                [p.verdict === 'pass' ? 'settled' : 'fired', p.currentTick, p.note, payWei.toString(), p.signedBy, p.inspectorRef ?? p.signedBy, p.signature ?? null, p.verdictTimestampS, p.currentTick, p.contractId, p.gridName],
+                `UPDATE procurement_contracts SET status = ?, attested_tick = ?, inspection_note = ?, paid_wei = ?, verdict_by = ?, inspector_ref = ?, inspection_sig = ?, inspection_sig_pq = ?, inspection_ts = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
+                [p.verdict === 'pass' ? 'settled' : 'fired', p.currentTick, p.note, payWei.toString(), p.signedBy, p.inspectorRef ?? p.signedBy, p.signature ?? null, p.signaturePq ?? null, p.verdictTimestampS, p.currentTick, p.contractId, p.gridName],
             );
             // Fired: the job opens for another Nous (the fired one is barred at take) — only while it can
             // still be taken (before its deadline, on land still free); otherwise it is cancelled.
