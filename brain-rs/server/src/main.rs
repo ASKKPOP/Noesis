@@ -131,7 +131,7 @@ async fn main() {
     // On a Grid: presence, and the Grid's clock. Each new tick runs the body, posts what it did and
     // starts the mind's due steps, answers waiting people, takes its steps on Works and reads the inbox
     // (port piece P4 PRs 1 and 3–6), reveals committed ballots (PR 7a) and runs the social cycle
-    // (PR 7b) and the economic cycle (PR 8a). Not yet (PRs 8b–8c): the property cycle.
+    // (PR 7b) and the economic cycle (PR 8a). Not yet (PR 8c): the property cycle (its rules are ported, PR 8b).
     if app.brain.grid.get().is_some() {
         let say: Arc<dyn Fn(String) + Send + Sync> = Arc::new(|line: String| eprintln!("{line}"));
         noesis_brain_server::grid::spawn_loops(app.brain.clone(), launch.follow_clock, say);
