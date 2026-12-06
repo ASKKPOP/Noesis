@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7 and 8a are built (§0a–§0j); PRs 8b–8c, 9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7, 8a and 3b are built (§0a–§0k); PRs 8b–8c and 9 are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -109,7 +109,7 @@ region feed that cannot be read leaves the place named by its id.
 - In both Brains: one work cycle at a time, and a Grid restart forgets the waits, also against a cycle that is
   still running (D2). Checked in `P-NOUSWORK-04`.
 - Without built-in tools the Rust Brain builds and tests nothing: the prompt would tell the model it can search
-  and run code. No Grid tools inside a cycle (PR 3b).
+  and run code. (Grid tools inside a cycle: PR 3b, built, §0k.)
 - A Claude Nous now spends money on Work steps with no order. Tool calls made while building or testing are not
   mirrored to the Grid's audit chain, in either Brain (unchanged; not fixed here).
 
@@ -164,6 +164,26 @@ region feed that cannot be read leaves the place named by its id.
 - A Rust Nous still cannot handle property by itself (PRs 8b–8c) and still offers no Grid tools in its cycles
   (PR 3b, which waits for this PR).
 
+## 0k. PR 3b built (2026-12-05)
+
+- A Rust Nous on a Grid whose catalog (`GET /api/v1/brain/catalog`) offers tools now has them in its mind. Its
+  decision lists `use_grid` among its options (before `rest`); when it chooses it, one tool loop runs over the Grid's
+  tools alone, toward its goal, for at most six model turns, and what came of it is remembered ("Used my Grid …")
+  only when a call ran and the model said something. Its research cycle has the built-in tools first and then the
+  Grid's; a Grid tool a built-in tool shares a name with is not offered. Both add one sentence to the system prompt
+  saying the Grid's law decides every call. The Grid decides each call (D-MIND-16): a refusal comes back as text
+  the model reads.
+- Every call that ran is mirrored to the Grid as the tool's name, a digest of its output and an error flag, also
+  when the model then fails (P-CYCLEGRID-04). Without a readable catalog, or when it offers nothing, the prompts and
+  tool lists are what they were (P-CYCLEGRID-03).
+- No change in Python: it had this already (P-CYCLEGRID-01/02). The fixture `ticks_grid_tools.json` was recorded from
+  it first. The decision prompt got a `grid_tools` flag in Rust, as in Python (`prompts.json` has two new cases).
+- Not done, on purpose: a Rust Nous with no built-in tools does not start the research cycle on a Grid alone (Python
+  does, since its tools are always there); the work cycle's building and testing still use the built-in tools only,
+  as Python's do. Neither Brain guards two research cycles apart from the 50-tick wait (as before).
+- The code is `brain-rs/server/src/tool_loop.rs` (`CycleTools`, `use_grid`, `cycle_grid_tools`) and
+  `brain-rs/server/src/mind.rs`; the properties `P-CYCLEGRID-03` and `04`.
+
 ## 1. What exists and what is missing
 
 ### 1.1 Already in Rust
@@ -193,7 +213,7 @@ So the plan's P4 list "decision, planner, goal ledger, reflection, own clock, ho
 | Restart handling: cycle markers are not reset when the Grid tick goes back | `server/grid.rs:330-333` only logs it; Python `reset_tick_markers` `handler.py:1327` |
 | Tick actions are not posted. The tick returns `bool`; praxis keeps verb and key names only | `server/tick.rs:123,162-189`; Python posts at `handler.py` end of `_on_tick` |
 | Decision on a Grid: places, `move`, public `speak`, intent kept for later prompts | `server/mind.rs:286-320` (off-Grid only); `build_decision_prompt` has no `places`; Python `decision.py places_from`, `handler.py:1558,1573` |
-| `use_grid` in the decision step, and Grid tools in the research cycle (P-CYCLEGRID-01/02) | the parser knows the word (`brain-rs/src/parsing.rs`), nothing offers or runs it; Python `_use_grid` |
+| `use_grid` in the decision step, and Grid tools in the research cycle (P-CYCLEGRID-01/02) | built in PR 3b (§0k, P-CYCLEGRID-03/04); before it the parser knew the word (`brain-rs/src/parsing.rs`) and nothing offered or ran it |
 | Follower cadence: 4 looks per tick (1-15 s, from `tickRateMs`) | Rust looks every 7 s; enough for Genesis' 30 s tick, not for a faster Grid; `wire/clock_follower.py` |
 | Tool cycle audit (`tool_used` digests) | `server/tool_loop.rs:35` (no trace kept); `handler.py` `_run_tool_cycle` (981) |
 | Aisthesis (sees parcels and objects, writes memory, moves mood) | no Rust module; `handler.py` `_on_tick`, runs before the rest gate |
@@ -287,7 +307,7 @@ Sizes are Python lines to port, estimated from file lengths and function line ra
 | 6b | Work cycle | ~240 | A, 2 |
 | 7 | Social and reveal cycles | ~550 | A, 10 |
 | 8a | Economic cycle (dues, debts, bids) | ~350 | A, 10 |
-| 3b | Grid tools in the research cycle and `use_grid` (after 8a, D10) | ~100 | A, 10 |
+| 3b | Grid tools in the research cycle and `use_grid` (after 8a, D10) — built | ~100 | A, 10 |
 | 8b | Property prompt, parser, logic (pure) | ~350 | B, 10 |
 | 8c | Property cycle | ~190 | A, 10 |
 | 9 | Offline action queue (optional) | ~350 | A, 10 |

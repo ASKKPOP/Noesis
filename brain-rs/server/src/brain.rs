@@ -451,7 +451,7 @@ impl Brain {
 
     /// `_chat_grid_tools`: the Grid catalog's tools, or none off a Grid, when the catalog cannot be
     /// read or when it offers nothing.
-    async fn chat_grid_tools(&self, tick: &Arc<dyn Fn() -> i64 + Send + Sync>) -> Option<crate::grid_tools::GridTools> {
+    pub(crate) async fn chat_grid_tools(&self, tick: &Arc<dyn Fn() -> i64 + Send + Sync>) -> Option<crate::grid_tools::GridTools> {
         let link = self.grid.get()?;
         let catalog = link.catalog().await?;
         let grid = crate::grid_tools::GridTools::from_catalog(&catalog, Arc::new(link.caller()), tick.clone());

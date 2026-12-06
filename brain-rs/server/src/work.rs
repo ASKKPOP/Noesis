@@ -218,7 +218,7 @@ impl Brain {
         Some(self.llm.generate(prompt, &options).await.ok()?.text)
     }
 
-    /// `_work_act`: the built-in tools only (no Grid tools before PR 3b), and nothing posted.
+    /// `_work_act`: the built-in tools only (the Python Brain offers no Grid tools here either), and nothing posted.
     async fn work_act(&self, prompt: &str) -> Option<Value> {
         let tools: Arc<dyn ToolSet> = self.tools.get()?.clone();
         let tick = self.lock_mind().last_tick_seen.unwrap_or(0).max(0);

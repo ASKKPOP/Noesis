@@ -63,6 +63,7 @@ from scripts.parity_grid_ticks import ticks_grid_body_fixture
 from scripts.parity_work_logic import work_logic_fixture
 from scripts.parity_grid_social import ticks_grid_social_fixture
 from scripts.parity_grid_economic import ticks_grid_economic_fixture
+from scripts.parity_grid_tools import ticks_grid_tools_fixture
 from scripts.parity_grid_reveal import ticks_grid_reveal_fixture
 from scripts.parity_grid_work import ticks_grid_work_fixture
 from scripts.parity_clock import own_clock_fixture
@@ -517,6 +518,10 @@ def prompts_fixture() -> dict[str, Any]:
                                        {"id": "l", "name": "Library", "description": ""}]}]),
         ("build_decision_prompt", ["learn the market", None, None,
                                    {"here": "a", "here_name": "Agora", "reachable": [{"id": "g", "name": "Garden", "description": "Roses."}]}]),
+        # The Grid's tools are usable (D-MIND-16): `use_grid` joins the options, before `rest`.
+        ("build_decision_prompt", ["learn the market", None, None, None, True]),
+        ("build_decision_prompt", ["learn the market", "survey the stalls", ["never bid above budget"],
+                                   {"here": "a", "here_name": "Agora", "reachable": [{"id": "g", "name": "Garden", "description": "Roses."}]}, True]),
         ("build_skill_distill_prompt", ["earn a living", ["survey the market", "post a listing", "settle"]]),
         ("build_skill_distill_prompt", ["nothing done", []]),
         ("build_social_prompt", [[], [], [], None]),
@@ -899,6 +904,7 @@ FIXTURES = {
     "ticks_grid_reveal": ticks_grid_reveal_fixture,
     "ticks_grid_social": ticks_grid_social_fixture,
     "ticks_grid_economic": ticks_grid_economic_fixture,
+    "ticks_grid_tools": ticks_grid_tools_fixture,
     "own_clock": own_clock_fixture,
     "ticks_mind": ticks_mind_fixture,
     "llm_tools": llm_tools_fixture,

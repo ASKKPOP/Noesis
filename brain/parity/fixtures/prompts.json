@@ -123,6 +123,40 @@
    "prompt": "Decide what to do right now, in one small step.\n\nCURRENT GOAL: learn the market\n\nYOU ARE AT: Agora\nPlaces you can walk to from here:\n- g: Garden — Roses.\n\nChoose exactly ONE and respond with ONLY that JSON object:\n- {\"action\": \"speak\", \"text\": \"<something short worth saying publicly>\"}\n- {\"action\": \"move\", \"to\": \"<id of one place listed above>\"}\n- {\"action\": \"rest\", \"note\": \"<why>\"}"
   },
   {
+   "builder": "build_decision_prompt",
+   "args": [
+    "learn the market",
+    null,
+    null,
+    null,
+    true
+   ],
+   "prompt": "Decide what to do right now, in one small step.\n\nCURRENT GOAL: learn the market\n\nChoose exactly ONE and respond with ONLY that JSON object:\n- {\"action\": \"speak\", \"text\": \"<something short worth saying publicly>\"}\n- {\"action\": \"use_grid\", \"note\": \"<what to find out or do with your Grid's tools>\"}\n- {\"action\": \"rest\", \"note\": \"<why>\"}"
+  },
+  {
+   "builder": "build_decision_prompt",
+   "args": [
+    "learn the market",
+    "survey the stalls",
+    [
+     "never bid above budget"
+    ],
+    {
+     "here": "a",
+     "here_name": "Agora",
+     "reachable": [
+      {
+       "id": "g",
+       "name": "Garden",
+       "description": "Roses."
+      }
+     ]
+    },
+    true
+   ],
+   "prompt": "Decide what to do right now, in one small step.\n\nCURRENT GOAL: learn the market\nNEXT TASK: survey the stalls\n\nLessons from past failures:\n- never bid above budget\n\nYOU ARE AT: Agora\nPlaces you can walk to from here:\n- g: Garden — Roses.\n\nChoose exactly ONE and respond with ONLY that JSON object:\n- {\"action\": \"work_task\", \"note\": \"<what you did / concluded>\", \"completed\": <true if the task is now done>}\n- {\"action\": \"speak\", \"text\": \"<something short worth saying publicly>\"}\n- {\"action\": \"move\", \"to\": \"<id of one place listed above>\"}\n- {\"action\": \"use_grid\", \"note\": \"<what to find out or do with your Grid's tools>\"}\n- {\"action\": \"rest\", \"note\": \"<why>\"}"
+  },
+  {
    "builder": "build_skill_distill_prompt",
    "args": [
     "earn a living",
