@@ -3,7 +3,7 @@
  * P-SYSNAV-01..03 (verification/PROPERTIES.md).
  */
 
-export type SystemIcon = 'overview' | 'registrations' | 'inspections' | 'console';
+export type SystemIcon = 'overview' | 'registrations' | 'inspections' | 'keys' | 'console';
 
 export interface SystemNavItem {
     label: string;
@@ -20,6 +20,7 @@ export const SYSTEM_NAV: readonly { section: string; items: readonly SystemNavIt
         items: [
             { label: 'Nous registrations', href: '/system/portal-manager/nous-registrations', icon: 'registrations' },
             { label: 'Inspections', href: '/system/portal-manager/inspections', icon: 'inspections' },
+            { label: 'Brain keys', href: '/system/portal-manager/brain-keys', icon: 'keys' },
         ],
     },
     { section: 'OPERATIONS', items: [{ label: 'Steward console', href: '/console', icon: 'console', external: true }] },

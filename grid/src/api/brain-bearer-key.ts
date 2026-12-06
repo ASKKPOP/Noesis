@@ -37,15 +37,23 @@ export type PqBindVerdict =
  * P-BRAINPQ-02, the decision itself (pure): may this request bind `pub` as the Brain's ML-DSA-44
  * token key? Only when it is fresh, the Brain is registered and not revoked, its bound Ed25519 key
  * signed the request (`edOk`) and the new key signed the same text (`pqOk`, possession). A key
- * already bound is never replaced: the same key again is `same` (idempotent), another is refused.
+ * already bound is replaced only by the one key a tier-5 Portal administrator allowed (D-PQC-08,
+ * P-PQREBIND-02: `kid`, the new key's thumbprint, equals the allowance); the same key again is
+ * `same` (idempotent), any other is refused.
  */
 export function decidePqBind(i: {
-    readonly rec: { readonly revoked: boolean; readonly pqPublicKeyJwk?: Record<string, unknown> | null } | null;
+    readonly rec: {
+        readonly revoked: boolean;
+        readonly pqPublicKeyJwk?: Record<string, unknown> | null;
+        readonly pqRebindKid?: string | null;
+    } | null;
     readonly nowS: number;
     readonly issuedAt: number;
     readonly edOk: boolean;
     readonly pqOk: boolean;
     readonly pub: string;
+    /** The new key's RFC 7638 thumbprint. */
+    readonly kid: string;
 }): PqBindVerdict {
     if (!Number.isSafeInteger(i.issuedAt) || Math.abs(i.nowS - i.issuedAt) > PQ_BIND_SKEW_S) {
         return { kind: 'refuse', status: 401, error: 'stale_registration' };
@@ -56,7 +64,11 @@ export function decidePqBind(i: {
     if (!i.pqOk) return { kind: 'refuse', status: 401, error: 'invalid_signature_pq' };
     const bound = i.rec.pqPublicKeyJwk;
     if (bound !== undefined && bound !== null) {
-        return bound['pub'] === i.pub ? { kind: 'same' } : { kind: 'refuse', status: 409, error: 'pq_key_already_bound' };
+        if (bound['pub'] === i.pub) return { kind: 'same' };
+        const allowed = i.rec.pqRebindKid;
+        return typeof allowed === 'string' && allowed === i.kid
+            ? { kind: 'bind' }
+            : { kind: 'refuse', status: 409, error: 'pq_key_already_bound' };
     }
     return { kind: 'bind' };
 }

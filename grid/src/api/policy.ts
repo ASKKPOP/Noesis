@@ -311,6 +311,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // D-MONEY-12: the Portal administrator (tier 5) judges important build jobs; the Portal signs.
     'GET /api/v1/portal-manager/inspections': 'portal_session_required',
     'POST /api/v1/portal-manager/inspections/:contractId': 'portal_session_required',
+    // D-PQC-08: the Portal administrator (tier 5) allows one ML-DSA key to replace a Brain's lost one.
+    'POST /api/v1/portal-manager/brain-tokens/allow-pq-rebind': 'portal_session_required',
     'GET /api/v1/portal/inspector-key': 'public',
     // D-PQC-02: anyone can read the registry's credential keys to check a VC.
     'GET /api/v1/registry/keys': 'public',

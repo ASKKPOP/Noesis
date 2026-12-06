@@ -25,6 +25,8 @@ export interface BrainTokenRecord {
     operatorDid: string | null;             // Phase 39 TENANT-01 — null until claimed via /operator/me/brains
     /** D-PQC-06: the Brain's ML-DSA-44 bearer-token key {kty: AKP, alg, pub}; null/absent until bound. */
     pqPublicKeyJwk?: Record<string, unknown> | null;
+    /** D-PQC-08: the thumbprint of the one key a tier-5 administrator allowed to replace it; null/absent: none. */
+    pqRebindKid?: string | null;
 }
 
 interface BrainTokenRow extends RowDataPacket {
@@ -35,6 +37,7 @@ interface BrainTokenRow extends RowDataPacket {
     revoked: number;  // TINYINT(1) — mysql2 returns as number
     operator_did: string | null;
     pq_public_key_jwk?: string | Record<string, unknown> | null;
+    pq_rebind_kid?: string | null;
 }
 
 function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
@@ -52,6 +55,7 @@ function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
         pqPublicKeyJwk: typeof row.pq_public_key_jwk === 'string'
             ? (JSON.parse(row.pq_public_key_jwk) as Record<string, unknown>)
             : (row.pq_public_key_jwk ?? null),
+        pqRebindKid: row.pq_rebind_kid ?? null,
     };
 }
 
@@ -118,7 +122,7 @@ export class BrainTokenStore {
 
     async getByDid(brainDid: string): Promise<BrainTokenRecord | null> {
         const [rows] = await this.pool.query<BrainTokenRow[]>(
-            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, issued_at, expires_at, revoked, operator_did
+            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, pq_rebind_kid, issued_at, expires_at, revoked, operator_did
              FROM brain_tokens
              WHERE grid_name = ? AND brain_did = ?
              LIMIT 1`,
@@ -128,15 +132,31 @@ export class BrainTokenStore {
     }
 
     /**
-     * D-PQC-06 (P-BRAINPQ-02): bind the Brain's ML-DSA-44 bearer-token key, once. Writes only
-     * when the row exists, is not revoked and has no such key yet, so a bound key is never
-     * replaced here. Returns true when this call bound it.
+     * D-PQC-06 (P-BRAINPQ-02): bind the Brain's ML-DSA-44 bearer-token key. Writes only when the
+     * row exists, is not revoked and has no such key yet, or (D-PQC-08, P-PQREBIND-02) a tier-5
+     * administrator allowed exactly this key (`kid`, its thumbprint) to replace the bound one; the
+     * allowance is used up. Returns true when this call bound it.
      */
-    async bindPqKey(brainDid: string, pqPublicKeyJwk: Record<string, unknown>): Promise<boolean> {
+    async bindPqKey(brainDid: string, pqPublicKeyJwk: Record<string, unknown>, kid: string): Promise<boolean> {
         const [res] = await this.pool.query<ResultSetHeader>(
-            `UPDATE brain_tokens SET pq_public_key_jwk = ?
-             WHERE grid_name = ? AND brain_did = ? AND revoked = 0 AND pq_public_key_jwk IS NULL`,
-            [JSON.stringify(pqPublicKeyJwk), this.gridName, brainDid],
+            `UPDATE brain_tokens SET pq_public_key_jwk = ?, pq_rebind_kid = NULL
+             WHERE grid_name = ? AND brain_did = ? AND revoked = 0
+               AND (pq_public_key_jwk IS NULL OR pq_rebind_kid = ?)`,
+            [JSON.stringify(pqPublicKeyJwk), this.gridName, brainDid, kid],
+        );
+        return res.affectedRows === 1;
+    }
+
+    /**
+     * D-PQC-08 (P-PQREBIND-01): allow the ML-DSA-44 key with thumbprint `kid` to replace the bound
+     * key of a live Brain, once. Writes only when the row is live and has a key bound. Returns true
+     * when this call wrote the allowance (a newer allowance replaces an unused older one).
+     */
+    async allowPqRebind(brainDid: string, kid: string): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE brain_tokens SET pq_rebind_kid = ?
+             WHERE grid_name = ? AND brain_did = ? AND revoked = 0 AND pq_public_key_jwk IS NOT NULL`,
+            [kid, this.gridName, brainDid],
         );
         return res.affectedRows === 1;
     }
@@ -189,7 +209,7 @@ export class BrainTokenStore {
      */
     async findByOperator(operatorDid: string): Promise<BrainTokenRecord[]> {
         const [rows] = await this.pool.query<BrainTokenRow[]>(
-            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, issued_at, expires_at, revoked, operator_did
+            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, pq_rebind_kid, issued_at, expires_at, revoked, operator_did
              FROM brain_tokens
              WHERE grid_name = ? AND operator_did = ? AND revoked = 0`,
             [this.gridName, operatorDid],

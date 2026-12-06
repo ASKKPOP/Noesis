@@ -19,6 +19,7 @@ import { registerPortalDiscoverRoutes } from './discover.js';
 import { registerPortalGridsRoutes } from './grids.js';
 import { registerPortalManagerRoutes } from './portal-manager.js';
 import { registerPortalInspectionRoutes } from './inspections.js';
+import { registerBrainPqRebindRoutes } from './brain-pq-rebind.js';
 
 export function registerPortalRoutes(
     app: FastifyInstance,
@@ -42,6 +43,7 @@ export function registerPortalRoutes(
     registerPortalManagerRoutes(app, services);
     // D-MONEY-12: the Portal administrator judges important build jobs; the Portal signs.
     registerPortalInspectionRoutes(app, services);
+    registerBrainPqRebindRoutes(app, services);
     // Phase 28: human-spawned Nous routes (SPAWN-01..06).
     // Deps are constructed inline; audit/tick/gridName are optional (skipped when humanPool absent).
     void registerSpawnRoutes(app, {
