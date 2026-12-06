@@ -16,6 +16,11 @@ Brain's part is the last step, and it must be the only party able to take it:
 
 The issued Civic-DID is cached next to the key, so later starts skip the
 network round-trip.
+
+D-PQC-06: the Brain also holds an ML-DSA-44 bearer-token key (`brain-token-pq.key`, a 32-byte
+seed, mode 0600) and binds it once with `bind_pq_key`, a request signed by both keys. Bound, its
+bearer tokens are signed with ML-DSA-44 and the Grid refuses its Ed25519 tokens. A Grid that has
+no such route (404, deployed before D-PQC-06) keeps the Brain on Ed25519 tokens.
 """
 
 from __future__ import annotations
@@ -40,6 +45,8 @@ from noesis_brain.wire.token_manager import (
 log = logging.getLogger(__name__)
 
 KEY_FILENAME = "brain-wire.key"
+PQ_KEY_FILENAME = "brain-token-pq.key"
+PQ_BIND_PURPOSE = "noesis-brain-pq-key-v1"
 CIVIC_DID_FILENAME = "civic-did"
 NOUS_CIVIC_OATH = "I pledge to uphold the Genesis Grid civic charter."
 APPROVAL_POLL_SECONDS = 30.0
@@ -201,6 +208,97 @@ async def enroll(
             await asyncio.sleep(poll_seconds)
         (Path(data_dir) / CIVIC_DID_FILENAME).write_text(civic_did)
         return civic_did
+    finally:
+        if owns_client:
+            await client.aclose()
+
+
+
+# ── D-PQC-06: the ML-DSA-44 bearer-token key ────────────────────────────────────────────────
+
+
+def load_or_create_pq_key(data_dir: str) -> Any:
+    """Return this Brain's ML-DSA-44 token key, creating its seed (mode 0600) on first use."""
+    path = Path(data_dir) / PQ_KEY_FILENAME
+    if path.exists():
+        return suite.pq_key_from_seed(path.read_bytes())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    seed = os.urandom(suite.PQ_SEED_BYTES)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(seed)
+    return suite.pq_key_from_seed(seed)
+
+
+def pq_bind_message(nous_did: str, pq_key: Any, now: int) -> bytes:
+    """The text both signatures cover: JSON.stringify({purpose, brain_did, pq_public_key_jwk, issued_at})."""
+    return json.dumps(
+        {"purpose": PQ_BIND_PURPOSE, "brain_did": nous_did, "pq_public_key_jwk": suite.pq_public_jwk(pq_key), "issued_at": now},
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+def pq_bind_body(nous_did: str, key: SigningKey, pq_key: Any, now: int) -> dict[str, Any]:
+    """The register-pq request: the fields, the Ed25519 signature and the ML-DSA-44 one."""
+    message = pq_bind_message(nous_did, pq_key, now)
+    return {
+        "brain_did": nous_did,
+        "pq_public_key_jwk": suite.pq_public_jwk(pq_key),
+        "issued_at": now,
+        "signature": _b64url_no_pad(key.sign(message).signature),
+        "signature_pq": _b64url_no_pad(suite.pq_sign(pq_key, message)),
+    }
+
+
+def classify_pq_bind(status: int, body: dict[str, Any]) -> tuple[str, str | None]:
+    """What a Grid answer to register-pq means (P-BRAINPQ-03).
+
+    ("bound", None)     — 200: sign bearer tokens with the ML-DSA-44 key;
+    ("legacy", None)    — 404: a Grid without the route (before D-PQC-06): keep Ed25519 tokens;
+    ("wait", reason)    — rate-limited or a server-side failure: ask again;
+    ("refused", reason) — anything else (another key already bound, a revoked Brain): waiting
+                          will not fix it, and Ed25519 tokens would be refused too.
+    """
+    if status == 200:
+        return "bound", None
+    if status == 404:
+        return "legacy", None
+    if status == 429 or 500 <= status <= 599:
+        return "wait", f"grid_busy_http_{status}"
+    return "refused", f"http_{status} {body.get('error')}"
+
+
+async def bind_pq_key(
+    *,
+    grid_url: str,
+    nous_did: str,
+    key: SigningKey,
+    pq_key: Any,
+    client: httpx.AsyncClient | None = None,
+    poll_seconds: float = APPROVAL_POLL_SECONDS,
+) -> bool:
+    """Bind the ML-DSA-44 token key (idempotent for the same key). True: sign tokens with it;
+    False: the Grid has no such route. Waits while the Grid cannot answer; raises EnrollmentError
+    on a refusal."""
+    owns_client = client is None
+    client = client or httpx.AsyncClient()
+    try:
+        while True:
+            body = pq_bind_body(nous_did, key, pq_key, int(time.time()))
+            try:
+                resp = await client.post(f"{grid_url}/api/v1/brain/token/register-pq", json=body, timeout=10.0)
+                outcome, detail = classify_pq_bind(resp.status_code, _json(resp))
+            except httpx.TransportError as e:
+                outcome, detail = "wait", f"grid_unreachable ({type(e).__name__})"
+            if outcome == "bound":
+                return True
+            if outcome == "legacy":
+                log.warning("[Brain] The Grid has no ML-DSA token-key route; bearer tokens stay Ed25519")
+                return False
+            if outcome == "refused":
+                raise EnrollmentError(f"ML-DSA token key refused for {nous_did}: {detail}")
+            log.warning("[Brain] Token-key binding must wait (%s); trying again in %ss…", detail, poll_seconds)
+            await asyncio.sleep(poll_seconds)
     finally:
         if owns_client:
             await client.aclose()

@@ -46,7 +46,28 @@ async fn main() {
                 }
             }
         };
-        let tokens = std::sync::Arc::new(noesis_brain_server::grid::TokenManager::new(&launch.settings.did, &civic_did, key));
+        // D-PQC-06: bind the ML-DSA-44 token key and sign bearer tokens with it; a Grid without
+        // the route keeps Ed25519 tokens.
+        let pq_key = match noesis_brain_server::grid::load_or_create_pq_key(&data_dir) {
+            Ok(k) => k,
+            Err(e) => {
+                eprintln!("[Brain] cannot read or create the token key: {e}");
+                std::process::exit(1);
+            }
+        };
+        let say = |line: String| eprintln!("{line}");
+        let bound = match noesis_brain_server::grid::bind_pq_key(&noesis_brain_server::tls::client(), &g.url, &launch.settings.did, &key, &pq_key,
+            std::time::Duration::from_secs(noesis_brain::enroll::APPROVAL_POLL_SECONDS), &say).await
+        {
+            Ok(bound) => bound,
+            Err(noesis_brain_server::grid::Refused(why)) => {
+                eprintln!("GRID_REFUSED: {why}");
+                std::process::exit(noesis_brain_server::grid::EXIT_GRID_REFUSED);
+            }
+        };
+        let tokens = std::sync::Arc::new(
+            noesis_brain_server::grid::TokenManager::new(&launch.settings.did, &civic_did, key).with_pq_key(bound.then_some(pq_key)),
+        );
         let link = std::sync::Arc::new(noesis_brain_server::grid::GridLink::new(&g.url, tokens));
         let settings = match link.operator_settings().await {
             Ok(s) => s,

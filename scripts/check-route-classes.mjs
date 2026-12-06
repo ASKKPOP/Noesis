@@ -37,7 +37,7 @@ const ALLOWED_OUTSIDE = new Set([
     'GET /api/v1/portal/auth/me', 'POST /api/v1/portal/auth/email/signup', 'POST /api/v1/portal/auth/email/signin',
     'POST /portal/auth/siwe', 'POST /portal/auth/email/signup', 'POST /portal/auth/email/signin',
     'POST /portal/auth/oauth/google', 'POST /portal/auth/oauth/apple',
-    'POST /api/v1/brain/token/register', 'POST /api/v1/registry/civic-did/request',
+    'POST /api/v1/brain/token/register', 'POST /api/v1/brain/token/register-pq', 'POST /api/v1/registry/civic-did/request',
     // Lead ruling 2026-11-29: a person's own Portal account and Join desk.
     'PATCH /api/v1/portal/auth/me', 'GET /api/v1/portal/me/overview',
     'GET /api/v1/portal/human/me/progress', 'GET /api/v1/portal/human/me/nous',

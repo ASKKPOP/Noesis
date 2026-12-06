@@ -634,17 +634,30 @@ async def create_brain_app_from_env() -> BrainApp:
             # D-PQC-01: the Brain signs only with its own key, kept in BRAIN_DATA_DIR. The
             # legacy fallback — a key derived from the public existence-DID (D-38-A4) —
             # was removed 2026-12-05: anyone can compute it, so its tokens proved nothing.
-            if enrolled_key is None:
+            if enrolled_key is None or enroll_dir is None:
                 log.error(
                     "GRID_REFUSED: BRAIN_DATA_DIR is not set; a Brain joining a Grid keeps "
                     "its own key there"
                 )
                 raise SystemExit(EXIT_GRID_REFUSED)
             signing_key = enrolled_key
+            # D-PQC-06: bind the ML-DSA-44 token key (once; the same key again is accepted) and
+            # sign bearer tokens with it. A Grid without the route keeps Ed25519 tokens.
+            # (enroll_dir is set, so `enrollment` was imported above.)
+            pq_key = enrollment.load_or_create_pq_key(enroll_dir)
+            try:
+                if not await enrollment.bind_pq_key(
+                    grid_url=grid_url, nous_did=nous_did, key=signing_key, pq_key=pq_key,
+                ):
+                    pq_key = None
+            except enrollment.EnrollmentError as refused:
+                log.error("GRID_REFUSED: %s", refused)
+                raise SystemExit(EXIT_GRID_REFUSED) from None
             token_manager = TokenManager(
                 existence_did=nous_did,
                 civic_did=civic_did,
                 signing_key=signing_key,
+                pq_key=pq_key,
             )
 
             # Phase 40 D-40-01: Fetch operator settings from Grid before LLM adapter construction.

@@ -639,6 +639,14 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   by its id. SHA-256 collision and preimage resistance are assumed, not checked. A pass issued before D-PQC-05 has
   no hash and is refused; it would have ended within 24 h anyway, and a Brain's pass (found by its DID, R-B1) is
   untouched.
+- **P-BRAINPQ-\*** (D-PQC-06, `grid/src/api/brain-bearer-key.ts`, `POST /api/v1/brain/token/register-pq`): the Brain
+  keeps its Ed25519 key and adds an ML-DSA-44 token key (`brain-token-pq.key`, a 32-byte seed); `brain_tokens.pq_public_key_jwk`
+  (migration 95) holds the bound key. ML-DSA-44 is assumed unforgeable and Ed25519 is assumed to fall at any time
+  (the TLA+ adversary forges any Ed25519 signature after `Break`). The honest limit: a Brain that has not bound its
+  key before Ed25519 falls can be locked out by an attacker who binds first (the Brain then refuses to run, exit 78);
+  it cannot be impersonated after it has bound. ML-DSA signatures are hedged, so the parity fixture keeps Python's
+  signatures for Rust and the Grid to verify, not to reproduce. The seed-to-key derivation is FIPS 204's, done by
+  each language's library (V-9 reason 3: the boundary is checked, by the three-language seed test).
 - **P-IMM-12** (review fix of #125): the Portal standing reaches the gate within 5 s (`GATE_STANDING_TTL_MS`), so a
   person naturalised through the Portal is caught at once by its Civic-DID record and by the standing only after
   that window; the stateful test models exactly that. The revoke on issuance is the existing post-issue step of
@@ -773,3 +781,6 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-PASS-01 | A visitor pass token is accepted only when its row exists in this Grid, the SHA-256 of the whole token equals the row's stored hash, and the row is neither revoked nor expired; a tampered, guessed, spliced (one pass's secret on another's id), JWT-shaped or pre-D-PQC-05 token is refused (D-PQC-05). | verification/tla/PassToken.tla | verification/lean/Verification/PassToken.lean | grid/test/immigration/pass-token.property.test.ts |
 | P-PASS-02 | An accepted pass names the DID, pass id and basis of its row, never anything the token carries; the row keeps only the hash, never the token. | verification/tla/PassToken.tla | verification/lean/Verification/PassToken.lean | grid/test/immigration/pass-token.property.test.ts |
 | P-PASS-03 | Revoking a pass ends it at once and leaves every other pass as it was; passes need no key, so a restart over the same table ends none. | verification/tla/PassToken.tla | verification/lean/Verification/PassToken.lean | grid/test/immigration/pass-token.property.test.ts |
+| P-BRAINPQ-01 | Once a Brain's ML-DSA-44 token key is bound, its bearer tokens are accepted only under that key: no Ed25519 token is accepted any more, and a bound key the Grid cannot read refuses every token rather than falling back. So once the Brain has bound its key, every accepted token is the Brain's even after Ed25519 falls (D-PQC-06). | verification/tla/BrainPqKey.tla | verification/lean/Verification/BrainPqKey.lean | grid/test/api/brain-pq.property.test.ts |
+| P-BRAINPQ-02 | A key is bound only by a fresh request (±300 s) from a known, live Brain, signed by its bound Ed25519 key and by the new ML-DSA-44 key over the same text; once bound it is never replaced (the same key again is answered 200, another 409), and a revoked Brain binds nothing. | verification/tla/BrainPqKey.tla | verification/lean/Verification/BrainPqKey.lean | grid/test/api/brain-pq.property.test.ts |
+| P-BRAINPQ-03 | The Python Brain, the Rust Brain and the Grid derive one ML-DSA-44 key, JWK and kid from one 32-byte seed and agree on the bind text and token bytes; each Brain reads a Grid answer one way: 200 signs tokens with ML-DSA, 404 (a Grid before D-PQC-06) keeps Ed25519, 429 and 5xx ask again, anything else stops the Brain (TLA+: BrainAgrees, BrainTokensWork; Lean: `classifyPqBind`; also brain-rs/tests/pq_token_parity.rs and grid/test/api/brain-token-pq.test.ts on the parity fixture). | verification/tla/BrainPqKey.tla | verification/lean/Verification/BrainPqKey.lean | brain/test/wire/test_pq_token.py |

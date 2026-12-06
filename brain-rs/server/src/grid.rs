@@ -13,7 +13,8 @@ use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
 use noesis_brain::clock::{follow_step, GRID_ERROR_WAIT};
-use noesis_brain::enroll::{self, Outcome, Registration};
+use noesis_brain::enroll::{self, Outcome, PqBind, Registration};
+use noesis_brain::suite::pq::PqKey;
 use noesis_brain::json::{dumps_compact, Value};
 
 use crate::brain::Brain;
@@ -47,6 +48,60 @@ pub fn load_or_create_key(data_dir: &Path) -> std::io::Result<SigningKey> {
     let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
     file.write_all(&seed)?;
     Ok(enroll::key_from_seed(&seed))
+}
+
+/// `load_or_create_pq_key` (D-PQC-06): the Brain's ML-DSA-44 token-key seed, created on first use
+/// (mode 0600, never overwritten). The same file the Python Brain writes.
+pub fn load_or_create_pq_key(data_dir: &Path) -> std::io::Result<PqKey> {
+    let path = data_dir.join(enroll::PQ_KEY_FILENAME);
+    if path.exists() {
+        let bytes = std::fs::read(&path)?;
+        let seed: [u8; 32] = bytes.as_slice().try_into().map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{} is not a 32-byte seed", path.display()))
+        })?;
+        return Ok(noesis_brain::suite::pq::key_from_seed(&seed));
+    }
+    std::fs::create_dir_all(data_dir)?;
+    let mut seed = [0u8; 32];
+    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut seed)?;
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
+    file.write_all(&seed)?;
+    Ok(noesis_brain::suite::pq::key_from_seed(&seed))
+}
+
+/// `bind_pq_key` (D-PQC-06): bind the ML-DSA-44 token key (the same key again is accepted).
+/// `Ok(true)`: sign tokens with it; `Ok(false)`: the Grid has no such route (keep Ed25519).
+/// Waits while the Grid cannot answer; a refusal ends it.
+pub async fn bind_pq_key(
+    client: &reqwest::Client,
+    grid_url: &str,
+    nous_did: &str,
+    key: &SigningKey,
+    pq_key: &PqKey,
+    poll: Duration,
+    say: &(dyn Fn(String) + Send + Sync),
+) -> Result<bool, Refused> {
+    loop {
+        let body = enroll::pq_bind_body(nous_did, key, pq_key, now_secs());
+        let answer = match post(client, &format!("{grid_url}/api/v1/brain/token/register-pq"), &body).await {
+            Ok((status, text)) => enroll::classify_pq_bind(status, &enroll::read_body(&text)),
+            Err(unreachable) => PqBind::Wait(unreachable),
+        };
+        match answer {
+            PqBind::Bound => return Ok(true),
+            PqBind::Legacy => {
+                say("[Brain] The Grid has no ML-DSA token-key route; bearer tokens stay Ed25519".into());
+                return Ok(false);
+            }
+            PqBind::Refused(why) => return Err(Refused(format!("ML-DSA token key refused for {nous_did}: {why}"))),
+            PqBind::Wait(why) => {
+                say(format!("[Brain] Token-key binding must wait ({why}); trying again in {}s…", poll.as_secs()));
+                tokio::time::sleep(poll).await;
+            }
+        }
+    }
 }
 
 /// `load_cached_civic_did`.
@@ -138,11 +193,13 @@ pub async fn enroll_with(
     Ok(civic_did)
 }
 
-/// `TokenManager`: short-lived EdDSA bearer tokens, replaced one hour before they end.
+/// `TokenManager`: short-lived bearer tokens, replaced one hour before they end. Signed with the
+/// ML-DSA-44 token key once the Grid has bound it (D-PQC-06), else with the Ed25519 key.
 pub struct TokenManager {
     existence_did: String,
     civic_did: String,
     key: SigningKey,
+    pq_key: Option<PqKey>,
     current: Mutex<Option<(String, i64)>>,
     clock: Arc<dyn Fn() -> i64 + Send + Sync>,
 }
@@ -153,7 +210,13 @@ impl TokenManager {
     }
 
     pub fn with_clock(existence_did: &str, civic_did: &str, key: SigningKey, clock: Arc<dyn Fn() -> i64 + Send + Sync>) -> TokenManager {
-        TokenManager { existence_did: existence_did.into(), civic_did: civic_did.into(), key, current: Mutex::new(None), clock }
+        TokenManager { existence_did: existence_did.into(), civic_did: civic_did.into(), key, pq_key: None, current: Mutex::new(None), clock }
+    }
+
+    /// D-PQC-06: sign tokens with the bound ML-DSA-44 key from now on.
+    pub fn with_pq_key(mut self, pq_key: Option<PqKey>) -> TokenManager {
+        self.pq_key = pq_key;
+        self
     }
 
     pub fn civic_did(&self) -> &str {
@@ -167,7 +230,10 @@ impl TokenManager {
         match &*current {
             Some((token, exp)) if !enroll::should_rotate(*exp, now) => token.clone(),
             _ => {
-                let (token, exp) = enroll::bearer_token(&self.existence_did, &self.civic_did, &self.key, now);
+                let (token, exp) = match &self.pq_key {
+                    Some(pq) => enroll::bearer_token_pq(&self.existence_did, &self.civic_did, pq, now),
+                    None => enroll::bearer_token(&self.existence_did, &self.civic_did, &self.key, now),
+                };
                 *current = Some((token.clone(), exp));
                 token
             }
