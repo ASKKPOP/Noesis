@@ -4,28 +4,46 @@ apps/nous-mac/Sources/NousMac/BrainRelease.swift	Ed25519	own
 apps/nous-mac/Sources/NousMac/GridAccessPane.swift	Ed25519	own
 apps/nous-mac/Sources/NousMac/GridAccessPane.swift	X25519 key agreement	own
 apps/nous-mac/build.sh	Apple code signing	eco
+brain-rs/Cargo.toml	ML-KEM (FIPS 203)	hyb
 brain-rs/Cargo.toml	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
 brain-rs/server/Cargo.toml	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
 brain-rs/server/src/grid.rs	Ed25519	own
+brain-rs/server/src/grid.rs	ML-KEM (FIPS 203)	hyb
+brain-rs/server/src/main.rs	ML-KEM (FIPS 203)	hyb
 brain-rs/server/src/tls.rs	ML-KEM (FIPS 203)	hyb
 brain-rs/server/src/tls.rs	X25519 key agreement	own
 brain-rs/server/src/tls.rs	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
 brain-rs/src/enroll.rs	Ed25519	own
+brain-rs/src/hybrid.rs	Ed25519	own
+brain-rs/src/hybrid.rs	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
 brain-rs/src/suite.rs	Ed25519	own
 brain-rs/src/suite.rs	ML-DSA (FIPS 204)	hyb
+brain-rs/src/suite.rs	ML-KEM (FIPS 203)	hyb
 brain-rs/src/suite.rs	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
 brain/pyproject.toml	WebRTC DTLS / TURN	eco
+brain/src/noesis_brain/__main__.py	ML-KEM (FIPS 203)	hyb
+brain/src/noesis_brain/crypto/hybrid.py	ML-KEM (FIPS 203)	hyb
+brain/src/noesis_brain/crypto/hybrid.py	X25519 key agreement	own
+brain/src/noesis_brain/crypto/hybrid.py	signature primitive (unnamed algorithm)	own
 brain/src/noesis_brain/crypto/suite.py	Ed25519	own
 brain/src/noesis_brain/crypto/suite.py	ML-DSA (FIPS 204)	hyb
+brain/src/noesis_brain/crypto/suite.py	ML-KEM (FIPS 203)	hyb
 brain/src/noesis_brain/crypto/suite.py	X25519 key agreement	own
 brain/src/noesis_brain/crypto/suite.py	signature primitive (unnamed algorithm)	own
+brain/src/noesis_brain/whisper/decrypt.py	ML-KEM (FIPS 203)	hyb
+brain/src/noesis_brain/whisper/decrypt.py	X25519 key agreement	own
+brain/src/noesis_brain/whisper/key_directory.py	ML-KEM (FIPS 203)	hyb
 brain/src/noesis_brain/whisper/key_directory.py	X25519 key agreement	own
 brain/src/noesis_brain/whisper/keyring.py	Ed25519	own
+brain/src/noesis_brain/whisper/keyring.py	ML-KEM (FIPS 203)	hyb
 brain/src/noesis_brain/whisper/keyring.py	X25519 key agreement	own
 brain/src/noesis_brain/whisper/nonce.py	X25519 key agreement	own
+brain/src/noesis_brain/whisper/sender.py	ML-KEM (FIPS 203)	hyb
 brain/src/noesis_brain/whisper/sender.py	X25519 key agreement	own
 brain/src/noesis_brain/wire/enrollment.py	Ed25519	own
+brain/src/noesis_brain/wire/enrollment.py	ML-KEM (FIPS 203)	hyb
 brain/src/noesis_brain/wire/p2p.py	Ed25519	own
+brain/src/noesis_brain/wire/p2p.py	ML-KEM (FIPS 203)	hyb
 brain/src/noesis_brain/wire/p2p.py	WebRTC DTLS / TURN	eco
 brain/src/noesis_brain/wire/p2p.py	X25519 key agreement	own
 brain/src/noesis_brain/wire/token_manager.py	Ed25519	own
@@ -54,6 +72,8 @@ grid/package.json	X25519 key agreement	own
 grid/package.json	secp256k1 ECDSA (Ethereum)	eco
 grid/src/api/portal/auth.ts	secp256k1 ECDSA (Ethereum)	eco
 grid/src/api/portal/google-signin.ts	OIDC ID tokens (Google, Apple)	eco
+grid/src/api/route-class.ts	ML-KEM (FIPS 203)	hyb
+grid/src/api/routes/brain-kem.ts	ML-KEM (FIPS 203)	hyb
 grid/src/api/routes/brain-token.ts	ML-DSA (FIPS 204)	hyb
 grid/src/api/routes/p2p.ts	WebRTC DTLS / TURN	eco
 grid/src/crypto/ecosystem.ts	Ed25519	eco
@@ -64,11 +84,15 @@ grid/src/crypto/ecosystem.ts	secp256k1 ECDSA (Ethereum)	eco
 grid/src/crypto/ethereum.ts	secp256k1 ECDSA (Ethereum)	eco
 grid/src/crypto/suite.ts	Ed25519	own
 grid/src/crypto/suite.ts	ML-DSA (FIPS 204)	hyb
+grid/src/crypto/suite.ts	ML-KEM (FIPS 203)	hyb
 grid/src/crypto/suite.ts	P-256 ECDSA	own
 grid/src/crypto/suite.ts	signature primitive (unnamed algorithm)	own
 grid/src/onchain/settlement.ts	secp256k1 ECDSA (Ethereum)	eco
 grid/src/p2p/types.ts	WebRTC DTLS / TURN	eco
 grid/src/whisper/crypto.ts	X25519 key agreement	own
+grid/src/whisper/hybrid.ts	ML-KEM (FIPS 203)	hyb
+grid/src/whisper/hybrid.ts	X25519 key agreement	own
+grid/src/whisper/hybrid.ts	signature primitive (unnamed algorithm)	own
 protocol/src/index.ts	X25519 key agreement	own
 protocol/src/index.ts	signature primitive (unnamed algorithm)	own
 protocol/src/p2p.ts	Ed25519	own

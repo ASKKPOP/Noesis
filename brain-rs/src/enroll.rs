@@ -236,6 +236,47 @@ pub fn pq_bind_body(nous_did: &str, key: &SigningKey, pq_key: &crate::suite::pq:
     ])
 }
 
+// ── D-PQC-09: the ML-KEM-768 key for hybrid whispers and P2P offers ───────────────────────────
+
+pub const KEM_KEY_FILENAME: &str = "brain-kem.key";
+pub const KEM_BIND_PURPOSE: &str = "noesis-brain-kem-key-v1";
+
+/// What a Grid answer to register-kem means (`classify_kem_bind`, P-KEMPQ-03): the same reading as
+/// register-pq — 200 bound, 404 a Grid before D-PQC-09, 429/5xx wait, anything else refused. A
+/// refused KEM key does not stop the Brain: it stays classical.
+pub fn classify_kem_bind(status: i64, body: &Object) -> PqBind {
+    classify_pq_bind(status, body)
+}
+
+/// `kem_bind_message`: `{"purpose":…,"brain_did":…,"kem_public_key_jwk":{kty,alg,pub},"issued_at":…}`.
+#[cfg(feature = "pq")]
+pub fn kem_bind_message(nous_did: &str, kem_key: &crate::suite::kem::KemKey, now: i64) -> String {
+    dumps_compact(&Value::Object(vec![
+        ("purpose".into(), Value::Str(KEM_BIND_PURPOSE.into())),
+        ("brain_did".into(), Value::Str(nous_did.into())),
+        ("kem_public_key_jwk".into(), crate::suite::kem::public_jwk(kem_key)),
+        ("issued_at".into(), Value::Int(now)),
+    ]))
+    .expect("no floats here")
+}
+
+/// `kem_bind_body`: the fields and the Ed25519 signature, plus the ML-DSA-44 one when `pq_key` is
+/// given (the Grid requires it once a token key is bound).
+#[cfg(feature = "pq")]
+pub fn kem_bind_body(nous_did: &str, key: &SigningKey, pq_key: Option<&crate::suite::pq::PqKey>, kem_key: &crate::suite::kem::KemKey, now: i64) -> Value {
+    let message = kem_bind_message(nous_did, kem_key, now);
+    let mut body = vec![
+        ("brain_did".into(), Value::Str(nous_did.into())),
+        ("kem_public_key_jwk".into(), crate::suite::kem::public_jwk(kem_key)),
+        ("issued_at".into(), Value::Int(now)),
+        ("signature".into(), Value::Str(b64url(&key.sign(message.as_bytes()).to_bytes()))),
+    ];
+    if let Some(pq_key) = pq_key {
+        body.push(("signature_pq".into(), Value::Str(b64url(&crate::suite::pq::sign(pq_key, message.as_bytes())))));
+    }
+    Value::Object(body)
+}
+
 /// `TokenManager.create` with the ML-DSA-44 key: the same payload, signed with it.
 #[cfg(feature = "pq")]
 pub fn bearer_token_pq(existence_did: &str, civic_did: &str, pq_key: &crate::suite::pq::PqKey, now: i64) -> (String, i64) {

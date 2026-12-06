@@ -80,6 +80,7 @@ import './preHandlers/types.js'; // module augmentation side-effect
 import { verifyGovernmentSession, GOV_SESSION_ISSUER_DID } from '../civic-registry/index.js';
 import { registerRegistryRoutes } from './routes/registry.js';
 import { registerBrainTokenRoutes } from './routes/brain-token.js';
+import { registerBrainKemRoutes } from './routes/brain-kem.js';
 import { registerBrainWireRoutes } from './routes/brain-wire.js';
 import { registerBrainFirehoseRoute } from './routes/brain-firehose.js';
 import type { BrainTokenStore } from '../db/stores/brain-token-store.js';
@@ -903,6 +904,8 @@ export function buildServerWithHub(
     // Two endpoints: POST /api/v1/brain/token/{register,revoke}.
     // Policy enforcement delegated to onRequest hook (public / government_only).
     void registerBrainTokenRoutes(app, services);
+    // D-PQC-09: a Brain's ML-KEM-768 key — register-kem and the key directory.
+    void registerBrainKemRoutes(app, services);
 
     // --- D-V3-48: the border (Genesis Immigration Center) — challenge, admit, pass check, and
     // the Center's info wall + search. All outside-class; ROUTE_DID_POLICY 'public'.

@@ -90,7 +90,7 @@ describe('route classes (B3)', () => {
             'GET /api/v1/immigration/search', 'GET /api/v1/portal/auth/me', 'GET /api/v1/portal/auth/nonce',
             'GET /api/v1/portal/discover', 'GET /api/v1/portal/grids', 'GET /api/v1/scene/events', 'GET /api/v1/system/map',
             'GET /health', 'GET /health/detailed',
-            'POST /api/v1/brain/token/register', 'POST /api/v1/brain/token/register-pq', 'POST /api/v1/immigration/admit', 'POST /api/v1/immigration/challenge',
+            'POST /api/v1/brain/token/register', 'POST /api/v1/brain/token/register-kem', 'POST /api/v1/brain/token/register-pq', 'POST /api/v1/immigration/admit', 'POST /api/v1/immigration/challenge',
             'POST /api/v1/portal/auth/email/signin', 'POST /api/v1/portal/auth/email/signup', 'POST /api/v1/portal/auth/logout',
             'POST /api/v1/portal/auth/verify', 'POST /api/v1/registry/civic-did/request',
             'POST /portal/api/v1/cross-grid/identity/confirm',

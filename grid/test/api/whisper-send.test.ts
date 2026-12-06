@@ -73,6 +73,7 @@ async function buildApp(deps: ReturnType<typeof makeDeps>): Promise<FastifyInsta
             registry: deps.registry,
             worldClock: deps.worldClock,
             metricsCounter: deps.metricsCounter,
+            kemBound: async () => false, // D-PQC-09: no Brain here has an ML-KEM key bound
         },
     });
     await app.ready();
