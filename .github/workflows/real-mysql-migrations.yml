@@ -163,3 +163,13 @@ jobs:
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-brain-pq-rebind-real-mysql.ts
+
+      - name: Re-issued credentials on real MySQL 8.0 (D-PQC-11, only $.proof changes, in-force rows only, once each)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-credential-reissue-real-mysql.ts

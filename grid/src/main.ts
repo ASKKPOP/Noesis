@@ -5,7 +5,8 @@
  * The thin `entrypoint.ts` calls `startGrid()` with env-based config.
  */
 
-import { loadGridKeys } from './crypto/grid-keys.js';
+import { loadGridKeys, gridKeyring } from './crypto/grid-keys.js';
+import { reissueCredentials } from './civic-registry/reissue.js';
 import { configureSessionStore, mysqlBackend } from './api/portal/session-store.js';
 import { GenesisLauncher } from './genesis/launcher.js';
 import { GENESIS_CONFIG } from './genesis/presets.js';
@@ -561,6 +562,24 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     // D-PQC-02: the credential keys. With a database they must live in GRID_KEYS_DIR
     // (refuse to start otherwise) and must load before the Grid serves anyone.
     await loadGridKeys({ requireDir: Boolean(dbConn) });
+
+    // D-PQC-11: credentials issued before D-PQC-03 (one ES256 proof) get the proof set a credential
+    // issued now carries, nothing else changed. Every start runs it; once done it writes nothing.
+    // A failure is logged, never fatal: the rows stay as they were and the next start tries again.
+    if (civicDidStore && businessDidStore) {
+        try {
+            const r = await reissueCredentials({
+                gridName: config.genesisConfig.gridName,
+                ring: await gridKeyring('credential'),
+                registries: { civic: civicDidStore, business: businessDidStore },
+            });
+            console.log(`[registry] credentials re-issued with the post-quantum proof set: ${r.reissued}`
+                + ` (left to the next start: ${r.lost}; nothing to do: ${r.skipped}; refused: ${r.refused.length})`);
+            for (const x of r.refused) console.warn(`[registry] credential not re-issued: ${x.registry} ${x.did} (${x.why})`);
+        } catch (err) {
+            console.warn('[registry] credential re-issue failed; the next start tries again', err);
+        }
+    }
 
     // D-V3-48: the border. With a database its passes live in immigration_passes (opaque ids since
     // D-PQC-05: no key to load).
