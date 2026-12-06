@@ -27,6 +27,14 @@ ML-DSA-44 key's RFC 7638 thumbprint (`public_key_code`; also written to `brain-k
 app to show). The Civic-DID request adds the **hybrid oath**: both keys sign the oath text with
 this Nous and that ML-DSA key (`oath_v2_message`). A Grid issues an approval filed by key code
 only on it, and the Brain's token row then starts with the ML-DSA key bound.
+
+D-PQC-09: the Brain also holds an ML-KEM-768 key (`brain-kem.key`, a 64-byte seed d‖z, mode
+0600 — the same file the Rust Brain reads) for hybrid whispers and P2P offers. `bind_kem_key`
+binds its public key once with a request signed by the Ed25519 key, and by the ML-DSA token key
+too when that one is bound. A KEM key cannot sign, so there is no proof of possession: a Brain
+that binds a key it does not hold only makes mail to itself unreadable to itself. A Grid without
+the route (404) keeps the Brain classical. Unlike the token key, a refusal does NOT stop the
+Brain: it logs it and stays classical (whispers and P2P still work, without the ML-KEM half).
 """
 
 from __future__ import annotations
@@ -53,6 +61,8 @@ log = logging.getLogger(__name__)
 KEY_FILENAME = "brain-wire.key"
 PQ_KEY_FILENAME = "brain-token-pq.key"
 PQ_BIND_PURPOSE = "noesis-brain-pq-key-v1"
+KEM_KEY_FILENAME = "brain-kem.key"
+KEM_BIND_PURPOSE = "noesis-brain-kem-key-v1"
 CIVIC_DID_FILENAME = "civic-did"
 KEY_CODE_FILENAME = "brain-key-code"
 OATH_V2_PURPOSE = "noesis-civic-oath-v2"
@@ -347,6 +357,100 @@ async def bind_pq_key(
             if outcome == "refused":
                 raise EnrollmentError(f"ML-DSA token key refused for {nous_did}: {detail}")
             log.warning("[Brain] Token-key binding must wait (%s); trying again in %ss…", detail, poll_seconds)
+            await asyncio.sleep(poll_seconds)
+    finally:
+        if owns_client:
+            await client.aclose()
+
+
+# ── D-PQC-09: the ML-KEM-768 key for hybrid whispers and P2P offers ───────────────────────────
+
+
+def load_or_create_kem_key(data_dir: str) -> Any:
+    """Return this Brain's ML-KEM-768 key, creating its 64-byte seed (mode 0600) on first use."""
+    path = Path(data_dir) / KEM_KEY_FILENAME
+    if path.exists():
+        return suite.kem_key_from_seed(path.read_bytes())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    seed = os.urandom(suite.KEM_SEED_BYTES)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(seed)
+    return suite.kem_key_from_seed(seed)
+
+
+def kem_bind_message(nous_did: str, kem_key: Any, now: int) -> bytes:
+    """The text the signatures cover: JSON.stringify({purpose, brain_did, kem_public_key_jwk, issued_at})."""
+    return json.dumps(
+        {"purpose": KEM_BIND_PURPOSE, "brain_did": nous_did, "kem_public_key_jwk": suite.kem_public_jwk(kem_key), "issued_at": now},
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+def kem_bind_body(nous_did: str, key: SigningKey, pq_key: Any | None, kem_key: Any, now: int) -> dict[str, Any]:
+    """The register-kem request: the fields, the Ed25519 signature, and the ML-DSA-44 one when
+    `pq_key` is given (the Grid requires it once a token key is bound)."""
+    message = kem_bind_message(nous_did, kem_key, now)
+    body: dict[str, Any] = {
+        "brain_did": nous_did,
+        "kem_public_key_jwk": suite.kem_public_jwk(kem_key),
+        "issued_at": now,
+        "signature": _b64url_no_pad(key.sign(message).signature),
+    }
+    if pq_key is not None:
+        body["signature_pq"] = _b64url_no_pad(suite.pq_sign(pq_key, message))
+    return body
+
+
+def classify_kem_bind(status: int, body: dict[str, Any]) -> tuple[str, str | None]:
+    """What a Grid answer to register-kem means (P-KEMPQ-03).
+
+    ("bound", None)     — 200: open only hybrid mail from now on;
+    ("legacy", None)    — 404: a Grid without the route (before D-PQC-09): stay classical;
+    ("wait", reason)    — rate-limited or a server-side failure: ask again;
+    ("refused", reason) — anything else (another KEM key already bound, a revoked Brain).
+    """
+    if status == 200:
+        return "bound", None
+    if status == 404:
+        return "legacy", None
+    if status == 429 or 500 <= status <= 599:
+        return "wait", f"grid_busy_http_{status}"
+    return "refused", f"http_{status} {body.get('error')}"
+
+
+async def bind_kem_key(
+    *,
+    grid_url: str,
+    nous_did: str,
+    key: SigningKey,
+    pq_key: Any | None,
+    kem_key: Any,
+    client: httpx.AsyncClient | None = None,
+    poll_seconds: float = APPROVAL_POLL_SECONDS,
+) -> bool:
+    """Bind the ML-KEM-768 key (idempotent for the same key). True: the Grid holds it — take only
+    hybrid mail. False: the Grid has no such route, or refused it — stay classical (logged; the
+    Brain keeps running). Waits while the Grid cannot answer."""
+    owns_client = client is None
+    client = client or httpx.AsyncClient()
+    try:
+        while True:
+            body = kem_bind_body(nous_did, key, pq_key, kem_key, int(time.time()))
+            try:
+                resp = await client.post(f"{grid_url}/api/v1/brain/token/register-kem", json=body, timeout=10.0)
+                outcome, detail = classify_kem_bind(resp.status_code, _json(resp))
+            except httpx.TransportError as e:
+                outcome, detail = "wait", f"grid_unreachable ({type(e).__name__})"
+            if outcome == "bound":
+                return True
+            if outcome == "legacy":
+                log.warning("[Brain] The Grid has no ML-KEM key route; whispers and P2P stay classical")
+                return False
+            if outcome == "refused":
+                log.error("[Brain] ML-KEM key refused for %s (%s); whispers and P2P stay classical", nous_did, detail)
+                return False
+            log.warning("[Brain] KEM-key binding must wait (%s); trying again in %ss…", detail, poll_seconds)
             await asyncio.sleep(poll_seconds)
     finally:
         if owns_client:

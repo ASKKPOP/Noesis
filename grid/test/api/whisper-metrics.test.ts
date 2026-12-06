@@ -83,6 +83,7 @@ async function buildApp(setup: ReturnType<typeof makeSetup>): Promise<FastifyIns
             registry: setup.registry,
             worldClock: setup.worldClock,
             metricsCounter: setup.metricsCounter,
+            kemBound: async () => false, // D-PQC-09: no Brain here has an ML-KEM key bound
         },
     });
     await app.ready();

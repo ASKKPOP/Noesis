@@ -16,6 +16,11 @@ Steps in send_whisper():
     5. POST { to_did, ciphertext_blob_b64, nonce_b64, tick } to Grid.
     6. Return { envelope_id, ciphertext_hash } from Grid response.
 
+D-PQC-09 (2026-12-06): when the directory holds the recipient's ML-KEM-768 key (the Grid has one
+bound for it), the whisper is sealed hybrid — X25519 and ML-KEM-768 together (crypto/hybrid.py) —
+and posted as version 2 with no separate nonce; a classical whisper is never sealed to such a
+recipient (P-KEMPQ-04). A recipient with no KEM key gets the classical version 1 as before.
+
 D-11-06 / D-PQC-01: uses the sender's own long-term key pair (NOT ephemeral), a
 secret the Brain holds; no key is ever derived from a DID. ephemeral_pub_b64 in
 the Envelope carries the sender's public key as a schema reservation for future
@@ -122,17 +127,24 @@ async def send_whisper(
     # Step 2: sender_pub is populated in ephemeral_pub_b64 as schema reservation (D-11-06).
     sender_pub = keyring.public_key
 
-    # Step 3: Derive the 24-byte nonce (keyed by the sender's secret, D-PQC-01).
     # local var 'plaintext' acceptable — never sent to wire or logged.
     pt_bytes = plaintext.encode("utf-8")
-    nonce = derive_nonce(keyring.nonce_key(), recipient_pub, tick, counter, pt_bytes)
-
-    # Step 4: Encrypt using sender's private key and recipient's public key.
-    # crypto_box produces MAC-prepended ciphertext (plaintext.len + 16 bytes).
-    ct = keyring.encrypt_for(recipient_pub, pt_bytes, nonce)
+    recipient_kem = directory.kem_for(recipient_did)
+    if recipient_kem is not None:
+        # D-PQC-09: the recipient has a bound KEM key — hybrid, version 2, never classical.
+        ct = keyring.seal_hybrid(recipient_pub, recipient_kem, pt_bytes)
+        version, nonce = 2, b""
+    else:
+        # Step 3: Derive the 24-byte nonce (keyed by the sender's secret, D-PQC-01).
+        nonce = derive_nonce(keyring.nonce_key(), recipient_pub, tick, counter, pt_bytes)
+        # Step 4: Encrypt using sender's private key and recipient's public key.
+        # crypto_box produces MAC-prepended ciphertext (plaintext.len + 16 bytes).
+        ct = keyring.encrypt_for(recipient_pub, pt_bytes, nonce)
+        version = 1
 
     # Step 5: POST to Grid.
     body = {
+        "version": version,
         "to_did": recipient_did,
         "ciphertext_blob_b64": base64.b64encode(ct).decode("ascii"),
         "nonce_b64": base64.b64encode(nonce).decode("ascii"),

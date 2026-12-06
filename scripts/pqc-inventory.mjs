@@ -92,6 +92,9 @@ const CLASSIFY = new Map([
     ['grid/src/civic/portal-inspector-key.ts', 'own'],
     ['grid/src/civic/crew-inspector.ts', 'own'],
     ['grid/src/whisper/crypto.ts', 'own'],
+    // D-PQC-09: hybrid X25519 + ML-KEM-768 (the X25519 half is ours; ML-KEM keeps it safe).
+    ['grid/src/whisper/hybrid.ts', 'own'],
+    ['brain/src/noesis_brain/crypto/hybrid.py', 'own'],
     ['brain/src/noesis_brain/crypto/suite.py', 'own'],
     ['brain/src/noesis_brain/wire/token_manager.py', 'own'],
     ['brain/src/noesis_brain/wire/enrollment.py', 'own'],

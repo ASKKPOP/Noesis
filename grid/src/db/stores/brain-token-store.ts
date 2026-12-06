@@ -27,6 +27,8 @@ export interface BrainTokenRecord {
     pqPublicKeyJwk?: Record<string, unknown> | null;
     /** D-PQC-08: the thumbprint of the one key a tier-5 administrator allowed to replace it; null/absent: none. */
     pqRebindKid?: string | null;
+    /** D-PQC-09: the Brain's ML-KEM-768 key {kty: AKP, alg, pub}; null/absent until bound. */
+    kemPublicKeyJwk?: Record<string, unknown> | null;
 }
 
 interface BrainTokenRow extends RowDataPacket {
@@ -38,6 +40,7 @@ interface BrainTokenRow extends RowDataPacket {
     operator_did: string | null;
     pq_public_key_jwk?: string | Record<string, unknown> | null;
     pq_rebind_kid?: string | null;
+    kem_public_key_jwk?: string | Record<string, unknown> | null;
 }
 
 function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
@@ -56,6 +59,9 @@ function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
             ? (JSON.parse(row.pq_public_key_jwk) as Record<string, unknown>)
             : (row.pq_public_key_jwk ?? null),
         pqRebindKid: row.pq_rebind_kid ?? null,
+        kemPublicKeyJwk: typeof row.kem_public_key_jwk === 'string'
+            ? (JSON.parse(row.kem_public_key_jwk) as Record<string, unknown>)
+            : (row.kem_public_key_jwk ?? null),
     };
 }
 
@@ -122,7 +128,7 @@ export class BrainTokenStore {
 
     async getByDid(brainDid: string): Promise<BrainTokenRecord | null> {
         const [rows] = await this.pool.query<BrainTokenRow[]>(
-            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, pq_rebind_kid, issued_at, expires_at, revoked, operator_did
+            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, pq_rebind_kid, kem_public_key_jwk, issued_at, expires_at, revoked, operator_did
              FROM brain_tokens
              WHERE grid_name = ? AND brain_did = ?
              LIMIT 1`,
@@ -143,6 +149,19 @@ export class BrainTokenStore {
              WHERE grid_name = ? AND brain_did = ? AND revoked = 0
                AND (pq_public_key_jwk IS NULL OR pq_rebind_kid = ?)`,
             [JSON.stringify(pqPublicKeyJwk), this.gridName, brainDid, kid],
+        );
+        return res.affectedRows === 1;
+    }
+
+    /**
+     * D-PQC-09 (P-KEMPQ-03): bind the Brain's ML-KEM-768 key. Writes only when the row exists, is not
+     * revoked and has no KEM key yet — once bound it never changes. Returns true when this call bound it.
+     */
+    async bindKemKey(brainDid: string, kemPublicKeyJwk: Record<string, unknown>): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE brain_tokens SET kem_public_key_jwk = ?
+             WHERE grid_name = ? AND brain_did = ? AND revoked = 0 AND kem_public_key_jwk IS NULL`,
+            [JSON.stringify(kemPublicKeyJwk), this.gridName, brainDid],
         );
         return res.affectedRows === 1;
     }

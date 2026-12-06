@@ -139,3 +139,109 @@ pub mod pq {
         format!("{signing_input}.{}", b64url(&sig))
     }
 }
+
+/// D-PQC-09 (post-quantum plan P3): the Brain's ML-KEM-768 key (FIPS 203) for hybrid whispers and
+/// P2P offers (`crate::hybrid`). Only with feature `pq`. The key is a 64-byte seed d || z in
+/// `brain-kem.key` — the same file the Python Brain reads; its JWK is `kty, alg, pub` and its `kid`
+/// the RFC 7638 thumbprint of `{alg, kty, pub}`, byte for byte with `crypto/suite.py`.
+#[cfg(feature = "pq")]
+pub mod kem {
+    use ml_kem::array::Array;
+    use ml_kem::{Decapsulate, DecapsulationKey768, EncapsulationKey768, KeyExport, Seed, B32};
+    use sha2::{Digest, Sha256};
+
+    use crate::enroll::b64url;
+    use crate::json::{self, Value};
+
+    pub const KEM_SUITE: &str = "ml-kem-768";
+    pub const KEM_ALG: &str = "ML-KEM-768";
+    pub const KEM_KTY: &str = "AKP";
+    pub const SEED_BYTES: usize = 64;
+    pub const PUBLIC_BYTES: usize = 1184;
+    pub const CIPHERTEXT_BYTES: usize = 1088;
+    pub const SHARED_BYTES: usize = 32;
+
+    pub struct KemKey(DecapsulationKey768);
+
+    /// The ML-KEM-768 key of a 64-byte seed d || z (FIPS 203 KeyGen_internal; the same seed gives
+    /// the same key in every language).
+    pub fn key_from_seed(seed: &[u8; SEED_BYTES]) -> KemKey {
+        KemKey(DecapsulationKey768::from_seed(Seed::from(*seed)))
+    }
+
+    /// The 1184-byte encapsulation key.
+    pub fn public_bytes(key: &KemKey) -> Vec<u8> {
+        key.0.encapsulation_key().to_bytes().to_vec()
+    }
+
+    /// The KEM key as a JWK: `kty, alg, pub`, in that order.
+    pub fn public_jwk(key: &KemKey) -> Value {
+        Value::Object(vec![
+            ("kty".into(), Value::Str(KEM_KTY.into())),
+            ("alg".into(), Value::Str(KEM_ALG.into())),
+            ("pub".into(), Value::Str(b64url(&public_bytes(key)))),
+        ])
+    }
+
+    /// RFC 7638 thumbprint: `{"alg":…,"kty":"AKP","pub":…}`, SHA-256.
+    pub fn kid(key: &KemKey) -> String {
+        let canonical = format!(r#"{{"alg":"{KEM_ALG}","kty":"{KEM_KTY}","pub":"{}"}}"#, b64url(&public_bytes(key)));
+        b64url(&Sha256::digest(canonical.as_bytes()))
+    }
+
+    fn unb64url_strict(text: &str) -> Option<Vec<u8>> {
+        const A: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        let (mut out, mut bits, mut held) = (Vec::with_capacity(text.len() * 3 / 4), 0u32, 0u32);
+        for c in text.bytes() {
+            let v = A.iter().position(|a| *a == c)? as u32;
+            bits = (bits << 6 | v) & 0xFFFF;
+            held += 6;
+            if held >= 8 {
+                held -= 8;
+                out.push((bits >> held) as u8);
+            }
+        }
+        // One spelling per key: re-encoding must give the text back (no stray low bits).
+        (b64url(&out) == text).then_some(out)
+    }
+
+    /// The 1184-byte encapsulation key of an ML-KEM-768 JWK `{kty: AKP, alg: ML-KEM-768, pub}`, or
+    /// None when it is not one (wrong type, wrong length, not its one base64url spelling, or a key
+    /// that fails the modulus check of FIPS 203 §7.2).
+    pub fn public_bytes_from_jwk(jwk: &Value) -> Option<Vec<u8>> {
+        let Value::Object(o) = jwk else { return None };
+        match (json::get(o, "kty"), json::get(o, "alg"), json::get(o, "pub")) {
+            (Some(Value::Str(kty)), Some(Value::Str(alg)), Some(Value::Str(p))) if kty == KEM_KTY && alg == KEM_ALG => {
+                let raw = unb64url_strict(p)?;
+                (raw.len() == PUBLIC_BYTES && encapsulation_key(&raw).is_some()).then_some(raw)
+            }
+            _ => None,
+        }
+    }
+
+    fn encapsulation_key(public: &[u8]) -> Option<EncapsulationKey768> {
+        let array = Array::try_from(public).ok()?;
+        EncapsulationKey768::new(&array).ok()
+    }
+
+    /// (ciphertext, shared secret) for the encapsulation key `public` with the randomness `m` — the
+    /// shared vectors' deterministic encapsulation. None when `public` is not a valid key.
+    pub fn encapsulate_with(public: &[u8], m: &[u8; 32]) -> Option<(Vec<u8>, [u8; SHARED_BYTES])> {
+        let (ct, ss) = encapsulation_key(public)?.encapsulate_deterministic(&B32::from(*m));
+        Some((ct.to_vec(), ss.into()))
+    }
+
+    /// (ciphertext, shared secret) with fresh randomness from the operating system (aws-lc).
+    pub fn encapsulate(public: &[u8]) -> Option<(Vec<u8>, [u8; SHARED_BYTES])> {
+        let mut m = [0u8; 32];
+        aws_lc_rs::rand::fill(&mut m).ok()?;
+        encapsulate_with(public, &m)
+    }
+
+    /// The shared secret of a 1088-byte ciphertext (implicit rejection: a bad ciphertext gives an
+    /// unrelated secret, so the AEAD that follows is what refuses it). None on a wrong length.
+    pub fn decapsulate(key: &KemKey, ciphertext: &[u8]) -> Option<[u8; SHARED_BYTES]> {
+        let ct = Array::try_from(ciphertext).ok()?;
+        Some(key.0.decapsulate(&ct).into())
+    }
+}
