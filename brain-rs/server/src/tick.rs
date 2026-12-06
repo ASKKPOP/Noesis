@@ -76,6 +76,8 @@ pub struct Mind {
     pub last_economic_tick: i64,
     pub bid_notices: std::collections::BTreeSet<String>,
     pub refused_debts: std::collections::BTreeMap<String, i64>,
+    /// `_last_property_tick` (`property.rs`).
+    pub last_property_tick: i64,
     /// `_last_reveal_tick` (`reveal.rs`).
     pub last_reveal_tick: i64,
     /// `_current_intent`: what the last decision was about; empty before the first.
@@ -117,6 +119,7 @@ impl Default for Mind {
             last_economic_tick: -10_000,
             bid_notices: Default::default(),
             refused_debts: Default::default(),
+            last_property_tick: -10_000,
             last_reveal_tick: -10_000,
             intent: String::new(),
             last_inbox_tick: -10_000,
@@ -273,6 +276,7 @@ impl Brain {
         mind.last_reveal_tick = fresh.last_reveal_tick;
         mind.last_social_tick = fresh.last_social_tick;
         mind.last_economic_tick = fresh.last_economic_tick;
+        mind.last_property_tick = fresh.last_property_tick;
         mind.last_tick_seen = None;
     }
 

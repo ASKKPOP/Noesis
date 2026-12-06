@@ -199,6 +199,9 @@ class BrainHandler:
         # Property cycle cooldown: a Nous that could buy a parcel, build on one, or
         # furnish a structure it owns is offered that one choice (D-58-10: offered, never made for it).
         self._last_property_tick = -10_000
+        # One property cycle at a time (decision D2): a model slower than the cooldown must not
+        # start a second one, which could buy or build twice before the first answer is in.
+        self._property_inflight = False
         # OFF unless BRAIN_PROPERTY_CYCLE=on. Owning land is only safe on a Grid whose
         # upkeep works: before the 2026-11-21 Grid fix a parcel was charged upkeep on
         # every tick, which drains its owner in well under an hour. Turn this on only
@@ -1467,7 +1470,7 @@ class BrainHandler:
         Grid restarted its clock, which also counts as elapsed."""
         if not self._property_cycle_enabled:
             return False
-        if self._grid_wire_client is None or self.llm is None:
+        if self._grid_wire_client is None or self.llm is None or self._property_inflight:
             return False
         if tick < self._last_property_tick:
             return True
@@ -1485,12 +1488,12 @@ class BrainHandler:
         has no case for them. Non-blocking; never fatal."""
         wire = self._grid_wire_client
         if wire is None:
+            self._property_inflight = False
             return
         try:
             parcels = await wire.fetch_parcels()
             account = await wire.fetch_account()
-            raw_balance = account.get("balance_wei", "0") if isinstance(account, dict) else "0"
-            balance = int(raw_balance) if str(raw_balance).isdigit() else 0
+            balance = property_logic.balance_of(account)
 
             stage = property_logic.plan_stage(parcels, wire.civic_did, balance, tick)
             if stage is None:
@@ -1576,6 +1579,8 @@ class BrainHandler:
                     self.memory.record_event(content=lesson[:300], source_did=self.did, tick=tick)
         except Exception as exc:  # never let a property cycle take down the tick
             log.warning("[Brain] property cycle failed: %s", exc)
+        finally:
+            self._property_inflight = False
 
     # ── W-A (Mind): two-timescale autonomous mind loop ────────────────────────
     _PLAN_COOLDOWN_TICKS = 200
@@ -2598,6 +2603,7 @@ class BrainHandler:
         # offered that one choice. Background task; never fatal.
         if self._should_run_property_cycle(tick) and await self._mind_awake(tick):
             self._last_property_tick = tick
+            self._property_inflight = True  # reset by the cycle itself, in its finally
             import asyncio as _asyncio
             _asyncio.create_task(self._run_property_cycle(tick))
         # v3.3 Mind — synopsis: background research synthesis. Deterministic (no LLM),

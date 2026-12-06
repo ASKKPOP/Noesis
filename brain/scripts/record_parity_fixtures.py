@@ -64,6 +64,7 @@ from scripts.parity_grid_ticks import ticks_grid_body_fixture
 from scripts.parity_work_logic import work_logic_fixture
 from scripts.parity_grid_social import ticks_grid_social_fixture
 from scripts.parity_grid_economic import ticks_grid_economic_fixture
+from scripts.parity_grid_property import ticks_grid_property_fixture
 from scripts.parity_property_logic import property_logic_fixture
 from scripts.parity_grid_tools import ticks_grid_tools_fixture
 from scripts.parity_grid_reveal import ticks_grid_reveal_fixture
@@ -906,6 +907,7 @@ FIXTURES = {
     "ticks_grid_reveal": ticks_grid_reveal_fixture,
     "ticks_grid_social": ticks_grid_social_fixture,
     "ticks_grid_economic": ticks_grid_economic_fixture,
+    "ticks_grid_property": ticks_grid_property_fixture,
     "property_logic": property_logic_fixture,
     "ticks_grid_tools": ticks_grid_tools_fixture,
     "own_clock": own_clock_fixture,

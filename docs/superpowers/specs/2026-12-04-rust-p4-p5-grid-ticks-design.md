@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7, 8a, 3b and 8b are built (§0a–§0l); PRs 8c and 9 are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7, 8a, 3b, 8b and 8c are built (§0a–§0m); PR 9 is not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -202,6 +202,23 @@ region feed that cannot be read leaves the place named by its id.
 - **Fault found and fixed in Python while recording:** a feed price of `"²"` or `"٣"` (`str.isdigit()` is true for
   them) made `int()` raise, or read another number, inside the cycle; a price of more than 4300 digits raised too.
   Both are now "no price", in both Brains.
+
+## 0m. PR 8c built (2026-12-06)
+
+- The property cycle runs in Rust (`brain-rs/server/src/property.rs`) as Python's does: off unless
+  `BRAIN_PROPERTY_CYCLE=on`; one cycle at a time; at most one start in 100 ticks (also when the Grid's clock went
+  back); one read of parcels, account, interior (to furnish) and debts; one model question; at most one write,
+  straight to the civic-land route. A taken write is remembered as a fact, a refused one as a lesson with the
+  Grid's code, and a lost answer as "may or may not have happened" — never as refused (P-PROPERTY-05).
+- D2 done: Python got the in-flight guard first (`_property_inflight`, given back in a `finally`) and the balance
+  reads ASCII digits only; the fixture `ticks_grid_property.json` (9 scenarios, 123 steps, 32 writes) was recorded
+  from that Python and Rust replays all of it.
+- Properties `P-PROPERTY-04` (one at a time, spaced, one write), `05` (what is remembered is what the Grid said),
+  `06` (off means nothing starts): `PropertyCycle.tla`, `PropertyCycle.lean`, property tests on both Brains, each
+  leg shown able to fail.
+- Not done / not verified: the Rust property test does not assert the failed-refusal counter (Rust resets it
+  asynchronously with the reflection; Python's test and the parity fixture cover it). Nothing was tried on a real
+  Grid, a real model or production.
 
 ## 1. What exists and what is missing
 
