@@ -62,6 +62,30 @@ With a database, `main.ts` hands one `GovernanceStore` (tables `governance_propo
 - **Brain keys page (D-PQC-08):** `dashboard/src/app/system/portal-manager/brain-keys/` (`BrainKeysView`, client `lib/api/brain-pq-rebind.ts`, nav entry "Brain keys" under Review): the administrator pastes the Nous ID, the key code the owner sent and a note; the page posts to the allow route with the Portal session and names each refusal in plain words.
 - **Open:** re-issuing credentials issued before D-PQC-03 (single ES256 proof).
 
+## Ecosystem verifiers accept a set (D-PQC-10, plan P4)
+
+Algorithms someone else chooses (Google, Ethereum) are verified only against a set. Watch list and the
+quarterly inventory: [pqc-ecosystem-watch.md](pqc-ecosystem-watch.md).
+
+- **The sets:** `crypto/ecosystem.ts` (no imports, so the gate can load it): `ECOSYSTEM_ALGS` —
+  `google-id-token` RS256 + ML-DSA-44/65/87, `ethereum-message` `eip191-secp256k1` (65 bytes) +
+  `eip191-secp256k1-eip2098` (64 bytes); `FORBIDDEN_ALGS` (`none`, HS256/384/512).
+  `checkEcosystemSet(s)` (≥ 2, known to the family, no repeats, none forbidden) runs at module load, so a
+  bad set stops the Grid. `ecosystemAccepts(role, alg)`; `ethereumSchemeOf(sig)` maps `0x`/`0X` + 130 hex
+  digits / 128 hex digits to the two forms, anything else to `null` — exactly the strings ethers tries.
+- **Google:** `suite.ts` `verifyEcosystemJwt(role, token, keys)` checks the header `alg` against the set,
+  then calls `jwtVerify` with `algorithms: ecosystemAlgs(role)` (two layers; each alone suffices).
+  `api/portal/google-signin.ts` `googleTokenVerifier(keys)` uses it; before, `jwtVerify` had no
+  `algorithms` and accepted whatever the JWKS key matched. `check-crypto-suite` no longer exempts it.
+- **Ethereum:** `crypto/ethereum.ts` `recoverEthereumSigner(message, sig)` (account link,
+  `economy/account-link-store.ts`) and `verifySiwe(message, params)` (`api/portal/auth.ts`): the form
+  must be in the set, then ethers / siwe as before (same result for every string, P-ALGSET-03).
+- **Gates:** `scripts/check-algorithm-sets.mjs` (the sets; no JOSE verify name outside `suite.ts`, no
+  Ethereum verify name outside `ethereum.ts`, `algorithms` set and not a literal in `suite.ts`; Auth.js
+  providers; PyJWT) and `scripts/pqc-inventory.mjs --check` (baseline
+  `.planning/implementation/pqc-inventory.tsv`; rerun `--write` after a reviewed change). Both in
+  `rig-invariants.yml`. Properties P-ALGSET-01…04.
+
 ## Module map (`grid/src/`)
 
 | Area | Modules | Responsibility |

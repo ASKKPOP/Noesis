@@ -34,8 +34,9 @@ import { join } from 'node:path';
 import {
     SignJWT, jwtVerify, CompactSign, compactVerify, generateKeyPair, exportJWK, importJWK,
     calculateJwkThumbprint, decodeProtectedHeader,
-    type CryptoKey, type JWK, type JWTPayload, type JWTVerifyResult,
+    type CryptoKey, type JWK, type JWTPayload, type JWTVerifyResult, type JWTVerifyGetKey,
 } from 'jose';
+import { ecosystemAccepts, ecosystemAlgs, type JoseEcosystemRole } from './ecosystem.js';
 
 /** `sig`: the raw signature length in bytes (null: variable, DER). `pq`: post-quantum (ML-DSA,
  *  FIPS 204; JWK kty "AKP", no curve). */
@@ -335,6 +336,19 @@ export async function verifyJwt(
 /** A compact JWS over `payload` (the VC proof). */
 export async function signCompact(k: Keyring, payload: Uint8Array): Promise<string> {
     return new CompactSign(payload).setProtectedHeader({ alg: k.signer.alg, kid: k.signer.kid }).sign(k.signer.privateKey);
+}
+
+/**
+ * D-PQC-10 (P-ALGSET-01): verify a JWT signed by an ecosystem's key (Google's ID token) under the
+ * role's algorithm set in crypto/ecosystem.ts. The header's `alg` is checked against the set before
+ * any key is looked up, and the library is handed the same set, so a key is only ever used for an
+ * algorithm of the set: `none`, HMAC and unknown algorithms never reach it. Throws on anything else.
+ */
+export async function verifyEcosystemJwt(role: JoseEcosystemRole, token: string, keys: JWTVerifyGetKey): Promise<JWTVerifyResult> {
+    let header: { alg?: unknown };
+    try { header = decodeProtectedHeader(token); } catch { throw new SuiteVerifyError(); }
+    if (!ecosystemAccepts(role, header.alg)) throw new SuiteVerifyError();
+    return jwtVerify(token, keys, { algorithms: ecosystemAlgs(role) });
 }
 
 /** D-PQC-03: a hybrid proof set — one compact JWS over `payload` per suite of the keyring's set. */

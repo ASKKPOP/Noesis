@@ -6,7 +6,7 @@
  *   GET  /api/v1/portal/account/link  — resolve the caller's own link.
  *
  * ZERO CUSTODY: the Grid never holds a key. It only recovers the signer from the
- * signature (ethers verifyMessage) and stores the DID → account binding. On-chain
+ * signature (crypto/ethereum.ts, D-PQC-10) and stores the DID → account binding. On-chain
  * proof that `owner == NousAccount.owner()` is deferred to an indexer (per the store doc).
  *
  * AUTH (server-trusted — the caller's Civic-DID is taken from the session, NEVER the body,

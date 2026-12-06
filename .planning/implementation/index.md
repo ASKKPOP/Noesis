@@ -33,6 +33,7 @@ flowchart TD
 | [migrations.md](migrations.md) | DB migrations + reserved-word pitfalls |
 | [ci-gates.md](ci-gates.md) | The `scripts/check-*.mjs` constitutional gates |
 | [verification.md](verification.md) | Verification rules V-1…V-11 — every task verified by TLA+, Lean and property-based tests (user-mandated 2026-11-23) |
+| [pqc-ecosystem-watch.md](pqc-ecosystem-watch.md) | Post-quantum ecosystem watch (D-PQC-10): what Ethereum, ACM, OpenSSH, WebRTC, Google and Apple use today, what to adopt and when; the inventory script and its quarterly re-run |
 | [deploy.md](deploy.md) | Deploy host, `deploy.sh`, runbook |
 | [contracts.md](contracts.md) | The on-chain money contracts (Solidity/Foundry) — treasury, escrow, account, land |
 | [wiki-hosting.md](wiki-hosting.md) | ✅ How this wiki is served from Noēsis at `/wiki/` |
