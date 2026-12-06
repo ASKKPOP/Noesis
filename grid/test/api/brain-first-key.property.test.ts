@@ -272,6 +272,8 @@ describe('P-FIRSTKEY-02 / -03 — any sequence of allowances, registrations, bin
                     else if (row.pin !== null && row.pin !== op.pq) want = 409;
                     else want = 200;
                     expect(r.statusCode).toBe(want);
+                    // P-FIRSTKEY-03: the pin itself refuses (not only the store's write).
+                    if (want === 409 && row !== null && row.pq === null) expect(r.json()).toMatchObject({ error: 'pq_key_not_allowed' });
                     if (want === 200 && row !== null && row.pq === null) { row.pq = op.pq; row.pin = null; }
                 } else if (op.t === 'tokenEd') {
                     const rowEd = s.row?.ed ?? 'O1';
