@@ -6,6 +6,7 @@
  */
 
 import { loadGridKeys } from './crypto/grid-keys.js';
+import { configureSessionStore, mysqlBackend } from './api/portal/session-store.js';
 import { GenesisLauncher } from './genesis/launcher.js';
 import { GENESIS_CONFIG } from './genesis/presets.js';
 import { buildServer } from './api/server.js';
@@ -233,6 +234,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     // Phase 26 ONBOARD-04: humanPool — lightweight pool reference for onboarding_goal
     // queries on GET /me and PATCH /me. Follows the humanSanctionStore closure pattern.
     const humanPool = dbConn ? dbConn.getPool() : undefined;
+    // D-PQC-04: Portal sessions are opaque ids kept in portal_sessions, so they survive a restart.
+    if (humanPool) configureSessionStore(mysqlBackend(humanPool));
 
     // Rehydrate the in-memory HumanRegistry from human_users so Portal humans —
     // their password hashes and onboarding state — survive a grid restart. Without
@@ -555,7 +558,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         });
     }
 
-    // D-PQC-02: the session and credential keys. With a database they must live in GRID_KEYS_DIR
+    // D-PQC-02: the credential keys. With a database they must live in GRID_KEYS_DIR
     // (refuse to start otherwise) and must load before the Grid serves anyone.
     await loadGridKeys({ requireDir: Boolean(dbConn) });
 

@@ -14,12 +14,11 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import fc from 'fast-check';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyCookie from '@fastify/cookie';
-import { SignJWT } from 'jose';
 import type { Pool } from 'mysql2/promise';
 import { registerPortalNousRegistrationRoutes } from '../../src/api/routes/portal-nous-registration.js';
 import { NousRegistrationStore } from '../../src/portal-workflows/nous-registration-store.js';
 import { placeDecision } from '../../src/integration/first-act-place.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
@@ -97,9 +96,8 @@ beforeAll(async () => {
     app.addHook('onRequest', async (req) => { req.didContext = h.ctx; });
     registerPortalNousRegistrationRoutes(app, services);
     await app.ready();
-    const { privateKey } = await keyPairPromise;
     for (const did of [OPERATOR, VISITOR]) {
-        const jwt = await new SignJWT({ did }).setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+        const jwt = await startSession({ did }, 3600);
         cookies[did] = { [COOKIE_NAME]: jwt };
     }
 });

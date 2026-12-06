@@ -43,7 +43,7 @@ With a database, `main.ts` hands one `GovernanceStore` (tables `governance_propo
 - **Gate.** `grid/scripts/check-governance-real-mysql.ts` (workflow `real-mysql-migrations`).
 - **Not covered.** A process stopped between marking a proposal tallied and appending `proposal.tallied` (or enacting the law) loses that step.
 
-## Signing keys and hybrid signatures (D-PQC-02, D-PQC-03)
+## Signing keys, hybrid signatures and sessions (D-PQC-02, D-PQC-03, D-PQC-04)
 
 `crypto/suite.ts` is the only Grid file that names a signature algorithm (CI gate `scripts/check-crypto-suite.mjs`).
 
@@ -54,7 +54,8 @@ With a database, `main.ts` hands one `GovernanceStore` (tables `governance_propo
 - **Detached hybrid:** `signNodeSignature` / `verifyNodeSignature` / `verifyHybridNode` (inspector verdicts, `civic/crew-inspector.ts`, `civic/portal-inspector-key.ts`). The Portal's ML-DSA key file is `<GRID_PORTAL_INSPECTOR_KEY_PATH minus .pem>.ml-dsa-65.pem`.
 - **Crew switch:** the Grid accepts the crew's v1 (Ed25519 only) verdict until `GRID_CREW_INSPECTOR_PQ_PUBKEY` is set; from then only v2 with `signature` + `signature_pq`. The crew's signer is in `noesis-grid-builder` (studio session).
 - **Storage:** `procurement_contracts.inspection_sig` (classical, VARCHAR 100) and `inspection_sig_pq` (TEXT, migration 92).
-- **Open:** re-issuing credentials issued before D-PQC-03 (single ES256 proof); Portal session as an opaque id; ML-DSA-44 for passes and Brain tokens (Python and Rust Brains).
+- **Portal sessions (D-PQC-04):** `api/portal/session-store.ts`. The cookie `noesis_portal_token` holds `ps1_` + 32 random bytes (base64url); the Grid keeps `sha256(token)` → claims + `expires_at_ms` in `portal_sessions` (migration 93), memory when there is no database (tests). `auth.ts` `startSession` / `verifySession`; logout calls `revokeSession`. Expired rows are pruned every 64th sign-in. Nothing is signed, so the session role in `suite.ts` signs nothing; its old key file stays in `GRID_KEYS_DIR`. Tests mint sessions with `startSession(claims, ttlS)`.
+- **Open:** re-issuing credentials issued before D-PQC-03 (single ES256 proof); ML-DSA-44 for passes and Brain tokens (Python and Rust Brains); ML-DSA for the Brain oath.
 
 ## Module map (`grid/src/`)
 

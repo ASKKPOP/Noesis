@@ -1,13 +1,13 @@
 /**
- * Portal auth routes — SIWE authentication, JWT issuance.
+ * Portal auth routes — SIWE and email sign-in; sessions are opaque ids (D-PQC-04).
  *
  * Phase 22 WEB3-01 through WEB3-06.
  *
  * Routes:
  *   GET  /api/v1/portal/auth/nonce   — fresh nonce (5-min TTL)
- *   POST /api/v1/portal/auth/verify  — SIWE verify → JWT cookie
- *   POST /api/v1/portal/auth/logout  — clear JWT cookie
- *   GET  /api/v1/portal/auth/me      — current user from JWT
+ *   POST /api/v1/portal/auth/verify  — SIWE verify → session cookie
+ *   POST /api/v1/portal/auth/logout  — end the session, clear the cookie
+ *   GET  /api/v1/portal/auth/me      — current user from the session
  *
  * NOTE: server.ts must register @fastify/cookie before these routes are called.
  * This is handled in buildServerWithHub via: import fastifyCookie from '@fastify/cookie';
@@ -17,9 +17,7 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { SiweMessage } from 'siwe';
-import type { JWTPayload, JWTVerifyResult, CryptoKey } from 'jose';
-import { signJwt, verifyJwt, type Keyring } from '../../crypto/suite.js';
-import { gridKeyring } from '../../crypto/grid-keys.js';
+import { createSession, readSession, revokeSession, SESSION_TTL_S, type SessionClaims } from './session-store.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { HumanRecord } from '../../human/types.js';
@@ -99,35 +97,25 @@ const NONCE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 /** In-memory nonce store. Key = nonce string, Value = created timestamp (ms). */
 const nonceMap = new Map<string, number>();
 
-/** The Portal session keyring (D-PQC-02): kept in GRID_KEYS_DIR, its own key — never the
- *  credential key — in the suite GRID_SIG_SUITE names (ES256 by default). */
-export const sessionKeys = (): Promise<Keyring> => gridKeyring('session');
-
-/** The session signer's key pair and kid, read when awaited (tests mint sessions with it). */
-export const keyPairPromise: PromiseLike<{ privateKey: CryptoKey; publicKey: CryptoKey; kid: string }> = {
-    then(onOk, onErr) {
-        return sessionKeys()
-            .then((k) => ({ privateKey: k.signer.privateKey, publicKey: k.signer.publicKey, kid: k.signer.kid }))
-            .then(onOk, onErr);
-    },
-};
-
-/** A Portal session JWT (24 h) for `claims`, signed with the session key. */
-export async function signSession(claims: JWTPayload): Promise<string> {
-    return signJwt(await sessionKeys(), claims, { expiresIn: '24h' });
+/**
+ * Start a Portal session (24 h) for `claims` and return its cookie value: an opaque id the Grid
+ * looks up, nothing signed (D-PQC-04, P-SESSION-01..03; see session-store.ts).
+ */
+export async function startSession(claims: SessionClaims, ttlS: number = SESSION_TTL_S): Promise<string> {
+    return createSession(claims, ttlS);
 }
 
-/** Verify a Portal session JWT (P-SUITE-01). Throws when it is not one. */
-export async function verifySession(token: string): Promise<JWTVerifyResult> {
-    return verifyJwt(await sessionKeys(), token);
+/** The claims of a live Portal session (P-SESSION-01/02). Throws when the token is not one. */
+export async function verifySession(token: unknown): Promise<{ payload: SessionClaims & { iat: number; exp: number } }> {
+    return readSession(token);
 }
 
 /**
- * Set the Portal session cookie for `human` — the same session JWT (24 h) and cookie the email
+ * Set the Portal session cookie for `human` — the same session (24 h) and cookie the email
  * and SIWE paths issue. Used by Google sign-in (google-signin.ts).
  */
 export async function issuePortalSession(reply: FastifyReply, human: HumanRecord, gridName: string): Promise<void> {
-    const token = await signSession({
+    const token = await startSession({
         did: human.did,
         eth_address: human.eth_address,
         grid_name: gridName,
@@ -278,8 +266,8 @@ export function registerPortalAuthRoutes(
             tick: services.clock.state.tick,
         });
 
-        // Issue the session JWT (24h, WEB3-03; key and suite: D-PQC-02).
-        const token = await signSession({
+        // Start the session (24h, WEB3-03; an opaque id since D-PQC-04).
+        const token = await startSession({
             did: human.did,
             eth_address: human.eth_address,
             grid_name: gridName,
@@ -305,7 +293,9 @@ export function registerPortalAuthRoutes(
     });
 
     // POST /api/v1/portal/auth/logout
-    app.post('/api/v1/portal/auth/logout', async (_req, reply) => {
+    app.post('/api/v1/portal/auth/logout', async (req, reply) => {
+        // P-SESSION-03: signing out ends the session on the Grid, not only in this browser.
+        await revokeSession((req.cookies as Record<string, string | undefined>)[COOKIE_NAME]);
         reply.clearCookie(COOKIE_NAME, { path: '/' });
         return reply.send({ ok: true });
     });
@@ -362,7 +352,7 @@ export function registerPortalAuthRoutes(
             tick: services.clock.state.tick,
         });
 
-        const token = await signSession({
+        const token = await startSession({
             did: human.did,
             eth_address: human.eth_address,
             grid_name: gridName,
@@ -426,7 +416,7 @@ export function registerPortalAuthRoutes(
             tick: services.clock.state.tick,
         });
 
-        const token = await signSession({
+        const token = await startSession({
             did: human.did,
             eth_address: human.eth_address,
             grid_name: gridName,

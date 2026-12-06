@@ -12,26 +12,20 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { HumanRegistry } from '../../src/human/HumanRegistry.js';
-import { keyPairPromise, COOKIE_NAME } from '../../src/api/portal/auth.js';
+import { startSession, COOKIE_NAME } from '../../src/api/portal/auth.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../../src/api/server.js';
 
 const TEST_DID = 'did:noesis:human:0xaabbccddeeff00112233445566778899aabbccdd';
 
 async function makeJwt(did = TEST_DID): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, eth_address: '0xaabb', grid_name: 'genesis', region: 'agora' })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('24h')
-        .sign(privateKey);
+    return startSession({ did, eth_address: '0xaabb', grid_name: 'genesis', region: 'agora' });
 }
 
 function makePool(goal: string | null | 'THROW'): GridServices['humanPool'] {

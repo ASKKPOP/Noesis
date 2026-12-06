@@ -16,23 +16,17 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi, beforeEach } from 'vitest';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { HumanRegistry } from '../../src/human/HumanRegistry.js';
-import { keyPairPromise, COOKIE_NAME } from '../../src/api/portal/auth.js';
+import { startSession, COOKIE_NAME } from '../../src/api/portal/auth.js';
 import type { FastifyInstance } from 'fastify';
 
 async function makeJwt(): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did: 'did:noesis:human:0xtest', eth_address: '0xtest', grid_name: 'genesis' })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('24h')
-        .sign(privateKey);
+    return startSession({ did: 'did:noesis:human:0xtest', eth_address: '0xtest', grid_name: 'genesis' });
 }
 
 function buildApp(): FastifyInstance {

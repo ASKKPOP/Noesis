@@ -19,7 +19,7 @@ import { LogosEngine } from '../src/logos/engine.js';
 import { AuditChain } from '../src/audit/chain.js';
 import { NousRegistry } from '../src/registry/registry.js';
 import { SignJWT, generateKeyPair, exportJWK } from 'jose';
-import { COOKIE_NAME, keyPairPromise } from '../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../src/api/portal/auth.js';
 import type { FastifyInstance } from 'fastify';
 import { getSettings, updateSettings } from '../src/operator/data/operator-settings-store.js';
 import type { LocalAiSettings, OperatorSettings } from '../src/operator/data/operator-settings-store.js';
@@ -30,12 +30,7 @@ import type { BrainTokenRecord } from '../src/db/stores/brain-token-store.js';
 const OP_A_DID = 'did:noesis:human:operator-a';
 
 async function makePortalCookie(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, eth_address: '0xaabb', grid_name: 'genesis' })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    return startSession({ did, eth_address: '0xaabb', grid_name: 'genesis' }, 3600);
 }
 
 function buildTestApp(): FastifyInstance {

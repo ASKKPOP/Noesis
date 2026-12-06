@@ -3,7 +3,6 @@
  * controllable Portal standing, Brain keys and Portal session cookies.
  */
 import { generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
-import { SignJWT } from 'jose';
 import type { FastifyInstance } from 'fastify';
 import { buildServer, type GridServices } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
@@ -12,7 +11,7 @@ import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { GridRegistry, type GridVisibility } from '../../src/registry/grid-registry.js';
 import { EARTH_ORBIT } from '../../src/registry/grid-environments.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import { createImmigration, type Immigration, type ImmigrationMode } from '../../src/immigration/service.js';
 import { InMemoryPassStore } from '../../src/immigration/pass-store.js';
 import { challengeMessage } from '../../src/immigration/challenge.js';
@@ -61,9 +60,7 @@ export class FakeBrainTokens {
 }
 
 export async function sessionCookie(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, eth_address: '0xaabb', grid_name: GRID })
-        .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ did, eth_address: '0xaabb', grid_name: GRID }, 3600);
 }
 export { COOKIE_NAME };
 

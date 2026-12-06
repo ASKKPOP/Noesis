@@ -5,7 +5,6 @@
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { GridRegistry, type GridVisibility } from '../../src/registry/grid-registry.js';
 import { EARTH_ORBIT } from '../../src/registry/grid-environments.js';
@@ -13,7 +12,7 @@ import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import { isPrivateGateExempt } from '../../src/api/preHandlers/privateGridGate.js';
 
 const MEMBER = 'did:noesis:member-human';
@@ -21,9 +20,7 @@ const OUTSIDER = 'did:noesis:outsider-human';
 const OPERATOR = 'did:noesis:operator-human';
 
 async function cookie(did: string): Promise<Record<string, string>> {
-    const { privateKey } = await keyPairPromise;
-    const jwt = await new SignJWT({ did, eth_address: '0xaabb', grid_name: 'Genesis' })
-        .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    const jwt = await startSession({ did, eth_address: '0xaabb', grid_name: 'Genesis' }, 3600);
     return { [COOKIE_NAME]: jwt };
 }
 

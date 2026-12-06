@@ -5,7 +5,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { SignJWT, generateKeyPair, exportJWK } from 'jose';
 import { makeHarness, sessionCookie, COOKIE_NAME, type Harness } from './helpers.js';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import { DEFAULT_PASS_TTL_MS } from '../../src/immigration/pass.js';
 import { gateDecision, runInsideGate } from '../../src/api/preHandlers/insideGate.js';
 import { civicDutyDenies } from '../../src/api/civic-duty-gate.js';
@@ -27,8 +27,7 @@ async function passCookie(hh: Harness, did = HUMAN): Promise<string> {
 }
 
 async function civicBearer(sub: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({}).setProtectedHeader({ alg: 'ES256' }).setSubject(sub).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ sub: sub }, 3600);
 }
 
 describe('inside gate — enforce', () => {

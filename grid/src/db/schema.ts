@@ -2177,4 +2177,20 @@ export const MIGRATIONS: Migration[] = [
         up: `ALTER TABLE procurement_contracts ADD COLUMN inspection_sig_pq TEXT NULL AFTER inspection_sig`,
         down: `ALTER TABLE procurement_contracts DROP COLUMN inspection_sig_pq`,
     },
+    {
+        // D-PQC-04 (2026-12-06) — Portal sessions as opaque ids: the SHA-256 of the cookie token, the
+        // claims it carries and when it ends (ms). Nothing in the cookie is signed any more.
+        version: 93,
+        name: 'portal_sessions',
+        up: `
+            CREATE TABLE IF NOT EXISTS portal_sessions (
+                id_hash        CHAR(64)        NOT NULL,
+                claims         JSON            NOT NULL,
+                expires_at_ms  BIGINT UNSIGNED NOT NULL,
+                PRIMARY KEY (id_hash),
+                KEY idx_portal_sessions_expires (expires_at_ms)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: `DROP TABLE IF EXISTS portal_sessions`,
+    },
 ];

@@ -12,11 +12,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyCookie from '@fastify/cookie';
-import { SignJWT } from 'jose';
 import type { Pool } from 'mysql2/promise';
 import { registerPortalNousRegistrationRoutes } from '../../src/api/routes/portal-nous-registration.js';
 import { reviewNousRegistration } from '../../src/civic-registry/nous-charter-review.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { ALLOWLIST_MEMBERS } from '../../src/audit/broadcast-allowlist.js';
 import type { GridServices } from '../../src/api/server.js';
@@ -82,8 +81,7 @@ function makeApp(w: World, ctx: DIDContext | null = null): { app: FastifyInstanc
 }
 
 async function cookie(did: string): Promise<Record<string, string>> {
-    const { privateKey } = await keyPairPromise;
-    const jwt = await new SignJWT({ did }).setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    const jwt = await startSession({ did }, 3600);
     return { [COOKIE_NAME]: jwt };
 }
 

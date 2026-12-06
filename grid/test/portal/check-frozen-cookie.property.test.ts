@@ -8,9 +8,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import Fastify from 'fastify';
 import fastifyCookie from '@fastify/cookie';
-import { SignJWT } from 'jose';
 import { registerFrozenCheck } from '../../src/api/portal/check-frozen.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import type { GridServices } from '../../src/api/server.js';
 
 const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
@@ -21,8 +20,7 @@ const ACTIONS = ['/api/v1/portal/civic/apply', '/api/v1/portal/community/posts',
 const READS = ['/api/v1/portal/grids', '/api/v1/portal/community/feed'];
 
 async function cookieFor(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did }).setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ did }, 3600);
 }
 
 describe('P-SANCTION-01: freezes and bans apply to the signed-in person', () => {

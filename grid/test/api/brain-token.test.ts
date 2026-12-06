@@ -16,7 +16,6 @@
 import fc from 'fast-check';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createHash, generateKeyPairSync, sign as cryptoSign, createPrivateKey, createPublicKey } from 'node:crypto';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
@@ -27,7 +26,7 @@ import type { FastifyInstance } from 'fastify';
 import type { BrainTokenRecord } from '../../src/db/stores/brain-token-store.js';
 import { ROUTE_DID_POLICY } from '../../src/api/policy.js';
 import { didDerivedEd25519X } from '../../src/api/routes/brain-token.js';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/index.js';
 import type { CivicDidRecord } from '../../src/civic-registry/index.js';
 
@@ -96,13 +95,7 @@ function makeMockCivicStore(activeDids: string[] = [CIVIC_DID]) {
 // ── Government session JWT helper ─────────────────────────────────────────────
 
 async function mintGovJwt(): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    const jwt = await new SignJWT({ court_conviction_ref: 'CONVICTION-2026-BRAIN-001' })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuer(GOV_SESSION_ISSUER_DID)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const jwt = await startSession({ court_conviction_ref: 'CONVICTION-2026-BRAIN-001', iss: GOV_SESSION_ISSUER_DID }, 3600);
     return `Bearer ${jwt}`;
 }
 

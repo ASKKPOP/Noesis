@@ -11,13 +11,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import { ParcelRegistry } from '../../src/civic/parcel-registry.js';
 import { ParcelStore } from '../../src/civic/parcel-store.js';
 import { NousRegistry } from '../../src/registry/registry.js';
@@ -59,13 +58,10 @@ function recordingPool(select: (sql: string) => unknown[] = () => [], write: (sq
 }
 
 async function civicBearer(did = ALICE): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ sub: did }).setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ sub: did }, 3600);
 }
 async function polisBearer(): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ court_conviction_ref: 'bill-42', legislation_ref: 'bill-42' }).setProtectedHeader({ alg: 'ES256' })
-        .setIssuer('did:gov:noesis:genesis-polis').setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ court_conviction_ref: 'bill-42', legislation_ref: 'bill-42', iss: 'did:gov:noesis:genesis-polis' }, 3600);
 }
 function server(pool: Pool): FastifyInstance {
     return buildServer({
@@ -182,9 +178,7 @@ describe('an act that can move treasury money names its legislation', () => {
         ['award', `/api/v1/procurement/notices/${NOTICE}/award`, { bid_id: BID }],
         ['settle', `/api/v1/procurement/contracts/${CONTRACT}/settle`, { attestation_ref: 'x' }],
     ])('%s is refused to a Polis session with no legislation reference', async (_n, url, payload) => {
-        const { privateKey } = await keyPairPromise;
-        const token = await new SignJWT({ court_conviction_ref: 'order-1' }).setProtectedHeader({ alg: 'ES256' })
-            .setIssuer('did:gov:noesis:genesis-polis').setIssuedAt().setExpirationTime('1h').sign(privateKey);
+        const token = await startSession({ court_conviction_ref: 'order-1', iss: 'did:gov:noesis:genesis-polis' }, 3600);
         const m = recordingPool();
         const res = await server(m.pool).inject({ method: 'POST', url, payload, headers: { authorization: `Bearer ${token}` } });
         expect(res.statusCode).toBe(403);
