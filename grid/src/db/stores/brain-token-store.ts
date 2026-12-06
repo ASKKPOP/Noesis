@@ -71,12 +71,15 @@ export class BrainTokenStore {
     async insert(rec: BrainTokenRecord): Promise<void> {
         await this.pool.query(
             `INSERT IGNORE INTO brain_tokens
-                (grid_name, brain_did, public_key_jwk, issued_at, expires_at, revoked)
-             VALUES (?, ?, ?, ?, ?, 0)`,
+                (grid_name, brain_did, public_key_jwk, pq_public_key_jwk, issued_at, expires_at, revoked)
+             VALUES (?, ?, ?, ?, ?, ?, 0)`,
             [
                 this.gridName,
                 rec.brainDid,
                 JSON.stringify(rec.publicKeyJwk),
+                // D-PQC-07: a Brain whose Civic-DID was issued on the hybrid oath starts with its
+                // ML-DSA-44 token key bound — it never signs a bearer token with Ed25519.
+                rec.pqPublicKeyJwk ? JSON.stringify(rec.pqPublicKeyJwk) : null,
                 rec.issuedAt,
                 rec.expiresAt,
             ],

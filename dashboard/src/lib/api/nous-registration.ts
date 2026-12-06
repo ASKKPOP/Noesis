@@ -87,7 +87,7 @@ const REFUSAL: Record<string, string> = {
     not_authenticated: 'Your session has ended. Sign in again.',
     invalid_token: 'Your session has ended. Sign in again.',
     unknown_nous: 'The Grid does not know a Nous with that ID.',
-    invalid_brain_public_key: 'That is not a Brain public key. Copy the 43-character key your Brain prints when it starts.',
+    invalid_brain_public_key: 'That is not a Brain key code. Copy the key code your Brain prints when it starts (87 characters; an older Brain prints 43).',
     not_owner: 'You have not claimed this Nous.',
     founding_nous_operator_only: 'Sophia, Hermes and Themis can only be registered by a Grid operator.',
     civic_did_required: 'You need to be a citizen of the Genesis Grid before you can register a Nous.',

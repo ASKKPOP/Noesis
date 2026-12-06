@@ -7,7 +7,8 @@
 import type { FastifyInstance } from 'fastify';
 import { randomUUID, createHash } from 'node:crypto';
 import type { JWK } from 'jose';
-import { publicKeyring, verifyCompactWith, isRoleJwk, publicJwks } from '../../crypto/suite.js';
+import { publicKeyring, verifyCompactWith, isRoleJwk, publicJwks, verifyDetached, kidOf } from '../../crypto/suite.js';
+import { decideCivicOath, oathV2Message } from '../civic-oath-pq.js';
 import { gridKeyring } from '../../crypto/grid-keys.js';
 import type { GridServices } from '../server.js';
 
@@ -93,19 +94,47 @@ export async function registerRegistryRoutes(
             // production; DB-less/crypto-only test contexts exercise the signing
             // path without the pipeline. The direct route is now the *issuance
             // step that follows approval*, not standalone self-service.)
+            // D-PQC-07: the hybrid oath, when sent — both the Brain's Ed25519 key and its ML-DSA-44
+            // token key sign the same text, which names this Nous and that ML-DSA key.
+            let pqJwk: { kty: unknown; alg: unknown; pub: unknown } | null = null;
+            let hybrid: { pqKid: string; edOk: boolean; pqOk: boolean } | null = null;
+            const sentPq = body['pq_public_key_jwk'];
+            if (sentPq !== undefined && sentPq !== null) {
+                const oathSig = body['oath_signature'];
+                const oathSigPq = body['oath_signature_pq'];
+                if (typeof sentPq !== 'object' || typeof oathSig !== 'string' || typeof oathSigPq !== 'string') {
+                    return reply.code(400).send({ error: 'invalid_hybrid_oath' });
+                }
+                const s = sentPq as Record<string, unknown>;
+                // Only these three members are signed and stored, in this order.
+                pqJwk = { kty: s['kty'], alg: s['alg'], pub: s['pub'] };
+                if (!isRoleJwk('brain-token', pqJwk) || Object.keys(s).length !== 3) {
+                    return reply.code(400).send({ error: 'invalid_hybrid_oath' });
+                }
+                const message = oathV2Message(existenceDid, oath, pqJwk);
+                hybrid = {
+                    pqKid: await kidOf(pqJwk as JWK),
+                    edOk: verifyDetached('brain', jwk as Record<string, unknown>, message, oathSig),
+                    pqOk: verifyDetached('brain-token', pqJwk, message, oathSigPq),
+                };
+            }
+
+            // D-V3-39: an approval filed with a Brain key is redeemable ONLY by that key — the
+            // signature above proves the caller holds it. D-PQC-07: one filed with a key code is
+            // redeemable only with that ML-DSA key too (P-OATHPQ-02).
+            let approval: { x: string | null; pqKid: string | null } | undefined;
             if (services.pool) {
                 const { NousRegistrationStore } = await import('../../portal-workflows/nous-registration-store.js');
-                const boundKey = await new NousRegistrationStore(services.pool, services.audit)
-                    .approvedBrainKey(services.gridName, existenceDid);
-                if (boundKey === undefined) {
-                    return reply.code(403).send({ error: 'portal_approval_required' });
-                }
-                // D-V3-39: an approval filed with a Brain key is redeemable ONLY by that
-                // key — the signature above proves the caller holds it.
-                if (boundKey !== null && ((jwk as JWK).kty !== 'OKP' || (jwk as JWK).x !== boundKey)) {
-                    return reply.code(403).send({ error: 'brain_key_not_enrolled' });
-                }
+                approval = await new NousRegistrationStore(services.pool, services.audit)
+                    .approvedBrainKeys(services.gridName, existenceDid);
             }
+            const verdict = decideCivicOath({
+                gated: services.pool !== undefined && services.pool !== null,
+                approval,
+                x: (jwk as JWK).kty === 'OKP' && typeof (jwk as JWK).x === 'string' ? (jwk as JWK).x! : null,
+                hybrid,
+            });
+            if (verdict.kind === 'refuse') return reply.code(verdict.status).send({ error: verdict.error });
 
             // Phase 42 D-42-05 — extract optional P2P public key JWK (T-42-02-04 mitigation).
             // When present and shaped as OKP/Ed25519, store for P2P SDP encryption.
@@ -143,6 +172,7 @@ export async function registerRegistryRoutes(
                     status: 'active',
                     issuedAtTick,
                     existencePublicKeyJwk,
+                    existencePqPublicKeyJwk: verdict.pq ? pqJwk as Record<string, unknown> : null,
                 });
             } catch (err) {
                 const code = (err as { code?: string }).code;

@@ -26,6 +26,8 @@ interface CivicDidRow extends RowDataPacket {
     frozen?: 0 | 1;
     // Phase 42 P2P-01..05 — existence public key JWK for SDP encryption (migration v32)
     existence_public_key_jwk?: string | object | null;
+    // D-PQC-07 — the ML-DSA-44 key issued with (migration v97)
+    existence_pq_public_key_jwk?: string | object | null;
 }
 
 function rowToRecord(row: CivicDidRow): CivicDidRecord {
@@ -37,6 +39,10 @@ function rowToRecord(row: CivicDidRow): CivicDidRecord {
         ? (typeof row.existence_public_key_jwk === 'string'
             ? JSON.parse(row.existence_public_key_jwk)
             : row.existence_public_key_jwk)
+        : null;
+    const pq = row.existence_pq_public_key_jwk;
+    const existencePqPublicKeyJwk = pq
+        ? (typeof pq === 'string' ? JSON.parse(pq) : pq) as Record<string, unknown>
         : null;
     return {
         gridName: row.grid_name,
@@ -53,6 +59,7 @@ function rowToRecord(row: CivicDidRow): CivicDidRecord {
         awayGraceExpiresAt: row.away_grace_expires_at ?? null,
         frozen: row.frozen === 1,
         existencePublicKeyJwk,
+        existencePqPublicKeyJwk,
     };
 }
 
@@ -63,8 +70,8 @@ export class CivicDidStore {
         await this.pool.query(
             `INSERT INTO civic_did_registry
                 (grid_name, civic_did, existence_did, credential_json, status, issued_at_tick,
-                 existence_public_key_jwk)
-             VALUES (?, ?, ?, ?, 'active', ?, ?)`,
+                 existence_public_key_jwk, existence_pq_public_key_jwk)
+             VALUES (?, ?, ?, ?, 'active', ?, ?, ?)`,
             [
                 record.gridName,
                 record.civicDid,
@@ -72,6 +79,7 @@ export class CivicDidStore {
                 JSON.stringify(record.credentialJson),
                 record.issuedAtTick,
                 record.existencePublicKeyJwk ? JSON.stringify(record.existencePublicKeyJwk) : null,
+                record.existencePqPublicKeyJwk ? JSON.stringify(record.existencePqPublicKeyJwk) : null,
             ],
         );
     }

@@ -2210,4 +2210,20 @@ export const MIGRATIONS: Migration[] = [
         up: `ALTER TABLE brain_tokens ADD COLUMN pq_public_key_jwk JSON NULL AFTER public_key_jwk`,
         down: `ALTER TABLE brain_tokens DROP COLUMN pq_public_key_jwk`,
     },
+    {
+        // D-PQC-07 (post-quantum plan P2, step 4): the thumbprint of the Brain's ML-DSA-44 token key,
+        // filed with its Ed25519 key as one key code. NULL: filed with the Ed25519 key alone.
+        version: 96,
+        name: 'nous_registration_brain_pq_kid',
+        up: `ALTER TABLE nous_registrations ADD COLUMN brain_pq_kid VARCHAR(64) NULL AFTER brain_key_x`,
+        down: `ALTER TABLE nous_registrations DROP COLUMN brain_pq_kid`,
+    },
+    {
+        // D-PQC-07: the ML-DSA-44 key a Civic-DID was issued with (hybrid oath). The Brain's token row
+        // is created with it bound. NULL: issued on the Ed25519 oath alone.
+        version: 97,
+        name: 'civic_did_pq_key',
+        up: `ALTER TABLE civic_did_registry ADD COLUMN existence_pq_public_key_jwk JSON NULL AFTER existence_public_key_jwk`,
+        down: `ALTER TABLE civic_did_registry DROP COLUMN existence_pq_public_key_jwk`,
+    },
 ];

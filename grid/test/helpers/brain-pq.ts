@@ -46,12 +46,12 @@ export function pqBindBody(did: string, ed: TestKey, pq: TestKey, issuedAt: numb
     };
 }
 
-/** An in-memory BrainTokenStore: insert-once, bind-once (as brain-token-store.ts). */
+/** An in-memory BrainTokenStore: insert-once (keeping an ML-DSA key issued with, D-PQC-07), bind-once (as brain-token-store.ts). */
 export function memoryBrainStore() {
     const rows = new Map<string, BrainTokenRecord>();
     const store = {
         rows,
-        async insert(rec: BrainTokenRecord) { if (!rows.has(rec.brainDid)) rows.set(rec.brainDid, { ...rec, pqPublicKeyJwk: null }); },
+        async insert(rec: BrainTokenRecord) { if (!rows.has(rec.brainDid)) rows.set(rec.brainDid, { ...rec, pqPublicKeyJwk: rec.pqPublicKeyJwk ? { ...rec.pqPublicKeyJwk } : null }); },
         async getByDid(did: string) { const r = rows.get(did); return r ? { ...r } : null; },
         async isRevoked(did: string) { return rows.get(did)?.revoked ?? false; },
         async revoke(did: string) { const r = rows.get(did); if (!r || r.revoked) return false; r.revoked = true; return true; },

@@ -30,12 +30,24 @@ async fn main() {
                 std::process::exit(1);
             }
         };
+        // D-PQC-07: the ML-DSA-44 token key exists before enrolment — its thumbprint is half of the
+        // key code the sponsor files, and the hybrid oath is signed with it.
+        let pq_key = match noesis_brain_server::grid::load_or_create_pq_key(&data_dir) {
+            Ok(k) => k,
+            Err(e) => {
+                eprintln!("[Brain] cannot read or create the token key: {e}");
+                std::process::exit(1);
+            }
+        };
+        if let Err(e) = noesis_brain_server::grid::write_key_code(&data_dir, &key, &pq_key) {
+            eprintln!("[Brain] cannot write the key code: {e}");
+        }
         let civic_did = match &g.civic_did {
             Some(did) => did.clone(),
             None => {
                 let say = |line: String| eprintln!("{line}");
                 match noesis_brain_server::grid::enroll_with(&noesis_brain_server::tls::client(), &g.url, &launch.settings.did, &data_dir, &key,
-                    std::time::Duration::from_secs(noesis_brain::enroll::APPROVAL_POLL_SECONDS), &say).await
+                    Some(&pq_key), std::time::Duration::from_secs(noesis_brain::enroll::APPROVAL_POLL_SECONDS), &say).await
                 {
                     Ok(did) => did,
                     Err(noesis_brain_server::grid::Refused(why)) => {
@@ -48,13 +60,6 @@ async fn main() {
         };
         // D-PQC-06: bind the ML-DSA-44 token key and sign bearer tokens with it; a Grid without
         // the route keeps Ed25519 tokens.
-        let pq_key = match noesis_brain_server::grid::load_or_create_pq_key(&data_dir) {
-            Ok(k) => k,
-            Err(e) => {
-                eprintln!("[Brain] cannot read or create the token key: {e}");
-                std::process::exit(1);
-            }
-        };
         let say = |line: String| eprintln!("{line}");
         let bound = match noesis_brain_server::grid::bind_pq_key(&noesis_brain_server::tls::client(), &g.url, &launch.settings.did, &key, &pq_key,
             std::time::Duration::from_secs(noesis_brain::enroll::APPROVAL_POLL_SECONDS), &say).await
