@@ -137,13 +137,15 @@ impl Brain {
         let work = self.work_due(tick);
         let social = self.social_due(tick);
         let economic = self.economic_due(tick);
-        let wanted = due.tool || due.plan || due.decide || due.reflect || work.is_some() || social.is_some() || economic.is_some();
+        let property = self.property_due(tick);
+        let wanted = due.tool || due.plan || due.decide || due.reflect || work.is_some() || social.is_some() || economic.is_some() || property.is_some();
         let awake = if wanted { Some(self.llm.is_available().await) } else { None };
         // With no model the Nous rests; the body went on without it.
         let due = if awake == Some(true) { due } else { MindDue::default() };
         let work = work.filter(|_| awake == Some(true));
         let social = social.filter(|_| awake == Some(true));
         let economic = economic.filter(|_| awake == Some(true));
+        let property = property.filter(|_| awake == Some(true));
         let mut started = Vec::new();
         if due.tool {
             self.lock_mind().last_tool_tick = tick;
@@ -155,6 +157,11 @@ impl Brain {
             self.start_economic(tick);
             let brain = self.clone();
             started.push(tokio::spawn(async move { brain.economic_cycle(tick, link).await }));
+        }
+        if let Some(link) = property {
+            self.start_property(tick);
+            let brain = self.clone();
+            started.push(tokio::spawn(async move { brain.property_cycle(tick, link).await }));
         }
         if due.plan || due.decide {
             {
@@ -243,7 +250,7 @@ impl Brain {
     }
 
     /// `_ranked_memories(query, tick, k, prefix)` over the last 50 memories with text content.
-    fn ranked(&self, query: &str, tick: i64, k: usize, prefix: Option<&str>) -> Option<Vec<String>> {
+    pub(crate) fn ranked(&self, query: &str, tick: i64, k: usize, prefix: Option<&str>) -> Option<Vec<String>> {
         let pool: Vec<Scored> = self
             .recent(50)?
             .into_iter()

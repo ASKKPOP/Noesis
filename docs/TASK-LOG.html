@@ -88,6 +88,23 @@
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 106 — 2026‑12‑06 · a Rust Nous's property cycle (P4 PR 8c)</h2>
+  <p class="sub">Class A (behaviour over time) with money in it, correctness-critical. Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/property.rs</code>: the cycle, off unless <code>BRAIN_PROPERTY_CYCLE=on</code>; one at a time; at most one start in 100 ticks (also when the Grid clock went back); at most one write; a lost answer is remembered as unknown, never as refused.</li>
+    <li><b>Python first (D2)</b>: an in-flight guard (<code>_property_inflight</code>, given back in a <code>finally</code>) and balances read as ASCII digits only. Fixture <code>ticks_grid_property.json</code> (9 scenarios, 123 steps, 32 writes) recorded from that Python; Rust replays all of it.</li>
+    <li><b>Mistakes on the way</b>: the recorder classified property prompts as economic (bodies are JSON-escaped); a replay flaked because a reflection reset the refusal counter while the cycle was failing (fixed by holding reflection replies in the recorder and in the Rust stub); a Rust test counted cycles by parcel reads, which world sight also makes; the <code>cooldown_50</code> mutant survived until the test used the literal 100 instead of the code's constant; the TLA+ liveness failed at first because no fairness covered a cycle waiting for an answer.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ PropertyCycle.tla                         Lean PropertyCycle.lean                                 PBT (cases x seeds)             Mutation caught
+P-PROPERTY-04  OneAtATime, AtMostOneWrite, SpacedStarts,      one_at_a_time, spaced, starts, at_most_one_write,       Python, Rust 10,000 x 10        TLA+ (spacing, double send), Lean (spacing), Python (no_guard, cooldown_50), Rust (no_guard, cooldown_50, writes_twice)
+               CycleEnds (weak fairness)                      write_is_verdict
+P-PROPERTY-05  Truthful, NeverMisremembered                   done_is_true, refused_is_true, lost_is_unknown          Python, Rust 10,000 x 10        TLA+ (lost as refused), Lean (lost as refused), Python (lost_is_refused), Rust (lost_is_refused, done_when_lost)
+P-PROPERTY-06  OffMeansNoStart                                off_never_starts                                        Python, Rust 10,000 x 10        TLA+ (guard dropped), Lean (guard weakened), Python and Rust (gate_ignored)
+TLC bounds: 2 slots, 3 cycles, spacing 2, ticks 0..4, switch and Grid restart at any time: 228,886 states generated, 60,210 distinct, 2 clean runs. Lean: 9 theorems, lake build clean twice, no sorry, standard axioms only (663 headline theorems in the whole tree).
+Parity: ticks_grid_property.json, 123 steps, 32 writes; Rust replay 8 of 8 runs passed after the reflection fix.
+verification/run.sh twice: clean. cargo test --workspace: 216 passed; clippy -D warnings clean. Brain pytest (3.14): 1835 passed, 18 skipped. 34 invariant gates: pass.
+Not verified: a real Grid; a real model; production. The Rust property test does not assert the failed-refusal counter (reflection resets it asynchronously in Rust); Python's test and the parity fixture cover it.</pre>
   <h2>Session 105 — 2026‑12‑06 · the rules of a Nous's property in Rust (P4 PR 8b)</h2>
   <p class="sub">Class B (pure logic), correctness-critical (money). Operator: keep going through the approved Rust Grid ticks order.</p>
   <ul>

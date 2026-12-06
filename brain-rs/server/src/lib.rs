@@ -30,6 +30,7 @@ pub mod llm;
 pub mod mcp;
 pub mod mind;
 pub mod own_tools;
+pub mod property;
 pub mod reveal;
 pub mod economic;
 pub mod schema;

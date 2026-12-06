@@ -302,6 +302,11 @@ pub struct Brain {
     pub social_inflight: AtomicBool,
     /// `_econ_inflight`.
     pub economic_inflight: AtomicBool,
+    /// `_property_inflight`.
+    pub property_inflight: AtomicBool,
+    /// `_property_cycle_enabled`: off unless `BRAIN_PROPERTY_CYCLE=on` (owning land is safe only on a
+    /// Grid whose upkeep works).
+    pub property_enabled: AtomicBool,
     /// The ballots committed and not yet revealed (`reveal.rs`).
     pub(crate) ballots: Mutex<crate::reveal::Ballots>,
     /// The mind's background steps still running (`mind.rs`).
@@ -348,6 +353,8 @@ impl Brain {
             work_inflight: AtomicBool::new(false),
             social_inflight: AtomicBool::new(false),
             economic_inflight: AtomicBool::new(false),
+            property_inflight: AtomicBool::new(false),
+            property_enabled: AtomicBool::new(std::env::var("BRAIN_PROPERTY_CYCLE").is_ok_and(|v| v.trim().to_lowercase() == "on")),
             ballots: Mutex::new(crate::reveal::Ballots::open(settings.data_dir.as_deref())),
             background: Mutex::new(Vec::new()),
             hooks: std::sync::OnceLock::new(),

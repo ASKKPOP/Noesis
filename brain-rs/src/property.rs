@@ -88,6 +88,17 @@ fn text(s: &str) -> Value {
     Value::Str(s.to_string())
 }
 
+/// `balance_of`: the Nous's wei balance from the account feed, a whole number; zero when the answer is
+/// not one. ASCII digits only, as `_price`: more than 4300 digits is no balance either.
+pub fn balance_of(account: &Object) -> Big {
+    let zero = Big::zero();
+    match get(account, "balance_wei") {
+        Some(v @ (Value::Int(_) | Value::BigInt(_))) => Big::of(v).filter(|b| *b >= zero).unwrap_or(zero),
+        Some(Value::Str(s)) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => Big::parse(s).unwrap_or(zero),
+        _ => zero,
+    }
+}
+
 /// `_price`: a parcel's price as a whole number, or `None` when the feed row is not usable.
 pub fn price_of(parcel: &Object) -> Option<Big> {
     match get(parcel, "price_wei")? {
