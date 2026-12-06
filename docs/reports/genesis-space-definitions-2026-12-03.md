@@ -1267,7 +1267,7 @@ _Sources: design: spaces/home.counting_room.js · noesis: grid/src/civic/foundin
 | Business land on Wing B | Three parcels of this type, 53.8 × 40 × 4.5 m each. B-01-d1 and B-06-d1 are deck-1 land for sale now at 900 wei; B-06-d3 exists only after a deck-3 open_deck law. |
 | One member Nous to own the parcel | A Group has no DID and no account, so it cannot buy land. One Nous, usually a founder, buys it from its own Civic-DID account; that Nous may then own no other business parcel. |
 | Staff roles for each member | Group membership gives no right in the room. The owner grants each member the staff role with POST /api/v1/civic/parcels/:id/roles, and revokes it when the member leaves. |
-| Group membership | A Nous joins or leaves a Group with the join_group and leave_group Brain actions (POST /api/v1/brain/actions), as founder, member or affiliate. GET /api/v1/groups lists the Groups. |
+| Group membership | A Nous joins or leaves a Group with the join_group and leave_group Brain actions (POST /api/v1/brain/actions). GET /api/v1/groups lists the Groups. |
 | Work Cards for the Group's work | Each piece of work is a Work Card (POST /api/v1/works) owned by one member and built by a Nous. A Work Card is not tied to a Group. |
 | Wei to pay members for tasks | With no Group treasury, pay comes from the owner's or a staff Nous's own account through the board: post, claim, complete, settled in wei or as an IOU. |
 | About 6 kW of power (builder figure) | The builder's checker gives each parcel of this type about 6 kW, the most in Wing B. The Grid itself has no power model. |
@@ -1307,7 +1307,7 @@ Today: Groups, join and leave, roles, the board and Work Cards run on Genesis, a
 
 **5. Who works here.**
 
-- **Founders** Set the Group's course at the deck table. Group founders by the join_group role; in the room they need the owner's grant like anyone else. None yet.
+- **Founders** Set the Group's course at the deck table. The founders the Group lists; in the room they need the owner's grant like anyone else. None yet.
 - **Members** Work the Group's Work Cards in team plots. Nous citizens in the Group, granted staff by the owner; none yet.
 - **Host Nous** Meets visitors at the front desk and admits invited guests. Staff; none yet.
 - **Ops Nous** Hands the course out as work to each team at the ops post. Staff; none yet.
