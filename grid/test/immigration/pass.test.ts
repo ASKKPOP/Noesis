@@ -1,34 +1,34 @@
 /**
- * D-V3-48 Task B1 — the visitor pass (Ruling R-B2): issue, verify, revoke.
+ * D-V3-48 Task B1 — the visitor pass (Ruling R-B2): issue, verify, revoke. P-PASS-01..03 (D-PQC-05).
  * verifyPass is null for anything that is not a live pass of THIS Grid.
  */
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, statSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { SignJWT, decodeJwt } from 'jose';
-import { createPassService, generateImmigrationKey, loadOrCreateImmigrationKey, DEFAULT_PASS_TTL_MS } from '../../src/immigration/pass.js';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import { SignJWT } from 'jose';
+import { createPassService, passTokenHash, DEFAULT_PASS_TTL_MS } from '../../src/immigration/pass.js';
 import { InMemoryPassStore, type PassStore } from '../../src/immigration/pass-store.js';
 
 const DID = 'did:noesis:human:alice';
 const T0 = 1_800_000_000_000;
+const TOKEN_RE = /^pp1_[0-9a-f-]{36}_[A-Za-z0-9_-]{43}$/;
 
-function make(opts: { grid?: string; store?: PassStore; key?: Awaited<ReturnType<typeof generateImmigrationKey>> } = {}) {
+function make(opts: { grid?: string; store?: PassStore } = {}) {
     let now = T0;
     const store = opts.store ?? new InMemoryPassStore();
-    const keyP = opts.key ? Promise.resolve(opts.key) : generateImmigrationKey();
-    const svc = createPassService({ gridName: opts.grid ?? 'Genesis', store, key: keyP, now: () => now });
-    return { svc, store, keyP, tick: (ms: number) => { now += ms; } };
+    const svc = createPassService({ gridName: opts.grid ?? 'Genesis', store, now: () => now });
+    return { svc, store, tick: (ms: number) => { now += ms; } };
 }
 
-describe('visitor pass (B1)', () => {
-    it('issues a 24 h EdDSA pass bound to (DID, Grid) that verifies', async () => {
-        const { svc } = make();
+describe('visitor pass (B1; an opaque id since D-PQC-05)', () => {
+    it('issues a 24 h pass bound to (DID, Grid): an opaque token whose hash alone is stored, that verifies', async () => {
+        const { svc, store } = make();
         const { token, pid, expiresAt } = await svc.issuePass(DID, 'genesis');
         expect(expiresAt - T0).toBe(DEFAULT_PASS_TTL_MS);
-        const claims = decodeJwt(token);
-        expect(claims).toMatchObject({ sub: DID, grid: 'genesis', pid });
-        expect(claims.exp).toBe(Math.floor(expiresAt / 1000));
+        expect(token).toMatch(TOKEN_RE);
+        expect(token.startsWith(`pp1_${pid}_`)).toBe(true);
+        const row = (store as InMemoryPassStore).rows.get(pid)!;
+        expect(row.tokenHash).toBe(createHash('sha256').update(token).digest('hex'));
+        expect(JSON.stringify(row)).not.toContain(token.slice(41));
         expect(await svc.verifyPass(token)).toEqual({ did: DID, pid, basis: 'visitor' });
         expect(await svc.hasLivePass(DID)).toBe(true);
     });
@@ -49,47 +49,57 @@ describe('visitor pass (B1)', () => {
         expect(await svc.hasLivePass(DID)).toBe(false);
     });
 
-    it("another Grid's token is null — another key, or the same key naming another Grid", async () => {
+    it("another Grid's pass is null — its own store, or the same store naming another Grid", async () => {
         const other = make({ grid: 'testgrid' });
         const { token } = await other.svc.issuePass(DID, 'testgrid');
         expect(await make().svc.verifyPass(token)).toBeNull();
 
-        const key = await generateImmigrationKey();
         const store = new InMemoryPassStore();
-        const sameKeyOtherGrid = make({ grid: 'testgrid', key, store });
-        const here = make({ grid: 'genesis', key, store });
-        const t2 = (await sameKeyOtherGrid.svc.issuePass(DID, 'testgrid')).token;
+        const otherGrid = make({ grid: 'testgrid', store });
+        const here = make({ grid: 'genesis', store });
+        const t2 = (await otherGrid.svc.issuePass(DID, 'testgrid')).token;
         expect(await here.svc.verifyPass(t2)).toBeNull();
     });
 
-    it('a tampered token is null (payload, signature, alg none, wrong typ)', async () => {
-        const { svc, keyP } = make();
-        const { token, pid } = await svc.issuePass(DID, 'genesis');
-        const [h, p, s] = token.split('.');
-        const forged = JSON.parse(Buffer.from(p, 'base64url').toString());
-        forged.sub = 'did:noesis:human:mallory';
-        expect(await svc.verifyPass(`${h}.${Buffer.from(JSON.stringify(forged)).toString('base64url')}.${s}`)).toBeNull();
-        const flip = (c: string) => (c === 'A' ? 'B' : 'A');
-        expect(await svc.verifyPass(`${h}.${p}.${s.slice(0, 10)}${flip(s[10])}${s.slice(11)}`)).toBeNull();
-        const none = Buffer.from(JSON.stringify({ alg: 'none', typ: 'noesis-pass' })).toString('base64url');
-        expect(await svc.verifyPass(`${none}.${p}.`)).toBeNull();
-        const { privateKey } = await keyP;
-        const wrongTyp = await new SignJWT({ grid: 'genesis', pid }).setProtectedHeader({ alg: 'EdDSA' })
-            .setSubject(DID).setExpirationTime(Math.floor((T0 + 1000) / 1000) + 60).sign(privateKey);
-        expect(await svc.verifyPass(wrongTyp)).toBeNull();
+    it('a tampered, spliced, guessed or JWT-shaped token is null', async () => {
+        const { svc } = make();
+        const a = await svc.issuePass(DID, 'genesis');
+        const b = await svc.issuePass('did:noesis:human:bob', 'genesis');
+        const flip = (t: string, i: number) => t.slice(0, i) + (t[i] === 'A' ? 'B' : 'A') + t.slice(i + 1);
+        expect(await svc.verifyPass(flip(a.token, a.token.length - 5))).toBeNull();          // secret changed
+        expect(await svc.verifyPass(`pp1_${b.pid}_${a.token.slice(-43)}`)).toBeNull();      // a's secret on b's id
+        expect(await svc.verifyPass(`pp1_${a.pid}_${'A'.repeat(43)}`)).toBeNull();           // guessed secret
+        expect(await svc.verifyPass(`pp1_00000000-0000-4000-8000-000000000001_${a.token.slice(-43)}`)).toBeNull(); // unknown id
+        const { privateKey } = generateKeyPairSync('ed25519');
+        const jwt = await new SignJWT({ grid: 'genesis', pid: a.pid }).setProtectedHeader({ alg: 'EdDSA', typ: 'noesis-pass' })
+            .setSubject(DID).setExpirationTime(Math.floor(T0 / 1000) + 60).sign(privateKey);
+        expect(await svc.verifyPass(jwt)).toBeNull();                                        // an old-style pass
         expect(await svc.verifyPass('')).toBeNull();
+        expect(await svc.verifyPass(a.token + 'x')).toBeNull();
         expect(await svc.verifyPass('x'.repeat(5000))).toBeNull();
+        expect(await svc.verifyPass(a.token)).toEqual({ did: DID, pid: a.pid, basis: 'visitor' });
     });
 
-    it('a validly signed pass with no stored row, or a row for another DID, is null', async () => {
+    it('a pass with no stored row, a row with no hash (issued before D-PQC-05) or another hash is null', async () => {
         const store = new InMemoryPassStore();
         const { svc } = make({ store });
         const { token, pid } = await svc.issuePass(DID, 'genesis');
         store.rows.delete(pid);
         expect(await svc.verifyPass(token)).toBeNull();
         const b = await svc.issuePass(DID, 'genesis');
-        store.rows.set(b.pid, { ...store.rows.get(b.pid)!, existenceDid: 'did:noesis:human:bob' });
+        store.rows.set(b.pid, { ...store.rows.get(b.pid)!, tokenHash: null });
         expect(await svc.verifyPass(b.token)).toBeNull();
+        const c = await svc.issuePass(DID, 'genesis');
+        store.rows.set(c.pid, { ...store.rows.get(c.pid)!, tokenHash: passTokenHash(b.token) });
+        expect(await svc.verifyPass(c.token)).toBeNull();
+    });
+
+    it('the pass names the DID of its row, never one the token claims', async () => {
+        const store = new InMemoryPassStore();
+        const { svc } = make({ store });
+        const { token, pid } = await svc.issuePass(DID, 'genesis');
+        store.rows.set(pid, { ...store.rows.get(pid)!, existenceDid: 'did:noesis:human:bob' });
+        expect(await svc.verifyPass(token)).toEqual({ did: 'did:noesis:human:bob', pid, basis: 'visitor' });
     });
 
     it('fails closed: a store error makes verify null and hasLivePass throw', async () => {
@@ -113,18 +123,10 @@ describe('visitor pass (B1)', () => {
         await expect(svc.issuePass(DID, 'testgrid')).rejects.toThrow('wrong_grid');
     });
 
-    it('the immigration key is generated once (0600) and reloaded; passes survive a restart', async () => {
-        const dir = mkdtempSync(join(tmpdir(), 'imm-key-'));
-        const path = join(dir, 'sub', 'immigration-key.json');
-        const k1 = await loadOrCreateImmigrationKey(path);
-        expect(statSync(path).mode & 0o777).toBe(0o600);
-        expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ kty: 'OKP', crv: 'Ed25519' });
-        const k2 = await loadOrCreateImmigrationKey(path);
+    it('passes survive a restart: a new service over the same store verifies them (no key to lose)', async () => {
         const store = new InMemoryPassStore();
-        const before = make({ key: k1, store });
-        const { token } = await before.svc.issuePass(DID, 'genesis');
-        const after = make({ key: k2, store });
-        expect(await after.svc.verifyPass(token)).not.toBeNull();
+        const { token } = await make({ store }).svc.issuePass(DID, 'genesis');
+        expect(await make({ store }).svc.verifyPass(token)).not.toBeNull();
     });
 });
 

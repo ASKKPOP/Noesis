@@ -457,7 +457,7 @@ export interface GridServices {
     /**
      * D-V3-48 — the border (Genesis Immigration Center): passes, challenges, the Portal standing
      * lookup and the gate mode. When absent, buildServerWithHub builds one from `pool` (passes in
-     * immigration_passes, key at GRID_IMMIGRATION_KEY_PATH) or in memory. Tests inject one.
+     * immigration_passes) or in memory. Tests inject one.
      */
     immigration?: import('../immigration/service.js').Immigration;
     /** D-MONEY-12: the Portal's server-held inspector key; absent → loaded from GRID_PORTAL_INSPECTOR_KEY_PATH. Tests inject one. */
