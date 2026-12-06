@@ -2169,4 +2169,12 @@ export const MIGRATIONS: Migration[] = [
             ALTER TABLE governance_ballots CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci
         `,
     },
+    {
+        // D-PQC-03 (2026-12-06) — the post-quantum half of a hybrid inspection verdict (ML-DSA-65,
+        // 3,309 bytes, ~4.4 KB base64); NULL for a v1 (classical only) verdict.
+        version: 92,
+        name: 'inspection_sig_pq',
+        up: `ALTER TABLE procurement_contracts ADD COLUMN inspection_sig_pq TEXT NULL AFTER inspection_sig`,
+        down: `ALTER TABLE procurement_contracts DROP COLUMN inspection_sig_pq`,
+    },
 ];

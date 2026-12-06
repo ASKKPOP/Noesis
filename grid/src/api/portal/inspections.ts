@@ -4,8 +4,9 @@
  * key": the administrator decides here, the Portal signs the verdict with its own server-held key
  * (civic/portal-inspector-key.ts) and applies it through the same checked path as the crew's
  * (pay the working time, debts first; fire on a fail; build the hall on a pass). The contract keeps
- * who decided (`portal:<operator id>`) and the signature; anyone can check it against the published
- * public key.
+ * who decided (`portal:<operator id>`) and the signatures; anyone can check them against the
+ * published public keys. D-PQC-03: every Portal verdict is hybrid (the v2 text signed with Ed25519
+ * and ML-DSA-65, both required).
  *
  *   GET  /api/v1/portal-manager/inspections               — important jobs waiting (tier 5)
  *   POST /api/v1/portal-manager/inspections/:contractId   — {verdict: pass|fail, note} (tier 5)
@@ -14,7 +15,7 @@
  * The Portal Manager flag (GRID_PORTAL_MANAGER_ENABLED) gates the two manager routes like the rest
  * of the console. P-DEBTWORK-11.
  */
-import { SUITES, DEFAULT_SUITE } from '../../crypto/suite.js';
+import { SUITES, suiteOfKeyObject } from '../../crypto/suite.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { ProcurementStore } from '../../economy/procurement-store.js';
@@ -25,6 +26,11 @@ import { operatorScope } from '../preHandlers/operatorScope.js';
 import { resolveOperator } from '../preHandlers/operatorAuth.js';
 import { passOperatorLadder } from './portal-manager.js';
 
+const nameOf = (key: import('node:crypto').KeyObject): string => {
+    const suite = SUITES[suiteOfKeyObject(key)!];
+    return suite.crv ?? suite.alg;
+};
+
 const keyOf = (services: GridServices): Promise<PortalInspector> =>
     services.portalInspector ? Promise.resolve(services.portalInspector) : portalInspector();
 
@@ -32,7 +38,12 @@ export function registerPortalInspectionRoutes(app: FastifyInstance, services: G
     app.get('/api/v1/portal/inspector-key', async (_req, reply) => {
         const k = await keyOf(services).catch(() => null);
         if (!k) return reply.code(503).send({ error: 'portal_inspector_unavailable' });
-        return reply.send({ public_key: k.publicKeyB64, algorithm: SUITES[DEFAULT_SUITE.inspector].crv, format: 'spki-der-base64', signed_text_first_line: 'noesis-portal-inspection-v1' });
+        return reply.send({
+            // `algorithm` keeps the value it had before D-PQC-03 (the curve name, "Ed25519").
+            public_key: k.publicKeyB64, algorithm: nameOf(k.keys.classical),
+            public_key_pq: k.publicKeyPqB64, algorithm_pq: nameOf(k.keys.pq),
+            format: 'spki-der-base64', signed_text_first_line: 'noesis-portal-inspection-v2', both_required: true,
+        });
     });
 
     const enabled = process.env.GRID_PORTAL_MANAGER_ENABLED === 'true';
@@ -61,14 +72,14 @@ export function registerPortalInspectionRoutes(app: FastifyInstance, services: G
             if (!k) return reply.code(503).send({ error: 'portal_inspector_unavailable' });
             const gridName = services.gridName ?? 'genesis';
             const claim: InspectionClaim = { gridName, contractId: req.params.contractId, verdict, timestamp: Math.floor(Date.now() / 1000), note };
-            const signature = k.sign(inspectionMessage(claim, 'portal'));
+            const { signature, signaturePq } = k.sign(inspectionMessage(claim, 'portal', 2));
             // Checked as anyone would check it, before anything moves.
-            if (!checkInspection(k.publicKey, claim, signature, claim.timestamp, 'portal').ok) {
+            if (!checkInspection(k.keys, claim, { signature, signaturePq }, claim.timestamp, 'portal').ok) {
                 return reply.code(500).send({ error: 'portal_signature_failed' });
             }
             const out = await applyVerdict(services, {
                 contractId: req.params.contractId, verdict, note, timestamp: claim.timestamp,
-                inspector: 'portal', inspectorRef: `portal:${grant.operatorId}`, signature,
+                inspector: 'portal', inspectorRef: `portal:${grant.operatorId}`, signature, signaturePq,
             }, req.log);
             return reply.code(out.status).send(out.body);
         },

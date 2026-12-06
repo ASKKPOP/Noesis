@@ -13,9 +13,16 @@
  *   old credential stays checkable after the suite changes.
  * - Session and credential are different roles, so they never share a key.
  *
- * Properties P-SUITE-01..03 (verification/PROPERTIES.md).
+ * D-PQC-03 (P2, hybrid signatures): a role may sign with a SET of suites, one classical and one
+ * post-quantum (ML-DSA, FIPS 204), e.g. `credential=es256+ml-dsa-65`. A hybrid signature is one
+ * signature per suite of the set over the same bytes, and it is accepted only when every suite of
+ * the set the CHECKER requires has a valid signature (P-HYBRID-01); the required set comes from the
+ * checker's configuration, never from what was sent (P-HYBRID-02). Credentials and inspector
+ * verdicts are hybrid by default.
+ *
+ * Properties P-SUITE-01..04, P-HYBRID-01..03 (verification/PROPERTIES.md).
  */
-import { randomUUID, createPublicKey, generateKeyPairSync, verify as nodeVerify, type KeyObject } from 'node:crypto';
+import { randomUUID, createPublicKey, generateKeyPairSync, sign as nodeSign, verify as nodeVerify, type KeyObject } from 'node:crypto';
 import { mkdir, open, link, unlink, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -24,11 +31,17 @@ import {
     type CryptoKey, type JWK, type JWTPayload, type JWTVerifyResult,
 } from 'jose';
 
+/** `sig`: the raw signature length in bytes (null: variable, DER). `pq`: post-quantum (ML-DSA,
+ *  FIPS 204; JWK kty "AKP", no curve). */
 export const SUITES = {
-    es256: { alg: 'ES256', kty: 'EC', crv: 'P-256', node: 'ec' },
-    ed25519: { alg: 'EdDSA', kty: 'OKP', crv: 'Ed25519', node: 'ed25519' },
+    es256: { alg: 'ES256', kty: 'EC', crv: 'P-256', node: 'ec', pq: false, sig: 64 },
+    ed25519: { alg: 'EdDSA', kty: 'OKP', crv: 'Ed25519', node: 'ed25519', pq: false, sig: 64 },
+    'ml-dsa-44': { alg: 'ML-DSA-44', kty: 'AKP', crv: null, node: 'ml-dsa-44', pq: true, sig: 2420 },
+    'ml-dsa-65': { alg: 'ML-DSA-65', kty: 'AKP', crv: null, node: 'ml-dsa-65', pq: true, sig: 3309 },
 } as const;
 export type SuiteId = keyof typeof SUITES;
+/** The suites a role signs with: at most one classical and one post-quantum, never empty. */
+export type SuiteSet = readonly SuiteId[];
 
 /** session: Portal session cookies (and the government session that rides on them).
  *  credential: W3C VCs the registry issues. pass: Immigration visitor passes.
@@ -40,31 +53,48 @@ export const ROLES: readonly Role[] = ['session', 'credential', 'pass', 'brain',
 
 export const ROLE_SUITES: Readonly<Record<Role, readonly SuiteId[]>> = {
     session: ['es256', 'ed25519'],
-    credential: ['es256', 'ed25519'],
+    credential: ['es256', 'ed25519', 'ml-dsa-65'],
     pass: ['ed25519'],
     brain: ['ed25519'],
     oath: ['ed25519', 'es256'],
-    inspector: ['ed25519'],
+    inspector: ['ed25519', 'ml-dsa-65'],
 };
-export const DEFAULT_SUITE: Readonly<Record<Role, SuiteId>> = {
-    session: 'es256', credential: 'es256', pass: 'ed25519', brain: 'ed25519', oath: 'ed25519', inspector: 'ed25519',
+/** P2 (D-PQC-03): credentials and inspector verdicts outlive their keys and move money, so they
+ *  are hybrid by default; the rest keep one classical suite until their own step. */
+export const DEFAULT_SUITES: Readonly<Record<Role, SuiteSet>> = {
+    session: ['es256'], credential: ['es256', 'ml-dsa-65'], pass: ['ed25519'], brain: ['ed25519'],
+    oath: ['ed25519'], inspector: ['ed25519', 'ml-dsa-65'],
 };
 export class SuiteConfigError extends Error {
     constructor(message: string) { super(message); this.name = 'SuiteConfigError'; }
 }
 
-/** GRID_SIG_SUITE → the suite each role signs with. Unknown roles or suites, or a suite the role
- *  does not accept, stop the Grid (no silent fallback). */
-export function parseSuiteConfig(text: string | undefined): Record<Role, SuiteId> {
-    const out: Record<Role, SuiteId> = { ...DEFAULT_SUITE };
+/** A well-formed suite set for `role`: non-empty, every suite one the role accepts, no repeats, at
+ *  most one classical and one post-quantum suite. Throws SuiteConfigError otherwise. */
+export function checkSuiteSet(role: Role, suites: readonly string[]): SuiteSet {
+    if (suites.length === 0) throw new SuiteConfigError(`role ${role}: empty suite set`);
+    for (const s of suites) {
+        if (!(s in SUITES)) throw new SuiteConfigError(`unknown suite "${s}"`);
+        if (!ROLE_SUITES[role].includes(s as SuiteId)) throw new SuiteConfigError(`role ${role} does not accept suite ${s}`);
+    }
+    if (new Set(suites).size !== suites.length) throw new SuiteConfigError(`role ${role}: a suite named twice`);
+    const pq = suites.filter((s) => SUITES[s as SuiteId].pq).length;
+    if (pq > 1 || suites.length - pq > 1) throw new SuiteConfigError(`role ${role}: at most one classical and one post-quantum suite`);
+    return suites as SuiteSet;
+}
+
+/** GRID_SIG_SUITE → the suite set each role signs with (`role=a` or `role=a+b`). Unknown roles or
+ *  suites, or a set `checkSuiteSet` refuses, stop the Grid (no silent fallback). */
+export function parseSuiteConfig(text: string | undefined): Record<Role, SuiteSet> {
+    const out: Record<Role, SuiteSet> = { ...DEFAULT_SUITES };
     for (const part of (text ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
-        const [role, suite] = part.split('=').map((s) => s.trim());
+        const [role, set] = part.split('=').map((s) => s.trim());
         if (!ROLES.includes(role as Role)) throw new SuiteConfigError(`GRID_SIG_SUITE: unknown role "${role}"`);
-        if (!suite || !(suite in SUITES)) throw new SuiteConfigError(`GRID_SIG_SUITE: unknown suite "${suite ?? ''}"`);
-        if (!ROLE_SUITES[role as Role].includes(suite as SuiteId)) {
-            throw new SuiteConfigError(`GRID_SIG_SUITE: role ${role} does not accept suite ${suite}`);
+        try {
+            out[role as Role] = checkSuiteSet(role as Role, (set ?? '').split('+').map((s) => s.trim()).filter(Boolean));
+        } catch (err) {
+            throw new SuiteConfigError(`GRID_SIG_SUITE: ${(err as Error).message}`);
         }
-        out[role as Role] = suite as SuiteId;
     }
     return out;
 }
@@ -74,13 +104,21 @@ export function roleAcceptsAlg(role: Role, alg: unknown): boolean {
     return ROLE_SUITES[role].some((s) => SUITES[s].alg === alg);
 }
 
-/** The suite of a public JWK, or null when it is none we know. */
+/** The suite of a public JWK, or null when it is none we know. An ML-DSA JWK (kty AKP) names its
+ *  parameter set by `alg`. */
 export function suiteOfJwk(jwk: Record<string, unknown> | null | undefined): SuiteId | null {
     if (!jwk) return null;
     for (const id of Object.keys(SUITES) as SuiteId[]) {
-        if (jwk['kty'] === SUITES[id].kty && jwk['crv'] === SUITES[id].crv) return id;
+        const s = SUITES[id];
+        if (jwk['kty'] !== s.kty) continue;
+        if (s.crv === null ? jwk['alg'] === s.alg : jwk['crv'] === s.crv) return id;
     }
     return null;
+}
+
+/** The public key material of a JWK: `x` for EC/OKP, `pub` for ML-DSA. */
+function publicMaterial(jwk: Record<string, unknown> | null | undefined): unknown {
+    return jwk?.['kty'] === 'AKP' ? jwk['pub'] : jwk?.['x'];
 }
 
 /** P-SUITE-01, the decision itself (pure): may a token with this header be checked against this key
@@ -113,10 +151,14 @@ export interface SuiteKey {
     readonly publicJwk: JWK;
 }
 
+export type SigningKey = SuiteKey & { readonly privateKey: CryptoKey };
+
 export interface Keyring {
     readonly role: Role;
-    /** The key new signatures use. */
-    readonly signer: SuiteKey & { readonly privateKey: CryptoKey };
+    /** The key new single signatures use (the first suite of the set). */
+    readonly signer: SigningKey;
+    /** One key per suite of the configured set, in set order (hybrid signatures use them all). */
+    readonly signers: readonly SigningKey[];
     /** Every key of the role, signer included, by kid. */
     readonly byKid: ReadonlyMap<string, SuiteKey>;
 }
@@ -126,26 +168,28 @@ export async function kidOf(publicJwk: JWK): Promise<string> {
 }
 
 function publicPart(jwk: JWK): JWK {
-    const { d: _d, p: _p, q: _q, dp: _dp, dq: _dq, qi: _qi, kid: _kid, alg: _alg, ...pub } = jwk;
-    return pub;
+    const { d: _d, p: _p, q: _q, dp: _dp, dq: _dq, qi: _qi, kid: _kid, alg: _alg, priv: _priv, ...pub } = jwk as JWK & { priv?: string };
+    // An ML-DSA JWK names its parameter set by `alg`, so it keeps it (and it is in its thumbprint).
+    return jwk.kty === 'AKP' && typeof jwk.alg === 'string' ? { ...pub, alg: jwk.alg } : pub;
 }
 
 async function keyFromJwk(role: Role, suite: SuiteId, jwk: JWK): Promise<SuiteKey> {
     const alg = SUITES[suite].alg;
-    if (jwk.kty !== SUITES[suite].kty || jwk.crv !== SUITES[suite].crv) {
+    if (suiteOfJwk(jwk as Record<string, unknown>) !== suite) {
         throw new SuiteConfigError(`a ${role} key is not a ${suite} key`);
     }
     const pub = publicPart(jwk);
     const kid = await kidOf(pub);
     const publicKey = await importJWK(pub, alg) as CryptoKey;
     // Extractable as before P1 (a key made here is written to its key file from this object).
-    const privateKey = typeof jwk.d === 'string' ? await importJWK(jwk, alg, { extractable: true }) as CryptoKey : undefined;
+    const secret = (jwk as JWK & { priv?: unknown }).priv ?? jwk.d;
+    const privateKey = typeof secret === 'string' ? await importJWK(jwk, alg, { extractable: true }) as CryptoKey : undefined;
     return { role, suite, kid, alg, publicKey, ...(privateKey ? { privateKey } : {}), publicJwk: { ...pub, kid, alg } };
 }
 
 async function newKey(role: Role, suite: SuiteId): Promise<{ key: SuiteKey; jwk: JWK }> {
     const s = SUITES[suite];
-    const { privateKey } = await generateKeyPair(s.alg, { extractable: true, ...(s.kty === 'OKP' ? { crv: s.crv } : {}) });
+    const { privateKey } = await generateKeyPair(s.alg, { extractable: true, ...(s.kty === 'OKP' && s.crv ? { crv: s.crv } : {}) });
     const jwk = await exportJWK(privateKey);
     return { key: await keyFromJwk(role, suite, jwk), jwk };
 }
@@ -192,21 +236,22 @@ async function writeKeyFile(dir: string, f: KeyFile): Promise<void> {
     }
 }
 
-function ring(role: Role, signer: SuiteKey, keys: SuiteKey[]): Keyring {
-    if (!signer.privateKey) throw new SuiteConfigError(`${role} signer has no private key`);
-    return { role, signer: signer as Keyring['signer'], byKid: new Map([...keys, signer].map((k) => [k.kid, k])) };
+function ring(role: Role, signers: SuiteKey[], keys: SuiteKey[]): Keyring {
+    for (const s of signers) if (!s.privateKey) throw new SuiteConfigError(`${role} signer has no private key`);
+    const signing = signers as SigningKey[];
+    return { role, signer: signing[0]!, signers: signing, byKid: new Map([...keys, ...signers].map((k) => [k.kid, k])) };
 }
 
 /**
- * The keyring of `role` from `<dir>/<role>/`: every key file there verifies; the newest one of
- * `suite` signs, and one is made (0600) when there is none. `dir` null → a key for this process
- * only (tests, DB-less runs).
+ * The keyring of `role` from `<dir>/<role>/`: every key file there verifies; for each suite of
+ * `suites` the newest key of that suite signs, and one is made (0600) when there is none. `dir`
+ * null → keys for this process only (tests, DB-less runs).
  */
-export async function loadKeyring(role: Role, dir: string | null, suite: SuiteId = DEFAULT_SUITE[role]): Promise<Keyring> {
-    if (!ROLE_SUITES[role].includes(suite)) throw new SuiteConfigError(`role ${role} does not accept suite ${suite}`);
+export async function loadKeyring(role: Role, dir: string | null, suites: SuiteSet | SuiteId = DEFAULT_SUITES[role]): Promise<Keyring> {
+    const set = checkSuiteSet(role, typeof suites === 'string' ? [suites] : suites);
     if (dir === null) {
-        const { key } = await newKey(role, suite);
-        return ring(role, key, [key]);
+        const made = await Promise.all(set.map(async (s) => (await newKey(role, s)).key));
+        return ring(role, made, made);
     }
     const roleDir = join(dir, role);
     let names: string[] = [];
@@ -215,23 +260,32 @@ export async function loadKeyring(role: Role, dir: string | null, suite: SuiteId
     }
     const loaded = await Promise.all(names.sort().map((n) => readKeyFile(role, join(roleDir, n))));
     const keys = loaded.map((l) => l.key);
-    const newest = loaded.filter((l) => l.key.suite === suite).sort((a, b) => b.created.localeCompare(a.created))[0];
-    if (newest) return ring(role, newest.key, keys);
-    const { key, jwk } = await newKey(role, suite);
-    await writeKeyFile(roleDir, { v: 1, role, suite, kid: key.kid, created_at: new Date().toISOString(), jwk });
-    return ring(role, key, keys);
+    const signers: SuiteKey[] = [];
+    for (const suite of set) {
+        const newest = loaded.filter((l) => l.key.suite === suite).sort((a, b) => b.created.localeCompare(a.created))[0];
+        if (newest) { signers.push(newest.key); continue; }
+        const { key, jwk } = await newKey(role, suite);
+        await writeKeyFile(roleDir, { v: 1, role, suite, kid: key.kid, created_at: new Date().toISOString(), jwk });
+        signers.push(key);
+    }
+    return ring(role, signers, keys);
 }
 
-/** A keyring holding one key the caller already has (the Immigration key file, a test key). */
-export async function keyringFromJwk(role: Role, privateJwk: JWK): Promise<Keyring> {
-    const suite = suiteOfJwk(privateJwk as Record<string, unknown>);
-    if (!suite || !ROLE_SUITES[role].includes(suite)) throw new SuiteConfigError(`not a ${role} key of an accepted suite`);
-    const key = await keyFromJwk(role, suite, privateJwk);
-    return ring(role, key, [key]);
+/** A keyring holding the keys the caller already has (the Immigration key file, test keys): the
+ *  first signs single signatures, all of them sign a hybrid one (their suites must form a set). */
+export async function keyringFromJwk(role: Role, ...privateJwks: JWK[]): Promise<Keyring> {
+    const keys: SuiteKey[] = [];
+    for (const jwk of privateJwks) {
+        const suite = suiteOfJwk(jwk as Record<string, unknown>);
+        if (!suite || !ROLE_SUITES[role].includes(suite)) throw new SuiteConfigError(`not a ${role} key of an accepted suite`);
+        keys.push(await keyFromJwk(role, suite, jwk));
+    }
+    checkSuiteSet(role, keys.map((k) => k.suite));
+    return ring(role, keys, keys);
 }
 
 /** A fresh private JWK for `role` in `suite` (to be stored by the caller). */
-export async function generatePrivateJwk(role: Role, suite: SuiteId = DEFAULT_SUITE[role]): Promise<JWK> {
+export async function generatePrivateJwk(role: Role, suite: SuiteId = DEFAULT_SUITES[role][0]!): Promise<JWK> {
     return (await newKey(role, suite)).jwk;
 }
 
@@ -274,6 +328,42 @@ export async function signCompact(k: Keyring, payload: Uint8Array): Promise<stri
     return new CompactSign(payload).setProtectedHeader({ alg: k.signer.alg, kid: k.signer.kid }).sign(k.signer.privateKey);
 }
 
+/** D-PQC-03: a hybrid proof set — one compact JWS over `payload` per suite of the keyring's set. */
+export async function signProofSet(k: Keyring, payload: Uint8Array): Promise<string[]> {
+    return Promise.all(k.signers.map((s) => new CompactSign(payload).setProtectedHeader({ alg: s.alg, kid: s.kid }).sign(s.privateKey)));
+}
+
+/** The suites a keyring's hybrid signatures carry (its configured set). */
+export function suiteSetOf(k: Keyring): SuiteSet {
+    return k.signers.map((s) => s.suite);
+}
+
+/**
+ * P-HYBRID-01/02: verify a proof set against the set the CHECKER requires. Accepted only when there
+ * is exactly one JWS per required suite, every JWS passes P-SUITE-01 under a key of this keyring
+ * and verifies, its key's suite is that required suite, and all sign the same bytes. A missing,
+ * extra, repeated or unverifiable proof refuses the whole set. Returns the payload.
+ */
+export async function verifyProofSet(k: Omit<Keyring, 'signer' | 'signers'>, jwss: readonly unknown[], required: SuiteSet): Promise<Uint8Array> {
+    if (required.length === 0 || jwss.length !== required.length) throw new SuiteVerifyError();
+    const seen = new Set<SuiteId>();
+    let payload: Uint8Array | null = null;
+    for (const jws of jwss) {
+        if (typeof jws !== 'string') throw new SuiteVerifyError();
+        let header: { alg?: unknown; kid?: unknown };
+        try { header = decodeProtectedHeader(jws); } catch { throw new SuiteVerifyError(); }
+        const key = pickKey(k as Keyring, header);
+        if (!required.includes(key.suite) || seen.has(key.suite)) throw new SuiteVerifyError();
+        seen.add(key.suite);
+        let out: Uint8Array;
+        try { out = (await compactVerify(jws, key.publicKey, { algorithms: [key.alg] })).payload; } catch { throw new SuiteVerifyError(); }
+        if (payload !== null && Buffer.compare(Buffer.from(payload), Buffer.from(out)) !== 0) throw new SuiteVerifyError();
+        payload = out;
+    }
+    if (payload === null || !required.every((s) => seen.has(s))) throw new SuiteVerifyError();
+    return payload;
+}
+
 /** Verify a compact JWS made by one of this keyring's keys; returns the payload bytes. */
 export async function verifyCompact(k: Keyring, jws: string): Promise<Uint8Array> {
     const key = pickKey(k, decodeProtectedHeader(jws));
@@ -284,10 +374,11 @@ export async function verifyCompact(k: Keyring, jws: string): Promise<Uint8Array
  *  the JWK is not of a suite the role accepts. */
 export async function publicKeyring(role: Role, publicJwk: Record<string, unknown>): Promise<Omit<Keyring, 'signer'> | null> {
     const suite = suiteOfJwk(publicJwk);
-    if (!suite || !ROLE_SUITES[role].includes(suite) || typeof publicJwk['x'] !== 'string' || publicJwk['x'].length === 0) return null;
+    const material = publicMaterial(publicJwk);
+    if (!suite || !ROLE_SUITES[role].includes(suite) || typeof material !== 'string' || material.length === 0) return null;
     try {
         const key = await keyFromJwk(role, suite, publicPart(publicJwk as JWK));
-        return { role, byKid: new Map([[key.kid, key]]) };
+        return { role, signers: [], byKid: new Map([[key.kid, key]]) } as Omit<Keyring, 'signer'>;
     } catch {
         return null;
     }
@@ -308,37 +399,82 @@ export async function verifyCompactWith(k: Omit<Keyring, 'signer'>, jws: string)
 /** True when `publicJwk` is a key of a suite `role` accepts (shape only). */
 export function isRoleJwk(role: Role, publicJwk: Record<string, unknown> | null | undefined): boolean {
     const suite = suiteOfJwk(publicJwk);
-    const x = publicJwk?.['x'];
-    return suite !== null && ROLE_SUITES[role].includes(suite) && typeof x === 'string' && x.length > 0;
+    const material = publicMaterial(publicJwk);
+    return suite !== null && ROLE_SUITES[role].includes(suite) && typeof material === 'string' && material.length > 0;
 }
 
 /** A detached signature check (base64url) against a held public JWK of `role`. False on any error. */
 export function verifyDetached(role: Role, publicJwk: Record<string, unknown> | null | undefined, message: Buffer, sigB64url: string): boolean {
     try {
         if (!publicJwk || !isRoleJwk(role, publicJwk)) return false;
-        if (typeof sigB64url !== 'string' || sigB64url.length === 0 || sigB64url.length > 200) return false;
-        const { kty, crv, x, y } = publicJwk as Record<string, string>;
-        const key = createPublicKey({ key: { kty, crv, x, ...(y ? { y } : {}) }, format: 'jwk' });
-        const sig = Buffer.from(sigB64url, 'base64url');
-        // JOSE signatures: ES256 is raw r‖s (IEEE P1363), Ed25519 has no digest parameter.
-        return suiteOfJwk(publicJwk) === 'es256'
-            ? nodeVerify('sha256', message, { key, dsaEncoding: 'ieee-p1363' }, sig)
-            : nodeVerify(null, message, key, sig);
+        const suite = suiteOfJwk(publicJwk)!;
+        if (typeof sigB64url !== 'string' || sigB64url.length === 0 || sigB64url.length > Math.ceil(SUITES[suite].sig * 4 / 3) + 4) return false;
+        const { kty, crv, x, y, pub, alg } = publicJwk as Record<string, string>;
+        const key = createPublicKey({ key: (kty === 'AKP' ? { kty, alg, pub } : { kty, crv, x, ...(y ? { y } : {}) }) as import('node:crypto').JsonWebKey, format: 'jwk' });
+        return verifyNodeSignature(role, key, message, Buffer.from(sigB64url, 'base64url'));
     } catch {
         return false;
     }
 }
 
-/** A node:crypto key pair in `role`'s signing suite (the Portal inspector key, placeholder keys). */
-export function generateNodeKeyPair(role: Role, suite: SuiteId = DEFAULT_SUITE[role]): { privateKey: KeyObject; publicKey: KeyObject } {
+/** A node:crypto key pair in a suite `role` accepts (the Portal inspector keys, placeholder keys). */
+export function generateNodeKeyPair(role: Role, suite: SuiteId = DEFAULT_SUITES[role][0]!): { privateKey: KeyObject; publicKey: KeyObject } {
     if (!ROLE_SUITES[role].includes(suite)) throw new SuiteConfigError(`role ${role} does not accept suite ${suite}`);
-    return suite === 'es256'
-        ? generateKeyPairSync('ec', { namedCurve: SUITES.es256.crv })
-        : generateKeyPairSync('ed25519');
+    if (suite === 'es256') return generateKeyPairSync('ec', { namedCurve: SUITES.es256.crv });
+    if (suite === 'ed25519') return generateKeyPairSync('ed25519');
+    // ML-DSA key types (Node ≥ 24.6) are newer than this @types/node's overloads.
+    return (generateKeyPairSync as unknown as (type: string) => { privateKey: KeyObject; publicKey: KeyObject })(SUITES[suite].node);
+}
+
+/** The suite of a node:crypto key, or null when it is none we know. */
+export function suiteOfKeyObject(key: KeyObject): SuiteId | null {
+    for (const id of Object.keys(SUITES) as SuiteId[]) {
+        if (SUITES[id].node !== key.asymmetricKeyType) continue;
+        if (id === 'es256' && key.asymmetricKeyDetails?.namedCurve !== 'prime256v1') continue;
+        return id;
+    }
+    return null;
 }
 
 /** True when a node:crypto key is of a suite `role` accepts. */
 export function isRoleKeyObject(role: Role, key: KeyObject): boolean {
-    return ROLE_SUITES[role].some((s) => SUITES[s].node === key.asymmetricKeyType
-        && (s !== 'es256' || key.asymmetricKeyDetails?.namedCurve === 'prime256v1'));
+    const suite = suiteOfKeyObject(key);
+    return suite !== null && ROLE_SUITES[role].includes(suite);
+}
+
+/** A detached signature with a node:crypto private key of `role` (JOSE encodings: ES256 is raw r‖s). */
+export function signNodeSignature(role: Role, privateKey: KeyObject, message: Buffer): Buffer {
+    const suite = suiteOfKeyObject(privateKey);
+    if (!suite || !ROLE_SUITES[role].includes(suite)) throw new SuiteConfigError(`not a ${role} key of an accepted suite`);
+    return suite === 'es256'
+        ? nodeSign('sha256', message, { key: privateKey, dsaEncoding: 'ieee-p1363' })
+        : nodeSign(null, message, privateKey);
+}
+
+/** A detached signature check with a node:crypto public key of `role`: the key's suite must be one
+ *  the role accepts and the signature that suite's length. False on any error. */
+export function verifyNodeSignature(role: Role, publicKey: KeyObject, message: Buffer, sig: Buffer): boolean {
+    try {
+        const suite = suiteOfKeyObject(publicKey);
+        if (!suite || !ROLE_SUITES[role].includes(suite) || sig.length !== SUITES[suite].sig) return false;
+        return suite === 'es256'
+            ? nodeVerify('sha256', message, { key: publicKey, dsaEncoding: 'ieee-p1363' }, sig)
+            : nodeVerify(null, message, publicKey, sig);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * P-HYBRID-01/02 for detached signatures (inspector verdicts): accepted only when there is exactly
+ * one signature per key the checker holds, each verifies under its key, and the checker's keys form
+ * a suite set of `role`. `keys` and `sigs` pair up in order; their count is the checker's, never the
+ * sender's.
+ */
+export function verifyHybridNode(role: Role, keys: readonly KeyObject[], message: Buffer, sigs: readonly (Buffer | null | undefined)[]): boolean {
+    if (keys.length === 0 || sigs.length !== keys.length) return false;
+    const suites = keys.map(suiteOfKeyObject);
+    if (suites.some((s) => s === null)) return false;
+    try { checkSuiteSet(role, suites as SuiteId[]); } catch { return false; }
+    return keys.every((k, i) => { const s = sigs[i]; return Buffer.isBuffer(s) && verifyNodeSignature(role, k, message, s); });
 }
