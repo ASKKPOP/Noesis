@@ -25,6 +25,7 @@ import { LogosEngine } from '../src/logos/engine.js';
 import { AuditChain } from '../src/audit/chain.js';
 import { NousRegistry } from '../src/registry/registry.js';
 import { tryDid } from '../src/api/preHandlers/tryDid.js';
+import { kidOf } from '../src/crypto/suite.js';
 import { edKey, pqKey, brainJwt, pqBindBody } from '../test/helpers/brain-pq.js';
 
 const TAG = '[check-brain-pq-key-real-mysql]';
@@ -81,23 +82,23 @@ async function main(): Promise<void> {
         assert.equal(again.statusCode, 200, again.body);
         const swap = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register-pq', payload: pqBindBody(did('a'), ed, other, now()) });
         assert.equal(swap.statusCode, 409, swap.body);
-        assert.equal(await store.bindPqKey(did('a'), other.jwk), false);
+        assert.equal(await store.bindPqKey(did('a'), other.jwk, await kidOf(other.jwk)), false);
         assert.deepEqual((await store.getByDid(did('a')))?.pqPublicKeyJwk, pq.jwk);
         console.log(`${TAG} 3/7 the same key again is 200; another key is refused and changes nothing`);
 
         // 4. A revoked row and an unknown DID take no key.
         await store.insert({ brainDid: did('r'), publicKeyJwk: ed.jwk, issuedAt: now(), expiresAt: now() + 86400, revoked: false, operatorDid: null });
         await store.revoke(did('r'), 1);
-        assert.equal(await store.bindPqKey(did('r'), pq.jwk), false);
+        assert.equal(await store.bindPqKey(did('r'), pq.jwk, await kidOf(pq.jwk)), false);
         assert.equal((await store.getByDid(did('r')))?.pqPublicKeyJwk ?? null, null);
-        assert.equal(await store.bindPqKey(did('nobody'), pq.jwk), false);
+        assert.equal(await store.bindPqKey(did('nobody'), pq.jwk, await kidOf(pq.jwk)), false);
         console.log(`${TAG} 4/7 a revoked row and an unknown DID take no key`);
 
         // 5. Two binds racing on one row: exactly one wins, and the row holds the winner's key.
         await store.insert({ brainDid: did('race'), publicKeyJwk: ed.jwk, issuedAt: now(), expiresAt: now() + 86400, revoked: false, operatorDid: null });
         const db2 = new DatabaseConnection(cfg);
         const store2 = new BrainTokenStore({ gridName: GRID, pool: db2.getPool() });
-        const [w1, w2] = await Promise.all([store.bindPqKey(did('race'), pq.jwk), store2.bindPqKey(did('race'), other.jwk)]);
+        const [w1, w2] = await Promise.all([store.bindPqKey(did('race'), pq.jwk, await kidOf(pq.jwk)), store2.bindPqKey(did('race'), other.jwk, await kidOf(other.jwk))]);
         assert.equal(Number(w1) + Number(w2), 1, `race: ${w1} ${w2}`);
         assert.deepEqual((await store.getByDid(did('race')))?.pqPublicKeyJwk, w1 ? pq.jwk : other.jwk);
         console.log(`${TAG} 5/7 two racing binds: exactly one wins`);

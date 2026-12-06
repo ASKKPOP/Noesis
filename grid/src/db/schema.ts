@@ -2226,4 +2226,12 @@ export const MIGRATIONS: Migration[] = [
         up: `ALTER TABLE civic_did_registry ADD COLUMN existence_pq_public_key_jwk JSON NULL AFTER existence_public_key_jwk`,
         down: `ALTER TABLE civic_did_registry DROP COLUMN existence_pq_public_key_jwk`,
     },
+    {
+        // D-PQC-08: the thumbprint of the one ML-DSA-44 key a tier-5 Portal administrator allowed to
+        // replace a Brain's bound token key (a Brain that lost its key). NULL: no rebind allowed.
+        version: 98,
+        name: 'brain_token_pq_rebind',
+        up: `ALTER TABLE brain_tokens ADD COLUMN pq_rebind_kid VARCHAR(64) NULL AFTER pq_public_key_jwk`,
+        down: `ALTER TABLE brain_tokens DROP COLUMN pq_rebind_kid`,
+    },
 ];

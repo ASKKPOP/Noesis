@@ -109,4 +109,5 @@ import Verification.PortalSession
 import Verification.PassToken
 import Verification.BrainPqKey
 import Verification.CivicOathPq
+import Verification.BrainPqRebind
 import Verification.EconomicCycle

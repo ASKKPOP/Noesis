@@ -119,7 +119,7 @@ describe('Bearer tokens: no downgrade once bound (P-BRAINPQ-01)', () => {
         await store.insert({ brainDid: DID, publicKeyJwk: ed.jwk, issuedAt: now(), expiresAt: now() + 86400, revoked: false, operatorDid: null });
         expect((await who(store, await token(ed)))?.did).toBe(CIVIC);
         expect(await who(store, await token(pq))).toBeNull();
-        expect(await store.bindPqKey(DID, pq.jwk)).toBe(true);
+        expect(await store.bindPqKey(DID, pq.jwk, await kidOf(pq.jwk))).toBe(true);
         expect((await who(store, await token(pq)))?.did).toBe(CIVIC);
         expect(await who(store, await token(ed))).toBeNull();
         expect(await who(store, await token(ed, { exp: now() + 60 }))).toBeNull();

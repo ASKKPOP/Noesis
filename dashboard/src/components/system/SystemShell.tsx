@@ -29,6 +29,7 @@ const ICON_PATHS: Record<SystemIcon | 'menu' | 'close' | 'out' | 'fold' | 'unfol
     overview: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
     registrations: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM16 11l2 2 4-4',
     inspections: 'M9 11l3 3 8-8M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+    keys: 'M21 2l-2 2M15.5 7.5l3 3L22 7l-3-3M15.5 7.5L19 4M11.39 11.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zM11.39 11.61 15.5 7.5',
     console: 'M4 17l6-6-6-6M12 19h8',
     menu: 'M3 6h18M3 12h18M3 18h18',
     close: 'M18 6 6 18M6 6l12 12',

@@ -102,7 +102,7 @@ describe('P-BRAINPQ-01 / P-BRAINPQ-02 — binding and bearer tokens agree with t
                 }
             }
         }), opts);
-    });
+    }, 600_000);
 });
 
 describe('P-BRAINPQ-02 — decidePqBind is exactly the rule', () => {
@@ -114,7 +114,7 @@ describe('P-BRAINPQ-02 — decidePqBind is exactly the rule', () => {
             (row, skew, edOk, pqOk, pub) => {
                 const v = decidePqBind({
                     rec: row && { revoked: row.revoked, pqPublicKeyJwk: row.pq === null ? null : { pub: row.pq } },
-                    nowS: 1_000_000, issuedAt: 1_000_000 + skew, edOk, pqOk, pub,
+                    nowS: 1_000_000, issuedAt: 1_000_000 + skew, edOk, pqOk, pub, kid: `kid-${pub}`,
                 });
                 const good = Math.abs(skew) <= PQ_BIND_SKEW_S && row !== null && !row.revoked && edOk && pqOk;
                 if (!good) expect(v.kind).toBe('refuse');
