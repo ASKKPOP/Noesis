@@ -78,6 +78,79 @@ impl Big {
     pub fn is_positive(&self) -> bool {
         !self.negative && self.digits != "0"
     }
+
+    /// `self + other`, signs and all.
+    pub fn plus(&self, other: &Big) -> Big {
+        if self.negative == other.negative {
+            return Big::new(self.negative, &add_digits(&self.digits, &other.digits));
+        }
+        // different signs: the larger size decides the sign, the difference is its size minus the other's
+        match cmp_digits(&self.digits, &other.digits) {
+            Ordering::Equal => Big::zero(),
+            Ordering::Greater => Big::new(self.negative, &sub_digits(&self.digits, &other.digits)),
+            Ordering::Less => Big::new(other.negative, &sub_digits(&other.digits, &self.digits)),
+        }
+    }
+
+    /// `self * 1000 // 10000`, that is `self // 10`, rounding down also below zero.
+    pub fn floor_tenth(&self) -> Big {
+        let n = self.digits.len();
+        let kept = if n > 1 { &self.digits[..n - 1] } else { "0" };
+        if !self.negative || self.digits.ends_with('0') {
+            return Big::new(self.negative, kept);
+        }
+        Big::new(true, &add_digits(kept, "1")) // a remainder below zero rounds away from it
+    }
+
+    /// The number as a JSON value: an `Int` when it fits 64 bits.
+    pub fn to_value(&self) -> Value {
+        match self.to_string().parse::<i64>() {
+            Ok(n) => Value::Int(n),
+            Err(_) => Value::BigInt(self.to_string()),
+        }
+    }
+}
+
+fn cmp_digits(a: &str, b: &str) -> Ordering {
+    a.len().cmp(&b.len()).then_with(|| a.cmp(b))
+}
+
+fn add_digits(a: &str, b: &str) -> String {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let mut out = Vec::with_capacity(a.len().max(b.len()) + 1);
+    let mut carry = 0u8;
+    for i in 0..a.len().max(b.len()) {
+        let x = if i < a.len() { a[a.len() - 1 - i] - b'0' } else { 0 };
+        let y = if i < b.len() { b[b.len() - 1 - i] - b'0' } else { 0 };
+        let sum = x + y + carry;
+        out.push(b'0' + sum % 10);
+        carry = sum / 10;
+    }
+    if carry > 0 {
+        out.push(b'0' + carry);
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap()
+}
+
+/// `a - b` for digit strings with `a >= b`.
+fn sub_digits(a: &str, b: &str) -> String {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let mut out = Vec::with_capacity(a.len());
+    let mut borrow = 0i8;
+    for i in 0..a.len() {
+        let x = (a[a.len() - 1 - i] - b'0') as i8;
+        let y = if i < b.len() { (b[b.len() - 1 - i] - b'0') as i8 } else { 0 };
+        let mut d = x - y - borrow;
+        borrow = 0;
+        if d < 0 {
+            d += 10;
+            borrow = 1;
+        }
+        out.push(b'0' + d as u8);
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap()
 }
 
 impl Ord for Big {

@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7, 8a and 3b are built (§0a–§0k); PRs 8b–8c and 9 are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7, 8a, 3b and 8b are built (§0a–§0l); PRs 8c and 9 are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -161,7 +161,7 @@ region feed that cannot be read leaves the place named by its id.
   both requests.
 - The code is `brain-rs/server/src/economic.rs` and `brain-rs/src/economic_logic.rs`; the fixture
   `ticks_grid_economic.json`; the properties `P-ECON-01`..`05`.
-- A Rust Nous still cannot handle property by itself (PRs 8b–8c) and still offers no Grid tools in its cycles
+- A Rust Nous still cannot handle property by itself (PR 8c) and still offers no Grid tools in its cycles
   (PR 3b, which waits for this PR).
 
 ## 0k. PR 3b built (2026-12-05)
@@ -183,6 +183,25 @@ region feed that cannot be read leaves the place named by its id.
   as Python's do. Neither Brain guards two research cycles apart from the 50-tick wait (as before).
 - The code is `brain-rs/server/src/tool_loop.rs` (`CycleTools`, `use_grid`, `cycle_grid_tools`) and
   `brain-rs/server/src/mind.rs`; the properties `P-CYCLEGRID-03` and `04`.
+
+## 0l. PR 8b built (2026-12-06)
+
+- The pure part of the property cycle is in Rust: `brain-rs/src/property.rs` (which parcels, structure types and
+  furniture kinds are put to the model; what a decision may send; the question; the schema gate
+  `build_civic_land_action`), the parser `parse_property_decision` in `parsing.rs`, and exact whole numbers for
+  prices and balances (`Big` gained `plus` and `floor_tenth`). Nothing yet reads the Grid or asks the model: that is
+  PR 8c, so a Rust Nous still cannot buy, build or furnish.
+- It closes the hole in the frozen contract: `brain/parity/fixtures/property_logic.json` (420 generated feeds with
+  their stage, candidates, prompt and decisions, 110 stages made by hand, 500 model answers, the constants, and the
+  schema gate for every civic-land verb) was recorded from Python first and Rust replays it exactly.
+- Properties `P-PROPERTY-01` (only what the Grid would accept is offered and sent), `02` (a purchase leaves the
+  balance at least the reserve of the price, also when the balance has gone down while the model was thinking;
+  nothing is placed in a structure that holds 12), `03` (an answer that cannot be read, is `none`, or belongs to
+  another stage sends nothing). The TLA+ leg is N/A (V-9.2): pure functions, no state. The state that matters, one
+  write per cycle and a lost answer remembered as unknown, is `P-PROPERTY-04` in PR 8c.
+- **Fault found and fixed in Python while recording:** a feed price of `"²"` or `"٣"` (`str.isdigit()` is true for
+  them) made `int()` raise, or read another number, inside the cycle; a price of more than 4300 digits raised too.
+  Both are now "no price", in both Brains.
 
 ## 1. What exists and what is missing
 

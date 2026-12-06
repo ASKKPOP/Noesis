@@ -4,6 +4,7 @@ import Verification.PeerMessages
 import Verification.HybridClock
 import Verification.CardMerge
 import Verification.Work
+import Verification.NousProperty
 import Verification.NousWork
 import Verification.GridMap
 import Verification.CrewParcels

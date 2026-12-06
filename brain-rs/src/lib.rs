@@ -28,6 +28,7 @@ pub mod memory;
 pub mod parsing;
 pub mod peer_inbox;
 pub mod prompts;
+pub mod property;
 pub mod psyche;
 pub mod pyint;
 pub mod pyyaml;
