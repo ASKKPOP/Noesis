@@ -7,7 +7,8 @@
  * checks it with the public half, which anyone may read (GET /api/v1/portal/inspector-key).
  * P-DEBTWORK-11.
  */
-import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { createPrivateKey, createPublicKey, sign, type KeyObject } from 'node:crypto';
+import { generateNodeKeyPair, isRoleKeyObject } from '../crypto/suite.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -21,7 +22,7 @@ export interface PortalInspector {
 }
 
 function fromPrivate(privateKey: KeyObject): PortalInspector {
-    if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('portal inspector key is not Ed25519');
+    if (!isRoleKeyObject('inspector', privateKey)) throw new Error('portal inspector key is not of an inspector suite');
     const publicKey = createPublicKey(privateKey);
     return {
         sign: (text) => sign(null, Buffer.from(text, 'utf8'), privateKey).toString('base64'),
@@ -49,7 +50,7 @@ export async function loadOrCreatePortalInspector(path: string): Promise<PortalI
     if (text !== null) {
         try { return fromPrivate(createPrivateKey(text)); } catch (err) { throw new PortalInspectorKeyError(path, err); }
     }
-    const { privateKey } = generateKeyPairSync('ed25519');
+    const { privateKey } = generateNodeKeyPair('inspector');
     await mkdir(dirname(path), { recursive: true });
     try {
         await writeFile(path, privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(), { mode: 0o600, flag: 'wx' });
@@ -63,7 +64,7 @@ export async function loadOrCreatePortalInspector(path: string): Promise<PortalI
 
 /** A key for this process only (no path configured: tests and DB-less runs). */
 export function ephemeralPortalInspector(): PortalInspector {
-    return fromPrivate(generateKeyPairSync('ed25519').privateKey);
+    return fromPrivate(generateNodeKeyPair('inspector').privateKey);
 }
 
 let cached: Promise<PortalInspector> | null = null;

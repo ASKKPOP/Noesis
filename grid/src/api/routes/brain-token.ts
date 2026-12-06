@@ -16,7 +16,8 @@
  * so no extra npm packages are needed.
  */
 
-import { createHash, createPrivateKey, createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
+import { verifyDetached } from '../../crypto/suite.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { BrainTokenStore } from '../../db/stores/brain-token-store.js';
@@ -30,46 +31,9 @@ function currentTick(services: GridServices): number {
     return services.clock?.state?.tick ?? 0;
 }
 
-/**
- * Verify that `signatureB64url` is the Ed25519 signature of `message`
- * produced by the private key whose public component is the Ed25519 JWK
- * `{ kty:"OKP", crv:"Ed25519", x:"<b64url>" }`.
- *
- * Uses Node.js built-in crypto.verify (available from Node 15+, well-tested on 18+).
- * Returns false on any error (invalid JWK, wrong key type, bad signature).
- */
-function verifyEd25519Sig(
-    publicKeyJwk: Record<string, unknown>,
-    message: Buffer,
-    signatureB64url: string,
-): boolean {
-    try {
-        if (
-            publicKeyJwk['kty'] !== 'OKP' ||
-            publicKeyJwk['crv'] !== 'Ed25519' ||
-            typeof publicKeyJwk['x'] !== 'string'
-        ) {
-            return false;
-        }
-
-        // createPublicKey accepts { key: jwk, format: 'jwk' } directly (Node 15+)
-        // Use 'unknown as ...' to satisfy the TypeScript overload for JsonWebKeyInput
-        const jwkInput = {
-            key: {
-                kty: publicKeyJwk['kty'] as string,
-                crv: publicKeyJwk['crv'] as string,
-                x: publicKeyJwk['x'] as string,
-            },
-            format: 'jwk' as const,
-        };
-        const keyObject = createPublicKey(jwkInput as unknown as import('node:crypto').JsonWebKeyInput);
-
-        const sigBuf = Buffer.from(signatureB64url, 'base64url');
-        // crypto.verify(algo, data, key, signature) — null algo → uses key type algorithm
-        return cryptoVerify(null, message, keyObject, sigBuf);
-    } catch {
-        return false;
-    }
+/** The signature of `message` by the Brain key `publicKeyJwk` (suite: crypto/suite.ts role `brain`). False on any error. */
+function verifyEd25519Sig(publicKeyJwk: Record<string, unknown>, message: Buffer, signatureB64url: string): boolean {
+    return verifyDetached('brain', publicKeyJwk, message, signatureB64url);
 }
 
 /** PKCS#8 DER prefix of a raw 32-byte Ed25519 seed (RFC 8410). */

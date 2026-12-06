@@ -14,6 +14,7 @@
  * The Portal Manager flag (GRID_PORTAL_MANAGER_ENABLED) gates the two manager routes like the rest
  * of the console. P-DEBTWORK-11.
  */
+import { SUITES, DEFAULT_SUITE } from '../../crypto/suite.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { ProcurementStore } from '../../economy/procurement-store.js';
@@ -31,7 +32,7 @@ export function registerPortalInspectionRoutes(app: FastifyInstance, services: G
     app.get('/api/v1/portal/inspector-key', async (_req, reply) => {
         const k = await keyOf(services).catch(() => null);
         if (!k) return reply.code(503).send({ error: 'portal_inspector_unavailable' });
-        return reply.send({ public_key: k.publicKeyB64, algorithm: 'Ed25519', format: 'spki-der-base64', signed_text_first_line: 'noesis-portal-inspection-v1' });
+        return reply.send({ public_key: k.publicKeyB64, algorithm: SUITES[DEFAULT_SUITE.inspector].crv, format: 'spki-der-base64', signed_text_first_line: 'noesis-portal-inspection-v1' });
     });
 
     const enabled = process.env.GRID_PORTAL_MANAGER_ENABLED === 'true';

@@ -6,7 +6,9 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { randomUUID, createHash } from 'node:crypto';
-import { compactVerify, importJWK, type JWK } from 'jose';
+import type { JWK } from 'jose';
+import { publicKeyring, verifyCompactWith, isRoleJwk, publicJwks } from '../../crypto/suite.js';
+import { gridKeyring } from '../../crypto/grid-keys.js';
 import type { GridServices } from '../server.js';
 
 import { buildCivicDidVc, buildBusinessDidVc } from '../../civic-registry/vc-builder.js';
@@ -65,9 +67,10 @@ export async function registerRegistryRoutes(
             // CR-01 fix: assert the JWS payload bytes equal the oath text — compactVerify
             // alone only proves key ownership, not that the specific oath was signed.
             try {
-                // A Brain signs with its Ed25519 key (OKP → EdDSA); other callers use ES256.
-                const key = await importJWK(jwk as JWK, (jwk as JWK).kty === 'OKP' ? 'EdDSA' : 'ES256');
-                const { payload: signedBytes } = await compactVerify(sig, key);
+                // A Brain signs with its own key; older callers use an ES256 key (role `oath`, D-PQC-02).
+                const held = await publicKeyring('oath', jwk as Record<string, unknown>);
+                if (!held) return reply.code(401).send({ error: 'invalid_signature' });
+                const signedBytes = await verifyCompactWith(held, sig);
                 const oathBytes = new TextEncoder().encode(oath);
                 if (signedBytes.length !== oathBytes.length ||
                     !signedBytes.every((b, i) => b === oathBytes[i])) {
@@ -118,8 +121,8 @@ export async function registerRegistryRoutes(
                 }
                 const k = p2pJwkRaw as Record<string, unknown>;
                 if (k.kty === 'OKP') {
-                    // OKP key present — validate it has the required Ed25519 fields
-                    if (k.crv !== 'Ed25519' || typeof k.x !== 'string' || k.x.length === 0) {
+                    // OKP key present — it must be a Brain key of a known suite with an `x`
+                    if (!isRoleJwk('brain', k)) {
                         return reply.code(400).send({ error: 'invalid_existence_public_key_jwk' });
                     }
                     existencePublicKeyJwk = p2pJwkRaw as object;
@@ -190,6 +193,12 @@ export async function registerRegistryRoutes(
             return reply.code(201).send({ civic_did: civicDid, credential });
         },
     );
+
+    // D-PQC-02: GET /api/v1/registry/keys — the public keys that sign credentials (JWKS), so a
+    // VC's proof can be checked by its `kid` after the suite changes.
+    app.get('/api/v1/registry/keys', async (_req, reply) => {
+        return reply.send(publicJwks(await gridKeyring('credential')));
+    });
 
     // [REG-02 + REG-05] GET /api/v1/registry/civic-did/:did
     // Public — no auth required. Cache-Control: max-age=60.

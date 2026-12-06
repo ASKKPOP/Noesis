@@ -7,7 +7,8 @@
  * attempt that presents it, whether that attempt's signature verifies or not, so a replayed
  * signed challenge is always refused.
  */
-import { randomBytes, createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { verifyDetached } from '../crypto/suite.js';
 
 export const CHALLENGE_TTL_MS = 120_000;
 /** Live nonces kept at most per DID and in all. A full store refuses new ones (429); it never
@@ -54,16 +55,9 @@ export class ChallengeStore {
     }
 }
 
-/** Ed25519 signature check against a public JWK {kty:'OKP', crv:'Ed25519', x}. False on any error. */
+/** A Brain-key signature check against a public JWK (suite: crypto/suite.ts role `brain`). False on any error. */
 export function verifyEd25519(publicKeyJwk: Record<string, unknown> | null | undefined, message: Buffer, sigB64url: string): boolean {
-    try {
-        if (!publicKeyJwk || publicKeyJwk['kty'] !== 'OKP' || publicKeyJwk['crv'] !== 'Ed25519' || typeof publicKeyJwk['x'] !== 'string') return false;
-        if (typeof sigB64url !== 'string' || sigB64url.length === 0 || sigB64url.length > 200) return false;
-        const key = createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: publicKeyJwk['x'] }, format: 'jwk' });
-        return cryptoVerify(null, message, key, Buffer.from(sigB64url, 'base64url'));
-    } catch {
-        return false;
-    }
+    return verifyDetached('brain', publicKeyJwk, message, sigB64url);
 }
 
 /**
