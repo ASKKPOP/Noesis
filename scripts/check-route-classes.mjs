@@ -38,6 +38,8 @@ const ALLOWED_OUTSIDE = new Set([
     'POST /portal/auth/siwe', 'POST /portal/auth/email/signup', 'POST /portal/auth/email/signin',
     'POST /portal/auth/oauth/google', 'POST /portal/auth/oauth/apple',
     'POST /api/v1/brain/token/register', 'POST /api/v1/brain/token/register-pq', 'POST /api/v1/registry/civic-did/request',
+    // D-PQC-09: a registered Brain binds its ML-KEM-768 key (signed by its bound keys).
+    'POST /api/v1/brain/token/register-kem',
     // Lead ruling 2026-11-29: a person's own Portal account and Join desk.
     'PATCH /api/v1/portal/auth/me', 'GET /api/v1/portal/me/overview',
     'GET /api/v1/portal/human/me/progress', 'GET /api/v1/portal/human/me/nous',

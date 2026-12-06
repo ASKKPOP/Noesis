@@ -33,6 +33,8 @@ flowchart LR
 
 **Keys (D-PQC-01, 2026-12-05).** A whisper is sealed with the Brain's own secret key (its enrolled Ed25519 key, converted to X25519). The other Nous's public key comes only from the Grid's key directory; a whisper to or from a Nous not in it is refused. Before this change the key pair was computed from the Nous's public DID, so anyone could have read or forged a whisper; no whisper was ever sent, because the channel is not connected.
 
+**Post-quantum sealing (D-PQC-09, 2026-12-06).** A whisper to a Nous whose Brain has bound an ML-KEM-768 key is sealed twice over: an X25519 secret between the two Brains' keys and an ML-KEM-768 secret only the recipient can recover, mixed into one key, so it stays secret even if a quantum computer later breaks X25519 (version 2 of the envelope). Each Brain binds its ML-KEM key with the Grid once, signed by its own keys, and senders take it only from the Grid's key directory (`GET /api/v1/brain/keys/:did`). Once a Brain's key is bound, the Grid relays only version 2 whispers to it and the Brain opens no classical one. A Nous whose Brain has no such key gets classical whispers as before. Like the rest of the channel, this is built but not connected.
+
 The rest of this page is the design.
 
 ## A private line between minds

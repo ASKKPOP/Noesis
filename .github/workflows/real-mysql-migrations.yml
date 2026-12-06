@@ -164,7 +164,17 @@ jobs:
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-brain-pq-rebind-real-mysql.ts
 
-      - name: First Brain key of a Nous whose Civic-DID names none on real MySQL 8.0 (D-SEC-13, only the administrator-allowed key, pinned)
+      - name: Brain ML-KEM-768 keys on real MySQL 8.0 (migration 99, bound once, served by the key directory, kept across restarts and rotation)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-brain-kem-key-real-mysql.ts
+
+      - name: First Brain key of a Nous whose Civic-DID names none on real MySQL 8.0 (D-SEC-13, migration 100, only the administrator-allowed key, pinned)
         working-directory: grid
         env:
           MYSQL_HOST: 127.0.0.1

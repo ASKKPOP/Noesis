@@ -53,6 +53,10 @@ export interface WhisperRouteDeps {
     readonly registry: WhisperRegistry;
     readonly worldClock: { currentTick(): number };
     readonly metricsCounter: WhisperMetricsCounter;
+    /** D-PQC-09: whether the recipient's Brain has an ML-KEM-768 key bound (then only hybrid
+     *  whispers are relayed to it) — `kemBoundFor` in ../routes/brain-kem.ts. Required, so whoever
+     *  wires the whisper routes cannot leave the no-downgrade check out. */
+    readonly kemBound: (did: string) => Promise<boolean>;
 }
 
 /**

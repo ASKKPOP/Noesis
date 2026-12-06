@@ -14,6 +14,10 @@ Steps:
     5. Call nacl.bindings.crypto_box_open to decrypt ciphertext.
     6. Return plaintext UTF-8 string.
 
+D-PQC-09 (2026-12-06): an envelope of version 2 is a hybrid whisper (X25519 + ML-KEM-768,
+crypto/hybrid.py), opened with the recipient's KEM key. Once the recipient's KEM key is bound
+(Keyring.kem_bound), a version-1 (classical) envelope is refused with HybridRequired.
+
 SECURITY:
     - Raises DecryptVerificationError on hash mismatch (tampered ciphertext).
     - Raises nacl.exceptions.CryptoError on MAC failure (corrupted / wrong key).
@@ -30,9 +34,9 @@ import hashlib
 
 
 from noesis_brain.whisper.key_directory import KeyDirectory, UnknownWhisperKey
-from noesis_brain.whisper.keyring import Keyring
+from noesis_brain.whisper.keyring import HybridRequired, Keyring
 
-__all__ = ["DecryptVerificationError", "UnknownWhisperKey", "decrypt_envelope"]
+__all__ = ["DecryptVerificationError", "HybridRequired", "UnknownWhisperKey", "decrypt_envelope"]
 
 
 class DecryptVerificationError(Exception):
@@ -61,6 +65,8 @@ def decrypt_envelope(envelope: dict, *, keyring: Keyring, directory: KeyDirector
         UnknownWhisperKey: if the sender's public key is not in the directory.
         nacl.exceptions.CryptoError: if NaCl MAC verification fails
             (corrupted or wrong sender key).
+        HybridRequired: a version-1 envelope to a Nous whose KEM key is bound.
+        noesis_brain.crypto.hybrid.HybridError: a version-2 envelope that does not open.
     """
     ct = base64.b64decode(envelope["ciphertext_b64"])
 
@@ -75,6 +81,14 @@ def decrypt_envelope(envelope: dict, *, keyring: Keyring, directory: KeyDirector
     sender_pub = directory.pub_for(envelope["from_did"])
     if sender_pub is None:
         raise UnknownWhisperKey(f"no whisper key for {envelope['from_did']}")
+
+    if envelope.get("version", 1) == 2:
+        # D-PQC-09: hybrid — the nonce comes out of the key schedule, not the envelope.
+        return keyring.open_hybrid(sender_pub, ct).decode("utf-8")
+    if envelope.get("version", 1) != 1:
+        raise DecryptVerificationError(f"unknown envelope version {envelope.get('version')!r}")
+    if keyring.kem_bound:
+        raise HybridRequired(f"{keyring.did} takes only hybrid whispers")
 
     # Step 4: Decode nonce.
     nonce = base64.b64decode(envelope["nonce_b64"])

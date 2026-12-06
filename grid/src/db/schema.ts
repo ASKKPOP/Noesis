@@ -2235,11 +2235,19 @@ export const MIGRATIONS: Migration[] = [
         down: `ALTER TABLE brain_tokens DROP COLUMN pq_rebind_kid`,
     },
     {
+        // D-PQC-09: the Brain's ML-KEM-768 key {kty: AKP, alg: ML-KEM-768, pub} for hybrid whispers and
+        // P2P offers, bound once. NULL: none bound — that Brain takes classical whispers and offers.
+        version: 99,
+        name: 'brain_token_kem_key',
+        up: `ALTER TABLE brain_tokens ADD COLUMN kem_public_key_jwk JSON NULL AFTER pq_rebind_kid`,
+        down: `ALTER TABLE brain_tokens DROP COLUMN kem_public_key_jwk`,
+    },
+    {
         // D-SEC-13: the one Brain key a tier-5 Portal administrator allowed to register first for a
         // Nous whose Civic-DID names no Brain key. key_x: the Ed25519 key (JWK x); pq_kid: the
         // ML-DSA-44 thumbprint the Brain must bind next, NULL for a key code without one. Read only
         // while the Nous has no brain_tokens row; the first registration of that key uses it up.
-        version: 99,
+        version: 100,
         name: 'brain_first_key_allowances',
         up: `
             CREATE TABLE IF NOT EXISTS brain_first_key_allowances (

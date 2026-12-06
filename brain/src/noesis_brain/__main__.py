@@ -602,6 +602,7 @@ async def create_brain_app_from_env() -> BrainApp:
     temperature: float | None = None
     max_tokens: int | None = None
     token_manager = None
+    kem_key = None  # D-PQC-09: the ML-KEM-768 key, when the Grid holds it
 
     if grid_url:
         civic_did = os.environ.get("CIVIC_DID")
@@ -664,6 +665,13 @@ async def create_brain_app_from_env() -> BrainApp:
                 signing_key=signing_key,
                 pq_key=pq_key,
             )
+            # D-PQC-09: bind the ML-KEM-768 key for hybrid whispers and P2P offers. A Grid without
+            # the route, or a refusal, keeps them classical (logged; the Brain keeps running).
+            candidate_kem = enrollment.load_or_create_kem_key(enroll_dir)
+            if await enrollment.bind_kem_key(
+                grid_url=grid_url, nous_did=nous_did, key=signing_key, pq_key=pq_key, kem_key=candidate_kem,
+            ):
+                kem_key = candidate_kem
 
             # Phase 40 D-40-01: Fetch operator settings from Grid before LLM adapter construction.
             # Brain blocks startup until Grid responds; exits non-zero if unreachable.
@@ -750,6 +758,7 @@ async def create_brain_app_from_env() -> BrainApp:
             civic_did=civic_did or "",
             signing_key=signing_key,
             client=shared_http_client,
+            kem_key=kem_key,
         )
         app.p2p_client = p2p_client
 

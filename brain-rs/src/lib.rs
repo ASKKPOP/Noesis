@@ -19,6 +19,8 @@ pub mod ffi;
 pub mod enroll;
 pub mod hashing;
 pub mod hooks;
+#[cfg(feature = "pq")]
+pub mod hybrid;
 pub mod identity;
 pub mod isotime;
 pub mod json;

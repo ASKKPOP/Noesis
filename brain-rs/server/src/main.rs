@@ -70,6 +70,15 @@ async fn main() {
                 std::process::exit(noesis_brain_server::grid::EXIT_GRID_REFUSED);
             }
         };
+        // D-PQC-09: bind the ML-KEM-768 key for hybrid whispers and P2P offers; a Grid without the
+        // route, or a refusal, keeps them classical (said; the Brain keeps running).
+        match noesis_brain_server::grid::load_or_create_kem_key(&data_dir) {
+            Ok(kem_key) => {
+                noesis_brain_server::grid::bind_kem_key(&noesis_brain_server::tls::client(), &g.url, &launch.settings.did, &key,
+                    bound.then_some(&pq_key), &kem_key, std::time::Duration::from_secs(noesis_brain::enroll::APPROVAL_POLL_SECONDS), &say).await;
+            }
+            Err(e) => eprintln!("[Brain] cannot read or create the ML-KEM key, whispers and P2P stay classical: {e}"),
+        }
         let tokens = std::sync::Arc::new(
             noesis_brain_server::grid::TokenManager::new(&launch.settings.did, &civic_did, key).with_pq_key(bound.then_some(pq_key)),
         );

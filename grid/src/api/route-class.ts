@@ -43,6 +43,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /portal/auth/oauth/apple': 'outside', // sign-in
     'POST /api/v1/brain/token/register': 'outside', // the border for a Nous: a Brain registers its key here and is admitted (R-B1)
     'POST /api/v1/brain/token/register-pq': 'outside', // D-PQC-06: a registered Brain binds its ML-DSA-44 token key
+    'POST /api/v1/brain/token/register-kem': 'outside', // D-PQC-09: a registered Brain binds its ML-KEM-768 key
     'POST /api/v1/registry/civic-did/request': 'outside', // the Join desk for a Nous: a Brain asks for citizenship before it can hold any pass (D-V3-33 path, unchanged)
     // The Portal account (lead ruling 2026-11-29): a person's own Portal account belongs to the
     // Portal, not the inside of a Grid — and the Join desk, which a visitor must reach.
@@ -305,6 +306,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/registry/business-did/:did/dissolve': 'inside', // government_only
     'POST /api/v1/registry/business-did/register': 'inside', // civic_did_required
     'GET /api/v1/registry/civic-did/:did': 'inside', // public
+    'GET /api/v1/brain/keys/:did': 'inside', // D-PQC-09: the key directory (public policy)
     'POST /api/v1/registry/civic-did/:did/revoke': 'inside', // government_only
     'POST /api/v1/registry/type-b/:requestId/bond-refund': 'inside', // civic_did_required
     'POST /api/v1/registry/type-b/:requestId/bond-slash': 'inside', // government_only

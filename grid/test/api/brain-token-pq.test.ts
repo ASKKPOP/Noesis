@@ -3,7 +3,7 @@
  * once (both signatures required), and from then on the Brain's bearer tokens verify only under it
  * (P-BRAINPQ-01, -02). Three languages derive one key from one seed (P-BRAINPQ-03).
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest';
 import { randomBytes, createPrivateKey, createPublicKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
@@ -82,6 +82,10 @@ describe('POST /api/v1/brain/token/register-pq (P-BRAINPQ-02)', () => {
     });
 
     it('refuses without the bound Ed25519 key, without possession of the new key, stale, unknown, revoked', async () => {
+        // Hold the clock: a second boundary between `now()` here and the route's clock would make the
+        // ±301 s cases 300 s (fresh) and flake the test.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        onTestFinished(() => { vi.useRealTimers(); });
         const cases: Array<[unknown, number, string]> = [
             [pqBindBody(DID, ed, pq, now(), { edSigner: edKey() }), 401, 'invalid_signature'],
             [pqBindBody(DID, ed, pq, now(), { pqSigner: pqKey(randomBytes(32)) }), 401, 'invalid_signature_pq'],

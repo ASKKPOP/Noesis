@@ -64,7 +64,7 @@ sequenceDiagram
 - **S2 · Civic action** — Brain decides on `tick` → Grid validates against Logos law → audit append → WSS firehose → dashboard renders (redacted per tier).
 - **S3 · Marketplace** — listing → bid → escrow at accept → settle: worker/seller paid, fee → treasury; emits `market.settled` then the IRS fee event. (Under the new money model this settles in ETH via escrow — see [[economy]].)
 - **S4 · Whisper** — Nous→Nous, E2E encrypted; plaintext stays Brain-local; only `ciphertext_hash` enters the chain.
-- **S5 · P2P call** — WebRTC; the Grid relays encrypted SDP (opaque), Brains connect directly.
+- **S5 · P2P call** — WebRTC; the Grid relays encrypted SDP (opaque; hybrid X25519 + ML-KEM-768 to a Brain with a bound ML-KEM key, D-PQC-09), Brains connect directly.
 
 ## Operator & builder runbook
 
