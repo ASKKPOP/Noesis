@@ -55,7 +55,11 @@ button,input{font:inherit;color:inherit}
 .zoom button:last-child{border-bottom:0}
 .legend{position:fixed;left:12px;bottom:16px;padding:10px 12px;font-size:12px;z-index:2;max-width:min(520px,calc(100vw - 90px))}
 .legend h3{margin:0 0 6px;font-size:13px}
-.legend .items{display:flex;flex-wrap:wrap;gap:4px 12px}
+.legend .items{display:flex;flex-wrap:wrap;gap:2px 6px}
+.legend button.zone{border:0;background:transparent;border-radius:999px;padding:2px 8px 2px 6px;cursor:pointer;font-size:12px;line-height:1.3}
+.legend button.zone:hover,.legend button.zone:focus-visible{background:var(--band);outline:none}
+.legend button.zone[aria-pressed=true]{background:var(--clay);color:#fff}
+.legend button.zone[aria-pressed=true] .sw{border-color:rgba(255,255,255,.6)}
 .legend .scale{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--mute)}
 .legend .bar{height:6px;border:2px solid var(--ink);border-top:0}
 .legend .decksnote{margin:8px 0 0;color:var(--mute);max-width:520px}
@@ -70,6 +74,7 @@ svg text{font-family:"DM Sans", "Inter Tight", sans-serif;pointer-events:none}
 .wl{fill:var(--mute);font-family:"DM Sans","Inter Tight",sans-serif}
 .dl{fill:var(--mute);text-anchor:end;dominant-baseline:central;font-weight:600}
 .room.dim{opacity:.22}
+.room.lit{stroke:var(--clay);stroke-width:1.5;vector-effect:non-scaling-stroke}
 .stop{fill:var(--paper);stroke:var(--ink);stroke-width:1.2;vector-effect:non-scaling-stroke}
 .sec{fill:var(--mute);text-anchor:middle;font-style:italic}
 .pin path{fill:var(--clay);stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
@@ -381,6 +386,7 @@ function guideSearch(rooms, q) {
   var world = sv('g', {}, svg);
   var gBase = sv('g', {}, world), gRooms = sv('g', {}, world), gLabels = sv('g', {}, world), gOver = sv('g', {}, world), gPins = sv('g', {}, world);
   var L = null, deck = 0, selected = null, hits = {}, labels = [], k = 1, tx = 0, ty = 0; // deck 0: every deck lit
+  var zoneHover = null, zonePin = null; // the legend: a zone under the pointer lights its rooms; a clicked zone stays lit
 
   function status(t) { $('status').textContent = t; }
 
@@ -465,7 +471,7 @@ function guideSearch(rooms, q) {
     else if (e.key === '-') zoomAt(0.8, c[0], c[1]);
     else if (e.key === 'ArrowLeft') { tx += 60; apply(); } else if (e.key === 'ArrowRight') { tx -= 60; apply(); }
     else if (e.key === 'ArrowUp') { ty += 60; apply(); } else if (e.key === 'ArrowDown') { ty -= 60; apply(); }
-    else if (e.key === '/') { e.preventDefault(); $('q').focus(); } else if (e.key === 'Escape') select(null);
+    else if (e.key === '/') { e.preventDefault(); $('q').focus(); } else if (e.key === 'Escape') { if (zonePin !== null) pinZone(null); else select(null); }
   });
   $('theme').onclick = function () {
     var t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -518,8 +524,9 @@ function guideSearch(rooms, q) {
     gRooms.textContent = ''; gLabels.textContent = ''; gPins.textContent = '';
     labels = labels.filter(function (l) { return l.e.parentNode === gBase; });
     L.rooms.forEach(function (r, i) {
-      var dim = deck > 0 && r.deck !== null && r.deck !== deck; // another deck than the lit one: drawn, but faded
-      var rect = sv('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 1.5, fill: zoneVar(r.zone), class: 'room' + (r === selected ? ' sel' : '') + (hits[i] ? ' hit' : '') + (dim ? ' dim' : ''), 'data-room': i }, gRooms);
+      var zone = zoneHover || zonePin;
+      var dim = (deck > 0 && r.deck !== null && r.deck !== deck) || (zone !== null && r.zone !== zone); // another deck, or another zone, than the lit one: drawn, but faded
+      var rect = sv('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 1.5, fill: zoneVar(r.zone), class: 'room' + (r === selected ? ' sel' : '') + (hits[i] ? ' hit' : '') + (dim ? ' dim' : '') + (zone !== null && r.zone === zone ? ' lit' : ''), 'data-room': i }, gRooms);
       var tip = sv('title', {}, rect); tip.textContent = r.name + (r.name !== r.id ? ' (' + r.id + ')' : '') + (r.deck === null ? '' : ' · floor ' + r.deck);
       var fs = Math.max(2, Math.min(r.h * 0.2, r.w * 0.16, 7));
       var t1 = label(gLabels, r.x + r.w / 2, r.y + r.h / 2 - (r.name !== r.id ? fs * 0.6 : 0), r.name, fs, 'rl', r.w * 0.92);
@@ -547,11 +554,32 @@ function guideSearch(rooms, q) {
     L.decks.slice().reverse().forEach(function (d) { add(d, 'Floor ' + d, 'Light up floor ' + d); });
   }
   function setDeck(d) { d = L && L.decks.indexOf(d) >= 0 ? d : 0; if (d === deck) return; deck = d; drawDecks(); drawRooms(); }
+  /** Keep one zone lit (null: none) and, when a zone is given, bring every room of it into view. */
+  function pinZone(z) {
+    zonePin = z && L && L.rooms.some(function (r) { return r.zone === z; }) ? z : null;
+    var bs = $('legend').querySelectorAll('button.zone');
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(zonePin !== null && bs[i].textContent === cap(zonePin)));
+    drawRooms();
+    if (zonePin === null) return;
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    L.rooms.forEach(function (r) { if (r.zone !== zonePin) return; x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); });
+    fit({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, 60);
+  }
   function drawLegend(zones) {
     var lg = $('legend'); lg.textContent = '';
     lg.appendChild(el('h3', 'Zones'));
     var items = el('div', null, 'items');
-    zones.forEach(function (z) { var s = el('span'); var sw = el('span', null, 'sw'); sw.style.background = zoneVar(z); s.append(sw, cap(z)); items.appendChild(s); });
+    zones.forEach(function (z) {
+      var n = L.rooms.filter(function (r) { return r.zone === z; }).length;
+      var b = el('button', null, 'zone'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+      b.setAttribute('aria-label', cap(z) + ': ' + n + ' room' + (n === 1 ? '' : 's') + '. Hover to light them up; click to zoom to them');
+      b.title = n + ' room' + (n === 1 ? '' : 's') + ' · click to zoom to them';
+      var sw = el('span', null, 'sw'); sw.style.background = zoneVar(z); b.append(sw, cap(z));
+      b.onmouseenter = b.onfocus = function () { zoneHover = z; drawRooms(); };
+      b.onmouseleave = b.onblur = function () { if (zoneHover === z) { zoneHover = null; drawRooms(); } };
+      b.onclick = function () { pinZone(zonePin === z ? null : z); };
+      items.appendChild(b);
+    });
     lg.appendChild(items);
     var sc = el('div', null, 'scale'); var bar = el('div', null, 'bar'); bar.id = 'scaleBar'; var st = el('span'); st.id = 'scaleTxt';
     sc.append(bar, st, el('span', '· room sizes to scale; wings unrolled flat, gaps between them are not'));
@@ -637,7 +665,7 @@ function guideSearch(rooms, q) {
     };
     fromHash();
     addEventListener('hashchange', fromHash);
-    window.__guideMap = { layout: L, select: select, setDeck: setDeck, search: function (q) { $('q').value = q; search(q); } };
+    window.__guideMap = { layout: L, select: select, setDeck: setDeck, pinZone: pinZone, search: function (q) { $('q').value = q; search(q); } };
   }).catch(function (e) { status(e && e.message ? e.message : String(e)); });
   addEventListener('resize', function () { if (L && !selected) fit(L.bounds, 40); });
 })();
