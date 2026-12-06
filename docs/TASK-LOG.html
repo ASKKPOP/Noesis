@@ -88,6 +88,27 @@
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 107 — 2026‑12‑06 · the offline action queue of a Rust Nous (P4 PR 9)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (events a Nous sends to its Grid). Operator: keep going through the approved Rust Grid ticks order; PR 9 is the last, optional piece.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/queue.rs</code> as Python's <code>wire/queue.py</code> and <code>GridWireClient.post_actions</code>, <code>_enqueue_all</code>, <code>_maybe_replay</code>: a batch the Grid did not take (transport error or 5xx) is kept, one SQLite row per action; after the next batch the Grid takes, the kept rows go through <code>/api/v1/brain/events/batch</code>, oldest first; a 4xx is said and dropped. Every post goes through <code>GridLink::post_actions</code>, so the tick body, mind, tool cycle and chat relay all use it. The file is <code>&lt;data folder&gt;/wire-queue.db</code> (Python: <code>SOCKET_DIR</code>).</li>
+    <li><b>Python first</b>: <code>brain/scripts/parity_wire_queue.py</code> → <code>wire_queue.json</code> (300 keys, 20 queue scripts at caps 1–8, the real 10,000 cap, 52 post scripts with restarts); recorded twice, same bytes. Rust replays all of it.</li>
+    <li><b>It can lose events, by design</b> (said, not hidden): the cap evicts the oldest; a duplicate at the cap still evicts one row; the Grid records a key before it dispatches, so a failed dispatch is not retried; a batch the Grid took whose answer was lost is sent again. No property says "never loses".</li>
+    <li><b>Mistakes on the way</b>: my first Python property test had an unfinished helper and, with a mutant that did not delete acknowledged rows, the real replay loop never ended (fixed with a read counter that fails the case instead of hanging); a cleanup glob <code>M*.tla</code> deleted three real specs (MacGoogle, MapPanHold, McpGate) and I restored them with <code>git checkout</code> (nothing lost, caught before any commit).</li>
+  </ul>
+<pre>Class: A
+Property      TLA+ WireQueue.tla                              Lean WireQueue.lean                                    PBT (cases x seeds)             Mutation caught
+P-WIREQ-01    NoStaleSend                                     ack_removes, ack_keeps_rest, ack_distinct              Python, Rust 10,000 x 10        TLA+ (ack deletes nothing), Lean (ack keeps all), Python (ack_does_nothing), Rust (ack_not_deleted)
+P-WIREQ-02    Accounted                                       restart_keeps_rows                                     Python, Rust 10,000 x 10        TLA+ (restart clears), Python (restart_clears), Rust (restart_clears)
+P-WIREQ-03    CapKept, TypeOK, NoDuplicateRows, EvictedOldest  keep_length_le, keep_below_cap, keep_drops_head_only,    Python, Rust 10,000 x 10        TLA+ (evicts newest, no cap), Lean (no eviction), Python (evicts_newest, no_cap), Rust (evicts_newest, no_cap)
+                                                              keep_distinct
+P-WIREQ-04    OnlyFailuresKept                                transport_kept, server_error_kept,                     Python, Rust 10,000 x 10        TLA+ (4xx kept), Lean (threshold 400), Python (keeps_4xx), Rust (keeps_4xx)
+                                                              client_error_not_kept, taken_not_kept
+P-WIREQ-05    Fifo, SentWereKept, Accounted                   keep_only_old_or_new, keep_new_is_last, ack_is_suffix  Python, Rust 10,000 x 10        Python and Rust (newest_first); loss shown by NeverLoses violated in 5 steps and two fixed tests
+TLC bounds: 3 keys, cap 2, batches of 2, at most 7 posts and replay steps, restart at any time: 69,772 states generated, 10,542 distinct, depth 9, 2 clean runs (verification/run.sh twice). No liveness promised. Lean: 15 theorems, lake build clean twice, no sorry, standard axioms only (689 headline theorems in the whole tree).
+Property tests: Python 10 seeds (101-110) x 10,000 cases, Rust 10 seeds (201-210) x 10,000 cases, all passed; 6 mutants caught on each Brain.
+Parity: wire_queue.json; Rust replay 3 of 3 tests passed. cargo test --workspace: 225 passed; clippy -D warnings clean. Brain pytest (3.12): 1855 passed, 18 skipped. ruff src: clean. 34 invariant gates: pass.
+Not verified: a real Grid; production. The model starts at lists of keys: payload text, the SQL and the HTTP are covered by the property tests and the fixture only. The Grid's handling of a repeated key is read from brain-wire.ts, not run.</pre>
   <h2>Session 106 — 2026‑12‑06 · a Rust Nous's property cycle (P4 PR 8c)</h2>
   <p class="sub">Class A (behaviour over time) with money in it, correctness-critical. Operator: keep going through the approved Rust Grid ticks order.</p>
   <ul>

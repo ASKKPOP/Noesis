@@ -31,6 +31,7 @@ pub mod mcp;
 pub mod mind;
 pub mod own_tools;
 pub mod property;
+pub mod queue;
 pub mod reveal;
 pub mod economic;
 pub mod schema;

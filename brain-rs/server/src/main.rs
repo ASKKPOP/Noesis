@@ -74,6 +74,15 @@ async fn main() {
             noesis_brain_server::grid::TokenManager::new(&launch.settings.did, &civic_did, key).with_pq_key(bound.then_some(pq_key)),
         );
         let link = std::sync::Arc::new(noesis_brain_server::grid::GridLink::new(&g.url, tokens));
+        // PR 9: the offline queue, in the data folder; without one (no data folder, or it will not open) a
+        // failed post is dropped, said.
+        match launch.settings.data_dir.as_deref().map(|d| noesis_brain_server::queue::WireQueue::open(&d.join(noesis_brain_server::queue::QUEUE_FILE))) {
+            Some(Ok(queue)) => {
+                let _ = link.outbox.set(noesis_brain_server::queue::Outbox::new(queue, &launch.settings.did));
+            }
+            Some(Err(why)) => eprintln!("[Brain] the offline queue will not open, a failed post is dropped: {why}"),
+            None => {}
+        }
         let settings = match link.operator_settings().await {
             Ok(s) => s,
             Err(why) => {

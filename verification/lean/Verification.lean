@@ -111,3 +111,4 @@ import Verification.BrainPqKey
 import Verification.CivicOathPq
 import Verification.EconomicCycle
 import Verification.PropertyCycle
+import Verification.WireQueue

@@ -293,6 +293,8 @@ pub struct GridLink {
     pub tick: std::sync::atomic::AtomicI64,
     /// The Nous API catalog last read, and when (`GridTools.refresh`, a 600 s TTL).
     pub catalog: Mutex<Option<(std::time::Instant, noesis_brain::json::Value)>>,
+    /// The actions a post could not deliver (`GridWireClient._queue`); none until the program opens it.
+    pub outbox: std::sync::OnceLock<crate::queue::Outbox>,
 }
 
 /// `CATALOG_TTL_SECONDS`.
@@ -303,7 +305,7 @@ pub const HEARTBEAT_SECONDS: u64 = 60;
 
 impl GridLink {
     pub fn new(base_url: &str, tokens: Arc<TokenManager>) -> GridLink {
-        GridLink { base_url: base_url.trim_end_matches('/').to_string(), tokens, client: crate::tls::client(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None) }
+        GridLink { base_url: base_url.trim_end_matches('/').to_string(), tokens, client: crate::tls::client(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None), outbox: std::sync::OnceLock::new() }
     }
 
     pub fn caller(&self) -> HttpGrid {
@@ -407,17 +409,11 @@ impl GridLink {
         noesis_brain::prompts::places_from(did, &roster, &list("regions"), &list("connections"))
     }
 
-    /// `post_actions`: actions for the Grid to carry out and audit. Errors are said, never raised.
-    /// Unlike the Python client, nothing is queued for later.
+    /// `post_actions`: actions for the Grid to carry out and audit. Errors are said, never raised. With an
+    /// outbox (`queue.rs`) a batch the Grid did not take (a transport error or a 5xx) is kept and sent again
+    /// after the next one it takes.
     pub async fn post_actions(&self, tick: i64, actions: Vec<noesis_brain::json::Value>) {
-        use noesis_brain::json::Value;
-        let body = Value::Object(vec![("tick".into(), Value::Int(tick)), ("actions".into(), Value::List(actions))]);
-        let request = crate::grid_tools::Request { method: "POST".into(), path: "/api/v1/brain/actions".into(), query: Vec::new(), body: Some(body) };
-        match crate::grid_tools::GridCaller::call(&self.caller(), request).await {
-            Ok((status, _)) if (200..300).contains(&status) => {}
-            Ok((status, _)) => eprintln!("[Brain] grid_wire actions rejected: status={status}"),
-            Err(e) => eprintln!("[Brain] grid_wire actions transport error: {e}"),
-        }
+        crate::queue::post_actions(&self.caller(), self.outbox.get(), tick, actions).await;
     }
 
     /// `post_conversation_reply`: the Nous's answer into a waiting thread; true when the Grid took
