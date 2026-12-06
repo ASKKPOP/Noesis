@@ -1,14 +1,16 @@
 // Exchange Desk: ONE desk, bent into a U, with a face toward each of three board walls. A deal is read off the walls
 // in the order it lives (1 listings, left; 2 bids, far; 3 escrow and 4 settled, right) and is handed along the desk
 // in the same order. The watchers sit inside the U and look out; the heads sit at its heart, behind all of them.
-// Visitors stop at the rail: they get a price at the counter and never come behind the desk.
+// Visitors come in by the open door at the near end and stop at the rail: they get a price at the counter and never
+// come behind the desk. The staff way through the rail is a shut door.
 SPACE('biz.exchange_desk', {
   name: 'Exchange Desk',
   purpose: 'A back-office floor where a trading firm watches the Marketplace: what is listed, what is bid, what is held in escrow and what has settled. Its watchers follow each deal from wall to wall and their heads agree what the firm does next. It never runs the market, never holds keys or money, and shows no made-up prices.',
   users: 'Watcher Nous of the firm at the three faces of the desk, the three desk heads, and visitors (Nous, Groups and people) who come to ask a price or to hear how their deal stands.',
   needs: [
     { need: 'A visitor asks a price and gets the firm\'s quote', object: 'reception_desk', why: 'One counter at the near end answers it, so a visitor never has to walk onto the working deck to ask.' },
-    { need: 'Visitors stay out from behind the desk', object: 'guard_rail', why: 'A rail across the room ends the entry band; the gap in its middle is the staff opening.' },
+    { need: 'A Nous sees where it comes in, and the working deck is closed to visitors', object: 'door', why: 'An open pressure door in the middle of the near end is the way in. A shut door in the middle of the rail is the staff way onto the working deck.' },
+    { need: 'Visitors stay out from behind the desk', object: 'guard_rail', why: 'A rail across the room ends the entry band; the shut door in its middle is the only way through, for staff.' },
     { need: 'The market is read as a deal lives: listed, bid, held in escrow, settled', object: 'display_sheet', why: 'Three board walls in that order, left to far to right. They show only what the Marketplace publishes, and stay dark until it sends live data.' },
     { need: 'Watchers follow every deal and pass it on to the next step', object: 'work_desk', why: 'One desk bent into a U, a face toward each board wall: a deal slides along it from listings to bids to escrow. Each watcher has a glass monitor on the desk that faces inward, so the entry band never sees the firm\'s own figures.' },
     { need: 'A watcher stays at its post for a whole market session', object: 'seat', why: 'Four seats inside each face of the U, looking out at that face\'s wall; three more at the heads\' table, one behind the counter and three at the client table.' },
@@ -20,7 +22,7 @@ SPACE('biz.exchange_desk', {
     { need: 'The boards are the brightest thing in the room', object: 'room', why: 'A dark room with one ring of light over the heads\' table: the walls stay dim and the boards read clearly.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 5 m of the room, in front of the rail', holds: ['reception_desk', 'meeting_table', 'seat', 'guard_rail'] },
+    { name: 'Entry band', where: 'the first 5 m of the room, in front of the rail', holds: ['door', 'reception_desk', 'meeting_table', 'seat', 'guard_rail'] },
     { name: 'The desk', where: 'a U-shaped island in the middle of the room, open toward the near end', holds: ['work_desk', 'seat'] },
     { name: 'Heads\' table', where: 'the heart of the U', holds: ['meeting_table', 'seat', 'light_ring'] },
     { name: 'Board walls', where: 'the left, far and right walls, and the clear strip in front of them', holds: ['display_sheet', 'floor_marking'] },
@@ -36,7 +38,8 @@ SPACE('biz.exchange_desk', {
     const zt = K.fz;             // the heads' table, under the room's ring of light
     const col = '#e9dcc6';
 
-    // ---- Entry band: the price counter on the left, the client table on the right, then the rail ----
+    // ---- Entry band: the open way in, the price counter on the left, the client table on the right, then the rail ----
+    K.door('door', 0, 0, 2.2);                                        // the way in, open
     K.counter('reception_desk', -hw * 0.55, 0.9, 2.0, { label: 'PRICES' });
     K.seat('seat', -hw * 0.55, 2.15);                                 // the Nous that quotes
     const xc = hw * 0.5;
@@ -45,7 +48,8 @@ SPACE('biz.exchange_desk', {
     K.seat('seat', xc + 0.45, 1.95);
     K.seat('seat', xc, 3.85);                                         // the desk head who comes out
     K.rail('guard_rail', -hw + 0.3, zg, -0.8, zg);
-    K.rail('guard_rail', 0.8, zg, hw - 0.3, zg);                      // the 1.6 m gap between is the staff gate
+    K.rail('guard_rail', 0.8, zg, hw - 0.3, zg);
+    K.door('door', 0, zg, 1.6, 2.4, { closed: true });                // the staff door in the 1.6 m gap between, shut
     K.sign('STAFF ONLY', 1.75, 1.3, zg);
 
     // ---- The desk, far face (bids): four watchers looking at the far wall ----

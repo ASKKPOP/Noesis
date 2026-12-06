@@ -1,11 +1,13 @@
 // Learning Hall: three ways of learning in one room. Read alone (a glass quiet room, left), practise together
-// (group tables, right), hear the lesson (a fan of seat rows round the tutor's ring, far end).
+// (group tables, right), hear the lesson (a fan of seat rows round the tutor's ring, far end). The way in is an open
+// door at the near end; the quiet room is shut by its own door.
 SPACE('biz.learning_hall', {
   name: 'Learning Hall',
   purpose: 'A hall where Nous and visiting people learn skills, Grid law, the Work Card and research methods. A tutor gives the lesson to the seat rows, learners read alone in the quiet room, and groups practise at tables. It teaches and checks Works; it never shows a learner\'s marks and never holds keys or money.',
   users: 'Tutor Nous who write and give the courses, Nous who come to learn, and people who visit to learn or to watch a lesson.',
   needs: [
     { need: 'A newcomer picks a course and is told where it runs', object: 'reception_desk', why: 'One enrol counter at the near end, so nobody walks into a lesson or the quiet room to ask.' },
+    { need: 'A Nous sees where it comes in, and the quiet room stays closed', object: 'door', why: 'An open pressure door in the middle of the near end is the way in. A shut door in the front glass of the quiet room, on the left, keeps the noise of the hall out.' },
     { need: 'Everyone sees the same lesson, the list of courses and the finished Works', object: 'display_sheet', why: 'The far wall is the training screen; a board by the counter lists the courses; a board at the near end shows verified Works, never names or marks; each group table has one shared screen on the wall.' },
     { need: 'Many learners hear one tutor at once', object: 'seat', why: 'Three curved rows of seats fan out from the tutor, so every seat faces the screen; more seats stand at each reading desk and round each group table.' },
     { need: 'Each row keeps its curve and its sight line', object: 'floor_marking', why: 'A painted arc on the deck under each row shows where the seats belong, so no seat drifts in front of another.' },
@@ -17,8 +19,8 @@ SPACE('biz.learning_hall', {
     { need: 'The whole training screen is seen from the back row', object: 'room', why: 'A long, wide room with a high vault: the screen fills the far wall above the heads of the rows.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2.5 m of the room', holds: ['reception_desk', 'display_sheet'] },
-    { name: 'Quiet room', where: 'the left side of the front half, behind glass', holds: ['partition', 'work_desk', 'seat'] },
+    { name: 'Entry band', where: 'the first 2.5 m of the room', holds: ['door', 'reception_desk', 'display_sheet'] },
+    { name: 'Quiet room', where: 'the left side of the front half, behind glass', holds: ['partition', 'door', 'work_desk', 'seat'] },
     { name: 'Group tables', where: 'the right side of the front half, in the open', holds: ['meeting_table', 'seat', 'display_sheet'] },
     { name: 'Lesson fan', where: 'the far 8 m, facing the far wall', holds: ['seat', 'floor_marking', 'light_ring', 'control_console', 'display_sheet'] },
   ],
@@ -28,7 +30,8 @@ SPACE('biz.learning_hall', {
     const zF = Dp - 8.6;                 // where the front half (quiet room, group tables) ends
     const zs = Dp - 2.6;                 // the tutor's ring: the centre of the fan
 
-    // ---- Entry band: enrol on the right, the two boards on the side walls ----
+    // ---- Entry band: the open way in, enrol on the right, the two boards on the side walls ----
+    K.door('door', 0, 0, 2.2);                                       // the way in, open
     K.counter('reception_desk', hw * 0.55, 0.9, 1.9, { label: 'ENROL' });
     K.sideScreen('display_sheet', 1, 0.4, 1.7, 1.0, 2.8);            // the course board, beside the counter (short of the first wall pillar)
     K.sign('COURSES', hw - 0.3, 3.0, 1.05);
@@ -39,8 +42,9 @@ SPACE('biz.learning_hall', {
     const xg = -1.2;                     // the glass along the main aisle
     const xo1 = -hw + 1.9;               // outer desks: from the left wall to here
     const xi0 = xg - 1.9;                // inner desks: from here to the aisle glass
-    K.glass('partition', -hw, 2.6, xo1, 2.6, 2.5);                   // front glass; the gap between is the doorway
+    K.glass('partition', -hw, 2.6, xo1, 2.6, 2.5);                   // front glass; the gap between holds the door
     K.glass('partition', xi0, 2.6, xg, 2.6, 2.5);
+    K.door('door', (xo1 + xi0) / 2, 2.6, xi0 - xo1, 2.2, { closed: true });   // the quiet room's door, shut
     K.glass('partition', xg, 2.6, xg, zF, 2.5);                      // glass along the aisle
     K.glass('partition', -hw, zF, xg, zF, 2.5);                      // glass toward the lesson fan
     K.sign('QUIET STUDY', (xo1 + xi0) / 2, 2.75, 2.6);

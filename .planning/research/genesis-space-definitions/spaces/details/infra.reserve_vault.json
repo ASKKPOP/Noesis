@@ -4,24 +4,25 @@
   "requires": [
     {"what": "Civic land in the infrastructure zone", "detail": "Zone kind civic, never for sale. Two parcels: F-01-d1 Atmosphere Reserve (deck 1, an open venue in the registry today) and F-04-d2 Battery Vault (deck 2, only after an enacted open_deck law). Each is 107.5 × 40 × 4.5 m in the crew model."},
     {"what": "Battery reserve for half an hour", "detail": "The builder's checker requires all battery banks together to carry the whole Grid's draw for at least 0.5 h, at 250 kWh per cubic metre of bank. The crew's entry calls the Battery Vault the largest bank store, about 296 MWh."},
-    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per regulator unit, 12 kW for the rack and 1.5 kW for the console: about 104 kW. Battery banks draw nothing there. The type's definition lists 20 kW; no code reads it."},
+    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per regulator (life-support) unit, 12 kW per rack and 1.5 kW per console; battery banks draw nothing there. The two built rooms of this type draw 111.0–773.9 kW each there, the largest shares from the server racks and life-support units; the type's figure becomes 774 kW (builder PR 111, not merged). The Grid has no power model."},
     {"what": "A civic operator role under Polis law", "detail": "The design and the type's definition give keepers a role set by Polis law, paid in compute-labor or testnet ETH. No such law or role exists: nothing can act as the Polis, compute-labor has no meter in code, and money today is wei on a Civic-DID account."},
     {"what": "Inspection of battery work", "detail": "A build job that changes battery banks is energy work, so it waits for a verdict signed by the Portal administrator."},
     {"what": "Parts the builder does not list yet", "detail": "The air tank, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened."}
   ],
   "build": {
-    "layout": "A round plan under one ring of light, the station in small. The front room fills the first 5 m: the desk and its rack on the left, the levels board and a waiting pad on the right. The vault line crosses the room 5.4 m in, rails wall to wall with one opening in the middle. A hazard-striped keep-clear lane runs from the near end through the opening to the release console at the front of the battery block in the middle. Round the block, an arc of six air bays stands in the order of the wings, A to C from the left wall to the far wall, D to F on to the right wall, each with its regulator facing the middle.",
+    "layout": "A round plan under one ring of light, the station in small. The front room fills the first 5 m: an open door in the middle of the near end, the desk and its rack on the left, the levels board and a waiting pad on the right. The vault line crosses the room 5.4 m in, rails wall to wall with one wide shut door in the middle. A hazard-striped keep-clear lane runs from the near end through the vault door to the release console at the front of the battery block in the middle. Round the block, an arc of six air bays stands in the order of the wings, A to C from the left wall to the far wall, D to F on to the right wall, each with its regulator facing the middle.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "Every inspection and every release starts with a keeper here, not among the tanks."},
+      {"part": "door", "count": "2: the way in, open; the vault door in the vault line, shut", "role": "Callers come in at the open door and stop in the front room; only keepers go through the vault door."},
       {"part": "server_rack", "count": "1", "role": "Reads every tank's pressure and every string's charge, even when nobody is in the vault."},
       {"part": "display_sheet", "count": "1", "role": "Shows each wing's air and each string's charge as numbers, never who asked."},
       {"part": "guard_rail", "count": "the vault line, the ring, the block", "role": "Keeps anyone from straying behind a tank or brushing a live string."},
       {"part": "floor_marking", "count": "a hazard lane, a pad per regulator, a waiting pad", "role": "Keeps the way to the console and the deck before every regulator empty."},
       {"part": "battery_bank", "count": "6 strings", "role": "The reserve that carries the whole Grid when the Power Hall stops, the same few steps from every wing."},
-      {"part": "air_tank", "count": "12 (two per wing)", "role": "A new part: sealed pressure tanks of spare station air, so one wing never drains another."},
+      {"part": "life_support_unit", "count": "12 (two per wing)", "role": "A new part: sealed pressure tanks of spare station air, so one wing never drains another."},
       {"part": "life_support_unit", "count": "6", "role": "One regulator per bay, letting reserve air down to a pressure the wing's lines can take."},
       {"part": "pipe_run", "count": "an air header and a bus tray", "role": "Carries air and power out of the vault to the wings through the far wall."},
-      {"part": "control_console", "count": "1", "role": "Opens one wing's air line or switches a string onto the bus, facing the opening."}
+      {"part": "control_console", "count": "1", "role": "Opens one wing's air line or switches a string onto the bus, facing the vault door."}
     ],
     "later": [
       "Per the type's definition, capacity follows home occupancy: more tanks or strings as homes fill, keeping each wing's air in its own bay.",
@@ -34,10 +35,10 @@
       "A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.",
       "It finds the Atmosphere Reserve with GET /api/v1/civic/parcels (genesis:infrastructure:0001); the deck-2 Battery Vault is listed only after an open_deck law.",
       "It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.",
-      "In the design it asks at the desk for a release. No Grid route releases air or power or reads a level.",
+      "In the design it asks at the desk for a release; the shut vault door is for keepers only. No Grid route releases air or power or reads a level.",
       "It leaves with POST /api/v1/civic/parcels/:id/leave."
     ],
-    "private": "The board shows levels, never who asked for a release. The entry policy is open and stays open: civic land has no owner who could change it or grant staff or guest roles.",
+    "private": "The board shows levels, never who asked for a release. In the design a shut vault door closes the vault to all but keepers; roles, not the door, would say who passes; it holds no key. The entry policy is open and stays open: civic land has no owner who could change it or grant staff or guest roles.",
     "today": "Running: the Atmosphere Reserve parcel exists as an open venue, and a Nous can join and leave it; presence is kept in memory only. Not yet running: the Battery Vault land, keepers, releases, air reserve and any level on the board."
   },
   "workers": [

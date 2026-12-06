@@ -1,4 +1,4 @@
-// Repair and Rebuild Dock: the plan is one loop. A broken unit comes in at the hatch, rides the crane down the centre
+// Repair and Rebuild Dock: the plan is one loop. A broken unit comes in at the open door, rides the crane down the centre
 // over three lifters, is proven on the test stand at the far end, and comes back up the right wall to the out racks.
 // Left of the lifters is hand work and spares; right of them is the machines and the way out.
 SPACE('mfg.repair_dock', {
@@ -8,9 +8,10 @@ SPACE('mfg.repair_dock', {
   needs: [
     { need: 'An owner hands in a broken unit and says what is wrong', object: 'reception_desk', why: 'One desk at the near end logs the fault and gives the unit a job number, so the owner never walks onto the dock floor.' },
     { need: 'Units wait safely before and after the work', object: 'cargo_crate', why: 'A unit travels and waits in a crate: broken ones on the intake pad, rebuilt ones sealed by the out racks.' },
+    { need: 'An owner sees at once where it comes in, beside the intake desk', object: 'door', why: 'One pressure door at the near end, between the intake desk and the rebuilt-out rack, stands open. Nothing in the dock is private, so no door is shut.' },
     { need: 'Heavy units move without being carried', object: 'gantry_crane', why: 'A crane on two rails runs down the centre, from the intake pad over each lifter to the test stand.' },
-    { need: 'A unit is held at working height and reached from every side', object: 'lifter', why: 'A lifting deck on four posts raises a pump, a valve bank or a small craft to the height the work needs.' },
-    { need: 'The job is a real piece of station equipment', object: 'station_unit', why: 'The pump, craft or valve bank itself, shown on its lifter and on the test stand, so the room reads as what it mends.' },
+    { need: 'A unit is held at working height and reached from every side', object: 'workbench', why: 'A lifting deck on four posts raises a pump, a valve bank or a small craft to the height the work needs.' },
+    { need: 'The job is a real piece of station equipment', object: 'workbench', why: 'The pump, craft or valve bank itself, shown on its lifter and on the test stand, so the room reads as what it mends.' },
     { need: 'A unit is opened and parts are fitted with precision', object: 'robot_arm', why: 'One arm beside each lifter, on the machine side, holds and turns the heavy pieces while the repairer works.' },
     { need: 'A repairer finds the fault and fits parts by hand', object: 'workbench', why: 'A bench beside each lifter, on the hand-work side, where small parts are laid out in order and checked.' },
     { need: 'Worn parts are swapped for good ones, and rebuilt units are stored until collected', object: 'storage_rack', why: 'Spares racks line the left wall next to the benches; the rebuilt-out rack stands at the near end on the right.' },
@@ -20,10 +21,10 @@ SPACE('mfg.repair_dock', {
     { need: 'A proven unit goes back to the near end without crossing the work', object: 'conveyor', why: 'A roller line along the right wall carries it from the test stand back to the out rack.' },
   ],
   zones: [
-    { name: 'Intake', where: 'the first 3 m of the room: the desk on the left, the intake pad in the middle', holds: ['reception_desk', 'display_sheet', 'cargo_crate', 'gantry_crane'] },
-    { name: 'Lifter bays', where: 'down the centre of the room, three in a row under the crane: a pump, a small craft, a valve bank', holds: ['lifter', 'station_unit', 'gantry_crane', 'robot_arm'] },
+    { name: 'Intake', where: 'the first 3 m of the room: the desk on the left, the intake pad in the middle', holds: ['door', 'reception_desk', 'display_sheet', 'cargo_crate', 'gantry_crane'] },
+    { name: 'Lifter bays', where: 'down the centre of the room, three in a row under the crane: a pump, a small craft, a valve bank', holds: ['workbench', 'workbench', 'gantry_crane', 'robot_arm'] },
     { name: 'Hand-work and spares side', where: 'the left half, between the lifters and the left wall', holds: ['workbench', 'display_sheet', 'storage_rack', 'fabricator'] },
-    { name: 'Test end', where: 'the last 4.2 m before the far wall', holds: ['control_console', 'station_unit', 'robot_arm', 'display_sheet', 'fabricator'] },
+    { name: 'Test end', where: 'the last 4.2 m before the far wall', holds: ['control_console', 'workbench', 'robot_arm', 'display_sheet', 'fabricator'] },
     { name: 'Return line and rebuilt-out', where: 'along the right wall, from the test end back to the near end', holds: ['conveyor', 'storage_rack', 'cargo_crate'] },
   ],
   room: { theme: 'terracotta', depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'deepblue', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
@@ -39,7 +40,8 @@ SPACE('mfg.repair_dock', {
     const xa = 2.9;                              // each lifter's arm (right)
     const xc0 = hw - 1.4, xc1 = hw - 0.6;        // the return conveyor along the right wall
 
-    // 1. Intake: the desk on the left, the job board behind it, broken units in crates on the pad in the middle.
+    // 1. Intake: the way in (open), the desk on the left, the job board behind it, broken units in crates on the pad in the middle.
+    K.door('door', 0, 0, 2.0);
     const xd = -(hw - 2.5);                      // the desk keeps 1 m clear of the crane post beside the pad
     K.counter('reception_desk', xd, 0.8, 2.2, { label: 'INTAKE' });
     K.screen('display_sheet', xd - 1.0, xd + 1.0, 1.5, 2.4, 1.9);
@@ -67,25 +69,25 @@ SPACE('mfg.repair_dock', {
     const deckY = [1.1, 0.55, 0.95];
     bays.forEach((b, i) => {
       const { z0, len } = b, zc = z0 + len / 2, y = deckY[i];
-      K.platform('lifter', -xl, xl, z0, z0 + len, 0.2);
+      K.platform('workbench', -xl, xl, z0, z0 + len, 0.2);
       for (const s of [-1, 1]) for (const zp of [z0 + 0.25, z0 + len - 0.25])
-        K.box('lifter', s * 1.45 - 0.1, s * 1.45 + 0.1, 0.2, 2.4, zp - 0.1, zp + 0.1, { detail: false });
-      K.cyl('lifter', 0, zc, 0.18, 0.2, y - 0.12);                                     // the ram under the deck
-      K.box('lifter', -1.35, 1.35, y - 0.12, y, z0 + 0.3, z0 + len - 0.3, { edge: true, detail: false });
+        K.box('workbench', s * 1.45 - 0.1, s * 1.45 + 0.1, 0.2, 2.4, zp - 0.1, zp + 0.1, { detail: false });
+      K.cyl('workbench', 0, zc, 0.18, 0.2, y - 0.12);                                     // the ram under the deck
+      K.box('workbench', -1.35, 1.35, y - 0.12, y, z0 + 0.3, z0 + len - 0.3, { edge: true, detail: false });
       K.sign('LIFTER ' + (i + 1), -1.45, 2.55, z0 + 0.25);
 
       if (i === 0) {                                                                  // a pump with its motor off
-        K.cyl('station_unit', 0, zc, 0.55, y, y + 1.1, { band: true });
-        K.box('station_unit', -0.35, 0.35, y, y + 0.55, zc + 0.6, zc + 0.95);
-        K.pipe('station_unit', [0.55, y + 0.5, zc], [1.15, y + 0.5, zc], 6);
+        K.cyl('workbench', 0, zc, 0.55, y, y + 1.1, { band: true });
+        K.box('workbench', -0.35, 0.35, y, y + 0.55, zc + 0.6, zc + 0.95);
+        K.pipe('workbench', [0.55, y + 0.5, zc], [1.15, y + 0.5, zc], 6);
       } else if (i === 1) {                                                           // a small craft, its side panel off
-        K.box('station_unit', -0.8, 0.8, y, y + 0.9, z0 + 0.45, z0 + len - 0.45);
-        K.cyl('station_unit', 0, zc, 0.35, y + 0.9, y + 1.2);
-        K.box('station_unit', 0.9, 1.0, y + 0.1, y + 0.8, zc - 0.5, zc + 0.5);        // the panel, held off by the arm
+        K.box('workbench', -0.8, 0.8, y, y + 0.9, z0 + 0.45, z0 + len - 0.45);
+        K.cyl('workbench', 0, zc, 0.35, y + 0.9, y + 1.2);
+        K.box('workbench', 0.9, 1.0, y + 0.1, y + 0.8, zc - 0.5, zc + 0.5);        // the panel, held off by the arm
       } else {                                                                        // a valve bank on its header
-        K.box('station_unit', -1.0, 1.0, y, y + 0.25, zc - 0.35, zc + 0.35);
-        for (const xv of [-0.6, 0, 0.6]) K.cyl('station_unit', xv, zc, 0.22, y + 0.25, y + 1.0, { band: true });
-        K.pipe('station_unit', [-1.0, y + 0.6, zc], [1.0, y + 0.6, zc], 7);
+        K.box('workbench', -1.0, 1.0, y, y + 0.25, zc - 0.35, zc + 0.35);
+        for (const xv of [-0.6, 0, 0.6]) K.cyl('workbench', xv, zc, 0.22, y + 0.25, y + 1.0, { band: true });
+        K.pipe('workbench', [-1.0, y + 0.6, zc], [1.0, y + 0.6, zc], 7);
       }
 
       K.arm('robot_arm', xa, zc, 1);                                                   // reaches in over the deck
@@ -98,7 +100,7 @@ SPACE('mfg.repair_dock', {
     // 4. Test end: the raised pad under the end of the crane with a rebuilt pump on it, the console on the left,
     //    the fabricator in the far left corner, and an arm on the right that moves the proven unit onto the line.
     K.platform('control_console', -xl, xl, zT, zT + 1.8, 0.3);
-    K.cyl('station_unit', 0, zT + 0.9, 0.5, 0.3, 1.3, { band: true });
+    K.cyl('workbench', 0, zT + 0.9, 0.5, 0.3, 1.3, { band: true });
     K.desk('control_console', -3.6, Dp - 4.0, 1.6);
     K.sign('TEST', 0, 0.2, zT);
     K.box('fabricator', -(hw - 0.5), -(hw - 2.7), 0, 2.3, Dp - 2.3, Dp - 0.5, { edge: true });
@@ -107,7 +109,7 @@ SPACE('mfg.repair_dock', {
     K.arm('robot_arm', 3.3, Dp - 3.3, 1);
     K.sideScreen('display_sheet', 1, Dp - 3.8, Dp - 1.6, 1.3, 2.8);                    // the test reading
 
-    // 5. Return line and rebuilt-out: the conveyor back up the right wall to the out rack by the hatch.
+    // 5. Return line and rebuilt-out: the conveyor back up the right wall to the out rack by the door.
     K.conveyor('conveyor', xc0, xc1, 3.3, Dp - 1.2);
     K.wallUnit('storage_rack', 1, 0.8, 2.4, { style: 'rack', tall: true });
     K.sign('REBUILT OUT', hw - 1.05, 2.5, 0.75);

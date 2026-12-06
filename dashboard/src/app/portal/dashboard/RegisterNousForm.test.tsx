@@ -10,7 +10,7 @@ function jsonResp(body: unknown, status = 200): Response {
 }
 function fill() {
     fireEvent.change(screen.getByLabelText('Nous ID'), { target: { value: ' did:noesis:hermes ' } });
-    fireEvent.change(screen.getByLabelText('Brain public key'), { target: { value: 'K'.repeat(43) } });
+    fireEvent.change(screen.getByLabelText('Brain key code'), { target: { value: 'K'.repeat(43) } });
     fireEvent.click(screen.getByRole('button', { name: 'File registration' }));
 }
 

@@ -1,5 +1,5 @@
 // Fabrication Bay: six numbered machine bays on a truss grid, rented by the hour. The plan is a rental's path:
-// book at the counter and proof the program -> pass a gate in the rail -> walk an aisle to the bay -> set up at the bench,
+// come in at the open door, book at the counter and proof the program -> pass a shut door in the rail -> walk an aisle to the bay -> set up at the bench,
 // run from the console outside the hazard zone -> stock comes from the racks at the far wall by the crane over the grid.
 // The bays are not rooms: each is the space between four truss columns, so bays can be joined or split without walls.
 SPACE('mfg.fab_bay', {
@@ -9,10 +9,11 @@ SPACE('mfg.fab_bay', {
   needs: [
     { need: 'A renter books a bay for a stretch of hours and is told which bay is its own', object: 'reception_desk', why: 'One counter at the near end hands out bay time, so nobody walks into the bay hall before a bay is booked. The renter pays from its own wallet; the counter holds no money.' },
     { need: 'Anyone sees which bays are free, running or about to free up', object: 'display_sheet', why: 'A glass board behind the counter shows each bay number with its state and the time left, never whose job it is.' },
+    { need: 'A Nous sees where it comes in, and that the bay hall is closed to visitors who are not renting', object: 'door', why: 'A pressure door at the near end, between the counter and the proof consoles, stands open. A shut door stands in each of the two aisle openings of the front zone\'s back rail; a renter passes one to reach its bay.' },
     { need: 'A renter tries its program before its time starts, then runs and stops the machine from a safe spot', object: 'control_console', why: 'Two proof consoles in the front zone run the job on a model of the machine first. In each bay a console stands at the front, outside the hazard zone, and holds the stop control.' },
     { need: 'Bays can be marked out, joined or split without building walls', object: 'truss_column', why: 'A truss column is a lattice post. A grid of them stands at the bay corners and carries the overhead beams, so a bay is simply the space between four columns.' },
     { need: 'Everyone sees where a bay ends, where a machine can hurt, and where to walk', object: 'floor_marking', why: 'Paint on the deck: a dashed outline round each bay, a filled hazard zone round each machine, the two long aisles and the cross aisle, and the pad where stock is set down.' },
-    { need: 'Visitors who are not renting stay out of the bays, and nobody walks into a moving arm', object: 'guard_rail', why: 'A rail across the room closes the front zone, with a opening at each aisle. In the two multi-process bays a rail fences the arm and the machine, with a 1 m opening.' },
+    { need: 'Visitors who are not renting stay out of the bays, and nobody walks into a moving arm', object: 'guard_rail', why: 'A rail across the room closes the front zone, with a shut door at each aisle. In the two multi-process bays a rail fences the arm and the machine, with a 1 m opening.' },
     { need: 'Material is cut away to shape, or one piece goes through several steps in one setup', object: 'fabricator', why: 'Each bay holds one machine: a mill, a turning lathe, a plate cutter and a five-axis mill cut away; in bays 4 and 6 a closed machine mills, prints and measures in one setup.' },
     { need: 'Stock is clamped in its holder before the run, and the finished piece is measured after it', object: 'workbench', why: 'A setup bench at the front of every bay, beside its console. In the multi-process bays a pallet stand inside the fence is where the arm picks up and sets down the work.' },
     { need: 'A multi-process job runs for hours without anyone inside the fence', object: 'robot_arm', why: 'In bays 4 and 6 an arm loads the machine from the pallet stand and unloads it, so the renter can leave the job running and watch from the console.' },
@@ -21,7 +22,7 @@ SPACE('mfg.fab_bay', {
     { need: 'Stock waits until a job needs it, and a renter\'s own stock is kept apart', object: 'storage_rack', why: 'Two stock racks across the far wall, bar on the left and plate on the right, with a shelf for each bay number; the crane picks from them.' },
   ],
   zones: [
-    { name: 'Front zone (no hazard)', where: 'the first 4.5 m of the room: the counter and its board on the left, two proof consoles on the right, a rail with two openings at its back', holds: ['reception_desk', 'display_sheet', 'control_console', 'guard_rail', 'floor_marking'] },
+    { name: 'Front zone (no hazard)', where: 'the first 4.5 m of the room: the counter and its board on the left, two proof consoles on the right, a rail with a shut door at each aisle at its back', holds: ['door', 'reception_desk', 'display_sheet', 'control_console', 'guard_rail', 'floor_marking'] },
     { name: 'Bay grid', where: 'the middle of the room: six bays in two rows of three between truss columns, with an aisle on each side of the middle bays and one aisle across', holds: ['truss_column', 'fabricator', 'control_console', 'workbench', 'robot_arm', 'guard_rail', 'floor_marking', 'fan_housing', 'gantry_crane'] },
     { name: 'Stock end', where: 'the last 3 m: stock racks against the far wall, a set-down pad between them, an extraction fan on each side wall', holds: ['storage_rack', 'floor_marking', 'fan_housing', 'gantry_crane'] },
   ],
@@ -39,7 +40,8 @@ SPACE('mfg.fab_bay', {
     const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
     const ducts = [];                                  // [x, top of hood, z, wall side]
 
-    // ---- 1. Front zone: book at the counter (left), proof the program (right), then a rail with two gates ----
+    // ---- 1. Front zone: the way in (open), book at the counter (left), proof the program (right), then a rail with two shut doors ----
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', -hw * 0.55, 0.9, 2.2, { label: 'BAY HIRE' });
     K.screen('display_sheet', -hw + 0.5, -hw * 0.3, 1.3, 2.7, 2.4);          // the bay board: number, state, time left
     K.sign('BAYS 1-6', -hw * 0.65, 2.85, 2.4);
@@ -48,9 +50,10 @@ SPACE('mfg.fab_bay', {
     K.rail('guard_rail', -(hw - 0.3), zR, -xs, zR);
     K.rail('guard_rail', -xc, zR, xc, zR);
     K.rail('guard_rail', xs, zR, hw - 0.3, zR);
+    for (const s of [-1, 1]) K.door('door', s * (xc + xs) / 2, zR, xs - xc, 2.6, { closed: true });   // one in each aisle opening
     K.sign('BAY HALL', 0, 1.3, zR);
 
-    // ---- 2. Aisles: two along the room (through the gates), one across between the rows ----
+    // ---- 2. Aisles: two along the room (through the doors), one across between the rows ----
     for (const s of [-1, 1]) K.mark('floor_marking', rect(s * (xc + 0.05), zR, s * (xs - 0.05), zB), { style: 'line' });
     K.mark('floor_marking', rect(-(hw - 0.3), zX + 0.05, hw - 0.3, zX + 1.25), { style: 'line' });
 

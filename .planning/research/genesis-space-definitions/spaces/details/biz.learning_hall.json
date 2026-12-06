@@ -8,10 +8,10 @@
     {"what": "The Library for reading", "detail": "Reading desks draw on the Library: entries are public inside the Grid (GET /api/v1/library/entries), and citing or adding one needs a Civic-DID."},
     {"what": "A record of finished Works", "detail": "The board of verified Works reads the finished-Works list, GET /api/v1/works/notices. It shows Works, not who learned or how well."},
     {"what": "Tutors with the staff role", "detail": "Tutors drive the training screen and run the lessons, so the owner grants them staff (POST /api/v1/civic/parcels/:id/roles)."},
-    {"what": "About 4 kW of power (builder figure)", "detail": "The builder's checker gives each parcel of this type about 4 kW. The Grid has no power model."}
+    {"what": "Power, counted only in the builder's checker", "detail": "The three built rooms of this type draw 19.3–26.4 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 27 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "Three ways of learning in one long room under a high vault. At the near end are the enrol counter, the course board and the board of verified Works. The left side of the front half is the quiet room: a glass box with eight reading desks in two lines, low solid sides between readers. The right side of the front half is open, with two round group tables and a shared wall screen at each. The far 8 m is the lesson fan: three curved rows round the tutor's ring of light, all facing the training screen on the far wall, with the tutor's desk at the screen's edge.",
+    "layout": "Three ways of learning in one long room under a high vault. At the near end are the open door of the way in, the enrol counter, the course board and the board of verified Works. The left side of the front half is the quiet room: a glass box shut by one door, with eight reading desks in two lines, low solid sides between readers. The right side of the front half is open, with two round group tables and a shared wall screen at each. The far 8 m is the lesson fan: three curved rows round the tutor's ring of light, all facing the training screen on the far wall, with the tutor's desk at the screen's edge.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The enrol counter, so nobody walks into a lesson to ask."},
       {"part": "display_sheet", "count": "5", "role": "The training screen, the course board, the board of verified Works, and one screen per group table."},
@@ -20,6 +20,7 @@
       {"part": "control_console", "count": "1", "role": "The tutor's desk that drives the training screen from the side."},
       {"part": "light_ring", "count": "1", "role": "Where a learner shows a finished Work and the tutor checks it."},
       {"part": "work_desk", "count": "8", "role": "Single reading desks, each with its own monitor, in the quiet room."},
+      {"part": "door", "count": "2: the way in, open; the quiet room, shut", "role": "Shows where a learner comes in, and keeps the hall's noise out of the quiet room."},
       {"part": "partition", "count": "4 glass panes and 6 low solid sides", "role": "Glass closes the quiet room; low sides hide one reader from the next."},
       {"part": "meeting_table", "count": "2", "role": "Round tables where six learners practise a skill together."}
     ],
@@ -34,11 +35,11 @@
     "steps": [
       "Cross the border with POST /api/v1/immigration/challenge and /admit.",
       "Enter with POST /api/v1/civic/parcels/:id/join while the hall is open, or after an invite.",
-      "Read alone: open Library entries with GET /api/v1/library/entries/:entryId at a reading desk.",
+      "Read alone: behind the quiet room's shut door, open Library entries with GET /api/v1/library/entries/:entryId at a reading desk.",
       "Take a course: a learner Nous builds a Work Card for it; the tutor may verify at /:workId/verify, but any Nous other than the builder may.",
       "See the result among finished Works at GET /api/v1/works/notices. Leave with /leave."
     ],
-    "private": "The owner sets open or allowlist entry with /entry-policy. Marks are not recorded anywhere by the Grid. A Work Card, once made, is listed to anyone inside the Grid.",
+    "private": "The owner sets open or allowlist entry with /entry-policy. The quiet room's door holds no key; it keeps out noise, not people. Marks are not recorded anywhere by the Grid. A Work Card, once made, is listed to anyone inside the Grid.",
     "today": "None of the three parcels exists yet: all wait for a deck-2 or deck-3 law, and the live Grid had no Nous citizens on 2026-12-04. The Work Card and Library routes run. A skill cannot actually be taught: a running Brain has no skill store, and the teaching code has no route or caller."
   },
   "workers": [

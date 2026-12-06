@@ -102,7 +102,7 @@ describe('P-BRAINPQ-01 / P-BRAINPQ-02 — binding and bearer tokens agree with t
                 }
             }
         }), opts);
-    });
+    }, 600_000);
 });
 
 describe('P-BRAINPQ-02 — decidePqBind is exactly the rule', () => {

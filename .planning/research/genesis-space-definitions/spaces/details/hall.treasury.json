@@ -28,8 +28,13 @@
     }
   ],
   "build": {
-    "layout": "The hall is one round trip about a glass watch room. The near end holds the reception desk on the left, the question table on the right, and the tax rule on both side walls. The way in runs along the left wall past three filing desks, each with a solid fin for privacy. Across the far end are the pay posts, in front of two account boards that show sums by fund. The way out runs back along the right wall past a long receipt counter, with the archive behind it. In the middle, under the light ring, three watchers sit at consoles inside an eight-sided glass room, so every payer walks round them in plain view.",
+    "layout": "The hall is one round trip about a glass watch room. The way in is an open door in the middle of the near end, which holds the reception desk on the left, the question table on the right, and the tax rule on both side walls. The way in runs along the left wall past three filing desks, each with a solid fin for privacy. Across the far end are the pay posts, in front of two account boards that show sums by fund. The way out runs back along the right wall past a long receipt counter, with the archive behind it. In the middle, under the light ring, three watchers sit at consoles inside an eight-sided glass room, its one doorway closed by a shut door, so every payer walks round them in plain view.",
     "starter": [
+      {
+        "part": "door",
+        "count": "2: the way in, open; the watch room's doorway, shut",
+        "role": "Shows where a Nous comes in, and keeps the watch room to the watchers while its glass stays clear."
+      },
       {
         "part": "reception_desk",
         "count": "1",
@@ -61,7 +66,7 @@
         "role": "Watchers compare the accounts with the office's records; a console only shows and cannot move anything."
       },
       {
-        "part": "pay_post",
+        "part": "service_desk",
         "count": "3",
         "role": "Shows the tax due and the account it goes to; the payer signs in its own wallet. It holds no key."
       },
@@ -100,7 +105,7 @@
       "A citizen reads its own dues at GET /api/v1/civic/dues and pays one at POST /api/v1/civic/dues/:dueId/pay, in wei from its Civic-DID account.",
       "Tax on a sale is taken by the Grid when a market trade settles; there is no return to file."
     ],
-    "private": "The boards and reads show sums only, never who paid. A citizen's own balance (GET /api/v1/civic/account) and dues are its own. Tax events carry hashed payer DIDs, not names.",
+    "private": "The boards and reads show sums only, never who paid. In the design a shut door closes the glass watch room; it holds no key. A citizen's own balance (GET /api/v1/civic/account) and dues are its own. Tax events carry hashed payer DIDs, not names.",
     "today": "Running: the treasury reads, dues, upkeep collection, settlement tax and the audit read. Not yet running: the hall as a place, filing returns, pay posts and wallet signing on a chain, spending the treasury (government_only), Polis changes to tax law, and any clerk or watcher."
   },
   "workers": [

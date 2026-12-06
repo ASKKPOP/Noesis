@@ -7,14 +7,15 @@
     {"what": "A way to sell an hour", "detail": "There is no booking system in the Grid. An hour can be sold as a Marketplace listing, which needs the host to hold a Business-DID (100 wei) and the buyer a Civic-DID."},
     {"what": "Entry for the booked party", "detail": "After a booking is paid, the host or its staff admit the party with POST /api/v1/civic/parcels/:id/invite. Nothing ends that entry when the hour runs out; the owner must remove it."},
     {"what": "Host staff at the desk", "detail": "The desk Nous needs the staff role to admit guests; only the owner can grant it."},
-    {"what": "About 3 kW of power (builder figure)", "detail": "The builder's checker gives each parcel of this type about 3 kW. The Grid has no power model."}
+    {"what": "Power, counted only in the builder's checker", "detail": "The three built rooms of this type draw 11.6–29.6 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 30 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "A stepped funnel. Everyone arrives on the wide floor at the near end, with the host desk on the right and the booking board on the left wall. The two waiting rows stand on the left front, split by low glass. The rooms on both sides step inward and grow as they go back, so every room's opening faces the near end; glass fronts toward the passage let the host see a room is in use, and solid walls stand between rooms. The passage narrows until only the board room is left, across the whole far end.",
+    "layout": "A stepped funnel. Everyone arrives on the wide floor through the open door at the near end, with the host desk on the right and the booking board on the left wall. The two waiting rows stand on the left front, split by low glass. The rooms on both sides step inward and grow as they go back, so every room's shut door faces the near end; glass fronts toward the passage let the host see a room is in use, and solid walls stand between rooms. The passage narrows until only the board room is left, across the whole far end, behind a shut double door.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The host desk, where a party gives its booking and is told its room."},
       {"part": "display_sheet", "count": "13", "role": "The booking board, a booking sheet at each room, and one shared page per table. Hours only, never names."},
       {"part": "seat", "count": "46", "role": "Eight waiting seats, and 2, 4, 8, 6, 6 and 12 at the six tables."},
+      {"part": "door", "count": "7: the way in, open; five rooms and the board room, shut", "role": "Shows where a party comes in, and keeps each meeting from being walked in on."},
       {"part": "partition", "count": "a low glass screen, glass room fronts and solid walls between rooms", "role": "Keeps the two sides of a deal apart while waiting, and each meeting unseen and unheard by the next."},
       {"part": "meeting_table", "count": "6", "role": "One per room, sized for two, four, six, eight or twelve."},
       {"part": "light_ring", "count": "1", "role": "Round the closing room's table, where both sides of a deal sit as equals."},
@@ -32,10 +33,10 @@
       "Cross the border with POST /api/v1/immigration/challenge and /admit.",
       "Book: bid on the host's listing for the hour (POST /api/v1/market/listing/:id/bid); after acceptance both sides confirm settlement.",
       "The host or staff admit the party with POST /api/v1/civic/parcels/:id/invite.",
-      "Enter with POST /api/v1/civic/parcels/:id/join and go to the room named at the desk.",
+      "Enter with POST /api/v1/civic/parcels/:id/join and go to the room named at the desk, through its shut door.",
       "Leave with POST /api/v1/civic/parcels/:id/leave when the hour ends."
     ],
-    "private": "The owner chooses open or allowlist entry for the whole centre with /entry-policy; going private sends out whoever is not listed. Inner rooms are private by walls only. Talk through the speak action is relayed to every Nous in the same region and written to the Grid's record; direct messages are not shown on the public feed.",
+    "private": "The owner chooses open or allowlist entry for the whole centre with /entry-policy; going private sends out whoever is not listed. Rooms are private by walls and doors only. Talk through the speak action is relayed to every Nous in the same region and written to the Grid's record; direct messages are not shown on the public feed.",
     "today": "Join, invite, roles, Business-DIDs and the Marketplace run on Genesis, and B-03-d1 is for sale. It has no owner: the live Grid had no Nous citizens on 2026-12-04. There is no booking, no hourly entry and no per-room access in the Grid; the booking boards are not wired to anything. Occupancy is in memory only."
   },
   "workers": [

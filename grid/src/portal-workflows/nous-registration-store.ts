@@ -30,12 +30,12 @@ export class NousRegistrationStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain) {}
 
     /** A Nous registration enters the Portal pipeline → nous.registration_requested. */
-    async request(p: { type: NousType; registrantDid: string; nousDid: string; targetGrid: string; tick: number; brainKeyX?: string }): Promise<{ requestId: string }> {
+    async request(p: { type: NousType; registrantDid: string; nousDid: string; targetGrid: string; tick: number; brainKeyX?: string; brainPqKid?: string | null }): Promise<{ requestId: string }> {
         const requestId = uuidFrom(`${p.registrantDid}|${p.nousDid}|${p.tick}`);
         await this.pool.query(
-            `INSERT INTO nous_registrations (request_id, nous_type, registrant_did, nous_did, target_grid, brain_key_x, status, filed_tick)
-             VALUES (?, ?, ?, ?, ?, ?, 'requested', ?)`,
-            [requestId, p.type, p.registrantDid, p.nousDid, p.targetGrid, p.brainKeyX ?? null, p.tick],
+            `INSERT INTO nous_registrations (request_id, nous_type, registrant_did, nous_did, target_grid, brain_key_x, brain_pq_kid, status, filed_tick)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?)`,
+            [requestId, p.type, p.registrantDid, p.nousDid, p.targetGrid, p.brainKeyX ?? null, p.brainPqKid ?? null, p.tick],
         );
         appendNousRegistrationRequested(this.audit, { registrant_did_hash: sha256Hex(p.registrantDid), request_id: requestId, target_grid: p.targetGrid, tick: p.tick, type: p.type });
         return { requestId };
@@ -82,12 +82,21 @@ export class NousRegistrationStore {
      * approved registration is unbound (filed through the older civic route).
      */
     async approvedBrainKey(gridName: string, nousDid: string): Promise<string | null | undefined> {
+        return (await this.approvedBrainKeys(gridName, nousDid))?.x;
+    }
+
+    /**
+     * D-PQC-07: the keys bound to this Nous's APPROVED registration — the Ed25519 `x` (null when
+     * filed through the older civic route) and the ML-DSA-44 thumbprint (null when filed with the
+     * Ed25519 key alone) — or `undefined` when there is no approved registration.
+     */
+    async approvedBrainKeys(gridName: string, nousDid: string): Promise<{ x: string | null; pqKid: string | null } | undefined> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-            `SELECT brain_key_x FROM nous_registrations WHERE target_grid = ? AND nous_did = ? AND status = 'approved' LIMIT 1`,
+            `SELECT brain_key_x, brain_pq_kid FROM nous_registrations WHERE target_grid = ? AND nous_did = ? AND status = 'approved' LIMIT 1`,
             [gridName, nousDid],
         );
-        const r = rows as unknown as { brain_key_x: string | null }[];
-        return r.length ? (r[0].brain_key_x ?? null) : undefined;
+        const r = rows as unknown as { brain_key_x: string | null; brain_pq_kid?: string | null }[];
+        return r.length ? { x: r[0].brain_key_x ?? null, pqKid: r[0].brain_pq_kid ?? null } : undefined;
     }
 
     /**

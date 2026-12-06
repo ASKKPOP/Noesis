@@ -143,3 +143,13 @@ jobs:
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-brain-pq-key-real-mysql.ts
+
+      - name: Brain key code and hybrid civic oath on real MySQL 8.0 (migrations 96, 97, ML-DSA key bound at issuance)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-civic-oath-pq-real-mysql.ts

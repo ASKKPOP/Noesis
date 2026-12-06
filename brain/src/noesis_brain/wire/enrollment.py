@@ -21,6 +21,12 @@ D-PQC-06: the Brain also holds an ML-DSA-44 bearer-token key (`brain-token-pq.ke
 seed, mode 0600) and binds it once with `bind_pq_key`, a request signed by both keys. Bound, its
 bearer tokens are signed with ML-DSA-44 and the Grid refuses its Ed25519 tokens. A Grid that has
 no such route (404, deployed before D-PQC-06) keeps the Brain on Ed25519 tokens.
+
+D-PQC-07: the sponsor files the Brain's **key code** — its Ed25519 public key, a dot, and its
+ML-DSA-44 key's RFC 7638 thumbprint (`public_key_code`; also written to `brain-key-code` for the
+app to show). The Civic-DID request adds the **hybrid oath**: both keys sign the oath text with
+this Nous and that ML-DSA key (`oath_v2_message`). A Grid issues an approval filed by key code
+only on it, and the Brain's token row then starts with the ML-DSA key bound.
 """
 
 from __future__ import annotations
@@ -48,6 +54,8 @@ KEY_FILENAME = "brain-wire.key"
 PQ_KEY_FILENAME = "brain-token-pq.key"
 PQ_BIND_PURPOSE = "noesis-brain-pq-key-v1"
 CIVIC_DID_FILENAME = "civic-did"
+KEY_CODE_FILENAME = "brain-key-code"
+OATH_V2_PURPOSE = "noesis-civic-oath-v2"
 NOUS_CIVIC_OATH = "I pledge to uphold the Genesis Grid civic charter."
 APPROVAL_POLL_SECONDS = 30.0
 
@@ -82,6 +90,20 @@ def public_jwk(key: SigningKey) -> dict[str, str]:
     return suite.public_jwk(key)
 
 
+def public_key_code(key: SigningKey, pq_key: Any) -> str:
+    """The key code the sponsor files (P-OATHPQ-01): the Ed25519 `x`, a dot, the ML-DSA-44 thumbprint."""
+    return f"{public_key_x(key)}.{suite.pq_kid(pq_key)}"
+
+
+def write_key_code(data_dir: str, key: SigningKey, pq_key: Any) -> str:
+    """Write the key code (public) where the app reads it; return it."""
+    code = public_key_code(key, pq_key)
+    path = Path(data_dir) / KEY_CODE_FILENAME
+    if not path.exists() or path.read_text().strip() != code:
+        path.write_text(code + "\n")
+    return code
+
+
 def load_cached_civic_did(data_dir: str) -> str | None:
     path = Path(data_dir) / CIVIC_DID_FILENAME
     return path.read_text().strip() or None if path.exists() else None
@@ -114,20 +136,45 @@ def _json(resp: httpx.Response) -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
+def oath_v2_message(nous_did: str, pq_key: Any) -> bytes:
+    """The text both hybrid oath signatures cover:
+    JSON.stringify({purpose, existence_did, civic_oath, pq_public_key_jwk})."""
+    return json.dumps(
+        {
+            "purpose": OATH_V2_PURPOSE,
+            "existence_did": nous_did,
+            "civic_oath": NOUS_CIVIC_OATH,
+            "pq_public_key_jwk": suite.pq_public_jwk(pq_key),
+        },
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+def civic_did_request_body(nous_did: str, key: SigningKey, pq_key: Any | None) -> dict[str, Any]:
+    """The Civic-DID request: the Ed25519 oath (every Grid checks it) and, with an ML-DSA-44 key,
+    the hybrid oath (D-PQC-07; a Grid before it ignores the extra fields)."""
+    body: dict[str, Any] = {
+        "existence_did": nous_did,
+        "civic_oath": NOUS_CIVIC_OATH,
+        "existence_public_key_jwk": public_jwk(key),
+        "existence_key_signature": suite.sign_compact(key, NOUS_CIVIC_OATH.encode("utf-8")),
+    }
+    if pq_key is not None:
+        message = oath_v2_message(nous_did, pq_key)
+        body["pq_public_key_jwk"] = suite.pq_public_jwk(pq_key)
+        body["oath_signature"] = _b64url_no_pad(key.sign(message).signature)
+        body["oath_signature_pq"] = _b64url_no_pad(suite.pq_sign(pq_key, message))
+    return body
+
+
 async def _request_civic_did_once(
-    client: httpx.AsyncClient, grid_url: str, nous_did: str, key: SigningKey,
+    client: httpx.AsyncClient, grid_url: str, nous_did: str, key: SigningKey, pq_key: Any | None = None,
 ) -> tuple[str, str | None]:
     """One issuance attempt: classify()'s answer; a network failure is ("wait", ...)."""
-    signature = suite.sign_compact(key, NOUS_CIVIC_OATH.encode("utf-8"))
     try:
         resp = await client.post(
             f"{grid_url}/api/v1/registry/civic-did/request",
-            json={
-                "existence_did": nous_did,
-                "civic_oath": NOUS_CIVIC_OATH,
-                "existence_public_key_jwk": public_jwk(key),
-                "existence_key_signature": signature,
-            },
+            json=civic_did_request_body(nous_did, key, pq_key),
             timeout=10.0,
         )
     except httpx.TransportError as e:
@@ -170,13 +217,15 @@ async def enroll(
     nous_did: str,
     data_dir: str,
     key: SigningKey,
+    pq_key: Any | None = None,
     client: httpx.AsyncClient | None = None,
     poll_seconds: float = APPROVAL_POLL_SECONDS,
 ) -> str:
     """Obtain this Nous's Civic-DID and register the Brain key. Returns the Civic-DID.
 
     Waits (polling) while the Portal registration is still unapproved, logging the
-    public key the sponsor must file. Raises EnrollmentError on any other refusal.
+    key code the sponsor must file (the Ed25519 key alone without `pq_key`). Raises
+    EnrollmentError on any other refusal.
     """
     owns_client = client is None
     client = client or httpx.AsyncClient()
@@ -184,7 +233,7 @@ async def enroll(
         civic_did = load_cached_civic_did(data_dir)
         announced: set[str] = set()
         while civic_did is None:
-            outcome, detail = await _request_civic_did_once(client, grid_url, nous_did, key)
+            outcome, detail = await _request_civic_did_once(client, grid_url, nous_did, key, pq_key)
             if outcome == "issued":
                 civic_did = detail
             elif outcome == "refused":
@@ -195,8 +244,8 @@ async def enroll(
                     if detail == "portal_approval_required":
                         log.warning(
                             "[Brain] %s has no approved registration yet. File one in the Portal "
-                            "(Account → Register a Nous) with this Brain public key: %s — waiting for approval…",
-                            nous_did, public_key_x(key),
+                            "(Account → Register a Nous) with this Brain key code: %s — waiting for approval…",
+                            nous_did, public_key_x(key) if pq_key is None else public_key_code(key, pq_key),
                         )
                     else:
                         log.warning("[Brain] The Grid cannot answer now (%s); trying again every %ss…",

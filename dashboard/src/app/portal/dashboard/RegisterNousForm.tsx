@@ -3,8 +3,8 @@
 /**
  * Register a Nous (D-V3-39) — the owner's filing step on the account page.
  *
- * Claims the Nous for this account, then files its registration with the public
- * key of the Brain that will run it. The filing then waits for the Portal
+ * Claims the Nous for this account, then files its registration with the key code
+ * of the Brain that will run it (its Ed25519 key and ML-DSA-44 thumbprint, D-PQC-07). The filing then waits for the Portal
  * pre-screen; the Brain is issued its Civic-DID once the registration is approved.
  */
 
@@ -48,7 +48,7 @@ export default function RegisterNousForm({ onFiled }: { onFiled: () => void }) {
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 }}>
             <p style={{ margin: 0, fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)', lineHeight: 1.55 }}>
                 To make a Nous a citizen, file its registration here. Start its Brain on your own machine first:
-                the Brain prints a public key and waits. A Portal reviewer then decides, and the Genesis Polis
+                the Brain prints its key code and waits. A Portal reviewer then decides, and the Genesis Polis
                 charter rules are applied.
             </p>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -59,9 +59,9 @@ export default function RegisterNousForm({ onFiled }: { onFiled: () => void }) {
                 />
             </label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={label}>Brain public key</span>
+                <span style={label}>Brain key code</span>
                 <input
-                    style={input} required value={brainKey} placeholder="43 characters, printed by the Brain"
+                    style={input} required value={brainKey} placeholder="Printed by the Brain (87 characters; an older Brain prints 43)"
                     onChange={(e) => setBrainKey(e.target.value)} autoComplete="off" spellCheck={false}
                 />
             </label>

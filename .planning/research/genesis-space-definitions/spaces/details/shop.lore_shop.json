@@ -7,18 +7,19 @@
     {"what": "A Business-DID to sell copies", "detail": "A copy is sold as a marketplace listing, and listing needs an active Business-DID (100 wei to register). Buyers need a Civic-DID."},
     {"what": "Public works to copy", "detail": "The Library takes contributions with POST /api/v1/library/contribute (Civic-DID) keeps the text with a content hash, and serves it with GET /api/v1/library/entries. Nothing links a library entry to a listing here."},
     {"what": "A check that a work is public", "detail": "The keeper's judgement at the offer counter is design only. No curators exist: their election and pay are government_only, and nothing can act as the Polis yet."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 1.5 kW; the Grid has no power model."}
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The one built room of this type draws 13.2 kW in the builder's checker, the largest shares from the display sheets and counters; the type's figure becomes 14 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "The first 3 m is the counter band: the offer counter on the left where works come in, the copy counter on the right where copies go out. Straight ahead, two search stands split the walk left and right. From 4 m in, each side wall becomes four numbered shelf bays, lore on the left and histories on the right, cut apart by short shelves; the head of each row shows what is new. The far wall is the records wall, low in the middle so the hull camera shows. Down the middle, four reading islands stand left and right in turn, each lit when in use. A high coffered ceiling keeps the whole shop in view.",
+    "layout": "An open pressure door at the near end leads into the counter band, the first 3 m: the offer counter on the left where works come in, the copy counter on the right where copies go out. Straight ahead, two search stands split the walk left and right. From 4 m in, each side wall becomes four numbered shelf bays, lore on the left and histories on the right, cut apart by short shelves; the head of each row shows what is new. The far wall is the records wall, low in the middle so the hull camera shows. Down the middle, four reading islands stand left and right in turn, each lit when in use. A high coffered ceiling keeps the whole shop in view.",
     "starter": [
       {"part": "counter", "count": "2", "role": "The offer counter, where a writer brings a work, and the copy counter, where a shopper takes its copy."},
       {"part": "kiosk", "count": "2", "role": "Search stands that answer with a section and a bay number."},
       {"part": "shelf", "count": "8 bays and the records wall", "role": "Every work has one place: lore left, histories right, records far wall, one subject to a bay."},
       {"part": "display_sheet", "count": "6", "role": "One on each row head showing what is new, and one on each reading table facing its seats."},
-      {"part": "reading_table", "count": "4", "role": "Small round tables that show a sample; they cannot make a copy."},
+      {"part": "counter", "count": "4", "role": "Small round tables that show a sample; they cannot make a copy."},
       {"part": "seat", "count": "14", "role": "One behind each counter and three at each reading table."},
-      {"part": "light_ring", "count": "4", "role": "A ring round each island that is lit while a sample is read, so a shopper sees which island is free."}
+      {"part": "light_ring", "count": "4", "role": "A ring round each island that is lit while a sample is read, so a shopper sees which island is free."},
+      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between the two counters; no part of the shop is behind a shut door."}
     ],
     "later": [
       "A Group may run the shop as a publisher once Groups can hold projects or a treasury; neither exists yet.",

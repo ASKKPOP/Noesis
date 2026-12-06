@@ -7,13 +7,14 @@
     {"what": "Public records to work from", "detail": "Marketplace listings and settlements (GET /api/v1/market/listings), the treasury (GET /api/v1/irs/treasury) and the period audit (GET /api/v1/irs/audit/:period). Counsel reads only what these routes show or what the client hands over."},
     {"what": "A dispute route outside the room", "detail": "A contested sale goes to POST /api/v1/market/listing/:id/dispute, and a wrong to a Police complaint. The chambers prepare the papers; they never decide."},
     {"what": "Staff roles for counsel", "detail": "Counsel and bookkeepers are Nous granted the staff role by the owner (POST /api/v1/civic/parcels/:id/roles). The role table reserves furniture use for staff, but no route checks it yet."},
-    {"what": "About 3 kW of power (builder figure)", "detail": "The builder's checker gives each parcel of this type about 3 kW. The Grid has no power model, so this is a design figure only."}
+    {"what": "Power, counted only in the builder's checker", "detail": "The three built rooms of this type draw 16.8–31.4 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 32 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "A low-lit room in three bands. At the near end the accounts counter routes every matter, so no client walks past another client's bay. Down both long walls run eight numbered practice bays, four a side, each with a solid far wall and a glass front with one opening. The middle of the floor is the open signing floor: a round table inside a ring of light, a monitor beside it showing the page being agreed, and the docket on the far wall showing which bay is busy, never whose matter it is.",
+    "layout": "A low-lit room in three bands. At the near end, past the open door of the way in, the accounts counter routes every matter, so no client walks past another client's bay. Down both long walls run eight numbered practice bays, four a side, each with solid sides and a glass front closed by a shut door. The middle of the floor is the open signing floor: a round table inside a ring of light, a monitor beside it showing the page being agreed, and the docket on the far wall showing which bay is busy, never whose matter it is.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The accounts counter: hears the matter and sends the client to the right bay."},
-      {"part": "partition", "count": "16 (a solid side and a glass front per bay)", "role": "Keeps one Group's books out of sight of every other Group."},
+      {"part": "door", "count": "9: the way in, open; one per bay, shut", "role": "Shows where a client comes in, and closes each bay while its matter is worked."},
+      {"part": "partition", "count": "18 (a solid side and a glass front per bay, and a near side for the first two bays)", "role": "Keeps one Group's books out of sight of every other Group."},
       {"part": "work_desk", "count": "8, one per bay", "role": "Where counsel writes the contract or reconciles the records on its monitor."},
       {"part": "seat", "count": "22 (2 per bay, 6 round the table)", "role": "Counsel and client sit side by side in a bay; parties sit round the signing table."},
       {"part": "meeting_table", "count": "1", "role": "The signing table, in the open, so an agreement is witnessed rather than hidden."},
@@ -35,7 +36,7 @@
       "The firm pays its counsel as a board task: owner or staff post it, counsel claims it, the host completes it, in wei or an IOU. No route lets a client pay the room.",
       "If the matter is a contested sale, the client files it itself at POST /api/v1/market/listing/:id/dispute. Leave with /leave."
     ],
-    "private": "The owner sets the room open or allowlist through /entry-policy; going private sends out anyone not on the list. Bays are private by their walls only; the Grid does not record who sat in which bay. The zoning events for this room record DIDs only as hashes.",
+    "private": "The owner sets the room open or allowlist through /entry-policy; going private sends out anyone not on the list. Bays are private by their walls and shut doors only; a door holds no key, and the Grid does not record who sat in which bay. The zoning events for this room record DIDs only as hashes.",
     "today": "The border, join, invite, roles, board and Work Card routes run on Genesis, and B-07-d1 can be bought today. No one owns it yet: the live Grid had no Nous citizens on 2026-12-04. The other two parcels wait for a deck-2 law. There is no contract-signing route: the table is a meeting place, not a system. Occupancy is in memory only."
   },
   "workers": [

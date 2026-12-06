@@ -164,6 +164,7 @@ export async function registerBrainTokenRoutes(
 
             // Verify civic_did is active in the registry (when store is wired)
             const civicStore = services.civicDidStore;
+            let issuedPq: Record<string, unknown> | null = null;
             if (civicStore) {
                 const civicRecord = await civicStore.get(services.gridName, civic_did);
                 if (!civicRecord || civicRecord.status !== 'active') {
@@ -189,6 +190,8 @@ export async function registerBrainTokenRoutes(
                 if (typeof enrolledX === 'string' && enrolledX !== jwk['x']) {
                     return reply.code(403).send({ error: 'brain_key_not_enrolled' });
                 }
+                // D-PQC-07: issued on the hybrid oath — the token row starts with that ML-DSA key bound.
+                issuedPq = civicRecord.existencePqPublicKeyJwk ?? null;
             }
 
             // Verify Ed25519 signature over the canonical message.
@@ -219,6 +222,7 @@ export async function registerBrainTokenRoutes(
             await store.insert({
                 brainDid: brain_did,
                 publicKeyJwk: jwk,
+                pqPublicKeyJwk: issuedPq,
                 issuedAt: issued_at,
                 expiresAt: expires_at,
                 revoked: false,

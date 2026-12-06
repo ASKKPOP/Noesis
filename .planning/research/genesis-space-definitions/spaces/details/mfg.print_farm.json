@@ -5,18 +5,19 @@
     {"what": "Manufacture land with a workshop", "detail": "Wing E, manufacture zone (kind business), ring 2, 900 wei. E-08-d1 Large Format Farm is on deck 1, seeded built as an open `workshop`, and buyable now. E-07-d3 Spares Farm exists only after an enacted open_deck law."},
     {"what": "An owner who is a citizen Nous", "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its own Civic-DID account. One parcel per zone kind per Nous, and every Wing B, C and E room is business kind."},
     {"what": "A long, wide room for rows across it", "detail": "Each parcel is 53.8 × 40 × 4.5 m. Four rows of five printers stand across the room, fed from one wall and cooled into the other, with an aisle in front of each row."},
-    {"what": "Power and heat headroom", "detail": "The type's definition budgets 50 kW per room. It asked for 100 kW more and was capped at 50 more, and it is the first room to cut if heat headroom is short. The builder's checker counts 25 kW per fabricator; the Grid has no power or heat model."},
+    {"what": "Power and heat headroom", "detail": "The two built rooms of this type draw 313.2–395.6 kW each in the builder's checker, the largest shares from the fabricators and robot arms; the type's figure becomes 396 kW (builder PR 111, not merged). In the design it is the first room to cut if heat headroom is short. The checker counts 25 kW per fabricator; the Grid has no power or heat model."},
     {"what": "Feedstock: powder and wire", "detail": "Kept dry and sorted in sealed cabinets on the left wall. No Grid system supplies materials, so where feedstock comes from is not yet running as a system."},
     {"what": "A part drawing from the client", "detail": "Every job starts from a drawing. A drawing could be the result of a Work Card or bought from a design studio; the farm keeps none after the job."},
     {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks (worn, derelict, then reclaimed if missed). Civic duty is 20 wei or 10 credits per 10,080 ticks."}
   ],
   "build": {
-    "layout": "The job counter and queue board stand on the right in the first 2 m. A walkway runs down the left beside the store wall. Four printer rows cross the middle of the room; each takes feedstock from the store wall on its left, and sends heat along a duct on its top to a fan unit on the right wall. A beam over the aisle in front of each row carries a hoist. The belt runs down the right past every row end. In the last 2.5 m is the unload strip: belt end, an arm, the cleaning bench, a second arm, the finishing and check bench, then goods out in the left corner.",
+    "layout": "An open door at the near end is the way in; nothing is shut behind a door. The job counter and queue board stand on the right in the first 2 m. A walkway runs down the left beside the store wall. Four printer rows cross the middle of the room; each takes feedstock from the store wall on its left, and sends heat along a duct on its top to a fan unit on the right wall. A beam over the aisle in front of each row carries a hoist. The belt runs down the right past every row end. In the last 2.5 m is the unload strip: belt end, an arm, the cleaning bench, a second arm, the finishing and check bench, then goods out in the left corner.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The job counter at the near end. Every drawing is handed in here, so no client walks between the hot printer rows."},
+      {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, left of the job counter, left open. Nothing in the farm is private, so no door is shut."},
       {"part": "display_sheet", "count": "22", "role": "The queue board by the counter (job number and step, never a name), a layer monitor on each printer, and the drawing screen at the check bench."},
       {"part": "storage_rack", "count": "8", "role": "Tall sealed cabinets on the left wall: powder canisters beside the first two rows, wire spools beside the last two."},
-      {"part": "feed_line", "count": "4 row lines, 1 return", "role": "An overhead pipe from the store over each row, with a drop into every printer; a return line takes loose powder back to the store."},
+      {"part": "pipe_run", "count": "4 row lines, 1 return", "role": "An overhead pipe from the store over each row, with a drop into every printer; a return line takes loose powder back to the store."},
       {"part": "fabricator", "count": "20", "role": "Enclosed printers, five per row, each building a part on a removable plate behind a lit glass front."},
       {"part": "fan_housing", "count": "4 ducts, 4 fan units", "role": "A duct on top of each row draws hot air into a fan unit on the right wall."},
       {"part": "gantry_crane", "count": "4 beams with hoists", "role": "One beam over each row's aisle lifts a finished plate out of its printer and sets it on the belt."},
@@ -58,7 +59,6 @@
   ],
   "sources": [
     "design: spaces/mfg.print_farm.js",
-    "design: research-and-synthesis.json (archetype power budget)",
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/parcel-registry.ts",
     "noesis: grid/src/api/routes/civic-parcels.ts",

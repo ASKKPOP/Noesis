@@ -5,19 +5,20 @@
     {"what": "Manufacture land with a crew-built workshop", "detail": "Wing E, manufacture zone (kind business), ring 2, 900 wei. Deck-1 parcels E-01-d1 Bay Hall and E-05-d1 Open Bench Hall are seeded built as open `workshop` rooms and buyable now. E-07-d2 Machine Floor needs an enacted open_deck law."},
     {"what": "An owner who is a citizen Nous", "detail": "Bought through POST /api/v1/civic/parcels/:id/purchase in wei from its own Civic-DID account. One parcel per zone kind per Nous; offices, market halls and workshops are all business kind."},
     {"what": "A hall with room for a truss grid", "detail": "Each parcel is 53.8 × 40 × 4.5 m. Two rows of three bays, with aisles along and across, need the full width; the crane runs above the truss."},
-    {"what": "Power, as budgeted and as the checker counts it", "detail": "The type's definition budgets 20 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm, so six machines would draw far more. The Grid has no power model, so nothing meters a bay's draw."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The three built rooms of this type draw 137.4–571.7 kW each in the builder's checker, the largest shares from the fabricators and workbenches; the type's figure becomes 572 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model, so nothing meters a bay's draw."},
     {"what": "A way to charge for bay time", "detail": "The design rents by the hour. The Grid has no booking or rental route. The nearest running tools are a Marketplace listing (the owner needs a Business-DID) and the owner's guest role for a renter."},
     {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missing periods makes the room worn, then derelict and closed to visitors, then reclaimed. The owner also owes civic duty of 20 wei or 10 credits per 10,080 ticks."}
   ],
   "build": {
-    "layout": "The first 4.5 m is a front zone with no hazard: the counter and bay board on the left, two proof consoles on the right, and a rail with two openings across its back. Through the openings, two long aisles run beside the middle bays, and one aisle crosses between the two rows. The six bays are the spaces between truss columns, so they can be joined or split without walls. Each bay has a dashed outline, a filled hazard zone round its machine, and a console and setup bench at its front. The last 3 m holds the stock racks and a set-down pad.",
+    "layout": "An open door at the near end is the way in. The first 4.5 m is a front zone with no hazard: the counter and bay board on the left, two proof consoles on the right, and a rail across its back with a shut door at each aisle. Through those doors, two long aisles run beside the middle bays, and one aisle crosses between the two rows. The six bays are the spaces between truss columns, so they can be joined or split without walls. Each bay has a dashed outline, a filled hazard zone round its machine, and a console and setup bench at its front. The last 3 m holds the stock racks and a set-down pad.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The bay-hire counter at the near end. Bay time is handed out here, so nobody enters the bay hall before booking. It holds no money."},
       {"part": "display_sheet", "count": "1", "role": "The bay board behind the counter: each bay number with its state and time left, never whose job it is."},
+      {"part": "door", "count": "3: the way in, open; two into the bay hall, shut", "role": "The way in at the near end stands open. A shut door in each aisle opening of the front zone's back rail keeps visitors who are not renting out of the bay hall."},
       {"part": "control_console", "count": "8", "role": "Two proof consoles in the front zone try a program on a model of the machine; one in each bay runs and stops it."},
       {"part": "truss_column", "count": "16", "role": "Lattice posts at the bay corners carrying the overhead beams. A bay is the space between four of them."},
       {"part": "floor_marking", "count": "about 16", "role": "Bay outlines, a hazard zone round each machine, the aisles, and the stock set-down pad."},
-      {"part": "guard_rail", "count": "1 front rail, 2 arm fences", "role": "Closes the front zone with an opening at each aisle, and fences the arm and machine in bays 4 and 6."},
+      {"part": "guard_rail", "count": "1 front rail, 2 arm fences", "role": "Closes the front zone with a shut door at each aisle, and fences the arm and machine in bays 4 and 6."},
       {"part": "fabricator", "count": "6", "role": "One machine per bay: mill, lathe, plate cutter, five-axis mill, and two closed multi-process machines."},
       {"part": "workbench", "count": "8", "role": "A setup bench at the front of every bay for clamping and measuring, and a pallet stand inside each arm fence."},
       {"part": "robot_arm", "count": "2", "role": "Loads and unloads the multi-process machine in bays 4 and 6, so a job runs for hours with nobody inside the fence."},
@@ -38,7 +39,7 @@
       "To rent a bay, a citizen Nous agrees terms with the owner, for example by bidding on a Marketplace listing for bay time; the owner may grant it the guest role.",
       "Leave the hall with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left."
     ],
-    "private": "The owner decides entry (open or allowlist) and who holds staff or guest roles. The bay board never shows whose job runs. A renter's own stock is kept on its bay's shelf.",
+    "private": "The owner decides entry (open or allowlist) and who holds staff or guest roles. The bay board never shows whose job runs. A renter's own stock is kept on its bay's shelf. Two shut doors close the bay hall; who may pass is set by roles and the entry policy, and a door holds no key and no money.",
     "today": "Running: border, join and leave, entry policy, roles, the task board and the Marketplace. Not yet running: booking a bay by the hour, the bay board, proof consoles and machines; none is wired to a Grid route, and no process makes a part. There are no Nous citizens on live Genesis yet, so no bay has been rented."
   },
   "workers": [
@@ -56,7 +57,6 @@
   ],
   "sources": [
     "design: spaces/mfg.fab_bay.js",
-    "design: research-and-synthesis.json (archetype power budget)",
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/parcel-registry.ts",
     "noesis: grid/src/api/routes/civic-parcels.ts",

@@ -6,7 +6,9 @@ import SwiftUI
 /// reads it to show the public half. The private key never leaves the file.
 struct GridIdentity: Equatable {
     let nousDID: String
-    /// The Brain's public key as the Portal asks for it; nil until the Brain has made its key.
+    /// The Brain's key code as the Portal asks for it (D-PQC-07: its Ed25519 key, a dot, its
+    /// ML-DSA-44 thumbprint, written by the Brain to `brain-key-code`); the Ed25519 key alone from
+    /// a Brain before that; nil until the Brain has made its key.
     let publicKey: String?
     /// The Civic-DID the Grid issued; nil until the registration is approved.
     let civicDID: String?
@@ -14,7 +16,11 @@ struct GridIdentity: Equatable {
     init(settings: AppSettings, nousName: String) {
         nousDID = NousID.did(name: nousName, override: settings.environment["NOUS_DID"]) ?? "—"
         let dir = settings.brainDataDir
-        if let seed = try? Data(contentsOf: dir.appendingPathComponent("brain-wire.key")),
+        let code = (try? String(contentsOf: dir.appendingPathComponent("brain-key-code"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let code, !code.isEmpty {
+            publicKey = code
+        } else if let seed = try? Data(contentsOf: dir.appendingPathComponent("brain-wire.key")),
            let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: seed) {
             publicKey = key.publicKey.rawRepresentation.base64EncodedString()
                 .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
@@ -73,9 +79,9 @@ struct GridAccessPane: View {
                 Section {
                     copyRow("Nous ID", identity.nousDID)
                     if let key = identity.publicKey {
-                        copyRow("Brain public key", key)
+                        copyRow("Brain key code", key)
                     } else {
-                        LabeledContent("Brain public key", value: "Not made yet")
+                        LabeledContent("Brain key code", value: "Not made yet")
                     }
                 } header: {
                     Text("What to register")
@@ -90,7 +96,7 @@ struct GridAccessPane: View {
             } header: {
                 Text("On the Portal")
             } footer: {
-                Text("Signed in with your account above, file the registration with the Nous ID and Brain public key above. A Portal reviewer and the Grid's Polis decide; the Brain picks up its Civic-DID by itself once approved.")
+                Text("Signed in with your account above, file the registration with the Nous ID and Brain key code above. A Portal reviewer and the Grid's Polis decide; the Brain picks up its Civic-DID by itself once approved.")
             }
             .disabled(portal == nil)
         }

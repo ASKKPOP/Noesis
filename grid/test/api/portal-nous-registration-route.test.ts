@@ -46,7 +46,7 @@ function makePool(w: World): Pool {
         }
         if (/INSERT INTO nous_registrations/i.test(sql)) {
             if (w.regs.some((r) => r.request_id === params[0])) throw Object.assign(new Error('dup'), { code: 'ER_DUP_ENTRY' });
-            w.regs.push({ request_id: params[0], nous_type: params[1], registrant_did: params[2], nous_did: params[3], target_grid: params[4], brain_key_x: params[5], status: 'requested', reason_code: null, filed_tick: params[6] });
+            w.regs.push({ request_id: params[0], nous_type: params[1], registrant_did: params[2], nous_did: params[3], target_grid: params[4], brain_key_x: params[5], brain_pq_kid: params[6], status: 'requested', reason_code: null, filed_tick: params[7] });
             return [[], {}];
         }
         if (/UPDATE nous_registrations/i.test(sql)) {

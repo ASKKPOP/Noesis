@@ -132,23 +132,38 @@ async fn post(client: &reqwest::Client, url: &str, body: &Value) -> Result<(i64,
     Ok((status, response.text().await.unwrap_or_default()))
 }
 
+/// `write_key_code` (D-PQC-07): write the key code (public) where the app reads it; return it.
+pub fn write_key_code(data_dir: &Path, key: &SigningKey, pq_key: &PqKey) -> std::io::Result<String> {
+    let code = enroll::public_key_code(key, pq_key);
+    let path = data_dir.join(enroll::KEY_CODE_FILENAME);
+    if std::fs::read_to_string(&path).map(|s| s.trim() != code).unwrap_or(true) {
+        std::fs::write(&path, format!("{code}\n"))?;
+    }
+    Ok(code)
+}
+
 /// `enroll`: obtain the Civic-DID and register the Brain key; returns the Civic-DID. Waits
 /// (polling every `poll`) while approval is pending or the Grid cannot answer; `say` is told each
-/// new reason once (the public key to file, when approval is pending). Caches the Civic-DID only
-/// after the token key is registered.
+/// new reason once (the key code to file, when approval is pending). Caches the Civic-DID only
+/// after the token key is registered. With `pq_key` the request carries the hybrid oath (D-PQC-07).
+#[allow(clippy::too_many_arguments)]
 pub async fn enroll_with(
     client: &reqwest::Client,
     grid_url: &str,
     nous_did: &str,
     data_dir: &Path,
     key: &SigningKey,
+    pq_key: Option<&PqKey>,
     poll: Duration,
     say: &(dyn Fn(String) + Send + Sync),
 ) -> Result<String, Refused> {
     let mut civic_did = load_cached_civic_did(data_dir);
     let mut announced: Vec<String> = Vec::new();
     while civic_did.is_none() {
-        let request = enroll::civic_did_request(nous_did, key);
+        let request = match pq_key {
+            Some(pq) => enroll::civic_did_request_pq(nous_did, key, pq),
+            None => enroll::civic_did_request(nous_did, key),
+        };
         let outcome = match post(client, &format!("{grid_url}/api/v1/registry/civic-did/request"), &request).await {
             Ok((status, text)) => enroll::classify(status, &enroll::read_body(&text)),
             Err(unreachable) => Outcome::Wait(unreachable),
@@ -161,8 +176,8 @@ pub async fn enroll_with(
                     say(if why == "portal_approval_required" {
                         format!(
                             "[Brain] {nous_did} has no approved registration yet. File one in the Portal \
-                             (Account → Register a Nous) with this Brain public key: {} — waiting for approval…",
-                            enroll::public_key_x(key)
+                             (Account → Register a Nous) with this Brain key code: {} — waiting for approval…",
+                            pq_key.map_or_else(|| enroll::public_key_x(key), |pq| enroll::public_key_code(key, pq))
                         )
                     } else {
                         format!("[Brain] The Grid cannot answer now ({why}); trying again every {}s…", poll.as_secs())

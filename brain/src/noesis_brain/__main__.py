@@ -611,13 +611,18 @@ async def create_brain_app_from_env() -> BrainApp:
         # Civic-DID and registers its token key.
         enroll_dir = os.environ.get(BRAIN_DATA_DIR_ENV) or None
         enrolled_key = None
+        pq_key = None
         if enroll_dir:
             from noesis_brain.wire import enrollment  # noqa: PLC0415
+            # D-PQC-07: the ML-DSA-44 token key exists before enrolment — its thumbprint is half of
+            # the key code the sponsor files, and the hybrid oath is signed with it.
+            pq_key = enrollment.load_or_create_pq_key(enroll_dir)
             if not civic_did:
                 enrolled_key = enrollment.load_or_create_brain_key(enroll_dir)
+                enrollment.write_key_code(enroll_dir, enrolled_key, pq_key)
                 try:
                     civic_did = await enrollment.enroll(
-                        grid_url=grid_url, nous_did=nous_did, data_dir=enroll_dir, key=enrolled_key,
+                        grid_url=grid_url, nous_did=nous_did, data_dir=enroll_dir, key=enrolled_key, pq_key=pq_key,
                     )
                 except enrollment.EnrollmentError as refused:
                     log.error("GRID_REFUSED: %s", refused)
@@ -627,6 +632,7 @@ async def create_brain_app_from_env() -> BrainApp:
                 # A Civic-DID given by hand: this Brain still signs only with its own key
                 # (D-PQC-01). A Civic-DID issued to an enrolled key accepts only that key.
                 enrolled_key = enrollment.load_or_create_brain_key(enroll_dir)
+                enrollment.write_key_code(enroll_dir, enrolled_key, pq_key)
         if civic_did and nous_did:
             from noesis_brain.wire.client import GridWireClient  # noqa: PLC0415
             from noesis_brain.wire.token_manager import TokenManager  # noqa: PLC0415
@@ -643,8 +649,7 @@ async def create_brain_app_from_env() -> BrainApp:
             signing_key = enrolled_key
             # D-PQC-06: bind the ML-DSA-44 token key (once; the same key again is accepted) and
             # sign bearer tokens with it. A Grid without the route keeps Ed25519 tokens.
-            # (enroll_dir is set, so `enrollment` was imported above.)
-            pq_key = enrollment.load_or_create_pq_key(enroll_dir)
+            # (enroll_dir is set, so `enrollment` was imported and pq_key loaded above.)
             try:
                 if not await enrollment.bind_pq_key(
                     grid_url=grid_url, nous_did=nous_did, key=signing_key, pq_key=pq_key,

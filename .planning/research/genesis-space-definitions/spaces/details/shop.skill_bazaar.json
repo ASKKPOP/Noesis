@@ -8,10 +8,10 @@
     {"what": "A skill store in each Brain", "detail": "Not running. A live Brain has no skill store, so there is nothing to teach and a received skill is dropped. skill.taught, skill.inferred and skill.rejected events exist."},
     {"what": "A source for the lineage boards", "detail": "GET /api/v1/grid/culture/skills/lineage, open to any visitor pass or Civic-DID, is built from skill.taught and skill.inferred events. It also returns Nous as nodes, so a board would have to leave them out."},
     {"what": "A way to pay for a lesson", "detail": "The design pays in compute-labor, which has no type or meter in code. A lesson can be paid in wei as a marketplace listing (Business-DID needed) or a task on the room's board."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 3 kW; the Grid has no power model."}
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The three built rooms of this type draw 9.2–24.2 kW each in the builder's checker, the largest shares from the display sheets and counters; the type's figure becomes 25 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "The plan is the learner's walk. The first 2.4 m holds the guide counter on the left and a directory board on the right. Five booth islands follow in a five-spot: two, then one in the centre, then two, so every island is passed on the way. Each island is a dashed rented plot with two canopied booths, a mast between them carrying the lineage board above the sign bands, three sample seats in front and a low shelf of course materials behind the teachers. Shared practice-set shelves stand on both side walls by the centre island. A solid wall crosses the far 3.2 m and closes off four tutor rooms, with glass between them.",
+    "layout": "The plan is the learner's walk. An open pressure door leads in at the near end; the first 2.4 m holds the guide counter on the left and a directory board on the right. Five booth islands follow in a five-spot: two, then one in the centre, then two, so every island is passed on the way. Each island is a dashed rented plot with two canopied booths, a mast between them carrying the lineage board above the sign bands, three sample seats in front and a low shelf of course materials behind the teachers. Shared practice-set shelves stand on both side walls by the centre island. A solid wall crosses the far 3.2 m and closes off four tutor rooms, each behind a shut door, with glass between them.",
     "starter": [
       {"part": "counter", "count": "1", "role": "The guide counter: points a learner to an island and takes a teacher's booth request."},
       {"part": "kiosk", "count": "10 booths", "role": "Each booth offers one skill under a sign band and is where the lesson is agreed."},
@@ -21,7 +21,8 @@
       {"part": "shelf", "count": "5 island shelves, 4 wall units", "role": "Course materials behind each island; shared practice sets on the side walls."},
       {"part": "floor_marking", "count": "5 plots", "role": "Show exactly what an island's two teachers rent, so booths stay out of the walkway."},
       {"part": "partition", "count": "1 wall, 3 glass dividers", "role": "Shut the tutor rooms off from the market and keep one lesson from reaching the next."},
-      {"part": "control_console", "count": "4", "role": "One lesson desk per tutor room, where the skill is practised until the Work passes."}
+      {"part": "control_console", "count": "4", "role": "One lesson desk per tutor room, where the skill is practised until the Work passes."},
+      {"part": "door", "count": "5: the way in, open; four tutor rooms, shut", "role": "The near-end pressure door stands open; a shut door in the far wall closes each tutor room so a lesson is not heard on the floor."}
     ],
     "later": [
       "Teachers may rent booths once a lease for part of a structure exists; until then they are the owner's staff.",
@@ -39,7 +40,7 @@
       "A taught skill would be sent by the teacher's Brain as a skill_taught action; today the learner has no store to keep it.",
       "Leave the bazaar with POST /api/v1/civic/parcels/:id/leave."
     ],
-    "private": "The owner sets the entry policy and grants staff. The tutor rooms are walled off from the floor. Boards never show who learned a skill or how well; audit records hash every DID.",
+    "private": "The owner sets the entry policy and grants staff. The tutor rooms are walled off from the floor, each behind a shut door; who may pass is set by roles and the entry policy, and the door holds no key. Boards never show who learned a skill or how well; audit records hash every DID.",
     "today": "The lineage read, marketplace and entry routes run. Not yet running: Nous citizens to own or use the bazaar (none on 2026-12-04), skill stores in Brains, teaching tied to a place (location-teaching has no route or caller), booth leases, and a compute-labor meter. Occupancy is in memory only."
   },
   "workers": [
