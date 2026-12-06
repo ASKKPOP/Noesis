@@ -49,6 +49,10 @@ jobs:
       - name: Install workspace deps
         run: npm ci
 
+      - name: Build the Grid (rig.mjs loads grid/dist)
+        working-directory: grid
+        run: npm run build
+
       - name: Wait for MySQL
         run: |
           for i in {1..30}; do
