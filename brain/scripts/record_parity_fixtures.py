@@ -61,6 +61,7 @@ from scripts.parity_grid_mind import ticks_grid_mind_fixture
 from scripts.parity_grid_talk import ticks_grid_talk_fixture
 from scripts.parity_grid_ticks import ticks_grid_body_fixture
 from scripts.parity_work_logic import work_logic_fixture
+from scripts.parity_grid_social import ticks_grid_social_fixture
 from scripts.parity_grid_reveal import ticks_grid_reveal_fixture
 from scripts.parity_grid_work import ticks_grid_work_fixture
 from scripts.parity_clock import own_clock_fixture
@@ -895,6 +896,7 @@ FIXTURES = {
     "work_logic": work_logic_fixture,
     "ticks_grid_work": ticks_grid_work_fixture,
     "ticks_grid_reveal": ticks_grid_reveal_fixture,
+    "ticks_grid_social": ticks_grid_social_fixture,
     "own_clock": own_clock_fixture,
     "ticks_mind": ticks_mind_fixture,
     "llm_tools": llm_tools_fixture,

@@ -9,7 +9,7 @@ state hashes and the memory rows. The Rust Brain replays it
 (``brain-rs/server/tests/grid_mind_parity.rs``).
 
 Left out on purpose:
-- the cycles not ported yet (economic, property, social) and the conversation and
+- the cycles not ported yet (economic, property) and the conversation and
   peer-inbox cycles (their own fixtures) are switched off in the Python Brain; the work cycle
   runs and finds no Work;
 - the Grid's Nous API catalog answers 404, so no cycle is offered the Grid's tools (PR 3b).
@@ -50,7 +50,7 @@ STEP_ACTIONS = ("speak", "move", "tool_used")
 PER_DECISION = 20
 REFLECTION_HELD_S = 0.15
 #: The cycles of later pull requests.
-NOT_PORTED = ("economic", "property", "social", "conversation", "peer_inbox")
+NOT_PORTED = ("economic", "property", "conversation", "peer_inbox")
 
 
 def _feeds(nous: Any, regions: Any, connections: Any, nous_status: int = 200, regions_status: int = 200) -> dict[str, Any]:
@@ -148,11 +148,16 @@ SCENARIOS: list[dict[str, Any]] = [
 ]
 
 
+#: The social cycle runs beside these ticks; unscripted, its model does nothing (see ticks_grid_social).
+SOCIAL_MARKER = "You have a moment for social and civic life"
+SOCIAL_IDLE = _ollama_reply('{"action": "none"}')
+
+
 def _kind(body: str) -> str:
     if '"tools":' in body:
         return "tools"
     for marker, kind in (("You are planning how to pursue", "plan"), ("Decide what to do right now", "decision"),
-                         ("Review these recent experiences", "reflection")):
+                         ("Review these recent experiences", "reflection"), (SOCIAL_MARKER, "social")):
         if marker in body:
             return kind
     return "other"
@@ -205,7 +210,8 @@ class _World:
             kind = _kind(body)
             self.model.setdefault(kind, []).append(body)
             replies = self.spec["model"].get(kind)
-            reply = self._next(kind, replies) if replies else _t(404, f"no script for {kind}")
+            idle = SOCIAL_IDLE if kind == "social" else _t(404, f"no script for {kind}")
+            reply = self._next(kind, replies) if replies else idle
             if kind == "reflection":
                 await asyncio.sleep(REFLECTION_HELD_S)
         return web.Response(status=reply.get("status", 200), headers=reply.get("headers", {}),

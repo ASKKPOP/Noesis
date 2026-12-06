@@ -20,7 +20,7 @@ use crate::grid_tools::{quote, GridCaller, Request};
 
 /// `_REVEAL_CHECK_TICKS`; the Grid's reveal window is 120 ticks.
 pub const REVEAL_EVERY: i64 = 10;
-const PROPOSALS: &str = "/api/v1/governance/proposals";
+pub(crate) const PROPOSALS: &str = "/api/v1/governance/proposals";
 
 /// `CommittedBallot`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +50,15 @@ impl Ballots {
 
     pub fn all(&self) -> Vec<(String, Ballot)> {
         self.held.clone()
+    }
+
+    /// Keep the ballot on a proposal; one held already is replaced where it stands.
+    pub fn remember(&mut self, proposal_id: &str, ballot: Ballot) {
+        match self.held.iter_mut().find(|(id, _)| id == proposal_id) {
+            Some(held) => held.1 = ballot,
+            None => self.held.push((proposal_id.to_string(), ballot)),
+        }
+        self.save();
     }
 
     /// Remove the ballot on a proposal; an unknown one is nothing to do.

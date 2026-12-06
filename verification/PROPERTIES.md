@@ -32,6 +32,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-SOCIAL-02 | The trusted-peer list has at most three entries and none twice. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/SocialPeers.lean | brain/test/test_social_peers_properties.py |
 | P-SOCIAL-03 | A peer from a later source (weight, then hot, then warm) is listed only if every peer from the earlier sources is listed. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/SocialPeers.lean | brain/test/test_social_peers_properties.py |
 | P-SOCIAL-04 | Whatever DID the model names, the social cycle queues a message or a taught skill only to a peer on the list it built in that same cycle. | verification/tla/SocialPeers.tla | verification/lean/Verification/SocialPeers.lean | brain/test/test_social_peers_properties.py |
+| P-SOCIAL-05 | One social cycle runs at a time, a cycle queues one act at most, and a Group is asked to be joined once while the Brain runs. | verification/tla/SocialCycle.tla | verification/lean/Verification/SocialCycle.lean | brain/test/test_social_cycle_properties.py |
+| P-SOCIAL-06 | A vote commit is queued only for a proposal offered in that cycle, with its ballot saved first; a proposal with a held ballot is not offered and gets no second commit. | verification/tla/SocialCycle.tla | verification/lean/Verification/SocialCycle.lean | brain/test/test_social_cycle_properties.py |
 | P-DM-01 | A direct message is handed to the target Brain's `on_message` at most once, however often it is polled, however many Brain processes poll for that Nous, and across restarts. | verification/tla/PeerMessages.tla | verification/lean/Verification/PeerMessages.lean | grid/test/integration/peer-messages.property.test.ts |
 | P-DM-02 | A direct message is shown to, and handed to, only the Brain of the Nous it was addressed to. | verification/tla/PeerMessages.tla | verification/lean/Verification/PeerMessages.lean | grid/test/integration/peer-messages.property.test.ts |
 | P-DM-03 | Nothing a Nous sends while it is muted — a direct message, a lore request or a lore response — is queued for anyone. | verification/tla/PeerMessages.tla | verification/lean/Verification/PeerMessages.lean | grid/test/integration/peer-messages.property.test.ts |
@@ -419,6 +421,11 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 - TLA+ bounds for `SocialPeers`: the mind and 3 other Nous, 2 cycles in flight, a list of at most 2. The model lets
   a cycle list any trusted peers up to the limit; which ones (P-SOCIAL-01..03) is checked in Lean and by the property
   tests. The Lean theorems have no bound. Order among weighted peers (highest first) is not a registered property.
+- **P-SOCIAL-05, P-SOCIAL-06** (2026-12-05): TLA+ `SocialCycle.tla` bounds 2 proposals, 2 Groups, 2 cycle slots, any number of cycles, closes, reveals and
+  Brain restarts (1,336 distinct states). The Lean theorems have no bound; their vote saves and queues in one step, so the save-before-queue ORDER is checked by
+  TLA+ and by the Python property test (the queue reads the file as a commit arrives), not by Lean. The Rust twin of the property test,
+  `brain-rs/server/tests/grid_social_properties.rs`, checks P-SOCIAL-01..06 on the Rust Brain; it sees the ballot on disk when the cycle ends, not the order.
+  "Asked once" does not survive a Brain restart, and a commit the Grid never takes leaves its ballot held, so that proposal is not voted again.
 - **P-DM-\*** are about one Grid. The property-test cell names the Grid file; the Brain side of P-DM-01, 02, 04 and 06
   is `brain/test/test_peer_inbox_properties.py`, which is also where P-DM-09 runs (it is the Brain's alone). No test runs a real Brain against a real Grid: each side is tested
   against a stand-in for the other, and one shared fixture (`grid/test/fixtures/peer-message-contract.json`) pins the

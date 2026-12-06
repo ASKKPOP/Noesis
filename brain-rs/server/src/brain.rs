@@ -298,6 +298,8 @@ pub struct Brain {
     pub conversation_inflight: AtomicBool,
     /// `_work_inflight`.
     pub work_inflight: AtomicBool,
+    /// `_social_inflight`.
+    pub social_inflight: AtomicBool,
     /// The ballots committed and not yet revealed (`reveal.rs`).
     pub(crate) ballots: Mutex<crate::reveal::Ballots>,
     /// The mind's background steps still running (`mind.rs`).
@@ -342,6 +344,7 @@ impl Brain {
             reflection_inflight: AtomicBool::new(false),
             conversation_inflight: AtomicBool::new(false),
             work_inflight: AtomicBool::new(false),
+            social_inflight: AtomicBool::new(false),
             ballots: Mutex::new(crate::reveal::Ballots::open(settings.data_dir.as_deref())),
             background: Mutex::new(Vec::new()),
             hooks: std::sync::OnceLock::new(),

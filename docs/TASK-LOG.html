@@ -70,6 +70,25 @@
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 102 — 2026‑12‑05 · a Rust Nous has a social life and votes (P4 PR 7b)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (voting). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/social.rs</code>, <code>brain-rs/src/social_logic.rs</code>: one social cycle at a time, one act at most: message a trusted peer, add lore, commit a vote, join a Group. No skill teaching (D4).</li>
+    <li><b>Both Brains</b>: the one-cycle guard (D2).</li>
+    <li><b>Fault fixed in Python</b>, found while recording the fixture: a proposal id that was a number had its ballot held under the number, and the next reveal cycle, which compares text, dropped it. Both Brains now take text ids only.</li>
+    <li><b>Mistake fixed in my own test</b>: the first Python property test asserted inside the cycle, which catches every exception, so two deliberate breakages passed. The checks now report outside the cycle.</li>
+    <li><b>Seen, not changed</b>: <code>GridWireClient.post_actions</code> returns nothing while <code>on_tick</code> reads <code>.status_code</code> from it, so Python logs a traceback on every tick with actions (the post itself happens). A vote commit the Grid does not take leaves its ballot held, so that proposal is not voted again.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ SocialCycle.tla               Lean SocialCycle.lean                PBT (cases x seeds)              Mutation caught
+P-SOCIAL-01..04 SocialPeers.tla (as before)        SocialPeers.lean (as before)         Python, Rust 10,000 x 10         Rust (3)
+P-SOCIAL-05     OneAtATime, OneJoin, CycleEnds     never_two, at_most_one_act, asked_once      Python, Rust 10,000 x 10  TLA, Lean, Python, Rust
+P-SOCIAL-06     CommitWasSaved, OneCommit          no_second_commit, vote_keeps_saved, join_keeps_saved  Python, Rust 10,000 x 10  TLA, Lean, Python, Rust
+Mutations: TLA 4, Lean 2, Python 6, Rust 9, all caught. TLC bounds: 2 proposals, 2 Groups, 2 slots: 1,336 distinct states, depth 16.
+verification/run.sh twice: 70 TLA+ specs, 635 Lean theorems. cargo test: 193 passed; clippy clean.
+Brain with the live differential tests: 1801 passed; on Python 3.12: 1783 passed. Swift: 8 + 108 (2 skipped). Invariant gates: pass.
+Not verified: a real Grid; a real model; production. Save-before-queue order: TLA+ and the Python test only.</pre>
+
   <h2>Session 101 — 2026‑12‑05 · a Rust Nous reveals the votes it committed (P4 PR 7a)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (voting). Operator: keep going through the approved Rust Grid ticks order.</p>
   <ul>

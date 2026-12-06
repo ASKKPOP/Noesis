@@ -200,7 +200,7 @@ impl Brain {
     }
 
     /// `_work_system_prompt`.
-    fn work_system(&self) -> String {
+    pub(crate) fn work_system(&self) -> String {
         let location = self.place();
         let intent = self.lock_mind().intent.clone();
         let telos = self.lock_telos().clone();

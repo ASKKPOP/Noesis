@@ -235,3 +235,5 @@ when chosen; removing it is P7.
 **P4 PR 6b built 2026-12-05.** It takes its own steps on the Works of its Grid, one cycle at a time in both Brains (`P-NOUSWORK-03`, `04`; fixture `ticks_grid_work.json`).
 
 **P4 PR 7a built 2026-12-05.** It keeps and reveals committed ballots (`P-VOTE-05`; fixture `ticks_grid_reveal.json`). Casting a vote is in PR 7b with the social cycle.
+
+**P4 PR 7b built 2026-12-05.** The social cycle, one at a time in both Brains: message, lore, vote, join (`P-SOCIAL-01`..`06`; fixture `ticks_grid_social.json`).

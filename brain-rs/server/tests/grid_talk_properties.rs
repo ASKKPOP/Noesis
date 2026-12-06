@@ -231,6 +231,7 @@ fn p_conv_02_two_threads_a_cycle_and_memory_only_of_what_the_grid_took() {
                 // The work cycle (PR 6b) asks whether the model is up too; held back here so
                 // that every model request counted is the conversation cycle's.
                 brain.lock_mind().last_work_tick = 1;
+                brain.lock_mind().last_social_tick = 1; // so does the social cycle (PR 7b)
                 brain.tick(1).await;
                 brain.settle().await;
                 assert!(!brain.conversation_inflight.load(Ordering::SeqCst));
@@ -276,6 +277,10 @@ struct World {
     held: VecDeque<oneshot::Sender<String>>,
 }
 
+fn say_nothing() -> String {
+    stub::social_idle().1[0]["body"].as_str().unwrap().to_string()
+}
+
 async fn serve(State(world): State<Arc<Mutex<World>>>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let body = body.collect().await.unwrap().to_bytes();
@@ -302,6 +307,8 @@ async fn serve(State(world): State<Arc<Mutex<World>>>, request: Request) -> Resp
             "{}".into()
         }
         ("GET", "/api/tags") => json!({"models": [{"name": "qwen3:4b"}]}).to_string(),
+        // the social cycle (PR 7b) runs beside the cycle under test: answered at once, not held
+        ("POST", "/api/chat") if String::from_utf8_lossy(&body).contains(stub::SOCIAL_MARKER) => say_nothing(),
         ("POST", "/api/chat") => {
             let (send, receive) = oneshot::channel();
             world.lock().unwrap().held.push_back(send);

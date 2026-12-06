@@ -165,17 +165,27 @@ pub fn lore_by_hash(conn: &Connection, content_hash: &str) -> rusqlite::Result<O
     found.next().transpose()
 }
 
-/// `LoreStore.add` for an entry not held yet (`on_message` asks `has` first), then the eviction of
+/// One `lore_entries` row.
+pub struct LoreRow<'a> {
+    pub content_hash: &'a str,
+    pub contributor_did: &'a str,
+    pub category_tag: &'a str,
+    pub title: &'a str,
+    pub content: &'a str,
+    pub received_tick: i64,
+}
+
+/// `LoreStore.add` for an entry not held yet (the callers ask `has` first), then the eviction of
 /// the oldest beyond `capacity`.
-pub fn lore_keep(conn: &Connection, lore: &noesis_brain::peer_inbox::Lore, contributor_did: &str, capacity: i64) -> rusqlite::Result<()> {
-    if lore_by_hash(conn, &lore.content_hash)?.is_some() {
+pub fn lore_add(conn: &Connection, lore: &LoreRow, capacity: i64) -> rusqlite::Result<()> {
+    if lore_by_hash(conn, lore.content_hash)?.is_some() {
         return Ok(());
     }
     conn.execute(
         "INSERT OR REPLACE INTO lore_entries
                (content_hash, contributor_did, category_tag, title, content, received_tick)
                VALUES (?, ?, ?, ?, ?, ?)",
-        params![lore.content_hash, contributor_did, "observation", lore.title, lore.content, 0],
+        params![lore.content_hash, lore.contributor_did, lore.category_tag, lore.title, lore.content, lore.received_tick],
     )?;
     let count: i64 = conn.query_row("SELECT COUNT(*) FROM lore_entries", [], |r| r.get(0))?;
     if count > capacity {
@@ -189,6 +199,12 @@ pub fn lore_keep(conn: &Connection, lore: &noesis_brain::peer_inbox::Lore, contr
         )?;
     }
     Ok(())
+}
+
+/// An entry a peer sent (`on_message`): kept as an observation of tick 0.
+pub fn lore_keep(conn: &Connection, lore: &noesis_brain::peer_inbox::Lore, contributor_did: &str, capacity: i64) -> rusqlite::Result<()> {
+    let row = LoreRow { content_hash: &lore.content_hash, contributor_did, category_tag: "observation", title: &lore.title, content: &lore.content, received_tick: 0 };
+    lore_add(conn, &row, capacity)
 }
 
 /// `str.isalnum()` for a word: every character a letter or a number by its Unicode general
