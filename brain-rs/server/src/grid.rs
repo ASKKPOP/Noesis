@@ -14,6 +14,7 @@ use std::time::Duration;
 use ed25519_dalek::SigningKey;
 use noesis_brain::clock::{follow_step, GRID_ERROR_WAIT};
 use noesis_brain::enroll::{self, Outcome, PqBind, Registration};
+use noesis_brain::suite::kem::KemKey;
 use noesis_brain::suite::pq::PqKey;
 use noesis_brain::json::{dumps_compact, Value};
 
@@ -98,6 +99,66 @@ pub async fn bind_pq_key(
             PqBind::Refused(why) => return Err(Refused(format!("ML-DSA token key refused for {nous_did}: {why}"))),
             PqBind::Wait(why) => {
                 say(format!("[Brain] Token-key binding must wait ({why}); trying again in {}s…", poll.as_secs()));
+                tokio::time::sleep(poll).await;
+            }
+        }
+    }
+}
+
+/// `load_or_create_kem_key` (D-PQC-09): the Brain's ML-KEM-768 seed d || z (64 bytes), created on
+/// first use (mode 0600, never overwritten). The same file the Python Brain writes.
+pub fn load_or_create_kem_key(data_dir: &Path) -> std::io::Result<KemKey> {
+    let path = data_dir.join(enroll::KEM_KEY_FILENAME);
+    if path.exists() {
+        let bytes = std::fs::read(&path)?;
+        let seed: [u8; 64] = bytes.as_slice().try_into().map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{} is not a 64-byte seed", path.display()))
+        })?;
+        return Ok(noesis_brain::suite::kem::key_from_seed(&seed));
+    }
+    std::fs::create_dir_all(data_dir)?;
+    let mut seed = [0u8; 64];
+    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut seed)?;
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
+    file.write_all(&seed)?;
+    Ok(noesis_brain::suite::kem::key_from_seed(&seed))
+}
+
+/// `bind_kem_key` (D-PQC-09): bind the ML-KEM-768 key (the same key again is accepted), signed by
+/// the Ed25519 key and by the ML-DSA token key when that one is bound. `true`: the Grid holds it;
+/// `false`: a Grid without the route, or a refusal — said, and the Brain stays classical (unlike the
+/// token key, a refused KEM key does not stop it). Waits while the Grid cannot answer.
+#[allow(clippy::too_many_arguments)]
+pub async fn bind_kem_key(
+    client: &reqwest::Client,
+    grid_url: &str,
+    nous_did: &str,
+    key: &SigningKey,
+    pq_key: Option<&PqKey>,
+    kem_key: &KemKey,
+    poll: Duration,
+    say: &(dyn Fn(String) + Send + Sync),
+) -> bool {
+    loop {
+        let body = enroll::kem_bind_body(nous_did, key, pq_key, kem_key, now_secs());
+        let answer = match post(client, &format!("{grid_url}/api/v1/brain/token/register-kem"), &body).await {
+            Ok((status, text)) => enroll::classify_kem_bind(status, &enroll::read_body(&text)),
+            Err(unreachable) => PqBind::Wait(unreachable),
+        };
+        match answer {
+            PqBind::Bound => return true,
+            PqBind::Legacy => {
+                say("[Brain] The Grid has no ML-KEM key route; whispers and P2P stay classical".into());
+                return false;
+            }
+            PqBind::Refused(why) => {
+                say(format!("[Brain] ML-KEM key refused for {nous_did} ({why}); whispers and P2P stay classical"));
+                return false;
+            }
+            PqBind::Wait(why) => {
+                say(format!("[Brain] KEM-key binding must wait ({why}); trying again in {}s…", poll.as_secs()));
                 tokio::time::sleep(poll).await;
             }
         }

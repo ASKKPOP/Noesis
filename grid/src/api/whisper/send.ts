@@ -11,6 +11,11 @@
  *   400 { error: 'invalid_ciphertext' }    — missing / non-string ciphertext_blob_b64
  *   410 { error: 'self_tombstoned' }       — sender's own DID is tombstoned
  *   429 { error: 'rate_limited' }          — TickRateLimiter rejected (INFORMATIONAL — loopback only)
+ *   400 { error: 'hybrid_required' }       — D-PQC-09: the recipient has an ML-KEM-768 key bound and
+ *                                             this is not a hybrid (version 2) whisper (P-KEMPQ-04)
+ *
+ * D-PQC-09: `version` 2 is a hybrid whisper (X25519 + ML-KEM-768, `NWv2` blob, no separate nonce);
+ * version 1 (the default) is the classical crypto_box. The envelope keeps the version.
  *
  * D-11-18 silent-drop rationale:
  *   Recipient tombstone is NOT exposed to the sender — 202 with a synthetic
@@ -35,8 +40,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { WhisperRouteDeps } from './routes.js';
 import { NOESIS_DID_CASE_SENSITIVE_PREFIX_RE as DID_RE } from '../../util/id-patterns.js';
+import { whisperRelayVerdict } from '../brain-kem-key.js';
 
 interface SendBody {
+    version?: unknown;
     to_did?: unknown;
     ciphertext_blob_b64?: unknown;
 }
@@ -106,6 +113,16 @@ export function sendHandler(deps: WhisperRouteDeps) {
             reply.code(400);
             return { error: 'invalid_ciphertext' };
         }
+        // D-PQC-09 (P-KEMPQ-04): no classical whisper to a Brain with an ML-KEM-768 key bound.
+        const relay = whisperRelayVerdict({
+            version: body.version,
+            blob: ctBytes,
+            recipientKemBound: await deps.kemBound(toDid),
+        });
+        if (!relay.ok) {
+            reply.code(400);
+            return { error: relay.error };
+        }
         const ciphertextHash = createHash('sha256').update(ctBytes).digest('hex');
 
         const currentTick = deps.worldClock.currentTick();
@@ -113,7 +130,7 @@ export function sendHandler(deps: WhisperRouteDeps) {
 
         // Build the Envelope — Grid never decodes ciphertext; it's opaque here.
         const envelope = {
-            version: 1,
+            version: body.version === 2 ? 2 : 1,
             from_did: senderDid,
             to_did: toDid,
             tick: currentTick,

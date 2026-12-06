@@ -26,9 +26,18 @@
  * bound next to its Ed25519 `brain` key; once bound, that Brain's bearer tokens verify only under it
  * (api/brain-bearer-key.ts). The Grid never signs with it and keeps no key file for it.
  *
- * Properties P-SUITE-01..04, P-HYBRID-01..03, P-BRAINPQ-01..03 (verification/PROPERTIES.md).
+ * D-PQC-09 (P3, hybrid key agreement): a Brain's ML-KEM-768 key (FIPS 203; JWK kty "AKP", alg
+ * "ML-KEM-768", pub = the 1184-byte encapsulation key) is bound next to its brain key and served by
+ * the key directory. The Grid never decapsulates; it checks the key's shape here and holds the
+ * reference implementation of the hybrid combiner (whisper/hybrid.ts) for the shared vectors.
+ *
+ * Properties P-SUITE-01..04, P-HYBRID-01..03, P-BRAINPQ-01..03, P-KEMPQ-01..05 (verification/PROPERTIES.md).
  */
-import { randomUUID, createPublicKey, generateKeyPairSync, sign as nodeSign, verify as nodeVerify, type KeyObject } from 'node:crypto';
+import {
+    randomUUID, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign as nodeSign, verify as nodeVerify,
+    type KeyObject,
+} from 'node:crypto';
+import * as nodeCrypto from 'node:crypto';
 import { mkdir, open, link, unlink, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -500,4 +509,83 @@ export function verifyHybridNode(role: Role, keys: readonly KeyObject[], message
     if (suites.some((s) => s === null)) return false;
     try { checkSuiteSet(role, suites as SuiteId[]); } catch { return false; }
     return keys.every((k, i) => { const s = sigs[i]; return Buffer.isBuffer(s) && verifyNodeSignature(role, k, message, s); });
+}
+
+// ── D-PQC-09: ML-KEM-768 (hybrid whispers and P2P offers) ───────────────────────────────────────
+
+/** The ML-KEM-768 JWK fields, and its sizes in bytes (FIPS 203). */
+export const KEM = { alg: 'ML-KEM-768', kty: 'AKP', node: 'ml-kem-768' } as const;
+export const KEM_SEED_BYTES = 64;
+export const KEM_PUBLIC_BYTES = 1184;
+export const KEM_CIPHERTEXT_BYTES = 1088;
+export const KEM_SHARED_BYTES = 32;
+/** DER wrappers of a raw key: SPKI of the encapsulation key, PKCS#8 (seed-only form) of d || z. */
+const KEM_SPKI_PREFIX = Buffer.from('308204b2300b0609608648016503040402038204a100', 'hex');
+const KEM_PKCS8_SEED_PREFIX = Buffer.from('3054020100300b060960864801650304040204428040', 'hex');
+
+/** The 1184-byte encapsulation key of an ML-KEM-768 JWK `{kty, alg, pub}` (no other field), or
+ *  null when it is anything else — including a `pub` that is not its key's one base64url spelling. */
+export function kemPublicBytesFromJwk(jwk: unknown): Buffer | null {
+    if (typeof jwk !== 'object' || jwk === null || Array.isArray(jwk)) return null;
+    const o = jwk as Record<string, unknown>;
+    const keys = Object.keys(o).sort();
+    if (keys.length !== 3 || keys[0] !== 'alg' || keys[1] !== 'kty' || keys[2] !== 'pub') return null;
+    if (o.kty !== KEM.kty || o.alg !== KEM.alg || typeof o.pub !== 'string') return null;
+    if (!/^[A-Za-z0-9_-]+$/.test(o.pub)) return null;
+    const raw = Buffer.from(o.pub, 'base64url');
+    if (raw.length !== KEM_PUBLIC_BYTES || raw.toString('base64url') !== o.pub) return null;
+    try {
+        createPublicKey({ key: Buffer.concat([KEM_SPKI_PREFIX, raw]), format: 'der', type: 'spki' });
+    } catch {
+        return null; // the modulus check of FIPS 203 §7.2 (OpenSSL)
+    }
+    return raw;
+}
+
+/** True when `jwk` is an ML-KEM-768 public key in its stored form `{kty, alg, pub}`. */
+export function isKemJwk(jwk: unknown): jwk is { kty: 'AKP'; alg: 'ML-KEM-768'; pub: string } {
+    return kemPublicBytesFromJwk(jwk) !== null;
+}
+
+/** The stored JWK of a 1184-byte encapsulation key: kty, alg, pub — in that order. */
+export function kemPublicJwk(pub: Buffer): { kty: 'AKP'; alg: 'ML-KEM-768'; pub: string } {
+    return { kty: KEM.kty, alg: KEM.alg, pub: pub.toString('base64url') };
+}
+
+/** RFC 7638 thumbprint (SHA-256) of an ML-KEM-768 JWK: `{alg, kty, pub}`, sorted, no spaces. */
+export function kemKidOf(jwk: { kty: string; alg: string; pub: string }): string {
+    const canonical = JSON.stringify({ alg: jwk.alg, kty: jwk.kty, pub: jwk.pub });
+    return createHash('sha256').update(canonical, 'utf8').digest('base64url');
+}
+
+/** The ML-KEM-768 key of a 64-byte seed d || z (FIPS 203 KeyGen_internal; the same in every language). */
+export function kemKeyFromSeed(seed: Buffer): { privateKey: KeyObject; publicBytes: Buffer } {
+    if (seed.length !== KEM_SEED_BYTES) throw new SuiteConfigError('an ML-KEM-768 seed is 64 bytes');
+    const privateKey = createPrivateKey({ key: Buffer.concat([KEM_PKCS8_SEED_PREFIX, seed]), format: 'der', type: 'pkcs8' });
+    const spki = createPublicKey(privateKey).export({ format: 'der', type: 'spki' });
+    return { privateKey, publicBytes: Buffer.from(spki.subarray(KEM_SPKI_PREFIX.length)) };
+}
+
+// crypto.encapsulate / decapsulate (Node ≥ 24.7) are newer than this @types/node: declared here,
+// possibly undefined, so an older Node is refused with a clear error instead of a TypeError.
+declare module 'node:crypto' {
+    export const encapsulate: ((key: KeyObject) => { sharedKey: Buffer; ciphertext: Buffer }) | undefined;
+    export const decapsulate: ((key: KeyObject, ciphertext: Buffer) => Buffer) | undefined;
+}
+const kemApi = { encapsulate: nodeCrypto.encapsulate, decapsulate: nodeCrypto.decapsulate };
+
+/** { shared, ciphertext } for a 1184-byte encapsulation key; fresh randomness each call. */
+export function kemEncapsulate(pub: Buffer): { shared: Buffer; ciphertext: Buffer } {
+    if (pub.length !== KEM_PUBLIC_BYTES) throw new SuiteConfigError('an ML-KEM-768 public key is 1184 bytes');
+    if (!kemApi.encapsulate) throw new SuiteConfigError('this Node has no crypto.encapsulate (needs Node >= 24.7)');
+    const key = createPublicKey({ key: Buffer.concat([KEM_SPKI_PREFIX, pub]), format: 'der', type: 'spki' });
+    const { sharedKey, ciphertext } = kemApi.encapsulate(key);
+    return { shared: Buffer.from(sharedKey), ciphertext: Buffer.from(ciphertext) };
+}
+
+/** The shared secret of a ciphertext (implicit rejection: a bad ciphertext gives an unrelated secret). */
+export function kemDecapsulate(privateKey: KeyObject, ciphertext: Buffer): Buffer {
+    if (ciphertext.length !== KEM_CIPHERTEXT_BYTES) throw new SuiteConfigError('an ML-KEM-768 ciphertext is 1088 bytes');
+    if (!kemApi.decapsulate) throw new SuiteConfigError('this Node has no crypto.decapsulate (needs Node >= 24.7)');
+    return Buffer.from(kemApi.decapsulate(privateKey, ciphertext));
 }
