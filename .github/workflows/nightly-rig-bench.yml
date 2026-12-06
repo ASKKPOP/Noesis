@@ -44,11 +44,14 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
-          cache-dependency-path: grid/package-lock.json
+          cache-dependency-path: package-lock.json
 
-      - name: Install deps
-        working-directory: grid
+      - name: Install workspace deps
         run: npm ci
+
+      - name: Build the Grid (rig.mjs loads grid/dist)
+        working-directory: grid
+        run: npm run build
 
       - name: Wait for MySQL
         run: |
@@ -87,8 +90,9 @@ jobs:
           echo "RIG-04 PASS: exit_reason=$EXIT_REASON"
 
       - name: Path B — Vitest wrapper exercise (rig-bench-runner.mjs end-to-end)
-        working-directory: grid
-        run: npx vitest run test/rig/rig-bench.test.ts
+        # The runner spawns scripts/rig.mjs and resolves the config from the cwd, so
+        # it must run from the repo root; --root points Vitest at the grid package.
+        run: npx vitest run --root grid test/rig/rig-bench.test.ts
 
       - name: Upload deterministic JSONL tarball artifact
         if: always()
