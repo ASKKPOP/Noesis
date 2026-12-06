@@ -71,6 +71,11 @@ pub struct Mind {
     /// started (`social.rs`).
     pub last_social_tick: i64,
     pub joined_groups: std::collections::HashSet<String>,
+    /// `_last_econ_tick`, `_bid_notice_ids` and `_refused_iou_ticks` (`economic.rs`): the notices bid
+    /// on while they stay open, and the debts whose payment was refused, by the tick of it.
+    pub last_economic_tick: i64,
+    pub bid_notices: std::collections::BTreeSet<String>,
+    pub refused_debts: std::collections::BTreeMap<String, i64>,
     /// `_last_reveal_tick` (`reveal.rs`).
     pub last_reveal_tick: i64,
     /// `_current_intent`: what the last decision was about; empty before the first.
@@ -109,6 +114,9 @@ impl Default for Mind {
             work_waits: Default::default(),
             last_social_tick: -10_000,
             joined_groups: Default::default(),
+            last_economic_tick: -10_000,
+            bid_notices: Default::default(),
+            refused_debts: Default::default(),
             last_reveal_tick: -10_000,
             intent: String::new(),
             last_inbox_tick: -10_000,
@@ -208,7 +216,7 @@ impl Brain {
 
     /// `_get_world_sight`: the parcels and objects, read again on every 20th call (P-SIGHT-01).
     /// A read that fails is kept as an empty list, as in Python; it never stops the tick.
-    async fn refresh_world_sight(&self, link: &crate::grid::GridLink) {
+    pub(crate) async fn refresh_world_sight(&self, link: &crate::grid::GridLink) {
         let due = {
             let mut mind = self.lock_mind();
             mind.sight_counter += 1;
@@ -264,6 +272,7 @@ impl Brain {
         mind.work_waits.forget(); // its waits are ticks of the old count too
         mind.last_reveal_tick = fresh.last_reveal_tick;
         mind.last_social_tick = fresh.last_social_tick;
+        mind.last_economic_tick = fresh.last_economic_tick;
         mind.last_tick_seen = None;
     }
 
