@@ -147,6 +147,7 @@ async function restartChecks(db: DatabaseConnection): Promise<void> {
 async function main(): Promise<void> {
     // a Grid with a database signs visitor passes with a key file of its own: a throwaway one here
     process.env['GRID_IMMIGRATION_KEY_PATH'] ??= join(mkdtempSync(join(tmpdir(), 'votekeep-')), 'immigration.key');
+    process.env['GRID_KEYS_DIR'] ??= join(mkdtempSync(join(tmpdir(), 'votekeep-keys-')), 'keys');
     const db = new DatabaseConnection(dbConfig);
     try {
         await storeChecks(db);

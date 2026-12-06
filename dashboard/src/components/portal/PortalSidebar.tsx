@@ -3,7 +3,7 @@
 /**
  * PortalSidebar — editorial theme (nexus.eklotho.com design system).
  *
- * Navy background · Cormorant Garamond logo · dot-style nav links
+ * Navy background · wordmark logo · dot-style nav links
  * · terracotta active state · auth-aware footer
  */
 
@@ -191,7 +191,7 @@ export function PortalSidebar({ isOpen, onClose }: { isOpen: boolean; onClose: (
             }}>
                 {/* Canonical Noēsis wordmark — identical across every page (matches noesiis.com). */}
                 <div style={{
-                    fontFamily: '"Orbitron", monospace',
+                    fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                     fontSize: 24,
                     fontWeight: 900,
                     letterSpacing: '0.16em',

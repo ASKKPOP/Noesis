@@ -14,11 +14,10 @@
  * T-28-05: freeze gate added to check-frozen.ts covers POST /api/v1/portal/nous/spawn (Plan 01).
  */
 
+import { generateNodeKeyPair } from '../../crypto/suite.js';
 import type { FastifyInstance } from 'fastify';
-import { generateKeyPairSync } from 'node:crypto';
-import { jwtVerify } from 'jose';
 import type { ApiError } from '../types.js';
-import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { COOKIE_NAME, verifySession } from './auth.js';
 import { appendNousSpawnedByHuman } from '../../audit/append-nous-spawned-by-human.js';
 import type { AuditChain } from '../../audit/chain.js';
 
@@ -86,8 +85,7 @@ async function requireAuth(req: { cookies: Record<string, string | undefined> },
         return null;
     }
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'];
         if (typeof did !== 'string' || !did.startsWith('did:noesis:human:')) {
             reply.status(401).send({ error: 'invalid_token' });
@@ -102,7 +100,7 @@ async function requireAuth(req: { cookies: Record<string, string | undefined> },
 
 /** Generate a base64-encoded SPKI public key for the spawned Nous (ed25519). */
 function generatePublicKey(): string {
-    const { publicKey } = generateKeyPairSync('ed25519');
+    const { publicKey } = generateNodeKeyPair('brain');
     return publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 }
 

@@ -43,6 +43,19 @@ With a database, `main.ts` hands one `GovernanceStore` (tables `governance_propo
 - **Gate.** `grid/scripts/check-governance-real-mysql.ts` (workflow `real-mysql-migrations`).
 - **Not covered.** A process stopped between marking a proposal tallied and appending `proposal.tallied` (or enacting the law) loses that step.
 
+## Signing keys and hybrid signatures (D-PQC-02, D-PQC-03)
+
+`crypto/suite.ts` is the only Grid file that names a signature algorithm (CI gate `scripts/check-crypto-suite.mjs`).
+
+- **Suites:** `es256`, `ed25519`, `ml-dsa-44`, `ml-dsa-65` (`SUITES`; ML-DSA JWKs are kty `AKP`, `pub`/`priv`, the parameter set in `alg`). Node ≥ 24.6 is required for ML-DSA; the Grid image is `node:24-alpine` (24.23, OpenSSL 3.5).
+- **Roles and sets:** `ROLE_SUITES` lists what each role accepts; `DEFAULT_SUITES` what it signs with. `checkSuiteSet` allows one suite or one classical + one post-quantum. Defaults: credential `es256+ml-dsa-65`, inspector `ed25519+ml-dsa-65`, the rest one classical suite.
+- **Keyrings:** `loadKeyring(role, GRID_KEYS_DIR, set)` loads every key file of the role (all verify) and picks the newest key of each suite in the set (`signers`); `signer` is `signers[0]`. Key files only accumulate.
+- **Proof sets:** `signProofSet` / `verifyProofSet(ring, jwss, required)` (credentials, `civic-registry/vc-builder.ts`).
+- **Detached hybrid:** `signNodeSignature` / `verifyNodeSignature` / `verifyHybridNode` (inspector verdicts, `civic/crew-inspector.ts`, `civic/portal-inspector-key.ts`). The Portal's ML-DSA key file is `<GRID_PORTAL_INSPECTOR_KEY_PATH minus .pem>.ml-dsa-65.pem`.
+- **Crew switch:** the Grid accepts the crew's v1 (Ed25519 only) verdict until `GRID_CREW_INSPECTOR_PQ_PUBKEY` is set; from then only v2 with `signature` + `signature_pq`. The crew's signer is in `noesis-grid-builder` (studio session).
+- **Storage:** `procurement_contracts.inspection_sig` (classical, VARCHAR 100) and `inspection_sig_pq` (TEXT, migration 92).
+- **Open:** re-issuing credentials issued before D-PQC-03 (single ES256 proof); Portal session as an opaque id; ML-DSA-44 for passes and Brain tokens (Python and Rust Brains).
+
 ## Module map (`grid/src/`)
 
 | Area | Modules | Responsibility |

@@ -4,13 +4,15 @@
  * Portal auth page — full-screen dark design matching nexus.eklotho.com/login.
  *
  * Background: dark #1d1c1b with canvas particle dots.
- * Auth paths: Google OAuth · Apple OAuth · Wallet + SIWE.
+ * Auth paths: Google OAuth · Apple OAuth · Wallet + SIWE · email. On system.<domain> only email
+ * (D-SITE-01, src/lib/auth-site.ts).
  *
  * Loaded client-only (ssr:false) — uses wagmi hooks.
  */
 
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
+import { afterSignIn, authOptions } from '@/lib/auth-site';
 
 // ── CyberGrid background (the live isometric city) ───────────────────────────
 const CyberGridBg = dynamic(() => import('@/components/portal/CyberGrid'), { ssr: false });
@@ -84,17 +86,16 @@ function PortalAuthPage() {
 
     // ?tab=join opens the Join tab (used by landing-page Sign Up CTAs).
     // Safe to read window directly — this page is loaded with ssr:false.
+    // system.<domain> (administration, D-SITE-01) offers email and password only.
+    const site = authOptions(window.location.hostname);
     const [tab, setTab] = useState<Tab>(() =>
-        new URLSearchParams(window.location.search).get('tab') === 'join' ? 'join' : 'signin'
+        site.join && new URLSearchParams(window.location.search).get('tab') === 'join' ? 'join' : 'signin'
     );
 
     // Post-login destination — honours ?next= (set by PortalAuthGate when an
-    // anonymous visitor hits a gated page). Internal /portal paths only, so
-    // the param can never become an open redirect.
-    const nextDest = () => {
-        const next = new URLSearchParams(window.location.search).get('next');
-        return next && next.startsWith('/portal') ? next : '/portal';
-    };
+    // anonymous visitor hits a gated page). Internal paths only (/portal…, and /system…
+    // on the system site), so the param can never become an open redirect.
+    const nextDest = () => afterSignIn(new URLSearchParams(window.location.search).get('next'), window.location.hostname);
     const [isPending, setIsPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [socialPending, setSocialPending] = useState<'google' | 'apple' | null>(null);
@@ -117,7 +118,7 @@ function PortalAuthPage() {
 
     // Auto SIWE once wallet connects.
     useEffect(() => {
-        if (isConnected && address && chain && !currentUser && !pendingRef.current) {
+        if (site.wallet && isConnected && address && chain && !currentUser && !pendingRef.current) {
             pendingRef.current = true;
             handleWalletSignIn().finally(() => { pendingRef.current = false; });
         }
@@ -307,7 +308,7 @@ function PortalAuthPage() {
                 {/* ── Logo ── */}
                 <div style={{ textAlign: 'center', marginBottom: 28 }}>
                     <div style={{
-                        fontFamily: '"Cormorant Garamond", Georgia, serif',
+                        fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                         fontSize: 42,
                         fontWeight: 600,
                         color: '#f5f0ea',
@@ -323,7 +324,7 @@ function PortalAuthPage() {
                         gap: 8,
                     }}>
                         <span style={{
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 10,
                             fontWeight: 600,
                             letterSpacing: '0.14em',
@@ -332,10 +333,10 @@ function PortalAuthPage() {
                             borderRadius: 4,
                             padding: '2px 8px',
                         }}>
-                            PORTAL
+                            {site.system ? 'SYSTEM' : 'PORTAL'}
                         </span>
                         <span style={{
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 10,
                             letterSpacing: '0.14em',
                             color: 'rgba(245,240,234,0.40)',
@@ -365,21 +366,23 @@ function PortalAuthPage() {
                             marginBottom: 6,
                             letterSpacing: '-0.01em',
                         }}>
-                            {isJoin ? 'Create your account' : 'Welcome back'}
+                            {site.system ? 'Operator sign-in' : (isJoin ? 'Create your account' : 'Welcome back')}
                         </h1>
                         <p style={{
                             fontSize: 14,
                             color: '#da7a4e',
                             fontWeight: 500,
                         }}>
-                            {isJoin
-                                ? 'Join the Genesis Grid and enter Noēsis'
-                                : 'Sign in to your account to continue'}
+                            {site.system
+                                ? 'Administration · email and password'
+                                : isJoin
+                                    ? 'Join the Genesis Grid and enter Noēsis'
+                                    : 'Sign in to your account to continue'}
                         </p>
                     </div>
 
                     {/* Tab switcher */}
-                    <div style={{
+                    {site.join && <div style={{
                         display: 'flex',
                         background: 'rgba(255,255,255,0.05)',
                         borderRadius: 8,
@@ -408,12 +411,13 @@ function PortalAuthPage() {
                                 {t === 'signin' ? 'Sign In' : 'Join'}
                             </button>
                         ))}
-                    </div>
+                    </div>}
 
                     {/* ── Social buttons ── */}
+                    {(site.google || site.apple) && <>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
                         {/* Google */}
-                        <button
+                        {site.google && <button
                             onClick={() => handleSocial('google')}
                             disabled={!!socialPending}
                             style={{
@@ -425,10 +429,10 @@ function PortalAuthPage() {
                         >
                             <GoogleLogo />
                             {socialPending === 'google' ? 'Redirecting…' : (isJoin ? 'Join with Google' : 'Continue with Google')}
-                        </button>
+                        </button>}
 
                         {/* Apple */}
-                        <button
+                        {site.apple && <button
                             onClick={() => handleSocial('apple')}
                             disabled={!!socialPending}
                             style={{
@@ -439,7 +443,7 @@ function PortalAuthPage() {
                         >
                             <AppleLogo />
                             {socialPending === 'apple' ? 'Redirecting…' : (isJoin ? 'Join with Apple' : 'Continue with Apple')}
-                        </button>
+                        </button>}
                     </div>
 
                     {/* ── Divider: social → email ── */}
@@ -451,7 +455,7 @@ function PortalAuthPage() {
                     }}>
                         <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.10)' }} />
                         <span style={{
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 10,
                             letterSpacing: '0.10em',
                             color: 'rgba(245,240,234,0.35)',
@@ -461,6 +465,7 @@ function PortalAuthPage() {
                         </span>
                         <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.10)' }} />
                     </div>
+                    </>}
 
                     {/* ── Email form ── */}
                     <form onSubmit={handleEmailSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
@@ -517,6 +522,7 @@ function PortalAuthPage() {
                     </form>
 
                     {/* ── Divider: email → wallet ── */}
+                    {site.wallet && <>
                     <div style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -525,7 +531,7 @@ function PortalAuthPage() {
                     }}>
                         <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.10)' }} />
                         <span style={{
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 10,
                             letterSpacing: '0.10em',
                             color: 'rgba(245,240,234,0.35)',
@@ -572,7 +578,7 @@ function PortalAuthPage() {
                             background: 'rgba(218,122,78,0.08)',
                             border: '1px solid rgba(218,122,78,0.25)',
                             borderRadius: 10,
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 12,
                             color: isPending ? '#da7a4e' : '#4ade80',
                             letterSpacing: '0.04em',
@@ -590,6 +596,7 @@ function PortalAuthPage() {
                                 : `${address?.slice(0,6)}…${address?.slice(-4)}`}
                         </div>
                     )}
+                    </>}
 
                     {/* Error */}
                     {error && (
@@ -599,7 +606,7 @@ function PortalAuthPage() {
                             background: 'rgba(184,50,50,0.10)',
                             border: '1px solid rgba(184,50,50,0.30)',
                             borderRadius: 8,
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 11,
                             color: '#f87171',
                             textAlign: 'center',
@@ -646,7 +653,7 @@ function PortalAuthPage() {
 
                 {/* ── Footer ── */}
                 <div style={{ textAlign: 'center', marginTop: 20 }}>
-                    <p style={{
+                    {site.join && <p style={{
                         fontSize: 13,
                         color: 'rgba(245,240,234,0.35)',
                         marginBottom: 10,
@@ -663,7 +670,7 @@ function PortalAuthPage() {
                         >
                             {isJoin ? 'Sign In' : 'Join Noēsis'}
                         </button>
-                    </p>
+                    </p>}
                     <div style={{
                         display: 'flex',
                         justifyContent: 'center',

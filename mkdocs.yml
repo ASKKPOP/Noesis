@@ -8,7 +8,7 @@ theme:
   language: en
   font:
     text: DM Sans
-    code: JetBrains Mono
+    code: DM Sans
   palette:
     # Claude-docs look: warm cream, coral/clay accent. Light default + dark toggle.
     - media: "(prefers-color-scheme: light)"

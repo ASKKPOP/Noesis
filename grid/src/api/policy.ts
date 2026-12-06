@@ -312,6 +312,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /api/v1/portal-manager/inspections': 'portal_session_required',
     'POST /api/v1/portal-manager/inspections/:contractId': 'portal_session_required',
     'GET /api/v1/portal/inspector-key': 'public',
+    // D-PQC-02: anyone can read the registry's credential keys to check a VC.
+    'GET /api/v1/registry/keys': 'public',
 
     // Admin routes — gated by GRID_ADMIN_ENABLED env, use their own mechanism
     'GET /api/v1/admin/config': 'public',

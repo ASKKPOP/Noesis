@@ -20,10 +20,9 @@
  */
 
 import crypto from 'crypto';
-import { jwtVerify } from 'jose';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { COOKIE_NAME, verifySession } from './auth.js';
 import { appendHumanSpoke } from '../../audit/append-human-spoke.js';
 import { ConversationStore } from '../../economy/conversation-store.js';
 
@@ -111,8 +110,7 @@ export function registerPortalChatRoutes(
         const token = (req.cookies as Record<string, string | undefined>)[COOKIE_NAME];
         if (!token) return reply.status(401).send({ error: 'not_authenticated' });
         try {
-            const { publicKey } = await keyPairPromise;
-            await jwtVerify(token, publicKey);
+            await verifySession(token);
         } catch {
             return reply.status(401).send({ error: 'invalid_token' });
         }
@@ -171,8 +169,7 @@ export function registerPortalChatRoutes(
             if (!token) return reply.status(401).send({ error: 'not_authenticated' });
             let humanDid: string;
             try {
-                const { publicKey } = await keyPairPromise;
-                const { payload: jwtPayload } = await jwtVerify(token, publicKey);
+                const { payload: jwtPayload } = await verifySession(token);
                 humanDid = jwtPayload['did'] as string;
                 if (typeof humanDid !== 'string' || !humanDid.startsWith('did:noesis:')) {
                     return reply.status(401).send({ error: 'invalid_token' });

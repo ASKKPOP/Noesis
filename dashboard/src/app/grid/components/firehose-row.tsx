@@ -8,7 +8,7 @@
  *
  * Per 03-UI-SPEC.md:
  *   - Row height: 28px exception (documented in spec §Spacing)
- *   - Micro typography: 12px JetBrains Mono, line-height 1.3
+ *   - Micro typography: 12px DM Sans / Inter Tight, line-height 1.3
  *   - Event-type colors per §Color §Event-type color coding
  *   - No click handlers in Phase 3 (observer-only)
  *

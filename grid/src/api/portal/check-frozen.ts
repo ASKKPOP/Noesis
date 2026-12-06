@@ -16,9 +16,8 @@
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { jwtVerify } from 'jose';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { COOKIE_NAME, verifySession } from './auth.js';
 import { HUMAN_DID_RE } from '../../util/id-patterns.js';
 
 /**
@@ -30,8 +29,7 @@ async function sessionHumanDid(req: FastifyRequest): Promise<string | null> {
     const token = (req.cookies as Record<string, string | undefined> | undefined)?.[COOKIE_NAME];
     if (!token) return null;
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'];
         return typeof did === 'string' && HUMAN_DID_RE.test(did) ? did : null;
     } catch {

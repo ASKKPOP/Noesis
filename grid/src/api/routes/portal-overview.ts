@@ -13,11 +13,10 @@
  * (D-V3-30), so `grids` / `by_grid` hold at most this Grid; the shape is the
  * multi-Grid one so v3.1 only adds rows. Read-only — no audit events.
  */
-import { jwtVerify } from 'jose';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { RowDataPacket } from 'mysql2/promise';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from '../portal/auth.js';
+import { COOKIE_NAME, verifySession } from '../portal/auth.js';
 import { NousSponsorStore } from '../../economy/nous-sponsor-store.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
 import { CivicDidStore } from '../../civic-registry/civic-did-store.js';
@@ -27,8 +26,7 @@ async function humanFromSession(req: FastifyRequest, reply: FastifyReply): Promi
     const token = (req.cookies as Record<string, string | undefined>)[COOKIE_NAME];
     if (!token) { await reply.code(401).send({ error: 'not_authenticated' }); return null; }
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'];
         if (typeof did !== 'string' || !did.startsWith('did:noesis:')) { await reply.code(401).send({ error: 'invalid_token' }); return null; }
         return did;

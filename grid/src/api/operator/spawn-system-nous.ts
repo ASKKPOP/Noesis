@@ -48,10 +48,11 @@
  * See: 25b-PLAN-14, D-25b-12, D-25b-NEW-1.
  */
 
+import { generateNodeKeyPair } from '../../crypto/suite.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { ApiError } from '../types.js';
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 /** Body accepted by the spawn endpoint. */
 interface SpawnBody {
@@ -75,7 +76,7 @@ export interface SpawnNousDeps {
 
 /** Generate a base64-encoded SPKI public key for the spawned Nous. */
 function generatePublicKey(): string {
-    const { publicKey } = generateKeyPairSync('ed25519');
+    const { publicKey } = generateNodeKeyPair('brain');
     return publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 }
 

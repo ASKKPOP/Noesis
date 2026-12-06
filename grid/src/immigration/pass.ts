@@ -1,7 +1,7 @@
 /**
  * D-V3-48 Area B / Task B1 — the visitor pass (Ruling R-B2).
  *
- * An EdDSA JWT signed with this Grid's immigration key, claims {sub: existence-DID, grid, pid, exp},
+ * A JWT signed with this Grid's immigration key (suite: crypto/suite.ts role `pass`), claims {sub: existence-DID, grid, pid, exp},
  * 24 h by default, recorded in immigration_passes so it can be revoked. A person carries it in the
  * httpOnly cookie `noesis_pass`; a Nous's Brain carries nothing — its pass is found by its DID
  * (R-B1, `hasLivePass`).
@@ -16,7 +16,8 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, mkdir, open, link, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { SignJWT, jwtVerify, generateKeyPair, exportJWK, importJWK, type CryptoKey, type JWK } from 'jose';
+import type { CryptoKey, JWK } from 'jose';
+import { generatePrivateJwk, keyringFromJwk, signJwt, verifyJwt, type Keyring } from '../crypto/suite.js';
 import { EXISTENCE_DID_RE } from '../util/id-patterns.js';
 import type { PassBasis, PassStore } from './pass-store.js';
 
@@ -24,11 +25,16 @@ export const PASS_COOKIE = 'noesis_pass';
 export const DEFAULT_PASS_TTL_MS = 24 * 60 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export interface ImmigrationKey { readonly privateKey: CryptoKey; readonly publicKey: CryptoKey }
+/** The pass key: its suite and kid come from crypto/suite.ts (role `pass`, D-PQC-02). */
+export interface ImmigrationKey { readonly privateKey: CryptoKey; readonly publicKey: CryptoKey; readonly ring: Keyring }
+
+async function fromJwk(jwk: JWK): Promise<ImmigrationKey> {
+    const ring = await keyringFromJwk('pass', jwk);
+    return { privateKey: ring.signer.privateKey, publicKey: ring.signer.publicKey, ring };
+}
 
 export async function generateImmigrationKey(): Promise<ImmigrationKey> {
-    const { privateKey, publicKey } = await generateKeyPair('EdDSA', { crv: 'Ed25519', extractable: true });
-    return { privateKey, publicKey };
+    return fromJwk(await generatePrivateJwk('pass'));
 }
 
 /** Loads the key at `path`, or generates and writes one (0600) when the file does not exist. */
@@ -42,15 +48,13 @@ export async function loadOrCreateImmigrationKey(path: string): Promise<Immigrat
     if (text !== null) {
         let jwk: JWK;
         try { jwk = JSON.parse(text) as JWK; } catch (err) { throw new ImmigrationKeyError(path, err); }
-        if (jwk.kty !== 'OKP' || jwk.crv !== 'Ed25519' || typeof jwk.d !== 'string' || typeof jwk.x !== 'string') {
-            throw new Error('immigration key file is not an Ed25519 private JWK');
+        if (typeof jwk.d !== 'string') throw new Error('immigration key file is not a private JWK');
+        try { return await fromJwk(jwk); } catch {
+            throw new Error('immigration key file is not a pass key of an accepted suite');
         }
-        const privateKey = await importJWK(jwk, 'EdDSA') as CryptoKey;
-        const publicKey = await importJWK({ kty: 'OKP', crv: 'Ed25519', x: jwk.x }, 'EdDSA') as CryptoKey;
-        return { privateKey, publicKey };
     }
-    const key = await generateImmigrationKey();
-    const jwk = await exportJWK(key.privateKey);
+    const jwk = await generatePrivateJwk('pass');
+    const key = await fromJwk(jwk);
     await mkdir(dirname(path), { recursive: true });
     // P-IMMKEY-01/02: the key file appears whole or not at all. Write a private temp file beside it, flush it,
     // then link() it in: link creates the name atomically with the full contents and fails with EEXIST when a
@@ -113,27 +117,22 @@ export function createPassService(deps: {
         async issuePass(did, gridArg, basis = 'visitor') {
             if (typeof did !== 'string' || !EXISTENCE_DID_RE.test(did)) throw new Error('invalid_did');
             if (gridArg.toLowerCase() !== grid) throw new Error('wrong_grid');
-            const { privateKey } = await deps.key;
+            const { ring } = await deps.key;
             const issuedAt = deps.now();
             const expiresAt = issuedAt + ttl;
             const pid = randomUUID();
             await deps.store.insert({ passId: pid, existenceDid: did, gridName: grid, issuedAt, expiresAt, revokedAt: null, basis });
-            const token = await new SignJWT({ grid, pid })
-                .setProtectedHeader({ alg: 'EdDSA', typ: 'noesis-pass' })
-                .setSubject(did)
-                .setExpirationTime(Math.floor(expiresAt / 1000))
-                .sign(privateKey);
+            const token = await signJwt(ring, { grid, pid, sub: did },
+                { typ: 'noesis-pass', expiresIn: Math.floor(expiresAt / 1000), issuedAt: false });
             return { token, pid, expiresAt };
         },
 
         async verifyPass(token) {
             if (typeof token !== 'string' || token.length === 0 || token.length > 4096) return null;
             try {
-                const { publicKey } = await deps.key;
+                const { ring } = await deps.key;
                 const now = deps.now();
-                const { payload } = await jwtVerify(token, publicKey, {
-                    algorithms: ['EdDSA'], typ: 'noesis-pass', currentDate: new Date(now),
-                });
+                const { payload } = await verifyJwt(ring, token, { typ: 'noesis-pass', currentDate: new Date(now) });
                 const { sub, grid: claimGrid, pid } = payload as { sub?: unknown; grid?: unknown; pid?: unknown };
                 if (typeof sub !== 'string' || !EXISTENCE_DID_RE.test(sub)) return null;
                 if (claimGrid !== grid) return null;

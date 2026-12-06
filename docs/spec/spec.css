@@ -1,5 +1,5 @@
 /* Noēsis Spec — shared theme (Claude AI design language)
-   Warm paper surface · clay accent · serif display headings. */
+   Warm paper surface · clay accent · DM Sans / Inter Tight for every text. */
 :root {
   --bg: #faf9f5;          /* Claude paper */
   --surface: #ffffff;
@@ -20,8 +20,8 @@
   --ok: #4f8a5b;
   --warn: #c89a3c;
   --crit: #c25a4a;
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  --serif: "Tiempos Text", "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  --mono: "DM Sans","Inter Tight",sans-serif;
+  --serif: "DM Sans","Inter Tight",sans-serif;
   --sans: "DM Sans", "Inter Tight", sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }

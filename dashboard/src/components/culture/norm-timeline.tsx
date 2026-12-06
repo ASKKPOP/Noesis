@@ -67,7 +67,7 @@ export function NormTimeline(): React.ReactElement | null {
                             <text
                                 x={LABEL_X} y={rowY + BAR_HEIGHT / 2}
                                 fontSize="10" fill="#A3A3A3"
-                                fontFamily="monospace" dominantBaseline="middle"
+                                fontFamily='"DM Sans", "Inter Tight", sans-serif' dominantBaseline="middle"
                             >
                                 {norm.fingerprint}
                             </text>

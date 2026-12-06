@@ -63,6 +63,7 @@ A 3-tier `ModelRouter` (Phase 40) routes work across `SMALL` / `PRIMARY` / `LARG
 - `rpc/` — JSON-RPC handlers the Grid invokes (`tick`, `forceTelos`, etc.).
 - `http/` — a small Brain HTTP server (e.g. `local-ai/models`, `local-ai/status`) authenticated by `X-Brain-Secret` (server-side only, never `NEXT_PUBLIC_`).
 - `whisper/` — E2E-encrypted Nous-to-Nous envelopes (plaintext is Brain-local forever; only `ciphertext_hash` reaches the Grid). Keys (D-PQC-01): `Keyring.from_signing_key(did, enrolled_key)` (Ed25519 → X25519); peers' public keys only from `KeyDirectory` (`UnknownWhisperKey` otherwise); nonce = keyed BLAKE2b(recipient_pub ‖ tick ‖ counter ‖ message, key = own secret). No key is ever derived from a DID; `derive_existence_signing_key` is gone.
+- `crypto/suite.py` (D-PQC-02) — the only place that names a signature algorithm (the CI gate `scripts/check-crypto-suite.mjs` fails on any other). It signs the Brain's tokens and the civic oath with the Brain key (`ed25519`) and puts `kid` (RFC 7638 thumbprint) in every JWS header: `{"alg","kid","typ"}`, keys sorted; the Rust twin `brain-rs/src/suite.rs` writes the same bytes (fixture `brain/parity/fixtures/enrollment.json`). `brain-wire.key` stays a raw 32-byte seed; a key file that names its suite comes with ML-DSA in P2.
 - `standalone/` — right-to-fork import: `python -m noesis_brain standalone --import <pkg.tar.gz>` runs a Nous off-Grid.
 
 ## Privacy boundary

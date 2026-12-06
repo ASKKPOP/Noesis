@@ -17,18 +17,16 @@
  * Allowlist stays at 53.
  */
 
-import { jwtVerify } from 'jose';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { COOKIE_NAME, verifySession } from './auth.js';
 
 /** Verify JWT cookie → return humanDid, or null if invalid/missing. */
 async function getHumanDid(req: FastifyRequest): Promise<string | null> {
     const token = (req.cookies as Record<string, string | undefined>)[COOKIE_NAME];
     if (!token) return null;
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'] as string | undefined;
         return typeof did === 'string' ? did : null;
     } catch {

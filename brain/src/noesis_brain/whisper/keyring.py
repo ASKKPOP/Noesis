@@ -23,10 +23,11 @@ SECURITY:
     - No wall-clock reads (datetime, time.time, time.monotonic forbidden).
     - Private key material is never logged or printed.
 """
-import base64
 
 from nacl.bindings import crypto_box, crypto_box_open, crypto_scalarmult_base  # type: ignore[import]
 from nacl.signing import SigningKey, VerifyKey  # type: ignore[import]
+
+from noesis_brain.crypto import suite
 
 __all__ = ["Keyring", "KeyringEvicted", "whisper_public_key_from_jwk"]
 
@@ -41,18 +42,12 @@ def whisper_public_key_from_jwk(jwk: dict) -> bytes:
     """The X25519 whisper public key of a Brain, from its Ed25519 JWK held by the Grid.
 
     The JWK is the one a Brain registers at POST /api/v1/brain/token/register
-    (`{"kty": "OKP", "crv": "Ed25519", "x": ...}`).
+    (the Brain-key JWK of crypto/suite.py).
 
     Raises:
         ValueError: if the JWK is not an Ed25519 public key.
     """
-    if jwk.get("kty") != "OKP" or jwk.get("crv") != "Ed25519" or not isinstance(jwk.get("x"), str):
-        raise ValueError("not an Ed25519 JWK")
-    x = jwk["x"]
-    raw = base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
-    if len(raw) != _KEY_BYTES:
-        raise ValueError("Ed25519 public key must be 32 bytes")
-    return bytes(VerifyKey(raw).to_curve25519_public_key())
+    return bytes(VerifyKey(suite.ed25519_public_bytes(jwk)).to_curve25519_public_key())
 
 
 class Keyring:
