@@ -49,7 +49,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
 
     return (
         <div style={S.page} ref={appRef}>
-            <div style={S.view}>
+            <div className="map-view" style={S.view}>
                 <iframe
                     key={snap.viewKey /* the inside opened or closed: the viewer reloads and reads (or loses) the inside file */}
                     ref={frameRef}

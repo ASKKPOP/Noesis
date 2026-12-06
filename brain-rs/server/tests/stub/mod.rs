@@ -211,3 +211,12 @@ pub fn mask_now(text: &str) -> String {
     }
     out
 }
+
+/// The social cycle runs beside the ticks of the older Grid fixtures; unscripted there, its model
+/// does nothing (`brain/scripts/parity_grid_mind.py` `SOCIAL_IDLE`).
+pub const SOCIAL_MARKER: &str = "You have a moment for social and civic life";
+
+pub fn social_idle() -> (String, Vec<J>) {
+    let said = r#"{"message": {"role": "assistant", "content": "{\"action\": \"none\"}"}, "done": true}"#;
+    ("social".to_string(), vec![json!({"status": 200, "body": said})])
+}

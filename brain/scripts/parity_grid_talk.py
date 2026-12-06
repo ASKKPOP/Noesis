@@ -8,7 +8,7 @@ the cycle's marker, and after it ``/local/state``, the state hashes and the memo
 Brain replays it (``brain-rs/server/tests/grid_talk_parity.rs``).
 
 Left out on purpose:
-- the cycles not ported yet (economic, property, social, reveal) and the peer-inbox cycle are
+- the cycles not ported yet (economic, property) and the peer-inbox cycle are
   switched off in the Python Brain. The work cycle runs (PR 6b): its Work reads find nothing, and
   it asks whether the model is up on its ticks;
 - the planner and the decision run, with replies that write nothing, and every scenario ends before
@@ -38,6 +38,7 @@ from noesis_brain.wire.clock_follower import follow_once
 from noesis_brain.wire.token_manager import TokenManager
 
 from scripts.parity_chat import TAGS_OK, _env, _ollama_reply, _t
+from scripts.parity_grid_mind import SOCIAL_IDLE, SOCIAL_MARKER
 from scripts.parity_grid_mind import _World as _MindWorld
 from scripts.parity_grid_ticks import CIVIC, SEED, _brain_settle, _tick
 from scripts.parity_local import _rows
@@ -49,7 +50,7 @@ HUMAN = "did:noesis:human:0xabc"
 OTHER = "did:noesis:human:0xdef"
 THIRD = "did:noesis:human:0x123"
 #: The cycles of later pull requests, and the tool cycle (`ticks_grid_mind`'s subject).
-NOT_PORTED = ("tool", "economic", "property", "social", "reveal", "peer_inbox")
+NOT_PORTED = ("tool", "economic", "property", "peer_inbox")
 QUIET = {"plan": [_ollama_reply('{"tasks": []}')], "decision": [_ollama_reply('{"action": "rest", "note": ""}')]}
 
 
@@ -124,7 +125,8 @@ MARKERS = (("You are planning how to pursue", "plan"), ("Decide what to do right
 
 
 def _kind(body: str) -> str:
-    return next((kind for marker, kind in MARKERS if marker in body), "other")
+    markers = (*MARKERS, (SOCIAL_MARKER, "social"))
+    return next((kind for marker, kind in markers if marker in body), "other")
 
 
 class _World(_MindWorld):
@@ -150,7 +152,8 @@ class _World(_MindWorld):
             kind = _kind(body)
             self.model.setdefault(kind, []).append(body)
             replies = self.spec["model"].get(kind)
-            reply = self._next(kind, replies) if replies else _t(404, f"no script for {kind}")
+            idle = SOCIAL_IDLE if kind == "social" else _t(404, f"no script for {kind}")
+            reply = self._next(kind, replies) if replies else idle
         return web.Response(status=reply.get("status", 200), headers=reply.get("headers", {}),
                             body=reply.get("body", "").encode("utf-8"))
 

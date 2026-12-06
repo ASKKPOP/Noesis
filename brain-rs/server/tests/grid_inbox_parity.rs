@@ -93,7 +93,7 @@ async fn grid(State(world): State<Arc<Mutex<World>>>, request: Request) -> Respo
 }
 
 fn kind(body: &str) -> &'static str {
-    [("You are planning how to pursue", "plan"), ("Decide what to do right now", "decision"), ("A human is talking with you in the Portal", "conversation")]
+    [(stub::SOCIAL_MARKER, "social"), ("You are planning how to pursue", "plan"), ("Decide what to do right now", "decision"), ("A human is talking with you in the Portal", "conversation")]
         .iter()
         .find(|(marker, _)| body.contains(marker))
         .map_or("other", |(_, kind)| kind)
@@ -193,6 +193,7 @@ async fn the_peer_inbox_does_what_python_does() {
         let world = Arc::new(Mutex::new(World {
             replies: scenario["model"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_array().unwrap().clone()))
                 .chain([("tags".to_string(), scenario["tags"].as_array().unwrap().clone())])
+                .chain([stub::social_idle()])
                 .collect(),
             ..World::default()
         }));

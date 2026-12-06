@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–6 are built (§0a–§0g); PRs 7–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7 are built (§0a–§0i); PRs 8–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -112,6 +112,36 @@ region feed that cannot be read leaves the place named by its id.
   and run code. No Grid tools inside a cycle (PR 3b).
 - A Claude Nous now spends money on Work steps with no order. Tool calls made while building or testing are not
   mirrored to the Grid's audit chain, in either Brain (unchanged; not fixed here).
+
+## 0h. PR 7a built (2026-12-05)
+
+- PR 7 is split like PR 6: **7a** is the second half of a vote (the ballot file and the reveal cycle), **7b** is the
+  social cycle, which is where a vote is cast.
+- A Rust Nous on a Grid, while it holds a committed ballot, reads the proposals every ten ticks and reveals each
+  ballot whose proposal is listed as `reveal`. It needs no model. A ballot is kept until the Grid has it or a list
+  that was read no longer holds its proposal.
+- The code is `brain-rs/server/src/reveal.rs` and the fixture `ticks_grid_reveal.json`. The file is `ballots.json`,
+  mode 0600, the same form in both Brains (D7), so a vote committed by the Python Brain is revealed after switching
+  to Rust.
+- A Rust Nous still cannot cast a vote (7b). Nothing changed in Python.
+- Neither Brain guards against two reveal cycles at once. They are ten ticks apart; if one ran that long, a reveal
+  would be sent twice, which the Grid answers with 409, and the Nous could note it twice. `Vote.tla` assumes one at
+  a time. Not changed here.
+
+## 0i. PR 7b built (2026-12-05)
+
+- A Rust Nous on a Grid now has the social cycle: every 60 ticks, when its model is up, it reads the open proposals,
+  its ties and the Groups, asks its model, and does one act at most: a message to a Nous with a hot or warm tie, a
+  piece of lore, a vote commit, or joining a Group. It teaches no skills (D4).
+- Both Brains now run one social cycle at a time (D2). A proposal with a ballot already held is not offered.
+- A fault found while recording the fixture, fixed in Python: a proposal id that was a number had its ballot held
+  under the number, and the reveal cycle, which compares text, dropped it. Both Brains now take only a text id,
+  which is the only kind the Grid issues.
+- Still true in both Brains: if the Grid never takes a vote commit, the ballot stays held and that proposal is not
+  voted again. "A Group is asked once" holds only while the Brain runs.
+- The code is `brain-rs/server/src/social.rs` and `brain-rs/src/social_logic.rs`; the fixture
+  `ticks_grid_social.json`; the properties `P-SOCIAL-01`..`06`.
+- A Rust Nous still cannot trade or handle property by itself (PR 8).
 
 ## 1. What exists and what is missing
 

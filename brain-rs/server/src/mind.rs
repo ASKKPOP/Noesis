@@ -135,11 +135,13 @@ impl Brain {
         let converse = self.conversation_due(tick);
         let inbox = self.inbox_due(tick);
         let work = self.work_due(tick);
-        let wanted = due.tool || due.plan || due.decide || due.reflect || work.is_some();
+        let social = self.social_due(tick);
+        let wanted = due.tool || due.plan || due.decide || due.reflect || work.is_some() || social.is_some();
         let awake = if wanted { Some(self.llm.is_available().await) } else { None };
         // With no model the Nous rests; the body went on without it.
         let due = if awake == Some(true) { due } else { MindDue::default() };
         let work = work.filter(|_| awake == Some(true));
+        let social = social.filter(|_| awake == Some(true));
         let mut started = Vec::new();
         if due.tool {
             self.lock_mind().last_tool_tick = tick;
@@ -185,6 +187,16 @@ impl Brain {
                 drop(mind);
                 brain.reflection_inflight.store(false, Ordering::SeqCst);
             }));
+        }
+        if let Some(link) = social {
+            self.start_social(tick);
+            let brain = self.clone();
+            started.push(tokio::spawn(async move { brain.social_cycle(tick, link).await }));
+        }
+        if let Some(link) = self.reveal_due(tick) {
+            self.lock_mind().last_reveal_tick = tick;
+            let brain = self.clone();
+            started.push(tokio::spawn(async move { brain.reveal_cycle(tick, link).await }));
         }
         if let Some(link) = converse {
             let brain = self.clone();

@@ -1,0 +1,197 @@
+//! The second half of a vote on a Grid (port piece P4 PR 7a), as the Python Brain's
+//! `GovernanceState` and `BrainHandler._run_reveal_cycle` (D-VOTE-01): the ballots this Nous has
+//! committed are kept in `ballots.json` (owner only), and each is revealed when the Grid lists its
+//! proposal as `reveal`. A ballot is kept until the Grid has it, or a list read successfully no
+//! longer holds its proposal (P-VOTE-05). No model and no rest gate.
+//! `brain/parity/fixtures/ticks_grid_reveal.json`.
+
+use std::collections::HashMap;
+use std::io::Write;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use noesis_brain::json::{self, get, Object, Value};
+use noesis_brain::pytext::py_str;
+
+use crate::brain::Brain;
+use crate::grid::GridLink;
+use crate::grid_tools::{quote, GridCaller, Request};
+
+/// `_REVEAL_CHECK_TICKS`; the Grid's reveal window is 120 ticks.
+pub const REVEAL_EVERY: i64 = 10;
+pub(crate) const PROPOSALS: &str = "/api/v1/governance/proposals";
+
+/// `CommittedBallot`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ballot {
+    pub choice: String,
+    pub nonce: String,
+}
+
+/// `GovernanceState`: proposal id to ballot, in the order they were first saved.
+#[derive(Debug, Default)]
+pub struct Ballots {
+    path: Option<PathBuf>,
+    held: Vec<(String, Ballot)>,
+}
+
+impl Ballots {
+    /// The saved ballots. A missing or damaged file, or entry, is skipped. `None`: in memory only.
+    pub fn open(data_dir: Option<&Path>) -> Ballots {
+        let path = data_dir.map(|d| d.join("ballots.json"));
+        let held = path.as_deref().map(load).unwrap_or_default();
+        Ballots { path, held }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.held.is_empty()
+    }
+
+    pub fn all(&self) -> Vec<(String, Ballot)> {
+        self.held.clone()
+    }
+
+    /// Keep the ballot on a proposal; one held already is replaced where it stands.
+    pub fn remember(&mut self, proposal_id: &str, ballot: Ballot) {
+        match self.held.iter_mut().find(|(id, _)| id == proposal_id) {
+            Some(held) => held.1 = ballot,
+            None => self.held.push((proposal_id.to_string(), ballot)),
+        }
+        self.save();
+    }
+
+    /// Remove the ballot on a proposal; an unknown one is nothing to do.
+    pub fn forget(&mut self, proposal_id: &str) {
+        let before = self.held.len();
+        self.held.retain(|(id, _)| id != proposal_id);
+        if self.held.len() != before {
+            self.save();
+        }
+    }
+
+    /// Replace the file in one step. A failed write keeps the ballots in memory.
+    fn save(&self) {
+        let Some(path) = &self.path else { return };
+        let entries: Object = self
+            .held
+            .iter()
+            .map(|(id, b)| {
+                let fields = vec![("choice".to_string(), Value::Str(b.choice.clone())), ("nonce".to_string(), Value::Str(b.nonce.clone()))];
+                (id.clone(), Value::Object(fields))
+            })
+            .collect();
+        if let Err(e) = replace(path, &json::dumps_python(&Value::Object(entries))) {
+            eprintln!("[Brain] ballots not saved (kept until restart): {e}");
+        }
+    }
+}
+
+fn replace(path: &Path, text: &str) -> std::io::Result<()> {
+    let mut scratch = path.as_os_str().to_owned();
+    scratch.push(".tmp");
+    let scratch = PathBuf::from(scratch);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut out = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&scratch)?;
+    out.set_permissions(std::fs::Permissions::from_mode(0o600))?; // a scratch file left behind keeps its old mode
+    out.write_all(text.as_bytes())?;
+    drop(out);
+    std::fs::rename(&scratch, path)
+}
+
+fn load(path: &Path) -> Vec<(String, Ballot)> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) => {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("[Brain] saved ballots unreadable, starting without them: {e}");
+            }
+            return Vec::new();
+        }
+    };
+    let Some(Value::Object(saved)) = json::parse(&text) else { return Vec::new() };
+    // A name given twice keeps its first place and its last value, as in a Python dict.
+    let mut entries: Vec<(String, Value)> = Vec::new();
+    for (id, entry) in saved {
+        match entries.iter_mut().find(|(known, _)| *known == id) {
+            Some(known) => known.1 = entry,
+            None => entries.push((id, entry)),
+        }
+    }
+    let mut held = Vec::new();
+    for (id, entry) in entries {
+        let Value::Object(fields) = entry else { continue };
+        let (Some(Value::Str(choice)), Some(Value::Str(nonce))) = (get(&fields, "choice"), get(&fields, "nonce")) else { continue };
+        if matches!(choice.as_str(), "yes" | "no" | "abstain") {
+            held.push((id, Ballot { choice: choice.clone(), nonce: nonce.clone() }));
+        }
+    }
+    held
+}
+
+impl GridLink {
+    /// `fetch_proposal_list`: nothing when it could not be read, so that "no such proposal" and
+    /// "no answer" do not look alike.
+    pub async fn proposal_list(&self) -> Option<Vec<Value>> {
+        let (200..=299, Value::Object(body)) = self.get_json(PROPOSALS).await? else { return None };
+        match get(&body, "proposals") {
+            Some(Value::List(items)) => Some(items.clone()),
+            _ => None,
+        }
+    }
+
+    /// `reveal_ballot`: true when the Grid has it (taken now, or 409: taken before).
+    pub async fn reveal_ballot(&self, proposal_id: &str, ballot: &Ballot) -> bool {
+        let body = vec![("choice".to_string(), Value::Str(ballot.choice.clone())), ("nonce".to_string(), Value::Str(ballot.nonce.clone()))];
+        let path = format!("{PROPOSALS}/{}/ballots/reveal", quote(proposal_id));
+        let request = Request { method: "POST".into(), path, query: Vec::new(), body: Some(Value::Object(body)) };
+        match GridCaller::call(&self.caller(), request).await {
+            Ok((status, _)) if (200..300).contains(&status) || status == 409 => true,
+            Ok((status, _)) => {
+                eprintln!("[Brain] reveal on {proposal_id} non-2xx: status={status}");
+                false
+            }
+            Err(e) => {
+                eprintln!("[Brain] reveal on {proposal_id} error: {e}");
+                false
+            }
+        }
+    }
+}
+
+impl Brain {
+    /// `_should_run_reveal_cycle`: only while holding a ballot.
+    pub(crate) fn reveal_due(&self, tick: i64) -> Option<Arc<GridLink>> {
+        let link = self.grid.get()?.clone();
+        let due = !self.lock_ballots().is_empty() && tick - self.lock_mind().last_reveal_tick >= REVEAL_EVERY;
+        due.then_some(link)
+    }
+
+    /// `_run_reveal_cycle`.
+    pub(crate) async fn reveal_cycle(&self, tick: i64, link: Arc<GridLink>) {
+        // Taken before the read, so a ballot committed meanwhile is not judged by an older list.
+        let held = self.lock_ballots().all();
+        let Some(proposals) = link.proposal_list().await else { return };
+        let status: HashMap<String, Option<Value>> = proposals
+            .iter()
+            .filter_map(|p| match p {
+                Value::Object(fields) => Some((py_str(get(fields, "proposal_id")), get(fields, "status").cloned())),
+                _ => None,
+            })
+            .collect();
+        for (proposal_id, ballot) in held {
+            match status.get(&proposal_id) {
+                None => self.lock_ballots().forget(&proposal_id), // tallied or gone
+                Some(Some(Value::Str(s))) if s == "reveal" => {
+                    if link.reveal_ballot(&proposal_id, &ballot).await {
+                        self.lock_ballots().forget(&proposal_id);
+                        self.remember(&format!("Revealed my ballot on proposal {proposal_id}"), tick);
+                    }
+                }
+                Some(_) => {}
+            }
+        }
+    }
+}

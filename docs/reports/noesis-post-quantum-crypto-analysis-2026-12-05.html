@@ -70,6 +70,7 @@
   .donebox { border-left: 4px solid var(--safe); }
   .donebox table { width:100%; border-collapse: collapse; font-size: 14px; }
   .donebox td, .donebox th { text-align:left; padding:6px 8px; border-top:1px solid var(--rule); vertical-align: top; }
+  @media (max-width: 640px) { .donebox table, .donebox tbody, .donebox tr, .donebox td { display:block; width:auto; } .donebox tr:first-child { display:none; } .donebox td { border-top:0; padding:2px 0; } .donebox tr { border-top:1px solid var(--rule); padding:8px 0; } .donebox td:first-child { font-weight:600; } .donebox td:last-child { color: var(--muted); } }
   @media (max-width: 680px) { .quad { grid-template-columns: 1fr; } h1 { font-size: 30px; } }
 </style>
 </head>

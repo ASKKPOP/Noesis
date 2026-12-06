@@ -88,7 +88,7 @@ fn kind(body: &str) -> &'static str {
     if body.contains("\"tools\":") {
         return "tools";
     }
-    [("You are planning how to pursue", "plan"), ("Decide what to do right now", "decision"), ("Review these recent experiences", "reflection")]
+    [(stub::SOCIAL_MARKER, "social"), ("You are planning how to pursue", "plan"), ("Decide what to do right now", "decision"), ("Review these recent experiences", "reflection")]
         .iter()
         .find(|(marker, _)| body.contains(marker))
         .map_or("other", |(_, kind)| kind)
@@ -183,6 +183,7 @@ async fn the_mind_on_a_grid_does_what_python_does() {
             did: did.clone(),
             replies: scenario["model"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_array().unwrap().clone()))
                 .chain([("tags".to_string(), scenario["tags"].as_array().unwrap().clone())])
+                .chain([stub::social_idle()])
                 .collect(),
             held_ms: (doc["reflection_held_s"].as_f64().unwrap() * 1000.0) as u64,
             ..World::default()

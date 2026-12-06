@@ -82,6 +82,10 @@ struct World {
     held: VecDeque<oneshot::Sender<String>>,
 }
 
+fn say_nothing() -> String {
+    stub::social_idle().1[0]["body"].as_str().unwrap().to_string()
+}
+
 async fn serve(State(world): State<Arc<Mutex<World>>>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let body = body.collect().await.unwrap().to_bytes();
@@ -130,6 +134,8 @@ async fn serve(State(world): State<Arc<Mutex<World>>>, request: Request) -> Resp
             }
         }
         ("GET", "/api/tags") => json!({"models": [{"name": "qwen3:4b"}]}).to_string(),
+        // the social cycle (PR 7b) runs beside the cycle under test: answered at once, not held
+        ("POST", "/api/chat") if String::from_utf8_lossy(&body).contains(stub::SOCIAL_MARKER) => say_nothing(),
         ("POST", "/api/chat") => {
             let (send, receive) = oneshot::channel();
             world.lock().unwrap().held.push_back(send);

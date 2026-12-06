@@ -32,6 +32,7 @@ pub mod pyint;
 pub mod pyyaml;
 pub mod pytext;
 pub mod skills;
+pub mod social_logic;
 pub mod state_hash;
 pub mod system_prompt;
 pub mod telos;

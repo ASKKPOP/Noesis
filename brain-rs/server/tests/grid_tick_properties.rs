@@ -68,6 +68,8 @@ struct Grid {
     model: Vec<String>,
 }
 
+const SOCIAL: &[u8] = b"You have a moment for social and civic life";
+
 async fn serve(State(g): State<Arc<Mutex<Grid>>>, req: Request) -> Response {
     let (parts, body) = req.into_parts();
     let body = body.collect().await.unwrap().to_bytes();
@@ -82,7 +84,9 @@ async fn serve(State(g): State<Arc<Mutex<Grid>>>, req: Request) -> Response {
         ("POST", "/api/v1/civic/presence") => (200, "{}".to_string()),
         // a model that is up: any step a tick started would reach it
         (_, path) => {
-            if path.starts_with("/api/") && !path.starts_with("/api/v1/") {
+            // the social cycle (PR 7b) runs beside the steps counted here: its call is not one
+            let social = body.windows(SOCIAL.len()).any(|w| w == SOCIAL);
+            if path.starts_with("/api/") && !path.starts_with("/api/v1/") && !social {
                 grid.model.push(path.to_string());
             }
             (200, "{\"models\": [{\"name\": \"qwen3:4b\"}], \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"done\": true}".to_string())
