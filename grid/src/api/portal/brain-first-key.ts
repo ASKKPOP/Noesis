@@ -20,7 +20,7 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { kidOf } from '../../crypto/suite.js';
+import { kidOf, SUITES } from '../../crypto/suite.js';
 import { parseBrainKeyCode, type BrainKeyCode } from '../civic-oath-pq.js';
 import { didDerivedEd25519X } from '../routes/brain-token.js';
 import { operatorScope } from '../preHandlers/operatorScope.js';
@@ -87,7 +87,7 @@ export function registerBrainFirstKeyRoutes(app: FastifyInstance, services: Grid
             });
             if (verdict.kind === 'refuse') return reply.code(verdict.status).send({ error: verdict.error });
             await store.allowFirstKey(brain_did, verdict.allowance);
-            const keyKid = await kidOf({ kty: 'OKP', crv: 'Ed25519', x: verdict.allowance.x });
+            const keyKid = await kidOf({ kty: SUITES.ed25519.kty, crv: SUITES.ed25519.crv, x: verdict.allowance.x });
             appendPortalBrainFirstKeyAllowed(services.audit, {
                 brain_did_hash: sha256(brain_did),
                 key_kid: keyKid,

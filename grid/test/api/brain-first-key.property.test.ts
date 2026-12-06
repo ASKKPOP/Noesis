@@ -320,7 +320,7 @@ describe('P-FIRSTKEY-02 / -03 — any sequence of allowances, registrations, bin
                 expect(firstKeyEntries()).toBe(s.allows);
             }
         }), opts);
-    }, 600_000);
+    }, Math.max(600_000, RUNS * 200));
 });
 
 // ── Unchanged: a Civic-DID with a key, a Brain with a row, a Nous that is not a citizen ──────────

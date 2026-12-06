@@ -267,7 +267,7 @@ export async function registerBrainTokenRoutes(
             if (firstKey?.kind === 'allowed') {
                 // D-SEC-13: inserted only while the allowance still names this key (one statement),
                 // with its ML-DSA thumbprint pinned; the allowance is used up. A row that appeared
-                // meanwhile is answered as any re-registration is.
+                // meanwhile is answered like every re-registration.
                 if (!(await store.insertFirstKey(rec, jwk['x'] as string)) && (await store.getByDid(brain_did)) === null) {
                     return reply.code(403).send({ error: 'brain_key_not_allowed' });
                 }
