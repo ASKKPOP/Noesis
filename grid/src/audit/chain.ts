@@ -10,6 +10,42 @@ import type { AuditEntry, AuditQuery, AppendListener, Unsubscribe } from './type
 
 const GENESIS_HASH = '0'.repeat(64);
 
+/**
+ * Hash versions of an audit entry (D-AUDIT-01).
+ *
+ *   canonical — sorted-key payload, the form since 773b91b3 (2026-07-01) was deployed.
+ *   legacy    — JSON.stringify(payload) in the key order the code had when it appended.
+ *               MySQL's JSON column reorders keys on storage, so that order is gone from
+ *               the row; it is recorded HERE, per event type, and nowhere else.
+ *
+ * The prod Genesis chain holds 70,126 legacy rows (every `tick` from id 8 to id 70212, and
+ * `nous.spawned` ids 1, 3, 5); the last was appended 2026-07-04T08:12:07.136Z, ten seconds
+ * before the Grid restarted on the canonical code. No row after that is legacy.
+ *
+ * A legacy hash is accepted only when ALL of these hold, so it is a closed, exact rule and
+ * never a tolerance: the entry was created at or before LEGACY_LAST_CREATED_AT (createdAt is
+ * inside the hash), its event type has a recorded order, its payload has exactly those keys
+ * and only scalar values, and the hash equals the one computed in that order. Rows with
+ * nothing else wrong are never touched, rewritten or re-hashed.
+ */
+export const LEGACY_LAST_CREATED_AT = 1783152727136;
+export const LEGACY_KEY_ORDER: Readonly<Record<string, readonly string[]>> = {
+    'tick': ['tick', 'epoch', 'tickRateMs', 'timestamp'],
+    'nous.spawned': ['name', 'region', 'ndsAddress'],
+};
+
+export type VerifyResult = {
+    valid: boolean;
+    /** Index (0-based) of the first entry that fails. */
+    brokenAt?: number;
+    /** Its id, when it has one. */
+    brokenId?: number;
+    /** What failed: the link to the previous hash, or the entry's own hash. */
+    reason?: 'prev_hash' | 'event_hash';
+    /** Entries accepted under the legacy hash version. */
+    legacyHashed: number;
+};
+
 export class AuditChain {
     private readonly entries: AuditEntry[] = [];
     private lastHash: string = GENESIS_HASH;
@@ -79,15 +115,16 @@ export class AuditChain {
     }
 
     /** Verify the integrity of the entire chain. */
-    verify(): { valid: boolean; brokenAt?: number } {
+    verify(): VerifyResult {
         let expectedPrev = GENESIS_HASH;
+        let legacyHashed = 0;
 
         for (let i = 0; i < this.entries.length; i++) {
             const entry = this.entries[i];
 
             // Check prev_hash links correctly
             if (entry.prevHash !== expectedPrev) {
-                return { valid: false, brokenAt: i };
+                return { valid: false, brokenAt: i, brokenId: entry.id, reason: 'prev_hash', legacyHashed };
             }
 
             // Recompute and verify event hash
@@ -100,13 +137,17 @@ export class AuditChain {
             );
 
             if (entry.eventHash !== recomputed) {
-                return { valid: false, brokenAt: i };
+                if (AuditChain.matchesLegacy(entry)) {
+                    legacyHashed++;
+                } else {
+                    return { valid: false, brokenAt: i, brokenId: entry.id, reason: 'event_hash', legacyHashed };
+                }
             }
 
             expectedPrev = entry.eventHash;
         }
 
-        return { valid: true };
+        return { valid: true, legacyHashed };
     }
 
     /** Query entries with optional filters. */
@@ -196,6 +237,25 @@ export class AuditChain {
         const obj = value as Record<string, unknown>;
         const keys = Object.keys(obj).sort();
         return '{' + keys.map(k => JSON.stringify(k) + ':' + AuditChain.stableStringify(obj[k])).join(',') + '}';
+    }
+
+    /** True when the entry's stored hash is its legacy-version hash (see LEGACY_KEY_ORDER). */
+    static matchesLegacy(entry: AuditEntry): boolean {
+        if (entry.createdAt > LEGACY_LAST_CREATED_AT) return false;
+        const order = Object.hasOwn(LEGACY_KEY_ORDER, entry.eventType) ? LEGACY_KEY_ORDER[entry.eventType] : undefined;
+        if (!order) return false;
+        const payload = entry.payload;
+        if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return false;
+        const keys = Object.keys(payload);
+        if (keys.length !== order.length || !order.every(k => Object.hasOwn(payload, k))) return false;
+        const ordered: Record<string, unknown> = {};
+        for (const k of order) {
+            const v = (payload as Record<string, unknown>)[k];
+            if (v !== null && typeof v === 'object') return false;
+            ordered[k] = v;
+        }
+        const data = `${entry.prevHash}|${entry.eventType}|${entry.actorDid}|${JSON.stringify(ordered)}|${entry.createdAt}`;
+        return createHash('sha256').update(data).digest('hex') === entry.eventHash;
     }
 
     /** Compute SHA-256 hash for an entry. */
