@@ -44,10 +44,9 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
-          cache-dependency-path: grid/package-lock.json
+          cache-dependency-path: package-lock.json
 
-      - name: Install deps
-        working-directory: grid
+      - name: Install workspace deps
         run: npm ci
 
       - name: Wait for MySQL
