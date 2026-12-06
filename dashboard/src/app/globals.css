@@ -100,6 +100,43 @@ body {
     font-family: var(--mono-portal);
 }
 
+/* ── System (administration) theme — after the eKlotho EMR DESIGN.md ──── */
+/* system.<domain> (D-SITE-01): warm dark sidebar, terra cotta accent, warm   */
+/* off-white page, white cards, zinc rules, DM Sans. Same token names as the  */
+/* portal theme, so the /system pages restyle without touching their markup. */
+.system-theme {
+    --sys-terra:            #D97757;
+    --sys-sidebar-bg:       #1E1C1A;
+    --sys-sidebar-text:     #C8C0B8;
+    --sys-sidebar-section:  #A89F96;
+    --sys-sidebar-hover:    #2A2826;
+    --sys-page-bg:          #FAF9F5;
+
+    --ink:          #09090b;
+    --muted:        #6a6a73;
+    --rule:         #e4e4e7;
+    --parchment:    #FFFFFF;
+    --bronze:       #B8542F;  /* terra cotta read as text and on buttons (4.6:1) */
+    --terracotta:   #dc2626;  /* errors and Fail, the EMR's red */
+    --terracotta-2: #D97757;  /* primary action */
+    --serif:        "DM Sans", "Inter Tight", sans-serif;
+    --sans-portal:  "DM Sans", "Inter Tight", sans-serif;
+    --mono-portal:  "DM Sans", "Inter Tight", sans-serif;
+
+    font-family: var(--sans-portal);
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--sys-page-bg);
+    color-scheme: light;
+    font-feature-settings: "tnum";
+}
+/* EMR type scale: page titles are H1 20px/700 (the pages set 32px inline). */
+.system-theme main h1 {
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+}
+
 /* ── Sidebar layout ──────────────────────────────────────────────────────── */
 /* Mobile: slides in as overlay. Desktop (md+): always visible in-flow.      */
 .portal-sidebar {
