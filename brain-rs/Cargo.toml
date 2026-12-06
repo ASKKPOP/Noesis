@@ -22,6 +22,13 @@ yaml-rust2 = "0.13.0"
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
 # P2 enrolment (D-V3-39): Ed25519 signing, deterministic (RFC 8032), byte-for-byte with PyNaCl.
 ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
+# D-PQC-06: the Brain's ML-DSA-44 bearer-token key (FIPS 204), behind feature `pq`, which the
+# server program enables. A workspace build (`cargo build --release`, as apps/nous-mac/build.sh runs)
+# unifies features, so libnoesis_brain.a carries aws-lc too: unused there, and the app links with it.
+aws-lc-rs = { version = "1.19", optional = true, default-features = false, features = ["aws-lc-sys"] }
+
+[features]
+pq = ["dep:aws-lc-rs"]
 
 [dev-dependencies]
 proptest = "1.12.0"

@@ -174,3 +174,78 @@ pub fn models_for_provider(claude: bool, local_ai: &Object, env_model: Option<&s
     let pick = |k: &str| json::get(local_ai, k).cloned().unwrap_or_else(|| Value::Str("qwen3:4b".into()));
     [pick("small_model"), pick("primary_model"), pick("large_model")]
 }
+
+// ── D-PQC-06: the ML-DSA-44 bearer-token key (`wire/enrollment.py`, byte for byte) ─────────────
+
+pub const PQ_KEY_FILENAME: &str = "brain-token-pq.key";
+pub const PQ_BIND_PURPOSE: &str = "noesis-brain-pq-key-v1";
+
+/// What a Grid answer to register-pq means (`classify_pq_bind`, P-BRAINPQ-03).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PqBind {
+    /// 200: sign bearer tokens with the ML-DSA-44 key.
+    Bound,
+    /// 404: a Grid without the route (before D-PQC-06): keep Ed25519 tokens.
+    Legacy,
+    /// Rate-limited or a server-side failure: ask again.
+    Wait(String),
+    /// Anything else: waiting will not fix it.
+    Refused(String),
+}
+
+pub fn classify_pq_bind(status: i64, body: &Object) -> PqBind {
+    if status == 200 {
+        return PqBind::Bound;
+    }
+    if status == 404 {
+        return PqBind::Legacy;
+    }
+    if status == 429 || (500..=599).contains(&status) {
+        return PqBind::Wait(format!("grid_busy_http_{status}"));
+    }
+    let shown = match json::get(body, "error") {
+        None | Some(Value::Null) => "None".to_string(),
+        Some(Value::Str(s)) => s.clone(),
+        Some(other) => crate::pytext::py_repr(other),
+    };
+    PqBind::Refused(format!("http_{status} {shown}"))
+}
+
+/// `pq_bind_message`: `{"purpose":…,"brain_did":…,"pq_public_key_jwk":{kty,alg,pub},"issued_at":…}`.
+#[cfg(feature = "pq")]
+pub fn pq_bind_message(nous_did: &str, pq_key: &crate::suite::pq::PqKey, now: i64) -> String {
+    dumps_compact(&Value::Object(vec![
+        ("purpose".into(), Value::Str(PQ_BIND_PURPOSE.into())),
+        ("brain_did".into(), Value::Str(nous_did.into())),
+        ("pq_public_key_jwk".into(), crate::suite::pq::public_jwk(pq_key)),
+        ("issued_at".into(), Value::Int(now)),
+    ]))
+    .expect("no floats here")
+}
+
+/// `pq_bind_body`: the fields, the Ed25519 signature and the ML-DSA-44 one, over the same text.
+#[cfg(feature = "pq")]
+pub fn pq_bind_body(nous_did: &str, key: &SigningKey, pq_key: &crate::suite::pq::PqKey, now: i64) -> Value {
+    let message = pq_bind_message(nous_did, pq_key, now);
+    Value::Object(vec![
+        ("brain_did".into(), Value::Str(nous_did.into())),
+        ("pq_public_key_jwk".into(), crate::suite::pq::public_jwk(pq_key)),
+        ("issued_at".into(), Value::Int(now)),
+        ("signature".into(), Value::Str(b64url(&key.sign(message.as_bytes()).to_bytes()))),
+        ("signature_pq".into(), Value::Str(b64url(&crate::suite::pq::sign(pq_key, message.as_bytes())))),
+    ])
+}
+
+/// `TokenManager.create` with the ML-DSA-44 key: the same payload, signed with it.
+#[cfg(feature = "pq")]
+pub fn bearer_token_pq(existence_did: &str, civic_did: &str, pq_key: &crate::suite::pq::PqKey, now: i64) -> (String, i64) {
+    let exp = now + TOKEN_TTL_SECONDS;
+    let payload = Value::Object(vec![
+        ("iss".into(), Value::Str(existence_did.into())),
+        ("sub".into(), Value::Str(civic_did.into())),
+        ("iat".into(), Value::Int(now)),
+        ("exp".into(), Value::Int(exp)),
+        ("scope".into(), Value::Str("brain_wire".into())),
+    ]);
+    (crate::suite::pq::compact_jws(pq_key, dumps_compact(&payload).expect("no floats here").as_bytes()), exp)
+}

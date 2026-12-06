@@ -342,6 +342,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // - Revoke is government_only: per D-V3-18 only a court-order-bearing
     //   Government session may revoke a Brain token.
     'POST /api/v1/brain/token/register': 'public',
+    'POST /api/v1/brain/token/register-pq': 'public', // D-PQC-06: signed by the bound key and the new one
     'POST /api/v1/brain/token/revoke':   'government_only',
 
     // Phase 38 (WIRE-01 REST + WIRE-02 bearer) — Brain action dispatch.

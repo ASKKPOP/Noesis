@@ -133,3 +133,13 @@ jobs:
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-visitor-passes-real-mysql.ts
+
+      - name: Brain ML-DSA token keys on real MySQL 8.0 (migration 95, bound once, no Ed25519 after, kept across restarts and rotation)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-brain-pq-key-real-mysql.ts

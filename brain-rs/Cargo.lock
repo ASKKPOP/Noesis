@@ -878,6 +878,7 @@ dependencies = [
 name = "noesis-brain"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
  "ed25519-dalek",
  "proptest",
  "regex",

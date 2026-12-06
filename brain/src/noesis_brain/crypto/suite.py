@@ -9,6 +9,11 @@ The key file `brain-wire.key` holds a 32-byte Ed25519 seed; a file of that shape
 
 `kid` is the RFC 7638 JWK thumbprint of the public key (SHA-256, base64url): the Grid computes
 the same from the key it holds, so a token names its key without the Grid trusting the name.
+
+D-PQC-06 (P2, step 3b): the Brain also holds an ML-DSA-44 bearer-token key (FIPS 204), a 32-byte
+seed in `brain-token-pq.key`. Its JWK is `kty, alg, pub` (kty AKP), its kid the thumbprint of
+`{alg, kty, pub}`. Once the Grid has bound it, the Brain's bearer tokens are signed with it
+(`pq_sign_jwt`); ML-DSA signatures are randomised, so two tokens of one payload differ.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ from typing import Any
 
 import jwt  # PyJWT
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA44PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 from nacl.signing import SigningKey  # type: ignore[import]
 
@@ -28,6 +34,9 @@ SUITES: dict[str, dict[str, str]] = {
 }
 BRAIN_SUITE = "ed25519"
 _KEY_BYTES = 32
+TOKEN_PQ_SUITE = "ml-dsa-44"
+_PQ = {"alg": "ML-DSA-44", "kty": "AKP"}
+PQ_SEED_BYTES = 32
 
 
 def b64url(data: bytes) -> str:
@@ -56,6 +65,8 @@ def suite_of_jwk(jwk: Any) -> str | None:
     for sid, s in SUITES.items():
         if jwk.get("kty") == s["kty"] and jwk.get("crv") == s["crv"]:
             return sid
+    if jwk.get("kty") == _PQ["kty"] and jwk.get("alg") == _PQ["alg"]:
+        return TOKEN_PQ_SUITE
     return None
 
 
@@ -88,3 +99,38 @@ def sign_jwt(key: SigningKey, payload: dict[str, Any]) -> str:
 def sign_compact(key: SigningKey, payload: bytes) -> str:
     """A compact JWS over raw bytes (the civic oath); header {alg, kid, typ} (keys sorted)."""
     return jwt.PyJWS().encode(payload, _pem(key), algorithm=SUITES[BRAIN_SUITE]["alg"], headers={"kid": kid(key)})
+
+
+# ── D-PQC-06: the ML-DSA-44 bearer-token key ────────────────────────────────────────────────
+
+
+def pq_key_from_seed(seed: bytes) -> MLDSA44PrivateKey:
+    """The ML-DSA-44 key of a 32-byte seed (FIPS 204 KeyGen from xi; the same in every language)."""
+    if len(seed) != PQ_SEED_BYTES:
+        raise ValueError("an ML-DSA-44 seed is 32 bytes")
+    return MLDSA44PrivateKey.from_seed_bytes(seed)
+
+
+def pq_public_jwk(key: MLDSA44PrivateKey) -> dict[str, str]:
+    """The token key as a JWK: kty, alg, pub — in that order."""
+    return {"kty": _PQ["kty"], "alg": _PQ["alg"], "pub": b64url(key.public_key().public_bytes_raw())}
+
+
+def pq_kid(key: MLDSA44PrivateKey) -> str:
+    """RFC 7638 thumbprint of {alg, kty, pub} (sorted, no spaces), SHA-256."""
+    canonical = json.dumps(pq_public_jwk(key), separators=(",", ":"), sort_keys=True).encode("utf-8")
+    return b64url(hashlib.sha256(canonical).digest())
+
+
+def pq_sign(key: MLDSA44PrivateKey, data: bytes) -> bytes:
+    """A pure ML-DSA-44 signature (empty context) of `data`."""
+    return key.sign(data)
+
+
+def pq_sign_jwt(key: MLDSA44PrivateKey, payload: dict[str, Any]) -> str:
+    """A compact JWT signed with the token key; header {alg, kid, typ} (keys sorted), payload as
+    PyJWT writes it (compact, in insertion order) — the Ed25519 token's shape with this suite."""
+    header = json.dumps({"alg": _PQ["alg"], "kid": pq_kid(key), "typ": "JWT"}, separators=(",", ":"), sort_keys=True)
+    body = json.dumps(payload, separators=(",", ":"))
+    signing_input = f"{b64url(header.encode('utf-8'))}.{b64url(body.encode('utf-8'))}"
+    return f"{signing_input}.{b64url(pq_sign(key, signing_input.encode('ascii')))}"

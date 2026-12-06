@@ -55,7 +55,7 @@ function arbRing(role: Role, mixed = false): fc.Arbitrary<Keyring> {
 const ALG_OF: Record<string, string> = { es256: 'ES256', ed25519: 'EdDSA', 'ml-dsa-44': 'ML-DSA-44', 'ml-dsa-65': 'ML-DSA-65' };
 const ACCEPTS: Record<string, string[]> = {
     session: ['es256', 'ed25519'], credential: ['es256', 'ed25519', 'ml-dsa-65'], pass: ['ed25519'],
-    brain: ['ed25519'], oath: ['ed25519', 'es256'], inspector: ['ed25519', 'ml-dsa-65'],
+    brain: ['ed25519'], 'brain-token': ['ml-dsa-44'], oath: ['ed25519', 'es256'], inspector: ['ed25519', 'ml-dsa-65'],
 };
 const PQ = new Set(['ml-dsa-44', 'ml-dsa-65']);
 /** A well-formed suite set (D-PQC-03), written apart from checkSuiteSet: non-empty, accepted by the
@@ -241,9 +241,9 @@ describe('P-SUITE-04: GRID_SIG_SUITE takes only suite sets a role accepts', () =
         }), { seed: SEED, numRuns: RUNS });
     });
 
-    it('the defaults: credentials and inspector verdicts hybrid, the rest one classical suite', () => {
+    it('the defaults: credentials and inspector verdicts hybrid, Brain tokens ML-DSA-44 (D-PQC-06), the rest one classical suite', () => {
         expect(parseSuiteConfig(undefined)).toEqual({
-            session: ['es256'], credential: ['es256', 'ml-dsa-65'], pass: ['ed25519'], brain: ['ed25519'],
+            session: ['es256'], credential: ['es256', 'ml-dsa-65'], pass: ['ed25519'], brain: ['ed25519'], 'brain-token': ['ml-dsa-44'],
             oath: ['ed25519'], inspector: ['ed25519', 'ml-dsa-65'],
         });
     });

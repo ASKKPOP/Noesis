@@ -5,7 +5,8 @@ P-SUITE-03, P-SUITE-04.
   grid/src/crypto/suite.ts   `ROLE_SUITES`, `headerAccepted`, `pickKey`, `parseSuiteConfig`, `loadKeyring`
 
 D-PQC-03 (P2) added the ML-DSA suites (credential and inspector accept ML-DSA-65); signing with a
-SET of suites (hybrid) is Verification/HybridSig.lean.
+SET of suites (hybrid) is Verification/HybridSig.lean. D-PQC-06 added the `brainToken` role (a Brain's
+ML-DSA-44 bearer-token key; binding it is Verification/BrainPqKey.lean).
 
 A key id stands for the key (it is the RFC 7638 thumbprint). Rotation and restarts over time are
 the TLA+ spec verification/tla/SuiteKeys.tla; the property tests run the real code.
@@ -21,7 +22,7 @@ inductive Suite where
   deriving DecidableEq, Repr
 
 inductive Role where
-  | session | credential | pass | brain | oath | inspector
+  | session | credential | pass | brain | brainToken | oath | inspector
   deriving DecidableEq, Repr
 
 /-- The JOSE `alg` of a suite (`SUITES[s].alg`). -/
@@ -37,6 +38,7 @@ def roleSuites : Role → List Suite
   | .credential => [.es256, .ed25519, .mlDsa65]
   | .pass => [.ed25519]
   | .brain => [.ed25519]
+  | .brainToken => [.mlDsa44]
   | .oath => [.ed25519, .es256]
   | .inspector => [.ed25519, .mlDsa65]
 
