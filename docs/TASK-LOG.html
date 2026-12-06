@@ -78,6 +78,25 @@
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 105 — 2026‑12‑06 · the rules of a Nous's property in Rust (P4 PR 8b)</h2>
+  <p class="sub">Class B (pure logic), correctness-critical (money). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/src/property.rs</code> and <code>parse_property_decision</code> in <code>parsing.rs</code>: which parcels, structure types and furniture kinds are put to the model; what a decision may send; the question; the schema gate <code>build_civic_land_action</code>. Prices and balances are exact whole numbers of any size. Nothing reads the Grid or asks a model yet (PR 8c).</li>
+    <li><b>Fixture</b> <code>property_logic.json</code> recorded from Python first (420 generated feeds, 110 hand-made stages, 500 answers, every civic-land verb); Rust replays it exactly.</li>
+    <li><b>Fault fixed in Python</b>, found while recording: a feed price of <code>"²"</code> or <code>"٣"</code> passed <code>isdigit()</code> and then <code>int()</code> raised or read another number; a price of over 4,300 digits raised. Both are now "no price" in both Brains.</li>
+    <li><b>Mistakes on the way</b>: my first property tests let two deliberate breakages live (the reserve check inside <code>validate</code>, and an action defaulting to a purchase) because every generated stage had already been checked at the same balance and every decision named an action; the generators now shrink the balance after the offer (down to one wei short) and sometimes name no action, and the tests check the action that was said. A clippy error in my first Rust (a redundant closure, a comparison with <code>false</code>).</li>
+  </ul>
+<pre>Class: B
+Property       TLA+                   Lean NousProperty.lean                                         PBT (cases x seeds)                    Mutation caught
+P-PROPERTY-01  N/A (V-9.2) pure       bought_parcel_was_offered, offered_is_listed_and_payable,      Python, Rust 10,000 x 10               Lean, Python (5), Rust (6)
+                                      built_kind_was_offered, furnished_kind_was_offered
+P-PROPERTY-02  N/A (V-9.2) pure       spend_leaves_the_reserve, buying_from_candidates_is_affordable Python, Rust 10,000 x 10               Lean, Python, Rust
+P-PROPERTY-03  N/A (V-9.2) pure       nothing_from_none_or_unreadable, other_stage_sends_nothing     Python, Rust 10,000 x 10               Python, Rust
+Parity: property_logic.json, 6 Rust tests. Mutations: Rust 6 + 2, Python 5 (two needed a stronger test, fixed), Lean 1; all caught by both the parity replay and the property tests where both apply.
+verification/run.sh twice: 75 TLA+ specs, 654 Lean theorems, no sorry. cargo test --workspace: 211 passed; clippy clean.
+Brain with the live differential tests on Python 3.14: 1823 passed; on 3.12: 1805 passed, 18 skipped. Swift: passed (0 tests). 32 invariant gates and check-wiki: pass.
+Not verified: a real Grid; a real model; production. The Lean model starts at the list of parcels for sale in a zone that may be bought: zone, status, owner and text are checked by the property tests only.</pre>
+
   <h2>Session 104 — 2026‑12‑06 · a Rust Nous uses its Grid's tools (P4 PR 3b)</h2>
   <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order (D10: after 8a).</p>
   <ul>
