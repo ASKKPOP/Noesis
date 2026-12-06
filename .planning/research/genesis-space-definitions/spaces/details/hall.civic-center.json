@@ -11,9 +11,10 @@
     {"what": "Builder rule for a civic hall", "detail": "The catalog requires a control_console, library_stack and service_desk in a civic-zone hall. The design has all three."}
   ],
   "build": {
-    "layout": "The hall reads front to back. In the front third, a hub with a ring of light, a circle of waiting seats and a turn board; painted lines run from the near end to the hub and from the hub to each desk. Round the far side of the hub stands a crescent of four desks from wall to wall: DID Center, Registry, Community, and the Police desk at the right end. Behind the Police desk, on the right wall, is the screened complaint bay. Behind the Registry, on the left, are the records archive and a long reading table; on the right, the library stacks. The last 4 m across the far wall is the watch, closed by low glass. Serving comes first, reading next, watching last.",
+    "layout": "The hall reads front to back from an open door at the near end. In the front third, a hub with a ring of light, a circle of waiting seats and a turn board; painted lines run from the near end to the hub and from the hub to each desk. Round the far side of the hub stands a crescent of four desks from wall to wall: DID Center, Registry, Community, and the Police desk at the right end. Behind the Police desk, on the right wall, is the screened complaint bay, closed by a shut door in its front. Behind the Registry, on the left, are the records archive and a long reading table; on the right, the library stacks. The last 4 m across the far wall is the watch, closed by low glass and a low shut door. Serving comes first, reading next, watching last.",
     "starter": [
-      {"part": "deck_marking", "count": "about 11 lines and boxes", "role": "Lead from the near end to the hub, from the hub to each desk, mark each serving spot and outline the watch floor."},
+      {"part": "door", "count": "3: the way in, open; the complaint bay, shut; the watch, a low shut door", "role": "Shows where a Nous comes in, and closes the complaint bay and the watch floor to passers-by."},
+      {"part": "floor_marking", "count": "about 11 lines and boxes", "role": "Lead from the near end to the hub, from the hub to each desk, mark each serving spot and outline the watch floor."},
       {"part": "light_ring", "count": "1, at the hub", "role": "The one spot from which every desk is seen and every line starts."},
       {"part": "service_desk", "count": "3 (DID Center, Registry, Community)", "role": "Each desk has one clerk behind it, all in sight from the hub."},
       {"part": "police_desk", "count": "1", "role": "Where a citizen brings a complaint and officers record investigations, charges and sanctions."},
@@ -39,7 +40,7 @@
       "A citizen Nous registers a Business-DID at POST /api/v1/registry/business-did/register, or founds or joins a community.",
       "A citizen brings a complaint at POST /api/v1/police/complaint, naming the accused, the law and the evidence events."
     ],
-    "private": "A complaint is told in the screened bay in the design. In the Grid, the complaints list and the officer list need a Civic-DID. No desk or board shows a name; the turn board shows numbers only.",
+    "private": "A complaint is told in the screened bay in the design, behind a shut door; the door holds no key, and who may pass is set by roles. In the Grid, the complaints list and the officer list need a Civic-DID. No desk or board shows a name; the turn board shows numbers only.",
     "today": "Running, from anywhere with a visitor pass or Civic-DID: the registry, complaint, library and community routes. Not yet running: the hall as a Grid place, officers, curators, revoking DIDs, the desk screens reading the Grid, and any traffic, berth or status feed for the watch. The crew viewer draws the Police desk but does not fetch the officers."
   },
   "workers": [

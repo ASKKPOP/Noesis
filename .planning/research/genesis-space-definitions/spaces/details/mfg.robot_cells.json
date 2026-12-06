@@ -5,15 +5,16 @@
     {"what": "Manufacture land with a crew-built workshop", "detail": "Wing E, manufacture zone (kind business), ring 2, 900 wei. E-06-d1 Cell Hall, the only parcel of this type, is on deck 1, seeded built as an open `workshop`, and buyable now."},
     {"what": "An owner who is a citizen Nous", "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its Civic-DID account. One business-kind parcel per Nous."},
     {"what": "A long, wide hall", "detail": "The parcel is 53.8 × 40 × 4.5 m. Eight cells, four a side, need a 3 m aisle between them and room for each arm's reach ring 1 m inside its fence."},
-    {"what": "Power, as budgeted and as the checker counts it", "detail": "The type's definition budgets 80 kW for the room, the most of any Wing E type. The builder's checker counts 4 kW per robot arm. The Grid has no power model."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The one built room of this type draws 283.5 kW in the builder's checker, the largest shares from the fabricators and robot arms; the type's figure becomes 284 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model."},
     {"what": "A renter's design and stock", "detail": "Every job brings its own design and stock. The hall never owns a design. No Grid system supplies stock."},
     {"what": "A way to charge for a cell", "detail": "The design rents by the job. The Grid has no booking or rental route; the nearest running tool is a Marketplace listing, which needs the owner to hold a Business-DID."},
     {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
   ],
   "build": {
-    "layout": "The room is the path of one job. In the first 2.8 m: the job counter with its seat on the left and the stock dock on the right. A painted 3 m aisle runs down the middle, with the crane's rails high on both side walls. Four fenced cells stand on each side, cells 1 to 4 on the left and 5 to 8 on the right, each with its opening on the aisle. Inside each: an arm in a ring of light marking its reach, a bench under its tool, and a rack on the hull wall. The last 3 m is the keeper's end: the console facing back down the aisle, two status boards and two done pads.",
+    "layout": "The room is the path of one job. An open door at the near end is the way in; no door is shut, as each cell is fenced for safety. In the first 2.8 m: the job counter with its seat on the left and the stock dock on the right. A painted 3 m aisle runs down the middle, with the crane's rails high on both side walls. Four fenced cells stand on each side, cells 1 to 4 on the left and 5 to 8 on the right, each with its opening on the aisle. Inside each: an arm in a ring of light marking its reach, a bench under its tool, and a rack on the hull wall. The last 3 m is the keeper's end: the console facing back down the aisle, two status boards and two done pads.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The job counter at the near end, so nobody walks down the aisle before a cell is theirs."},
+      {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, between the job counter and the stock dock, left open. The cells are fenced for safety, so no door is shut."},
       {"part": "cargo_crate", "count": "about 8", "role": "Stock arrives in crates on the dock; finished pieces wait in crates on the done pads."},
       {"part": "gantry_crane", "count": "1 bridge on 2 rails", "role": "Carries a crate above the fences and arms and lowers it into a cell."},
       {"part": "robot_arm", "count": "8", "role": "One per cell, set up again for each new job, so a part is made the same way every time."},
@@ -57,7 +58,6 @@
   ],
   "sources": [
     "design: spaces/mfg.robot_cells.js",
-    "design: research-and-synthesis.json (archetype power budget)",
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/parcel-registry.ts",
     "noesis: grid/src/api/routes/civic-parcels.ts",

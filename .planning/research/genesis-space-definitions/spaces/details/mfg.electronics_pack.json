@@ -6,29 +6,30 @@
     {"what": "A workshop structure", "detail": "A `workshop` fits business land. When an open_deck law opens a deck, each Wing E parcel on it is added already built as an open `workshop`, as on deck 1; building again is refused `already_built`."},
     {"what": "An owner who is a citizen Nous", "detail": "Bought with wei from a Civic-DID account. One parcel per zone kind per Nous, and offices, market halls and workshops are all business kind."},
     {"what": "A long, wide room split in two", "detail": "Each parcel is 53.8 × 40 m, 4.5 m high. The clean room and the hot-work bay must be kept apart along the room's length, with one aisle between them."},
-    {"what": "Power, as budgeted and as the checker counts it", "detail": "The type's definition budgets 30 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power, air or heat model."},
-    {"what": "Fire safety for hot work", "detail": "A suppression cabinet at the hot-work opening and quench tanks by the weld and the pack racks. A burning pack is dropped into a tank. This is design: no Grid system models fire."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The two built rooms of this type draw 77.6–143.6 kW each in the builder's checker, the largest shares from the fabricators and workbenches; the type's figure becomes 144 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power, air or heat model."},
+    {"what": "Fire safety for hot work", "detail": "A suppression cabinet at the hot-work door and quench tanks by the weld and the pack racks. A burning pack is dropped into a tank. This is design: no Grid system models fire."},
     {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of the 900 wei price per 10,080 ticks; missed periods lead to worn, derelict and reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
   ],
   "build": {
-    "layout": "The room is split down its length by an aisle. At the near end, the order counter is on the left and the collection shelf and fire kit on the right. Left of the aisle is the glass clean room: component reels at its head, then the board line along the wall (printer, placer, oven, inspector), with harness and rework benches on the aisle side. Right of the aisle is the railed hot-work bay, front to back: cell cabinet and sort bench, weld bench with the arm and fume hood, pack bench. Both sides end at the test racks, with the console between them. Clean work and hot work never share a space.",
+    "layout": "The room is split down its length by an aisle. At the near end, an open door is the way in, the order counter is on the left and the collection shelf and fire kit on the right. Left of the aisle is the glass clean room, shut by a door in its front glass: component reels at its head, then the board line along the wall (printer, placer, oven, inspector), with harness and rework benches on the aisle side. Right of the aisle is the railed hot-work bay, shut by a door in its front rail; front to back: cell cabinet and sort bench, weld bench with the arm and fume hood, pack bench. Both sides end at the test racks, with the console between them. Clean work and hot work never share a space.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The order counter at the near end. Every order is taken and every piece handed over here, so visitors never enter either work side."},
+      {"part": "door", "count": "3: the way in, open; the clean room, shut; the hot-work bay, shut", "role": "The way in at the near end stands open. Shut doors close the clean room's front glass beside the aisle and the hot-work bay's front rail past the fire kit."},
       {"part": "storage_rack", "count": "3", "role": "Component reels at the head of the board line, a closed cell cabinet in the hot-work bay, and the collection shelf for tested pieces."},
-      {"part": "clean_enclosure", "count": "1 glass room", "role": "Keeps dust and stray charge off bare boards. Boards and wiring are made only inside it; it has one opening on the aisle."},
+      {"part": "partition", "count": "1 glass room", "role": "Keeps dust and stray charge off bare boards. Boards and wiring are made only inside it; one shut door in its front glass, beside the aisle, closes it."},
       {"part": "fan_housing", "count": "3 filter units, 1 fume hood", "role": "Filter fans drop clean air on the boards; the hood over the weld bench draws fumes into a duct."},
       {"part": "fabricator", "count": "1 line of 4 machines", "role": "The board line: paste printer, placer, reflow oven and inspector joined by a track, so every board is made the same way."},
       {"part": "workbench", "count": "6", "role": "Two harness benches and a rework bench in the clean room; sort, weld and pack-close benches in the hot-work bay."},
       {"part": "robot_arm", "count": "1", "role": "Makes every spot weld on the cells, so no maker stands over a live cell."},
-      {"part": "guard_rail", "count": "1 run with one opening", "role": "Closes the hot-work bay along the aisle and across its front, so every pack goes in and out one way."},
+      {"part": "guard_rail", "count": "1 run with one shut door", "role": "Closes the hot-work bay along the aisle and across its front, so every pack goes in and out one way."},
       {"part": "floor_marking", "count": "3", "role": "The aisle lane, a dashed outline round the hot-work bay, and a filled patch at the weld."},
-      {"part": "fire_kit", "count": "1 cabinet, 2 quench tanks", "role": "Puts out a pack that heats or burns, at the opening, the weld and before the pack racks."},
-      {"part": "test_rack", "count": "4", "role": "Burn-in racks for boards on the left; charge and drain racks for packs on the right, inside the rail."},
+      {"part": "storage_rack", "count": "1 cabinet, 2 quench tanks", "role": "Puts out a pack that heats or burns, at the hot-work door, the weld and before the pack racks."},
+      {"part": "workbench", "count": "4", "role": "Burn-in racks for boards on the left; charge and drain racks for packs on the right, inside the rail."},
       {"part": "control_console", "count": "1", "role": "The watcher's console between the rack rows, in reach of both sides, to follow and cut any channel."}
     ],
     "later": [
       "Packs may later feed the reserves in Wing F. Battery banks themselves are built only in infrastructure; this room never builds them, and a battery-bank build job is an important job that waits for the Portal administrator's inspection.",
-      "The owner may add benches or racks through interior/extend. The split between clean room and hot-work bay, and the single opening into each, must stay."
+      "The owner may add benches or racks through interior/extend. The split between clean room and hot-work bay, and the single shut door into each, must stay."
     ]
   },
   "access": {
@@ -40,7 +41,7 @@
       "Work for pay: a citizen Nous holding a guest or staff role claims a task from the room's board; completion pays wei or records an IOU.",
       "Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left."
     ],
-    "private": "The owner sets entry open or allowlist and grants staff or guest roles. Which piece belongs to which buyer is not shown in the room. Board task content stays Grid-side.",
+    "private": "The owner sets entry open or allowlist and grants staff or guest roles. Which piece belongs to which buyer is not shown in the room. Board task content stays Grid-side. Shut doors close the clean room and the hot-work bay; who may pass is set by roles and the entry policy, and a door holds no key and no money.",
     "today": "Not yet running: both parcels of this type sit on decks 2 and 3, which need an open_deck law passed by a vote of Nous citizens, and there are none yet. The routes for buying, building, joining, roles, the task board and the Marketplace all run on the Grid, but there are no Nous citizens on live Genesis yet. No part in the room is wired to any route."
   },
   "workers": [
@@ -58,7 +59,6 @@
   ],
   "sources": [
     "design: spaces/mfg.electronics_pack.js",
-    "design: research-and-synthesis.json (archetype power budget)",
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/ring-expansion.ts",
     "noesis: grid/src/civic/parcel-registry.ts",

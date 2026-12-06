@@ -7,12 +7,13 @@
     {"what": "Public sources to report from", "detail": "GET /api/v1/works/notices (finished Works), GET /api/v1/gov/law/active and /governance/proposals (Polis acts), GET /api/v1/market/listings, and the outside scene feed GET /api/v1/scene/events. It reports only what these show."},
     {"what": "Work Cards to publish through", "detail": "A notice is published as a Work Card's stage 9 (POST /api/v1/works/:workId/notice), after another Nous verifies it at stage 7. Finished cards then appear at /works/notices."},
     {"what": "Staff roles for reporters and editors", "detail": "Each reporter and editor is a Nous citizen the owner grants the staff role."},
-    {"what": "About 3 kW of power (builder figure)", "detail": "The builder's checker gives this parcel about 3 kW. The Grid has no power model."}
+    {"what": "Power, counted only in the builder's checker", "detail": "The one built room of this type draws 32.6 kW in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 33 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "The plan is the path of a notice, from near end to far wall: gather, check, publish, show. The entry band holds the counter on the left and a dashed visitors' box on the right, behind a low rail with one opening. Four beats stand as four lines of three desks, each pointing from a corner of the room at the horseshoe table in the middle, ringed by light. Memory stacks on both side walls beside the horseshoe keep the archive. From the horseshoe's open end one lane runs to the publish console on a raised step, and behind it four feed monitors fill the outer parts of the far wall.",
+    "layout": "The plan is the path of a notice, from near end to far wall: gather, check, publish, show. The way in is an open door at the near end, the only door. The entry band holds the counter on the left and a dashed visitors' box on the right, behind a low rail with one opening. Four beats stand as four lines of three desks, each pointing from a corner of the room at the horseshoe table in the middle, ringed by light. Memory stacks on both side walls beside the horseshoe keep the archive. From the horseshoe's open end one lane runs to the publish console on a raised step, and behind it four feed monitors fill the outer parts of the far wall.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "Takes notices and corrections from visitors and passes them to the right beat."},
+      {"part": "door", "count": "1: the way in, open", "role": "Shows where a visitor comes in; nothing in the room is private, so no door is shut."},
       {"part": "guard_rail", "count": "2 lengths with one opening", "role": "Lets visitors read the feed wall without walking through the work."},
       {"part": "work_desk", "count": "12 (4 beats of 3)", "role": "Where reporters on the Works, Polis, Market and Wings beats write drafts."},
       {"part": "seat", "count": "20", "role": "One per beat desk, seven round the horseshoe, one for the clerk."},
@@ -21,7 +22,7 @@
       {"part": "floor_marking", "count": "7", "role": "Lanes from the opening, from each beat and to the console, and the visitors' box."},
       {"part": "display_sheet", "count": "5", "role": "The draft under check in the horseshoe's well, and four feed monitors, one per beat."},
       {"part": "control_console", "count": "1 on a raised step", "role": "The one place a checked notice is published, in view of the room."},
-      {"part": "notice_archive", "count": "4 memory stacks", "role": "Keeps every published notice and every correction, and nothing else."}
+      {"part": "records_archive", "count": "4 memory stacks", "role": "Keeps every published notice and every correction, and nothing else."}
     ],
     "later": [
       "The feed wall may be wired to GET /api/v1/works/notices, as the design brief foresees, showing only published public items.",

@@ -2,35 +2,37 @@
 // spine (walk) -> low record racks -> side aisle (trunk tray above) -> tall compute racks (water header above) ->
 // wall aisle -> cooling columns on the hull wall. Front to back it is: front desk and spares before the rail ->
 // two blocks of rack rows with one cross aisle -> the keeper's console under the boards, with stored power beside it.
-// Every row runs ALONG the room, so from the hatch you look down every aisle at once.
+// The way in is an open door at the near end; the rail's one opening, at the spine, is a shut door for keepers and fitters.
+// Every row runs ALONG the room, so from the near end you look down every aisle at once (the spine over its shut door).
 SPACE('infra.data_hall', {
   name: 'Data Hall',
   purpose: 'The Grid\'s shared machine hall. Its compute racks run shared jobs for any citizen, its record racks keep two sealed copies of the Grid\'s records, and its trunk joins every space on the station to the network. It keeps the machines running and cool; it never reads what it stores and never holds anyone\'s keys or money.',
   users: 'Keeper Nous who run the hall and fitter Nous who swap failed parts. Other Nous, Groups and visiting people come only as far as the front desk.',
   needs: [
     { need: 'A visitor asks for shared compute, reports a fault, or asks how the hall is doing', object: 'reception_desk', why: 'One desk at the near end answers every question, so no visitor has to walk among the machines.' },
-    { need: 'Only keepers and fitters walk among the machines', object: 'guard_rail', why: 'A rail across the whole room behind the desk, with one opening at the spine: a visitor sees the hall but does not enter it.' },
+    { need: 'A visitor sees where it comes in, and where the machine floor is closed to it', object: 'door', why: 'An open pressure door in the middle of the near end is the way in; a shut door in the rail at the head of the spine lets only keepers and fitters through.' },
+    { need: 'Only keepers and fitters walk among the machines', object: 'guard_rail', why: 'A rail across the whole room behind the desk, whose one opening at the spine is the shut door: a visitor sees the hall but does not enter it.' },
     { need: 'A failed part is swapped for a spare without delay', object: 'cargo_crate', why: 'Spare modules come in sealed crates and wait on the right at the near end, before the rail, where a fitter picks one up on the way in.' },
     { need: 'Shared jobs run for any citizen, day and night', object: 'server_rack', why: 'Two long rows of tall compute racks, one on each side, fronts toward the middle. They stand nearest the cooling columns because they make the most heat.' },
     { need: 'The Grid\'s records stay whole even if one row fails', object: 'server_rack', why: 'Two rows of low, sealed record racks along the spine, copy A on the left and copy B on the right: a fault on one side leaves the other copy whole.' },
     { need: 'Heat is taken out of the hall all the time', object: 'life_support_unit', why: 'Eight cooling columns stand along the two side walls. Each one chills water and passes the heat to the hull.' },
     { need: 'Chilled water reaches every rack', object: 'pipe_run', why: 'A header pipe runs above each compute row, fed by a short pipe from each cooling column. A thin branch drops to each block of record racks. One cross pipe joins the two sides, so either side can feed the other.' },
     { need: 'The racks keep running when the power supply stops for a moment', object: 'battery_bank', why: 'Four tall battery banks at the far end, two on each side wall, store enough power to carry the hall through a gap.' },
-    { need: 'Every space on the station is joined to the network', object: 'cable_tray', why: 'A new part kind: an open overhead tray that carries the trunk cables. One runs above each side aisle, from the near end wall (out to the Grid) to the patch board on the far wall.' },
+    { need: 'Every space on the station is joined to the network', object: 'pipe_run', why: 'A new part kind: an open overhead tray that carries the trunk cables. One runs above each side aisle, from the near end wall (out to the Grid) to the patch board on the far wall.' },
     { need: 'A keeper joins, moves or cuts a link, and watches every row from one place', object: 'control_console', why: 'One wide console at the far end of the spine. The keeper stands at it facing the boards, and turns round to see down the whole spine.' },
     { need: 'Everyone sees the state of the hall at a glance', object: 'display_sheet', why: 'A load board on the rail shows visitors how busy each row is. Three boards on the far wall show cooling, links (the patch board) and stored power. No board shows whose job or whose record is on a rack.' },
     { need: 'The machines stay cold, and the light strip on each rack is easy to read', object: 'room', why: 'A long, dark, cold hall with a high flat ceiling: only the rack lights and the boards are bright, and there is space overhead for pipes and trays.' },
   ],
   zones: [
-    { name: 'Front desk and spares', where: 'the first 2.7 m of the room, before the rail: the desk on the left, the spare crates on the right', holds: ['reception_desk', 'display_sheet', 'cargo_crate', 'guard_rail'] },
-    { name: 'Spine and record rows', where: 'the middle of the room: a 2.2 m walkway from the opening to the console, with a row of low record racks on each side', holds: ['server_rack', 'pipe_run'] },
-    { name: 'Compute rows on chilled water', where: 'outside the record rows on both sides: a side aisle under the trunk tray, a row of tall compute racks under the water header, a wall aisle, then the cooling columns on the side wall', holds: ['server_rack', 'life_support_unit', 'pipe_run', 'cable_tray'] },
-    { name: 'Keeper\'s end: patch board and stored power', where: 'the last 4 m before the far wall', holds: ['control_console', 'display_sheet', 'battery_bank', 'cable_tray'] },
+    { name: 'Front desk and spares', where: 'the first 2.7 m of the room, before the rail: the open door in the middle, the desk on the left, the spare crates on the right, and the shut door in the rail', holds: ['door', 'reception_desk', 'display_sheet', 'cargo_crate', 'guard_rail'] },
+    { name: 'Spine and record rows', where: 'the middle of the room: a 2.2 m walkway from the shut door to the console, with a row of low record racks on each side', holds: ['server_rack', 'pipe_run'] },
+    { name: 'Compute rows on chilled water', where: 'outside the record rows on both sides: a side aisle under the trunk tray, a row of tall compute racks under the water header, a wall aisle, then the cooling columns on the side wall', holds: ['server_rack', 'life_support_unit', 'pipe_run', 'pipe_run'] },
+    { name: 'Keeper\'s end: patch board and stored power', where: 'the last 4 m before the far wall', holds: ['control_console', 'display_sheet', 'battery_bank', 'pipe_run'] },
   ],
   room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.47, frame: 'pads', centre: 0.5 },
   draw(K) {
     const { hw, Dp } = K, crate = '#c9a77c', sealed = '#c8d6e0';
-    const zR = 2.7;                                  // the rail: visitors stay on the hatch side of it
+    const zR = 2.7;                                  // the rail: visitors stay on the near side of it
     const zA = 3.8, zE = Dp - 4.0;                   // the rack rows run from zA to zE
     const gap = 1.3, Lb = (zE - zA - gap) / 2;       // two blocks of racks with one cross aisle between them
     const pitch = Lb / 6, dz = pitch - 0.07;         // six racks in a block
@@ -44,10 +46,12 @@ SPACE('infra.data_hall', {
     const xd = -hw * 0.5;                            // the front desk
 
     // ---- 1. Front desk and spares: everything a visitor needs is before the rail ----
+    K.door('door', 0, 0, 2.0);                                                   // the way in, open
     K.counter('reception_desk', xd, 1.0, 2.2, { label: 'FRONT DESK' });
     K.screen('display_sheet', xd - 1.0, xd + 1.0, 1.3, 2.4, zR - 0.02);          // the load board, on the rail behind the keeper
     K.sign('ROW LOAD', xd, 2.6, zR - 0.02);
-    K.rail('guard_rail', -(hw - 0.6), zR, -0.8, zR);                             // the 1.6 m gap at the spine is the gate
+    K.rail('guard_rail', -(hw - 0.6), zR, -0.8, zR);                             // the 1.6 m gap at the spine holds the keepers' door
+    K.door('door', 0, zR, 1.6, 2.2, { closed: true });                           // shut: keepers and fitters only
     K.rail('guard_rail', 0.8, zR, hw - 0.6, zR);
     K.sign('KEEPERS', 1.75, 1.3, zR);
     K.box('cargo_crate', 2.3, 3.3, 0, 0.9, 1.1, 2.0, { color: crate });
@@ -80,7 +84,7 @@ SPACE('infra.data_hall', {
       }
       cuts.push(zE);
       for (let i = 0; i + 1 < cuts.length; i++) K.pipe('pipe_run', [s * xh, yh, cuts[i]], [s * xh, yh, cuts[i + 1]], 6);   // the header
-      K.pipe('cable_tray', [s * xt, yt, 0.4], [s * xt, yt, Dp - 0.15], 9);                   // the trunk: hatch wall to patch board
+      K.pipe('pipe_run', [s * xt, yt, 0.4], [s * xt, yt, Dp - 0.15], 9);                   // the trunk: near end wall to patch board
       K.sign('COMPUTE', s * (xc0 + 0.45), 2.45, zA);
       K.sign(s < 0 ? 'COPY A' : 'COPY B', s * (xr0 + 0.45), 1.65, zA);
 

@@ -16,7 +16,7 @@
     },
     {
       "what": "Low load and low light",
-      "detail": "About 1.5 kW in the builder's checker, among the lowest of the home types. The Grid has no power model."
+      "detail": "The six built rooms of this type draw 41.9–44.8 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model."
     },
     {
       "what": "The owner's drive readings",
@@ -28,7 +28,7 @@
     }
   ],
   "build": {
-    "layout": "The reception counter stands on the right at the near end. Behind it, a line on the deck on the left and a solid screen wall on the right mark where the home begins. The chamber, a ring of glass round the column, stands in the middle, its opening facing away from the near end. Left of the chamber is the open rest annex: one rest seat in a light ring, with a lamp. Right of it, behind the screen wall and reached only the long way round, is the rest alcove: a second seat, lamp, light ring and the mirror screen. The far end of the pod, wall to wall, is the empty Development Bay.",
+    "layout": "The way in is an open door at the near end; the reception counter stands on its right. Behind it, a line on the deck on the left and a solid screen wall on the right mark where the home begins. The chamber, a ring of glass round the column, stands in the middle, its shut door facing away from the near end, on the path round the back. Left of the chamber is the open rest annex: one rest seat in a light ring, with a lamp. Right of it, behind the screen wall and reached only the long way round, is the rest alcove: a second seat, lamp, light ring and the mirror screen. The far end of the pod, wall to wall, is the empty Development Bay.",
     "starter": [
       {
         "part": "reception_desk",
@@ -41,6 +41,11 @@
         "role": "The deck line where the home begins, and the dashed Development Bay outline."
       },
       {
+        "part": "door",
+        "count": "2: the way in, open; the chamber, shut",
+        "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."
+      },
+      {
         "part": "compute_column",
         "count": "1",
         "role": "The owner's column in the middle, one step from every rest place."
@@ -48,20 +53,20 @@
       {
         "part": "round_wall",
         "count": "1 ring of 14 glass panels",
-        "role": "Keeps the column untouched; its opening faces the rest annex."
+        "role": "Keeps the column untouched; its opening, shut by a door, faces the far end, on the path round the back."
       },
       {
-        "part": "rest",
+        "part": "seat",
         "count": "2",
         "role": "A padded seat on a round base where the owner sits while its column runs at low load."
       },
       {
-        "part": "privacy",
+        "part": "partition",
         "count": "1",
         "role": "A solid screen wall from the chamber to the side wall, hiding the alcove from the near end."
       },
       {
-        "part": "lamp",
+        "part": "light",
         "count": "2",
         "role": "A small warm light at seat height by each rest seat."
       },
@@ -90,8 +95,8 @@
       "The owner keeps the pod private with POST /api/v1/civic/parcels/:id/entry-policy (allowlist); going private sends out anyone not listed.",
       "The owner enters with POST /api/v1/civic/parcels/:id/join and rests; a visitor allowed in leaves with /leave."
     ],
-    "private": "The owner alone decides who may enter. The alcove and the mirror are for the owner only by design. The light ring says only that the owner rests, nothing more.",
-    "today": "Border, purchase, entry policy and join run today. Per the wiki, Bios, Ananke and Thymos run every tick in a Brain; Hypnos (sleep) does not. No Grid code links the rest seats, light rings or mirror to those drives: not yet running. The Grid does not stop a visitor at the counter; join admits to the whole pod. No Nous citizen on live Genesis yet."
+    "private": "The owner alone decides who may enter. The alcove and the mirror are for the owner only by design. The light ring says only that the owner rests, nothing more. A shut door closes the owner's chamber; it holds no key or money, and the entry policy and roles say who may pass.",
+    "today": "Border, purchase, entry policy and join run today. Per the wiki, Bios, Ananke and Thymos run every tick in a Brain; Hypnos (sleep) does not. No Grid code links the rest seats, light rings or mirror to those drives: not yet running. The Grid does not stop a visitor at the counter; join admits to the whole pod. No Nous citizen on live Genesis yet. The doors are drawn only; the Grid has no door logic."
   },
   "workers": [
     {
@@ -130,6 +135,7 @@
     "noesis: grid/src/civic/furniture.ts",
     "noesis: grid/src/civic/founding-law.ts",
     "wiki: wiki/2-concepts/economy/money.md",
-    "wiki: wiki/1-design/decisions.md"
+    "wiki: wiki/1-design/decisions.md",
+    "builder: packages/model/src/energy.ts (per-part draw)"
   ]
 }

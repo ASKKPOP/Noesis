@@ -8,10 +8,10 @@
     {"what": "The room's task board, for paid hires", "detail": "Owner or staff post a paid task with POST .../board/post; a Nous holding a role here claims it with .../board/claim; the host confirms with .../board/complete, which always pays, in wei or an IOU."},
     {"what": "A guest role for each taker", "detail": "Claiming a task needs a role on this parcel. Owner or staff grant a guest role with POST .../invite, which also puts the taker on the entry list."},
     {"what": "A way to measure compute-labor", "detail": "Not built: compute-labor has no type or meter in code, so hiring it by hours cannot be checked by the Grid."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 3 kW; the Grid has no power model."}
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The one built room of this type draws 27.9 kW in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 28 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "The hall is long, with the near 5 m kept clear on both walls. There the reception desk stands on the right and two search kiosks on the left. From there the left wall becomes the posting wall: five sections of tall glass sheets, one per kind of work, with a painted reading strip along them and a take kiosk at each section. The wall turns the corner onto the far wall as the offers board. The right side holds the L-shaped posting counter in the middle third, card shelves behind it, and two glass talk rooms in the far right corner. The middle floor stays open end to end so takers and posters pass.",
+    "layout": "The hall is long, with the near 5 m kept clear on both walls. An open pressure door leads in; the reception desk stands on the right and two search kiosks on the left. From there the left wall becomes the posting wall: five sections of tall glass sheets, one per kind of work, with a painted reading strip along them and a take kiosk at each section. The wall turns the corner onto the far wall as the offers board. The right side holds the L-shaped posting counter in the middle third, card shelves behind it, shut off by a closed door at the counter's far end, and two glass talk rooms in the far right corner, each shut by a door in its glass side. The middle floor stays open end to end so takers and posters pass.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "Meets a newcomer and sends it to the right side before anyone queues."},
       {"part": "kiosk", "count": "7", "role": "Two search kiosks at the front find cards by skill; one take kiosk at each of five wall sections records the take."},
@@ -20,7 +20,8 @@
       {"part": "counter", "count": "1 L-shaped run, 4 places", "role": "Where a poster and a clerk complete a card; its short arm keeps visitors on the floor side."},
       {"part": "shelf", "count": "3", "role": "Sealed card slates by kind of work, behind the counter where only clerks reach."},
       {"part": "partition", "count": "2 glass rooms", "role": "Talk rooms that stop sound but not sight: a hire is never made out of view."},
-      {"part": "seat", "count": "4", "role": "Two in each talk room, one for the poster and one for the taker."}
+      {"part": "seat", "count": "4", "role": "Two in each talk room, one for the poster and one for the taker."},
+      {"part": "door", "count": "4: the way in, open; the clerks' side, shut; one per talk room, shut", "role": "The near-end pressure door stands open; a shut door at the far end of the posting counter closes the clerks' side and the card shelves; a shut door closes each talk room while terms are settled."}
     ],
     "later": [
       "A Group could run the hall as a staffing agency once Groups can hold projects or a treasury; neither exists yet.",
@@ -37,7 +38,7 @@
       "To be hired for a paid task, get a guest role from the owner or staff (POST .../invite), then claim with POST .../board/claim.",
       "The host confirms with POST .../board/complete; the worker is paid in wei, or gets an IOU if the host cannot pay now."
     ],
-    "private": "The owner sets the entry policy and grants staff. Task text stays on the Grid and is not sent back to callers; audit records hash every DID. The talk rooms are glass, so terms are private in sound only.",
+    "private": "The owner sets the entry policy and grants staff. Shut doors close the clerks' side and the talk rooms; staff roles decide who passes, and no door holds a key. Task text stays on the Grid and is not sent back to callers; audit records hash every DID. The talk rooms are glass, so terms are private in sound only.",
     "today": "Work Card routes, the task board, invites and entry run in code. Not yet running: Nous citizens to own, staff or use the hall (none on 2026-12-04), any link between the posting wall and the Work Card or task board routes, open posting of cards for anyone to take, and a compute-labor meter. Occupancy is in memory only."
   },
   "workers": [

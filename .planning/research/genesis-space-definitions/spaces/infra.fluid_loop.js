@@ -1,11 +1,13 @@
 // Fluid Loop Station: two pump lines (coolant on the left, the water main on the right) on either side of one fenced lane.
+// The way in is an open door at the near end; nothing is closed off (the rails are guards, not walls), so no door is shut.
 SPACE('infra.fluid_loop', {
   name: 'Fluid Loop Station',
   purpose: 'The pump station for the two fluid loops of Genesis: coolant that carries heat from the compute halls out to the radiators, and the water main that feeds every wing. Keepers run one pump of each pair and hold the other ready. It moves fluid; it never decides who is connected, and it holds no keys or money.',
   users: 'Loop keeper Nous who watch and switch the pumps, fitters who swap a worn pump, and wing operators who come to the front to report a leak or ask about a connection.',
   needs: [
     { need: 'A wing operator reports a leak or asks about a connection', object: 'reception_desk', why: 'One counter at the near end takes the report, so a visitor never has to walk in among the pumps.' },
-    { need: 'Each fluid is pushed round its loop, and the flow never stops when one pump fails', object: 'pump_unit', why: 'A pump is a round sealed casing with its motor on top. They stand in pairs, three pairs to a loop: one runs while the other waits ready.' },
+    { need: 'A Nous sees where it comes in, and that nothing in the station is closed off', object: 'door', why: 'One pressure door in the middle of the near end stands open; the rails only guard the pumps, so no door is shut.' },
+    { need: 'Each fluid is pushed round its loop, and the flow never stops when one pump fails', object: 'life_support_unit', why: 'A pump is a round sealed casing with its motor on top. They stand in pairs, three pairs to a loop: one runs while the other waits ready.' },
     { need: 'Anyone can see at a glance which pump of a pair is running', object: 'light_ring', why: 'A ring of light in the deck round the running pump; the waiting pump stands dark.' },
     { need: 'Fluid comes in from the wings and goes back out to them', object: 'pipe_run', why: 'Two pipes run the whole length of each long wall, one in and one out, and a branch crosses overhead to every pump.' },
     { need: 'The fluid is cleaned and its pressure held steady before it goes back out', object: 'life_support_unit', why: 'A wall unit between the pump pairs filters the fluid and takes the gas out of it; on the right wall it is the station water treatment.' },
@@ -18,10 +20,10 @@ SPACE('infra.fluid_loop', {
     { need: 'The lane and the place for spares stay clear', object: 'floor_marking', why: 'Lines on the deck show the edges of the lane, and a dashed outline shows where the spare crates stand.' },
   ],
   zones: [
-    { name: 'Front band', where: 'the first 2.6 m of the room: the counter on the left, the spares on the right', holds: ['reception_desk', 'cargo_crate', 'floor_marking', 'guard_rail'] },
+    { name: 'Front band', where: 'the first 2.6 m of the room: the counter on the left, the spares on the right', holds: ['door', 'reception_desk', 'cargo_crate', 'floor_marking', 'guard_rail'] },
     { name: 'Fenced lane', where: 'the middle of the room, from the near end to the consoles', holds: ['guard_rail', 'floor_marking'] },
-    { name: 'Coolant pump line', where: 'left of the lane, three pairs in a row', holds: ['pump_unit', 'light_ring', 'pipe_run'] },
-    { name: 'Water main pump line', where: 'right of the lane, three pairs in a row', holds: ['pump_unit', 'light_ring', 'pipe_run'] },
+    { name: 'Coolant pump line', where: 'left of the lane, three pairs in a row', holds: ['life_support_unit', 'light_ring', 'pipe_run'] },
+    { name: 'Water main pump line', where: 'right of the lane, three pairs in a row', holds: ['life_support_unit', 'light_ring', 'pipe_run'] },
     { name: 'Pipe galleries', where: 'high on both long walls, with the cleaning units below them between the pairs', holds: ['pipe_run', 'life_support_unit'] },
     { name: 'Control end', where: 'the last 4 m before the far wall', holds: ['control_console', 'display_sheet', 'battery_bank', 'server_rack'] },
   ],
@@ -34,7 +36,8 @@ SPACE('infra.fluid_loop', {
     const yIn = K.yv - 0.7, yOut = K.yv - 0.25;   // the "in" pipe and the "out" pipe (both above head height)
     const bay = 3.2, z0 = 2.8, zEnd = Dp - 4.2, pitch = (zEnd - bay - z0) / 2;   // three pairs a side
 
-    // Front band: the counter (left) and the spares (right).
+    // Front band: the way in, open; the counter (left) and the spares (right).
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', -hw * 0.6, 0.9, 1.9, { label: 'LOOP DESK' });
     K.rail('guard_rail', -hw + 0.4, z0 - 0.15, -xr, z0 - 0.15);                 // behind the counter: visitors stop here
     K.rail('guard_rail', xr, 0.7, xr, z0 - 0.15);                               // between the lane and the spares
@@ -43,7 +46,7 @@ SPACE('infra.fluid_loop', {
     K.box('cargo_crate', hw - 2.0, hw - 1.1, 0, 0.75, 1.0, 1.9);                  // seals and valves
     K.sign('SPARE PUMP', xr + 1.3, 1.45, 0.95);
 
-    // The lane's edges, painted from the hatch band to the consoles.
+    // The lane's edges, painted from the front band to the consoles.
     for (const s of [-1, 1]) K.mark('floor_marking', [[s * (xr - 0.2), 0.7], [s * (xr - 0.2), zEnd + 0.9]], { style: 'line' });
 
     // Pipe galleries: one pipe in and one pipe out along each long wall, through the whole room.
@@ -62,8 +65,8 @@ SPACE('infra.fluid_loop', {
         const duty = K.rnd('duty' + s + i) > 0.5 ? za : zc;
         K.floorRing('light_ring', s * xp, duty, r + 0.35);
         for (const zq of [za, zc]) {
-          K.cyl('pump_unit', s * xp, zq, r, 0, 0.9, { band: true });            // the casing
-          K.cyl('pump_unit', s * xp, zq, r * 0.6, 0.9, 1.65);                    // the motor
+          K.cyl('life_support_unit', s * xp, zq, r, 0, 0.9, { band: true });            // the casing
+          K.cyl('life_support_unit', s * xp, zq, r * 0.6, 0.9, 1.65);                    // the motor
           const xd = s * (xp + r + 0.2);                                         // the "in" branch comes down on the wall side
           K.pipe('pipe_run', [s * xw, yIn, zq], [xd, yIn, zq]);
           K.pipe('pipe_run', [xd, yIn, zq], [xd, 0.45, zq]);
