@@ -26,6 +26,8 @@ import httpx
 from nacl.public import SealedBox
 from nacl.signing import SigningKey, VerifyKey
 
+from noesis_brain.crypto import suite
+
 from .token_manager import TokenManager
 
 __all__ = ["BrainP2PClient", "encrypt_sdp_for_peer", "decrypt_sdp_from_peer"]
@@ -40,14 +42,13 @@ def encrypt_sdp_for_peer(sdp_string: str, peer_public_key_jwk: dict) -> bytes:
     """Encrypt SDP string to peer's Ed25519 public key (anonymous SealedBox).
 
     peer_public_key_jwk: the Ed25519 JWK from peer's W3C VC credentialSubject.
-                        Format: {"kty": "OKP", "crv": "Ed25519", "x": "<base64url>"}
+                        Format: the Brain-key JWK of crypto/suite.py (kty, crv, x).
     Returns: SealedBox ciphertext bytes (includes ephemeral X25519 public key).
     """
-    if peer_public_key_jwk.get("kty") != "OKP" or peer_public_key_jwk.get("crv") != "Ed25519":
-        raise ValueError(f"Unsupported JWK type/curve: {peer_public_key_jwk!r}")
-    x_b64url = peer_public_key_jwk["x"]
-    # urlsafe_b64decode requires padding — add "==" suffix (safe; b64 decoder ignores extras)
-    raw_ed25519_bytes = base64.urlsafe_b64decode(x_b64url + "==")
+    try:
+        raw_ed25519_bytes = suite.ed25519_public_bytes(peer_public_key_jwk)
+    except ValueError:
+        raise ValueError(f"Unsupported JWK type/curve: {peer_public_key_jwk!r}") from None
     verify_key = VerifyKey(raw_ed25519_bytes)
     x25519_public = verify_key.to_curve25519_public_key()
     return SealedBox(x25519_public).encrypt(sdp_string.encode("utf-8"))

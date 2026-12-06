@@ -18,6 +18,7 @@
  * line, `noesis-portal-inspection-v1` — so a crew signature can never stand for the Portal's, nor
  * the reverse. P-DEBTWORK-10.
  */
+import { isRoleKeyObject } from '../crypto/suite.js';
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 
 export const INSPECTION_MAX_SKEW_S = 300;
@@ -42,7 +43,7 @@ export function crewInspectorKey(raw: string | undefined): KeyObject | null {
     if (!raw || raw.trim() === '') return null;
     try {
         const key = createPublicKey({ key: Buffer.from(raw.trim(), 'base64'), format: 'der', type: 'spki' });
-        return key.asymmetricKeyType === 'ed25519' ? key : null;
+        return isRoleKeyObject('inspector', key) ? key : null;
     } catch {
         return null;
     }

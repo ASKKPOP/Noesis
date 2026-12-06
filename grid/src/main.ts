@@ -5,6 +5,7 @@
  * The thin `entrypoint.ts` calls `startGrid()` with env-based config.
  */
 
+import { loadGridKeys } from './crypto/grid-keys.js';
 import { GenesisLauncher } from './genesis/launcher.js';
 import { GENESIS_CONFIG } from './genesis/presets.js';
 import { buildServer } from './api/server.js';
@@ -553,6 +554,10 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             return record?.status === 'active' ? record.civicDid : null;
         });
     }
+
+    // D-PQC-02: the session and credential keys. With a database they must live in GRID_KEYS_DIR
+    // (refuse to start otherwise) and must load before the Grid serves anyone.
+    await loadGridKeys({ requireDir: Boolean(dbConn) });
 
     // D-V3-48: the border. With a database the pass key must live in a file (refuse to start
     // otherwise) and must load before the Grid serves anyone.

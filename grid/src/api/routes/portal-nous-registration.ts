@@ -26,10 +26,9 @@
  * Privacy: the reviewer queue returns the registrant as a SHA-256 hash.
  */
 import { createHash } from 'node:crypto';
-import { jwtVerify } from 'jose';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from '../portal/auth.js';
+import { COOKIE_NAME, verifySession } from '../portal/auth.js';
 import { resolveOperator } from '../preHandlers/operatorAuth.js';
 import { NousSponsorStore } from '../../economy/nous-sponsor-store.js';
 import { NousRegistrationStore, type NousRegListRow, type NousRegStatus } from '../../portal-workflows/nous-registration-store.js';
@@ -49,8 +48,7 @@ async function humanFromSession(req: FastifyRequest, reply: FastifyReply): Promi
     const token = (req.cookies as Record<string, string | undefined>)[COOKIE_NAME];
     if (!token) { await reply.code(401).send({ error: 'not_authenticated' }); return null; }
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'];
         if (typeof did !== 'string' || !HUMAN_DID_RE.test(did)) { await reply.code(401).send({ error: 'invalid_token' }); return null; }
         return did;

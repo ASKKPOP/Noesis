@@ -33,6 +33,7 @@ pub mod pyyaml;
 pub mod pytext;
 pub mod skills;
 pub mod state_hash;
+pub mod suite;
 pub mod system_prompt;
 pub mod telos;
 pub mod thymos;

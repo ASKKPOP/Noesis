@@ -17,10 +17,9 @@
  * Fallback to truncated hash display when Brain is unavailable.
  */
 
-import { jwtVerify } from 'jose';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { COOKIE_NAME, verifySession } from './auth.js';
 
 // ── Brain proxy helper ──────────────────────────────────────────────────────
 // Follows cognitive-snapshot-client.ts pattern: AbortController, X-Brain-Secret,
@@ -68,8 +67,7 @@ async function requireAuth(
         return null;
     }
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'] as string;
         if (typeof did !== 'string' || !did.startsWith('did:noesis:')) {
             await reply.status(401).send({ error: 'invalid_token' });

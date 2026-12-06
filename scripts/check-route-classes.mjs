@@ -54,6 +54,8 @@ const ALLOWED_OUTSIDE = new Set([
     'GET /api/v1/procurement/jobs/built', 'POST /api/v1/procurement/contracts/:contractId/inspect',
     // D-MONEY-12: anyone can read the Portal's public inspector key to check a verdict.
     'GET /api/v1/portal/inspector-key',
+    // D-PQC-02: anyone can read the registry's credential keys to check a VC.
+    'GET /api/v1/registry/keys',
 ]);
 
 function* walk(dir) {

@@ -5,7 +5,7 @@
 //!
 //! The Brain holds its own Ed25519 key (a 32-byte seed in `brain-wire.key`). Once the Portal →
 //! Polis registration is approved it asks for its Civic-DID with an oath signed by that key, then
-//! registers the same key as its bearer-token key, and from then on signs short-lived EdDSA JWTs.
+//! registers the same key as its bearer-token key, and from then on signs short-lived JWTs (suite.rs).
 //! The I/O (the key file, the requests, the waiting) is the server's (`server/src/grid.rs`).
 
 use ed25519_dalek::{Signer, SigningKey};
@@ -44,22 +44,11 @@ pub fn public_key_x(key: &SigningKey) -> String {
     b64url(key.verifying_key().as_bytes())
 }
 
-/// `public_jwk`: `{"kty": "OKP", "crv": "Ed25519", "x": …, "alg": "EdDSA"}`, in that order.
-pub fn public_jwk(key: &SigningKey) -> Value {
-    Value::Object(vec![
-        ("kty".into(), Value::Str("OKP".into())),
-        ("crv".into(), Value::Str("Ed25519".into())),
-        ("x".into(), Value::Str(public_key_x(key))),
-        ("alg".into(), Value::Str("EdDSA".into())),
-    ])
-}
+/// `public_jwk` (algorithm and order: `suite.rs`, D-PQC-02).
+pub use crate::suite::public_jwk;
 
-/// PyJWT's EdDSA compact JWS: `b64url({"alg":"EdDSA","typ":"JWT"}) . b64url(payload) . b64url(sig)`.
-pub fn compact_jws(key: &SigningKey, payload: &[u8]) -> String {
-    let signing_input = format!("{}.{}", b64url(br#"{"alg":"EdDSA","typ":"JWT"}"#), b64url(payload));
-    let signature = key.sign(signing_input.as_bytes());
-    format!("{signing_input}.{}", b64url(&signature.to_bytes()))
-}
+/// The compact JWS with the key id (`suite.rs`, D-PQC-02).
+pub use crate::suite::compact_jws;
 
 /// The Civic-DID request body (`_request_civic_did_once`): the oath signed with the Brain's key.
 pub fn civic_did_request(nous_did: &str, key: &SigningKey) -> Value {

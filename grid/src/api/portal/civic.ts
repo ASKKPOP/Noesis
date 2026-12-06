@@ -17,9 +17,8 @@
 
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
-import { jwtVerify } from 'jose';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { COOKIE_NAME, verifySession } from './auth.js';
 import { buildCivicDidVc } from '../../civic-registry/vc-builder.js';
 import {
     HUMAN_CIVIC_OATH,
@@ -50,8 +49,7 @@ async function resolveHumanDid(req: { cookies: unknown }): Promise<string | null
     const token = (req.cookies as Record<string, string | undefined>)[COOKIE_NAME];
     if (!token) return null;
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'];
         if (typeof did !== 'string' || !HUMAN_DID_RE.test(did)) return null;
         return did;

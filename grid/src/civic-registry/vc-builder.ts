@@ -1,7 +1,8 @@
 /**
  * Phase 37 / REG-02 — W3C VC v2.0 builder for Civic-DID and Business-DID credentials.
  *
- * Uses the Grid's existing ES256 key pair (keyPairPromise) for signing.
+ * Signs with the Grid's credential key (D-PQC-02): its own key in GRID_KEYS_DIR, never the session
+ * key; the JWS header names it by `kid`, and GET /api/v1/registry/keys publishes it.
  * Produces JsonWebSignature2020 compact JWS proofs.
  *
  * W3C VC Data Model v2.0 Recommendation (2025-05-15):
@@ -10,8 +11,8 @@
  * IMPORTANT: uses validFrom (v2.0 field). The v1.x deprecated field is NOT used.
  */
 
-import { CompactSign } from 'jose';
-import { keyPairPromise } from '../api/portal/auth.js';
+import { signCompact } from '../crypto/suite.js';
+import { gridKeyring } from '../crypto/grid-keys.js';
 import { randomUUID } from 'node:crypto';
 
 export const GRID_REGISTRY_DID = 'did:grid:noesis:genesis-registry';
@@ -25,7 +26,6 @@ export async function buildCivicDidVc(params: {
     issuedAtTick: number;
     existencePublicKeyJwk?: object | null;   // Phase 42 D-42-05 — Ed25519 JWK for P2P SDP encryption
 }): Promise<object> {
-    const { privateKey } = await keyPairPromise;
     const vcId = `urn:noesis:vc:${randomUUID()}`;
     const validFrom = new Date().toISOString();
 
@@ -53,11 +53,7 @@ export async function buildCivicDidVc(params: {
         },
     };
 
-    const jws = await new CompactSign(
-        new TextEncoder().encode(JSON.stringify(vcBody)),
-    )
-        .setProtectedHeader({ alg: 'ES256' })
-        .sign(privateKey);
+    const jws = await signCompact(await gridKeyring('credential'), new TextEncoder().encode(JSON.stringify(vcBody)));
 
     return { ...vcBody, proof: { type: 'JsonWebSignature2020', jws } };
 }
@@ -72,7 +68,6 @@ export async function buildBusinessDidVc(params: {
     category: string;
     issuedAtTick: number;
 }): Promise<object> {
-    const { privateKey } = await keyPairPromise;
     const vcId = `urn:noesis:vc:${randomUUID()}`;
     const validFrom = new Date().toISOString();
 
@@ -96,11 +91,7 @@ export async function buildBusinessDidVc(params: {
         },
     };
 
-    const jws = await new CompactSign(
-        new TextEncoder().encode(JSON.stringify(vcBody)),
-    )
-        .setProtectedHeader({ alg: 'ES256' })
-        .sign(privateKey);
+    const jws = await signCompact(await gridKeyring('credential'), new TextEncoder().encode(JSON.stringify(vcBody)));
 
     return { ...vcBody, proof: { type: 'JsonWebSignature2020', jws } };
 }

@@ -99,3 +99,4 @@ import Verification.GridMind
 import Verification.GridTalk
 import Verification.GridWork
 import Verification.WhisperKeys
+import Verification.SuiteKeys

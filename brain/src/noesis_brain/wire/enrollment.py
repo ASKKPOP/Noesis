@@ -29,13 +29,12 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-import jwt  # PyJWT
 from nacl.signing import SigningKey  # type: ignore[import]
 
+from noesis_brain.crypto import suite
 from noesis_brain.wire.token_manager import (
     TOKEN_TTL_SECONDS,
     _b64url_no_pad,
-    _signing_key_to_pem,
 )
 
 log = logging.getLogger(__name__)
@@ -73,7 +72,7 @@ def public_key_x(key: SigningKey) -> str:
 
 
 def public_jwk(key: SigningKey) -> dict[str, str]:
-    return {"kty": "OKP", "crv": "Ed25519", "x": public_key_x(key), "alg": "EdDSA"}
+    return suite.public_jwk(key)
 
 
 def load_cached_civic_did(data_dir: str) -> str | None:
@@ -112,9 +111,7 @@ async def _request_civic_did_once(
     client: httpx.AsyncClient, grid_url: str, nous_did: str, key: SigningKey,
 ) -> tuple[str, str | None]:
     """One issuance attempt: classify()'s answer; a network failure is ("wait", ...)."""
-    signature = jwt.PyJWS().encode(
-        NOUS_CIVIC_OATH.encode("utf-8"), _signing_key_to_pem(key), algorithm="EdDSA",
-    )
+    signature = suite.sign_compact(key, NOUS_CIVIC_OATH.encode("utf-8"))
     try:
         resp = await client.post(
             f"{grid_url}/api/v1/registry/civic-did/request",

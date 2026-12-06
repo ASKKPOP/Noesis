@@ -11,10 +11,9 @@
  * only {asset, grid_name, human_did, tick} enter the audit chain.
  */
 
-import { jwtVerify } from 'jose';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { COOKIE_NAME, verifySession } from './auth.js';
 import { appendHumanTransferred } from '../../audit/append-human-transferred.js';
 
 const ALLOWED_ASSETS = new Set<string>(['ETH', 'USDT']);
@@ -33,8 +32,7 @@ export function registerPortalWalletRoutes(
 
         let humanDid: string;
         try {
-            const { publicKey } = await keyPairPromise;
-            const { payload } = await jwtVerify(token, publicKey);
+            const { payload } = await verifySession(token);
             humanDid = payload['did'] as string;
             if (typeof humanDid !== 'string' || !humanDid.startsWith('did:noesis:')) {
                 return reply.status(401).send({ error: 'invalid_token' });
