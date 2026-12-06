@@ -307,7 +307,7 @@ function PortalAuthPage() {
                 {/* ── Logo ── */}
                 <div style={{ textAlign: 'center', marginBottom: 28 }}>
                     <div style={{
-                        fontFamily: '"Cormorant Garamond", Georgia, serif',
+                        fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                         fontSize: 42,
                         fontWeight: 600,
                         color: '#f5f0ea',
@@ -323,7 +323,7 @@ function PortalAuthPage() {
                         gap: 8,
                     }}>
                         <span style={{
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 10,
                             fontWeight: 600,
                             letterSpacing: '0.14em',
@@ -335,7 +335,7 @@ function PortalAuthPage() {
                             PORTAL
                         </span>
                         <span style={{
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 10,
                             letterSpacing: '0.14em',
                             color: 'rgba(245,240,234,0.40)',
@@ -451,7 +451,7 @@ function PortalAuthPage() {
                     }}>
                         <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.10)' }} />
                         <span style={{
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 10,
                             letterSpacing: '0.10em',
                             color: 'rgba(245,240,234,0.35)',
@@ -525,7 +525,7 @@ function PortalAuthPage() {
                     }}>
                         <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.10)' }} />
                         <span style={{
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 10,
                             letterSpacing: '0.10em',
                             color: 'rgba(245,240,234,0.35)',
@@ -572,7 +572,7 @@ function PortalAuthPage() {
                             background: 'rgba(218,122,78,0.08)',
                             border: '1px solid rgba(218,122,78,0.25)',
                             borderRadius: 10,
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 12,
                             color: isPending ? '#da7a4e' : '#4ade80',
                             letterSpacing: '0.04em',
@@ -599,7 +599,7 @@ function PortalAuthPage() {
                             background: 'rgba(184,50,50,0.10)',
                             border: '1px solid rgba(184,50,50,0.30)',
                             borderRadius: 8,
-                            fontFamily: '"JetBrains Mono", monospace',
+                            fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 11,
                             color: '#f87171',
                             textAlign: 'center',

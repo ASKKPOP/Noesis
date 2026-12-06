@@ -399,7 +399,7 @@ export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps
             if (rainRef.current) {
                 rainDrops.forEach(drop => {
                     ctx.fillStyle = nightRef.current ? `rgba(0,255,136,${drop.alpha})` : `rgba(0,212,255,${drop.alpha*0.6})`;
-                    ctx.font = '12px Courier New';
+                    ctx.font = '12px "DM Sans", "Inter Tight", sans-serif';
                     for (let i = 0; i < drop.len; i++) {
                         ctx.globalAlpha = ((drop.len - i) / drop.len) * drop.alpha;
                         ctx.fillText(drop.chars[i % drop.chars.length], drop.x, drop.y - i * 14);
@@ -527,7 +527,7 @@ export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps
     const panelDistrict = panel ? DISTRICTS[panel.id] : null;
 
     return (
-        <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#020610]" style={{ fontFamily: "'Courier New', monospace" }}>
+        <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#020610]" style={{ fontFamily: '"DM Sans", "Inter Tight", sans-serif' }}>
             {/* ── Canvas ── */}
             <canvas ref={canvasRef} className="absolute inset-0 cursor-crosshair" />
 

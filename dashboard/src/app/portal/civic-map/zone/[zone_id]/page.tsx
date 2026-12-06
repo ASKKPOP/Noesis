@@ -47,10 +47,10 @@ export default async function ZoneDeepDivePage({ params }: ZonePageProps) {
 
     return (
         <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
-            {/* Zone heading — Cormorant Garamond display size per UI-SPEC §Typography */}
+            {/* Zone heading — display size per UI-SPEC §Typography */}
             <h1
                 className="text-[34px] font-normal leading-tight text-[#38bdf8]"
-                style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}
+                style={{ fontFamily: "'DM Sans', 'Inter Tight', sans-serif" }}
             >
                 {zone?.label ?? zone_id}
             </h1>

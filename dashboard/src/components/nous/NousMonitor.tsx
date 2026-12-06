@@ -214,7 +214,7 @@ function drawBuilding(
     ctx.shadowColor = glow;
     ctx.shadowBlur = 8;
     ctx.fillStyle = color;
-    ctx.font = 'bold 9px "Courier New"';
+    ctx.font = 'bold 9px "DM Sans", "Inter Tight", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, p.x, p.y - bh - th2 - 10);
@@ -272,7 +272,7 @@ function drawAgent(
 
     // Name
     ctx.save();
-    ctx.font = 'bold 9px "Courier New"';
+    ctx.font = 'bold 9px "DM Sans", "Inter Tight", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.fillStyle = agent.color;
@@ -592,7 +592,7 @@ export default function NousMonitor(): React.ReactElement {
 
     // ── Render ────────────────────────────────────────────────────────
     return (
-        <div style={{ display:'flex', width:'100vw', height:'100vh', background:'#040810', overflow:'hidden', fontFamily:"'Courier New',monospace", color:'#c0d8ff' }}>
+        <div style={{ display:'flex', width:'100vw', height:'100vh', background:'#040810', overflow:'hidden', fontFamily:'"DM Sans", "Inter Tight", sans-serif', color:'#c0d8ff' }}>
 
             {/* ── Left: isometric city ── */}
             <div style={{ flex:1, position:'relative', overflow:'hidden' }}>

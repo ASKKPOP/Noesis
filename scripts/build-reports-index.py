@@ -68,7 +68,7 @@ def build() -> str:
 <meta name="description" content="Every report, discussion sheet and result page for the Noēsis project.">
 <style>
 :root{{--bg:#0a0e14;--surface:#121a25;--border:#22303f;--soft:#1a2633;--text:#e6edf3;--muted:#a9b6c4;--muted2:#6b7b8c;--accent:#5fb0e8;--accent2:#46e0d0;
---mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;--sans:"DM Sans", "Inter Tight", sans-serif}}
+--mono:"DM Sans", "Inter Tight", sans-serif;--sans:"DM Sans", "Inter Tight", sans-serif}}
 *{{box-sizing:border-box}}
 body{{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.6;font-size:15.5px}}
 .wrap{{max-width:920px;margin:0 auto;padding:48px 20px 80px}}
