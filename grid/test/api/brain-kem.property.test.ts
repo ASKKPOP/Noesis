@@ -10,7 +10,7 @@
  * whispers of every version and shape, and P2P offers of every shape. FC_SEED repeats a run
  * (printed either way); FC_RUNS sets the cases (default 1000).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -117,8 +117,16 @@ describe('P-KEMPQ-03/04/05 — binding, the directory and both relays agree with
                 if (c.k === 'bind') {
                     const did = c.stranger ? 'did:noesis:nous:stranger' : DID;
                     const pqSigner: TestKey | null = c.pq === 'none' ? null : c.pq === 'good' ? PQ[0]! : PQ[1]!;
-                    const body = kemBindBody(did, ED[c.edSigner]!, KEM[c.kem]!.jwk, now() + c.skew, { pqSigner });
-                    const r = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register-kem', payload: body });
+                    // Hold the clock for this one request: a second boundary between `now()` here and the
+                    // route's own clock would turn a skew of exactly -300 s into 301 s and flake the model.
+                    vi.useFakeTimers({ toFake: ['Date'] });
+                    let r;
+                    try {
+                        const body = kemBindBody(did, ED[c.edSigner]!, KEM[c.kem]!.jwk, now() + c.skew, { pqSigner });
+                        r = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register-kem', payload: body });
+                    } finally {
+                        vi.useRealTimers();
+                    }
                     const fresh = Math.abs(c.skew) <= KEM_BIND_SKEW_S;
                     const ok = fresh && !c.stranger && !revoked && c.edSigner === 0 && (!pqBound || c.pq === 'good') && (kem === null || kem === c.kem);
                     expect(r.statusCode === 200, JSON.stringify({ c, kem, pqBound, revoked, got: r.json() })).toBe(ok);
