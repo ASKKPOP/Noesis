@@ -34,7 +34,7 @@ describe('AuditChain', () => {
         chain.append('event.a', 'did:noesis:a', { x: 1 });
         chain.append('event.b', 'did:noesis:b', { y: 2 });
         chain.append('event.c', 'did:noesis:c', { z: 3 });
-        expect(chain.verify()).toEqual({ valid: true });
+        expect(chain.verify()).toEqual({ valid: true, legacyHashed: 0 });
     });
 
     it('verify detects tampered entry', () => {
@@ -65,7 +65,7 @@ describe('AuditChain', () => {
     });
 
     it('verify passes for empty chain', () => {
-        expect(chain.verify()).toEqual({ valid: true });
+        expect(chain.verify()).toEqual({ valid: true, legacyHashed: 0 });
     });
 
     it('append with targetDid', () => {
@@ -192,7 +192,7 @@ describe('AuditChain.onAppend', () => {
         expect(chain.length).toBe(lenBefore + 1);
         expect(chain.head).toBe(entry.eventHash);
         expect(chain.head).not.toBe(headBefore);
-        expect(chain.verify()).toEqual({ valid: true });
+        expect(chain.verify()).toEqual({ valid: true, legacyHashed: 0 });
     });
 
     it('throwing listener does NOT prevent subsequent listeners from firing', () => {
@@ -212,9 +212,9 @@ describe('AuditChain.onAppend', () => {
             for (let i = 0; i < 20; i++) c.append('event.x', 'did:noesis:x', { i });
             return c.verify();
         };
-        expect(run(0)).toEqual({ valid: true });
-        expect(run(1)).toEqual({ valid: true });
-        expect(run(10)).toEqual({ valid: true });
+        expect(run(0)).toEqual({ valid: true, legacyHashed: 0 });
+        expect(run(1)).toEqual({ valid: true, legacyHashed: 0 });
+        expect(run(10)).toEqual({ valid: true, legacyHashed: 0 });
     });
 });
 

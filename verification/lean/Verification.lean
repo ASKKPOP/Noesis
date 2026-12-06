@@ -115,3 +115,4 @@ import Verification.PropertyCycle
 import Verification.WireQueue
 import Verification.AlgorithmSets
 import Verification.CredentialReissue
+import Verification.AuditChainVersions
