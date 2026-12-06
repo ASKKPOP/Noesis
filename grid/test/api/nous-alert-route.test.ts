@@ -3,7 +3,6 @@
  * Local Nous cannot stay running. Recipient and wording are the Grid's, never the caller's.
  */
 import { describe, it, expect } from 'vitest';
-import { SignJWT } from 'jose';
 import type { FastifyInstance } from 'fastify';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
@@ -11,15 +10,13 @@ import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { HumanRegistry } from '../../src/human/HumanRegistry.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import { sesMailerFromEnv, type AlertMailer } from '../../src/api/portal/alert-mailer.js';
 
 interface Mail { to: string; subject: string; text: string }
 
 async function cookie(did: string): Promise<Record<string, string>> {
-    const { privateKey } = await keyPairPromise;
-    const token = await new SignJWT({ did, grid_name: 'genesis' })
-        .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    const token = await startSession({ did, grid_name: 'genesis' }, 3600);
     return { [COOKIE_NAME]: token };
 }
 

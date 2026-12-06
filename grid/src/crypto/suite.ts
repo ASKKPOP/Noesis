@@ -6,7 +6,8 @@
  *
  * - A suite id names an algorithm: its JOSE `alg` and its key type.
  * - A role is a job a key does. Each role has the suites it accepts and the suite it signs with
- *   (GRID_SIG_SUITE, e.g. `session=ed25519,credential=es256`; unset = the defaults below).
+ *   (GRID_SIG_SUITE, e.g. `credential=es256+ml-dsa-65`; unset = the defaults below). The session
+ *   role signs nothing since D-PQC-04 (Portal sessions are opaque ids); it stays for its key files.
  * - A Grid key lives in a key file `<GRID_KEYS_DIR>/<role>/<kid>.json`
  *   `{v, role, suite, kid, created_at, jwk}`; `kid` is the RFC 7638 thumbprint of the public key.
  *   The newest file of the configured suite signs; every file of the role still verifies, so an

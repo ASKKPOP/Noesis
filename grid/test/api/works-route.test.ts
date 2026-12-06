@@ -6,13 +6,12 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import { ROUTE_DID_POLICY } from '../../src/api/policy.js';
 import { WORK_WRITE_ROUTES } from '../../src/api/routes/works.js';
 import type { CivicDidStore } from '../../src/civic-registry/civic-did-store.js';
@@ -37,13 +36,11 @@ function registry(): CivicDidStore {
 }
 
 async function bearer(civicDid: string): Promise<Record<string, string>> {
-    const { privateKey } = await keyPairPromise;
-    const token = await new SignJWT({ sub: civicDid }).setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    const token = await startSession({ sub: civicDid }, 3600);
     return { authorization: `Bearer ${token}` };
 }
 async function cookie(humanDid: string): Promise<Record<string, string>> {
-    const { privateKey } = await keyPairPromise;
-    const token = await new SignJWT({ did: humanDid }).setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    const token = await startSession({ did: humanDid }, 3600);
     return { cookie: `${COOKIE_NAME}=${token}` };
 }
 

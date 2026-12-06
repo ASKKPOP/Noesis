@@ -25,7 +25,6 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
@@ -35,7 +34,7 @@ import { NousRegistry } from '../../src/registry/registry.js';
 import { RelationshipListener } from '../../src/relationships/listener.js';
 import { DEFAULT_RELATIONSHIP_CONFIG } from '../../src/relationships/config.js';
 import { edgeHash } from '../../src/relationships/canonical.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import type { OperatorGrant } from '../../src/api/preHandlers/operatorAuth.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../../src/api/server.js';
@@ -54,9 +53,7 @@ const TOMBSTONE_DID = 'did:noesis:dead';
 
 /** Mint a Portal-session cookie the operator_only gate accepts (mirrors operator-gate.test.ts). */
 async function cookie(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, grid_name: 'test-grid' })
-        .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ did, grid_name: 'test-grid' }, 3600);
 }
 
 // ─── fixture helpers ─────────────────────────────────────────────────────────

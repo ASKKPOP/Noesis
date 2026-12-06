@@ -174,9 +174,8 @@ describe('the civic obligation never charges or denies a pass-only visitor (P-IM
         const spy = vi.spyOn(CivicDueStore.prototype, 'standing').mockResolvedValue('denied');
         try {
             h = makeHarness({ mode: 'enforce', services: c.services });
-            const { keyPairPromise } = await import('../../src/api/portal/auth.js');
-            const { privateKey } = await keyPairPromise;
-            const jwt = await new SignJWT({}).setProtectedHeader({ alg: 'ES256' }).setSubject(CIVIC).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+            const { startSession } = await import('../../src/api/portal/auth.js');
+            const jwt = await startSession({ sub: CIVIC }, 3600);
             const r = await post(h, `/api/v1/civic/parcels/${OPEN}/join`, { authorization: `Bearer ${jwt}` });
             expect([r.statusCode, r.json().error]).toEqual([403, 'civic_duty_unmet']);
             expect(spy).toHaveBeenCalledWith('Genesis', CIVIC);

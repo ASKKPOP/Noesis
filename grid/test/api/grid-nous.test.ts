@@ -160,11 +160,8 @@ describe('GET /api/v1/grid/nous — balances are for operators only (D-V3-43)', 
     const OPERATOR = 'did:noesis:human:email:11111111-1111-4111-8111-111111111111';
 
     async function sessionFor(did: string): Promise<Record<string, string>> {
-        const { SignJWT } = await import('jose');
-        const { COOKIE_NAME, keyPairPromise } = await import('../../src/api/portal/auth.js');
-        const { privateKey } = await keyPairPromise;
-        const token = await new SignJWT({ did, grid_name: 'genesis' })
-            .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+        const { COOKIE_NAME, startSession } = await import('../../src/api/portal/auth.js');
+        const token = await startSession({ did, grid_name: 'genesis' }, 3600);
         return { [COOKIE_NAME]: token };
     }
 

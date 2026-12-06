@@ -19,7 +19,7 @@ import { ROUTE_DID_POLICY } from '../../src/api/policy.js';
 import type { Parcel, Structure } from '../../src/civic/types.js';
 import type { ParcelStore } from '../../src/civic/parcel-store.js';
 import type { VisitorTier } from '../../src/api/preHandlers/types.js';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import { makeHarness, sessionCookie, COOKIE_NAME, type Harness } from './helpers.js';
 
 const SEED_ENV = process.env.FC_SEED ?? process.env.PBT_SEED;
@@ -175,8 +175,7 @@ describe('P-IMM-11 — through the server, a visitor succeeds only at join / lea
         const a = await h.app.inject({ method: 'POST', url: '/api/v1/immigration/admit', payload: { proof: { kind: 'portal_session' } }, cookies: { [COOKIE_NAME]: await sessionCookie(HUMAN) } });
         auth.set(HUMAN, { cookies: { noesis_pass: /noesis_pass=([^;]+)/.exec(String(a.headers['set-cookie']))![1] } });
         auth.set('anonymous', {});
-        const { privateKey } = await keyPairPromise;
-        auth.set('forged', { headers: { authorization: `Bearer ${await new SignJWT({}).setProtectedHeader({ alg: 'ES256' }).setSubject('did:noesis:nous:v1').setIssuedAt().setExpirationTime('1h').sign(privateKey)}` } });
+        auth.set('forged', { headers: { authorization: `Bearer ${await startSession({ sub: 'did:noesis:nous:v1' }, 3600)}` } });
     });
     afterAll(async () => { await h.app.close(); });
 

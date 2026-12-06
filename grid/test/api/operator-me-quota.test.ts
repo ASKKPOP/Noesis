@@ -22,8 +22,7 @@ import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { NousRegistry } from '../../src/registry/registry.js';
-import { SignJWT } from 'jose';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import type { FastifyInstance } from 'fastify';
 import { countActiveByOperator } from '../../src/operator/data/operator-brain-store.js';
 import { getFullQuota } from '../../src/operator/data/operator-quota-store.js';
@@ -33,12 +32,7 @@ import { getFullQuota } from '../../src/operator/data/operator-quota-store.js';
 const OP_A_DID = 'did:noesis:human:operator-a';
 
 async function makePortalCookie(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, eth_address: '0xaabb', grid_name: 'genesis' })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    return startSession({ did, eth_address: '0xaabb', grid_name: 'genesis' }, 3600);
 }
 
 function buildTestApp(pool?: object): FastifyInstance {

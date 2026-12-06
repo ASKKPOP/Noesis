@@ -60,8 +60,11 @@ describe('P-APPDL-01: the Download page offers the newest published app release,
             if (ok.length === 0) { expect(got).toBeNull(); return; }
             picked++;
             expect(got).not.toBeNull();
-            const from = rs.find((r) => r.tag_name === got!.tag)!;
-            expect(eligible(from)).toBe(true);
+            // The release it came from: same tag, eligible, and carrying the offered zip. (Generated lists
+            // can repeat a tag, which GitHub never does, so match on more than the tag.)
+            const from = rs.filter((r) => r.tag_name === got!.tag && eligible(r)
+                && r.assets.some((a) => a.name === APP_ASSET && a.browser_download_url === got!.url));
+            expect(from.length).toBeGreaterThan(0);
             expect(got!.tag.startsWith('nous-app-v')).toBe(true);
             expect(got!.url.startsWith('https://github.com/')).toBe(true);
             const v = parseAppTag(got!.tag)!;

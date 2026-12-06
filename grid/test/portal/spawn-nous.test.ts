@@ -38,13 +38,12 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { SignJWT } from 'jose';
 import {
     registerSpawnRoutes,
     type SpawnHumanNousDeps,
     type NousRecord,
 } from '../../src/api/portal/spawn.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -53,12 +52,7 @@ import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
 const VALID_HUMAN_DID = 'did:noesis:human:0xabcd1234abcd1234abcd1234abcd1234abcd1234';
 
 async function makeToken(did = VALID_HUMAN_DID): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, eth_address: '0xabcd1234', grid_name: 'genesis' })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    return startSession({ did, eth_address: '0xabcd1234', grid_name: 'genesis' }, 3600);
 }
 
 function makeStubDeps(overrides: Partial<SpawnHumanNousDeps> = {}): SpawnHumanNousDeps {

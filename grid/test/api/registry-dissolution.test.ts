@@ -19,8 +19,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { SignJWT } from 'jose';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/index.js';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
@@ -39,21 +38,15 @@ const UNKNOWN_BIZ_DID = 'did:biz:noesis:nonexistent-biz-003';
 const COURT_REF = 'DISSOLUTION-ORDER-2026-007';
 
 /**
- * Mint a government session JWT signed with keyPairPromise.
+ * Start a government session (an opaque id since D-PQC-04).
  * Includes court_conviction_ref claim (required by verifyGovernmentSession).
  */
 async function mintGovJwt(opts?: { omitRef?: boolean }): Promise<string> {
-    const { privateKey } = await keyPairPromise;
     const payload: Record<string, unknown> = {};
     if (!opts?.omitRef) {
         payload['court_conviction_ref'] = COURT_REF;
     }
-    const jwt = await new SignJWT(payload)
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuer(GOV_SESSION_ISSUER_DID)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const jwt = await startSession({ ...payload, iss: GOV_SESSION_ISSUER_DID }, 3600);
     return `Bearer ${jwt}`;
 }
 
@@ -61,12 +54,7 @@ async function mintGovJwt(opts?: { omitRef?: boolean }): Promise<string> {
  * Mint a civic-DID bearer JWT.
  */
 async function mintCivicBearer(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    const jwt = await new SignJWT({ sub: did })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const jwt = await startSession({ sub: did }, 3600);
     return `Bearer ${jwt}`;
 }
 
@@ -176,12 +164,7 @@ describe('POST /api/v1/registry/business-did/:did/dissolve — government_only e
     });
 
     it('returns 403 court_order_required when Authorization is a valid Operator-DID JWT', async () => {
-        const { privateKey } = await keyPairPromise;
-        const operatorJwt = await new SignJWT({ sub: 'did:noesis:human:0xoperator' })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuedAt()
-            .setExpirationTime('1h')
-            .sign(privateKey);
+        const operatorJwt = await startSession({ sub: 'did:noesis:human:0xoperator' }, 3600);
 
         const res = await app.inject({
             method: 'POST',

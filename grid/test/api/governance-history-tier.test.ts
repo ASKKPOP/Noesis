@@ -17,7 +17,6 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
@@ -29,7 +28,7 @@ import { appendProposalOpened } from '../../src/governance/appendProposalOpened.
 import { appendBallotCommitted } from '../../src/governance/appendBallotCommitted.js';
 import { appendBallotRevealed } from '../../src/governance/appendBallotRevealed.js';
 import { computeCommitHash } from '../../src/governance/commit-reveal.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import type { OperatorGrant } from '../../src/api/preHandlers/operatorAuth.js';
 import type { GovernanceStore } from '../../src/governance/store.js';
 import type { NousRegistry } from '../../src/registry/registry.js';
@@ -56,9 +55,7 @@ function makeRegistry(): NousRegistry {
 }
 
 async function cookie(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, grid_name: 'test-grid' })
-        .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ did, grid_name: 'test-grid' }, 3600);
 }
 
 function buildApp(allow: Map<string, OperatorGrant>): {
