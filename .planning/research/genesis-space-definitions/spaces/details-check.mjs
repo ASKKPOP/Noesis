@@ -2,6 +2,7 @@
 //   node spaces/details-check.mjs [<id> ...]      (no id: every space in briefs.json)
 // Operator, 2026-12-05: every type, inside, needs 1. its function, 2. what it requires, 3. its design and what is
 // built inside, 4. how a Nous gets in and uses it, 5. who works there, 6. what else to know.
+// Doors are allowed since 2026-12-06 (operator: "need door ... so build door").
 // It fails when a section is missing or too thin, a banned word is used (the same list as check.mjs), Ousia is named
 // as money (D-MONEY-01), a part named in "build" is not one of the space's own objects, or no source is given.
 import { readFileSync, existsSync } from 'node:fs';
@@ -11,7 +12,7 @@ import vm from 'node:vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const briefs = JSON.parse(readFileSync(join(HERE, 'briefs.json'), 'utf8'));
-const BANNED = /\b(doors?|doorways?|gates?|windows?|kitchen|bed|beds|bedroom|sofa|couch|rug|curtain|toilet|bathroom|restroom|shower|coffee|tea|cafe|café|food|snack|restaurant|garden|flowers?|plants?|toys?|shoes|lobby|lounge|house|apartment|roof|chimney|street|yellow|green|human body)\b/i;
+const BANNED = /\b(gates?|windows?|kitchen|bed|beds|bedroom|sofa|couch|rug|curtain|toilet|bathroom|restroom|shower|coffee|tea|cafe|café|food|snack|restaurant|garden|flowers?|plants?|toys?|shoes|lobby|lounge|house|apartment|roof|chimney|street|yellow|green|human body)\b/i;
 // proper names of rooms that contain a banned word; removed before the banned-word test
 const NAMES = /\b(power|air|water|fluid|oxygen) plant\b|\bplant rooms?\b|\bentry_gate\b|\bentry gates?\b/gi;
 const words = s => String(s).trim().split(/\s+/).filter(Boolean).length;
@@ -35,7 +36,7 @@ function check(id) {
   if (!d.build || typeof d.build !== 'object') p.push('3 build: missing');
   else {
     str(d.build.layout, '3 build.layout', 30, 150);
-    for (const [i, s] of list(d.build.starter, '3 build.starter', 3, 12).entries()) {
+    for (const [i, s] of list(d.build.starter, '3 build.starter', 3, 13).entries()) {
       if (!s || typeof s.part !== 'string') { p.push(`3 build.starter[${i}]: needs {part, count, role}`); continue; }
       if (!objects.has(s.part)) p.push(`3 build.starter[${i}].part "${s.part}" is not an object of this space's needs`);
       str(s.role, `3 build.starter[${i}].role`, 4, 45);

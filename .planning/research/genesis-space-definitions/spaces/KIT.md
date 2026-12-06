@@ -25,8 +25,12 @@ It must print `PASS <id>`. Fix every line it prints under `FAIL`.
 - No safety yellow and no status green.
 - Money is compute-labor and ETH; a room never holds keys or money.
 - Every object has a job. If you cannot say what need it meets, do not draw it.
-- No doors of any shape, no gates, no portals, no entrance (operator 2026-12-04). Where a room must be private, use
-  walls or a rail with an opening. The checker refuses a part kind named door, gate, portal, hatch or airlock.
+- **Every room has doors** (operator 2026-12-06, reversing the no-door rule of 2026-12-04: "need door ... so build
+  door", so the inside reads clearly). Draw the way in with `K.door('door', 0, 0)` at the near end (left open, the
+  leaves slid into the wall), and close every private part of the room with a shut door (`{ closed: true }`), on a
+  dividing wall, on a side wall (`{ side: -1 | 1 }`) or in a wall that runs along the room (`{ at: x }`). One need has the object `door`. The builder requires a `door`
+  part in every zone. A door is a space-station pressure door, never an Earth door: no handle, no hinge, no glass pane.
+  Gate, portal, hatch and airlock part kinds are still refused, except the border post's `entry_gate`.
 - `room.theme` picks one of nine colour themes from the operator's references (2026-12-04): every material gets its own
   solid colour and the picture gets no colour wash. `room.palette` and `room.frame` are no longer drawn when a theme is set.
 
@@ -38,7 +42,7 @@ SPACE('<id>', {
   purpose: '12 to 60 words: what it is for and what it never does.',
   users: 'Who works here and who comes here.',
   needs: [
-    // 4 to 12 needs. `object` is the part kind that meets the need (snake_case), or 'room' (at most 2) when the room
+    // 4 to 13 needs (12 plus the door need). `object` is the part kind that meets the need (snake_case), or 'room' (at most 2) when the room
     // itself meets it (its shape, light or privacy). Every object must be drawn; every drawn part must be an object here.
     { need: 'What must be possible here', object: 'part_kind', why: 'Why this object, in a sentence.' },
   ],
@@ -101,6 +105,7 @@ its need's `why` must say what it is.
 | `K.rail(kind, x0, z0, x1, z1)` | a guard rail between two points |
 | `K.conveyor(kind, x0, x1, z0, z1)` | a roller conveyor along the room |
 | `K.arm(kind, x, z, dir=1)` | a robot arm reaching toward `-dir·x` |
+| `K.door(kind, x, z, w=1.8, h=2.6, opt)` | a pressure door across the room at depth z, centred on x: frame, lit strip, two leaves slid open; `opt.closed` shuts the leaves; `opt.side: -1 / 1` puts it on that side wall, `opt.at: x` in a wall or glass line that runs along the room at x; both span z .. z + w. A shut door is drawn tinted and see-through, so the room behind it stays readable |
 | `K.arch(kind, z, half=2, h=3)` | a frame across the room, lit under its beam (never a door, gate or portal: it must carry something, such as a crane or a scanner) |
 | `K.pipe(kind, [x,y,z], [x,y,z], thick=5)` | a pipe or cable tray between two points |
 | `K.mark(kind, [[x,z],…], {style:'line|fill|dash'})` | paint on the deck: a lane, a filled zone, or a dashed outline |

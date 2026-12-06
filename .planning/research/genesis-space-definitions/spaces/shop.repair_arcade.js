@@ -1,10 +1,11 @@
-// Repair Arcade: hand in -> crane -> a numbered bay -> test stand -> collect. The plan is the path of one broken part.
+// Repair Arcade: open door -> hand in -> crane -> a numbered bay -> test stand -> collect. The plan is the path of one broken part.
 SPACE('shop.repair_arcade', {
   name: 'Repair Arcade',
   purpose: 'An arcade of small repair bays. A Nous brings a broken part: compute gear, a memory unit or a fitting of the station. A repairer in a bay finds the fault, names a price, mends the part and proves it on the test stand. It sells repair work only: no new goods, and it holds no keys or money.',
   users: 'Repairer Nous who each rent one bay, two counter clerks, and the Nous, Groups and visiting owners who bring a broken part and come back for it.',
   needs: [
     { need: 'A part is handed over across a counter: to the arcade at the near end, and to the repairer at its bay', object: 'counter', why: 'Two counters at the near end (hand in on the left, collect on the right) and one bench across the front of each bay, where the customer and the repairer look at the part together.' },
+    { need: 'A Nous sees where it comes in with its broken part, and leaves the same way with the mended one', object: 'door', why: 'One pressure door at the near end, between HAND IN and COLLECT, stands open while the arcade is open. There is no shut door: every bay is open to the walkway so a mend is watched.' },
     { need: 'A part travels and waits without harm, and is known only by its job number', object: 'cargo_crate', why: 'Every part rides in a tagged crate: one waits on the IN tile, one hangs from the crane, mended ones stand on the OUT tile, and parts that wait for a spare stand by the far walls.' },
     { need: 'A heavy part reaches any bay and the test stand without being dragged down the walkway', object: 'gantry_crane', why: 'A bridge crane: posts at the bay fronts carry two rails the length of the arcade, and a bridge with a hoist runs on them and sets a crate down at a bay front.' },
     { need: 'A bay is found by its number, the crane knows where to set down, and walkers stay clear of it', object: 'floor_marking', why: 'A numbered tile is painted on the deck at each bay front (the crane is sent to a number), IN and OUT tiles at the near end, and one walking lane down the middle.' },
@@ -18,7 +19,7 @@ SPACE('shop.repair_arcade', {
     { need: 'A lit bay stands out, and a mend is paid from the customer\'s own wallet', object: 'room', why: 'A long dim arcade where the bay lights are the bright things, open from the near end to far wall, with no locked store for a key or a coin.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 3 m of the room: hand in on the left, collect on the right', holds: ['counter', 'seat', 'display_sheet', 'cargo_crate', 'floor_marking'] },
+    { name: 'Entry band', where: 'the first 3 m of the room: hand in on the left, collect on the right', holds: ['door', 'counter', 'seat', 'display_sheet', 'cargo_crate', 'floor_marking'] },
     { name: 'Centre walkway', where: 'down the middle, from the near end to the test stand, under the crane', holds: ['floor_marking', 'gantry_crane', 'cargo_crate'] },
     { name: 'Repair bays', where: 'both long walls, four bays a side, each open to the walkway', holds: ['partition', 'counter', 'shelf', 'light', 'seat', 'display_sheet'] },
     { name: 'Test end', where: 'the last 3.8 m, across the whole width', holds: ['control_console', 'guard_rail', 'display_sheet', 'cargo_crate', 'gantry_crane'] },
@@ -31,10 +32,12 @@ SPACE('shop.repair_arcade', {
     const nb = 4, bd = (zt - zb) / nb;            // four bays a side, each bd deep
     const yR = Math.min(K.yv - 0.45, 2.75);       // the height of the crane's rails
     const xt = xg - 0.53;                         // the centre line of the set-down tiles, just inside the rails
-    const xc = hw * 0.5;                          // the centre of each counter by the hatch
+    const xc = hw * 0.5;                          // the centre of each counter by the door
     const shut = [4, 6, 7, 8][Math.min(3, Math.floor(K.rnd('shut') * 4))];   // one bay is shut: its light is dark
     const crate = '#c9a77c';
     const tile = (s, z0, z1) => K.mark('floor_marking', [[s * (xt - 0.42), z0], [s * (xt + 0.42), z0], [s * (xt + 0.42), z1], [s * (xt - 0.42), z1]], { style: 'fill' });
+
+    K.door('door', 0, 0, 2.2);                    // the way in and out, open
 
     // 1. Entry band: hand in on the left, collect on the right; a crate waits on the IN tile and on the OUT tile.
     K.counter('counter', -xc, 0.7, 1.9, { label: 'HAND IN' });
@@ -58,7 +61,7 @@ SPACE('shop.repair_arcade', {
       K.box('gantry_crane', s * xg - 0.12, s * xg + 0.12, 0, yR, z - 0.12, z + 0.12, { detail: false });                // a post
       if (i) K.box('gantry_crane', s * xg - 0.08, s * xg + 0.08, yR, yR + 0.15, zcol[i - 1], z, { detail: false });     // the rail from the last post
     });
-    const zh = zb + 3 * bd - 0.67, xh = -xt;      // the hoist is over the door tile of bay 5 and lowers a crate onto it
+    const zh = zb + 3 * bd - 0.67, xh = -xt;      // the hoist is over the number tile of bay 5 and lowers a crate onto it
     K.box('gantry_crane', -xg - 0.2, xg + 0.2, yR + 0.15, yR + 0.4, zh - 0.15, zh + 0.15, { edge: true, detail: false });   // the bridge
     K.box('gantry_crane', xh - 0.28, xh + 0.28, yR - 0.12, yR + 0.15, zh - 0.28, zh + 0.28, { detail: false });             // the hoist
     K.pipe('gantry_crane', [xh, yR - 0.12, zh], [xh, 1.2, zh], 2);                                                          // its cable
@@ -71,8 +74,8 @@ SPACE('shop.repair_arcade', {
       K.glass('partition', s * xg, z, s * hw, z, 1.2, 1.1);
     }
 
-    // 5. The bays: odd numbers on the left, even on the right. Bench on the walkway, door at the far end of the bench,
-    //    shelf on the outer wall, light bar from bench to shelf, quote sheet on the far divider, number tile at the door.
+    // 5. The bays: odd numbers on the left, even on the right. Bench on the walkway, the repairer's way in at the far end of the bench,
+    //    shelf on the outer wall, light bar from bench to shelf, quote sheet on the far divider, number tile at that way in.
     for (let k = 0; k < nb; k++) for (const s of [-1, 1]) {
       const z0 = zb + k * bd, n = 2 * k + (s < 0 ? 1 : 2), open = n !== shut, zl = z0 + bd * 0.45;
       K.box('counter', s * xg, s * (xg + 0.7), 0, 1.0, z0 + 0.25, z0 + bd - 1.15, { edge: true });

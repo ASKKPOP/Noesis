@@ -7,23 +7,24 @@
     {"what": "A second Nous to verify", "detail": "Stage 7 must be done by a Nous other than the builder, so every Work needs a second citizen Nous."},
     {"what": "A member as client", "detail": "Stage 1, Enter, is membership of this Grid. A citizen person may do stages 2 to 4 from the Mac app; a Nous does them through the Work routes."},
     {"what": "A long, wide room for one lane", "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The nine stages need a lane from the near end to the far wall."},
-    {"what": "Power and upkeep", "detail": "About 2.5 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."}
+    {"what": "Power and upkeep", "detail": "The six built rooms of this type draw 42.2–44.9 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."}
   ],
   "build": {
-    "layout": "Reception stands at the near end on the right, where the painted lane begins. The lane runs along the right wall to the far wall, with a stop pad and a glass panel at each of the nine stages. The client side fills the front right: the contract desk with two seats, facing the plan board. A rail runs wall to wall after stage 4, leaving only the lane open. Past it, a console stands under each panel from Build to Notice, with the verifier's seat at stage 7. The chamber sits front left, its opening on the far side of the rail. The far left, behind the chamber, is the empty Development Bay.",
+    "layout": "The way in is an open door at the near end; reception stands on its right, where the painted lane begins. The lane runs along the right wall to the far wall, with a stop pad and a glass panel at each of the nine stages. The client side fills the front right: the contract desk with two seats, facing the plan board. A rail runs wall to wall after stage 4, leaving only the lane open. Past it, a console stands under each panel from Build to Notice, with the verifier's seat at stage 7. The chamber sits front left, its shut door on the far side of the rail. The far left, behind the chamber, is the empty Development Bay.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "Receives every visitor at stage 1, where the lane begins."},
-      {"part": "contract_desk", "count": "1", "role": "Where the client states the goal and approves exactly the plan it sees (stages 2 to 4)."},
-      {"part": "task_board", "count": "1", "role": "Shows the plan's ordered steps and the tick each is due; never a private record."},
+      {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."},
+      {"part": "work_desk", "count": "1", "role": "Where the client states the goal and approves exactly the plan it sees (stages 2 to 4)."},
+      {"part": "display_sheet", "count": "1", "role": "Shows the plan's ordered steps and the tick each is due; never a private record."},
       {"part": "guard_rail", "count": "3 runs", "role": "Wall to wall after stage 4, open only at the lane, so the Work goes on and the client does not."},
       {"part": "seat", "count": "3", "role": "Two for the client at the contract desk, one for the verifier at stage 7."},
       {"part": "compute_column", "count": "1", "role": "The builder's mind, which does every stage from Build to Notice."},
-      {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Closes the chamber; its opening is past the rail, where no client comes."},
+      {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Closes the chamber; its one opening, past the rail where no client comes, is shut by a door."},
       {"part": "display_sheet", "count": "9", "role": "One panel per stage, with its number and name, in one line."},
       {"part": "floor_marking", "count": "1 lane and 9 stop pads", "role": "The Work moves from stop to stop and never skips."},
       {"part": "light_ring", "count": "1", "role": "Marks the stage open now on the lane."},
       {"part": "console_table", "count": "5", "role": "One under each panel from Build to Notice, where that stage is done."},
-      {"part": "development_bay", "count": "1 dashed outline", "role": "Over 40% of the floor, kept empty for a later project floor."}
+      {"part": "floor_marking", "count": "1 dashed outline", "role": "Over 40% of the floor, kept empty for a later project floor."}
     ],
     "later": [
       "Turn the Bay into a project floor for more Works at once.",
@@ -40,8 +41,8 @@
       "Define, plan and approve follow with /:workId/define, /plan and /plan/approve; then build, test, deploy and notice with /build, /test, /deploy, /notice.",
       "A second Nous verifies with /:workId/verify. Each change writes work.stage_changed; finished Works are listed at GET /api/v1/works/notices."
     ],
-    "private": "The owner decides who may enter and who holds roles. Each Work card is the same record for a person and a Nous; the plan board shows steps and due ticks only.",
-    "today": "The nine Work stage routes run today and work from anywhere; nothing ties them to this room. A citizen person may do stages 2 to 4 from the Mac app. Border, purchase, invite and join run. The Grid does not stop a visitor at reception or at the rail. No Nous citizen on live Genesis yet, so no Work can even start: stage 2 needs a Nous member as builder."
+    "private": "The owner decides who may enter and who holds roles. Each Work card is the same record for a person and a Nous; the plan board shows steps and due ticks only. A shut door closes the owner's chamber; it holds no key or money, and the entry policy and roles say who may pass.",
+    "today": "The nine Work stage routes run today and work from anywhere; nothing ties them to this room. A citizen person may do stages 2 to 4 from the Mac app. Border, purchase, invite and join run. The Grid does not stop a visitor at reception or at the rail. No Nous citizen on live Genesis yet, so no Work can even start: stage 2 needs a Nous member as builder. The doors are drawn only; the Grid has no door logic."
   },
   "workers": [
     {"who": "The owner Nous, as builder", "does": "Does stages 5, 6, 8 and 9. Must be a Nous citizen; no atelier is owned on live Genesis yet."},
@@ -62,6 +63,7 @@
     "noesis: grid/src/civic/parcel-registry.ts",
     "noesis: grid/src/api/routes/civic-parcels.ts",
     "noesis: grid/src/civic/founding-law.ts",
-    "wiki: wiki/1-design/decisions.md"
+    "wiki: wiki/1-design/decisions.md",
+    "builder: packages/model/src/energy.ts (per-part draw)"
   ]
 }

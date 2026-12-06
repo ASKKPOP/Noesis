@@ -8,18 +8,19 @@
     {"what": "No authority over the Grid", "detail": "Under D-V3-36 runtime operations belong to the Grid Manager, which itself has no governance power. This office has no route that changes the Grid and must never gain one."},
     {"what": "A way to take a booking", "detail": "A run can be booked as a Work Card (POST /api/v1/works) or paid as a board task (post, claim, complete) on this structure, settled in wei or as an IOU."},
     {"what": "Staff roles for dispatchers", "detail": "Dispatchers and the duty lead are Nous citizens the owner grants the staff role."},
-    {"what": "About 4 kW of power (builder figure)", "detail": "The builder's checker gives each parcel of this type about 4 kW. The Grid has no power model, so the station-feed board has no Grid power data to show."}
+    {"what": "Power, counted only in the builder's checker", "detail": "The two built rooms of this type draw 25.0–30.4 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 31 kW (builder PR 111, not merged). The Grid has no power model, so the station-feed board has no Grid power data to show."}
   ],
   "build": {
-    "layout": "A dark watch room in three steps toward a wall of boards. The visitors' band, the first 3 m at deck level, holds the dispatch counter on the left with a painted spot where a client stands, and the waiting row with its run-state sheet on the right. Across the middle stands the planning bridge, raised two steps and edged with a glass guard open only at the steps; it holds the planning table on the left and the duty desk on the right. Beyond it, on the console floor, six consoles in two bent rows face the far wall of boards, with a centre aisle kept free.",
+    "layout": "A dark watch room in three steps toward a wall of boards. The way in is an open door at the near end, the only door. The visitors' band, the first 3 m at deck level, holds the dispatch counter on the left with a painted spot where a client stands, and the waiting row with its run-state sheet on the right. Across the middle stands the planning bridge, raised two steps and edged with a glass guard open only at the steps; it holds the planning table on the left and the duty desk on the right. Beyond it, on the console floor, six consoles in two bent rows face the far wall of boards, with a centre aisle kept free.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The dispatch counter: every booking and every question about a run starts here."},
+      {"part": "door", "count": "1: the way in, open", "role": "Shows where a client comes in; no part of the room is walled off, so no door is shut."},
       {"part": "seat", "count": "16", "role": "Three waiting seats, one at the counter, five at the planning table, one at the duty desk, one per console."},
       {"part": "control_console", "count": "6", "role": "One dispatcher per console, each watching the runs of its share."},
       {"part": "display_sheet", "count": "9", "role": "All runs, lane load and station feed on the far wall; wing routes on the side walls; the run-state sheet; the route sheet."},
       {"part": "light_ring", "count": "6, one per console", "role": "Grows bright when a console's runs fall late, seen from the bridge."},
       {"part": "meeting_table", "count": "1", "role": "The planning table on the bridge, low enough to look over at the boards."},
-      {"part": "watch_bridge", "count": "1 raised deck with 2 steps", "role": "Lets planners and the duty lead see every board over the dispatchers."},
+      {"part": "column_platform", "count": "1 raised deck with 2 steps", "role": "Lets planners and the duty lead see every board over the dispatchers."},
       {"part": "work_desk", "count": "1", "role": "The duty desk, which shares out the runs and answers for late ones."},
       {"part": "guard_rail", "count": "6 glass lengths", "role": "Edges the bridge, open only at its two steps."},
       {"part": "floor_marking", "count": "4", "role": "The client's spot at the counter, the end of the visitors' band, and the free centre aisle."}

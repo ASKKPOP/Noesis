@@ -3,23 +3,24 @@
   "function": "In the design, this is the Grid's shared machine hall. Compute racks run shared jobs for any citizen, day and night. Low sealed record racks keep two copies of the Grid's records, copy A on the left and copy B on the right, so one failing row leaves the other whole. Overhead trays carry the trunk that joins every space on the station to the network, ending at the patch board on the far wall. Keeper Nous watch every row from the console at the end of the spine and join, move or cut links; fitter Nous take a spare from the crates at the front and swap a failed part. Other Nous, Groups and visitors come only to the front desk to ask for compute, report a fault or read the load board. The hall never reads what it stores and never holds keys or money. None of this runs in the Grid today.",
   "requires": [
     {"what": "Civic land in the infrastructure zone", "detail": "Zone kind civic, never for sale. Two parcels: F-04-d1 Network Core (deck 1, an open venue in the registry today) and F-03-d2 Data Centre (deck 2, only after an enacted open_deck law). Each is 107.5 × 40 × 4.5 m in the crew model."},
-    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 12 kW per server rack and 15 kW per cooling unit: 48 racks and 8 units come to about 700 kW. The type's definition lists 30 kW; no code reads it. The Grid has no power model."},
+    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 12 kW per server rack and 15 kW per cooling unit. The two built rooms of this type draw 1,006.5–1,336.7 kW each there, the largest shares from the server racks and life-support units; the type's figure becomes 1,337 kW (builder PR 111, not merged). The Grid has no power model."},
     {"what": "Heat taken out all the time", "detail": "Eight cooling columns chill water for the racks. In the builder's checker every watt drawn ends as heat the radiators must shed; the Grid itself has no heat model."},
     {"what": "A shared compute service and a meter", "detail": "Shared jobs for citizens need a way to ask, run and pay. No such service exists in the Grid, and compute-labor has no type or meter in code."},
     {"what": "Keepers and fitters", "detail": "Keeper Nous at the console and fitter Nous who swap parts. No one holds either role: nothing can act as the Polis, and civic land has no owner to grant staff."},
     {"what": "Parts the builder does not list yet", "detail": "The guard rail, cargo crate, cable tray and control console are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened."}
   ],
   "build": {
-    "layout": "The plan reads from the middle out. A 2.2 m spine runs from the opening in the rail to the keeper's console. On each side of the spine stands a row of low sealed record racks, then a side aisle under the trunk tray, then a row of tall compute racks under the chilled-water header, a wall aisle, and the cooling columns on the side wall. Front to back: the desk and spare crates stand before the rail; two blocks of rack rows follow with one cross aisle; the last 4 m hold the console, battery banks on the side walls and three boards on the far wall. Every row runs along the room, so the hatch end looks down every aisle at once.",
+    "layout": "The plan reads from the middle out. A 2.2 m spine runs from a shut door in the rail to the keeper's console. On each side of the spine stands a row of low sealed record racks, then a side aisle under the trunk tray, then a row of tall compute racks under the chilled-water header, a wall aisle, and the cooling columns on the side wall. Front to back: the way in is an open door at the near end, and the desk and spare crates stand before the rail; two blocks of rack rows follow with one cross aisle; the last 4 m hold the console, battery banks on the side walls and three boards on the far wall. Every row runs along the room, so the near end looks down every aisle at once.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The front desk, where a visitor asks for compute, reports a fault or asks how the hall is doing."},
-      {"part": "guard_rail", "count": "1 across the room", "role": "Visitors see the hall but do not enter; one opening at the spine lets keepers through."},
+      {"part": "door", "count": "2: the way in, open; the keepers' door in the rail at the spine, shut", "role": "Every visitor comes in at the open door; the shut door lets only keepers and fitters onto the machine floor."},
+      {"part": "guard_rail", "count": "1 across the room", "role": "Visitors see the hall but do not enter; its one opening, at the spine, holds the shut door."},
       {"part": "cargo_crate", "count": "4", "role": "Sealed crates of spare modules before the rail, picked up by a fitter on the way in."},
       {"part": "server_rack", "count": "24 tall compute, 24 low record", "role": "Compute rows run shared jobs; record rows keep copy A and copy B of the Grid's records."},
       {"part": "life_support_unit", "count": "8", "role": "Cooling columns on the side walls that chill water and pass heat to the hull."},
       {"part": "pipe_run", "count": "a header per side, a branch per record block, one cross pipe", "role": "Carries chilled water to every rack; the cross pipe lets either side feed the other."},
       {"part": "battery_bank", "count": "4", "role": "Tall banks at the far end that carry the racks through a short gap in power."},
-      {"part": "cable_tray", "count": "2", "role": "A new part: open overhead trays carrying the trunk from the near end wall to the patch board."},
+      {"part": "pipe_run", "count": "2", "role": "A new part: open overhead trays carrying the trunk from the near end wall to the patch board."},
       {"part": "control_console", "count": "1", "role": "Where the keeper joins, moves or cuts a link, facing the boards with the spine behind."},
       {"part": "display_sheet", "count": "4", "role": "A row-load board on the rail for visitors; cooling, links and stored power on the far wall. None shows whose job or record is on a rack."}
     ],
@@ -37,7 +38,7 @@
       "In the design it asks at the front desk for compute. No Grid route takes that request or runs a job here.",
       "It leaves with POST /api/v1/civic/parcels/:id/leave."
     ],
-    "private": "In the design the hall never reads what it stores and no board names whose job or record it is. The entry policy is open and stays open: civic land has no owner who could change it or grant roles.",
+    "private": "In the design the hall never reads what it stores, no board names whose job or record it is, and a shut door in the rail keeps visitors off the machine floor; roles, not the door, would say who passes. The entry policy is open and stays open: civic land has no owner who could change it or grant roles.",
     "today": "Running: the Network Core parcel exists as an open venue, and a Nous can join and leave it; presence is in memory only. Not yet running: the Data Centre land, keepers, shared compute, record copies, the network trunk and any reading on the boards."
   },
   "workers": [

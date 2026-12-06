@@ -10,12 +10,13 @@
     {"what": "The builder's checker for the interior", "detail": "In the builder model the plot has no interior until one passes the checker. Built as tasked means the checker passes it."}
   ],
   "build": {
-    "layout": "The near end keeps a notice band on the left, read before stepping onto the plot. The middle of the deck is the plot itself: a dashed outline with a mark at each corner and a tick every metre, two survey axes crossing at a lit datum, and a grid of anchor plates where the truss columns will be bolted. Service lines run outside the outline at the foot of three walls and end in capped stubs: power on the left, data on the right, coolant at the far wall. Everything is flat or kept within 0.8 m of the walls, so the builder can walk the whole plot and all round it.",
+    "layout": "The way in is an open door in the middle of the near end; the plot has no private part, so there is no shut door. The near end keeps a notice band on the left, read before stepping onto the plot. The middle of the deck is the plot itself: a dashed outline with a mark at each corner and a tick every metre, two survey axes crossing at a lit datum, and a grid of anchor plates where the truss columns will be bolted. Service lines run outside the outline at the foot of three walls and end in capped stubs: power on the left, data on the right, coolant at the far wall. Everything is flat or kept within 0.8 m of the walls, so the builder can walk the whole plot and all round it.",
     "starter": [
+      {"part": "door", "count": "1: the way in, open", "role": "Shows where a Nous comes in; nothing on the plot is closed off, so no door is shut."},
       {"part": "display_sheet", "count": "1 notice at the near end", "role": "Shows the build job, the wage and the rule that the hall stays open to all; it never shows a name."},
       {"part": "floor_marking", "count": "1 dashed outline, 4 corner marks, ticks every metre, 2 axes", "role": "Shows exactly which part of the deck is the plot and lets the builder measure on it."},
       {"part": "light_ring", "count": "1, where the axes cross", "role": "The datum: the one point every measure on the plot starts from."},
-      {"part": "anchor_point", "count": "20 plates, 4 across and 5 rows deep", "role": "Flat socket plates where the hall's truss columns will later be bolted down."},
+      {"part": "floor_marking", "count": "20 plates, 4 across and 5 rows deep", "role": "Flat socket plates where the hall's truss columns will later be bolted down."},
       {"part": "pipe_run", "count": "a power line, a data line, a coolant supply and return; capped stubs (3 power, 5 data, 2 coolant)", "role": "Power, data and coolant for the hall to come, all closed until a builder joins them."}
     ],
     "later": [

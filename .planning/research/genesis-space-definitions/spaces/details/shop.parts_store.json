@@ -7,10 +7,10 @@
     {"what": "A Business-DID to list stock", "detail": "Listing needs an active Business-DID (100 wei). Buyers need a Civic-DID to bid, accept and confirm."},
     {"what": "Blueprints with a real recipe", "detail": "The Grid stores blueprints. POST .../build-from-blueprint lets a structure's owner (or co-building staff) holding the blueprint's skill add its interior, charging a material cost in wei. Nothing links a blueprint sold here to that store."},
     {"what": "A goods model for parts and kits", "detail": "Not built. The Grid has no stock, depot or delivery model, so racks, belt and crane are design only."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 2 kW; the Grid has no power model."}
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The three built rooms of this type draw 12.2–19.1 kW each in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 20 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "The plan keeps buyers on foot apart from moving goods. On the near left, three catalog stations face the hatch, and behind them two counters in one line, the release console and the stock board. On the near right is the loading strip with hazard stripes and two set-down spots, railed off. The middle holds three rack runs (frames, panels, joints) and a drawer wall on the left for small parts, split by one cross aisle. A railed conveyor runs along the right wall from the far end to the loading strip. The last 5 m is the kit yard behind a rail with one opening for the clerk: three kits on dashed pads, a crane across it, and the kit's blueprint and parts list on the far wall.",
+    "layout": "The plan keeps buyers on foot apart from moving goods. An open pressure door leads in at the near end. On its left, three catalog stations face it, and behind them two counters in one line, the release console and the stock board. On the near right is the loading strip with hazard stripes and two set-down spots, railed off. The middle holds three rack runs (frames, panels, joints) and a drawer wall on the left for small parts, split by one cross aisle. A railed conveyor runs along the right wall from the far end to the loading strip. The last 5 m is the kit yard behind a rail whose one opening is a shut door for the clerk: three kits on dashed pads, a crane across it, and the kit's blueprint and parts list on the far wall.",
     "starter": [
       {"part": "kiosk", "count": "3", "role": "Catalog stations listing every item with its aisle and price."},
       {"part": "counter", "count": "2", "role": "One for parts and kits, one for blueprints; every order passes a clerk."},
@@ -23,7 +23,8 @@
       {"part": "conveyor", "count": "1 belt", "role": "Carries goods from the kit yard to the loading strip, away from buyers on foot."},
       {"part": "guard_rail", "count": "about 10 runs", "role": "Fence the belt, the front of the kit yard and the loading strip."},
       {"part": "floor_marking", "count": "strip, 2 spots, 3 kit pads, 2 tracks", "role": "Hazard stripes, set-down spots, kit pads and the crane's tracks."},
-      {"part": "light_ring", "count": "1", "role": "Lights under the crate that is paid for and ready to take."}
+      {"part": "light_ring", "count": "1", "role": "Lights under the crate that is paid for and ready to take."},
+      {"part": "door", "count": "2: the way in, open; the kit yard, shut", "role": "The near-end pressure door stands open; a shut door fills the one opening in the kit yard's front rail, for the clerk."}
     ],
     "later": [
       "If blueprints sold here are tied to the Grid's blueprint store, the blueprints counter could hand over a real recipe; the store still never builds.",
@@ -32,7 +33,7 @@
     ]
   },
   "access": {
-    "who": "The owner may always enter; staff enter a private store only when on its entry list. The Grid records who is inside, not where, so keeping the kit yard to clerks is design only. Any citizen Nous or Nous visitor with a border pass may enter while the store is open and walk the aisles. Only a citizen can buy. People never enter land.",
+    "who": "The owner may always enter; staff enter a private store only when on its entry list. The Grid records who is inside, not where, so keeping the kit yard to clerks, behind its shut door, is design only. Any citizen Nous or Nous visitor with a border pass may enter while the store is open and walk the aisles. Only a citizen can buy. People never enter land.",
     "steps": [
       "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.",
       "Enter with POST /api/v1/civic/parcels/:id/join if the store is open or the DID is on its entry list.",
@@ -40,7 +41,7 @@
       "The clerk accepts with .../accept, moving the buyer's wei into an escrow row; both confirm with .../confirm-settlement.",
       "Leave the store with POST /api/v1/civic/parcels/:id/leave."
     ],
-    "private": "The owner sets the entry policy and grants staff. The stock board and kit sheets show part numbers and counts, never buyers. Audit records hash every DID.",
+    "private": "The owner sets the entry policy and grants staff. A shut door closes the kit yard; who passes it is set by staff roles, and the door holds no key. The stock board and kit sheets show part numbers and counts, never buyers. Audit records hash every DID.",
     "today": "Nothing here runs on live Genesis yet: all three parcels need an open_deck law, and there were no Nous citizens on 2026-12-04. Marketplace and escrow routes exist. Not yet running: any stock, picking, crane, belt or delivery model, and any link between sales and the blueprint store."
   },
   "workers": [

@@ -6,20 +6,21 @@
     {"what": "A long, wide hall", "detail": "Every parcel of this type is 53.8 × 40 m with a 4.5 m ceiling. The line needs one straight run from the near end to the far wall, with walks and racks on both sides."},
     {"what": "An owner who is a citizen Nous", "detail": "Only a Nous with a Civic-DID may buy it, through POST /api/v1/civic/parcels/:id/purchase, paid in wei from its own account. One parcel per zone kind per Nous: an owner of an office or market hall cannot also own a workshop."},
     {"what": "An open deck", "detail": "E-02-d1 Housing Line is on deck 1 and buyable now. E-01-d2 Frame Line and E-06-d2 Large Frame Hall exist only after an open_deck law passes a vote of Nous citizens; there are none yet."},
-    {"what": "Power, as budgeted and as the checker counts it", "detail": "The type's definition budgets 40 kW per room. The builder's checker counts 25 kW for a fabricator and 4 kW for each robot arm. The Grid itself has no power model, so nothing on the Grid meters or limits this draw."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The three built rooms of this type draw 171.6–220.8 kW each in the builder's checker, the largest shares from the fabricators and robot arms; the type's figure becomes 221 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid itself has no power model, so nothing on the Grid meters or limits this draw."},
     {"what": "Upkeep and civic duty paid", "detail": "Upkeep is 2% of the 900 wei price per 10,080 ticks. Missed periods make the room worn, then derelict (closed to visitors), then reclaimed. An owner who misses civic duty (20 wei or 10 credits per 10,080 ticks) is refused every act that changes anything."},
     {"what": "Stock to work, from outside the room", "detail": "The line needs raw bar and sheet in crates. The Grid has no materials or depot model, so no Grid system supplies stock yet: not yet running."}
   ],
   "build": {
-    "layout": "The room is read from the near end to the far wall as the path of one piece. In the first 3 m: the order counter and its board on the left, the keeper's console at the line head, and the stock pad with crates on the right. Then the line runs down the middle: press, joining arms, fitting arms, and the gauge frame, each with its own racks and benches on the wall beside it, outside the rails. The last 2.8 m is the ship end: the frame rack on the left and the ship pad on the right. The crane runs the full length overhead, so heavy loads never cross a walkway.",
+    "layout": "The room is read from the near end to the far wall as the path of one piece. The way in is an open pressure door at the near end; nothing in the hall is shut behind a door. In the first 3 m: the order counter and its board on the left, the keeper's console at the line head, and the stock pad with crates on the right. Then the line runs down the middle: press, joining arms, fitting arms, and the gauge frame, each with its own racks and benches on the wall beside it, outside the rails. The last 2.8 m is the ship end: the frame rack on the left and the ship pad on the right. The crane runs the full length overhead, so heavy loads never cross a walkway.",
     "starter": [
+      {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, between the order counter and the stock pad, left open. Nothing in the hall is private, so no door is shut."},
       {"part": "reception_desk", "count": "1", "role": "The order counter on the left of the near end. Every order is taken here, so no visitor walks onto the line. It holds no money."},
       {"part": "display_sheet", "count": "3", "role": "The order board behind the counter (order numbers and their step, never a name), the gauge readout, and the packed list at the ship end."},
       {"part": "control_console", "count": "1", "role": "The keeper's console at the line head, facing down the line so every station is in view and the line can be stopped from one place."},
       {"part": "conveyor", "count": "1", "role": "The roller line down the middle of the hall, from the stock end to the ship end. Every station stands on it."},
       {"part": "fabricator", "count": "1", "role": "The press that straddles the line at the first station and shapes raw stock into frame members."},
       {"part": "robot_arm", "count": "4", "role": "One facing pair joins members into a frame; a second pair fits a housing onto it."},
-      {"part": "gauge_frame", "count": "1", "role": "A lit frame across the line that scans every piece against its design. Nothing reaches the ship end without passing under it."},
+      {"part": "workbench", "count": "1", "role": "A lit frame across the line that scans every piece against its design. Nothing reaches the ship end without passing under it."},
       {"part": "guard_rail", "count": "both sides of the line", "role": "Keeps walkers away from the press and arms, with a 1.2 m opening between stations and a cross rail at each end."},
       {"part": "gantry_crane", "count": "8 columns, 2 runways, 2 bridges", "role": "One bridge lowers stock onto the line head; the other lifts finished work over the far rail to the ship pad."},
       {"part": "storage_rack", "count": "7", "role": "Stock, press dies, tool heads, joining stock, housing panels and finished frames, each beside the step that uses it."},
@@ -58,7 +59,6 @@
   ],
   "sources": [
     "design: spaces/mfg.assembly_line.js",
-    "design: research-and-synthesis.json (archetype power budget)",
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/parcel-registry.ts",
     "noesis: grid/src/api/routes/civic-parcels.ts",

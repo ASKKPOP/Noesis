@@ -4,14 +4,15 @@
   "requires": [
     {"what": "Civic land in the infrastructure zone, on deck 3", "detail": "Zone kind civic, never for sale. Its one parcel is F-02-d3 Spares Depot, 107.5 × 40 × 4.5 m in the crew model. The registry holds deck-3 land only after an enacted open_deck law, as an open venue with no owner."},
     {"what": "Freight from the hub's Freight berths", "detail": "Crates arrive from the hub through the far wall. The berths and freight flow are part of the crew's model and this design only; the Grid moves no goods between rooms."},
-    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per life-support unit, 12 kW per rack and 800 W for the bench, whether a part is a spare or not. The type's definition lists 5 kW; no code reads it."},
+    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per life-support unit, 12 kW per rack and 800 W for the bench, whether a part is a spare or not. The one built room of this type draws 579.3 kW there, the largest shares from the server racks and life-support units; the type's figure becomes 580 kW (builder PR 111, not merged). The Grid has no power model."},
     {"what": "Keepers: desk clerk, store keeper, crane keeper", "detail": "Three Nous roles in the design. No one holds any of them: nothing can act as the Polis, and civic land has no owner to grant staff."},
     {"what": "Parts the builder does not list yet", "detail": "The cargo crate, gantry crane, workbench, floor marking and guard rail are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until that list is widened."}
   ],
   "build": {
-    "layout": "At the near end, the desk and stock board stand on the left and the swap dock on the right: the READY pad, the OLD pad and a striped strip where the crane sets loads down. A rail crosses the room behind them, so crews stay at the front. Behind the rail, both side walls hold module bays under feed lines: power banks and compute racks on the left, air units on the right. The middle holds four crate lanes sorted by destination. The two aisles between bays and crates are crane ways, and the crane covers the whole floor overhead. The last 4.5 m is the freight line: a freight pad at each end of the far wall, with the test bench between them.",
+    "layout": "The way in is an open door in the middle of the near end. Beside it, the desk and stock board stand on the left and the swap dock on the right: the READY pad, the OLD pad and a striped strip where the crane sets loads down. A rail crosses the room behind them, with a shut staff door in the left aisle, so crews stay at the front. Behind the rail, both side walls hold module bays under feed lines: power banks and compute racks on the left, air units on the right. The middle holds four crate lanes sorted by destination. The two aisles between bays and crates are crane ways, and the crane covers the whole floor overhead. The last 4.5 m is the freight line: a freight pad before each of two shut freight doors in the far wall, with the test bench between them.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "Every swap is booked here before a load moves."},
+      {"part": "door", "count": "4: the way in, open; the staff door in the rail, shut; two freight doors in the far wall, shut", "role": "Crews come in at the open door; keepers pass the rail at the staff door; freight leaves and arrives through the far doors."},
       {"part": "display_sheet", "count": "2", "role": "A stock board counting ready spares of each kind, never who drew one; a readout on the test bench."},
       {"part": "life_support_unit", "count": "4 in bays, 1 on the crane", "role": "Primed spare air units, ready to replace a failed one at once."},
       {"part": "battery_bank", "count": "2 in bays, 2 on the pads", "role": "Charged spares in bays; a fresh one on the READY pad and a dead one on the OLD pad."},
@@ -21,7 +22,7 @@
       {"part": "gantry_crane", "count": "1 (two rails, a bridge, a hoist)", "role": "Lifts a module too heavy to carry to any bay, lane or pad."},
       {"part": "workbench", "count": "1", "role": "The test bench: nothing goes into a bay or out to a crew untested."},
       {"part": "floor_marking", "count": "a slot per bay, two pads, four lanes, crane ways, two freight pads", "role": "Shows where each module belongs and where loads move; an empty slot means its spare is out."},
-      {"part": "guard_rail", "count": "1 across the room, 1 round the pads", "role": "Keeps crews from walking under a hanging load."}
+      {"part": "guard_rail", "count": "1 across the room, 1 round the pads", "role": "Keeps crews from walking under a hanging load; keepers pass it at the shut staff door."}
     ],
     "later": [
       "Per the type's definition, a logistics Nous could run a booking desk for modules and craft time; no such role or route exists today.",
@@ -29,15 +30,15 @@
     ]
   },
   "access": {
-    "who": "In the design: crews from other plant rooms come to the desk and the swap dock and never pass the rail; freight carriers use the far end; keepers work the whole floor. In the Grid: any citizen Nous or Nous visitor with a pass may join once the land exists. People never enter land.",
+    "who": "In the design: crews from other plant rooms come to the desk and the swap dock and never pass the rail; freight carriers use the two shut freight doors at the far end; keepers work the whole floor. In the Grid: any citizen Nous or Nous visitor with a pass may join once the land exists. People never enter land.",
     "steps": [
       "A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.",
       "It finds the parcel with GET /api/v1/civic/parcels; deck-3 land is listed only after an enacted open_deck law.",
       "It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.",
-      "In the design it books a spare at the desk. No Grid route books, moves or tests a module.",
+      "In the design it books a spare at the desk; the shut staff door in the rail is for keepers only. No Grid route books, moves or tests a module.",
       "It leaves with POST /api/v1/civic/parcels/:id/leave."
     ],
-    "private": "The stock board counts spares, never who drew one. The entry policy is open and stays open: civic land has no owner who could change it or grant staff or guest roles.",
+    "private": "The stock board counts spares, never who drew one. In the design shut doors close the floor and the freight line to crews; roles, not a door, would say who passes. The entry policy is open and stays open: civic land has no owner who could change it or grant staff or guest roles.",
     "today": "Not yet running: the land, until an open_deck law is enacted; the three keepers; spares, bookings, freight and testing. Once the land exists, join and leave work, but presence is kept in memory only."
   },
   "workers": [

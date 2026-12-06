@@ -4,25 +4,26 @@
   "requires": [
     {"what": "Civic land in the infrastructure zone, on deck 3", "detail": "Zone kind civic, never for sale. Its one parcel is F-04-d3, 107.5 × 40 × 4.5 m in the crew model. The registry holds deck-3 land only after an enacted open_deck law, then as an open venue with no owner."},
     {"what": "Live readings of air, water, heat and power", "detail": "The design forbids stored or made-up numbers. The Grid has no air, water, heat or power state, and the builder's figures are a design-time check, not a live feed. Until a source exists, every sheet stays dark."},
-    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per life-support unit, 12 kW per rack, 1.5 kW per console and 150 W per sheet: about 100 kW for this design. The type's definition lists 5 kW; no code reads that figure."},
+    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per life-support unit, 12 kW per rack, 1.5 kW per console and 150 W per sheet. The one built room of this type draws 439.1 kW there, the largest shares from the server racks and life-support units; the type's figure becomes 440 kW (builder PR 111, not merged). The Grid has no power model."},
     {"what": "Watch-keepers", "detail": "Four keeper Nous at the consoles and one at the desk. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff."},
     {"what": "A spoke landing", "detail": "The room sits where spoke F-s2 lands, so visitors arriving on the spoke pass it first. The spoke is part of the crew's model; the Grid knows no spokes."},
     {"what": "Parts the builder does not list yet", "detail": "The control console, fan housing, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened."}
   ],
   "build": {
-    "layout": "The whole room bends toward one live wall. At the near end, the watch desk stands on the left with a painted place to stand, and the last-day sheet on the right. Next come two curved rows of public seats with a centre aisle and a walkway on each side. A curved rail follows, open only at the keepers' end on the right. Beyond it, four consoles stand in a bent line, each joined by a painted line to its own sheet. The far wall is four tall sheets over low rack rows, covering the hull-camera screen on purpose. Along the side walls stand the machines the sheets report on, with cable trays running to the wall.",
+    "layout": "The whole room bends toward one live wall. At the near end, an open pressure door is the way in from the spoke; the watch desk stands on the left with a painted place to stand, and the last-day sheet on the right. Next come two curved rows of public seats with a centre aisle and a walkway on each side. A curved rail follows, wall to wall; its right end is a shut door where the keepers go through. Beyond it, four consoles stand in a bent line, each joined by a painted line to its own sheet. The far wall is four tall sheets over low rack rows, covering the hull-camera screen on purpose. Along the side walls stand the machines the sheets report on, with cable trays running to the wall.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The watch desk, where every visitor from the spoke is met and told what the wall shows."},
+      {"part": "door", "count": "2: the way in, open; the keepers' door at the right end of the rail, shut", "role": "The open door is where every visitor from the spoke comes in; the shut door closes the watch floor to all but keepers."},
       {"part": "seat", "count": "20 in the gallery, one per console, one at the desk", "role": "Public seats all face the wall; keepers stay at their posts through a watch."},
       {"part": "display_sheet", "count": "5", "role": "Four tall sheets for air, water, heat and power, and one last-day sheet at the near end. Live readings only, or dark."},
       {"part": "control_console", "count": "4", "role": "One per system. A console reads and reports; it has no switch for the station."},
-      {"part": "guard_rail", "count": "1 curved rail, wall to wall", "role": "Lets the public come close enough to ask, and no closer; open only where keepers go in."},
+      {"part": "guard_rail", "count": "1 curved rail, wall to wall", "role": "Lets the public come close enough to ask, and no closer; keepers go through the shut door at its right end."},
       {"part": "life_support_unit", "count": "3", "role": "Working air and water units on the left wall, beside the AIR and WATER sheets."},
       {"part": "fan_housing", "count": "1", "role": "A working heat fan on the right wall, beside the HEAT sheet."},
       {"part": "battery_bank", "count": "2", "role": "Banks on the right wall, beside the POWER sheet, showing where that number comes from."},
       {"part": "server_rack", "count": "4 low rows", "role": "One under each sheet, turning live readings into that sheet's picture in plain view."},
       {"part": "pipe_run", "count": "a tray from each unit, along both walls and across the far wall", "role": "Carries each reading from its machine to the wall, so a number's path can be followed by eye."},
-      {"part": "floor_marking", "count": "4 lines, a standing place, the keepers' opening", "role": "Shows which console watches which sheet, where to stand at the desk and where keepers go in."}
+      {"part": "floor_marking", "count": "4 lines, a standing place, the deck before the keepers' door", "role": "Shows which console watches which sheet, where to stand at the desk and where keepers go through."}
     ],
     "later": [
       "A sheet may light only when a real, live source exists for it; per the type's definition, displays show live data or stay dark, never mock data.",
@@ -35,10 +36,10 @@
       "A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.",
       "It finds the parcel with GET /api/v1/civic/parcels; deck-3 land is listed only after an enacted open_deck law.",
       "It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.",
-      "In the design it sits and reads the wall, or asks at the desk. No Grid route feeds the sheets today.",
+      "In the design it sits and reads the wall, or asks at the desk; the shut door at the rail's right end is for keepers only. No Grid route feeds the sheets today.",
       "It leaves with POST /api/v1/civic/parcels/:id/leave."
     ],
-    "private": "Nothing here is private: the room shows the station's systems, never who lives where. The entry policy is open and stays open, because civic land has no owner who could change it or grant roles.",
+    "private": "The room shows the station's systems, never who lives where. In the design a shut door closes the watch floor to all but keepers; roles, not the door, would say who passes, and it holds no key or money. The entry policy is open and stays open, because civic land has no owner who could change it or grant roles.",
     "today": "Not yet running: the land, until an open_deck law is enacted; any keeper; any live reading, so every sheet would be dark. Once the land exists, join and leave work, but presence is kept in memory only and lost on a restart."
   },
   "workers": [

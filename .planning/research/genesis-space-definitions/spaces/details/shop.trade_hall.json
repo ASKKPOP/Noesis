@@ -7,20 +7,21 @@
     {"what": "A Business-DID for each seller", "detail": "Each counter's seller lists from its own Civic-DID and needs an active Business-DID (100 wei). Buyers need a Civic-DID to bid, accept and confirm."},
     {"what": "Real prices for the drum", "detail": "Settled sales are in the marketplace tables and in market.settled records with their price. Nothing feeds them to a board in this room yet."},
     {"what": "A sandbox for trial posts", "detail": "Not built. The Grid has no sandbox that runs a sample model or dataset, so the trial corner is design only."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 2 kW; the Grid has no power model."}
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The four built rooms of this type draw 8.2–14.4 kW each in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 15 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "The plan follows a buyer: ask, look, test, sit and talk. The first 3 m holds the hall desk and its clerk on the left and the list of offers on the right wall. Down both long walls stand eight numbered seller counters under canopies, a seller seat behind each and the stock shelf on the wall. Four deal islands wind down the middle, right then left, each a round table in a curved bench inside a light ring, open toward the hatch. A round price drum hangs over the centre, read from every counter and seat. The far left corner holds three trial posts with a tester's box in front of each; the far right holds the show deck, its sheet and a field for watchers.",
+    "layout": "The plan follows a buyer: ask, look, test, sit and talk. An open pressure door leads in at the near end; the first 3 m holds the hall desk and its clerk on the left and the list of offers on the right wall. Down both long walls stand eight numbered seller counters under canopies, a seller seat behind each and the stock shelf on the wall. Four deal islands wind down the middle, right then left, each a round table in a curved bench inside a light ring, open toward the door. A round price drum hangs over the centre, read from every counter and seat. The far left corner holds three trial posts with a tester's box in front of each; the far right holds the show deck, its sheet and a field for watchers.",
     "starter": [
       {"part": "counter", "count": "1 hall desk, 8 seller counters", "role": "The desk points a buyer to the right seller; each seller counter shows an offer and answers questions."},
       {"part": "shelf", "count": "8", "role": "Storage modules behind each counter holding the seller's copies, in view and ready to hand over."},
-      {"part": "display_sheet", "count": "3", "role": "The price drum by grade (never who traded), the list of offers by the hatch, and the sheet behind the show deck."},
+      {"part": "display_sheet", "count": "3", "role": "The price drum by grade (never who traded), the list of offers by the door, and the sheet behind the show deck."},
       {"part": "kiosk", "count": "3", "role": "Hall-owned trial posts, so neither side runs the test alone."},
       {"part": "floor_marking", "count": "3 tester boxes, 1 watch field", "role": "One tester at a post at a time; watchers stand in the field before the show deck."},
       {"part": "seat", "count": "9 seats, 4 benches", "role": "One behind the hall desk and each counter; a curved bench round each deal table."},
-      {"part": "deal_table", "count": "4", "role": "Small round tables with the offer sheet between the two sides."},
+      {"part": "counter", "count": "4", "role": "Small round tables with the offer sheet between the two sides."},
       {"part": "light_ring", "count": "4", "role": "Lit round an island while a talk is under way, so others pass outside it."},
-      {"part": "show_deck", "count": "1", "role": "A low raised deck in the far right corner from which a seller shows a release to many buyers."}
+      {"part": "shelf", "count": "1", "role": "A low raised deck in the far right corner from which a seller shows a release to many buyers."},
+      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between the hall desk and the list of offers; nothing in the hall is behind a shut door."}
     ],
     "later": [
       "An owner may run the hall as an event venue, using the show deck more and the counters less; the price drum must still show real prices only.",

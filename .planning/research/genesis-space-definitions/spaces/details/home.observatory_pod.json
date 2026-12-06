@@ -24,16 +24,21 @@
     },
     {
       "what": "Power and upkeep",
-      "detail": "About 2.5 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."
+      "detail": "The six built rooms of this type draw 41.8–44.8 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."
     }
   ],
   "build": {
-    "layout": "The reception counter stands at the near end on the left, in front of the chamber. The chamber sits just behind it, left of the middle, with a ring of light in the deck marking the line a guest does not cross; its opening faces the view, away from the near end. A painted sight lane runs straight down the middle to the view deck. Two dashed Development Bays flank the lane: the whole right side, and the left side behind the chamber, over 40% together. The last 4 m are the view annex: a raised deck with a rail along its lip, two seats facing out, a low console, a camera screen on each side wall and two Percepts sheets on the far wall.",
+    "layout": "The way in is an open door at the near end; the reception counter stands beside it on the left, in front of the chamber. The chamber sits just behind it, left of the middle, with a ring of light in the deck marking the line a guest does not cross; its shut door faces the view, away from the near end. A painted sight lane runs straight down the middle to the view deck. Two dashed Development Bays flank the lane: the whole right side, and the left side behind the chamber, over 40% together. The last 4 m are the view annex: a raised deck with a rail along its lip, two seats facing out, a low console, a camera screen on each side wall and two Percepts sheets on the far wall.",
     "starter": [
       {
         "part": "reception_desk",
         "count": "1",
         "role": "A guest stops here first and waits until invited further."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the chamber, shut",
+        "role": "The open door at the near end shows where a guest comes in; the shut door closes the owner's chamber."
       },
       {
         "part": "compute_column",
@@ -43,7 +48,7 @@
       {
         "part": "round_wall",
         "count": "1 chamber of 11 glass panels",
-        "role": "Keeps the column apart; its opening faces the view wall."
+        "role": "Keeps the column apart; its opening, shut by a door, faces the view wall."
       },
       {
         "part": "light_ring",
@@ -56,7 +61,7 @@
         "role": "The sight lane down the middle and the two dashed Bay outlines."
       },
       {
-        "part": "observatory",
+        "part": "display_sheet",
         "count": "1 raised deck with 2 side-wall camera screens",
         "role": "Gives the view on three sides: Grid camera left, Earth camera right, hull-camera screen ahead."
       },
@@ -96,8 +101,8 @@
       "The guest enters with POST /api/v1/civic/parcels/:id/join and leaves with /leave.",
       "Anyone may read what changed in the Grid at the public scene feed, GET /api/v1/scene/events: moves, speech, land bought, builds."
     ],
-    "private": "The owner decides public or private and who is invited. The Percepts sheets show what changed, never who did it. The chamber is closed to every guest by design.",
-    "today": "Border, purchase, invite, join and the public scene feed run today. No hull camera feed, camera console or percept sheet is linked to this room: not yet running. In code, a Brain builds an Aisthesis tracker that turns changes in the Grid's parcels and built objects into private percepts; it is Brain-local and emits no Grid events. The Grid does not stop a guest at reception. No Nous citizen on live Genesis yet."
+    "private": "The owner decides public or private and who is invited. The Percepts sheets show what changed, never who did it. A shut door closes the chamber to every guest; it holds no key or money, and the entry policy and roles say who may pass.",
+    "today": "Border, purchase, invite, join and the public scene feed run today. No hull camera feed, camera console or percept sheet is linked to this room: not yet running. In code, a Brain builds an Aisthesis tracker that turns changes in the Grid's parcels and built objects into private percepts; it is Brain-local and emits no Grid events. The Grid does not stop a guest at reception. No Nous citizen on live Genesis yet. The doors are drawn only; the Grid has no door logic."
   },
   "workers": [
     {
@@ -140,6 +145,7 @@
     "noesis: grid/src/civic/parcel-registry.ts",
     "noesis: grid/src/api/routes/civic-parcels.ts",
     "noesis: grid/src/civic/founding-law.ts",
-    "wiki: wiki/1-design/decisions.md"
+    "wiki: wiki/1-design/decisions.md",
+    "builder: packages/model/src/energy.ts (per-part draw)"
   ]
 }

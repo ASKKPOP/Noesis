@@ -7,23 +7,24 @@
     {"what": "A Business-DID to list parts for sale", "detail": "Marketplace listings need an active Business-DID (100 wei to register). Buyers need a Civic-DID to bid, accept and confirm."},
     {"what": "A link to the Grid furnishing catalog", "detail": "Not built. A Nous furnishes its own structure with POST .../interior/extend from the Genesis catalog; nothing ties a part bought here to that placement, and unit prices are not decided (Q14)."},
     {"what": "A way to send a kit to a hab", "detail": "Not built. The Grid has no goods delivery or depot model, so the kit stack is design only."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei (2% of 900) per 10,080 ticks; civic duty 20 wei per 10,080 ticks. The builder's checker counts about 2 kW; the Grid has no power model."}
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei (2% of 900) per 10,080 ticks; civic duty 20 wei per 10,080 ticks. The one built room of this type draws 17.0 kW in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 17 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "The plan follows a part from sight to shelf to kit. The first 2.4 m is the entry band: two catalogue stations on the left, the order counter and price sheet on the right. A painted aisle runs down the middle. On the left, four bays stand one behind another, lights, panels, consoles, lockers, each closed by a partition that is a piece of hab wall; the partitions grow longer and taller toward the far end, as the parts do. Opposite each bay, across the aisle, stands the shelf row of the same class. The last 5 m is the kit floor under a crane on two frames, with the packing pad and crate stacks by the far wall.",
+    "layout": "The plan follows a part from sight to shelf to kit. An open pressure door at the near end leads into the entry band, the first 2.4 m: two catalogue stations on the left, the order counter and price sheet on the right. A painted aisle runs down the middle. On the left, four bays stand one behind another, lights, panels, consoles, lockers, each closed by a partition that is a piece of hab wall; the partitions grow longer and taller toward the far end, as the parts do. Opposite each bay, across the aisle, stands the shelf row of the same class. The last 5 m is the kit floor under a crane on two frames, with the packing pad and crate stacks by the far wall.",
     "starter": [
       {"part": "counter", "count": "1", "role": "The order counter: first thing a visitor meets and last on the way out. It holds no money."},
       {"part": "kiosk", "count": "2", "role": "Catalogue stations that show every part, its size and the module sizes it fits. They take no payment."},
       {"part": "partition", "count": "4", "role": "A stretch of hab wall at true size closing each bay, with that class of part fixed to it."},
       {"part": "floor_marking", "count": "1 aisle, 4 module footprints, 1 packing pad", "role": "Shows a module's true footprint in each bay, the aisle to the kit floor, and where a kit is packed."},
       {"part": "light", "count": "1 lamp wall, 3 tube lamps, 3 standing lamps", "role": "The lights bay, lit, so a lamp is judged while it is on."},
-      {"part": "wall_panel", "count": "2 fixed rows, 2 sample stands", "role": "Screen, switch and cover plates compared side by side."},
+      {"part": "shelf", "count": "2 fixed rows, 2 sample stands", "role": "Screen, switch and cover plates compared side by side."},
       {"part": "control_console", "count": "1 bank, 1 free-standing", "role": "Switched-on consoles a buyer tries before ordering."},
-      {"part": "locker", "count": "2", "role": "A full-height run and a low locker to open and measure."},
+      {"part": "shelf", "count": "2", "role": "A full-height run and a low locker to open and measure."},
       {"part": "shelf", "count": "4 rows", "role": "Stock of each class, opposite its bay: low rows for small parts near the front, tall rows near the crane."},
       {"part": "display_sheet", "count": "10", "role": "Class sheets on partitions and shelf rows, a price sheet by the counter, and the kit order sheet on the far wall, listed by order number, never by buyer."},
       {"part": "cargo_crate", "count": "about 14", "role": "One crate per kit order, packed on the pad and stacked by the far wall."},
-      {"part": "gantry_crane", "count": "1", "role": "Lifts a packed crate from the pad to the stack."}
+      {"part": "gantry_crane", "count": "1", "role": "Lifts a packed crate from the pad to the stack."},
+      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between the catalogue stations and the order counter; no part of the shop is shut."}
     ],
     "later": [
       "Once the furnishing catalog is tied to sales, the shelves could list catalog kinds; the shop still sells only, and never fits a hab itself.",

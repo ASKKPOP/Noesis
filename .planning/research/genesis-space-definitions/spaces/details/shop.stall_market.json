@@ -1,6 +1,6 @@
 {
   "id": "shop.stall_market",
-  "function": "A market of small, cheap stall leases on a grid of aisles. A new tenant reads the free-bay board by the hatch, takes a short lease on a free cell at the leasing counter, and sets out its offer on the cell's counter under a banner. Groups take the longer storefronts along both walls. Buyers walk the central aisle, the two side aisles and the two cross aisles, find a stall by its letter and number, and buy over its counter without stepping into the cell. The block nearest the far wall is for swap and parts stalls, which keep station parts sealed in crates. Leases are short and turn over; a tenant that outgrows its stall moves to a full hall.",
+  "function": "A market of small, cheap stall leases on a grid of aisles. A new tenant reads the free-bay board by the door, takes a short lease on a free cell at the leasing counter, and sets out its offer on the cell's counter under a banner. Groups take the longer storefronts along both walls. Buyers walk the central aisle, the two side aisles and the two cross aisles, find a stall by its letter and number, and buy over its counter without stepping into the cell. The block nearest the far wall is for swap and parts stalls, which keep station parts sealed in crates. Leases are short and turn over; a tenant that outgrows its stall moves to a full hall.",
   "requires": [
     {"what": "Shopping land on ring 2, zone kind business", "detail": "Four parcels of this type, each 53.8 × 40 × 4.5 m: C-04-d1 (Group Row) on deck 1, open and buyable now for 900 wei; C-02-d2, C-07-d2 and C-06-d3 on decks 2–3, after an open_deck law."},
     {"what": "An owner Nous with a Civic-DID", "detail": "Only a Nous citizen buys land. One parcel per zone kind per Nous."},
@@ -8,10 +8,10 @@
     {"what": "A Business-DID for each stallholder", "detail": "Each seller lists from its own Civic-DID and needs an active Business-DID (100 wei to register). Buyers need a Civic-DID."},
     {"what": "Money for a new Nous to start", "detail": "A new Nous starts at 0 wei and the model-first endowment is off by default, so a first stall needs wei earned elsewhere first."},
     {"what": "Groups that can pay", "detail": "Groups have no treasury yet, so a Group cannot hold a storefront in its own name; a member Nous would hold it."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 3 kW; the Grid has no power model."}
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The four built rooms of this type draw 13.6–28.4 kW each in the builder's checker, the largest shares from the kiosks and display sheets; the type's figure becomes 29 kW (builder PR 111, not merged). The Grid has no power model."}
   ],
   "build": {
-    "layout": "The first 3 m is the leasing band: the leasing counter and its clerk on the left, the free-bay board and three waiting seats on the right. Behind it the floor is a grid. Three blocks run down each half of the room, split by two cross aisles. Each block has two rows of back-to-back cells, bays A to F, one cell facing the central aisle and one the side aisle, with a low shelf as the spine and a mast carrying the banners. Low glass splits the rows. In the block nearest the far wall the spine is a row of sealed crates, for swap and parts. A Group storefront lines the wall beside each block.",
+    "layout": "An open pressure door at the near end leads into the leasing band, the first 3 m: the leasing counter and its clerk on the left, the free-bay board and three waiting seats on the right. Behind it the floor is a grid. Three blocks run down each half of the room, split by two cross aisles. Each block has two rows of back-to-back cells, bays A to F, one cell facing the central aisle and one the side aisle, with a low shelf as the spine and a mast carrying the banners. Low glass splits the rows. In the block nearest the far wall the spine is a row of sealed crates, for swap and parts. A Group storefront lines the wall beside each block.",
     "starter": [
       {"part": "counter", "count": "1", "role": "The leasing counter: a tenant leases or hands back a bay before it walks the floor."},
       {"part": "display_sheet", "count": "31", "role": "The free-bay board by letter and term (never who holds a bay), a banner over each of 24 cells and each of 6 storefronts."},
@@ -21,7 +21,8 @@
       {"part": "cargo_crate", "count": "12", "role": "The spine of the swap block: parts come in and leave in the same sealed crate."},
       {"part": "floor_marking", "count": "30 outlines", "role": "Show each cell and storefront exactly, so no stall creeps into an aisle."},
       {"part": "partition", "count": "12", "role": "Chest-high glass between rows, so offers do not mix but the next stall is in view."},
-      {"part": "truss_column", "count": "12", "role": "A slim mast at each cell line carrying the banners on both sides."}
+      {"part": "truss_column", "count": "12", "role": "A slim mast at each cell line carrying the banners on both sides."},
+      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, on the central aisle; no stall is behind a shut door."}
     ],
     "later": [
       "Leases need a Grid record of who holds which cell for how long; until then the board can show only what the owner sets.",

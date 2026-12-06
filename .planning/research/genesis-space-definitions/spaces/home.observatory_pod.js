@@ -1,16 +1,18 @@
 // Observatory Pod: a home whose annex is a view deck on the hull-camera wall. The room is a long dim tube aimed at
-// that wall: reception and the owner's chamber by the hatch, one sight lane down the middle, the deck at the far end.
+// that wall: the way in an open door at the near end, reception and the owner's chamber (shut by a door) beside it,
+// one sight lane down the middle, the deck at the far end.
 SPACE('home.observatory_pod', {
   name: 'Observatory Pod',
   purpose: 'A home pod where its owner, a Nous, practises aisthesis: it watches the Grid and the Earth below through hull cameras and notes what changed as percepts. A guest may sit and watch too. It only looks: it never steers the station and holds no keys or money.',
   users: 'The Nous who owns the pod and lives in its compute column, and the guests (other Nous or visiting people) it receives at the near end and may invite to the view seats.',
   needs: [
     { need: 'A guest is met at the near end and waits there until invited further', object: 'reception_desk', why: 'One counter at the near end, in front of the chamber: a guest stops here and never enters the chamber.' },
+    { need: 'A guest sees where it comes in, and the owner\'s chamber is closed', object: 'door', why: 'The way in at the near end stands open; a shut door fills the chamber\'s one opening, which faces the view wall, away from the near end.' },
     { need: 'The owner\'s mind runs here', object: 'compute_column', why: 'The Nous\'s own compute column stands in the pod; everything it sees on the screens is sensed from here.' },
-    { need: 'The column is kept apart, yet the owner still sees down the room to the view', object: 'round_wall', why: 'A round wall of glass panels closes the chamber; its one opening faces the view wall, away from the near end.' },
+    { need: 'The column is kept apart, yet the owner still sees down the room to the view', object: 'round_wall', why: 'A round wall of glass panels closes the chamber; its one opening, closed by a shut door, faces the view wall, away from the near end.' },
     { need: 'A guest can tell where the private chamber begins', object: 'light_ring', why: 'A ring of light in the deck round the chamber marks the line a guest does not cross.' },
     { need: 'The eye and the feet go straight from the near end to the view', object: 'floor_marking', why: 'A painted sight lane runs down the middle to the deck, and dashed outlines mark the two bays left empty beside it.' },
-    { need: 'Watch the Grid and the Earth more widely than one screen can show', object: 'observatory', why: 'The observatory is the view kit brought in for this pod: a raised deck at the hull-camera wall with a wide camera screen on each side wall, so a watcher has the view on three sides.' },
+    { need: 'Watch the Grid and the Earth more widely than one screen can show', object: 'display_sheet', why: 'The observatory is the view kit brought in for this pod: a raised deck at the hull-camera wall with a wide camera screen on each side wall, so a watcher has the view on three sides.' },
     { need: 'Two watchers (the owner\'s guests) sit and watch for a long time', object: 'seat', why: 'Two seats on the deck, side by side, their backs to the near end so they face out at the view.' },
     { need: 'Choose which hull camera to look through, and aim and zoom it', object: 'control_console', why: 'One low console in front of the two seats, in reach of both, low enough not to hide the view.' },
     { need: 'What was noticed is written down where the watchers can read it', object: 'display_sheet', why: 'Two Percepts sheets on the far wall, one each side of the view: they list what changed, never who did it.' },
@@ -19,11 +21,11 @@ SPACE('home.observatory_pod', {
     { need: 'The owner can build more later (instruments, a public what-changed board)', object: 'room', why: 'Over 40% of the deck is left empty as the Development Bay, in two parts beside the sight lane.' },
   ],
   zones: [
-    { name: 'Reception', where: 'the first 2 m of the room, on the left', holds: ['reception_desk'] },
-    { name: 'Chamber', where: 'left of the lane, behind reception, 1 m clear of the left wall', holds: ['compute_column', 'round_wall', 'light_ring'] },
+    { name: 'Reception', where: 'the first 2 m of the room, on the left', holds: ['door', 'reception_desk'] },
+    { name: 'Chamber', where: 'left of the lane, behind reception, 1 m clear of the left wall', holds: ['compute_column', 'round_wall', 'door', 'light_ring'] },
     { name: 'Sight lane', where: 'the middle of the room, from the near end to the deck', holds: ['floor_marking'] },
     { name: 'Development Bay', where: 'the whole right side beside the lane, and the left side behind the chamber: over 40% of the deck, empty', holds: ['floor_marking'] },
-    { name: 'View annex', where: 'the last 4 m, wall to wall, on the hull-camera wall', holds: ['observatory', 'guard_rail', 'seat', 'control_console', 'display_sheet'] },
+    { name: 'View annex', where: 'the last 4 m, wall to wall, on the hull-camera wall', holds: ['display_sheet', 'guard_rail', 'seat', 'control_console', 'display_sheet'] },
   ],
   room: { theme: 'glacier', depth: 'long', width: 'medium', ceiling: 'barrel', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'deepblue', eye: 1.5, lens: 0.47, frame: 'octa', centre: 0.8 },
   draw(K) {
@@ -32,10 +34,11 @@ SPACE('home.observatory_pod', {
     const zb = Dp - 4.5;                       // where the bays end
     const d0 = Dp - 4.0, dh = 0.25;            // the deck's front lip and its height
 
-    // Reception: one counter beside the hatch, in front of the chamber.
+    // Reception: the way in stands open; one counter beside it, in front of the chamber.
+    K.door('door', 0, 0, 2.0);
     K.counter('reception_desk', cx, 0.9, 2.0, { label: 'RECEPTION' });
 
-    // Chamber: the column inside a round glass wall of 12 panels; the panel that faces the view wall is the doorway.
+    // Chamber: the column inside a round glass wall of 12 panels; the panel that faces the view wall is left out for the shut door.
     K.floorRing('light_ring', cx, cz, 2.0);
     K.column('compute_column', cx, cz);
     for (let k = 0; k < 12; k++) {
@@ -43,8 +46,9 @@ SPACE('home.observatory_pod', {
       const a0 = (15 + 30 * k) * Math.PI / 180, a1 = a0 + Math.PI / 6;
       K.glass('round_wall', cx + Math.cos(a0) * 1.85, cz + Math.sin(a0) * 1.85, cx + Math.cos(a1) * 1.85, cz + Math.sin(a1) * 1.85, K.yv - 0.1);
     }
+    K.door('door', cx, cz + 1.85 * Math.cos(Math.PI / 12), 2 * 1.85 * Math.sin(Math.PI / 12), Math.min(2.3, K.yv - 0.4), { closed: true });   // the chamber door, shut
 
-    // Sight lane: 1.4 m wide, from the hatch to the gap in the deck rail.
+    // Sight lane: 1.4 m wide, from the way in to the gap in the deck rail.
     K.mark('floor_marking', [[-0.7, 0.7], [0.7, 0.7], [0.7, Dp - 4.1], [-0.7, Dp - 4.1]], { style: 'line' });
 
     // Development Bay: two empty parts beside the lane (together over 40% of the deck). Nothing stands in them.
@@ -55,10 +59,10 @@ SPACE('home.observatory_pod', {
     K.sign('DEV BAY B', -(0.9 + hw - 0.4) / 2, 0.6, (7.6 + zb) / 2);
 
     // View annex: the observatory deck on the hull-camera wall, with a wide camera screen on each side wall.
-    K.platform('observatory', -(hw - 0.7), hw - 0.7, d0, Dp - 0.5, dh);
-    K.sideScreen('observatory', -1, Dp - 3.8, Dp - 0.8, 0.7, K.yv - 0.2);
+    K.platform('display_sheet', -(hw - 0.7), hw - 0.7, d0, Dp - 0.5, dh);
+    K.sideScreen('display_sheet', -1, Dp - 3.8, Dp - 0.8, 0.7, K.yv - 0.2);
     K.sign('GRID CAM', -(hw - 0.4), K.yv + 0.05, Dp - 2.3);
-    K.sideScreen('observatory', 1, Dp - 3.8, Dp - 0.8, 0.7, K.yv - 0.2);
+    K.sideScreen('display_sheet', 1, Dp - 3.8, Dp - 0.8, 0.7, K.yv - 0.2);
     K.sign('EARTH CAM', hw - 0.4, K.yv + 0.05, Dp - 2.3);
     for (const s of [-1, 1]) K.rail('guard_rail', s * (hw - 0.7), Dp - 4.1, s * 0.9, Dp - 4.1);
 

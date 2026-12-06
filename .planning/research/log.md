@@ -997,3 +997,11 @@ Operator: "build Wing D receptions". Builder PR 34 lets a build-yourself home ca
 Operator chose items 2, 3, 4, 6 of the build list. Builder PRs 35 (interior.frontdesk) and 36 (interior.gallery); rounds landed
 20 front desks (2175b94), way-finding sheets in the Immigration Center (3599dde), a gallery rail in the Polis chamber (33872ca).
 Item 6 (second deck) waits on the first Mac's answer about the parcel set. No research page changed.
+
+## [2026-12-06] design | Doors in every Genesis room; power figures from built parts
+
+Operator reversed the 2026-12-04 no-door rule ("need door ... so build door", so the inside reads clearly). The space
+designs in `genesis-space-definitions/` now draw doors (open way in, shut see-through doors at private parts; KIT.md
+rule and `K.door`), the Immigration Center has its entry_gates, and the Power Hall text says 120 MW heat / 42 MW
+electric. Each type's power figure now comes from its largest built room (builder PR 111). Refused parts (59 of 61
+designs, 81 distinct parts) are held for discussion. No research page changed.
