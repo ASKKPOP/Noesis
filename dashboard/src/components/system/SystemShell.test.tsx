@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 let pathname = '/system/portal-manager/nous-registrations';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
@@ -48,5 +48,26 @@ describe('SystemShell', () => {
         expect(consoleLink?.getAttribute('href')).toBe('/console');
         expect(screen.getByTestId('system-shell').className).toContain('system-theme');
         expect(document.querySelector('[aria-current="page"]')?.textContent).toBe('Portal Manager');
+    });
+
+    it('opens the drawer, and Escape or following a link closes it', () => {
+        render(<SystemShell><p>x</p></SystemShell>);
+        fireEvent.click(screen.getByLabelText('Open navigation'));
+        const dialog = screen.getByRole('dialog', { name: 'Navigation' });
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        fireEvent.click(screen.getByLabelText('Open navigation'));
+        const links = screen.getByRole('dialog').querySelectorAll('a');
+        fireEvent.click(Array.from(links).find((a) => a.textContent === 'Inspections')!);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('Collapse makes the rail icon-only and is remembered', () => {
+        render(<SystemShell><p>x</p></SystemShell>);
+        fireEvent.click(screen.getByLabelText('Collapse sidebar'));
+        expect(document.querySelector('aside')?.getAttribute('data-collapsed')).toBe('true');
+        expect(window.localStorage.getItem('noesis.system.sidebar.collapsed')).toBe('1');
+        fireEvent.click(screen.getByLabelText('Expand sidebar'));
+        expect(document.querySelector('aside')?.getAttribute('data-collapsed')).toBe('false');
     });
 });

@@ -11,11 +11,19 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SYSTEM_NAV, activeHref, systemPageTitle, type SystemIcon } from '@/lib/system-nav';
 
 const GRID = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 const COLLAPSE_KEY = 'noesis.system.sidebar.collapsed';
+
+/** The Collapse choice lives in localStorage; read it as an external store (server render: open). */
+const collapseListeners = new Set<() => void>();
+const collapseStore = {
+    subscribe(fn: () => void) { collapseListeners.add(fn); return () => { collapseListeners.delete(fn); }; },
+    get: () => window.localStorage.getItem(COLLAPSE_KEY) === '1',
+    set(v: boolean) { window.localStorage.setItem(COLLAPSE_KEY, v ? '1' : '0'); collapseListeners.forEach((f) => f()); },
+};
 
 const ICON_PATHS: Record<SystemIcon | 'menu' | 'close' | 'out' | 'fold' | 'unfold', string> = {
     overview: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
@@ -38,7 +46,7 @@ function Icon({ name, size = 15 }: { name: keyof typeof ICON_PATHS; size?: numbe
     );
 }
 
-function Menu({ wide, onToggle, collapsed }: { wide: boolean; onToggle?: () => void; collapsed: boolean }) {
+function Menu({ wide, onToggle, onNavigate, collapsed }: { wide: boolean; onToggle?: () => void; onNavigate?: () => void; collapsed: boolean }) {
     const pathname = usePathname() ?? '';
     const lit = activeHref(pathname, SYSTEM_NAV.flatMap((s) => s.items.filter((i) => !i.external).map((i) => i.href)));
     const narrow = !wide && collapsed;
@@ -82,10 +90,10 @@ function Menu({ wide, onToggle, collapsed }: { wide: boolean; onToggle?: () => v
                                 </>
                             );
                             return external ? (
-                                <a key={href} href={href} title={narrow ? label : undefined} className={cls} style={style}>{inner}</a>
+                                <a key={href} href={href} title={narrow ? label : undefined} className={cls} style={style} onClick={onNavigate}>{inner}</a>
                             ) : (
                                 <Link key={href} href={href} aria-current={active ? 'page' : undefined}
-                                    title={narrow ? label : undefined} className={cls} style={style}>{inner}</Link>
+                                    title={narrow ? label : undefined} className={cls} style={style} onClick={onNavigate}>{inner}</Link>
                             );
                         })}
                     </div>
@@ -117,21 +125,9 @@ function Menu({ wide, onToggle, collapsed }: { wide: boolean; onToggle?: () => v
 export function SystemShell({ children }: { children: ReactNode }) {
     const pathname = usePathname() ?? '';
     const [open, setOpen] = useState(false);
-    const [collapsed, setCollapsed] = useState(false);
-
-    useEffect(() => { setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === '1'); }, []);
-    useEffect(() => { setOpen(false); }, [pathname]);
-    useEffect(() => {
-        if (!open) return;
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [open]);
-
-    const toggle = () => setCollapsed((c) => {
-        window.localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
-        return !c;
-    });
+    const collapsed = useSyncExternalStore(collapseStore.subscribe, collapseStore.get, () => false);
+    const toggle = () => collapseStore.set(!collapsed);
+    const close = () => setOpen(false);
 
     return (
         <div className="system-theme flex" style={{ minHeight: '100vh' }} data-testid="system-shell">
@@ -142,12 +138,17 @@ export function SystemShell({ children }: { children: ReactNode }) {
             </aside>
 
             {open ? (
-                <div className="fixed inset-0 z-40 md:hidden" role="presentation" onClick={() => setOpen(false)}>
+                <div className="fixed inset-0 z-40 md:hidden" role="presentation" onClick={close}
+                    onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
                     <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.5)' }} />
                     <div role="dialog" aria-modal="true" aria-label="Navigation"
                         className="absolute inset-y-0 left-0 flex w-64 max-w-[85vw] flex-col shadow-xl"
                         style={{ background: 'var(--sys-sidebar-bg)' }} onClick={(e) => e.stopPropagation()}>
-                        <Menu wide collapsed={false} />
+                        <button type="button" autoFocus aria-label="Close navigation" onClick={close}
+                            className="absolute right-2 top-3 rounded p-1" style={{ color: 'var(--sys-sidebar-text)' }}>
+                            <Icon name="close" size={18} />
+                        </button>
+                        <Menu wide collapsed={false} onNavigate={close} />
                     </div>
                 </div>
             ) : null}
