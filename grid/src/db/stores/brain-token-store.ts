@@ -25,8 +25,20 @@ export interface BrainTokenRecord {
     operatorDid: string | null;             // Phase 39 TENANT-01 — null until claimed via /operator/me/brains
     /** D-PQC-06: the Brain's ML-DSA-44 bearer-token key {kty: AKP, alg, pub}; null/absent until bound. */
     pqPublicKeyJwk?: Record<string, unknown> | null;
-    /** D-PQC-08: the thumbprint of the one key a tier-5 administrator allowed to replace it; null/absent: none. */
+    /**
+     * D-PQC-08: the thumbprint of the one key a tier-5 administrator allowed to replace the bound
+     * one; null/absent: none. D-SEC-13: on a row with no ML-DSA key yet, the one key that may bind
+     * (the first key was allowed with a key code), and no Ed25519 token opens until it does.
+     */
     pqRebindKid?: string | null;
+}
+
+/** D-SEC-13: the first Brain key a tier-5 administrator allowed for a Nous whose Civic-DID names none. */
+export interface FirstKeyAllowance {
+    /** The Ed25519 public key (JWK `x`). */
+    readonly x: string;
+    /** The ML-DSA-44 thumbprint the Brain must bind next; null for a key code without one. */
+    readonly pqKid: string | null;
 }
 
 interface BrainTokenRow extends RowDataPacket {
@@ -135,16 +147,62 @@ export class BrainTokenStore {
      * D-PQC-06 (P-BRAINPQ-02): bind the Brain's ML-DSA-44 bearer-token key. Writes only when the
      * row exists, is not revoked and has no such key yet, or (D-PQC-08, P-PQREBIND-02) a tier-5
      * administrator allowed exactly this key (`kid`, its thumbprint) to replace the bound one; the
-     * allowance is used up. Returns true when this call bound it.
+     * allowance is used up. D-SEC-13 (P-FIRSTKEY-03): a row with no key yet whose first key was
+     * allowed with a thumbprint takes only that key. Returns true when this call bound it.
      */
     async bindPqKey(brainDid: string, pqPublicKeyJwk: Record<string, unknown>, kid: string): Promise<boolean> {
         const [res] = await this.pool.query<ResultSetHeader>(
             `UPDATE brain_tokens SET pq_public_key_jwk = ?, pq_rebind_kid = NULL
              WHERE grid_name = ? AND brain_did = ? AND revoked = 0
-               AND (pq_public_key_jwk IS NULL OR pq_rebind_kid = ?)`,
+               AND (pq_rebind_kid = ? OR (pq_public_key_jwk IS NULL AND pq_rebind_kid IS NULL))`,
             [JSON.stringify(pqPublicKeyJwk), this.gridName, brainDid, kid],
         );
         return res.affectedRows === 1;
+    }
+
+    /**
+     * D-SEC-13 (P-FIRSTKEY-01): allow `allowance` as the first key of a Nous that has no Brain token
+     * yet. A newer allowance replaces an unused older one. The route checks that no row exists; an
+     * allowance left after a row appears is never read again.
+     */
+    async allowFirstKey(brainDid: string, allowance: FirstKeyAllowance): Promise<void> {
+        await this.pool.query(
+            `INSERT INTO brain_first_key_allowances (grid_name, brain_did, key_x, pq_kid) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE key_x = VALUES(key_x), pq_kid = VALUES(pq_kid)`,
+            [this.gridName, brainDid, allowance.x, allowance.pqKid],
+        );
+    }
+
+    /** D-SEC-13: the first key allowed for this Nous, or null. */
+    async getFirstKeyAllowance(brainDid: string): Promise<FirstKeyAllowance | null> {
+        const [rows] = await this.pool.query<Array<{ key_x: string; pq_kid: string | null } & RowDataPacket>>(
+            `SELECT key_x, pq_kid FROM brain_first_key_allowances WHERE grid_name = ? AND brain_did = ? LIMIT 1`,
+            [this.gridName, brainDid],
+        );
+        return rows[0] ? { x: rows[0].key_x, pqKid: rows[0].pq_kid ?? null } : null;
+    }
+
+    /**
+     * D-SEC-13 (P-FIRSTKEY-02): the first registration of a Nous whose Civic-DID names no Brain
+     * key. One statement inserts the row only if the allowance names this very key (`x`), and pins
+     * the allowance's ML-DSA thumbprint (P-FIRSTKEY-03); then the allowance is used up. Returns
+     * true when this call inserted the row (false: no such allowance, or a row already exists).
+     */
+    async insertFirstKey(rec: BrainTokenRecord, x: string): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `INSERT IGNORE INTO brain_tokens
+                (grid_name, brain_did, public_key_jwk, pq_public_key_jwk, pq_rebind_kid, issued_at, expires_at, revoked)
+             SELECT a.grid_name, a.brain_did, ?, NULL, a.pq_kid, ?, ?, 0
+             FROM brain_first_key_allowances a
+             WHERE a.grid_name = ? AND a.brain_did = ? AND a.key_x = ?`,
+            [JSON.stringify(rec.publicKeyJwk), rec.issuedAt, rec.expiresAt, this.gridName, rec.brainDid, x],
+        );
+        if (res.affectedRows !== 1) return false;
+        await this.pool.query(
+            `DELETE FROM brain_first_key_allowances WHERE grid_name = ? AND brain_did = ? AND key_x = ?`,
+            [this.gridName, rec.brainDid, x],
+        );
+        return true;
     }
 
     /**
