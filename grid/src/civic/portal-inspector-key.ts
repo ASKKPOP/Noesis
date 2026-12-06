@@ -1,7 +1,7 @@
 /**
  * D-MONEY-12 (operator 2026-12-01, "Portal holds the key"): the inspector of IMPORTANT build jobs is
  * the Portal administrator, and the Portal holds the signing keys — made on the server the first
- * time they are needed, kept like the Immigration key: files only the server can read (mode 0600,
+ * time they are needed, kept in files only the server can read (mode 0600,
  * created with O_EXCL). They never leave the server: a tier-5 Portal administrator decides, the
  * Portal signs the verdict, and the Grid checks it with the public halves, which anyone may read
  * (GET /api/v1/portal/inspector-key). P-DEBTWORK-11.

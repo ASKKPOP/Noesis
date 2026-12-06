@@ -22,7 +22,7 @@ import { describe, it, expect } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { createImmigration, GATE_STANDING_TTL_MS, type Immigration, type ImmigrationMode } from '../../src/immigration/service.js';
 import { InMemoryPassStore } from '../../src/immigration/pass-store.js';
-import { generateImmigrationKey, DEFAULT_PASS_TTL_MS, PASS_COOKIE } from '../../src/immigration/pass.js';
+import { DEFAULT_PASS_TTL_MS, PASS_COOKIE } from '../../src/immigration/pass.js';
 import { admit } from '../../src/immigration/border.js';
 import type { ForeignConfirmer } from '../../src/immigration/border-deps.js';
 import { createPortalIdentityService } from '../../src/portal-identity/standing.js';
@@ -81,7 +81,6 @@ const SESSIONS: string[] = [];
 describe('P-IMM-05 / P-IMM-08 — stateful border over time', () => {
     it('after every step: no Civic-DID but by Join; inside served only to a live pass or an in-force citizen', async () => {
         for (const did of DIDS) SESSIONS.push(await sessionCookie(did));
-        const key = await generateImmigrationKey();
         const counts = { admits: 0, passes: 0, citizens: 0, refused: 0, entersServed: 0, entersRefused: 0, foreignConfirmed: 0 };
 
         await fc.assert(fc.asyncProperty(fc.array(action, { minLength: 1, maxLength: 30 }), fc.boolean(), fc.array(fc.boolean(), { minLength: 3, maxLength: 3 }), async (actions, issuerUp0, known0) => {
@@ -108,7 +107,7 @@ describe('P-IMM-05 / P-IMM-08 — stateful border over time', () => {
             };
             const build = (): Immigration => createImmigration({
                 gridName: HOME, audit, tick: () => tick, now: () => now, mode: m.mode,
-                standing: createPortalIdentityService({ db: db.pool, gridName: HOME }), foreign, passStore, key, lookupTimeoutMs: 1_000,
+                standing: createPortalIdentityService({ db: db.pool, gridName: HOME }), foreign, passStore, lookupTimeoutMs: 1_000,
             });
             let imm = build();
             known0.forEach((k, i) => { if (k) { db.humanUsers.push({ grid_name: HOME, did: DIDS[i] }); m.known[i] = true; } });
@@ -177,7 +176,7 @@ describe('P-IMM-05 / P-IMM-08 — stateful border over time', () => {
                         break;
                     }
                     case 'Restart':
-                        imm = build(); // passes (database) and the key (file) survive; caches and nonces do not
+                        imm = build(); // passes (database) survive; caches and nonces do not
                         break;
                     case 'SwitchMode':
                         m.mode = m.mode === 'report' ? 'enforce' : 'report';

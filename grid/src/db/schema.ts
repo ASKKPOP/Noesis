@@ -2193,4 +2193,12 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS portal_sessions`,
     },
+    {
+        // D-PQC-05 (2026-12-06) — a visitor pass is an opaque id: the SHA-256 of its token. Passes
+        // issued before (signed JWTs) have none, so no token opens them; they end within 24 h.
+        version: 94,
+        name: 'immigration_pass_token_hash',
+        up: `ALTER TABLE immigration_passes ADD COLUMN token_hash CHAR(64) NULL AFTER basis`,
+        down: `ALTER TABLE immigration_passes DROP COLUMN token_hash`,
+    },
 ];

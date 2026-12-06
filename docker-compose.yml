@@ -44,7 +44,6 @@ services:
       GRID_NAME: ${GRID_NAME:-Genesis}
       # D-V3-48: the border's pass-signing key (required with a database). No volume here, so a
       # recreated local container makes a new key (local passes end); prod mounts a volume.
-      GRID_IMMIGRATION_KEY_PATH: ${GRID_IMMIGRATION_KEY_PATH:-/var/lib/noesis-grid/immigration-key.json}
       GRID_KEYS_DIR: ${GRID_KEYS_DIR:-/var/lib/noesis-grid/keys}
       GRID_SIG_SUITE: ${GRID_SIG_SUITE:-}
       GRID_PORTAL_INSPECTOR_KEY_PATH: ${GRID_PORTAL_INSPECTOR_KEY_PATH:-/var/lib/noesis-grid/portal-inspector-key.pem}
