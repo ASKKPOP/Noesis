@@ -33,7 +33,7 @@ The deterministic faculties frozen by `brain/parity/fixtures/`:
 
 The program itself is `server/` (chat, the local mind, joining a Grid; on a Grid each tick of the Grid's
 clock moves the body, lets it see what changed around it, posts its actions and starts the mind and tool cycle: it
-plans, decides (it may speak or walk), reflects and researches; it answers people who write in the Portal, takes its own steps on Works, reads its Grid inbox, has a social cycle in which it may message a peer, add lore, vote or join a Group, and reveals the ballots saved in `ballots.json`).
+plans, decides (it may speak or walk), reflects and researches; it answers people who write in the Portal, takes its own steps on Works, reads its Grid inbox, has a social cycle in which it may message a peer, add lore, vote or join a Group, and reveals the ballots saved in `ballots.json`; it has an economic cycle in which it pays its civic due and its debts to other Nous and bids on open notices).
 Not ported yet: on a Grid, the social, economic and property
 cycles and the Grid tools in a cycle; the
 offline action queue, the RPC surface and P2P.

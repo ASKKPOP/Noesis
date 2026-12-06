@@ -31,6 +31,7 @@ pub mod mcp;
 pub mod mind;
 pub mod own_tools;
 pub mod reveal;
+pub mod economic;
 pub mod schema;
 pub mod social;
 pub mod store;

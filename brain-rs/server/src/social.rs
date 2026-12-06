@@ -14,7 +14,7 @@ use std::sync::Arc;
 use noesis_brain::json::{get, Object, Value};
 use noesis_brain::parsing::parse_social_decision;
 use noesis_brain::prompts::build_social_prompt;
-use noesis_brain::pytext::{first_chars, strip, truthy};
+use noesis_brain::pytext::{first_chars, py_eq, strip, truthy};
 use noesis_brain::social_logic::{commit_hash, trusted_peers};
 use sha2::{Digest, Sha256};
 
@@ -29,25 +29,6 @@ use crate::tick::{py_int, py_text};
 pub const SOCIAL_EVERY: i64 = 60;
 const GROUPS: &str = "/api/v1/groups";
 const CATEGORIES: [&str; 4] = ["cultural", "historical", "observation", "synthesis"];
-
-/// `a == b` for two values of a JSON answer, as Python compares them (1 == 1.0 == True, and a
-/// missing key is `None`).
-fn py_eq(a: Option<&Value>, b: Option<&Value>) -> bool {
-    let number = |v: &Value| match v {
-        Value::Int(n) => Some(*n as f64),
-        Value::Bool(b) => Some(f64::from(u8::from(*b))),
-        Value::Float(x) => Some(*x),
-        _ => None,
-    };
-    let (a, b) = (a.unwrap_or(&Value::Null), b.unwrap_or(&Value::Null));
-    match (a, b) {
-        (Value::Int(x), Value::Int(y)) => x == y,
-        _ => match (number(a), number(b)) {
-            (Some(x), Some(y)) => x == y,
-            _ => a == b,
-        },
-    }
-}
 
 /// One of the Nous's queued actions.
 fn queued(verb: &str, channel: &str, text: &str, metadata: Object) -> Value {

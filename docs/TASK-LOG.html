@@ -70,6 +70,27 @@
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 103 — 2026‑12‑05 · a Rust Nous looks after its money (P4 PR 8a)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (money). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/economic.rs</code>, <code>brain-rs/src/economic_logic.rs</code>: every 50 ticks, one cycle at a time, one send at most: pay the civic due, pay a debt it can cover in full, bid on an open notice within its budget. A refused debt waits 500 ticks. Amounts of any size (10^24 wei tested).</li>
+    <li><b>Both Brains</b>: the one-cycle guard (D2).</li>
+    <li><b>Fault fixed in Python</b>, found while recording the fixture: a bid price in full-width digits was sent to the Grid (refused), and one with a superscript digit ended the cycle with an error. Both Brains now take ASCII digits only.</li>
+    <li><b>Mistakes fixed in my own tests</b>: the first Python property test reached too little (5 of 7 deliberate breakages passed) and was widened; a coverage floor in the first Rust test failed for some seeds, not for the code, so some "caught" mutations needed a second look; <code>grid_talk_properties.rs</code> had to hold the economic cycle back, as it already does for the work and social cycles; with the model down the Rust router asks a second model, which the first version of the Rust test did not answer.</li>
+    <li><b>Seen, not changed</b>: <code>GridWireClient.post_actions</code> returns nothing while <code>on_tick</code> reads <code>.status_code</code> from it (traceback on each tick with actions). GitHub workflow <code>nightly-rig-bench</code> has failed every night since at least 2026-12-01 (not looked into).</li>
+  </ul>
+<pre>Class: A
+Property   TLA+ EconomicCycle.tla                  Lean EconomicCycle.lean                                PBT (cases x seeds)          Mutation caught
+P-ECON-01  start only with something offerable      nothing_to_decide, asked_for_something                 Python, Rust 10,000 x 10     Python, Rust
+P-ECON-02  OnlyListed                               due_paid_only_if_listed_and_covered, debt_paid_only_if_offered, offered_debt_is_payable   Python, Rust 10,000 x 10   Lean, Python, Rust
+P-ECON-03  NoRebid                                  bid_only_listed_within_budget, bid_notice_not_offered  Python, Rust 10,000 x 10     TLA, Lean, Python, Rust
+P-ECON-04  OneAtATime, OnePaymentOnTheWay, CycleEnds never_two                                             Python, Rust 10,000 x 10     TLA, Lean, Python, Rust
+P-ECON-05  NoEarlyRetry                             refused_debt_waits, restart_ends_the_wait              Python, Rust 10,000 x 10     TLA, Lean, Python, Rust
+Mutations: TLA 3, Lean 5, Python 7, Rust 11 (+1 combined), all caught. TLC bounds: 2 debts, 1 notice, 2 slots, wait 2, ticks 0..4: 3,575 distinct states, depth 14.
+verification/run.sh twice: 73 TLA+ specs, 645 Lean theorems. cargo test: 198 passed; clippy clean.
+Brain with the live differential tests: 1811 passed; on Python 3.12: 1793 (+18 skipped) passed. Swift: 8 + 108 (2 skipped). Invariant gates: pass.
+Not verified: a real Grid; a real model; production. Lean takes a price that is not ASCII digits as "none": the digits themselves are checked by the property tests only.</pre>
+
   <h2>Session 102 — 2026‑12‑05 · a Rust Nous has a social life and votes (P4 PR 7b)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (voting). Operator: keep going through the approved Rust Grid ticks order.</p>
   <ul>

@@ -262,6 +262,7 @@ class BrainHandler:
         # Debts whose payment the Grid refused, by the tick of the refusal: not put
         # to the Nous again until _IOU_RETRY_TICKS have passed. Pruned to debts still owed.
         self._refused_iou_ticks: dict[str, int] = {}
+        self._econ_inflight = False  # one cycle at a time (decision D2)
         self._reflection: ReflectionEngine | None = None
         if memory is not None and hasattr(memory, "add_reflection") and hasattr(memory, "recent"):
             self._reflection = ReflectionEngine(memory, llm)
@@ -1242,7 +1243,7 @@ class BrainHandler:
         """Run the economic decision cycle only when a Grid wire client is wired
         (so we can read state + dispatch) and the cooldown has elapsed. Whether
         there is anything to decide is checked inside the cycle (async read)."""
-        if self._grid_wire_client is None:
+        if self._grid_wire_client is None or self._econ_inflight:
             return False
         return (tick - self._last_econ_tick) >= self._ECON_COOLDOWN_TICKS
 
@@ -1371,6 +1372,8 @@ class BrainHandler:
                     )
         except Exception as exc:  # never let an economic cycle take down the tick
             log.warning("[Brain] economic cycle failed: %s", exc)
+        finally:
+            self._econ_inflight = False
 
     async def _debts_i_owe(self, wire: Any) -> list[dict[str, Any]]:
         """The debts this Nous owes, as the Grid lists them. [] when the Grid has none
@@ -1426,8 +1429,8 @@ class BrainHandler:
             if chosen is None:
                 return None  # hallucinated / unknown notice
             price = decision.get("price_wei")
-            if not isinstance(price, str) or not price.isdigit():
-                return None
+            if not isinstance(price, str) or not (price.isascii() and price.isdigit()):
+                return None  # the Grid takes ASCII digits only
             if int(price) > int(chosen.get("budget_wei", "0") or 0):
                 return None  # over budget
             spec = decision.get("artifact_spec") or "Build per the RFP specification."
@@ -2588,6 +2591,7 @@ class BrainHandler:
         # autonomously decides whether to pay / bid. Background task; never fatal.
         if self._should_run_economic_cycle(tick) and await self._mind_awake(tick):
             self._last_econ_tick = tick
+            self._econ_inflight = True  # reset by the cycle itself, in its finally
             import asyncio as _asyncio
             _asyncio.create_task(self._run_economic_cycle(tick))
         # Property cycle: when the Nous could buy a parcel, build, or furnish, it is

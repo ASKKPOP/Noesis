@@ -1,6 +1,6 @@
 # Rust Brain: acting on Grid ticks (port pieces P4 and P5) — design
 
-**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7 are built (§0a–§0i); PRs 8–9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
+**Status:** approved by the owner on 2026-12-05 with every recommended answer in §4; PRs 1–7 and 8a are built (§0a–§0j); PRs 8b–8c, 9 and 3b are not. **Date:** 2026-12-04, **revised** 2026-12-05 against `origin/main` 18d0b099.
 **Parent plan:** `2026-12-02-rust-brain-port-plan.md` §4. §1–§4 come from reading code, before PR 1; nothing in them was run.
 Line numbers are from the first reading (7f1b3cc8); `handler.py` has changed since, so go by the function names.
 
@@ -142,6 +142,27 @@ region feed that cannot be read leaves the place named by its id.
 - The code is `brain-rs/server/src/social.rs` and `brain-rs/src/social_logic.rs`; the fixture
   `ticks_grid_social.json`; the properties `P-SOCIAL-01`..`06`.
 - A Rust Nous still cannot trade or handle property by itself (PR 8).
+
+## 0j. PR 8a built (2026-12-05)
+
+- A Rust Nous on a Grid now has the economic cycle: every 50 ticks, when its model is up, it reads its civic due, the
+  debts it owes, the open notices, its balance and the Grids in reach. When something is there to decide it asks its
+  model once and sends at most one act: pay the due (in wei when the balance covers it, or in labour credit), pay a
+  debt it can cover in full, or bid on a notice at a price within the budget.
+- Both Brains now run one economic cycle at a time (D2). A debt whose payment the Grid refused, or did not answer,
+  is left alone for 500 ticks; a notice it bid on is not offered again while it stays open. Both are forgotten when
+  the Brain restarts.
+- A fault found while recording the fixture, fixed in Python: a bid price written with full-width digits ("１") was
+  sent to the Grid, which takes ASCII digits only and refused it, and one with a superscript digit ("²") ended the
+  cycle with an error. Both Brains now take ASCII digits only.
+- Amounts are whole numbers of any size in both Brains (Python's integers; Rust reads them as text), so a balance of
+  10^24 wei is compared correctly. The property tests use such amounts.
+- With the model down, the Rust router asks its second model too, as Python's does; the Rust property test answers
+  both requests.
+- The code is `brain-rs/server/src/economic.rs` and `brain-rs/src/economic_logic.rs`; the fixture
+  `ticks_grid_economic.json`; the properties `P-ECON-01`..`05`.
+- A Rust Nous still cannot handle property by itself (PRs 8b–8c) and still offers no Grid tools in its cycles
+  (PR 3b, which waits for this PR).
 
 ## 1. What exists and what is missing
 

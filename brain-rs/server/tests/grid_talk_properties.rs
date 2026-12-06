@@ -232,6 +232,7 @@ fn p_conv_02_two_threads_a_cycle_and_memory_only_of_what_the_grid_took() {
                 // that every model request counted is the conversation cycle's.
                 brain.lock_mind().last_work_tick = 1;
                 brain.lock_mind().last_social_tick = 1; // so does the social cycle (PR 7b)
+                brain.lock_mind().last_economic_tick = 1; // and the economic cycle (PR 8a)
                 brain.tick(1).await;
                 brain.settle().await;
                 assert!(!brain.conversation_inflight.load(Ordering::SeqCst));
