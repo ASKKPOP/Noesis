@@ -60,6 +60,11 @@ wiring on `NousAccount` (the session-key core works without it); the Grid-side C
 rename (D-MONEY-07). The shared ECDSA recover helper is currently duplicated across three contracts —
 a candidate library refactor.
 
+**Post-quantum (D-PQC-10):** every signature here is secp256k1 (`ecrecover`); there is no post-quantum
+scheme on the EVM yet. `NousAccount.validateUserOp` carries a NatSpec note marking it as the place one
+plugs in (a scheme byte in `userOp.signature`, a set of accepted schemes). Watch list:
+[pqc-ecosystem-watch.md](pqc-ecosystem-watch.md).
+
 ## 🔗 Related
 
 [[economy]] · [[grid]] · [[decisions]] · [[architecture]]

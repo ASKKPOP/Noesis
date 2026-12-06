@@ -3,14 +3,16 @@
  * proven by an EVM signature from the account owner's EOA.
  *
  * The owner signs `accountLinkMessage(civicDid, account)` with the same key that owns the
- * NousAccount; `verifyAndLink` recovers that EOA (ethers `verifyMessage`) and persists the
+ * NousAccount; `verifyAndLink` recovers that EOA (`crypto/ethereum.ts`, the accepted signature
+ * forms are the `ethereum-message` set of D-PQC-10) and persists the
  * binding. The raw DID + addresses live Grid-side (MySQL `civic_account_links`, source of
  * truth); only hashes are meant to cross the audit boundary. The audit event + HTTP route
  * are wired in the Phase 70 money rails. On-chain proof that `owner == NousAccount.owner()`
  * is deferred to an indexer.
  */
 import { randomUUID, createHash } from 'node:crypto';
-import { verifyMessage, getAddress, isAddress } from 'ethers';
+import { getAddress, isAddress } from 'ethers';
+import { recoverEthereumSigner } from '../crypto/ethereum.js';
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -64,7 +66,7 @@ export class AccountLinkStore {
         const account = getAddress(nousAccount); // checksummed
         let owner: string;
         try {
-            owner = verifyMessage(accountLinkMessage(civicDid, account), signature);
+            owner = recoverEthereumSigner(accountLinkMessage(civicDid, account), signature);
         } catch {
             throw new AccountLinkError('invalid_signature');
         }

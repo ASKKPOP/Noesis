@@ -14,13 +14,14 @@
  * The route path is one of the five counted no-DID auth exceptions (D-36-21) — unchanged.
  */
 import { createHash } from 'node:crypto';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, type JWTVerifyGetKey } from 'jose';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { appendHumanIdentified } from '../../audit/append-human-identified.js';
 import { appendPortalAuthLogin } from '../../audit/append-portal-auth-login.js';
 import { appendPortalAuthRegister } from '../../audit/append-portal-auth-register.js';
 import { issuePortalSession, persistHuman } from './auth.js';
+import { verifyEcosystemJwt } from '../../crypto/suite.js';
 
 export const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'] as const;
 const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
@@ -58,11 +59,17 @@ export function judgeGoogleClaims(claims: Record<string, unknown>, cfg: { client
 /** Verifies a Google ID token's signature and returns its claims; throws when it does not verify. */
 export type GoogleTokenVerifier = (idToken: string) => Promise<Record<string, unknown>>;
 
+/** The verifier over a key set (Google's published JWKS in production). D-PQC-10: the token's
+ *  algorithm must be in the `google-id-token` set of crypto/ecosystem.ts (P-ALGSET-01), never
+ *  whichever algorithm the token names. */
+export function googleTokenVerifier(keys: JWTVerifyGetKey): GoogleTokenVerifier {
+    return async (idToken) => (await verifyEcosystemJwt('google-id-token', idToken, keys)).payload as Record<string, unknown>;
+}
+
 let defaultJwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 const defaultVerifier: GoogleTokenVerifier = async (idToken) => {
     defaultJwks ??= createRemoteJWKSet(new URL(GOOGLE_JWKS_URL));
-    const { payload } = await jwtVerify(idToken, defaultJwks);
-    return payload as Record<string, unknown>;
+    return googleTokenVerifier(defaultJwks)(idToken);
 };
 
 export function registerGoogleSignInRoute(

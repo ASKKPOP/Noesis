@@ -27,6 +27,7 @@ import { appendPortalAuthLogin } from '../../audit/append-portal-auth-login.js';
 import { appendPortalAuthRegister } from '../../audit/append-portal-auth-register.js';
 import { registerOAuthStubRoutes } from './oauth-stub.js';
 import { registerGoogleSignInRoute } from './google-signin.js';
+import { verifySiwe } from '../../crypto/ethereum.js';
 import type { FastifyReply } from 'fastify';
 
 const scryptAsync = promisify(scrypt);
@@ -206,7 +207,8 @@ export function registerPortalAuthRoutes(
 
         let verifyResult: Awaited<ReturnType<typeof siweMessage.verify>>;
         try {
-            verifyResult = await siweMessage.verify({ signature, nonce, ...(allowedDomains ? { domain: siweMessage.domain } : {}) });
+            // D-PQC-10: only a signature form of the `ethereum-message` set reaches siwe (P-ALGSET-01).
+            verifyResult = await verifySiwe(siweMessage, { signature, nonce, ...(allowedDomains ? { domain: siweMessage.domain } : {}) });
         } catch {
             return reply.status(401).send({ error: 'invalid_signature' });
         }

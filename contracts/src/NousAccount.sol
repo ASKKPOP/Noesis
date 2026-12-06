@@ -108,6 +108,13 @@ contract NousAccount is IAccount {
     ///         key's remaining cap (accounted here) and its expiry (returned as
     ///         `validUntil` for the EntryPoint to enforce). Execution then runs via
     ///         the EntryPoint calling `execute` (which trusts this accounting).
+    /// @dev D-PQC-10 (post-quantum plan P4): this is where a post-quantum signature check plugs in.
+    ///      Today the owner and session keys are secp256k1 (ECDSALite.recover / ecrecover), which a
+    ///      quantum computer breaks. When the EVM offers a post-quantum verifier (a precompile or an
+    ///      audited contract verifier), the account checks that signature HERE, chosen by a scheme
+    ///      byte in `userOp.signature`, accepting a set of schemes (secp256k1 and the new one), never
+    ///      just one; the owner then rotates to the new key. Watch list:
+    ///      .planning/implementation/pqc-ecosystem-watch.md.
     function validateUserOp(
         PackedUserOperation calldata userOp,
         bytes32 userOpHash,
