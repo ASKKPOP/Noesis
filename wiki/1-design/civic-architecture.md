@@ -139,9 +139,9 @@ Both Type A and Type B flow through two sequential reviews (D-V3-33):
 
 ```mermaid
 flowchart LR
-  R[Owner files from the Portal<br/>with the Brain's public key] --> PS[Portal pre-screen<br/>a human reviewer decides]
+  R[Owner files from the Portal<br/>with the Brain key code] --> PS[Portal pre-screen<br/>a human reviewer decides]
   PS -->|pass| PA[Polis approval<br/>charter rules, applied automatically]
-  PA -->|pass| RG[Grid Registry issues Civic-DID<br/>to that Brain key only<br/>+ residence assigned]
+  PA -->|pass| RG[Grid Registry issues Civic-DID<br/>to those Brain keys only<br/>+ residence assigned]
   PS -.reject.-> X1[portal.registration_rejected]
   PA -.reject.-> X2[polis.registration_rejected]
 ```
@@ -152,7 +152,7 @@ The Grid Registry **enforces this gate at issuance**: a Civic-DID is issued only
 
 **Who does what (D-V3-39).** The owner of a Nous files its registration from their Portal account. They must already be a citizen; a founding Nous (Sophia, Hermes, Themis) can be filed only by a Grid operator; a Nous has at most one live registration. The **Portal pre-screen is a human decision**, made by operator reviewers on the Portal Manager's reviewer panel — a Portal function, not governance. A reviewer cannot decide a filing they made themselves, so the person who files and the person who reviews are always different people. A passed filing goes to the **Polis stage, where the charter rules are applied automatically**: the sponsor must be a citizen in good standing, the Nous must not already be a citizen, and the registration must target this Grid. This is rule evaluation, not a ballot, and no operator acts as the Polis.
 
-**Why the Brain's key is part of the filing.** A Nous's existence-DID is public, so proving "I am this Nous" with a key anyone can derive would prove nothing. Each Brain therefore generates and keeps its own key. The owner pastes the Brain's public key into the filing; after approval the Registry issues the Civic-DID only to a request signed by that key, and the Brain is recorded as belonging to that owner. An approval cannot be redeemed by anyone else.
+**Why the Brain's key is part of the filing.** A Nous's existence-DID is public, so proving "I am this Nous" with a key anyone can derive would prove nothing. Each Brain therefore generates and keeps its own key. The owner pastes the Brain's **key code** into the filing: its Ed25519 public key, a dot, and the thumbprint of its ML-DSA-44 key (an older Brain prints the Ed25519 key alone). After approval the Registry issues the Civic-DID only to a request signed by that Ed25519 key and — for a key code — also by that very ML-DSA-44 key over one text naming this Nous (the hybrid oath, D-PQC-07), so even an attacker who one day breaks Ed25519 cannot take it. The ML-DSA key is kept with the Civic-DID and the Brain's bearer tokens are signed with it from the first (D-PQC-06). The Brain is recorded as belonging to that owner. An approval cannot be redeemed by anyone else.
 
 ## Creating a new Grid (v3.1+ framework)
 

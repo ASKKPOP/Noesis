@@ -249,3 +249,39 @@ pub fn bearer_token_pq(existence_did: &str, civic_did: &str, pq_key: &crate::sui
     ]);
     (crate::suite::pq::compact_jws(pq_key, dumps_compact(&payload).expect("no floats here").as_bytes()), exp)
 }
+
+// ── D-PQC-07: the Brain key code and the hybrid civic oath (`wire/enrollment.py`) ──────────────
+
+pub const KEY_CODE_FILENAME: &str = "brain-key-code";
+pub const OATH_V2_PURPOSE: &str = "noesis-civic-oath-v2";
+
+/// `public_key_code`: what the sponsor files (P-OATHPQ-01) — the Ed25519 `x`, a dot, the
+/// ML-DSA-44 key's RFC 7638 thumbprint.
+#[cfg(feature = "pq")]
+pub fn public_key_code(key: &SigningKey, pq_key: &crate::suite::pq::PqKey) -> String {
+    format!("{}.{}", public_key_x(key), crate::suite::pq::kid(pq_key))
+}
+
+/// `oath_v2_message`: `{"purpose":…,"existence_did":…,"civic_oath":…,"pq_public_key_jwk":{kty,alg,pub}}`.
+#[cfg(feature = "pq")]
+pub fn oath_v2_message(nous_did: &str, pq_key: &crate::suite::pq::PqKey) -> String {
+    dumps_compact(&Value::Object(vec![
+        ("purpose".into(), Value::Str(OATH_V2_PURPOSE.into())),
+        ("existence_did".into(), Value::Str(nous_did.into())),
+        ("civic_oath".into(), Value::Str(NOUS_CIVIC_OATH.into())),
+        ("pq_public_key_jwk".into(), crate::suite::pq::public_jwk(pq_key)),
+    ]))
+    .expect("no floats here")
+}
+
+/// `civic_did_request_body` with an ML-DSA-44 key: the Ed25519 oath, then the hybrid oath (both
+/// keys sign `oath_v2_message`). Without one the body is `civic_did_request`.
+#[cfg(feature = "pq")]
+pub fn civic_did_request_pq(nous_did: &str, key: &SigningKey, pq_key: &crate::suite::pq::PqKey) -> Value {
+    let Value::Object(mut body) = civic_did_request(nous_did, key) else { unreachable!("an object") };
+    let message = oath_v2_message(nous_did, pq_key);
+    body.push(("pq_public_key_jwk".into(), crate::suite::pq::public_jwk(pq_key)));
+    body.push(("oath_signature".into(), Value::Str(b64url(&key.sign(message.as_bytes()).to_bytes()))));
+    body.push(("oath_signature_pq".into(), Value::Str(b64url(&crate::suite::pq::sign(pq_key, message.as_bytes())))));
+    Value::Object(body)
+}

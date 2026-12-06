@@ -95,7 +95,7 @@ fn p_enroll_02_only_a_refusal_ends_it_and_nothing_is_cached_unless_registered() 
             let said = Arc::new(Mutex::new(Vec::new()));
             let s2 = said.clone();
             let say = move |line: String| s2.lock().unwrap().push(line);
-            let out = grid::enroll_with(&reqwest::Client::new(), &stub.url, "did:noesis:nous:june", dir.path(), &key, Duration::ZERO, &say).await;
+            let out = grid::enroll_with(&reqwest::Client::new(), &stub.url, "did:noesis:nous:june", dir.path(), &key, None, Duration::ZERO, &say).await;
             let lines = said.lock().unwrap().clone();
             (out, stub.sent(), lines)
         });

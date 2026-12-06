@@ -23,8 +23,8 @@ export const IDENTITY_SQL = {
     registerInsert: "INSERT INTO portal_sanction_register (existence_did, grid_name, kind, recorded_at) VALUES (?, ?, 'exile', ?) "
         + 'ON DUPLICATE KEY UPDATE existence_did = existence_did',
     // CivicDidStore (unchanged code, used by the stateful test)
-    civicInsert: 'INSERT INTO civic_did_registry (grid_name, civic_did, existence_did, credential_json, status, issued_at_tick, existence_public_key_jwk) '
-        + "VALUES (?, ?, ?, ?, 'active', ?, ?)",
+    civicInsert: 'INSERT INTO civic_did_registry (grid_name, civic_did, existence_did, credential_json, status, issued_at_tick, existence_public_key_jwk, existence_pq_public_key_jwk) '
+        + "VALUES (?, ?, ?, ?, 'active', ?, ?, ?)",
     civicFreeze: "UPDATE civic_did_registry SET frozen = 1, presence_status = 'presumed_departed', last_seen_tick = ? WHERE grid_name = ? AND civic_did = ?",
     civicUnfreeze: "UPDATE civic_did_registry SET frozen = 0, presence_status = 'awake' WHERE grid_name = ? AND civic_did = ?",
     civicRevoke: "UPDATE civic_did_registry SET status='revoked', revoked_at_tick = ?, court_conviction_ref = ? WHERE grid_name = ? AND civic_did = ? AND status = 'active'",
