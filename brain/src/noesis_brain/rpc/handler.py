@@ -603,13 +603,8 @@ class BrainHandler:
                 acts: list = list(result_actions),
             ) -> None:
                 try:
-                    resp = await client.post_actions(acts, tick=0)  # tick=0 for message-triggered
-                    if resp.status_code >= 400:
-                        log.warning(
-                            "[Brain] grid_wire on_message post_actions non-2xx: status=%d body=%s",
-                            resp.status_code,
-                            resp.text[:200],
-                        )
+                    # post_actions returns None and logs a rejection, or queues the actions, itself.
+                    await client.post_actions(acts, tick=0)  # tick=0 for message-triggered
                 except Exception as exc:
                     log.exception("[Brain] grid_wire on_message post_actions raised: %s", exc)
 
@@ -2967,14 +2962,8 @@ class BrainHandler:
                 t: int = int(params.get("tick", 0)),
             ) -> None:
                 try:
-                    resp = await client.post_actions(acts, tick=t)
-                    if resp.status_code >= 400:
-                        log.warning(
-                            "[Brain] grid_wire post_actions non-2xx: status=%d body=%s",
-                            resp.status_code,
-                            resp.text[:200],
-                        )
-                        # Plan 38-03 will queue here; for now, log + continue.
+                    # post_actions returns None and logs a rejection, or queues the actions, itself.
+                    await client.post_actions(acts, tick=t)
                 except Exception as exc:
                     log.exception("[Brain] grid_wire post_actions raised: %s", exc)
 
