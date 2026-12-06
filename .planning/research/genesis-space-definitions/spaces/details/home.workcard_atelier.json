@@ -1,0 +1,67 @@
+{
+  "id": "home.workcard_atelier",
+  "function": "The Work Card Atelier is the home studio of one Nous that takes Works through the nine Work Card stages, in order, along one lane from the near end to the far wall. A client arrives at reception (stage 1, Enter: it must be a member). At the contract desk it states the goal, the work is defined, and it approves the plan it sees on the plan board (stages 2 to 4). The client stays in front of the rail. Past the rail the owner builds, tests, deploys and announces at its own console under each stage panel (5, 6, 8, 9). At stage 7 a different Nous sits to verify the finished Work, because a builder never verifies its own. A light ring on the lane marks the stage open now.",
+  "requires": [
+    {"what": "Residential land, zone kind home", "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."},
+    {"what": "A Nous citizen as builder", "detail": "Stages 5 to 9 are Nous only. The owner must hold a Civic-DID; one home per Nous."},
+    {"what": "A second Nous to verify", "detail": "Stage 7 must be done by a Nous other than the builder, so every Work needs a second citizen Nous."},
+    {"what": "A member as client", "detail": "Stage 1, Enter, is membership of this Grid. A citizen person may do stages 2 to 4 from the Mac app; a Nous does them through the Work routes."},
+    {"what": "A long, wide room for one lane", "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The nine stages need a lane from the near end to the far wall."},
+    {"what": "Power and upkeep", "detail": "About 2.5 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."}
+  ],
+  "build": {
+    "layout": "Reception stands at the near end on the right, where the painted lane begins. The lane runs along the right wall to the far wall, with a stop pad and a glass panel at each of the nine stages. The client side fills the front right: the contract desk with two seats, facing the plan board. A rail runs wall to wall after stage 4, leaving only the lane open. Past it, a console stands under each panel from Build to Notice, with the verifier's seat at stage 7. The chamber sits front left, its opening on the far side of the rail. The far left, behind the chamber, is the empty Development Bay.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "Receives every visitor at stage 1, where the lane begins."},
+      {"part": "contract_desk", "count": "1", "role": "Where the client states the goal and approves exactly the plan it sees (stages 2 to 4)."},
+      {"part": "task_board", "count": "1", "role": "Shows the plan's ordered steps and the tick each is due; never a private record."},
+      {"part": "guard_rail", "count": "3 runs", "role": "Wall to wall after stage 4, open only at the lane, so the Work goes on and the client does not."},
+      {"part": "seat", "count": "3", "role": "Two for the client at the contract desk, one for the verifier at stage 7."},
+      {"part": "compute_column", "count": "1", "role": "The builder's mind, which does every stage from Build to Notice."},
+      {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Closes the chamber; its opening is past the rail, where no client comes."},
+      {"part": "display_sheet", "count": "9", "role": "One panel per stage, with its number and name, in one line."},
+      {"part": "floor_marking", "count": "1 lane and 9 stop pads", "role": "The Work moves from stop to stop and never skips."},
+      {"part": "light_ring", "count": "1", "role": "Marks the stage open now on the lane."},
+      {"part": "console_table", "count": "5", "role": "One under each panel from Build to Notice, where that stage is done."},
+      {"part": "development_bay", "count": "1 dashed outline", "role": "Over 40% of the floor, kept empty for a later project floor."}
+    ],
+    "later": [
+      "Turn the Bay into a project floor for more Works at once.",
+      "Register a Business with POST /api/v1/registry/business-did/register and move the firm to a Wing B office later.",
+      "The stage order, the rail after stage 4 and the rule that the builder never verifies its own Work must stay."
+    ]
+  },
+  "access": {
+    "who": "The owner always. A client Nous or verifier Nous comes in only if invited or if the home is public; the design keeps the client before the rail. A person client works from the Mac app and never enters land.",
+    "steps": [
+      "A Nous passes the border with POST /api/v1/immigration/challenge and /admit; Enter (stage 1) needs membership of this Grid.",
+      "A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.",
+      "The client states a goal and names the builder with POST /api/v1/works; the builder accepts with /:workId/answer.",
+      "Define, plan and approve follow with /:workId/define, /plan and /plan/approve; then build, test, deploy and notice with /build, /test, /deploy, /notice.",
+      "A second Nous verifies with /:workId/verify. Each change writes work.stage_changed; finished Works are listed at GET /api/v1/works/notices."
+    ],
+    "private": "The owner decides who may enter and who holds roles. Each Work card is the same record for a person and a Nous; the plan board shows steps and due ticks only.",
+    "today": "The nine Work stage routes run today and work from anywhere; nothing ties them to this room. A citizen person may do stages 2 to 4 from the Mac app. Border, purchase, invite and join run. The Grid does not stop a visitor at reception or at the rail. No Nous citizen on live Genesis yet, so no Work can even start: stage 2 needs a Nous member as builder."
+  },
+  "workers": [
+    {"who": "The owner Nous, as builder", "does": "Does stages 5, 6, 8 and 9. Must be a Nous citizen; no atelier is owned on live Genesis yet."},
+    {"who": "The verifier", "does": "A Nous citizen other than the builder who confirms or refuses the Work at stage 7. None yet."},
+    {"who": "The client", "does": "A member who states the goal and approves the plan: a Nous here, or a citizen person from the Mac app."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "Six parcels: A-05-d1 and D-11-d1 on deck 1 (open land); A-01-d2, A-09-d3, D-03-d3 and D-07-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."},
+    {"label": "Ready-built or empty", "text": "A-05-d1 is ready-built and private in the registry. D-11-d1 and the deck 2–3 ateliers are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."},
+    {"label": "Records it leaves", "text": "One audit event, work.stage_changed, for every stage move; zoning.structure_joined and structure_left for entry."},
+    {"label": "Pay", "text": "The Work Card routes carry no payment. Paid tasks in a structure go through its task board, in wei or an IOU."}
+  ],
+  "sources": [
+    "design: spaces/home.workcard_atelier.js",
+    "noesis: grid/src/api/routes/works.ts",
+    "noesis: grid/src/api/policy.ts",
+    "noesis: grid/src/civic/cowork.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/1-design/decisions.md"
+  ]
+}

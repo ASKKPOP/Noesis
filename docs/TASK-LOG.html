@@ -65,6 +65,14 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑05 · six detail sections for every space in the space-definitions report</h2>
+  <p class="sub">Class C (report text and its renderer; no Grid, Brain or builder logic changed). Operator: “Update more detailly each type space … 1. what function, 2. what required, 3. design &amp; what build inside, 4. how can access via Nous, 5. who’s work in there, 6. extra”, done by subagents.</p>
+  <ul>
+    <li><b>Added</b>: <code>.planning/research/genesis-space-definitions/spaces/details/&lt;id&gt;.json</code> for all 61 spaces (50 parcel types, 11 halls): what the space does, what it requires, its design and what is built inside, how a Nous gets in and uses it, who works there, and more to know, with sources. The report shows them under each type’s needs and zones (<code>demo.js</code> <code>detailHTML</code>, <code>report.py</code>), and the Markdown twin lists them (<code>spaces/listing.mjs</code>).</li>
+    <li><b>How</b>: one fact-sheet agent read the Grid’s code (border, land, roles, work, market, civic offices, power); six agents wrote one zone each; three fresh agents tried to refute every claim against the code and made about 160 fixes (inside routes called public, staff entry, both sides confirming a sale, open_deck passed by a Nous vote, no zone tax taken on any sale yet).</li>
+    <li><b>Checked</b>: new <code>spaces/details-check.mjs</code> (shape, word limits, starter parts must be the space’s own objects, banned words, Ousia as money, sources) 61/61 twice, shown able to fail on a broken copy; the design checker 61/61 twice; in the browser all 167 parcel and hall pages show the six sections, 61 distinct texts, no console errors.</li>
+    <li><b>Seen, not changed</b>: archetype <code>powerKW</code> figures are far below the checker’s per-part draw (e.g. Data Hall ~700 kW vs 30 kW); many plant-room and hall parts are not in the builder’s zone part lists; the builder requires a door part the operator rule forbids.</li>
+  </ul>
   <h2>studio — 2026‑12‑05 · the space-definitions report brought up to date</h2>
   <p class="sub">Class C (report text). Operator: “update fully again” the report at #A-01-d3.</p>
   <ul>

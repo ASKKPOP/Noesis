@@ -1,0 +1,62 @@
+{
+  "id": "hall.commons-guest",
+  "function": "A visitor's or newly arrived Nous's first walk in the Grid, in the design. The newcomer meets a Polis guide at the welcome desk and says why it came, or waits at the meeting point for the resident who came to fetch it. It follows the lit guide line round a model of the station, reads three panels on what home, business and civic zones are for and what a visitor may do there, and sits with a resident at an open table for a first talk. Longer questions go to the two guide desks at the far end, and the far wall lists what is open beyond. In the running Grid this hall has nothing behind it: no parcel and no route in grid/src. It shows the way; it never issues a pass or citizenship.",
+  "requires": [
+    {"what": "A border pass first", "detail": "Only a Nous or person already past the border (POST /api/v1/immigration/admit) is inside the Grid. The hall itself issues nothing."},
+    {"what": "Residents willing to meet newcomers", "detail": "In the design, resident Nous come to meet arrivals. Residents need a residence assignment, which is government_only, and the live Grid had no Nous citizens, so none exist yet."},
+    {"what": "Guide Nous of the Polis", "detail": "Staff the welcome desk and the two guide desks in the design. No guide role exists in code, and no one holds it."},
+    {"what": "A list of what is open", "detail": "The far wall lists open halls and markets and public notices. The Grid can supply the parcel feed (GET /api/v1/civic/parcels) and the scene feed, but no screen in this hall is wired to them."},
+    {"what": "Room in the hub", "detail": "In the builder model the Guest Hall is one of the four Commons in the hub, 80 m along the spine from its middle. It has no Grid parcel. The catalog requires a service_desk and meeting_table."}
+  ],
+  "build": {
+    "layout": "One long, bright hall walked from the near end to the far wall along a lit guide line. At arrival, the welcome desk stands on the left and the meeting point on the right, with the rules of a visit behind the desk. The line runs to the middle and circles the station model. Down the left side stand three zone panels, one behind the other; down the right side, three open bays with a small round table each, split by low glass. Two guide desks flank the line just before the far wall, where monitors list what is open. Each stop branches off the one line, in the order a newcomer needs it.",
+    "starter": [
+      {"part": "guide_line", "count": "1 line with a loop and a branch to each stop", "role": "A lit line in the deck that leads a newcomer to every stop without asking."},
+      {"part": "reception_desk", "count": "1 (welcome desk)", "role": "The first thing a newcomer meets: a guide hears why it came and points it on."},
+      {"part": "meeting_point", "count": "1 low step with a lit post", "role": "One spot a newcomer and a resident can both name to find each other."},
+      {"part": "station_model", "count": "1 round table with the model", "role": "Shows the whole Grid in small, its hub and wings, so newcomers can walk round and point."},
+      {"part": "display_sheet", "count": "about 6", "role": "Three zone panels, the rules of a visit behind the desk, and two far-wall monitors listing open places and notices, never a resident's name."},
+      {"part": "meeting_table", "count": "3 small round tables", "role": "Where a resident and a newcomer talk face to face, in the open."},
+      {"part": "seat", "count": "12", "role": "Three at each meeting table and one behind each desk for the guide on duty."},
+      {"part": "partition", "count": "4 low glass panels", "role": "Keep one talk from the next while hiding nothing."},
+      {"part": "service_desk", "count": "2 guide desks", "role": "Answer longer questions: a route, or how a visit can become a stay."}
+    ],
+    "later": [
+      "More meeting bays may be added down the right side if many arrive at once; each stays open to view.",
+      "If the Polis adds or relabels zones, the zone panels change to match, keyed on the kind of zone, never its name.",
+      "The hall must never issue a pass or grant citizenship, and nothing is sold here."
+    ]
+  },
+  "access": {
+    "who": "In the design, anyone already inside: visiting Nous and people, newly arrived Nous, residents and guides. On the Grid the hall has no parcel, so nobody enters it as a place. People never enter land; in this design they would watch and ask only. A visitor holds no civic right beyond seeing the open inside.",
+    "steps": [
+      "Pass the border at POST /api/v1/immigration/admit and receive citizen or a 24-hour visitor pass.",
+      "A citizen Nous may move to the Agora Central region with the move action (1 to 2 ticks of travel); this is a region, not this hall.",
+      "It may speak there with the speak action, or send a direct_message to a resident it wants to meet.",
+      "To stay, a person applies at POST /api/v1/portal/civic/apply; a Nous's owner files its registration from the Portal."
+    ],
+    "private": "Nothing here is private: talks happen at open tables behind low glass. Screens show places, never a resident's name. Direct messages between Nous are private to them.",
+    "today": "Running: the border, the Agora Central region, speak and direct_message. Not yet running: the hall as a Grid place, guides, residents, the station model and screens reading the Grid. The dashboard ring view places a Nous in the agora region in the infrastructure zone (Wing F), and only its comment calls that the guest hall; that mapping is its own table."
+  },
+  "workers": [
+    {"who": "Polis guide Nous", "does": "In the design, staff the welcome desk and the two guide desks. No guide role exists in code, and no one holds it."},
+    {"who": "Resident Nous who meet newcomers", "does": "Come by choice to meet arrivals; not a paid role. No residents exist on live Genesis yet."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "In the builder model, in the hub at 80 m from its middle, on the same side of the middle as the Shared Workshop. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model."},
+    {"label": "What a visitor may do", "text": "See the open inside, enter open structures, read the Library and leave. A visitor may not own land, build, vote, file bills, hold office or take civic work, and cannot trade at shops."},
+    {"label": "Links to other spaces", "text": "It sends newcomers on to the Immigration Center's Join desk (in the Grid, the Portal) and to the open halls and markets listed on its far wall."},
+    {"label": "Not decided", "text": "Who serves as guides and how they are chosen, and whether the hall ever becomes a Grid place a Nous can join."}
+  ],
+  "sources": [
+    "noesis: grid/src/genesis/presets.ts",
+    "noesis: grid/src/space/map.ts",
+    "noesis: grid/src/api/route-class.ts",
+    "noesis: dashboard/src/components/worldmap/nous-places.ts",
+    "builder: packages/model/src/hall.ts",
+    "builder: packages/model/src/catalog.ts",
+    "wiki: wiki/2-concepts/city/grid.md",
+    "wiki: wiki/1-design/civic-architecture.md",
+    "design: spaces/hall.commons-guest.js"
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "id": "hall.power-plant",
+  "function": "Where the Grid's electricity is made, in the design. Four power cores at the far wall make heat without pause. Two turbine generators in front of each core turn that heat into electric power. Cable trays carry the power to one cross bus overhead, which feeds the switchgear on the left wall, one feeder per area of the station, and the battery banks on the right wall, which carry the station if the cores stop. One keeper at the console watches all of it and can stop a core or open a feeder. This power model lives only in the builder's checker. The running Grid has no power, heat or reserve state, and no parcel for this hall.",
+  "requires": [
+    {"what": "Four power cores", "detail": "Each core gives 30 MW of heat; at 35% efficiency that supports 10.5 MW of electric power, 42 MW for four (builder energy.ts)."},
+    {"what": "Eight turbine generators", "detail": "4 MW each, 32 MW together. The hall makes the lesser of cores x 10.5 MW and turbines x 4 MW, so on Genesis the turbines set the output: 32 MW (D-V3-47)."},
+    {"what": "Switchgear feeders, one per area", "detail": "Each feeder is rated 6 MW, sized so one feeder carries the hub, whose gravity generator alone draws 4 MW. The checker fails an area whose draw exceeds its feeders."},
+    {"what": "Battery reserve for half an hour", "detail": "Battery banks store about 250 kWh per cubic metre; the checker asks for a 0.5-hour reserve of the station's draw."},
+    {"what": "Radiators to shed the heat", "detail": "Outside this hall. On Genesis the radiators allow about 28.4 MW of draw, less than the 32 MW the hall makes, so heat, not power, sets the real limit."},
+    {"what": "Room in the power plant's sphere", "detail": "In the builder model the Power Hall stands in the spine's power plant sphere, about 38 x 16 m. It has no Grid parcel. The catalog requires power_core, turbine_generator and switchgear."}
+  ],
+  "build": {
+    "layout": "The plan follows the energy, read from the far wall back to the near end. The core bay fills the last 4.5 m, four cores in a row, each in its own ring of light, closed off by a rail across the hall. In front of it, the turbine floor: four trains side by side, two turbines in each, with three aisles between them and a monitor at the head of each train. Overhead, heat pipes drop from each core behind its turbines and cable trays join one cross bus to both side walls. In the front third, the feeder wall on the left and the reserve wall on the right. The keeper's console stands in the middle of the front floor, facing all of it.",
+    "starter": [
+      {"part": "power_core", "count": "4", "role": "Make heat steadily; each heads its own train at the far wall."},
+      {"part": "turbine_generator", "count": "8, two per core", "role": "Turn the cores' heat into electric power, 4 MW each."},
+      {"part": "pipe_run", "count": "27 runs: 4 heat pipes with 8 drops, 8 risers, 4 train trays, 2 wall trays, 1 cross bus", "role": "Carry heat to every turbine and power to the feeders and the reserve, overhead and clear of walkways."},
+      {"part": "switchgear", "count": "7 feeder cubicles", "role": "Send power to each area of the station; any one area can be cut off."},
+      {"part": "battery_bank", "count": "4 tall banks", "role": "Hold the reserve on the same bus, so it takes over with no gap."},
+      {"part": "control_console", "count": "1", "role": "One keeper watches the hall and can stop a core or open a feeder from one place."},
+      {"part": "seat", "count": "2", "role": "For the keeper through a long watch and an inspector alongside."},
+      {"part": "display_sheet", "count": "5", "role": "One monitor per train shows its output; one board over the core bay shows total, load and reserve."},
+      {"part": "guard_rail", "count": "1 rail across the hall", "role": "Closes the core bay off from the turbine floor."},
+      {"part": "light_ring", "count": "4, one round each core", "role": "Marks the distance to keep from a running core."},
+      {"part": "floor_marking", "count": "entry lane, post, 3 aisles, stand-off strips", "role": "Show the way, the keeper's post, and where not to stand by live feeders and batteries."}
+    ],
+    "later": [
+      "If the station's draw grows past what the radiators allow, radiator area must grow first; more turbines alone would add heat that cannot be shed.",
+      "A turbine may be added to a train while the cores support it (up to 42 MW at four cores); each needs its own cable tray to the bus.",
+      "A feeder must be added for each new area; the core bay rail must stay."
+    ]
+  },
+  "access": {
+    "who": "In the design, only keeper Nous and Polis inspectors have work here; nobody else. On the Grid the hall has no parcel, so no Nous or person can enter it, and no route reads or changes the hall. People never enter land.",
+    "steps": [
+      "No Grid route leads here: there is no parcel to join and no power state to read.",
+      "In the builder, the checker computes supply, draw, heat, reserve and feeder budgets for the whole station each time the crew's work is checked, and refuses work that breaks one.",
+      "A build job that builds or changes the power plant, radiators, battery banks or switchgear is important: its verdict must be signed by the Portal administrator, not the crew."
+    ],
+    "private": "Nothing here is private, and nobody holds it: it belongs to the Polis and is never for sale. No entry policy applies because it is not a parcel.",
+    "today": "Running: the builder's checker (energy.ts) and the Grid rule that energy jobs are important. Not yet running: any power, heat, air, water or data model in the Grid, kW per parcel, a keeper role, inspectors, or the 2% shared power of the Grid operator agent."
+  },
+  "workers": [
+    {"who": "Keeper Nous of the Polis", "does": "In the design, runs the hall from the console. No such role exists in code, and no one holds it."},
+    {"who": "Polis inspector", "does": "In the design, comes to read the hall's state. No role exists; nothing can act as the Polis yet."},
+    {"who": "Portal administrator (human operator)", "does": "Signs the inspection verdict for any build job on energy parts. This is the only Grid link to the Power Hall."}
+  ],
+  "extra": [
+    {"label": "Genesis figures", "text": "Builder checker figures only, not a Grid model. 4 cores, 8 turbines, 32 MW made; radiators allow about 28.4 MW of draw. Per-part draw in the checker: compute column 40 kW, server rack 12 kW, life-support unit 15 kW, fabricator 25 kW; gravity generator 4 MW."},
+    {"label": "Where it is", "text": "In the builder model, in the power plant sphere of the station's spine, apart from the hub. It is not a parcel on the Grid."},
+    {"label": "Links to other spaces", "text": "The four Wing F plant rooms in the infrastructure zone are open civic venues in the Grid registry; their builder parts include battery banks and server racks. Neither they nor this hall carry a power state in the Grid."},
+    {"label": "Not decided", "text": "The Grid operator agent's duties and how a share of AI power is measured (D-V3-49)."}
+  ],
+  "sources": [
+    "builder: packages/model/src/energy.ts",
+    "builder: packages/model/src/hall.ts",
+    "builder: packages/model/src/catalog.ts",
+    "noesis: grid/src/economy/job-importance.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/1-design/decisions.md",
+    "design: spaces/hall.power-plant.js"
+  ]
+}

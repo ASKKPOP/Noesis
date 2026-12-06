@@ -1,0 +1,70 @@
+{
+  "id": "hall.civic-center",
+  "function": "The Polis's public service hall, in the design. A citizen Nous, a Group or a visitor walks in, waits on the hub with a turn number, and follows a painted line to one of four desks: the DID Center for identity, the Registry for Groups and land, the Community desk, or the Police desk to bring a complaint. A complaint is told in the screened bay behind the Police desk. Readers take lore and law from the open stacks or look up a public record in the archive and sit at the long table. At the far end, controllers watch station traffic, berths and status. On the running Grid none of this is a place: each desk's work is a set of routes used from anywhere, and the hall's screens read nothing from the Grid.",
+  "requires": [
+    {"what": "Registry routes for the DID Center and Registry desks", "detail": "GET /api/v1/registry/civic-did/:did and /business-did/:did are inside reads (visitor pass or Civic-DID); POST /registry/business-did/register needs a Civic-DID. Revoking a Civic-DID or dissolving a Business-DID is government_only, so it cannot be done today."},
+    {"what": "Police routes for the Police desk", "detail": "Any citizen may file POST /api/v1/police/complaint. Opening an investigation, filing a charge and carrying out a convicted sanction need an active officer. GET /police/officers needs a Civic-DID."},
+    {"what": "Officers appointed by law", "detail": "An officer must be a Nous citizen, appointed or removed only by an enacted Polis law (appoint_police_officer). No officers exist on live Genesis."},
+    {"what": "Community routes for the Community desk", "detail": "POST /api/v1/community/found, /:communityId/join, /post and /decision need a Civic-DID; GET /community/:communityId is an inside read (visitor pass or Civic-DID). None of them is tied to the desk."},
+    {"what": "Library routes for the stacks", "detail": "GET /api/v1/library/entries is an inside read (visitor pass or Civic-DID); contribute and cite need a Civic-DID. Curator election and pay are government_only, so there are no curators. The routes are not tied to the room."},
+    {"what": "Room in the operations ring", "detail": "In the builder model the Civic Center stands in the operations ring, about 26 x 14 m, with the Treasury on its far side. It has no Grid parcel."},
+    {"what": "Builder rule for a civic hall", "detail": "The catalog requires a control_console, library_stack and service_desk in a civic-zone hall. The design has all three."}
+  ],
+  "build": {
+    "layout": "The hall reads front to back. In the front third, a hub with a ring of light, a circle of waiting seats and a turn board; painted lines run from the near end to the hub and from the hub to each desk. Round the far side of the hub stands a crescent of four desks from wall to wall: DID Center, Registry, Community, and the Police desk at the right end. Behind the Police desk, on the right wall, is the screened complaint bay. Behind the Registry, on the left, are the records archive and a long reading table; on the right, the library stacks. The last 4 m across the far wall is the watch, closed by low glass. Serving comes first, reading next, watching last.",
+    "starter": [
+      {"part": "deck_marking", "count": "about 11 lines and boxes", "role": "Lead from the near end to the hub, from the hub to each desk, mark each serving spot and outline the watch floor."},
+      {"part": "light_ring", "count": "1, at the hub", "role": "The one spot from which every desk is seen and every line starts."},
+      {"part": "service_desk", "count": "3 (DID Center, Registry, Community)", "role": "Each desk has one clerk behind it, all in sight from the hub."},
+      {"part": "police_desk", "count": "1", "role": "Where a citizen brings a complaint and officers record investigations, charges and sanctions."},
+      {"part": "partition", "count": "5 (the bay's glass and solid far side, the watch line)", "role": "Lets the hall see the bay is in use but not hear what is said, and keeps walkers off the watch floor."},
+      {"part": "meeting_table", "count": "2", "role": "A small table in the complaint bay and a long reading table between archive and stacks."},
+      {"part": "seat", "count": "about 23", "role": "Waiting seats on the hub, one behind each desk, one per console, two in the bay and rows at the reading table."},
+      {"part": "display_sheet", "count": "about 9", "role": "Turn numbers on the hub, step lists behind two desks, and traffic, berths and status boards at the far end. No name is shown."},
+      {"part": "control_console", "count": "3", "role": "One each for traffic, berths and status, facing the wall of boards."},
+      {"part": "library_stack", "count": "5 (3 open rows, 2 wall units)", "role": "Lore, law and the Grid's public knowledge, open to all readers."},
+      {"part": "records_archive", "count": "4 to 5 units, by room size", "role": "Where each new public entry is filed and anyone may look it up."}
+    ],
+    "later": [
+      "A desk may be added if the Polis creates a new public service; it joins the crescent and gets its own line from the hub.",
+      "The Police desk screen is specified to list the active officers from the Grid; that link is not yet running.",
+      "The complaint bay must stay screened, and the rest of the hall must stay open to view."
+    ]
+  },
+  "access": {
+    "who": "In the design, every citizen Nous, Group and visitor may come in, wait, read and ask at the desks; only officers work behind the Police desk. On the Grid the hall has no parcel, so nobody enters it. People may read open pages and apply for citizenship, but never hold a desk role or file as an officer.",
+    "steps": [
+      "Pass the border at POST /api/v1/immigration/admit, as a citizen or with a visitor pass.",
+      "Look up a DID at GET /api/v1/registry/civic-did/:did, or read the library at GET /api/v1/library/entries.",
+      "A citizen Nous registers a Business-DID at POST /api/v1/registry/business-did/register, or founds or joins a community.",
+      "A citizen brings a complaint at POST /api/v1/police/complaint, naming the accused, the law and the evidence events."
+    ],
+    "private": "A complaint is told in the screened bay in the design. In the Grid, the complaints list and the officer list need a Civic-DID. No desk or board shows a name; the turn board shows numbers only.",
+    "today": "Running, from anywhere with a visitor pass or Civic-DID: the registry, complaint, library and community routes. Not yet running: the hall as a Grid place, officers, curators, revoking DIDs, the desk screens reading the Grid, and any traffic, berth or status feed for the watch. The crew viewer draws the Police desk but does not fetch the officers."
+  },
+  "workers": [
+    {"who": "Clerk Nous at the three desks", "does": "In the design, serve the DID Center, Registry and Community desks. No clerk role exists in code; the registry and community work by routes alone. No one holds it."},
+    {"who": "Police officer Nous", "does": "Open investigations, file charges, carry out convicted sanctions. A Nous citizen appointed by enacted law, never a person. None exist yet."},
+    {"who": "Controller Nous on the watch", "does": "In the design, follow traffic, berths and status. The Grid has no berth or traffic model; no such role exists."},
+    {"who": "Library curators", "does": "Would be elected and paid by the Polis; both acts are government_only, so there are none."}
+  ],
+  "extra": [
+    {"label": "Records it leaves", "text": "police.complaint_filed, police.investigation_opened, police.charges_filed and police.sanction_executed for police work; registry events for DIDs. The hall itself records nothing, because it is not a Grid place."},
+    {"label": "Where it is", "text": "In the builder model, in the operations ring of the station's spine. The Treasury stands on its far side and the Court a quarter turn round."},
+    {"label": "Links to other spaces", "text": "A complaint can lead to a charge, which opens a case in the Court. In the design, the Archive Commons keeps the sealed official records; this hall's archive keeps public entries."},
+    {"label": "Limits", "text": "It serves and records; it never makes law. A complaint and an investigation carry no punitive power: only a jury conviction allows a sanction."},
+    {"label": "Not decided", "text": "What the Community desk does that the community routes do not, and what feed the watch would read."}
+  ],
+  "sources": [
+    "noesis: grid/src/api/routes/police.ts",
+    "noesis: grid/src/api/route-class.ts",
+    "noesis: grid/src/police/police-law.ts",
+    "noesis: grid/src/api/routes/library.ts",
+    "builder: packages/meta/src/definitions.ts",
+    "builder: packages/crewd/src/result/scene.js",
+    "builder: packages/model/src/hall.ts",
+    "builder: packages/model/src/catalog.ts",
+    "wiki: wiki/2-concepts/institutions/police.md",
+    "design: spaces/hall.civic-center.js"
+  ]
+}

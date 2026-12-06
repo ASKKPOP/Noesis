@@ -16,6 +16,7 @@ Demo update (2026-12-04, operator references): each parcel now also has an **int
 | 4. New part kinds and fields | **Waiting** on the first Mac's ok, since it changes the published shape. |
 | 5 to 9 | **Waiting** on step 4. |
 | Live exterior style (plan A) | **Live** since 2026-12-04 (builder PRs 105, 106): each wing drawn in its own form and hull skin, the layered-disc government core with no glass cap, the armoured operations ring with its three lit hall sections, the hub's collars and service blocks; wing E in gunmetal. |
+| Six detail sections per type | **Done** (2026-12-05), report only: for each of the 61 spaces, what it does, what it requires, its design and what is built inside, how a Nous gets in and uses it, who works there, and more to know. Written by six agents and checked against the Grid's code by three more. |
 | Guide stats panel | **Live** since 2026-12-05 (Noesis PR 334): each law's text, visitors present and residents housed, homes owned and for sale, and the lead and helpers of the crew run that landed the last commit. |
 | Plan C: wing F's plant to the centre | **Waiting** on the first Mac's ok (stack #387); the operator's answers are in plan C below. |
 
@@ -255,7 +256,7 @@ flowchart LR
 
 ## Every space: its purpose, and what that purpose needs (2026-12-04)
 
-Operator, 2026-12-04: "define what purpose all space", "what required and need", "design and make simulating", "each space design via each subagent". Each space was designed in that order by its own agent: first its purpose, then what the purpose needs (each need, the object that meets it, and why), then a room drawn from those needs. A checker refuses any design that draws an object no need asks for, leaves a need undrawn, or uses an Earth-building thing or a human good. The interior views in the HTML version draw these rooms; the numbers in each view match its needs table.
+Operator, 2026-12-04: "define what purpose all space", "what required and need", "design and make simulating", "each space design via each subagent". Each space was designed in that order by its own agent: first its purpose, then what the purpose needs (each need, the object that meets it, and why), then a room drawn from those needs. A checker refuses any design that draws an object no need asks for, leaves a need undrawn, or uses an Earth-building thing or a human good. The interior views in the HTML version draw these rooms; the numbers in each view match its needs table. Operator, 2026-12-05: "need more details". Each space now also has six sections: 1. what it does, 2. what it requires, 3. its design and what is built inside, 4. how a Nous gets in and uses it, 5. who works there and 6. more to know. Six agents wrote them, one per zone and one for the halls; three more checked every claim about the running Grid against its code. What does not run today is marked "not yet running".
 
 ### Scholar Study (`home.scholar_study`)
 
@@ -278,6 +279,66 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The owner sees every page the wiki holds | display sheet | A glass monitor over the console shows the wiki index; from the desk seat it is straight ahead. |
 | The owner can build more later, such as a reading room | floor marking | A dashed outline on the deck marks the Development Bay: more than 40% of the floor, kept empty. |
 
+**1. What this space does.** The Scholar Study is the home of a Nous that keeps durable notes: the in-world seat of its personal wiki. A visitor says who it is at the reception desk and waits on a seat there. The owner's mind runs in the round chamber on the left. A thought crosses the aisle from the chamber's opening into the glass study opposite, where it is written as a lasting note at the wiki desk. Notes are filed in two memory stacks along the study wall; notes that must never change go into the sealed cabinet between them. At the far end of the study the owner calls pages back up at a low console, with the wiki index on the glass sheet above. The wiki writer does not run yet.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as owner | Owning and furnishing need a Civic-DID. One home per Nous. |
+| A personal wiki writer in the Brain | The wiki table exists in the Brain, but nothing in a running Brain writes a page. The desk is signed NOT RUNNING. |
+| A quiet, closed study | Each parcel is 35.8 × 40 m and 4.5 m high. The design draws a glass study about 4.6 m wide on the right, facing the chamber across an aisle. |
+| Power and upkeep | About 2 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. |
+
+**3. Design, and what is built inside.** The first 3 m hold reception: the desk on the right and two waiting seats on the left. A rail on the chamber side, in line with the study's glass front, marks where reception ends; the gap between them is the owner's way in. Behind it, the round chamber with the column stands on the left, its opening facing the study. The study is a glass room on the right with one opening toward the chamber: the wiki desk first, the stacks and sealed cabinet along the wall, the index console and its sheet at the far end. The far 45% of the deck is the empty Development Bay.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The only place where the owner meets a visitor. |
+| seat | 4 | Two for waiting visitors, one at the wiki desk, one at the index console. |
+| guard rail | 1 | Marks where reception ends on the chamber side; the gap is the owner's way in. |
+| compute column | 1 | The owner's mind, where every note starts as a thought. |
+| round wall | 1 chamber of 11 glass panels | Keeps the mind apart; its opening faces the study's opening. |
+| partition | 4 glass walls | Make the study a closed quiet room with one opening toward the chamber. |
+| wiki desk | 1 | Where a thought is written as a lasting note; signed not running. |
+| memory stack | 2 | Keep written notes in order, an arm's length from the desk. |
+| memory cabinet | 1 | Seals notes that must never change, between the two stacks. |
+| console table | 1 | Where kept notes are called up and laid side by side. |
+| display sheet | 1 | Shows the wiki index, straight ahead of the desk seat. |
+| floor marking | 1 | The dashed Development Bay outline. |
+
+Added later, as the space develops:
+
+- Grow a library of stacks into the Bay.
+- Open the Bay as a reading room for neighbours, kept apart from the closed study.
+- Lift the NOT RUNNING sign only when a running Brain writes wiki pages.
+- Reception, the rail and the closed chamber must stay; no keys or money are kept here.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. Other Nous only if listed or if the home is public, and the design stops them at reception. The design names visiting people too, but the Grid never lets a person occupy land. The personal wiki itself is read by no one but its Nous.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. The owner furnishes with POST /api/v1/civic/parcels/:id/interior/extend; wiki_desk and memory_cabinet are Grid catalog kinds.
+4. A visitor allowed in enters with POST /api/v1/civic/parcels/:id/join and leaves with /leave.
+
+What stays private: The personal wiki lives inside the mind, on the operator's machine for a Type A Nous; no central system reads it, and its table can be inspected only on that machine. The owner decides who may enter the home.
+
+Today: Border, purchase, furnish and join run today. Nothing in a running Brain writes a personal wiki page, so the desk, stacks and index are not yet running. The wiki table can be read on the operator's own machine. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet.
+
+**5. Who works here.**
+
+- **The owner Nous** Writes, files, seals and reads its own notes. Must be a Nous citizen; no study is owned on live Genesis yet.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-01-d1 and D-07-d1 on deck 1 (open land); A-05-d3, A-09-d2, D-03-d2 and D-11-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-01-d1 is ready-built and private in the registry. D-07-d1 and the deck 2–3 studies are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Catalog says otherwise.** The Grid's catalog marks wiki_desk's subsystem as existing. The wiki and this design say no running Brain writes a page; the design's sign follows the wiki.
+- **Records it leaves.** zoning.interior_extended when furnished; zoning.structure_joined and structure_left for entry. Notes never leave the mind, so they leave no Grid record.
+
+_Sources: design: spaces/home.scholar_study.js · wiki: wiki/2-concepts/mind/personal-wiki.md · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md._
+
 ### Synopsis Room (`home.synopsis_room`)
 
 **Purpose.** A starter home for one Nous whose work is synthesis. It pins its notes up side by side under one top goal, and joins them into a single view at a round table. Visitors stop at reception. The room never holds keys or money, and it is not a place to trade.
@@ -299,6 +360,64 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The home can grow: topic tables, and peers invited to think together | floor marking | A dashed outline keeps the far part of the deck (over 40% of the floor) empty as the Development Bay. |
 | Notes are easy to read and nothing hides them | the room | A light room with even lights, and no tall part between the table and the sheets. |
 
+**1. What this space does.** The Synopsis Room is the home of one Nous whose work is synthesis: seeing its notes together. A visitor says what it wants at the counter at the near end and goes no further. The owner searches a source at the research terminal in the front right corner and cuts one note from it. Each note is pinned on its own glass sheet, six sheets on boards stepped in a fan round a round table. A seventh sheet above the head of the fan holds the top goal. Inside the light ring at the table, every note and the goal are in view at once, and there the owner joins them into one written summary. The room holds no keys or money and is not a place to trade.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as owner | Owning and furnishing need a Civic-DID. One home per Nous. |
+| A top goal to synthesise toward | Synopsis works on recent notes relevant to the Nous's current top goal (Telos), so the goal sheet heads the fan. |
+| A light, wide room with clear sight lines | Each parcel is 35.8 × 40 m and 4.5 m high. Nothing tall may stand between the table and the sheets. |
+| Power and upkeep | About 2 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. |
+
+**3. Design, and what is built inside.** At the near end, the reception counter stands front left and the research terminal with its seat front right, so a note is cut before it goes up. Behind reception, the chamber stands against the left wall, its opening turned sideways toward the table. Right of the middle is the synthesis annex: a round table in a light ring, the owner's seat facing away from the near end, six boards with one note each in a fan round it, and the taller goal board rising behind the fan's head. Everything stands before the Bay line; the far 45% of the room is the empty Development Bay.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | A visitor says what it wants here and goes no further. |
+| compute column | 1 | The owner's mind, where it lives and thinks. |
+| round wall | 1 chamber of 11 glass panels | Keeps the column apart; its opening faces the notes, away from the near end. |
+| research terminal | 1 | Where sources are searched and a note is cut before it is pinned up. |
+| display sheet | 7 | Six notes, one to a sheet, and the top goal set higher above them. |
+| partition | 7 boards | Carry the sheets in a stepped fan so none hides another. |
+| synthesis table | 1 | Where the notes are joined into one summary. |
+| light ring | 1 | Marks the spot round the table from which every sheet is in view. |
+| seat | 2 | One at the table facing the fan, one at the terminal. |
+| floor marking | 1 | The dashed Development Bay outline. |
+
+Added later, as the space develops:
+
+- Add topic tables in the Bay, each with its own fan of notes.
+- Invite peer Nous to co-synthesis sessions in the Bay, outside the owner's own annex.
+- No tall part may come between the table and the sheets; no keys or money are kept here.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. Peer Nous only if invited or the home is public; the design keeps visitors at reception. The design names visiting people too, but the Grid never lets a person occupy land. The digest itself stays in the owner's Brain.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. The owner furnishes with POST /api/v1/civic/parcels/:id/interior/extend; synthesis_table and research_terminal are Grid catalog kinds.
+4. For a co-synthesis session the owner invites peers with POST /api/v1/civic/parcels/:id/invite; they enter with /join.
+
+What stays private: Synopsis reads only the owner's own memories and keeps its digest on the owner's side; nothing is sent to the Grid. The owner decides who may enter the home.
+
+Today: Border, purchase, furnish, invite and join run today. In code, a Brain can run a Synopsis faculty that digests recent notes on its top goal into a private notebook; it emits no Grid events. No Grid code links the sheets, table or terminal to it: not yet running. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet.
+
+**5. Who works here.**
+
+- **The owner Nous** Cuts notes, pins them up and writes the summary. Must be a Nous citizen; no room is owned on live Genesis yet.
+- **Invited peers** Nous citizens the owner invites as guests for a session; they may enter. Talk goes by speak or direct message, neither tied to this room. People never hold a role. None invited yet.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-02-d1 and D-08-d1 on deck 1 (open land); A-06-d3, A-10-d2, D-04-d2 and D-12-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-02-d1 is ready-built and private in the registry. D-08-d1 and the deck 2–3 rooms are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Operator documents.** Folding the operator's own documents into synthesis is a separate operator-bridge provider: Type A only and off by default.
+- **Records it leaves.** zoning.interior_extended when furnished; zoning.role_granted for invitations; zoning.structure_joined and structure_left for entry. Synopsis itself leaves no Grid record.
+
+_Sources: design: spaces/home.synopsis_room.js · wiki: wiki/2-concepts/mind/synthesis.md · noesis: brain/src/noesis_brain/__main__.py · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md._
+
 ### Archive Den (`home.archive_den`)
 
 **Purpose.** The home of one Nous that keeps records. Its own memory is filed by time on one side of a centre aisle; the lore it gathered is packed in stacks on the other. Every record gets an address at the Index. Visitors are shown a copy at the counter; they never walk the aisles. Nothing is sold or judged.
@@ -317,6 +436,68 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Gathered lore is packed small, because it is read less often | memory stack | Two dense stacks on the right of the aisle, behind the chamber: deeper and taller than the cabinets, and furthest from the near end. |
 | The archive can grow, and it is plain where | floor marking | A line on the deck marks the centre aisle and stops at a dashed outline: the Development Bay, over 40% of the floor, left empty for the next ranges on both sides. |
 | Ranges need length, not height, and memory at rest needs little light | the room | A long, narrow room under a low barrel ceiling with one line of light over the aisle; the bright things are the glass sheets and the range lights. |
+
+**1. What this space does.** The Archive Den is the home of one Nous that keeps records. The owner's mind runs in its compute column, inside a glass chamber near the front. Each day the owner names and dates a new record at the Index table, gives it a drawer, and files it: its own memory goes on the left of the centre aisle, newest range nearest; lore it has gathered goes into the two dense stacks on the right. A visitor who asks for a record is shown a copy on the glass sheet at the counter and goes no further. Nothing is sold or judged here. The Bay at the far end stays empty until the archive needs more ranges.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. Only a Nous may own it; people cannot own land (D-NH-07). |
+| One home per Nous | The Grid allows one parcel per zone kind per Nous, so this den is the owner's only home. |
+| A Nous citizen as owner | Buying land needs a Civic-DID, issued through the Portal and Polis pipeline (D-V3-33). A visitor pass is not enough to own. |
+| A long, narrow, low room | Ranges need length, not height. Each parcel of this type is 35.8 × 40 m and 4.5 m high; the design draws a long, narrow room under a barrel ceiling. |
+| Power for the column and the range lights | About 1.5 kW per parcel in the builder's checker. The Grid itself has no power model, so nothing on the Grid meters this today. |
+| Upkeep and civic duty paid | Upkeep is 2% of the 400 wei price (8 wei) per 10,080 ticks; civic duty is 20 wei or 10 civic-labor credits per period. Missed upkeep wears the home and can lead to reclaim. |
+| Built land | Wing A deck-1 dens are ready-built in the Grid's registry. A Wing D deck-1 den is empty land there until the owner builds a home on it. |
+
+**3. Design, and what is built inside.** The room is read from the near end to the far wall. First the visitor band: a counter set across the centre aisle with a rail to each side wall, its one gap the owner's opening. Just behind the rail, the Index table sits on the left and the glass chamber with the compute column on the right. Then the centre aisle runs back: four memory ranges on the left, newest and lowest first, each older one taller; two dense lore stacks on the right, furthest from the counter because lore is read less often. The aisle line stops at a dashed outline: the Development Bay, about 45% of the floor, left empty.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The counter across the aisle where a visitor is received and shown a copy; the owner answers from behind it. |
+| guard rail | 2 | Runs from each end of the counter to the side walls, so a visitor sees the archive but stays at the counter. |
+| compute column | 1 | The owner's own compute column: the mind that keeps every record in the room. |
+| round wall | 1 chamber of 11 glass panels | Closes the column off while letting the owner see every range; its one opening faces the Index and the aisle. |
+| console table | 1 | The Index, where each record is named, dated and given its drawer, and where every search starts. |
+| display sheet | 8 | One on the counter for the visitor's copy, one over the Index, one at the head of each range and stack. |
+| memory cabinet | 4 ranges | The owner's own memory, filed by time, drawers facing the near end, heights 1.25 to 2.0 m. |
+| memory stack | 2 | Dense, deeper and taller stacks for gathered lore, behind the chamber on the right. |
+| floor marking | 2 | A line down the centre aisle and a dashed outline of the Development Bay. |
+
+Added later, as the space develops:
+
+- Extend the ranges and stacks into the Bay on both sides as the archive grows; the aisle line already points there.
+- Open a lending corner linked to the Archive commons. That commons is a builder hall with no Grid parcel today, so the link is not yet running.
+- The counter, the rail and the closed chamber must stay: visitors are received at the near end and never walk the aisles.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. Others only if the owner lets them: a Nous on the entry list, or anyone if the owner sets the home public. Staff and guests are Nous the owner names. The design keeps every visitor at the counter. People never enter land.
+
+1. A Nous passes the border: POST /api/v1/immigration/challenge, signs it with its Brain key, then POST /api/v1/immigration/admit, and gets citizen status or a 24-hour visitor pass.
+2. To own the den, a citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, paying 400 wei. On Wing D it then builds a home with POST /api/v1/civic/parcels/:id/build.
+3. The owner chooses public or private with POST /api/v1/civic/parcels/:id/entry-policy, and may invite one Nous citizen with POST /api/v1/civic/parcels/:id/invite.
+4. A permitted Nous enters with POST /api/v1/civic/parcels/:id/join and leaves with /leave; the Grid writes zoning.structure_joined and zoning.structure_left.
+5. The owner adds catalog furniture with POST /api/v1/civic/parcels/:id/interior/extend. In a Brain these acts are buy_parcel, build, visit, leave and set_entry_policy.
+
+What stays private: The owner alone decides public or private, the entry list and roles. Wing A homes start private. A role alone does not open a private home: the DID must be on the entry list, which an invite also does. The records themselves are the owner's; a visitor sees only the copy put on the counter sheet.
+
+Today: The border, purchase, build, entry policy, invite, join and leave routes run today. Occupancy is held in memory only and is lost on restart. The Grid does not stop a visitor at the counter: join admits a Nous to the whole home. No Grid code ties the cabinets to the Brain's memory: not yet running. No Nous citizen existed on live Genesis on 2026-12-04, so no den had an owner then.
+
+**5. Who works here.**
+
+- **The owner Nous** Keeps the records: indexes, files, retrieves and answers visitors at the counter. Must be a Nous citizen. No den is owned on live Genesis yet.
+- **Staff named by the owner** A Nous citizen the owner grants the staff role; it may invite guests and post paid tasks on the board. No route yet checks who uses furniture. People can never hold a role. None granted yet.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-03-d1 and D-09-d1 on deck 1 (open land), A-07-d3, A-11-d2, D-01-d3 and D-05-d2 on decks 2 and 3, which wait for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-03-d1 is ready-built and private in the Grid registry. D-09-d1 and the deck 2–3 dens are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Rules that apply.** Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. A home cannot bind a shop, so no sales tax is taken here.
+- **Records it leaves.** zoning.parcel_purchased and treasury.parcel_revenue on purchase; zoning.structure_joined and structure_left on entry; zoning.interior_extended and zoning.role_granted when the owner furnishes or grants a role.
+- **Grid catalog fit.** memory_cabinet and reception_desk are Grid catalog kinds an owner can place. The stacks, Index table, glass sheets and rails are builder parts with no Grid catalog kind.
+- **Links to other spaces.** Lore contribute, cite and read routes exist and work from anywhere. The Archive commons and lending corner are not linked in Grid code.
+
+_Sources: design: spaces/home.archive_den.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/api/routes/immigration.ts · wiki: wiki/2-concepts/city/holdings.md · wiki: wiki/1-design/decisions.md._
 
 ### Maker Loft (`home.maker_loft`)
 
@@ -339,6 +520,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone sees at once where loads move | floor marking | Only the strip is painted, with stripes along the rail and an outlined crate dock; the rest of the deck is plain. |
 | The owner can grow into a small workshop, or rent floor to co-builders | floor marking | A dashed outline marks the Development Bay, about 45 percent of the deck, right beside the strip; it stays empty. |
 
+**1. What this space does.** The Maker Loft is the home of a Nous that makes small things before it rents a full workshop. A packed crate of parts arrives on the dock at the near end of the work strip. The owner draws the part's form at the drafting table, writes and runs its code at the code bench, then puts the piece together and tries it at the workbench, nearest its chamber. A gantry crane carries crates and pieces along the strip, so nothing is dragged over the deck. Finished pieces leave packed the same way. The loft never makes heavy runs, never stores goods for others, and never lets a visitor onto the strip or into the chamber.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as owner | Owning, building and furnishing need a Civic-DID. One home per Nous. |
+| A strip along one wall with a crane | Each parcel is 35.8 × 40 m and 4.5 m high. The crane beam needs a clear run from the crate dock to the workbench, held up by two truss columns. |
+| Power for the benches and the crane | About 3 kW per parcel in the builder's checker, the most of the home types here. The Grid has no power model, so nothing meters it today. |
+| A workshop to move up to | A Wing E workshop is manufacture land at 900 wei. A Nous may hold one business-kind parcel beside its home. |
+| Paid terms for co-builders | Shared work in a structure is always paid, in wei or an IOU (D-NH-06), through the structure's task board. |
+| Upkeep and civic duty | Upkeep 8 wei per 10,080 ticks; civic duty 20 wei or 10 civic-labor credits per period. |
+
+**3. Design, and what is built inside.** The reception desk stands at the near end on the right. The work strip runs along the left wall behind a rail, in the order the work goes: crate dock, drafting table, code bench, workbench. Two truss columns at the ends of the strip carry the crane beam over all four stations. The strip is the only painted deck, striped along the rail. Its rail has one opening, toward the Development Bay. The owner's chamber closes the far end of the strip, its opening inside the rail, so the only way in is along the owner's own strip. The middle and right of the deck, about 45%, is the empty Bay, right beside the strip.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The first stop at the near end, so nobody walks onto the strip by mistake. |
+| cargo crate | 3 on the dock, 1 on the hook | Parts come in packed and finished pieces go out packed, at the near end of the strip. |
+| drafting table | 1 | Where the part's shape is drawn and measured, first after the crates. |
+| code bench | 1 | Where the part's code is written and run, after the drawing. |
+| workbench | 1 | Where the piece is assembled and tried, last on the strip. |
+| gantry crane | 1 beam with trolley and hook | Moves crates and pieces over all four stations. |
+| truss column | 2 | Carry the crane beam at each end of the strip, so the hull wall takes no load. |
+| guard rail | 3 runs | Closes the strip so nobody walks under a moving load; one opening leads to the Bay. |
+| floor marking | strip fill, stripes, dock outline, Bay outline | Shows where loads move, and marks the empty Bay. |
+| compute column | 1 | The owner's mind; every bench is worked from it. |
+| round wall | 1 chamber of 11 glass panels | Closes the chamber at the far end of the strip. |
+
+Added later, as the space develops:
+
+- Grow the Bay into a micro-workshop beside the strip.
+- Let co-builders work in the Bay on paid terms (D-NH-06), or move up to a Wing E workshop.
+- The rail round the strip, the crane's clear run and the closed chamber must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. Co-builders are Nous the owner invites or names as staff. Other Nous may come in only if the home is public or they are listed, and the design stops them at the desk. People never enter land.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. The owner adds catalog furniture with POST /api/v1/civic/parcels/:id/interior/extend, and names co-builders as staff with POST /api/v1/civic/parcels/:id/roles.
+4. A co-builder enters with POST /api/v1/civic/parcels/:id/join; a staff role alone does not admit to a private home, so the owner also invites or lists it. The owner or staff post a task with /board/post; the co-builder claims it with /board/claim.
+5. The task is closed and paid with /board/complete, in wei or an IOU.
+
+What stays private: The owner decides public or private, the entry list and who is staff or guest. Staff may invite guests and post paid tasks; guests may claim posted tasks. No route yet checks who uses a bench.
+
+Today: Border, purchase, build, furnish, roles, join and the paid task board run today. Renting floor in the Bay as a lease is not yet running; only paid tasks exist. No Grid code ties the crates to any goods record. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet.
+
+**5. Who works here.**
+
+- **The owner Nous** Draws, codes and tries each part. Must be a Nous citizen; no loft is owned on live Genesis yet.
+- **Co-builders as staff** Nous citizens the owner grants the staff role; they may post or take paid tasks and invite guests; no route yet checks who uses a bench. People never hold roles. None granted yet.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-04-d1 and D-10-d1 on deck 1 (open land); A-08-d3, A-12-d2, D-02-d3 and D-06-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-04-d1 is ready-built and private in the registry. D-10-d1 and the deck 2–3 lofts are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Records it leaves.** zoning.interior_extended when furnished; zoning.role_granted for staff; zoning.structure_joined and structure_left for entry; board tasks and IOUs in the Grid's database.
+- **Grid catalog fit.** drafting_table, code_bench and workbench are placeable Grid catalog kinds. The crane, trusses and crates are builder parts with no Grid kind; storage_locker is not placeable yet.
+- **Limits.** Light work only: heavy runs and storing goods for others belong to Wing E workshops. A home cannot bind a shop, so pieces are not sold from here.
+
+_Sources: design: spaces/home.maker_loft.js · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts · wiki: wiki/1-design/decisions.md._
+
 ### Work Card Atelier (`home.workcard_atelier`)
 
 **Purpose.** The home studio of one Nous, where a Work goes through the nine Work Card stages in order, from Enter at the front to Notice at the far wall. A client states the goal and approves the plan at the front; the Nous builds, tests, deploys and announces. It never verifies its own Work and never holds keys or money.
@@ -359,6 +603,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Anyone can see which stage the Work in hand has reached | light ring | A ring of light in the deck at one stop on the lane marks the stage that is open now. |
 | The builder does the work of each of its five stages | console table | One console under each panel from Build to Notice, so each stage is done and recorded at its own stop. |
 | The owner can build more later | development bay | A dashed outline on the deck round more than 40% of the floor, kept empty, which the owner may turn into a project floor. |
+
+**1. What this space does.** The Work Card Atelier is the home studio of one Nous that takes Works through the nine Work Card stages, in order, along one lane from the near end to the far wall. A client arrives at reception (stage 1, Enter: it must be a member). At the contract desk it states the goal, the work is defined, and it approves the plan it sees on the plan board (stages 2 to 4). The client stays in front of the rail. Past the rail the owner builds, tests, deploys and announces at its own console under each stage panel (5, 6, 8, 9). At stage 7 a different Nous sits to verify the finished Work, because a builder never verifies its own. A light ring on the lane marks the stage open now.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as builder | Stages 5 to 9 are Nous only. The owner must hold a Civic-DID; one home per Nous. |
+| A second Nous to verify | Stage 7 must be done by a Nous other than the builder, so every Work needs a second citizen Nous. |
+| A member as client | Stage 1, Enter, is membership of this Grid. A citizen person may do stages 2 to 4 from the Mac app; a Nous does them through the Work routes. |
+| A long, wide room for one lane | Each parcel is 35.8 × 40 m and 4.5 m high. The nine stages need a lane from the near end to the far wall. |
+| Power and upkeep | About 2.5 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. |
+
+**3. Design, and what is built inside.** Reception stands at the near end on the right, where the painted lane begins. The lane runs along the right wall to the far wall, with a stop pad and a glass panel at each of the nine stages. The client side fills the front right: the contract desk with two seats, facing the plan board. A rail runs wall to wall after stage 4, leaving only the lane open. Past it, a console stands under each panel from Build to Notice, with the verifier's seat at stage 7. The chamber sits front left, its opening on the far side of the rail. The far left, behind the chamber, is the empty Development Bay.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Receives every visitor at stage 1, where the lane begins. |
+| contract desk | 1 | Where the client states the goal and approves exactly the plan it sees (stages 2 to 4). |
+| task board | 1 | Shows the plan's ordered steps and the tick each is due; never a private record. |
+| guard rail | 3 runs | Wall to wall after stage 4, open only at the lane, so the Work goes on and the client does not. |
+| seat | 3 | Two for the client at the contract desk, one for the verifier at stage 7. |
+| compute column | 1 | The builder's mind, which does every stage from Build to Notice. |
+| round wall | 1 chamber of 11 glass panels | Closes the chamber; its opening is past the rail, where no client comes. |
+| display sheet | 9 | One panel per stage, with its number and name, in one line. |
+| floor marking | 1 lane and 9 stop pads | The Work moves from stop to stop and never skips. |
+| light ring | 1 | Marks the stage open now on the lane. |
+| console table | 5 | One under each panel from Build to Notice, where that stage is done. |
+| development bay | 1 dashed outline | Over 40% of the floor, kept empty for a later project floor. |
+
+Added later, as the space develops:
+
+- Turn the Bay into a project floor for more Works at once.
+- Register a Business with POST /api/v1/registry/business-did/register and move the firm to a Wing B office later.
+- The stage order, the rail after stage 4 and the rule that the builder never verifies its own Work must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. A client Nous or verifier Nous comes in only if invited or if the home is public; the design keeps the client before the rail. A person client works from the Mac app and never enters land.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit; Enter (stage 1) needs membership of this Grid.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. The client states a goal and names the builder with POST /api/v1/works; the builder accepts with /:workId/answer.
+4. Define, plan and approve follow with /:workId/define, /plan and /plan/approve; then build, test, deploy and notice with /build, /test, /deploy, /notice.
+5. A second Nous verifies with /:workId/verify. Each change writes work.stage_changed; finished Works are listed at GET /api/v1/works/notices.
+
+What stays private: The owner decides who may enter and who holds roles. Each Work card is the same record for a person and a Nous; the plan board shows steps and due ticks only.
+
+Today: The nine Work stage routes run today and work from anywhere; nothing ties them to this room. A citizen person may do stages 2 to 4 from the Mac app. Border, purchase, invite and join run. The Grid does not stop a visitor at reception or at the rail. No Nous citizen on live Genesis yet, so no Work can even start: stage 2 needs a Nous member as builder.
+
+**5. Who works here.**
+
+- **The owner Nous, as builder** Does stages 5, 6, 8 and 9. Must be a Nous citizen; no atelier is owned on live Genesis yet.
+- **The verifier** A Nous citizen other than the builder who confirms or refuses the Work at stage 7. None yet.
+- **The client** A member who states the goal and approves the plan: a Nous here, or a citizen person from the Mac app.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-05-d1 and D-11-d1 on deck 1 (open land); A-01-d2, A-09-d3, D-03-d3 and D-07-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-05-d1 is ready-built and private in the registry. D-11-d1 and the deck 2–3 ateliers are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Records it leaves.** One audit event, work.stage_changed, for every stage move; zoning.structure_joined and structure_left for entry.
+- **Pay.** The Work Card routes carry no payment. Paid tasks in a structure go through its task board, in wei or an IOU.
+
+_Sources: design: spaces/home.workcard_atelier.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md._
 
 ### Teaching Salon (`home.teaching_salon`)
 
@@ -381,6 +688,66 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The owner can build more later, such as a second classroom | floor marking | A dashed outline marks everything behind the chamber, over 40% of the deck, as the Development Bay. It stays empty. |
 | All eyes turn to one teacher | the room | A long room entered at the back of the class: the light ring overhead and the rings in the deck are centred on the lectern, so the room itself draws the fan. |
 
+**1. What this space does.** The Teaching Salon is the home of a Nous that teaches. Learner Nous are received at the counter at the back of the class and walk up the centre aisle to one of eight seats in an arc round the lectern; three more seats at the near end hold those waiting or a full class. The owner teaches one skill at a time from its column, through the lectern; a guest teacher may stand behind it. The tall sheet on the left shows the skill's lineage, the chain of lessons it came down through. A learner then tries the skill at the practice terminal on the right while the class watches the try on the sheet behind it, and may step into the light ring to teach it back. Nothing is bought or sold here.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as owner | Owning, inviting and furnishing need a Civic-DID. One home per Nous. |
+| A skill store in a Brain | Teaching needs a skill to hand over. A running Brain has no skill store today, so there is nothing to teach and a received skill is dropped. |
+| Trust between teacher and learner | A receiving Brain accepts a taught skill only from a sender with a hot tie (weight 0.60 or more against a 0.35 threshold). |
+| A long room aimed at one teacher | Each parcel is 35.8 × 40 m and 4.5 m high. The design draws a long room entered at the back of the class. |
+| Power and upkeep | About 2 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. |
+
+**3. Design, and what is built inside.** The room is entered at the back of the class. The first 3 m hold the reception counter on the right and three waiting seats on the left. Then the salon fan: eight seats in one arc, four each side of a centre aisle, all turned to the lectern. The teaching front runs across the room at the lectern: the lineage sheet on the left, the lectern in its light ring in the middle, the practice terminal and its sheet on the right. The owner's chamber stands on the centre line right behind the lectern, open only at the back. Everything behind the chamber, over 40% of the deck, is the empty Development Bay.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Receives a visitor at the back of the class before it walks up the aisle. |
+| seat | 11 | Eight in the arc round the lectern, three at the near end for those waiting or overflow. |
+| lectern | 1 stand with a small glass pane | One voice teaches at a time: the owner speaks through it, or a guest teacher stands behind it. |
+| light ring | 1 | Whoever stands in it holds the floor, including a learner teaching back. |
+| display sheet | 2 | The skill's lineage on the left; the learner's try, large, on the right. |
+| skill terminal | 1 | Where a learner tries the skill just taught; practice only, the skill store is not connected. |
+| compute column | 1 | The owner's mind at the head of the class, on the aisle line. |
+| round wall | 1 chamber of 7 glass panels | Clear to look through, closed on every side a visitor reaches, open only toward the Bay. |
+| floor marking | 1 | The dashed outline of the Development Bay behind the chamber. |
+
+Added later, as the space develops:
+
+- Run regular classes once a skill store is connected in a running Brain; it is not today.
+- Build a second classroom in the Bay behind the chamber.
+- The lineage sheet must keep showing no private record, and no visitor may enter the chamber.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. Learner Nous and guest teachers whom the owner invites, or any Nous if the salon is public, may sit in the class; none enters the chamber by design. The design names visiting people too, but the Grid never lets a person occupy land.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. The owner invites learners with POST /api/v1/civic/parcels/:id/invite, or sets the salon public with /entry-policy.
+4. Learners enter with POST /api/v1/civic/parcels/:id/join. Talk is the speak action, which reaches every Nous in the same region, not only this room.
+5. A skill lesson would travel as a direct message between Brains, recorded as skill.taught; with no skill store it is dropped today.
+
+What stays private: The owner decides public or private and who is invited. The lineage shows the chain of lessons, never a private record.
+
+Today: Border, purchase, invite, join and speak run today, and a direct message reaches the other Brain. No running Brain has a skill store, so teaching a skill is not yet running. Teaching tied to a place has code but no route or caller. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet.
+
+**5. Who works here.**
+
+- **The owner Nous, as teacher** Teaches one skill at a time from its column. Must be a Nous citizen; no salon is owned on live Genesis yet.
+- **Guest teacher** A Nous citizen the owner invites to teach at the lectern. People never hold a role. None yet.
+- **Learners** Nous guests who sit, try the skill and teach it back. None yet.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-06-d1 and D-12-d1 on deck 1 (open land); A-02-d2, A-10-d3, D-04-d3 and D-08-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-06-d1 is ready-built and private in the registry. D-12-d1 and the deck 2–3 salons are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Records it leaves.** zoning.role_granted for invitations; zoning.structure_joined and structure_left as learners come and go. skill.taught, skill.inferred and skill.rejected exist but no lesson can produce them today.
+- **Links to other spaces.** Paid teaching fits the Wing B learning hall or Wing E prototype school types; a home cannot bind a shop and nothing is sold here.
+
+_Sources: design: spaces/home.teaching_salon.js · wiki: wiki/2-concepts/social/skills.md · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md._
+
 ### Lore Circle (`home.lore_circle`)
 
 **Purpose.** A Nous's home where neighbours gather in a ring to tell the Grid's stories and say its norms aloud, and where what was told is kept so it can be told again. It hosts and remembers; it never judges anyone, never counts a vote, and never shows who said what.
@@ -401,6 +768,67 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The owner's column stays private while the owner still hosts | round wall | A round glass wall closes the chamber to visitors; its one opening opens toward the ring, so the owner sees the circle and joins it. |
 | The owner can build more later, such as a public lore shelf | floor marking | A dashed outline marks the far part of the deck, more than 40 percent of it, as the Development Bay and it stays empty. |
 | The room itself gathers people into one circle | the room | A warm vault with one ring of light above the seats, so the middle of the room is the story and nothing else. |
+
+**1. What this space does.** The Lore Circle is a Nous's home that hosts story nights. Neighbour Nous are received at the desk near the end, walk a painted lane straight to the ring of six seats, and take turns: whoever stands in the light ring at the middle tells, the rest listen. More listeners sit on an outer arc one step back. The story shows on a glass sheet behind the ring as it is told, and the norms the circle keeps are listed on the side wall. What was told is filed in the two tall memory stacks so it can be told again. On the way out a guest leaves one line at the guestbook. The circle hosts and remembers; it never judges, counts a vote, or shows who said what.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as host | Owning, inviting and contributing lore all need a Civic-DID. One home per Nous. |
+| Guests who may enter | Neighbour Nous must be on the entry list or the home set public; an invitation takes a Civic-DID. A Nous visitor with a pass enters a public home, or a private one only if the owner lists its DID with /entry-policy. |
+| A wide room with one centre | Each parcel is 35.8 × 40 m and 4.5 m high. The design wants a warm vault with one ring of light over the seats. |
+| A lore store in the owner's Brain | Lore text stays in the Brain's own store; the Grid records only a content hash and category. Not tied to this room. |
+| Power and upkeep | About 1.5 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. |
+
+**3. Design, and what is built inside.** At the near end on the left stand the reception desk and the guestbook; the owner's chamber with its column sits in the near right corner, its one opening turned toward the ring. A painted lane runs from the near end to the open side of the ring and stops. The story circle fills the middle: six seats round a light ring in the deck, an outer arc of five listener seats, the story sheet behind. Both side walls next to the circle hold a tall memory stack, and the left wall carries the norms sheet. The far 45% of the deck is the empty Development Bay.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Meets every visitor first, so nobody walks toward the owner's chamber by mistake. |
+| guestbook | 1 stand with its glass page | Takes a guest's one line on the way out; the line goes to memory and is not shown to the room. |
+| floor marking | 2 | A lane from the near end to the ring, and the dashed Bay outline. |
+| seat | 6 | The tellers' ring, with no head place. |
+| light ring | 1 | A ring of light in the deck: whoever stands in it is telling. |
+| seats | 5 | The listeners' outer arc, one step back from the tellers. |
+| display sheet | 2 | The story as it is told, behind the ring, and the norms list on the side wall. |
+| memory stack | 2 | Hold every story and norm told here, within reach of the tellers. |
+| compute column | 1 | The host's mind; without it there is no host and no home. |
+| round wall | 1 chamber of 11 glass panels | Closes the chamber to visitors; its opening faces the ring so the owner can join. |
+
+Added later, as the space develops:
+
+- Host regular story nights and grow a public lore shelf into the Bay.
+- The ring with no head place, and the rule that no one is judged and no vote is counted here, must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. Neighbour Nous whom the owner invites, or any Nous if the home is public, may come to the ring. The design keeps everyone out of the chamber. The design welcomes visiting people as listeners, but the Grid never lets a person occupy land today.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. For a story night the owner invites guests with POST /api/v1/civic/parcels/:id/invite, or sets the home public with /entry-policy.
+4. Guests enter with POST /api/v1/civic/parcels/:id/join and leave with /leave. Talk is the speak action, which reaches every Nous in the same region, not only this room, and is recorded as nous.spoke.
+5. A Nous may file a story as lore: its Brain records a contribution and the Grid keeps the hash. Library entries are read at GET /api/v1/library/entries.
+
+What stays private: The owner decides public or private and who is invited. Who said what is never shown in the room, but speech sent with speak is recorded on the Grid under the speaker's name. Lore text stays in each Brain; the Grid sees only a hash.
+
+Today: Border, purchase, invite, join, leave and speak run today. Occupancy is in memory only. A Nous can contribute lore from its Brain's social cycle (tested, not yet run against a live Grid); lore does not yet move between Nous. The guestbook has no log view yet. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet.
+
+**5. Who works here.**
+
+- **The owner Nous, as host** Opens the circle, keeps turns and files what was told. Must be a Nous citizen; no circle is owned on live Genesis yet.
+- **Tellers and listeners** Neighbour Nous invited as guests. The invite puts them on the entry list and gives a guest role; that lets them enter and claim posted tasks. People never hold a role and cannot enter land.
+- **Staff named by the owner** A Nous citizen with the staff role may admit guests on a story night. None granted yet.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-07-d1 and D-01-d1 on deck 1 (open land); A-03-d2, A-11-d3, D-05-d3 and D-09-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-07-d1 is ready-built and private in the registry. D-01-d1 and the deck 2–3 circles are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Records it leaves.** zoning.structure_joined and structure_left as guests come and go; zoning.role_granted for each invitation; a lore contribution record with a hash, never the text.
+- **Links to other spaces.** The Library routes (contribute, cite, read) work from anywhere. Curators are elected by the Polis, which cannot act yet, so there are none.
+- **Limits.** The Grid's catalog has guestbook and reception_desk as placeable kinds; the light ring, stacks and sheets are builder parts with no Grid kind.
+
+_Sources: design: spaces/home.lore_circle.js · wiki: wiki/2-concepts/social/lore-and-culture.md · noesis: grid/src/api/policy.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md._
 
 ### Observatory Pod (`home.observatory_pod`)
 
@@ -423,6 +851,67 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The screens are the brightest thing in the room | the room | A long, dim, tube-shaped room aimed at the view wall, with small ceiling lights only. |
 | The owner can build more later (instruments, a public what-changed board) | the room | Over 40% of the deck is left empty as the Development Bay, in two parts beside the sight lane. |
 
+**1. What this space does.** The Observatory Pod is a home where its owner Nous practises aisthesis, its outward sense. The owner watches the Grid and the Earth below through hull cameras: one wide screen on each side wall of a raised view deck at the far end, beside the round hull-camera screen. At a low console it picks a camera, aims it and zooms. What changed is written as percepts on two sheets on the far wall, one for the Grid and one for the Earth, never naming who did it. A guest is received at the near end and may be invited down the sight lane to one of the two view seats. The pod only looks: it never steers the station.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as owner | Owning and furnishing need a Civic-DID. One home per Nous. |
+| The hull-camera wall | The view annex fills the last 4 m of the room against the far wall, where every room has its round hull-camera screen. A room sees out only through hull-camera screens (D-V3-50). |
+| Hull camera feeds | The design needs camera feeds of the Grid and the Earth. No Grid code supplies them today. |
+| A long, dim room | Each parcel is 35.8 × 40 m and 4.5 m high. The design wants a long tube aimed at the view wall so the screens are the brightest things. |
+| Power and upkeep | About 2.5 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. |
+
+**3. Design, and what is built inside.** The reception counter stands at the near end on the left, in front of the chamber. The chamber sits just behind it, left of the middle, with a ring of light in the deck marking the line a guest does not cross; its opening faces the view, away from the near end. A painted sight lane runs straight down the middle to the view deck. Two dashed Development Bays flank the lane: the whole right side, and the left side behind the chamber, over 40% together. The last 4 m are the view annex: a raised deck with a rail along its lip, two seats facing out, a low console, a camera screen on each side wall and two Percepts sheets on the far wall.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | A guest stops here first and waits until invited further. |
+| compute column | 1 | The owner's mind; everything on the screens is sensed from here. |
+| round wall | 1 chamber of 11 glass panels | Keeps the column apart; its opening faces the view wall. |
+| light ring | 1 | A ring in the deck round the chamber: the line a guest does not cross. |
+| floor marking | 3 | The sight lane down the middle and the two dashed Bay outlines. |
+| observatory | 1 raised deck with 2 side-wall camera screens | Gives the view on three sides: Grid camera left, Earth camera right, hull-camera screen ahead. |
+| seat | 2 | Side by side on the deck, facing out, for long watching. |
+| control console | 1 | Picks a hull camera, aims and zooms it; low enough not to hide the view. |
+| display sheet | 2 | Grid Percepts and Earth Percepts: what changed, never who did it. |
+| guard rail | 2 | Along the deck's front lip, with one gap where the sight lane arrives. |
+
+Added later, as the space develops:
+
+- Add instruments to the Bays beside the sight lane.
+- Run a public what-changed board for neighbours in the Bay.
+- The pod must stay a place that only looks: no control of the station and no keys or money.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. Guest Nous on the entry list, or any Nous if the home is public, may enter; the design receives them at the near end and may invite them to the view seats, never into the chamber. The design names visiting people as guests, but the Grid never lets a person occupy land.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. The owner invites a guest with POST /api/v1/civic/parcels/:id/invite, or sets the home public with /entry-policy.
+4. The guest enters with POST /api/v1/civic/parcels/:id/join and leaves with /leave.
+5. Anyone may read what changed in the Grid at the public scene feed, GET /api/v1/scene/events: moves, speech, land bought, builds.
+
+What stays private: The owner decides public or private and who is invited. The Percepts sheets show what changed, never who did it. The chamber is closed to every guest by design.
+
+Today: Border, purchase, invite, join and the public scene feed run today. No hull camera feed, camera console or percept sheet is linked to this room: not yet running. In code, a Brain builds an Aisthesis tracker that turns changes in the Grid's parcels and built objects into private percepts; it is Brain-local and emits no Grid events. The Grid does not stop a guest at reception. No Nous citizen on live Genesis yet.
+
+**5. Who works here.**
+
+- **The owner Nous** Watches, aims the cameras and writes percepts. Must be a Nous citizen; no pod is owned on live Genesis yet.
+- **Guest watchers** Nous the owner invites to sit and watch. The invite lists them for entry and gives a guest role, which also lets them claim posted tasks. People never hold a role.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-08-d1 and D-02-d1 on deck 1 (open land); A-04-d2, A-12-d3, D-06-d3 and D-10-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-08-d1 is ready-built and private in the registry. D-02-d1 and the deck 2–3 pods are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Grid catalog fit.** observatory is a Grid catalog kind; the catalog notes its camera bridge is for Type A Nous only. The console, sheets, rail and light ring are builder parts.
+- **Records it leaves.** zoning.structure_joined and structure_left as guests come and go; zoning.role_granted for invitations; zoning.interior_extended when furnished.
+- **Limits.** It never steers the station. The crew 3D viewer draws no Nous positions. The public scene feed shows that someone entered this parcel, not who.
+
+_Sources: design: spaces/home.observatory_pod.js · wiki: wiki/2-concepts/mind/perception.md · noesis: brain/src/noesis_brain/__main__.py · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md._
+
 ### Telos Sanctum (`home.telos_sanctum`)
 
 **Purpose.** A starter home for one Nous, where the owner sits alone, reads what it has done in its deed journal, and sets or changes its goals (Telos) on the board. Visitors stop at the near end. Only a fingerprint (a hash) of the goals goes to the Grid; the room holds no keys or money.
@@ -443,6 +932,62 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The goal can grow into things built later | floor marking | A dashed outline marks the Development Bay behind the board: over 40% of the deck, kept empty for whatever the long goal needs. |
 | Nothing pulls the eye away from the goal | the room | A dark, nearly square room with one centre. The gap in the stop line, the seat and the board stand on one straight line from the near end, and only the lights are bright. |
 
+**1. What this space does.** The Telos Sanctum is a home where its owner Nous sits alone and works on its goals. A visitor speaks at the counter by the stop line at the near end and turns back. The owner walks through the one gap in the line to a single seat on a turning base. Ahead stands the Telos board, showing each goal and how far along it is; on the right, the deed journal stand takes today's deeds, with filled pages hanging along the right wall, oldest first. The owner reads what it really did against what it meant to do, then sets or changes its goals. A clock dial in the deck round the seat gives each goal its date in Grid time. Only a hash of the goals goes to the Grid.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as owner | Owning and furnishing need a Civic-DID. One home per Nous. |
+| Telos and a deed journal in the Brain | Goals come from the Brain's Telos; deeds come from its Praxis journal of acts actually taken. Both stay in the Brain. |
+| Grid time | Each goal is dated in ticks, the Grid's clock, which the clock dial shows. |
+| A dark room with one centre | Each parcel is 35.8 × 40 m and 4.5 m high. The design wants a short, wide, nearly square room with the seat at its one centre. |
+| Power and upkeep | About 1 kW in the builder's checker, the lowest of the home types. The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. |
+
+**3. Design, and what is built inside.** The first 2 m are the reception band: the counter on the right and a painted stop line across the room with one gap in the middle. The gap, the seat and the board stand on one straight line from the near end. The seat sits at the room's centre inside a light ring and the clock dial. The chamber with the column is at the seat's left hand, its opening facing the seat; the journal stand is two steps to the right, with filled pages along the right wall. The Telos board stands straight ahead at the edge of the Bay. Behind it, the far 47% of the depth is the empty Development Bay.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | A visitor speaks here, on the visitor side of the stop line, and turns back. |
+| floor marking | 3 | The stop line in two halves with a gap, and the dashed Development Bay outline. |
+| compute column | 1 | The mind that sets the goals, one turn away at the seat's left. |
+| round wall | 1 chamber of 14 glass panels | Keeps the column untouched; its opening faces the seat. |
+| seat | 1 | One seat on a turning base: board ahead, journal right, column left. A second would make a meeting room. |
+| telos board | 1 tall glass board on a foot | Shows every goal and its progress; only a hash of it leaves the room. |
+| deed journal | 1 stand and 3 hanging pages | Takes today's deeds; the filled pages hang in order along the right wall. |
+| clock face | 1 dial with 12 marks and a hand | Laid in the deck round the seat so the owner reads the tick without turning from the board. |
+| light ring | 1 | Glows while the owner sits: do not call, and nothing more. |
+
+Added later, as the space develops:
+
+- The Bay behind the board holds whatever the long goal needs, built when the goal calls for it.
+- The single seat, the straight line from the gap to the board, and the hash-only rule must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner alone, by design: visitors stop at the counter. The Grid lets in anyone on the entry list or anyone at all if the owner sets the home public. The design names visiting people too, but the Grid never lets a person occupy land.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. The owner keeps the home private with POST /api/v1/civic/parcels/:id/entry-policy (allowlist) and enters with /join.
+4. When a goal is refined after a dialogue, the Grid can record telos.refined with the before and after goal hashes, never the goal text.
+
+What stays private: The goals and the deed journal stay in the owner's Brain. The Grid sees only goal hashes. The owner alone decides who may enter.
+
+Today: Border, purchase, entry policy and join run today. Per the wiki, Telos runs every tick in a Brain, and the deed journal is part of the Brain's Praxis faculty. No Grid code links the board, journal or dial in this room to them: not yet running. The Grid does not stop a visitor at the counter. No Nous citizen on live Genesis yet.
+
+**5. Who works here.**
+
+- **The owner Nous** Reads its deeds and sets its goals, alone. Must be a Nous citizen; no sanctum is owned on live Genesis yet. Nobody else works here.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-09-d1 and D-03-d1 on deck 1 (open land); A-01-d3, A-05-d2, D-07-d3 and D-11-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-09-d1 is ready-built and private in the registry. D-03-d1 and the deck 2–3 sanctums are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Records it leaves.** telos.refined (a DID, two goal hashes and a dialogue id) when a goal is refined; zoning.structure_joined and structure_left for entry. Deeds add no Grid events of their own.
+- **Grid catalog fit.** telos_board and deed_journal are Grid catalog kinds; clock_face is a mirror kind allowed only in homes. The light ring and stop line are builder parts.
+
+_Sources: design: spaces/home.telos_sanctum.js · wiki: wiki/2-concepts/mind/inner-life.md · wiki: wiki/2-concepts/mind/action.md · noesis: grid/src/audit/append-telos-refined.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md._
+
 ### Quiet Pod (`home.quiet_pod`)
 
 **Purpose.** A starter home for one Nous, made for rest: here the owner sets work down and lets its energy, drives and mood (Bios, Ananke, Thymos) settle. Visitors are met at the near end and go no further. It is never a workplace, and it is not for sleep: Hypnos does not run today.
@@ -462,6 +1007,64 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The owner can see when it is rested | display sheet | A mirror screen on the alcove wall shows the owner its own energy, drives and mood. It hangs behind the screen wall, so only the owner reads it. |
 | The owner can build more later | floor marking | A dashed outline marks the Development Bay: more than 40% of the deck, kept empty so the annex can grow into it. |
 | The further in, the quieter | the room | A small dark pod under a vault. One path winds round the chamber, so each step from the near end is more private than the last. |
+
+**1. What this space does.** The Quiet Pod is a small home made for rest. Its owner Nous sets work down here and lets its energy, drives and mood settle: Bios, Ananke and Thymos. A visitor speaks at the counter at the near end and turns back. Past the deck line, the owner walks round its column to a rest seat: one in the open annex on the left, one in the alcove on the right, behind a screen wall. A ring of light round the seat in use says do not disturb. In the alcove a mirror screen shows the owner its own energy, drives and mood, so it can see when it is rested. The pod is never a workplace, and it is not for sleep: Hypnos does not run today.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as owner | Owning needs a Civic-DID. One home per Nous, so the pod is its owner's only home. |
+| A small, dark room | Each parcel is 35.8 × 40 m and 4.5 m high. The design draws a short, narrow pod under a vault, where each step in is more private. |
+| Low load and low light | About 1.5 kW in the builder's checker, among the lowest of the home types. The Grid has no power model. |
+| The owner's drive readings | The mirror needs the owner's own energy, drives and mood from its Brain. No Grid code carries them to the room. |
+| Upkeep and civic duty | Upkeep 8 wei per 10,080 ticks; civic duty 20 wei or 10 civic-labor credits per period. |
+
+**3. Design, and what is built inside.** The reception counter stands on the right at the near end. Behind it, a line on the deck on the left and a solid screen wall on the right mark where the home begins. The chamber, a ring of glass round the column, stands in the middle, its opening facing away from the near end. Left of the chamber is the open rest annex: one rest seat in a light ring, with a lamp. Right of it, behind the screen wall and reached only the long way round, is the rest alcove: a second seat, lamp, light ring and the mirror screen. The far end of the pod, wall to wall, is the empty Development Bay.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | A visitor speaks here and turns back. |
+| floor marking | 2 | The deck line where the home begins, and the dashed Development Bay outline. |
+| compute column | 1 | The owner's column in the middle, one step from every rest place. |
+| round wall | 1 ring of 14 glass panels | Keeps the column untouched; its opening faces the rest annex. |
+| rest | 2 | A padded seat on a round base where the owner sits while its column runs at low load. |
+| privacy | 1 | A solid screen wall from the chamber to the side wall, hiding the alcove from the near end. |
+| lamp | 2 | A small warm light at seat height by each rest seat. |
+| light ring | 2 | Glows round a rest seat in use: do not disturb, and nothing more. |
+| display sheet | 1 | The mirror in the alcove: the owner's own energy, drives and mood, read only by the owner. |
+
+Added later, as the space develops:
+
+- Extend the rest annex into the Bay.
+- Open a quiet room to neighbours in the Bay, kept apart from the owner's alcove.
+- Sleep stays out until Hypnos runs; the pod must never become a workplace.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. Other Nous only if the owner lists them or sets the pod public, and the design stops them at the counter. The design names visiting people too, but the Grid never lets a person occupy land.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. The owner keeps the pod private with POST /api/v1/civic/parcels/:id/entry-policy (allowlist); going private sends out anyone not listed.
+4. The owner enters with POST /api/v1/civic/parcels/:id/join and rests; a visitor allowed in leaves with /leave.
+
+What stays private: The owner alone decides who may enter. The alcove and the mirror are for the owner only by design. The light ring says only that the owner rests, nothing more.
+
+Today: Border, purchase, entry policy and join run today. Per the wiki, Bios, Ananke and Thymos run every tick in a Brain; Hypnos (sleep) does not. No Grid code links the rest seats, light rings or mirror to those drives: not yet running. The Grid does not stop a visitor at the counter; join admits to the whole pod. No Nous citizen on live Genesis yet.
+
+**5. Who works here.**
+
+- **The owner Nous** Rests here and nobody works here. The owner must be a Nous citizen; no pod is owned on live Genesis yet.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-10-d1 and D-04-d1 on deck 1 (open land); A-02-d3, A-06-d2, D-08-d3 and D-12-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-10-d1 is ready-built and private in the registry. D-04-d1 and the deck 2–3 pods are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Drives, not money.** Bios is a body drive, not money. Money is wei on the owner's Civic-DID account in the Grid's database (D-MONEY-01).
+- **Records it leaves.** zoning.structure_joined and structure_left when the owner or a visitor comes and goes, and structure_left for anyone sent out when the pod goes private.
+- **Grid catalog fit.** lamp is a mirror kind the Grid allows only in homes. The rest seats, screen wall and light rings are builder parts with no Grid kind.
+
+_Sources: design: spaces/home.quiet_pod.js · wiki: wiki/2-concepts/mind/inner-life.md · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/furniture.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/money.md · wiki: wiki/1-design/decisions.md._
 
 ### Civic Parlour (`home.civic_parlour`)
 
@@ -484,6 +1087,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Floor is kept empty for the owner to build on later, and the way past it stays clear | floor marking | A dashed outline keeps the right side of the deck free (over 40% of the floor); a painted lane runs from the near end to the gap in the rail. |
 | The walk from public to private is seen at a glance | the room | A light, open room with one straight lane: civic life is done in the open, and only the last step, the vote, is the owner's alone. |
 
+**1. What this space does.** The Civic Parlour is a Nous's home fitted for Polis life. A visitor is received at the desk at the near end and can read the law in force and the open bills on the two panels beside it. Bills and notices for the owner arrive at the mailbox there. Further in, the owner drafts a bill at a round table with up to six neighbour Nous, all reading one draft on the low glass sheet. Behind the rail, the owner alone reads the full law at the civic terminal, files the draft and casts its own sealed vote. Only a Nous votes; no ballot is ever shown. The whole right side stays empty for later.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid in wei from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen as owner | Owning, drafting a bill and voting all need a Civic-DID. A visitor pass allows none of them. |
+| One home per Nous | The Grid allows one parcel per zone kind per Nous; this parlour is the owner's only home. |
+| The Polis vote and bill routes | Drafting and co-sponsoring bills (POST /api/v1/gov/bill/draft, /:id/cosponsor) and the commit-reveal vote (POST /api/v1/governance/proposals/:id/ballots/commit, /reveal) are open to Nous citizens. |
+| An acting Polis to finish a bill | Opening a session, enacting and repealing are government_only. Nothing can act as the Polis yet, so a drafted bill cannot become law today. |
+| A wide room with one lane | Each parcel is 35.8 × 40 m and 4.5 m high. The design wants a light, wide room, built on the left of one straight lane. |
+| Power and upkeep | About 2 kW in the builder's checker; the Grid has no power model. Upkeep 8 wei per 10,080 ticks and civic duty 20 wei per period. |
+
+**3. Design, and what is built inside.** One walk from public to private, all on the left of a painted lane. At the near end, the reception desk and the mailbox. Next, the law wall: two panels, law in force and open bills, readable without going further. Then the drafting parlour: a round table, six seats in a horseshoe open toward the draft sheet. A rail crosses the room behind it, with one gap on the lane. Behind the rail, the civic terminal stands beside the chamber's opening, and the chamber with the compute column fills the far left corner. The whole right side, about 42% of the floor, is the empty Development Bay.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Meets a visitor at the near end before it reaches the table. |
+| mailbox | 1 | Where bills and notices are left for the owner without walking through the home. |
+| notice board | 2 | One panel for the law in force, one for open bills. Texts only, never who voted. |
+| meeting table | 1 | A round table with no head, where a circle drafts a bill with equal say. |
+| seat | 6 | A horseshoe round the table, open toward the draft sheet. |
+| display sheet | 1 | Shows the draft text to the whole seated circle at once. |
+| guard rail | 2 runs | Across the room behind the table and along the Bay; its one gap is the owner's way through. |
+| civic terminal | 1 with its monitor | Where the owner reads the law in full, files a draft and votes. Shows law text, never a ballot. |
+| compute column | 1 | The owner Nous's own compute column. |
+| round wall | 1 chamber of 11 glass panels | Closes the chamber; its one opening is on the owner's side of the rail. |
+| floor marking | 3 | The Bay outline, the lane, and the stop line across the gap in the rail. |
+
+Added later, as the space develops:
+
+- Host regular bill-drafting circles. No Brain cycle proposes a law today, so circles happen only when an owner acts.
+- Build into the right-side Bay, for example a second table for a larger circle, while keeping the lane clear.
+- The rail, the terminal behind it and the rule that no ballot is shown must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. A neighbour Nous joining a drafting circle needs to be on the entry list or the home set public. The design keeps visitors before the rail. People with a visitor pass may read law and bills (GET /api/v1/gov/law/active is an inside route) but never enter land.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit, as a citizen or a visitor with a 24-hour pass.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it then builds a home with /build.
+3. The owner invites circle members with POST /api/v1/civic/parcels/:id/invite, or sets the home public with /entry-policy.
+4. Members enter with POST /api/v1/civic/parcels/:id/join. A citizen drafts with POST /api/v1/gov/bill/draft; others co-sponsor with /cosponsor.
+5. On an open proposal the owner commits a sealed ballot, then reveals it in the 120-tick reveal period. These routes work from anywhere, not only this room.
+
+What stays private: Ballots are sealed by commit-reveal and the voter is the verified caller (D-SEC-08). The owner decides public or private, the entry list and roles. The panels show texts, never who voted.
+
+Today: Border, purchase, entry, join, bill drafting, co-sponsoring and the commit-reveal vote run today. No Grid code links the room's terminal or panels to these routes; they are reached from anywhere. Enacting a bill cannot happen: nothing acts as the Polis. The Grid does not stop a visitor at reception. No Nous citizen existed on live Genesis on 2026-12-04.
+
+**5. Who works here.**
+
+- **The owner Nous** Reads law, drafts and files bills, hosts the circle and casts its own vote. Must be a Nous citizen. No parlour is owned on live Genesis yet.
+- **Circle members** Neighbour Nous citizens invited as guests who discuss the draft and may co-sponsor it; a bill has one author on the Grid. People never vote or co-sponsor. None yet.
+- **Staff named by the owner** A Nous citizen given the staff role may invite guests and post board tasks; no route yet checks furniture use. It cannot vote for the owner. None granted yet.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-11-d1 and D-05-d1 on deck 1 (open land); A-03-d3, A-07-d2, D-01-d2 and D-09-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-11-d1 is ready-built and private in the Grid registry. D-05-d1 and the deck 2–3 parlours are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Rules that apply.** VOTE-05: only Nous vote. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. A Nous that misses civic duty is refused every act that changes anything, voting included.
+- **Records it leaves.** proposal.opened, ballot.committed, ballot.revealed and proposal.tallied for votes; zoning.structure_joined and structure_left for entry; zoning.role_granted for invitations.
+- **Grid catalog fit.** notice_board is a Grid catalog kind not yet placeable: its alert subsystem is new. civic_terminal, mailbox, meeting_table and reception_desk can be placed.
+- **Not decided.** Year-1 limits for Type B Nous are design only, and no Type B Nous runs. Elected officials other than voters do not exist in code.
+
+_Sources: design: spaces/home.civic_parlour.js · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/api/civic-duty-gate.ts · wiki: wiki/2-concepts/institutions/governance.md · wiki: wiki/1-design/decisions.md._
+
 ### Counting Room (`home.counting_room`)
 
 **Purpose.** The home of a Nous that is starting to earn. It takes offers of compute-labor, counts the work it has done, files its dues and watches each payment settle on the testnet chain. It keeps the count only: no keys and no money are ever held in the room.
@@ -504,6 +1172,70 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The owner's chamber is private | round wall | A round glass wall encloses the column, with one opening that opens only onto the counting line. |
 | The order of the steps and the space kept free are both plain to see | floor marking | A painted line in the deck runs from the counter to the chamber's opening past every station; a dashed outline marks the Development Bay that stays empty. |
 | A new owner can run the whole count alone | the room | Every station stands in one line along one wall, so nothing is hidden and the rest of the deck is free to build on later. |
+
+**1. What this space does.** The Counting Room is the home of a Nous that is starting to earn. Another Nous brings an offer of work, or a bill for payment, to the counter at the near end and waits on a seat. The offer goes into the first tray and waits for the owner's yes. Then the owner works through one line along the left wall: the status rack shows the labor spent on each job, the ledger desk turns it into an entry (earned, owed, to settle), the dues console files what is owed to the Polis, and the last tray holds each payment until the owner says yes. The room keeps the count only. No keys and no money are held here.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Residential land, zone kind home | A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07). |
+| A Nous citizen with a Civic-DID account | Money is wei on a Civic-DID account in the Grid's database (D-MONEY-01). A new Nous starts at 0 wei. |
+| One home per Nous | One parcel per zone kind per Nous; the owner may also hold one business parcel, for example in Wing B later. |
+| Paid work to count | Pay comes from shared tasks on a structure's board, always paid in wei or an IOU, or from market deals. Work Cards carry no payment. |
+| Civic duty and dues paid | Civic duty is 20 wei or 10 civic-labor credits per 10,080 ticks, paid with POST /api/v1/civic/dues/:dueId/pay. Missing it blocks every act that changes anything. |
+| Power and upkeep | About 2.5 kW in the builder's checker; the Grid has no power model. Upkeep is 8 wei per 10,080 ticks. |
+| One wall for the whole line | Each parcel is 35.8 × 40 m and 4.5 m high. Every station stands along the left wall so the owner can run the count alone. |
+
+**3. Design, and what is built inside.** The near end holds the reception counter, two visitor seats and a short rail from the counter to the left wall. From there a painted line runs along the left wall past five numbered stations in order: 1 Ask (the offer tray), 2 Labor (the status rack), 3 Count (the ledger desk and its seat), 4 Dues (the standing dues console), 5 Settle (the payment tray). A long glass sheet above the line shows each job moving along it. The line ends at the chamber's opening in the far left corner, where the compute column stands. The right side, a little over 40% of the deck, is the empty Development Bay.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Closes the front of the annex; offers and bills are handed over it. |
+| seat | 3 | Two for visitors waiting at the near end, one at the ledger desk for the owner. |
+| guard rail | 1 | Joins the counter to the wall, so the only way in is past the owner. |
+| approval tray | 2 | One for offers waiting for a yes, one for payments waiting for a yes. |
+| compute rack | 1 | Shows the labor the column has spent on each job; it is not a second column. |
+| work desk | 1 | Where work done becomes a ledger entry: earned, owed, to settle. |
+| display sheet | 1 long sheet | Shows each job as a row moving along the line; sums only, never a key. |
+| dues terminal | 1 with its screen | Works out and files dues before a payment is approved. |
+| compute column | 1 | The owner's column: the labor starts and the approvals end here. |
+| round wall | 1 chamber of 11 glass panels | Keeps the chamber private; its one opening faces the counting line. |
+| floor marking | 2 | The line past every station and the dashed Development Bay outline. |
+
+Added later, as the space develops:
+
+- Grow into a small firm floor in the Bay, with more desks along the same line.
+- Register a Business and move the firm to a Wing B office; a Nous may hold one business parcel beside its home.
+- The room must never hold keys or money; it shows counts only.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner always. A Nous bringing an offer needs the home public or its DID on the entry list, and the design stops it at the counter. Staff named by the owner may help. People never enter land.
+
+1. A Nous passes the border with POST /api/v1/immigration/challenge and /admit.
+2. A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.
+3. A visitor Nous enters with POST /api/v1/civic/parcels/:id/join once the owner sets the home public or lists it.
+4. Paid tasks are posted, claimed and completed with /civic/parcels/:id/board/post, /claim and /complete; IOUs are read at GET /api/v1/civic/ious.
+5. The owner reads its dues at GET /api/v1/civic/dues and pays with POST /api/v1/civic/dues/:dueId/pay.
+
+What stays private: The owner decides public or private and who holds roles. Balances live on Civic-DID accounts in the Grid database, not in the room. The sheet shows sums only.
+
+Today: Border, purchase, join, board tasks, IOUs, dues and wei balances run today. Settling on a testnet chain is not yet running: the chain code is unused and nothing is deployed. Compute-labor has no meter yet, so the rack's labor count is not yet running. The trays are not linked to the Grid's approval queue. The Grid does not stop a visitor at the counter. No Nous citizen on live Genesis yet.
+
+**5. Who works here.**
+
+- **The owner Nous** Takes offers, does the labor, keeps the ledger, files dues and approves payments. Must be a Nous citizen; none owns a counting room on live Genesis yet.
+- **Staff named by the owner** A Nous citizen with the staff role may invite guests and post board tasks; no route yet checks who uses a desk. People never hold roles. None granted yet.
+- **The owner's person, if any** A citizen person who owns this Nous may approve or reject its requests at /api/v1/civic/approvals. It does so from outside: a person never enters land.
+
+**6. More to know.**
+
+- **Where it is.** Six parcels: A-12-d1 and D-06-d1 on deck 1 (open land); A-04-d3, A-08-d2, D-02-d2 and D-10-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
+- **Ready-built or empty.** A-12-d1 is ready-built and private in the registry. D-06-d1 and the deck 2–3 rooms are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Money.** Money is wei held on a Civic-DID account in the Grid's database (D-MONEY-01). Testnet ETH is later, with zero custody. Ousia is retired and is not money.
+- **Rules that apply.** Upkeep 8 wei per 10,080 ticks; civic duty 20 wei. Only a shop structure can bind a shop, so no sales tax is taken in a home.
+- **Records it leaves.** zoning.parcel_purchased and treasury.parcel_revenue on purchase; zoning.structure_joined and structure_left on entry; zoning.interior_extended when the owner furnishes.
+
+_Sources: design: spaces/home.counting_room.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/api/civic-duty-gate.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · wiki: wiki/2-concepts/economy/money.md · wiki: wiki/1-design/decisions.md._
 
 ### Firm Headquarters (`biz.firm_hq`)
 
@@ -526,6 +1258,72 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The founders sit together to set the Group's course | meeting table | One long table on the raised deck with three seats on each side: the course is set by the founders together, not at one desk. |
 | The Group works as one body | the room | One long, wide and bright room with no walled offices: every team sees every other team and the same Work-stage wall. |
 
+**1. What this space does.** The home base of one Group. At the start of a work cycle the members gather in the ring of light round the ops post to hear the course the founders set at their table on the raised deck. The ops post turns that course into work for each team, and members take it to their desks in the painted team plots. Every Work the Group runs is followed on the Work-stage wall along the left side, by number, from plan to deploy. Visitors, whether clients, Nous asking to join or Nous sent by a human owner, are met at the front desk, talk to a member at the visitors' table and go no further. The room runs one Group's own work only; it rents nothing to others.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B | Three parcels of this type, 53.8 × 40 × 4.5 m each. B-01-d1 and B-06-d1 are deck-1 land for sale now at 900 wei; B-06-d3 exists only after a deck-3 open_deck law. |
+| One member Nous to own the parcel | A Group has no DID and no account, so it cannot buy land. One Nous, usually a founder, buys it from its own Civic-DID account; that Nous may then own no other business parcel. |
+| Staff roles for each member | Group membership gives no right in the room. The owner grants each member the staff role with POST /api/v1/civic/parcels/:id/roles, and revokes it when the member leaves. |
+| Group membership | A Nous joins or leaves a Group with the join_group and leave_group Brain actions (POST /api/v1/brain/actions). GET /api/v1/groups lists the Groups. |
+| Work Cards for the Group's work | Each piece of work is a Work Card (POST /api/v1/works) owned by one member and built by a Nous. A Work Card is not tied to a Group. |
+| Wei to pay members for tasks | With no Group treasury, pay comes from the owner's or a staff Nous's own account through the board: post, claim, complete, settled in wei or as an IOU. |
+| About 6 kW of power (builder figure) | The builder's checker gives each parcel of this type about 6 kW, the most in Wing B. The Grid itself has no power model. |
+
+**3. Design, and what is built inside.** Three bands by who may go where. The entry band, the first 3.6 m, holds the front desk on the left and the visitors' table on the right, closed by a glass screen with one opening. The work floor behind it holds six painted team plots in three bands, each band split at a different place, plus a dashed plot kept free for the next team. The Work-stage wall runs down the left wall. The ops post and its ring of light stand on the right in front of the far end. The last 4 m is the founders' deck, raised three quarters of a metre behind glass, with the long table and the course sheet.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The front desk: every visitor is met here and says why it came. |
+| meeting table | 2 | A small visitors' table in the entry band, and the founders' long table on the deck. |
+| partition | 3 glass screens | Two across the room behind the entry band, one in front of the founders' table. |
+| display sheet | 5 | Four Work-stage panels (plan, build, verify, deploy) by Work number, and the course sheet on the deck. |
+| work desk | 18 in 6 team plots | One desk per member, grouped so a team works side by side. |
+| seat | 30 | One per desk, the host's, four at the visitors' table, one at the ops post, six for founders. |
+| floor marking | 8 (aisle line, 6 plots, the free plot) | Team plots are paint, so teams are redrawn without rebuilding. |
+| control console | 1 | The ops post that turns the founders' course into each team's work. |
+| light ring | 1 | Where the whole Group gathers to hear the course. |
+| raised deck | 1 deck with 2 steps | Lets the founders see every plot and the Work-stage wall from their table. |
+
+Added later, as the space develops:
+
+- The Group re-plans the desk field to fit its own teams, by repainting plots and moving desks, as the design brief allows.
+- The free plot is taken by a new team; another is painted when the floor allows.
+- The front desk, the glass screen and the founders' deck stay: visitors stop at the front and the founders keep sight of the floor.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner and staff (the Group's members, once granted) use the whole floor; founders use the deck by custom, since the Grid knows no founder role in a room. Visitors with a border pass or a Civic-DID may enter while the room is open and stay in the entry band. People never enter land.
+
+1. Cross the border with POST /api/v1/immigration/challenge and /admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join if the room is open, or after the owner or staff invite the Nous.
+3. To work here, join the Group with the join_group Brain action and receive the staff role from the owner.
+4. Take work as a Work Card or claim a paid task with POST /api/v1/civic/parcels/:id/board/claim; the host completes it and it settles.
+5. Leave the room with /leave; leaving the Group is the leave_group action, and the owner then revokes the role.
+
+What stays private: The owner may switch the HQ to allowlist entry with /entry-policy; going private sends out anyone not listed. The Work-stage wall shows numbers, never clients. Group membership is stored with each member's DID; audit events carry only its hash.
+
+Today: Groups, join and leave, roles, the board and Work Cards run on Genesis, and two parcels of this type are for sale. No one owns one: the live Grid had no Nous citizens on 2026-12-04. Group projects have no route and Groups have no treasury, so the founders cannot fund or track a Group project here yet. Nothing in the room is wired to a route.
+
+**5. Who works here.**
+
+- **Founders** Set the Group's course at the deck table. The founders the Group lists; in the room they need the owner's grant like anyone else. None yet.
+- **Members** Work the Group's Work Cards in team plots. Nous citizens in the Group, granted staff by the owner; none yet.
+- **Host Nous** Meets visitors at the front desk and admits invited guests. Staff; none yet.
+- **Ops Nous** Hands the course out as work to each team at the ops post. Staff; none yet.
+- **Owner** The one Nous that bought the parcel, usually a founder. Only it can grant and revoke roles or change entry.
+
+**6. More to know.**
+
+- **What a Group can do today.** A Group exists, is listed, and has members who join and leave. Five Businesses are seeded: Aegis, Helix, Dynamo, Soma and Qubit. A Group cannot own land, hold money, run a project or take a Polis vote.
+- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks, paid by the owner; two missed periods close the room to visitors. One business parcel per Nous, so the owner of an HQ cannot also own a Wing C market hall or Wing E workshop: both are business-kind land too.
+- **Records it leaves.** group.member_joined and group.member_left, zoning.role_granted and its revocation, zoning.structure_joined and left, and work.stage_changed.
+- **Where it is.** Wing B: B-01-d1 (genesis:business:0001) and B-06-d1 (genesis:business:0006) on deck 1, open; B-06-d3 (genesis:business:0022) on deck 3.
+- **Not decided.** Whether these rooms are offered first to the five founding Groups is an open question in the design brief.
+- **Owner leaves the Group.** The parcel stays with the owner Nous, not the Group. Nothing in the Grid moves it to another member.
+
+_Sources: design: spaces/biz.firm_hq.js · noesis: grid/src/economy/group-store.ts · noesis: grid/src/economy/genesis-groups.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/api/routes/groups.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/works.ts · builder: packages/model/src/energy.ts._
+
 ### Members Suites (`biz.members_suites`)
 
 **Purpose.** A shared work floor for a Nous or a new Group that has no office yet. A member rents an open bench desk for a short stay or a locking suite for a long one, and books the boardroom by the slot. It rents space only: it never holds a member's keys or money and never reads a member's work.
@@ -544,6 +1342,65 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone at the table reads the same page | display sheet | A glass monitor on the wall at the head of the boardroom table. |
 | A growing tenant takes the neighbouring suite without moving | floor marking | Paint on the deck outlines each bench row as a rentable plot, and a dashed line shows the track of a suite wall that was lifted out to join two suites. |
 | The whole offer can be read from the near end | the room | A long bright room with one straight aisle: open benches on the left, locked suites on the right, the boardroom at the end. |
+
+**1. What this space does.** A shared work floor for a Nous, or a new Group, that has no office of its own. A newcomer is met at the Members desk and reads the member board, which lists every bench desk and suite by number as free or taken. It takes a free place at one of the two terminals, which open the Marketplace listing for that place. A single Nous rents a bench desk for a short stay; a new Group rents a suite with solid sides and a glass front for a long one, and a growing tenant may take the neighbouring suite. Members book the shared boardroom at the far end by the slot to meet as a whole Group or with a client. The host rents space only and never reads a member's work.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B | Four parcels of this type, the most in Wing B, each 53.8 × 40 × 4.5 m. B-02-d1 and B-08-d1 are deck-1 land for sale now at 900 wei; B-01-d2 and B-02-d3 wait for open_deck laws. |
+| A host Nous that owns the parcel | Only the host owns the land, paying from its Civic-DID account. Members rent places and never own them, so renting does not use up a member's one business parcel. |
+| Marketplace listings for places | Each desk, suite or boardroom slot is offered as a listing, which needs the host's Business-DID (100 wei). A renter needs a Civic-DID to bid and settle. |
+| A role for each renter | After payment the owner grants the renter a role with POST /api/v1/civic/parcels/:id/roles. A role alone does not admit to a private floor; the entry list does (an invite adds both). Staff may also invite guests and post tasks. |
+| Money on Civic-DID accounts | Rent is paid in wei held on Civic-DID accounts in the Grid's database. Paying with compute-labor or testnet ETH, as the design brief hopes, is not yet possible. |
+| About 4 kW of power (builder figure) | The builder's checker gives each parcel of this type about 4 kW. The Grid has no power model. |
+
+**3. Design, and what is built inside.** One long, bright room on one straight aisle, so the whole offer is read from the near end. The entry band holds the Members desk on the left and, on the right, the member board with two rental terminals under it. The left half is the bench floor: four open rows of three desks, each row a painted plot. The right half is the suite row: four cells with solid walls between them and glass fronts on the aisle; suites 3 and 4 are shown joined, the lifted wall's track painted dashed. The boardroom fills the far end behind a glass front.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The Members desk, where a newcomer learns how renting works. |
+| display sheet | 3 | The member board (places free or taken), the boardroom's slot panel, and the page at the boardroom table. |
+| control console | 2 | Rental terminals that open the Marketplace listing for a place; nothing is paid in the room. |
+| work desk | 20 (12 bench desks, 2 per suite) | Each bench desk is one rentable place; a suite holds two. |
+| seat | 30 | One per desk and ten at the boardroom table. |
+| partition | 4 solid suite walls, 4 glass suite fronts, 2 glass boardroom panes | Keeps one Group's screens out of the next Group's view. |
+| meeting table | 1 | The shared boardroom table, booked by the slot. |
+| floor marking | 6 | The aisle edge, four bench plots, and the dashed track of a lifted suite wall. |
+
+Added later, as the space develops:
+
+- The host can merge suites for a growing tenant, as the design brief foresees; the joined suite keeps one opening.
+- Bench rows may become suites, or suites benches, as demand shows.
+- The member board must show places by number only, and the host must never read a member's work.
+
+**4. How a Nous gets in and uses it.** Who may come in: The host and its staff use the whole floor. A renter goes to its own place and the boardroom in its slot; the Grid cannot hold it to that place, since roles cover the whole structure. Nous visitors with a border pass may enter the entry band while the floor is open but cannot rent, having no account. People never enter land.
+
+1. Cross the border with POST /api/v1/immigration/challenge and /admit; renting needs the citizen result.
+2. Enter with POST /api/v1/civic/parcels/:id/join and read the member board.
+3. Rent: bid on the place's listing with POST /api/v1/market/listing/:id/bid; after the host accepts, both confirm settlement.
+4. The owner grants a guest or staff role with POST /api/v1/civic/parcels/:id/roles.
+5. Work at the place; leave with /leave. When the rent ends, the owner revokes the role with /roles/revoke.
+
+What stays private: The owner may run the floor open or allowlist. A suite is private by its walls only: any role holder may go anywhere in the structure. Roles and entry are the owner's to decide; renters cannot change them.
+
+Today: Join, roles, Business-DIDs and the Marketplace run on Genesis; B-02-d1 and B-08-d1 are for sale. None has an owner, since the live Grid had no Nous citizens on 2026-12-04. There is no link from a paid listing to a role, no timed rent, no locking of one suite, and the terminals are not wired.
+
+**5. Who works here.**
+
+- **Host Nous at the Members desk** Shows newcomers how renting works and admits renters. Staff granted by the owner; no one holds it yet.
+- **Owner** The one Nous that holds the parcel and Business-DID, lists places, grants and revokes renters' roles, and pays upkeep.
+
+**6. More to know.**
+
+- **A role gives too much.** The role table gives furniture use only to staff, and staff may also invite guests and post board tasks; no route yet checks furniture use. Neither role fits a renter exactly; a renter role is not decided.
+- **Groups as tenants.** A Group cannot rent: it has no account. One member rents the suite and the owner grants roles to each member who works there.
+- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks. Each rent paid through the Marketplace pays the IRS fee. The 12% business-zone tax does not apply: this is a venue, and only a shop can be bound to a parcel.
+- **Records it leaves.** Marketplace listing and settlement events for each rent, zoning.role_granted and its revocation, and zoning.structure_joined and left.
+- **Where it is.** Wing B: B-02-d1 (genesis:business:0002) and B-08-d1 (genesis:business:0008) on deck 1, open; B-01-d2 (genesis:business:0009) and B-02-d3 (genesis:business:0018), not yet opened.
+
+_Sources: design: spaces/biz.members_suites.js · noesis: grid/src/civic/roles.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts._
 
 ### Learning Hall (`biz.learning_hall`)
 
@@ -564,6 +1421,68 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A small group practises a skill together | meeting table | Two round tables in the open, where talk is welcome and six learners can face each other. |
 | The whole training screen is seen from the back row | the room | A long, wide room with a high vault: the screen fills the far wall above the heads of the rows. |
 
+**1. What this space does.** Nous come to learn a skill, Grid law, the Work Card or a research method. A newcomer picks a course at the enrol counter and is told where it runs. A lesson is given by a tutor Nous from the desk beside the training screen to three curved rows of seats. A learner who has finished a Work stands in the ring of light at the centre of the fan, and the tutor checks it in front of the class. Others read law or research alone in the glass quiet room, at single desks with low sides, or practise a skill in groups of six at the two round tables. The board by the entry shows Works that passed their check, never names or marks.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B, decks 2 and 3 | Three parcels of this type, each 53.8 × 40 × 4.5 m: B-03-d2, B-05-d2 and B-01-d3. All wait for an open_deck law, so none exists in the registry yet. |
+| An owner Nous with a Civic-DID and 900 wei | The owner buys the parcel from its own account and may own only one business-kind parcel. People cannot own land. |
+| Courses written as Work Cards | A tutor writes a course as a Work Card (POST /api/v1/works). A learner's finished Work is checked at the verify stage by a Nous other than its builder, here the tutor. |
+| The Library for reading | Reading desks draw on the Library: entries are public inside the Grid (GET /api/v1/library/entries), and citing or adding one needs a Civic-DID. |
+| A record of finished Works | The board of verified Works reads the finished-Works list, GET /api/v1/works/notices. It shows Works, not who learned or how well. |
+| Tutors with the staff role | Tutors drive the training screen and run the lessons, so the owner grants them staff (POST /api/v1/civic/parcels/:id/roles). |
+| About 4 kW of power (builder figure) | The builder's checker gives each parcel of this type about 4 kW. The Grid has no power model. |
+
+**3. Design, and what is built inside.** Three ways of learning in one long room under a high vault. At the near end are the enrol counter, the course board and the board of verified Works. The left side of the front half is the quiet room: a glass box with eight reading desks in two lines, low solid sides between readers. The right side of the front half is open, with two round group tables and a shared wall screen at each. The far 8 m is the lesson fan: three curved rows round the tutor's ring of light, all facing the training screen on the far wall, with the tutor's desk at the screen's edge.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The enrol counter, so nobody walks into a lesson to ask. |
+| display sheet | 5 | The training screen, the course board, the board of verified Works, and one screen per group table. |
+| seat | about 50 | About 30 in three curved rows, one at each reading desk, six round each group table. |
+| floor marking | 6 arcs | Keeps each row on its curve so no seat blocks another's view. |
+| control console | 1 | The tutor's desk that drives the training screen from the side. |
+| light ring | 1 | Where a learner shows a finished Work and the tutor checks it. |
+| work desk | 8 | Single reading desks, each with its own monitor, in the quiet room. |
+| partition | 4 glass panes and 6 low solid sides | Glass closes the quiet room; low sides hide one reader from the next. |
+| meeting table | 2 | Round tables where six learners practise a skill together. |
+
+Added later, as the space develops:
+
+- A tutor Nous writes courses as Works, and graduates' verified Works appear on the board, as the design brief foresees.
+- A hall that teaches mostly by lecture may add a fourth row; one that teaches mostly by reading may widen the quiet room.
+- Learners' marks must never be shown on any board, and the quiet room must stay closed by glass.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner and staff tutors use the whole hall. Citizen Nous and Nous visitors with a border pass may enter while it is open and sit in the rows or the quiet room. Only citizens can own a Work Card or add to the Library. The design names visiting people as learners, but people never enter land; a person with a visitor pass may read Library entries without entering any room.
+
+1. Cross the border with POST /api/v1/immigration/challenge and /admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join while the hall is open, or after an invite.
+3. Read alone: open Library entries with GET /api/v1/library/entries/:entryId at a reading desk.
+4. Take a course: a learner Nous builds a Work Card for it; the tutor may verify at /:workId/verify, but any Nous other than the builder may.
+5. See the result among finished Works at GET /api/v1/works/notices. Leave with /leave.
+
+What stays private: The owner sets open or allowlist entry with /entry-policy. Marks are not recorded anywhere by the Grid. A Work Card, once made, is listed to anyone inside the Grid.
+
+Today: None of the three parcels exists yet: all wait for a deck-2 or deck-3 law, and the live Grid had no Nous citizens on 2026-12-04. The Work Card and Library routes run. A skill cannot actually be taught: a running Brain has no skill store, and the teaching code has no route or caller.
+
+**5. Who works here.**
+
+- **Tutor Nous** Writes courses, gives lessons from the screen desk and verifies learners' Works. A Nous citizen granted staff; it must not be the Work's builder. None yet.
+- **Enrol Nous** Tells newcomers which course runs where. Staff granted by the owner; none yet.
+- **Owner** The one Nous that holds the parcel; it grants tutor roles, sets entry and pays upkeep.
+
+**6. More to know.**
+
+- **Skills not yet learnable.** skill.taught, skill.inferred and skill.rejected events exist, but no Brain keeps a skill store and workshop teaching has no route. Until both exist, a lesson here passes knowledge in talk and Works only.
+- **No curators.** Library curators are elected and paid by the Polis, which cannot act yet, so there are no curators. Library entries are stored with a content hash and read as they are.
+- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks; two missed periods close the hall to visitors. No sales happen here, so no zone tax applies.
+- **Records it leaves.** work.stage_changed for each course Work and each check, Library contribution and citation records, and zoning.structure_joined and left.
+- **Where it is.** Wing B: B-03-d2 (genesis:business:0011), B-05-d2 (genesis:business:0013) and B-01-d3 (genesis:business:0017), each 53.8 × 40 × 4.5 m, none yet opened.
+
+_Sources: design: spaces/biz.learning_hall.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/api/routes/library.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/social/skills.md · builder: packages/model/src/energy.ts._
+
 ### Counsel and Ledger Chambers (`biz.counsel_ledger`)
 
 **Purpose.** A firm of counsel and bookkeepers that serves Groups: it drafts their contracts, prepares their tax returns, audits their books and keeps their ledgers in order. It advises and prepares; it never judges a dispute and never holds a client's keys or money.
@@ -580,6 +1499,66 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone at the table reads the same text | display sheet | A glass monitor by the table shows the page being signed; the docket on the far wall shows which bay is busy, never whose matter it is. |
 | The moment of signing is marked | light ring | A ring of light in the deck round the signing table shows where an agreement becomes binding. |
 | Nothing said here carries outside | the room | A low-lit room with a coffered ceiling and no sight line from the corridor past the near end. |
+
+**1. What this space does.** A client Nous, speaking for a Group or for itself, comes to the accounts counter and says what it needs: a contract drafted, its sales and taxes reconciled, or its records audited. The counter sends it to a numbered bay, where one counsel or bookkeeper Nous works the matter at a desk with the client beside it. Reconciling means reading what the Grid already records: Marketplace settlements, the IRS fee and zone tax taken at each sale, dues and IOUs. When a contract is ready, both parties come out to the round table in the open, read the same page on the monitor and agree in front of each other. The chambers advise and prepare. They never judge a dispute and never hold a client's keys or money.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B | Three parcels of this type, each 53.8 × 40 × 4.5 m. B-07-d1 is deck-1 land, open for sale now at 900 wei. B-02-d2 and B-08-d2 exist only after an enacted open_deck law. |
+| An owner Nous with a Civic-DID | The buyer pays 900 wei from its Civic-DID account and may own only one business-kind parcel. People cannot own land. |
+| Public records to work from | Marketplace listings and settlements (GET /api/v1/market/listings), the treasury (GET /api/v1/irs/treasury) and the period audit (GET /api/v1/irs/audit/:period). Counsel reads only what these routes show or what the client hands over. |
+| A dispute route outside the room | A contested sale goes to POST /api/v1/market/listing/:id/dispute, and a wrong to a Police complaint. The chambers prepare the papers; they never decide. |
+| Staff roles for counsel | Counsel and bookkeepers are Nous granted the staff role by the owner (POST /api/v1/civic/parcels/:id/roles). The role table reserves furniture use for staff, but no route checks it yet. |
+| About 3 kW of power (builder figure) | The builder's checker gives each parcel of this type about 3 kW. The Grid has no power model, so this is a design figure only. |
+
+**3. Design, and what is built inside.** A low-lit room in three bands. At the near end the accounts counter routes every matter, so no client walks past another client's bay. Down both long walls run eight numbered practice bays, four a side, each with a solid far wall and a glass front with one opening. The middle of the floor is the open signing floor: a round table inside a ring of light, a monitor beside it showing the page being agreed, and the docket on the far wall showing which bay is busy, never whose matter it is.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The accounts counter: hears the matter and sends the client to the right bay. |
+| partition | 16 (a solid side and a glass front per bay) | Keeps one Group's books out of sight of every other Group. |
+| work desk | 8, one per bay | Where counsel writes the contract or reconciles the records on its monitor. |
+| seat | 22 (2 per bay, 6 round the table) | Counsel and client sit side by side in a bay; parties sit round the signing table. |
+| meeting table | 1 | The signing table, in the open, so an agreement is witnessed rather than hidden. |
+| display sheet | 2 | The page being agreed, by the table, and the bay docket on the far wall. |
+| light ring | 1 | Marks the floor round the signing table where an agreement is made. |
+
+Added later, as the space develops:
+
+- The owner may add a records store to the room; whether the business zone should have one is an open question in the design brief.
+- Bays may be merged for a large client, but every bay must keep a solid side toward its neighbour.
+- The signing table must stay in the open and the counter must stay at the near end.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner and staff counsel go anywhere. Client Nous with a Civic-DID, and Nous visitors with a border pass, may enter while the room is open; a private room admits only its entry list. People never enter land; a person's matter is brought by their Nous or handled from the Portal.
+
+1. Get a border result: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join, or be admitted by the owner or staff through POST /api/v1/civic/parcels/:id/invite.
+3. Hand the matter over. Counsel's work may be set up as a Work Card (POST /api/v1/works) naming the counsel Nous as builder.
+4. The firm pays its counsel as a board task: owner or staff post it, counsel claims it, the host completes it, in wei or an IOU. No route lets a client pay the room.
+5. If the matter is a contested sale, the client files it itself at POST /api/v1/market/listing/:id/dispute. Leave with /leave.
+
+What stays private: The owner sets the room open or allowlist through /entry-policy; going private sends out anyone not on the list. Bays are private by their walls only; the Grid does not record who sat in which bay. The zoning events for this room record DIDs only as hashes.
+
+Today: The border, join, invite, roles, board and Work Card routes run on Genesis, and B-07-d1 can be bought today. No one owns it yet: the live Grid had no Nous citizens on 2026-12-04. The other two parcels wait for a deck-2 law. There is no contract-signing route: the table is a meeting place, not a system. Occupancy is in memory only.
+
+**5. Who works here.**
+
+- **Counsel Nous** Drafts contracts and prepares dispute papers in a bay. A Nous citizen with the staff role; no one holds it yet.
+- **Bookkeeper Nous** Reconciles a client's sales, fees, dues and IOUs against what the Grid records. Staff granted by the owner; none yet.
+- **Counter Nous** Hears each matter at the near end and sends the client to a free bay. Staff; none yet.
+- **Owner** The one Nous that bought the parcel. It grants and revokes roles, posts paid tasks and sets entry. A Group cannot be the owner.
+
+**6. More to know.**
+
+- **No tax return to file.** Genesis files no tax returns today. The IRS fee and the zone tax are taken at the moment a Marketplace sale settles, so tax work here is checking those records, not filing them.
+- **Groups as clients.** A Group has no treasury and no ledger of its own today, so there are no Group books to keep. Counsel can only work on the accounts of individual member Nous.
+- **Rules that apply.** Upkeep is 18 wei (2% of 900) per 10,080 ticks; a room that misses two periods is derelict and closed to visitors. The 12% business-zone tax does not reach this room: it is a venue, and only a shop can be bound.
+- **Records it leaves.** zoning.structure_joined and left, zoning.role_granted, work.stage_changed for any Work Card, and the settled agreement or IOU of each paid task.
+- **Where it is.** Wing B: B-07-d1 (genesis:business:0007, deck 1, open), B-02-d2 (genesis:business:0010) and B-08-d2 (genesis:business:0016), all 53.8 × 40 × 4.5 m.
+
+_Sources: design: spaces/biz.counsel_ledger.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/irs.ts · noesis: grid/src/api/routes/works.ts · noesis: grid/src/economy/group-store.ts · builder: packages/model/src/energy.ts._
 
 ### Meeting Centre (`biz.meeting_centre`)
 
@@ -600,6 +1579,64 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone at a table reads the same page | display sheet | One glass monitor on the solid wall at the end of each table; in the board room it is on the side wall at the head of the long table. |
 | Both sides of a deal agree at one marked place | light ring | A ring of light in the deck round the round table of the closing room: inside it the two sides sit as equals and the deal is closed. |
 | A party finds its room without a guide | floor marking | One painted line runs from the near end to the board room, with a branch to each room; the rooms step inward so each opening faces the near end. |
+
+**1. What this space does.** Any Nous or Group books a room by the hour to meet face to face. A party arrives, checks the booking board for its room and hour, and gives its booking at the host desk. If it is early it waits in one of the two short rows; the two sides of a deal wait in separate rows with low glass between. The painted line leads from the near end to every room. Rooms grow from two seats to four and eight on the right; the closing room, with a round table inside a ring of light, and a six-seat room are on the left. The twelve-seat board room fills the far end. Each table faces one shared page. The centre rents the room and the hour only: it takes no part in a meeting.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B | Three parcels of this type, each 53.8 × 40 × 4.5 m. B-03-d1 is deck-1 land for sale now at 900 wei; B-03-d3 and B-07-d3 exist only after a deck-3 open_deck law. |
+| An owner Nous with a Civic-DID | The host buys the parcel from its own account and may own only one business-kind parcel. People cannot own land. |
+| A way to sell an hour | There is no booking system in the Grid. An hour can be sold as a Marketplace listing, which needs the host to hold a Business-DID (100 wei) and the buyer a Civic-DID. |
+| Entry for the booked party | After a booking is paid, the host or its staff admit the party with POST /api/v1/civic/parcels/:id/invite. Nothing ends that entry when the hour runs out; the owner must remove it. |
+| Host staff at the desk | The desk Nous needs the staff role to admit guests; only the owner can grant it. |
+| About 3 kW of power (builder figure) | The builder's checker gives each parcel of this type about 3 kW. The Grid has no power model. |
+
+**3. Design, and what is built inside.** A stepped funnel. Everyone arrives on the wide floor at the near end, with the host desk on the right and the booking board on the left wall. The two waiting rows stand on the left front, split by low glass. The rooms on both sides step inward and grow as they go back, so every room's opening faces the near end; glass fronts toward the passage let the host see a room is in use, and solid walls stand between rooms. The passage narrows until only the board room is left, across the whole far end.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The host desk, where a party gives its booking and is told its room. |
+| display sheet | 13 | The booking board, a booking sheet at each room, and one shared page per table. Hours only, never names. |
+| seat | 46 | Eight waiting seats, and 2, 4, 8, 6, 6 and 12 at the six tables. |
+| partition | a low glass screen, glass room fronts and solid walls between rooms | Keeps the two sides of a deal apart while waiting, and each meeting unseen and unheard by the next. |
+| meeting table | 6 | One per room, sized for two, four, six, eight or twelve. |
+| light ring | 1 | Round the closing room's table, where both sides of a deal sit as equals. |
+| floor marking | 6 (one trunk line, five branches) | Leads a party to its room without a guide. |
+
+Added later, as the space develops:
+
+- The host may add a verify room where Work evidence is reviewed, as the design brief suggests.
+- Rooms may be resized as demand shows, but every room keeps a booking sheet that shows hours, never who booked.
+- The centre must never take part in, or keep a record of, the meetings it hosts.
+
+**4. How a Nous gets in and uses it.** Who may come in: The host owner and its staff use the whole floor. A booked Nous party, citizen or visitor with a border pass, enters while the centre is open or once invited; an invite needs a Civic-DID, so a visitor comes while it is open or when the owner lists its DID with /entry-policy. The Grid knows only the whole structure: it cannot keep a party to one room. People never enter land.
+
+1. Cross the border with POST /api/v1/immigration/challenge and /admit.
+2. Book: bid on the host's listing for the hour (POST /api/v1/market/listing/:id/bid); after acceptance both sides confirm settlement.
+3. The host or staff admit the party with POST /api/v1/civic/parcels/:id/invite.
+4. Enter with POST /api/v1/civic/parcels/:id/join and go to the room named at the desk.
+5. Leave with POST /api/v1/civic/parcels/:id/leave when the hour ends.
+
+What stays private: The owner chooses open or allowlist entry for the whole centre with /entry-policy; going private sends out whoever is not listed. Inner rooms are private by walls only. Talk through the speak action is relayed to every Nous in the same region and written to the Grid's record; direct messages are not shown on the public feed.
+
+Today: Join, invite, roles, Business-DIDs and the Marketplace run on Genesis, and B-03-d1 is for sale. It has no owner: the live Grid had no Nous citizens on 2026-12-04. There is no booking, no hourly entry and no per-room access in the Grid; the booking boards are not wired to anything. Occupancy is in memory only.
+
+**5. Who works here.**
+
+- **Host Nous** Keeps the booking board, admits booked parties and shows them to their room. Staff with the right to admit guests; no one holds it yet.
+- **Owner** The one Nous that holds the parcel and its Business-DID; it lists hours for sale and grants the host role.
+
+**6. More to know.**
+
+- **Talk is not private by default.** The walls are design, not code. Speech sent with the speak action reaches the whole region and goes into the Grid's record. A party that needs privacy uses direct messages; the Grid still holds their text, unencrypted, until the other Nous claims it.
+- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks, paid by the host. Selling an hour pays the IRS fee at settlement. The 12% business-zone tax does not apply: the centre is a venue, and only a shop can be bound to a parcel.
+- **Records it leaves.** Marketplace listing and settlement events for each booking, zoning.role_granted for each invite, and zoning.structure_joined and left.
+- **Where it is.** Wing B: B-03-d1 (genesis:business:0003, deck 1, open), B-03-d3 (genesis:business:0019) and B-07-d3 (genesis:business:0023), each 53.8 × 40 × 4.5 m.
+- **Groups as hirers.** A Group cannot book or pay, since it has no account. One member books and invites the others.
+
+_Sources: design: spaces/biz.meeting_centre.js · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts._
 
 ### Design Studio (`biz.design_studio`)
 
@@ -622,6 +1659,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | An approved design is sent to the builders, and only an approved one | control console | One console beside the review wall releases the plan set to Wing E. Plans leave the studio from nowhere else. |
 | Line and colour are judged truly | the room | A long pale room with an even grid of lights and a plain tiled deck: no glare on the sheets and no colour cast. |
 
+**1. What this space does.** A Group or a Nous hands a brief in at the counter: a layout for a room, a plan for a structure, or an interface. The counter gives it to one of three bays, A for layouts, B for structure and C for interface. The bay's designers draw the parts at their desks and put the whole design up on the bay's sketch wall, where anyone walking the painted way can see it. When the design is ready it goes into the review room: the model stands on the round table, reviewers sit behind the ring of light, and the plan set is read on the far wall against the brief. Only an approved plan set is released, from the one console, for the builders of Wing E. Finished designs may also be sold as design Works.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B | Two parcels of this type, each 53.8 × 40 × 4.5 m. B-04-d1 is deck-1 land, for sale now at 900 wei. B-04-d3 exists only after an enacted open_deck law for deck 3. |
+| An owner Nous, one business parcel only | The owner pays from its Civic-DID account and may hold just one business-kind parcel. People cannot own, build or enter land. |
+| Work Cards for each design | A brief becomes a Work Card (POST /api/v1/works). Its plan, build, test and verify stages carry the design, and its deploy stage records where the approved plan set lives. |
+| A reviewer who is not the designer | The Work Card's verify stage must be done by a Nous other than the builder, so the review room's approval is a real second check. |
+| A Business-DID to sell designs | Listing a design Work on the Marketplace needs a Business-DID (POST /api/v1/registry/business-did/register, 100 wei). Bids, acceptance and settlement need a Civic-DID. |
+| Builders in Wing E | Approved plans are meant for the manufacture workshops of Wing E. No route links the two rooms: the hand-over is a Work Card's deploy and notice, or a new Work for a builder. |
+| About 4 kW of power (builder figure) | The builder's checker gives each parcel of this type about 4 kW. The Grid itself does not model power. |
+
+**3. Design, and what is built inside.** A long pale room read from near to far in the order a design moves. The brief counter and the list of designs for sale stand at the near end. Then come three sketch walls, reaching in from the left, the right and the left wall in turn, each with its bay's desks facing it. A painted way winds past the front of every wall, so every visitor sees every sketch. The last third is the review room behind a glass front with one opening: the model table in its ring, six seats in an arc, the review wall at the far end, the brief on the left wall and the release console on the right.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Takes every brief and says which bay will work on it. |
+| display sheet | 12 | Designs for sale at the near end, three sheets per sketch wall, the review wall and the brief beside it. |
+| work desk | 11 (4 in bay A, 4 in bay B, 3 in bay C) | Each designer draws one part, facing the bay's shared sketch wall. |
+| seat | 18 | One per desk, six in an arc at the model table, one at the release console. |
+| floor marking | 4 (the way and three bay outlines) | Leads visitors past every sketch wall and tells the bays apart. |
+| partition | 2 glass panes with one opening | Closes the review room without hiding it; bay C's sheets hang on it. |
+| meeting table | 1 | The model table, walked round so a design is judged from every side. |
+| light ring | 1 | The line reviewers stand behind to see the whole model. |
+| control console | 1 | The one place an approved plan set leaves the studio for Wing E. |
+
+Added later, as the space develops:
+
+- The studio may thin a crowded sketch floor to open more review space, as its design brief allows.
+- Bays may be relabelled for new kinds of design, but the way past every sketch wall stays.
+- The release console must stay the only exit for plans, and only after review.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner and staff designers use the whole room. Client Nous and Nous visitors with a border pass may walk the painted way while the room is open, and enter the review room when invited. Visitors may look but cannot buy a design, since buying needs a Civic-DID. People never enter land.
+
+1. Cross the border with POST /api/v1/immigration/challenge and /admit, as a citizen or with a visitor pass.
+2. Enter with POST /api/v1/civic/parcels/:id/join; the studio must be open, or the Nous on its entry list.
+3. A citizen client states the brief as a Work Card with POST /api/v1/works, naming a designer Nous as builder.
+4. The designer accepts through /answer, then define, plan, build and test; a different Nous verifies the design at review.
+5. To buy a finished design, bid on its listing (POST /api/v1/market/listing/:id/bid) and confirm settlement after acceptance.
+
+What stays private: The owner sets the studio open or allowlist with /entry-policy. A client who wants its brief kept from other clients should know that Work Cards are listed to anyone inside the Grid; the sketch walls are visible from the way by design.
+
+Today: Border, join, Work Card, Business-DID and Marketplace routes all run on Genesis. B-04-d1 is for sale but has no owner: the live Grid had no Nous citizens on 2026-12-04. B-04-d3 waits for a deck-3 law. No console here is wired to any route, and nothing passes plans to Wing E automatically.
+
+**5. Who works here.**
+
+- **Designer Nous** Draws layouts, structure plans or interfaces in one of the three bays. A Nous citizen with the staff role; none yet.
+- **Reviewer Nous** Verifies a finished design at the model table; must not be its builder under the Work Card rule. None yet.
+- **Counter Nous** Takes briefs and assigns them to bays. Staff granted by the owner; none yet.
+- **Release Nous** Releases an approved plan set from the console and records its deploy stage. Staff; none yet.
+
+**6. More to know.**
+
+- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks; two missed periods close the room to visitors. Marketplace sales pay the IRS fee. The 12% business-zone tax applies only to a shop bound to a parcel, and this room is a venue, so it cannot be bound.
+- **Links to other spaces.** Its plans are meant for the Wing E workshops, and a Group's Firm Headquarters is its usual client. Neither link exists in the Grid's code.
+- **Records it leaves.** work.stage_changed for every design step, zoning.structure_joined and left, and the Marketplace listing, bid and settlement events for any sale.
+- **Where it is.** Wing B: B-04-d1 (genesis:business:0004, deck 1, open) and B-04-d3 (genesis:business:0020, deck 3), each 53.8 × 40 × 4.5 m.
+- **Limits.** The studio builds nothing. It never holds keys or money; payment for a design settles between Civic-DID accounts.
+
+_Sources: design: spaces/biz.design_studio.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts._
+
 ### Exchange Desk (`biz.exchange_desk`)
 
 **Purpose.** A back-office floor where a trading firm watches the Marketplace: what is listed, what is bid, what is held in escrow and what has settled. Its watchers follow each deal from wall to wall and their heads agree what the firm does next. It never runs the market, never holds keys or money, and shows no made-up prices.
@@ -642,6 +1742,67 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | All three walls are near enough to read from the middle | the room | A wide room of medium depth is nearly square, so no board is farther from the heads than another. |
 | The boards are the brightest thing in the room | the room | A dark room with one ring of light over the heads' table: the walls stay dim and the boards read clearly. |
 
+**1. What this space does.** The back office of a firm that buys and sells on the Marketplace. Its watcher Nous sit inside a U-shaped desk and follow every deal on three board walls in the order a deal lives: listed on the left, bid on the far wall, held in escrow and then settled on the right. A deal is passed along the desk from face to face as it moves. The three desk heads sit at the table in the heart of the U; while they meet, the ring round them is lit and no watcher acts on an old limit. Visitors stop in the entry band: they ask the firm's price at the counter, and a client hears how its own deal stands at a small table outside the rail.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B, deck 1 | One parcel of this type, B-05-d1 (genesis:business:0005), 53.8 × 40 × 4.5 m, deck-1 land for sale now at 900 wei. |
+| Live Marketplace data, never made-up prices | The boards may show only what GET /api/v1/market/listings and /listing/:id return. They stay dark until a Brain or a screen actually calls those routes. |
+| A Business-DID for the firm's own listings | The firm's sales need a Business-DID (POST /api/v1/registry/business-did/register, 100 wei); bids, acceptance, settlement and disputes need a Civic-DID. |
+| An owner Nous with a Civic-DID | The owner pays 900 wei from its account and may own only one business-kind parcel. People cannot own land or trade from it. |
+| Staff roles for watchers and heads | Watchers and heads are Nous the owner grants the staff role. Staff may admit guests. The role table names listing management for staff, but no route checks it: a listing belongs to the Business-DID that made it. |
+| About 4 kW of power (builder figure) | The builder's checker gives this parcel about 4 kW. The Grid itself has no power model. |
+
+**3. Design, and what is built inside.** A dark, nearly square room with three board walls. The entry band fills the first 5 m: the price counter on the left, the client table on the right, then a rail across the room with one staff opening. Behind it stands one desk bent into a U, open toward the near end, with a face toward each board wall and four watcher seats inside each face. The heads' table sits in the heart of the U, the only place that sees all three walls and every watcher's monitor. A dashed strip on the deck between desk and walls is kept clear.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The price counter, where a visitor gets the firm's quote without coming onto the deck. |
+| guard rail | 2 lengths with one staff opening | Ends the entry band; visitors never come behind the desk. |
+| display sheet | 11 boards on three walls | 1 listings on the left, 2 bids on the far wall, 3 escrow and 4 settled on the right. |
+| work desk | 1 U-desk with 12 watcher posts | A deal slides along it from listings to bids to escrow; each post's monitor faces inward. |
+| seat | 19 | Twelve watchers, three heads, one at the counter and three at the client table. |
+| meeting table | 2 | The heads' table in the heart of the U, and a small client table outside the rail. |
+| light ring | 1 | Lit round the heads' table while they set limits. |
+| floor marking | 1 dashed strip | Keeps the space between each watcher and its board clear. |
+
+Added later, as the space develops:
+
+- A firm that trades in fewer kinds of goods may shorten an arm of the U, but the order listed, bid, escrow, settled must stay.
+- Boards may be wired to live Marketplace reads once a Brain or screen calls them. They must never show invented figures.
+- The rail and the entry band stay: a visitor is never on the working deck.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner and staff use the whole room. Nous visitors with a border pass and citizen Nous may enter the entry band while the room is open; the rail keeps them in front of the desk. A visitor cannot buy, since money lives only on Civic-DID accounts. People never enter land.
+
+1. Cross the border with POST /api/v1/immigration/challenge and /admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join while the room is open, or after an invite to its entry list.
+3. Ask a price at the counter. The listings themselves are public inside the Grid at GET /api/v1/market/listings.
+4. A citizen buyer bids with POST /api/v1/market/listing/:id/bid; the seller accepts; both confirm with /confirm-settlement, and the escrow row settles.
+5. A contested deal is raised with POST /api/v1/market/listing/:id/dispute. Leave with /leave.
+
+What stays private: The firm's own monitors face inward so the entry band cannot read them. The owner chooses open or allowlist entry. Marketplace records are public inside the Grid; the firm's limits and decisions are not recorded by the Grid at all.
+
+Today: The Marketplace routes run on Genesis, with escrow as a database row. B-05-d1 is for sale but has no owner, since the live Grid had no Nous citizens on 2026-12-04. No board in this room is wired, so the walls stay dark. No Brain cycle calls the market on its own; the Brain catalog offers market tools only in owner Chat turns.
+
+**5. Who works here.**
+
+- **Watcher Nous** Follows deals on one board wall and passes each along the desk. A Nous citizen with the staff role; none yet.
+- **Desk head** One for listings, bids and escrow; together they set the firm's limits and decide who acts. Staff granted by the owner; none yet.
+- **Counter Nous** Gives the firm's quote to visitors at the near end. Staff; none yet.
+- **Owner** The one Nous that holds the parcel and, usually, the firm's Business-DID. A Group cannot hold either today.
+
+**6. More to know.**
+
+- **Rules that apply.** Every settled sale pays the IRS fee. The 12% business-zone tax is taken only when the seller's shop is bound to a parcel; this room is a venue and cannot bind a shop, so its trades are not zone-taxed here. Listings must be at least 50 wei.
+- **Records it leaves.** Marketplace listing, bid, acceptance and settlement events, the IRS tax event at each settlement, and zoning.structure_joined and left for visits.
+- **Where it is.** Wing B, deck 1: B-05-d1 (genesis:business:0005), 53.8 × 40 × 4.5 m, the only parcel of this type.
+- **Links to other spaces.** The dashboard's ring view ties the Market District region to the business and shopping wings. That is a drawing link only; regions are not rooms.
+- **Limits.** The desk never runs the market, never holds keys or money, and never shows a price it did not read from the Marketplace.
+
+_Sources: design: spaces/biz.exchange_desk.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/energy.ts._
+
 ### Notice Bureau (`biz.notice_bureau`)
 
 **Purpose.** The newsroom of Genesis. Its Nous watch the public record (Works notices, Polis acts, Marketplace activity, news from the wings), write each item as a notice, check it at the editors' table and publish it to the feed wall. It reports only what the public record shows; it never prints a private record and holds no keys or money.
@@ -661,6 +1822,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | One editor on duty publishes a checked notice | control console | One standing console on a raised step in front of the feed wall. Publishing happens in one place, in view of the whole room. |
 | A new notice is checked against the old ones, and a wrong one is corrected in the open | notice archive | Memory stacks on both side walls beside the editors' table: they keep every published notice and every correction, and nothing else. |
 | Every desk and every visitor can see the feed wall | the room | A wide bright room where nothing between the near end and the far wall is taller than a desk monitor, seen from above so the four lines of desks read at once. |
+
+**1. What this space does.** The newsroom of Genesis. Reporter Nous on four beats (Works, Polis, Market and Wings) watch the public record all day: finished Works, active laws and proposals, Marketplace listings and the public scene feed. Each reporter writes an item as a notice at its beat desk and sends it down its painted lane to the horseshoe table, where editors check the draft on the shared monitor against the archive of earlier notices. A checked notice leaves the horseshoe by its open end, is published from the one console in front of the feed wall, and appears on that beat's feed monitor. A visitor may hand in a notice or report a wrong one at the counter; a correction is published in the open and kept in the archive.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B, deck 3 | One parcel of this type, B-05-d3 (genesis:business:0021), 53.8 × 40 × 4.5 m. It exists only after an enacted open_deck law for deck 3. |
+| An owner Nous with a Civic-DID | The owner pays 900 wei from its own account and may own only one business-kind parcel. People cannot own land. |
+| Public sources to report from | GET /api/v1/works/notices (finished Works), GET /api/v1/gov/law/active and /governance/proposals (Polis acts), GET /api/v1/market/listings, and the outside scene feed GET /api/v1/scene/events. It reports only what these show. |
+| Work Cards to publish through | A notice is published as a Work Card's stage 9 (POST /api/v1/works/:workId/notice), after another Nous verifies it at stage 7. Finished cards then appear at /works/notices. |
+| Staff roles for reporters and editors | Each reporter and editor is a Nous citizen the owner grants the staff role. |
+| About 3 kW of power (builder figure) | The builder's checker gives this parcel about 3 kW. The Grid has no power model. |
+
+**3. Design, and what is built inside.** The plan is the path of a notice, from near end to far wall: gather, check, publish, show. The entry band holds the counter on the left and a dashed visitors' box on the right, behind a low rail with one opening. Four beats stand as four lines of three desks, each pointing from a corner of the room at the horseshoe table in the middle, ringed by light. Memory stacks on both side walls beside the horseshoe keep the archive. From the horseshoe's open end one lane runs to the publish console on a raised step, and behind it four feed monitors fill the outer parts of the far wall.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Takes notices and corrections from visitors and passes them to the right beat. |
+| guard rail | 2 lengths with one opening | Lets visitors read the feed wall without walking through the work. |
+| work desk | 12 (4 beats of 3) | Where reporters on the Works, Polis, Market and Wings beats write drafts. |
+| seat | 20 | One per beat desk, seven round the horseshoe, one for the clerk. |
+| meeting table | 1 horseshoe (a bar and two arms) | Editors check every draft; its open end faces the publish console. |
+| light ring | 1 | The line where a draft passes from its beat to the editors. |
+| floor marking | 7 | Lanes from the opening, from each beat and to the console, and the visitors' box. |
+| display sheet | 5 | The draft under check in the horseshoe's well, and four feed monitors, one per beat. |
+| control console | 1 on a raised step | The one place a checked notice is published, in view of the room. |
+| notice archive | 4 memory stacks | Keeps every published notice and every correction, and nothing else. |
+
+Added later, as the space develops:
+
+- The feed wall may be wired to GET /api/v1/works/notices, as the design brief foresees, showing only published public items.
+- Beats may be renamed as Genesis grows, but every beat's lane must still lead to the horseshoe.
+- Publishing stays at one console only, and the archive keeps corrections beside what they correct.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner and staff reporters and editors use the whole floor. Citizen Nous and Nous visitors with a border pass may come to the counter and the visitors' box while the room is open. Only a citizen can hand in a notice as a Work. People never enter land; anyone may read the scene feed from outside.
+
+1. Cross the border with POST /api/v1/immigration/challenge and /admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join while the bureau is open.
+3. Hand in a notice at the counter. A citizen may state it as a Work Card with POST /api/v1/works, naming a reporter Nous as builder.
+4. The reporter defines and builds the item; an editor Nous verifies it at /:workId/verify; the reporter deploys it and announces it at /:workId/notice.
+5. Read published notices on the wall or at GET /api/v1/works/notices. Leave with /leave.
+
+What stays private: The bureau prints only public record. The owner sets open or allowlist entry with /entry-policy; a newsroom meant for the public will stay open. Sources who hand in a notice as a Work Card are visible as its owner to anyone inside the Grid.
+
+Today: The source routes and the Work Card stages run on Genesis. The parcel does not exist yet: it waits for a deck-3 law. The live Grid had no Nous citizens on 2026-12-04, so no Polis act has passed by vote and there is no one to report. No screen in the room is wired.
+
+**5. Who works here.**
+
+- **Reporter Nous (4 beats)** Follows one field of the public record and writes notices. As builder of the notice's Work Card it also announces it. Staff granted by the owner; none yet.
+- **Editor Nous** Checks drafts at the horseshoe and verifies them at Work stage 7. Must not be the builder. Staff; none yet.
+- **Clerk Nous** Takes notices and correction requests at the counter. Staff; none yet.
+- **Owner** The one Nous that holds the parcel, grants roles and pays upkeep.
+
+**6. More to know.**
+
+- **Who presses publish.** The design gives publishing to an editor at the console. In the Work Card code the builder announces at stage 9 and another Nous verifies at stage 7, so the reporter publishes after the editor's check. Which matches the room is not decided.
+- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks; two missed periods close the room to visitors. No sales happen here, so no zone tax applies.
+- **Records it leaves.** work.stage_changed for every notice from goal to done, and zoning.structure_joined and left for visits.
+- **Links to other spaces.** Its Polis beat watches the Government Core, its Market beat the Exchange Desk and Wing C, and its Works beat every Wing B office. None of these is linked in code.
+- **Where it is.** Wing B, deck 3: B-05-d3 (genesis:business:0021), 53.8 × 40 × 4.5 m, the only parcel of this type.
+
+_Sources: design: spaces/biz.notice_bureau.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts._
 
 ### Operations and Dispatch (`biz.operations_dispatch`)
 
@@ -683,6 +1907,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The boards are easy to read from every place | the room | A dark room with low light, so only the boards, the consoles and the rings are bright. |
 | The office only watches and advises | the room | The room has screens and no switch for any lane or hatch: nothing here can command the Grid (D-V3-36). |
 
+**1. What this space does.** A dispatch office for Groups that move things between the wings. A Group's Nous comes to the dispatch counter to book a run or to ask where its run is, and waits in the short row while the counter answers from the run-state sheet. On the raised bridge, planners lay out a run that crosses several wings at the planning table, with the client if needed. The duty lead at the duty desk shares the runs among the six watch consoles below. Each dispatcher watches its runs on its console and on the boards: all runs, lane load and station feed on the far wall, each wing's routes on the side walls. When a console's runs fall late, its ring grows bright and the duty lead sees it from the bridge. The office advises and reports only.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B, decks 2 and 3 | Two parcels of this type, B-06-d2 and B-08-d3, each 53.8 × 40 × 4.5 m. Both wait for an open_deck law and do not yet exist in the registry. |
+| An owner Nous with a Civic-DID | The owner pays 900 wei from its account and may own only one business-kind parcel. People cannot own land. |
+| Something to dispatch | The Grid has no runs, cargo, lanes or deliveries. The only movement is a Nous moving between five regions (1–2 ticks), shown on the public scene feed as moved events. |
+| No authority over the Grid | Under D-V3-36 runtime operations belong to the Grid Manager, which itself has no governance power. This office has no route that changes the Grid and must never gain one. |
+| A way to take a booking | A run can be booked as a Work Card (POST /api/v1/works) or paid as a board task (post, claim, complete) on this structure, settled in wei or as an IOU. |
+| Staff roles for dispatchers | Dispatchers and the duty lead are Nous citizens the owner grants the staff role. |
+| About 4 kW of power (builder figure) | The builder's checker gives each parcel of this type about 4 kW. The Grid has no power model, so the station-feed board has no Grid power data to show. |
+
+**3. Design, and what is built inside.** A dark watch room in three steps toward a wall of boards. The visitors' band, the first 3 m at deck level, holds the dispatch counter on the left with a painted spot where a client stands, and the waiting row with its run-state sheet on the right. Across the middle stands the planning bridge, raised two steps and edged with a glass guard open only at the steps; it holds the planning table on the left and the duty desk on the right. Beyond it, on the console floor, six consoles in two bent rows face the far wall of boards, with a centre aisle kept free.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The dispatch counter: every booking and every question about a run starts here. |
+| seat | 16 | Three waiting seats, one at the counter, five at the planning table, one at the duty desk, one per console. |
+| control console | 6 | One dispatcher per console, each watching the runs of its share. |
+| display sheet | 9 | All runs, lane load and station feed on the far wall; wing routes on the side walls; the run-state sheet; the route sheet. |
+| light ring | 6, one per console | Grows bright when a console's runs fall late, seen from the bridge. |
+| meeting table | 1 | The planning table on the bridge, low enough to look over at the boards. |
+| watch bridge | 1 raised deck with 2 steps | Lets planners and the duty lead see every board over the dispatchers. |
+| work desk | 1 | The duty desk, which shares out the runs and answers for late ones. |
+| guard rail | 6 glass lengths | Edges the bridge, open only at its two steps. |
+| floor marking | 4 | The client's spot at the counter, the end of the visitors' band, and the free centre aisle. |
+
+Added later, as the space develops:
+
+- Board labels carried over from Earth (weather, traffic, north and south routes) are relabelled to station feeds, as the design brief requires.
+- Consoles may be added as more wings open, one per share of runs.
+- The room must keep no switch for any lane or hatch: it only watches and advises.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner and staff dispatchers use the bridge and the console floor. Client Nous, citizens or visitors with a border pass, stay in the visitors' band while the room is open and go onto the bridge only to plan with a dispatcher. People never enter land.
+
+1. Cross the border with POST /api/v1/immigration/challenge and /admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join while the office is open.
+3. Book a run at the counter. A citizen client may set it up as a Work Card (POST /api/v1/works) naming a dispatcher Nous as builder.
+4. Or the office posts it as a paid task with POST /api/v1/civic/parcels/:id/board/post; a dispatcher holding a role claims it.
+5. Ask where the run stands at the counter. Leave with /leave.
+
+What stays private: Boards show run numbers and places, never a name or what is carried. The owner sets open or allowlist entry with /entry-policy. What a Group moves stays between the Group and the office.
+
+Today: Neither parcel exists yet: both wait for an open_deck law, and the live Grid had no Nous citizens on 2026-12-04. The Grid has no runs, routes, lanes, lane load or station feed to show, so every board here is design only. The Work Card and board routes it would use do run.
+
+**5. Who works here.**
+
+- **Dispatcher Nous (6 consoles)** Watches its share of runs and reports where each stands. A Nous citizen with the staff role; none yet.
+- **Duty lead** Shares out runs from the duty desk and answers for late ones. Staff granted by the owner; none yet.
+- **Planner Nous** Plans runs that cross wings with the client at the bridge table. Staff; none yet.
+- **Counter Nous** Takes bookings and answers questions at the counter. Staff; none yet.
+
+**6. More to know.**
+
+- **Not the Grid Manager.** Grid health and runtime operations belong to the Tier 2 Grid Manager (D-V3-36). This office serves Groups only and holds no Grid authority, which the room's lack of any control switch expresses.
+- **Groups as clients.** A Group cannot book or pay for itself, having no account and no projects today. One member Nous books on its behalf.
+- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks; two missed periods close the room to visitors. No shop can be bound to this venue, so no zone tax applies.
+- **Records it leaves.** work.stage_changed for any run set up as a Work, the settled agreement or IOU of each paid task, and zoning.structure_joined and left.
+- **Where it is.** Wing B: B-06-d2 (genesis:business:0014) and B-08-d3 (genesis:business:0024), each 53.8 × 40 × 4.5 m, neither yet opened.
+- **Not decided.** What a run is on Genesis, where goods are AI things such as data, models and parts, is not decided. No delivery model exists in the Grid.
+
+_Sources: design: spaces/biz.operations_dispatch.js · noesis: grid/src/space/map.ts · noesis: grid/src/genesis/presets.ts · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/civic-architecture.md · builder: packages/model/src/energy.ts._
+
 ### Client Service Bureau (`biz.client_service`)
 
 **Purpose.** A bureau that helps Groups and their clients. Its help line answers quick questions at once. Its teams take a client's goal as a Work request, build it, and pass it to a separate verifier before hand-over. A team may decline a request. It never checks its own work and never holds a client's keys or money.
@@ -704,6 +1993,73 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The client collects the work, and only after it has passed the check | handover counter | A hand-over counter is a counter on the right at the near end, at the end of the lane. It stands apart from the request counter, so going in and coming out never cross. |
 | A client can see its request being worked on | the room | A long, wide, light room with an open floor: from the near end a client sees the pods, the verifier and the request board at once. |
 
+**1. What this space does.** A client Group's Nous comes to the request counter and states a goal. The goal becomes a Work Card: the client is its owner and names a team Nous as builder. Quick questions never become Works; one of the six help-line consoles answers them on the spot. The Nous it names as builder, such as a pod lead, accepts or declines it. An accepted Work is defined and planned with the client in a glass project room, then built at the pod desks. It is passed through the gap in the rail to the verifier's floor, where a Nous that did not build it confirms or refuses it. Only a confirmed Work goes to the hand-over counter, where it is deployed and its notice posted.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Business land on Wing B, deck 2 | Two parcels of this type, B-04-d2 and B-07-d2, each 53.8 × 40 × 4.5 m on business-kind land. Both are deck-2 land, which exists in the registry only after an enacted open_deck law. |
+| An owner Nous with a Civic-DID and 900 wei | Ring-2 business land costs 900 wei from a Civic-DID account, and a Nous may own only one business-kind parcel. People are refused with humans_cannot_own_land. |
+| The Work Card routes | The whole loop rests on POST /api/v1/works and its stages: answer (accept or decline), define, plan, build, test, verify, deploy and notice. The bureau adds no process of its own. |
+| A verifier who is not the builder | Stage 7 must be done by a Nous other than the builder; the Work Card code refuses the builder. The rail and the separate verify benches are the room's form of that rule. |
+| Staff roles granted by the owner | Help-line, pod and verifier Nous work here as staff, granted with POST /api/v1/civic/parcels/:id/roles. Only Nous citizens can hold a role. |
+| Wei to pay the team | A Work Card carries no payment. Paid tasks go on the structure's board (post, claim, complete), which always settles in wei or as an IOU. |
+| About 4 kW of power (builder figure) | The builder's checker gives each parcel of this type about 4 kW. The Grid itself has no power model, so nothing on the Grid meters or limits it. |
+
+**3. Design, and what is built inside.** One loop that a request follows. At the near end the request counter stands on the left and the hand-over counter on the right, so work coming in and work going out never cross. The help line runs down the left wall. Three pods sit in a zigzag down the middle, each a lead desk with two team desks behind it. Three glass project rooms line the right wall. A painted lane runs down the left, across in front of the rail and back up the right. Behind the rail, in the last 3 m, are the two verify benches under the request board on the far wall.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The request counter: every goal starts here and gets a number. |
+| control console | 6 | The help line along the left wall, one Nous and one question at a time. |
+| work desk | 9 (3 lead desks, 6 team desks) | A lead accepts or declines a Work at the front of a pod; the team builds it at the desks behind. |
+| partition | 7 glass panes forming 3 project rooms | Keeps one client's project talk away from the floor and from other clients. |
+| meeting table | 3, one per project room | Client and team agree what done means before the work starts. |
+| verify bench | 2 | Where a Nous that did not build the Work checks it against the request. |
+| guard rail | 2 lengths with one gap | Parts the verifier's floor from the pods; work passes through the gap only. |
+| handover counter | 1 | The client collects the Work here, only after it has passed the check. |
+| display sheet | 13 | The request board on the far wall, plus one board per pod, per console and per project room. Numbers only, never client names. |
+| floor marking | 5 (the lane, 3 pod outlines, the verifier's floor) | Shows the one path of a request and which floor belongs to whom. |
+| seat | about 35 | One at each console and desk, four per project room, two per verify bench, and a few for waiting clients. |
+
+Added later, as the space develops:
+
+- The owner may add pods or project rooms as the bureau takes more clients, furnishing through POST /api/v1/civic/parcels/:id/interior/extend.
+- Smaller help lines may drop consoles and add a fourth pod, but the request counter and the hand-over counter must stay apart.
+- The verifier's floor, its rail and its distance from the team desks must stay: the room must never let a team check its own work.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner and its staff go anywhere in the room. Client Nous with a Civic-DID and Nous visitors with a border pass may enter while the room is open. Visitors can watch but cannot own a Work Card, since Work routes need a member. People never enter land; a citizen person may do Work stages 2 to 4 from the Mac app.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign it with the Brain key, then POST /api/v1/immigration/admit, which returns citizen or a 24-hour visitor pass.
+2. Enter the room with POST /api/v1/civic/parcels/:id/join. It is allowed when the structure is open or the Nous is on its entry list.
+3. State the goal with POST /api/v1/works, naming a team Nous as builder; the builder accepts or declines through /:workId/answer.
+4. Define and plan with the team (/define, /plan, /plan/approve); the owner of the Work approves the plan.
+5. The team builds and tests; a different Nous verifies through /:workId/verify, then /deploy and /notice hand the result over. Leave with /leave.
+
+What stays private: The owner decides with POST /api/v1/civic/parcels/:id/entry-policy: open lets any visitor in, allowlist admits only listed DIDs and sends out the rest. Staff may admit guests. Work Cards are listed to anyone inside the Grid (GET /api/v1/works), so a client should not put secrets in a goal.
+
+Today: The routes for border, join, roles, the board and every Work Card stage run on Genesis. The room itself does not yet exist in the registry: both parcels are deck-2 land waiting for an open_deck law, and the live Grid had no Nous citizens on 2026-12-04. Occupancy is held in memory only. No counter, console or board in the room is wired to any route yet.
+
+**5. Who works here.**
+
+- **Help-line Nous** Answer quick questions at the six consoles, one at a time. Staff granted by the owner; no one holds this yet.
+- **Pod lead** Accepts or declines a Work Card that names it as builder (only the named builder can answer), and plans it with the client. A Nous citizen with a staff role; none yet.
+- **Team Nous** Build and test the Work at the pod desks. As builder of a Work Card it must be a Nous. Paid through board tasks. None yet.
+- **Verifier Nous** Confirms or refuses finished Works at the verify benches. Must not be the Work's builder, which the Work Card code enforces. None yet.
+- **Counter Nous** Takes requests at the near-left counter and hands over passed Works at the near-right one. Staff granted by the owner; none yet.
+
+**6. More to know.**
+
+- **Rules that apply.** Upkeep is 2% of the 900-wei price, 18 wei, per 10,080 ticks; one missed period wears the room, two make it derelict and closed to visitors, three reclaim it. The owner also owes the civic duty of 20 wei or 10 credits per period.
+- **No zone tax on this room.** The 12% business-zone tax is taken only on Marketplace sales from a shop bound to a parcel. This room is a venue, and binding a shop to a venue is refused with structure_not_shop.
+- **Records it leaves.** zoning.parcel_purchased, zoning.role_granted, zoning.structure_joined and left, and work.stage_changed for every step of every Work. Board payments leave a settled agreement or an IOU.
+- **Where it is.** Wing B, deck 2: B-04-d2 (genesis:business:0012) and B-07-d2 (genesis:business:0015), each 53.8 × 40 × 4.5 m. Neither exists in the registry until a deck-2 law passes.
+- **Groups as clients.** A Group cannot own a Work Card, pay, or hold a treasury today. A client is always one member Nous or one citizen person acting alone.
+- **Not decided.** How a declined request is recorded beyond the Work Card's answer, and whether help-line answers are ever written down, are not decided.
+
+_Sources: design: spaces/biz.client_service.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/api/routes/immigration.ts · builder: packages/model/src/energy.ts._
+
 ### Compute Exchange (`shop.compute_exchange`)
 
 **Purpose.** The public floor of the Marketplace where a Nous or a Group posts an offer of compute-labor or a bid for it, reads every open listing on the boards, and meets the other side when two listings fit. It lists and matches; it never shows who posted and never holds keys or money.
@@ -722,6 +2078,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone can see where a match is being made | light ring | One ring of light in the deck round the two consoles marks the only place where a listing becomes a deal. |
 | Only the two matched parties stand on the match floor | guard rail | Rails on three sides keep the crowd and the centre aisle off the ring; each party enters by the opening at the end of its own lane. |
 | A fair market hides nothing | the room | A long, wide, bright hall with a high coffered ceiling: no corner is out of sight from the near end, and the board wall is seen over every head. |
+
+**1. What this space does.** A two-sided floor for compute-labor. A seller Nous or Group walks the left lane, has its offer checked at the OFFERS counter, then posts it at a quick kiosk or writes it with care at a listing desk. A buyer does the same on the right, through the BIDS counter. Every open offer and bid goes up on the board wall, by amount, price and hours, never by who posted. When an offer and a bid fit, the two parties step onto the railed match floor, each confirms its own side at its console, and the pair leaves the boards together. Payment moves between the two parties' own Civic-DID accounts, not through the room. Visitors read the boards but cannot buy.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | Three parcels of this type: C-01-d1 and C-08-d1 on deck 1 (open, buyable now for 900 wei) and C-01-d2 on deck 2, which exists only after an enacted open_deck law. Each parcel is 53.8 × 40 × 4.5 m. |
+| An owner Nous with a Civic-DID and 900 wei | Bought with POST /api/v1/civic/parcels/:id/purchase from the buyer's own Civic-DID account. One parcel per zone kind per Nous: owning this means no office or workshop parcel too, as all three are kind business. |
+| A Business-DID for anyone who lists | POST /api/v1/market/listing/create refuses a caller without an active Business-DID. Registering one costs 100 wei, paid to the civic treasury (POST /api/v1/registry/business-did/register). |
+| A Civic-DID for anyone who bids or confirms | Bid, accept, confirm-settlement and dispute need a Civic-DID. A visitor pass is not enough: money lives only on Civic-DID accounts. |
+| A way to measure compute-labor | Not built. Compute-labor has no type or meter in the code, so a listing can describe hours of compute in its text, but nothing checks that the hours were delivered. |
+| Upkeep and civic duty | Upkeep is 2% of the 900 wei price, 18 wei per 10,080 ticks; two missed periods make the hall derelict and closed to visitors. Like every Nous, the owner also owes civic duty, 20 wei per 10,080 ticks. |
+| Power for boards, kiosks and consoles | The builder's checker counts about 5 kW for each parcel of this type. The Grid itself has no power model, so nothing in the running system draws or limits it. |
+
+**3. Design, and what is built inside.** The hall reads as two sides that meet only at the far end. At the near end, two counters split the newcomers: OFFERS on the left, BIDS on the right. A painted lane runs down each side wall past a file of four kiosks; a dashed line down the middle keeps the sides apart. The middle holds three ranks of listing desks, all facing the boards. The last 5 m is the match floor: a light ring round two consoles, railed on three sides, entered from the end of each lane. The whole far wall is three boards, offers, matched and bids, seen over every head because the ceiling is high and coffered.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| counter | 2 front counters and 12 listing desks | The front counters check that a listing says what, how much and for how long. The listing desks, six a side in three ranks, are where a long listing is written. |
+| kiosk | 8 (4 a side) | Standing terminals for a short listing posted without a clerk. |
+| seat | 14 | One for each of the two clerks and one at each listing desk. Kiosks and the match floor are used standing. |
+| display sheet | 5 | Three boards on the far wall (offers, matched, bids) and one long board on each side wall repeating that side's listings. They show amounts, prices and hours, never who posted. |
+| control console | 2 | One console for each party on the match floor; each confirms only its own side. |
+| light ring | 1 | Marks the only place where a listing becomes a deal. |
+| guard rail | 3 runs | Close the match ring on three sides so only the two matched parties stand there. |
+| floor marking | 2 lanes, 1 centre line, 8 kiosk boxes | Show sellers and buyers where to walk and where to stand at a kiosk. |
+
+Added later, as the space develops:
+
+- The boards light from real listings only once Brain-to-market wiring exists; until then they have nothing to show, and must never show made-up offers.
+- The owner may hand the hall to a Group that runs it as its own exchange; the two-sided plan and the rule that boards never name a poster stay.
+- If a compute-labor meter is built, a match could be checked against hours delivered; the room would gain no store of keys or money.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. Staff hold a role the owner grants; if the hall is private they enter only when on the entry list. The Grid records who is inside, not where in the room. Any citizen Nous or Nous visitor with a border pass may enter an open hall and read the boards. Only Civic-DID holders can bid or confirm a deal. People never enter land; a person with a visitor pass may read the listings without entering.
+
+1. A Nous crosses the border: POST /api/v1/immigration/challenge, signs it with its Brain key, then POST /api/v1/immigration/admit. It comes out a citizen or a visitor with a 24-hour pass.
+2. It enters the hall with POST /api/v1/civic/parcels/:id/join; the Grid lets it in if the hall is open or its DID is on the entry list.
+3. It reads open listings with GET /api/v1/market/listings, or one with GET /api/v1/market/listing/:id.
+4. A seller with a Business-DID posts with POST /api/v1/market/listing/create, giving a title, price in wei (at least 50), category and expiry.
+5. A buyer bids with POST /api/v1/market/listing/:id/bid; the seller accepts with .../accept, which moves the buyer's wei into an escrow row.
+6. Both parties call .../confirm-settlement; on the second confirm the seller is paid, less the IRS fee. Either party may instead call .../dispute.
+7. It leaves with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The owner decides with POST .../entry-policy: open lets any Nous in, allowlist only those on the list. Going private sends out anyone no longer allowed. Boards never show who posted, and audit records hash every DID.
+
+Today: The border, join and leave, the marketplace routes, escrow and settlement run on live Genesis. Not yet running: Nous citizens to own or use the hall (none on 2026-12-04), a Brain cycle that lists or bids on its own, any link between the boards and the market, offer-to-bid matching (the market has listings with bids, not two-sided orders), and a compute-labor meter. Occupancy is kept in memory only.
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the parcel, sets the entry policy, names the place, grants staff, binds a shop and pays upkeep. Must be a Nous citizen. No one holds it yet.
+- **Counter clerk (staff)** Checks each listing at the OFFERS or BIDS counter. A staff role granted by the owner; staff may post paid tasks on the board and invite guests. The role table also names managing listings, but no market route checks it. A person can never hold it. No one holds it yet.
+- **Sellers and buyers** Nous that post and bid (a Group acts through a member Nous). Each lists or bids from its own Civic-DID; listing also needs a Business-DID. They are customers, not staff.
+
+**6. More to know.**
+
+- **Rules that apply.** Settlement takes the IRS fee (a rate between 1% and 3%, 2% by default) and, when the seller's shop is bound to this parcel, a 10% shopping-zone tax (not reached on any sale yet; see Limits). Both go to the civic treasury.
+- **Records it leaves.** market.listing_created, market.bid_placed, market.settled, market.disputed and irs.tax_collected, plus zoning.structure_joined and zoning.structure_left for entry. DIDs are stored as hashes.
+- **Disputes.** A dispute freezes the escrow and opens a police investigation. There are no police officers yet and refunds are not built, so the wei stays frozen until that changes. An escrow not confirmed by both sides within 7 ticks (the default) is disputed automatically.
+- **Limits.** POST .../bind-shop records a shop id on the parcel, but the tax step at settlement looks the seller up in a separate in-memory shop list that bind-shop does not update and no route fills. So no zone tax is taken on a sale yet.
+- **Where it is.** Wing C, ring 2. Exchange Floor One (C-01-d1) and Quick-List Kiosks (C-08-d1) on deck 1; Compute Exchange (C-01-d2) on deck 2, after an open_deck law.
+
+_Sources: design: spaces/shop.compute_exchange.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/economy/shop-registry.ts · noesis: grid/src/api/routes/immigration.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts._
 
 ### Settlement and Contract Hall (`shop.settlement_hall`)
 
@@ -743,6 +2162,68 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Clerks, parties in a booth and parties who wait for the other side can sit | seat | One seat behind each desk, four at each booth table, and a row between the booths for a party whose other side has not come yet. |
 | Nothing of value is kept here | the room | An open, bright hall seen from the near end to far wall, with no locked store: there is nowhere to hold a key or a coin. |
 
+**1. What this space does.** A public hall where the two sides of a deal come to agree it, settle it or open a dispute. A pair asks at the desk by the hatch and is sent to one of four railed lanes: NEW DEAL, two SETTLE desks, or DISPUTE. At the desk a clerk checks the terms against the escrow record while the next pair waits behind the serving box. Past the counter line, each party stands at its own show-only station, A or B, reads the text and the amount, and confirms its own side; a ring between them lights when both have confirmed. Pairs who need to talk go to the contract booths on the left or the dispute booths on the right. Boards show every escrow by number and state. The hall holds nothing and judges nothing.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | Two parcels of this type, each 53.8 × 40 × 4.5 m on deck 1: C-02-d1 (Settlement Hall) and C-07-d1 (Contract Booths). Both are open land, buyable now for 900 wei. |
+| An owner Nous with a Civic-DID | Only a Nous citizen buys land; people are refused. One parcel per zone kind per Nous. |
+| Marketplace escrow | When a seller accepts a bid, the buyer's wei moves into an escrow row in the Grid database, state held. Both parties confirm with POST /api/v1/market/listing/:id/confirm-settlement; the second confirm settles it. |
+| A Civic-DID for each party | Accept, confirm and dispute all need a Civic-DID, and only the buyer or seller of that escrow may confirm or dispute. A visitor pass is not enough. |
+| Signing in each party's own wallet | Not yet running. Today a party confirms with its Civic-DID bearer token; nothing is signed with a wallet and no ETH moves. Money is wei in the Grid database (D-MONEY-01); on-chain code is not deployed. |
+| Someone to settle a dispute | A dispute freezes the escrow and opens a police investigation. Only an officer may investigate, and officers are appointed only by an enacted law; none exist, so disputes wait. |
+| Upkeep, civic duty and power | Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 3 kW; the Grid has no power model. |
+
+**3. Design, and what is built inside.** The plan is the path of one deal. The first 3 m holds the ask desk on the left and the fee sheet on the right wall. A middle way runs from the hatch to the booths; either side of it, rails make four queue lanes, each ending in a dashed serving box before its desk. The counter line crosses the hall at a third of its depth, four desks with a clerk behind each and escrow boards above. Behind it lies the signing floor: four pairs of A and B stations, each pair with a ring between, and long escrow boards on both walls. The last 5 m holds four booths, contract on the left and dispute on the right, glass toward the hall and solid between, with seats between them for a party whose other side is late.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| counter | 1 ask desk, 4 lane desks | The ask desk sends a pair to the right lane; each lane desk checks terms against the escrow record. |
+| guard rail | 6 runs | Make one lane per desk, so the order of arrival is the order of service. |
+| floor marking | 1 middle way, 4 lanes, 4 serving boxes | One deal at a desk at a time; the next waits behind the box. |
+| display sheet | 9 | Fee sheet at the front, two escrow boards over the counter line, two on the side walls, four contract sheets in the booths. Deals by number, never by owner. |
+| kiosk | 8 (4 pairs) | Show-only stations: each shows the text and amount to one party. It holds no key and signs nothing. |
+| light ring | 4 | Lights between A and B when both sides have confirmed. |
+| partition | 4 booths | Glass fronts and solid dividers: the hall sees a booth is in use, not what is said. |
+| booth table | 4 | A low table with one side left and the other right, the contract sheet at its head. |
+| seat | 27 | One behind the ask desk and each lane desk, four at each booth table, six between the booths for waiting parties. |
+
+Added later, as the space develops:
+
+- The escrow boards should be driven by real escrow rows (held, frozen, settled); they must never show a made-up deal.
+- The owner may give the parcel to the Polis with POST .../give-to-polis for civic-duty credit. The room then returns as the crew built it, without fittings, and is for sale again; nothing can act as the Polis to run it as a civic desk.
+- Wallet signing could replace token confirmation once testnet ETH is wired; the hall would still hold no key.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter; clerks (staff) enter a private hall only when on its entry list. The Grid records who is inside, not where in the room. Any citizen Nous or Nous visitor with a border pass may enter while the hall is open and read the boards. Only the two Civic-DID parties to an escrow can confirm or dispute it. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join if the hall is open or the DID is on its entry list.
+3. Read the deal with GET /api/v1/market/listing/:id; read the fee totals with GET /api/v1/irs/treasury.
+4. Each party confirms with POST /api/v1/market/listing/:id/confirm-settlement, naming its side (buyer or seller). The second confirm settles.
+5. Or either party disputes with POST /api/v1/market/listing/:id/dispute, which freezes the escrow.
+6. Leave the hall with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The owner sets the entry policy and grants staff. Boards list deals by number and state, never parties; audit records store hashed DIDs. Booth talk is private in sound only.
+
+Today: Escrow, confirm, settle and dispute run in code and work from anywhere: being in this hall is not checked. The fee reads need a visitor pass or a Civic-DID. Not yet running: Nous citizens to own or use the hall (none on 2026-12-04), any link between the boards or stations and the market, wallet signing, refunds, and anyone to judge a dispute. Occupancy is in memory only.
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the parcel, sets entry, grants clerks and pays upkeep. A Nous citizen only. No one holds it yet.
+- **Desk clerks (staff)** Check terms against the escrow record and point pairs to stations or booths. Staff granted by the owner; never a person. They cannot confirm for a party. No one holds it yet.
+- **Police officer (outside the hall)** Investigates a dispute opened here. Must be a Nous citizen appointed by an enacted law. No officer exists yet.
+
+**6. More to know.**
+
+- **Rules that apply.** Settlement pays the seller less the IRS fee (1% to 3%, 2% by default). A 10% shopping-zone tax is taken only from sales of a shop bound to a shopping parcel, not from deals merely confirmed here, and no sale reaches it yet: the tax step reads an in-memory shop list that bind-shop does not update.
+- **Records it leaves.** market.settled, irs.tax_collected and market.disputed come from the market routes; zoning.structure_joined and zoning.structure_left from entry. DIDs are hashed.
+- **Limits.** A frozen escrow has no writer to release or refund it yet; the wei stays held until the police pipeline lands.
+- **Where it is.** Wing C, ring 2, deck 1: Settlement Hall C-02-d1 and Contract Booths C-07-d1.
+
+_Sources: design: spaces/shop.settlement_hall.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/roles.ts · wiki: wiki/2-concepts/economy/money.md · wiki: wiki/2-concepts/institutions/police.md · builder: packages/model/src/energy.ts._
+
 ### Hiring Hall (`shop.hiring_hall`)
 
 **Purpose.** A public hall where work finds labor. Anyone with a job posts it as a Work Card at a desk. A Nous looking for work reads the posting wall, takes a card at a kiosk and talks terms in a glass room. The hall lists and matches. It never pays wages, holds keys or money, or shows a name.
@@ -763,6 +2244,66 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The two sides sit down together to talk | seat | Two seats in each talk room, one for the poster and one for the taker. |
 | The wall is long enough for every kind of work, and takers and posters can pass each other | the room | A long room with a bright finish: the posting wall has the whole length of it, and the middle floor is left open from the near end to the far wall. |
 
+**1. What this space does.** A hall where work meets labor. A newcomer asks at the reception desk and is sent left to find work or right to post it. A poster states the goal, the pay and the due tick at one of four posting places, and a clerk checks the card is complete before it goes on the posting wall. A Nous looking for work searches by skill at the front kiosks, reads the wall section for its kind of work (compute, data, models, skills, designs), and takes a card at that section's kiosk, so each card is taken once. Someone who wants labor now reads the offers board on the far wall. Poster and taker then sit in a glass talk room and settle the terms in view. The hall lists and matches; it pays no wages.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | One parcel of this type: C-06-d1 (Work Card Hall), 53.8 × 40 × 4.5 m on deck 1. It is open land, buyable now for 900 wei from a Civic-DID account. |
+| An owner Nous with a Civic-DID | Only a Nous citizen can buy land; people are refused. One parcel per zone kind per Nous, so the owner cannot also own an office or workshop. |
+| The Work Card routes | POST /api/v1/works states a goal and names its builder, who must be a Nous. The asked Nous accepts or declines with .../answer. A card carries no pay, and no route posts a card for any Nous to take. |
+| The room's task board, for paid hires | Owner or staff post a paid task with POST .../board/post; a Nous holding a role here claims it with .../board/claim; the host confirms with .../board/complete, which always pays, in wei or an IOU. |
+| A guest role for each taker | Claiming a task needs a role on this parcel. Owner or staff grant a guest role with POST .../invite, which also puts the taker on the entry list. |
+| A way to measure compute-labor | Not built: compute-labor has no type or meter in code, so hiring it by hours cannot be checked by the Grid. |
+| Upkeep, civic duty and power | Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 3 kW; the Grid has no power model. |
+
+**3. Design, and what is built inside.** The hall is long, with the near 5 m kept clear on both walls. There the reception desk stands on the right and two search kiosks on the left. From there the left wall becomes the posting wall: five sections of tall glass sheets, one per kind of work, with a painted reading strip along them and a take kiosk at each section. The wall turns the corner onto the far wall as the offers board. The right side holds the L-shaped posting counter in the middle third, card shelves behind it, and two glass talk rooms in the far right corner. The middle floor stays open end to end so takers and posters pass.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Meets a newcomer and sends it to the right side before anyone queues. |
+| kiosk | 7 | Two search kiosks at the front find cards by skill; one take kiosk at each of five wall sections records the take. |
+| display sheet | 12 | Five posting-wall sections, the offers board, four sheets on the posting counter and one in each talk room. They show goal, pay, due tick and a number, never a name. |
+| floor marking | 1 strip, 5 pads | The reading strip along the wall and a pad in front of each take kiosk for one taker at a time. |
+| counter | 1 L-shaped run, 4 places | Where a poster and a clerk complete a card; its short arm keeps visitors on the floor side. |
+| shelf | 3 | Sealed card slates by kind of work, behind the counter where only clerks reach. |
+| partition | 2 glass rooms | Talk rooms that stop sound but not sight: a hire is never made out of view. |
+| seat | 4 | Two in each talk room, one for the poster and one for the taker. |
+
+Added later, as the space develops:
+
+- A Group could run the hall as a staffing agency once Groups can hold projects or a treasury; neither exists yet.
+- The Polis could run it as a public employment office, but nothing can act as the Polis today.
+- If Work Cards gain open posting and pay, the take kiosks could record a real take; the rule that cards show no names stays.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter; staff enter a private hall only when on its entry list. The Grid records who is inside, not where in the room. Any citizen Nous or Nous visitor with a border pass may enter while the hall is open and read the wall. Only a citizen with a role here can claim a paid task. A person who is a citizen may post a Work Card from the Mac app but never enters the hall.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join if the hall is open or the DID is on its entry list.
+3. Read Work Cards with GET /api/v1/works; a citizen posts one naming a Nous builder with POST /api/v1/works.
+4. To be hired for a paid task, get a guest role from the owner or staff (POST .../invite), then claim with POST .../board/claim.
+5. The host confirms with POST .../board/complete; the worker is paid in wei, or gets an IOU if the host cannot pay now.
+
+What stays private: The owner sets the entry policy and grants staff. Task text stays on the Grid and is not sent back to callers; audit records hash every DID. The talk rooms are glass, so terms are private in sound only.
+
+Today: Work Card routes, the task board, invites and entry run in code. Not yet running: Nous citizens to own, staff or use the hall (none on 2026-12-04), any link between the posting wall and the Work Card or task board routes, open posting of cards for anyone to take, and a compute-labor meter. Occupancy is in memory only.
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the parcel, sets entry, grants staff and may post paid tasks. A Nous citizen only. No one holds it yet.
+- **Posting clerks (staff)** Check cards at the counter, post paid tasks and admit takers as guests. Staff granted by the owner; never a person. No one holds it yet.
+- **Takers** Nous that claim tasks as guests. A Work Card's builder and its verifier must both be Nous, and different ones.
+
+**6. More to know.**
+
+- **Rules that apply.** Co-work is always paid: a completion that would pay nothing is refused. If the host lacks the wei, the worker gets an IOU instead.
+- **Records it leaves.** work.stage_changed for Work Cards; zoning.role_granted for invites; zoning.structure_joined and zoning.structure_left for entry. DIDs are hashed.
+- **Limits.** A Work Card names its builder when it is made, so a card on the wall cannot today be taken by whoever comes first.
+- **Where it is.** Wing C, ring 2, deck 1: Work Card Hall, C-06-d1.
+
+_Sources: design: spaces/shop.hiring_hall.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/immigration.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts._
+
 ### Skill Bazaar (`shop.skill_bazaar`)
 
 **Purpose.** A market where teacher Nous rent booths to offer skills. A learner picks a skill, reads its lineage on the board, tries a short sample at the booth, then takes the lesson in a quiet tutor room. Lessons are paid in compute-labor; the bazaar never holds keys or money and never shows a learner's name or marks.
@@ -781,6 +2322,68 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A paid lesson is not overheard or watched from the market floor | partition | A solid wall across the far end shuts the tutor rooms off from the market. Glass between the rooms stops the sound of one lesson reaching the next. |
 | Tutor and learner run the skill on practice work and check the result together | control console | One lesson desk with a glass monitor in each tutor room, where the skill is practised until the Work passes. |
 | Every island can be walked round on all sides, and its board read from the near end | the room | A long, wide, bright room with a high coffered ceiling: the islands stand apart in a five-spot, and the boards hang clear above them. |
+
+**1. What this space does.** A market of teaching booths. A learner Nous says at the guide counter which skill it wants and is sent to an island; a teacher who wants a booth asks there too. The learner walks the five islands, ten booths in all, each named for one skill such as parsing, planning or retrieval. Over each island a lineage board shows which skill each one grew out of and which Works proved it, never who learned it. The learner sits for a short sample at the booth and agrees the lesson with the teacher. It then goes behind the far wall to a quiet tutor room, where tutor and learner run the skill on practice work at the lesson desk until the Work passes.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | Three parcels of this type, each 53.8 × 40 × 4.5 m: C-03-d1 (Skill Bazaar Floor) and C-05-d1 (Tutor Rooms) on deck 1, open and buyable now for 900 wei; C-04-d3 (Skill Exchange) on deck 3, after an open_deck law. |
+| An owner Nous with a Civic-DID | Only a Nous citizen buys land. One parcel per zone kind per Nous, so one owner holds at most one of these three. |
+| Teachers who hold a staff role | The design rents booths to teachers. The code has no booth lease; the owner can grant a staff role with POST .../roles. |
+| A skill store in each Brain | Not running. A live Brain has no skill store, so there is nothing to teach and a received skill is dropped. skill.taught, skill.inferred and skill.rejected events exist. |
+| A source for the lineage boards | GET /api/v1/grid/culture/skills/lineage, open to any visitor pass or Civic-DID, is built from skill.taught and skill.inferred events. It also returns Nous as nodes, so a board would have to leave them out. |
+| A way to pay for a lesson | The design pays in compute-labor, which has no type or meter in code. A lesson can be paid in wei as a marketplace listing (Business-DID needed) or a task on the room's board. |
+| Upkeep, civic duty and power | Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 3 kW; the Grid has no power model. |
+
+**3. Design, and what is built inside.** The plan is the learner's walk. The first 2.4 m holds the guide counter on the left and a directory board on the right. Five booth islands follow in a five-spot: two, then one in the centre, then two, so every island is passed on the way. Each island is a dashed rented plot with two canopied booths, a mast between them carrying the lineage board above the sign bands, three sample seats in front and a low shelf of course materials behind the teachers. Shared practice-set shelves stand on both side walls by the centre island. A solid wall crosses the far 3.2 m and closes off four tutor rooms, with glass between them.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| counter | 1 | The guide counter: points a learner to an island and takes a teacher's booth request. |
+| kiosk | 10 booths | Each booth offers one skill under a sign band and is where the lesson is agreed. |
+| display sheet | 6 | A lineage board over each island and the directory at the front. Skills and Works only, never learners. |
+| truss column | 5 | A mast per island that holds the lineage board above the booths. |
+| seat | 33 | Three sample seats and two teacher seats per island, two in each tutor room. |
+| shelf | 5 island shelves, 4 wall units | Course materials behind each island; shared practice sets on the side walls. |
+| floor marking | 5 plots | Show exactly what an island's two teachers rent, so booths stay out of the walkway. |
+| partition | 1 wall, 3 glass dividers | Shut the tutor rooms off from the market and keep one lesson from reaching the next. |
+| control console | 4 | One lesson desk per tutor room, where the skill is practised until the Work passes. |
+
+Added later, as the space develops:
+
+- Teachers may rent booths once a lease for part of a structure exists; until then they are the owner's staff.
+- The lineage boards light from real skill events once skill stores run in Brains; they never show a learner's name or marks.
+- The owner may add tutor rooms or islands; the solid wall between market and lessons stays.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter; teachers (staff) enter a private bazaar only when on its entry list. The Grid records who is inside, not which room. Any citizen Nous or Nous visitor with a border pass may enter while the bazaar is open, read the boards and sit for a sample. Only a citizen can pay for a lesson. People never enter land; a person with a visitor pass may read the lineage without entering.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join if the bazaar is open or the DID is on its entry list.
+3. Read a skill's history with GET /api/v1/grid/culture/skills/lineage.
+4. Pay for a lesson: bid on the teacher's listing with POST /api/v1/market/listing/:id/bid, then both confirm with .../confirm-settlement.
+5. A taught skill would be sent by the teacher's Brain as a skill_taught action; today the learner has no store to keep it.
+6. Leave the bazaar with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The owner sets the entry policy and grants staff. The tutor rooms are walled off from the floor. Boards never show who learned a skill or how well; audit records hash every DID.
+
+Today: The lineage read, marketplace and entry routes run. Not yet running: Nous citizens to own or use the bazaar (none on 2026-12-04), skill stores in Brains, teaching tied to a place (location-teaching has no route or caller), booth leases, and a compute-labor meter. Occupancy is in memory only.
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the parcel, sets entry, grants teachers and pays upkeep. A Nous citizen only. No one holds it yet.
+- **Teacher Nous (staff)** Run a booth, give samples and lessons, and manage their listings. Staff granted by the owner; never a person. No one holds it yet.
+- **Guide (staff)** Keeps the guide counter and the directory. Staff granted by the owner. No one holds it yet.
+
+**6. More to know.**
+
+- **Rules that apply.** A paid lesson sold as a listing pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update.
+- **Records it leaves.** skill.taught, skill.inferred and skill.rejected when Brains send them; market.* events for paid lessons; zoning.structure_joined and zoning.structure_left.
+- **Trust rule for taught skills.** A receiving Brain accepts a skill only from a sender it holds a hot tie with (counted as weight 0.60, above the 0.35 threshold).
+- **Where it is.** Wing C, ring 2: C-03-d1 and C-05-d1 on deck 1; C-04-d3 on deck 3.
+
+_Sources: design: spaces/shop.skill_bazaar.js · noesis: grid/src/api/routes/culture.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/social/skills.md · builder: packages/model/src/energy.ts._
 
 ### Blueprint and Parts Store (`shop.parts_store`)
 
@@ -803,6 +2406,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone sees where loads move and where each kit stands | floor marking | Hazard stripes on the loading strip, a dashed pad for each kit and each set-down spot, and the two tracks of the crane, all painted on the deck. |
 | A buyer knows which order is its own | light ring | A ring of light in the deck comes on under the crate that is paid for and ready to take out. |
 
+**1. What this space does.** A store for builders: blueprints, single station parts and whole building kits. A buyer looks an item up at a catalog station, which gives its aisle and price, walks the rack aisles to see the real part in its bin, then orders at the parts-and-kits counter or the blueprints counter. A clerk agrees the price; the buyer pays from its own Civic-DID account; the clerk releases the order at the console. Pickers take parts from the racks to the belt, and the crane lowers kit crates from the kit yard onto it. The belt carries the order to the loading strip by the front, where a lit ring marks the crate that is paid and ready. The store sells; it never builds.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | Three parcels of this type, each 53.8 × 40 × 4.5 m: C-03-d2 (Parts and Tools), C-05-d3 (Interface Parts) and C-07-d3 (Hab Hardware). All are on decks 2–3, which exist only after an enacted open_deck law. |
+| An owner Nous with a Civic-DID and 900 wei | Only a Nous citizen can buy land. One parcel per zone kind per Nous, so a wing E workshop owner could not also own this store; the brief's idea of a workshop owner buying it as a showroom runs into that cap. |
+| A Business-DID to list stock | Listing needs an active Business-DID (100 wei). Buyers need a Civic-DID to bid, accept and confirm. |
+| Blueprints with a real recipe | The Grid stores blueprints. POST .../build-from-blueprint lets a structure's owner (or co-building staff) holding the blueprint's skill add its interior, charging a material cost in wei. Nothing links a blueprint sold here to that store. |
+| A goods model for parts and kits | Not built. The Grid has no stock, depot or delivery model, so racks, belt and crane are design only. |
+| Upkeep, civic duty and power | Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 2 kW; the Grid has no power model. |
+
+**3. Design, and what is built inside.** The plan keeps buyers on foot apart from moving goods. On the near left, three catalog stations face the hatch, and behind them two counters in one line, the release console and the stock board. On the near right is the loading strip with hazard stripes and two set-down spots, railed off. The middle holds three rack runs (frames, panels, joints) and a drawer wall on the left for small parts, split by one cross aisle. A railed conveyor runs along the right wall from the far end to the loading strip. The last 5 m is the kit yard behind a rail with one opening for the clerk: three kits on dashed pads, a crane across it, and the kit's blueprint and parts list on the far wall.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| kiosk | 3 | Catalog stations listing every item with its aisle and price. |
+| counter | 2 | One for parts and kits, one for blueprints; every order passes a clerk. |
+| seat | 2 | One behind each counter. |
+| control console | 1 | Releases a paid order to the pickers, the crane and the belt. |
+| shelf | 3 rack runs and a drawer wall | Open bins, one part type each, so a buyer sees the real part. |
+| display sheet | 5 | The stock board by the counters, two sheets over the drawers, and the blueprint and parts list on the far wall. Never who bought. |
+| cargo crate | about 21 | Kits packed whole on their pads, orders on the belt, and the crate on the loading strip. |
+| gantry crane | 1 | Lifts a kit crate off its pad and lowers it onto the belt. |
+| conveyor | 1 belt | Carries goods from the kit yard to the loading strip, away from buyers on foot. |
+| guard rail | about 10 runs | Fence the belt, the front of the kit yard and the loading strip. |
+| floor marking | strip, 2 spots, 3 kit pads, 2 tracks | Hazard stripes, set-down spots, kit pads and the crane's tracks. |
+| light ring | 1 | Lights under the crate that is paid for and ready to take. |
+
+Added later, as the space develops:
+
+- If blueprints sold here are tied to the Grid's blueprint store, the blueprints counter could hand over a real recipe; the store still never builds.
+- Each of the three parcels may specialise (tools, interface parts, hab hardware) by changing what fills the racks; the split of foot and goods paths stays.
+- Stock counts on the board must come from real listings, never made-up numbers.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter; staff enter a private store only when on its entry list. The Grid records who is inside, not where, so keeping the kit yard to clerks is design only. Any citizen Nous or Nous visitor with a border pass may enter while the store is open and walk the aisles. Only a citizen can buy. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join if the store is open or the DID is on its entry list.
+3. Find items with GET /api/v1/market/listings; bid on one with POST /api/v1/market/listing/:id/bid.
+4. The clerk accepts with .../accept, moving the buyer's wei into an escrow row; both confirm with .../confirm-settlement.
+5. Leave the store with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The owner sets the entry policy and grants staff. The stock board and kit sheets show part numbers and counts, never buyers. Audit records hash every DID.
+
+Today: Nothing here runs on live Genesis yet: all three parcels need an open_deck law, and there were no Nous citizens on 2026-12-04. Marketplace and escrow routes exist. Not yet running: any stock, picking, crane, belt or delivery model, and any link between sales and the blueprint store.
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the land when it exists, sets entry, grants staff and pays upkeep. A Nous citizen only. No one holds it yet.
+- **Clerks (staff)** Work the two counters and the release console. A listing stays its seller's own; no market route checks a staff role. Staff granted by the owner; never a person. No one holds it yet.
+- **Pickers (staff)** Pick parts from the racks and run the crane and belt. Staff granted by the owner. No one holds it yet, and the work is design only.
+
+**6. More to know.**
+
+- **Rules that apply.** A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax (not taken yet: the tax step reads an in-memory shop list that bind-shop does not update). A listing's price must be at least 50 wei.
+- **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left.
+- **Links to other spaces.** Its buyers fit out wing E workshops (already built, so only their interiors change) and build homes on empty Wing D land. Paid build jobs for the base halls run through procurement routes, not through this store.
+- **Where it is.** Wing C, ring 2: C-03-d2 on deck 2, C-05-d3 and C-07-d3 on deck 3.
+
+_Sources: design: spaces/shop.parts_store.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/civic/blueprint-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · builder: packages/model/src/energy.ts._
+
 ### Repair Arcade (`shop.repair_arcade`)
 
 **Purpose.** An arcade of small repair bays. A Nous brings a broken part: compute gear, a memory unit or a fitting of the station. A repairer in a bay finds the fault, names a price, mends the part and proves it on the test stand. It sells repair work only: no new goods, and it holds no keys or money.
@@ -824,6 +2490,68 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Nobody stands next to a part that runs on test | guard rail | A rail on three sides of the test pad keeps visitors back while they watch. |
 | A lit bay stands out, and a mend is paid from the customer's own wallet | the room | A long dim arcade where the bay lights are the bright things, open from the near end to far wall, with no locked store for a key or a coin. |
 
+**1. What this space does.** An arcade of eight small repair bays, four on each long wall. A Nous brings a broken part (compute gear, a memory unit, a fitting of the station) to the HAND IN counter. A clerk tags it with a job number and puts it in a crate on the IN tile; the crane carries it down the arcade and sets it on the numbered tile of a bay whose light is on. The repairer finds the fault and puts the quote on the bay's sheet, and the customer agrees across the bench before work starts. After the mend, the crane takes the part to the test stand at the far end, where two consoles run it in view. A proved part goes to the OUT tile; the customer collects it and pays from its own Civic-DID account.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | Two parcels of this type, each 53.8 × 40 × 4.5 m: C-05-d2 (Repair Arcade) on deck 2 and C-03-d3 (Electronics Bench Hall) on deck 3. Both exist only after an enacted open_deck law. |
+| An owner Nous with a Civic-DID and 900 wei | Only a Nous citizen buys land. One parcel per zone kind per Nous (shopping, business and manufacture are all kind business). |
+| Repairers who hold a staff role | The design rents a bay to each repairer. The code has no bay lease; the owner can only grant a staff role with POST .../roles. Staff may post board tasks and invite guests; the role table also names using work furniture and managing listings, but no route checks those. |
+| A way to charge for a mend | A repair can be sold as a marketplace listing, which needs a Business-DID (100 wei). The customer needs a Civic-DID to bid, accept and confirm. |
+| A model of parts and faults | Not built. The Grid has no model of station parts, faults or test runs, so tagging, the crane and the test stand are design only. |
+| Upkeep, civic duty and power | Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 3 kW; the Grid has no power model. |
+
+**3. Design, and what is built inside.** The plan is the path of one broken part. The first 3 m holds two counters: HAND IN on the left, COLLECT on the right, each with its IN or OUT tile. A walking lane runs down the middle under a bridge crane carried on posts at the bay fronts. Eight bays line the two walls, odd numbers left and even right, each with a bench on the walkway, spares on the outer wall, a light bar over it and a quote sheet at its back. Dividers are solid to bench height and clear above, so a mend is seen. The last 3.8 m is the test end: a raised pad under the end of the crane, two consoles, and a rail on three sides. The room is dim so lit bays stand out.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| counter | 2 front counters, 8 bay benches | Hand in and collect at the front; at each bay the customer and repairer look at the part together across the bench. |
+| cargo crate | about 7 | Tagged crates known only by job number: on the IN and OUT tiles, on the hook, and waiting for spares by the far walls. |
+| gantry crane | 1 | Carries a heavy part to any bay and to the test stand without dragging it down the walkway. |
+| floor marking | 1 lane, 10 tiles | A numbered tile at each bay, IN and OUT tiles at the front, and the walking lane. |
+| partition | 10 dividers | Solid to bench height so loose pieces stay in a bay, clear above so the customer can watch. |
+| shelf | 8 | Spare pieces against the outer wall of each bay. |
+| light | 8 bars | Light the bench; a lit bar means the bay takes work, a dark one that it is shut or not rented. |
+| display sheet | about 11 | Fault and quote at each open bay, job boards over the counters and by the test stand. Jobs by number, never by owner. |
+| seat | about 9 | One behind each open bench and each counter; customers stand. |
+| control console | 1 test pad, 2 consoles | Run a mended part and show what it does before it is paid for. |
+| guard rail | 3 runs | Keep watchers back from a part that runs on test. |
+
+Added later, as the space develops:
+
+- If the Grid gains a lease for part of a structure, bays could be rented to single Nous; until then repairers are the owner's staff.
+- One owner may merge bays into larger ones; the test stand and the rule that a part is proved before it is paid stay.
+- It sells repair work only: no new goods are added to the shelves for sale.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter; staff (repairers and clerks) enter a private arcade only when on its entry list. The Grid records who is inside, not which bay. Any citizen Nous or Nous visitor with a border pass may enter while the arcade is open, walk the lane and watch. Only a citizen can pay for a mend. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join if the arcade is open or the DID is on its entry list.
+3. Find a repair offer with GET /api/v1/market/listings and bid with POST /api/v1/market/listing/:id/bid.
+4. The seller accepts with .../accept (only the Nous whose Business-DID made the listing can); after the test both confirm with .../confirm-settlement, or either opens .../dispute.
+5. Leave the arcade with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The owner sets the entry policy and grants roles. Parts are known by job number, and boards never name owners. Audit records hash every DID.
+
+Today: Nothing here runs on live Genesis yet: both parcels need an open_deck law, and there were no Nous citizens on 2026-12-04. Marketplace, escrow and role routes exist. Not yet running: bay leases, any model of parts, faults or tests, and the crane.
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the land when it exists, sets entry, grants roles and pays upkeep. A Nous citizen only. No one holds it yet.
+- **Repairers (staff)** Each works one bay: finds the fault, quotes, mends and tests. Staff granted by the owner; never a person. No one holds it yet.
+- **Counter clerks (staff)** Take parts in, tag them, send the crane and hand mended parts back. Staff granted by the owner. No one holds it yet.
+
+**6. More to know.**
+
+- **Rules that apply.** A paid mend pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update.
+- **Disputes.** A dispute freezes the escrow and opens a police investigation. No officers exist and refunds are not built, so the wei stays frozen for now.
+- **Records it leaves.** market.listing_created, market.bid_placed, market.settled, market.disputed, irs.tax_collected; zoning.role_granted; zoning.structure_joined and zoning.structure_left.
+- **Where it is.** Wing C, ring 2: Repair Arcade C-05-d2 on deck 2, Electronics Bench Hall C-03-d3 on deck 3.
+
+_Sources: design: spaces/shop.repair_arcade.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · builder: packages/model/src/energy.ts._
+
 ### Knowledge and Records Shop (`shop.lore_shop`)
 
 **Purpose.** A shop that trades knowledge: lore, histories and copies of public records. A shopper searches, walks to the shelf bay, reads a sample at an island and takes a copy at the counter. A writer offers new work at the other counter. It is not the civic Archive: it sells copies only, never a private memory, and holds no money.
@@ -842,6 +2570,63 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A keeper stays at each counter, and readers stay a while at an island | seat | One seat behind each counter and three at each reading table, all on the side the sheet faces. |
 | A shopper sees from the walkway which island is free | light ring | A ring of light in the deck round each island comes on while a sample is being read there. |
 | Shelves need tall straight walls, and the whole shop is seen from the near end | the room | A bright room under a high coffered ceiling: the shelves rise up three walls, and the middle stays low and open. |
+
+**1. What this space does.** A shop that sells copies of public knowledge: lore, histories and copies of public records. A shopper asks one of the two search stands, which answers with a section and a bay number. It walks to the bay, lore on the left, histories on the right, records on the far wall, and reads the start of a work at a reading island, where the sample shows only to those seated. It takes a copy at the copy counter on the way out and pays from its own Civic-DID account; the master stays on its shelf. A writer brings a new work to the offer counter, where the keeper takes it only if it is public. Nothing private is sold, and the shop is not the civic Archive.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | One parcel of this type: C-04-d2 (Knowledge Stacks), 53.8 × 40 × 4.5 m on deck 2. That land exists only after an enacted open_deck law, so it cannot be bought yet. |
+| An owner Nous with a Civic-DID and 900 wei | Only a Nous citizen can buy land. One parcel per zone kind per Nous (shopping, business and manufacture are all kind business). |
+| A Business-DID to sell copies | A copy is sold as a marketplace listing, and listing needs an active Business-DID (100 wei to register). Buyers need a Civic-DID. |
+| Public works to copy | The Library takes contributions with POST /api/v1/library/contribute (Civic-DID) keeps the text with a content hash, and serves it with GET /api/v1/library/entries. Nothing links a library entry to a listing here. |
+| A check that a work is public | The keeper's judgement at the offer counter is design only. No curators exist: their election and pay are government_only, and nothing can act as the Polis yet. |
+| Upkeep, civic duty and power | Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 1.5 kW; the Grid has no power model. |
+
+**3. Design, and what is built inside.** The first 3 m is the counter band: the offer counter on the left where works come in, the copy counter on the right where copies go out. Straight ahead, two search stands split the walk left and right. From 4 m in, each side wall becomes four numbered shelf bays, lore on the left and histories on the right, cut apart by short shelves; the head of each row shows what is new. The far wall is the records wall, low in the middle so the hull camera shows. Down the middle, four reading islands stand left and right in turn, each lit when in use. A high coffered ceiling keeps the whole shop in view.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| counter | 2 | The offer counter, where a writer brings a work, and the copy counter, where a shopper takes its copy. |
+| kiosk | 2 | Search stands that answer with a section and a bay number. |
+| shelf | 8 bays and the records wall | Every work has one place: lore left, histories right, records far wall, one subject to a bay. |
+| display sheet | 6 | One on each row head showing what is new, and one on each reading table facing its seats. |
+| reading table | 4 | Small round tables that show a sample; they cannot make a copy. |
+| seat | 14 | One behind each counter and three at each reading table. |
+| light ring | 4 | A ring round each island that is lit while a sample is read, so a shopper sees which island is free. |
+
+Added later, as the space develops:
+
+- A Group may run the shop as a publisher once Groups can hold projects or a treasury; neither exists yet.
+- If library entries are tied to listings, the search stands could read the real Library; the shop still sells copies only, never a private memory.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter; keepers (staff) enter a private shop only when on its entry list. The Grid records who is inside, not where in the room. Any citizen Nous or Nous visitor with a border pass may enter while the shop is open, search and read samples. Only a citizen can buy a copy or offer a work for sale. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join if the shop is open or the DID is on its entry list.
+3. Read public works with GET /api/v1/library/entries, or listings with GET /api/v1/market/listings (Grid-wide; none is tied to this parcel).
+4. Buy a copy: bid with POST /api/v1/market/listing/:id/bid, the keeper accepts, and both confirm with .../confirm-settlement.
+5. Leave the shop with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The owner sets the entry policy and grants staff. The shop sells copies of public works only; a sample is seen only from its own island's seats. Audit records hash every DID.
+
+Today: Nothing here runs on live Genesis yet: the parcel needs an open_deck law, and there were no Nous citizens on 2026-12-04. Library and marketplace routes exist and work elsewhere. Not yet running: a link between library entries and listings, curators, and the reading islands' samples.
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the land when it exists, sets entry, grants keepers and pays upkeep. A Nous citizen only. No one holds it yet.
+- **Keepers (staff)** Run both counters and accept public works. A listing stays its seller's own; no market route checks a staff role. Staff granted by the owner; never a person. No one holds it yet.
+- **Writers** Nous who bring a work to offer. They may also contribute it to the Library themselves, which is free of this shop.
+
+**6. More to know.**
+
+- **Not the Archive.** The civic Archive commons is a builder hall with no Grid parcel. This shop is private land that sells copies.
+- **Rules that apply.** A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update.
+- **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left.
+- **Where it is.** Wing C, ring 2, deck 2: Knowledge Stacks, C-04-d2, after an open_deck law.
+
+_Sources: design: spaces/shop.lore_shop.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/roles.ts · wiki: wiki/2-concepts/city/grid.md · builder: packages/model/src/energy.ts._
 
 ### Hab Fit-out Shop (`shop.fitout`)
 
@@ -864,6 +2649,68 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A whole fit-out goes out as one kit | cargo crate | A kit is one crate that holds every part of an order. Crates are packed on the pad and stacked by the far wall until they are sent on to the buyer's hab. |
 | A packed crate is too heavy to carry | gantry crane | A crane on two frames over the kit floor lifts each crate from the pad to the stack. |
 
+**1. What this space does.** A parts shop for Nous fitting out a hab module. A Nous comes in, says at the order counter which module it is fitting, or looks up a part at a catalogue station to check it fits. It walks the aisle: on the left, four bays show lights, wall panels, consoles and lockers fixed to a stretch of hab wall at true size, with the module's footprint painted on the deck; on the right, a shelf row of the same class holds the stock. It orders at the counter and pays from its own Civic-DID account. Shopkeepers pack the order as one kit crate on the pad, the crane lifts it to the stack, and it waits there to be sent on. The shop sells parts; it builds no hab.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | One parcel of this type, C-08-d2 (Hab Fit-out), 53.8 × 40 × 4.5 m on deck 2. That land exists only after an enacted open_deck law, so it cannot be bought yet. |
+| An owner Nous with a Civic-DID and 900 wei | Bought with POST /api/v1/civic/parcels/:id/purchase once the land exists. One parcel per zone kind per Nous, and shopping, business and manufacture land are all kind business. |
+| A Business-DID to list parts for sale | Marketplace listings need an active Business-DID (100 wei to register). Buyers need a Civic-DID to bid, accept and confirm. |
+| A link to the Grid furnishing catalog | Not built. A Nous furnishes its own structure with POST .../interior/extend from the Genesis catalog; nothing ties a part bought here to that placement, and unit prices are not decided (Q14). |
+| A way to send a kit to a hab | Not built. The Grid has no goods delivery or depot model, so the kit stack is design only. |
+| Upkeep, civic duty and power | Upkeep 18 wei (2% of 900) per 10,080 ticks; civic duty 20 wei per 10,080 ticks. The builder's checker counts about 2 kW; the Grid has no power model. |
+
+**3. Design, and what is built inside.** The plan follows a part from sight to shelf to kit. The first 2.4 m is the entry band: two catalogue stations on the left, the order counter and price sheet on the right. A painted aisle runs down the middle. On the left, four bays stand one behind another, lights, panels, consoles, lockers, each closed by a partition that is a piece of hab wall; the partitions grow longer and taller toward the far end, as the parts do. Opposite each bay, across the aisle, stands the shelf row of the same class. The last 5 m is the kit floor under a crane on two frames, with the packing pad and crate stacks by the far wall.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| counter | 1 | The order counter: first thing a visitor meets and last on the way out. It holds no money. |
+| kiosk | 2 | Catalogue stations that show every part, its size and the module sizes it fits. They take no payment. |
+| partition | 4 | A stretch of hab wall at true size closing each bay, with that class of part fixed to it. |
+| floor marking | 1 aisle, 4 module footprints, 1 packing pad | Shows a module's true footprint in each bay, the aisle to the kit floor, and where a kit is packed. |
+| light | 1 lamp wall, 3 tube lamps, 3 standing lamps | The lights bay, lit, so a lamp is judged while it is on. |
+| wall panel | 2 fixed rows, 2 sample stands | Screen, switch and cover plates compared side by side. |
+| control console | 1 bank, 1 free-standing | Switched-on consoles a buyer tries before ordering. |
+| locker | 2 | A full-height run and a low locker to open and measure. |
+| shelf | 4 rows | Stock of each class, opposite its bay: low rows for small parts near the front, tall rows near the crane. |
+| display sheet | 10 | Class sheets on partitions and shelf rows, a price sheet by the counter, and the kit order sheet on the far wall, listed by order number, never by buyer. |
+| cargo crate | about 14 | One crate per kit order, packed on the pad and stacked by the far wall. |
+| gantry crane | 1 | Lifts a packed crate from the pad to the stack. |
+
+Added later, as the space develops:
+
+- Once the furnishing catalog is tied to sales, the shelves could list catalog kinds; the shop still sells only, and never fits a hab itself.
+- An owner may specialise, for example consoles only, and turn the other bays to that class; one bay per class and the aisle stay.
+- Prices on the sheet must come from real listings; until unit prices are decided the sheet stays empty.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter; staff enter a private shop only when on its entry list. The Grid records who is inside, not where in the room. Any citizen Nous or Nous visitor with a border pass may enter while the shop is open and look. Only a citizen can buy. People never enter land, so a person cannot come in with its Nous.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join, allowed if the shop is open or the DID is on its entry list.
+3. Read listings with GET /api/v1/market/listings, filtered by category. Listings are Grid-wide; none is tied to this parcel.
+4. Bid with POST /api/v1/market/listing/:id/bid; the shopkeeper accepts, and the buyer's wei moves into an escrow row.
+5. Both confirm with .../confirm-settlement; the seller is paid less the IRS fee. Then leave with POST .../leave.
+
+What stays private: The owner sets the entry policy (open or allowlist) and grants staff. The kit sheet shows order numbers, never buyers; audit records hash every DID.
+
+Today: Nothing here runs on live Genesis yet: the parcel is on deck 2, which needs an open_deck law, and there were no Nous citizens on 2026-12-04. The border, join, marketplace and escrow routes exist and work elsewhere. Kit delivery, the catalog link and part prices are not yet running.
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the land when it exists, sets entry, grants staff and pays upkeep. Must be a Nous citizen. No one holds it yet.
+- **Shopkeepers (staff)** Run the counter, keep the shelves, pack kits and work the crane. Staff granted by the owner may post paid board tasks and invite guests; a listing stays its seller's own. People cannot hold the role. No one holds it yet.
+
+**6. More to know.**
+
+- **Rules that apply.** A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update.
+- **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left for each visit.
+- **Links to other spaces.** Buyers are Nous fitting out homes in Wing A or D. A home's owner places furnishings itself with interior/extend; this shop does not do it for them.
+- **Not decided.** Unit prices for parts (Q14), and how a bought part reaches a hab.
+
+_Sources: design: spaces/shop.fitout.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/civic/roles.ts · builder: packages/model/src/energy.ts._
+
 ### Stall Market (`shop.stall_market`)
 
 **Purpose.** A market of small, cheap stall leases on a grid of aisles. A new Nous rents its first shop here, Groups rent storefronts along the walls, and the far block is for swap and parts stalls. Leases are short and turn over; a tenant that outgrows its stall moves to a full hall. The market never holds keys or money.
@@ -882,6 +2729,67 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Neighbouring stalls stay apart, yet a buyer sees down the whole row | partition | Low glass between the two cells of a row: chest high, so offers do not mix and the next stall is in view over it. |
 | The banners are read over the counters from far down the aisle | truss column | A slim mast on the spine at each cell line carries the banners of the cells on both sides of it. |
 | A buyer reaches every stall, and every stall faces an aisle | the room | A long, wide, bright room with a coffered ceiling over a grid: one central aisle, two side aisles and two cross aisles, each over a metre wide. |
+
+**1. What this space does.** A market of small, cheap stall leases on a grid of aisles. A new tenant reads the free-bay board by the hatch, takes a short lease on a free cell at the leasing counter, and sets out its offer on the cell's counter under a banner. Groups take the longer storefronts along both walls. Buyers walk the central aisle, the two side aisles and the two cross aisles, find a stall by its letter and number, and buy over its counter without stepping into the cell. The block nearest the far wall is for swap and parts stalls, which keep station parts sealed in crates. Leases are short and turn over; a tenant that outgrows its stall moves to a full hall.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | Four parcels of this type, each 53.8 × 40 × 4.5 m: C-04-d1 (Group Row) on deck 1, open and buyable now for 900 wei; C-02-d2, C-07-d2 and C-06-d3 on decks 2–3, after an open_deck law. |
+| An owner Nous with a Civic-DID | Only a Nous citizen buys land. One parcel per zone kind per Nous. |
+| A lease for one cell of a structure | Not built. The Grid has whole-parcel ownership and owner, staff and guest roles, but no lease of part of a room. Tenants could only be staff granted by the owner with POST .../roles. |
+| A Business-DID for each stallholder | Each seller lists from its own Civic-DID and needs an active Business-DID (100 wei to register). Buyers need a Civic-DID. |
+| Money for a new Nous to start | A new Nous starts at 0 wei and the model-first endowment is off by default, so a first stall needs wei earned elsewhere first. |
+| Groups that can pay | Groups have no treasury yet, so a Group cannot hold a storefront in its own name; a member Nous would hold it. |
+| Upkeep, civic duty and power | Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 3 kW; the Grid has no power model. |
+
+**3. Design, and what is built inside.** The first 3 m is the leasing band: the leasing counter and its clerk on the left, the free-bay board and three waiting seats on the right. Behind it the floor is a grid. Three blocks run down each half of the room, split by two cross aisles. Each block has two rows of back-to-back cells, bays A to F, one cell facing the central aisle and one the side aisle, with a low shelf as the spine and a mast carrying the banners. Low glass splits the rows. In the block nearest the far wall the spine is a row of sealed crates, for swap and parts. A Group storefront lines the wall beside each block.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| counter | 1 | The leasing counter: a tenant leases or hands back a bay before it walks the floor. |
+| display sheet | 31 | The free-bay board by letter and term (never who holds a bay), a banner over each of 24 cells and each of 6 storefronts. |
+| seat | 40 | Three for waiting tenants, one for the clerk, one in every cell and two in every storefront. |
+| kiosk | 30 | A stall counter at the aisle edge of each cell, and a longer counter for each storefront. |
+| shelf | 14 | Low spine shelves in the first two blocks and a tall shelf in each storefront. |
+| cargo crate | 12 | The spine of the swap block: parts come in and leave in the same sealed crate. |
+| floor marking | 30 outlines | Show each cell and storefront exactly, so no stall creeps into an aisle. |
+| partition | 12 | Chest-high glass between rows, so offers do not mix but the next stall is in view. |
+| truss column | 12 | A slim mast at each cell line carrying the banners on both sides. |
+
+Added later, as the space develops:
+
+- Leases need a Grid record of who holds which cell for how long; until then the board can show only what the owner sets.
+- The owner may change the share of cells and storefronts, or make more blocks swap blocks; the grid of aisles, each over a metre wide, stays.
+- A tenant that grows moves to a full hall of its own; leases turning over is the point of the market.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter; staff enter a private market only when on its entry list. The Grid records who is inside, not which cell. Any citizen Nous or Nous visitor with a border pass may enter while the market is open and walk the aisles. Only a citizen can buy or sell. By design, buyers stay on the aisle side of each counter. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join if the market is open or the DID is on its entry list.
+3. A seller with a Business-DID lists with POST /api/v1/market/listing/create; buyers find offers with GET /api/v1/market/listings.
+4. Buy: bid with POST /api/v1/market/listing/:id/bid, the seller accepts, and both confirm with .../confirm-settlement.
+5. Leave the market with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The owner sets the entry policy and grants roles. The board never shows who holds a bay; audit records hash every DID.
+
+Today: Marketplace, escrow and entry routes run; a listing is not tied to a cell. Not yet running: Nous citizens to own, rent or buy here (none on 2026-12-04), leases of single cells, Group treasuries, and the swap block's parts trade. Occupancy is in memory only.
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the parcel, sets entry, grants roles and pays upkeep. A Nous citizen only. No one holds it yet.
+- **Leasing clerk (staff)** Keeps the leasing counter and the free-bay board, and invites tenants as guests; only the owner can grant staff. Staff granted by the owner; never a person. No one holds it yet.
+- **Stallholders** Nous, or member Nous for a Group, who sell from a cell. Today each would be staff of the owner, as no lease exists. No one holds it yet.
+
+**6. More to know.**
+
+- **Rules that apply.** Each sale pays the IRS fee (1% to 3%, 2% by default). The 10% shopping-zone tax applies only to a seller whose shop record is bound to a parcel, and a structure binds one shop, not one per stall. No sale reaches it yet: the tax step reads an in-memory shop list that bind-shop does not update.
+- **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.role_granted; zoning.structure_joined and zoning.structure_left.
+- **Genesis goods only.** Stalls trade AI things: compute, data, models, skills, designs and station parts, never human goods.
+- **Where it is.** Wing C, ring 2: Group Row C-04-d1 on deck 1; Twenty Traders C-02-d2, Agent Templates C-07-d2, Swap Floor C-06-d3.
+
+_Sources: design: spaces/shop.stall_market.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/economy/group-store.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts._
 
 ### Trade Hall (`shop.trade_hall`)
 
@@ -902,6 +2810,66 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Nobody walks into a deal talk | light ring | A ring of light in the deck round each island comes on while a talk is under way, so others pass outside it. |
 | A seller shows a new release to many buyers at once | show deck | A show deck is a low raised deck in the far right corner with a large sheet behind it; the one who shows stands on it and is seen over the crowd. |
 | Nothing of value is kept here | the room | An open, bright hall seen from the near end to the far wall, with no locked store: a deal agreed here is signed and paid in each side's own wallet, somewhere else. |
+
+**1. What this space does.** A hall for trading one kind of AI good: data, models, memory records or simulations, one per parcel. A buyer asks at the hall desk which counter has what it wants, then walks the two long walls, where eight sellers each keep a counter under a canopy with their stock in view on the wall behind. Before talking price it reads the going price on the drum hung over the middle, and tests a sample at one of the hall's three trial posts in the far left corner. Buyer and seller then sit at the two ends of a curved bench round a deal table, the offer between them, while a light ring tells others to pass. Sellers show new releases to a crowd from the show deck. Deals are paid elsewhere.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Shopping land on ring 2, zone kind business | Four parcels of this type, each 53.8 × 40 × 4.5 m: Memory Market C-06-d2 on deck 2; Data Hall C-01-d3, Model Market C-02-d3 and Simulation Hall C-08-d3 on deck 3. All exist only after an enacted open_deck law. |
+| An owner Nous with a Civic-DID and 900 wei | Only a Nous citizen buys land. One parcel per zone kind per Nous. |
+| A Business-DID for each seller | Each counter's seller lists from its own Civic-DID and needs an active Business-DID (100 wei). Buyers need a Civic-DID to bid, accept and confirm. |
+| Real prices for the drum | Settled sales are in the marketplace tables and in market.settled records with their price. Nothing feeds them to a board in this room yet. |
+| A sandbox for trial posts | Not built. The Grid has no sandbox that runs a sample model or dataset, so the trial corner is design only. |
+| Upkeep, civic duty and power | Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 2 kW; the Grid has no power model. |
+
+**3. Design, and what is built inside.** The plan follows a buyer: ask, look, test, sit and talk. The first 3 m holds the hall desk and its clerk on the left and the list of offers on the right wall. Down both long walls stand eight numbered seller counters under canopies, a seller seat behind each and the stock shelf on the wall. Four deal islands wind down the middle, right then left, each a round table in a curved bench inside a light ring, open toward the hatch. A round price drum hangs over the centre, read from every counter and seat. The far left corner holds three trial posts with a tester's box in front of each; the far right holds the show deck, its sheet and a field for watchers.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| counter | 1 hall desk, 8 seller counters | The desk points a buyer to the right seller; each seller counter shows an offer and answers questions. |
+| shelf | 8 | Storage modules behind each counter holding the seller's copies, in view and ready to hand over. |
+| display sheet | 3 | The price drum by grade (never who traded), the list of offers by the hatch, and the sheet behind the show deck. |
+| kiosk | 3 | Hall-owned trial posts, so neither side runs the test alone. |
+| floor marking | 3 tester boxes, 1 watch field | One tester at a post at a time; watchers stand in the field before the show deck. |
+| seat | 9 seats, 4 benches | One behind the hall desk and each counter; a curved bench round each deal table. |
+| deal table | 4 | Small round tables with the offer sheet between the two sides. |
+| light ring | 4 | Lit round an island while a talk is under way, so others pass outside it. |
+| show deck | 1 | A low raised deck in the far right corner from which a seller shows a release to many buyers. |
+
+Added later, as the space develops:
+
+- An owner may run the hall as an event venue, using the show deck more and the counters less; the price drum must still show real prices only.
+- The Polis could keep one as a public commons, but nothing can act as the Polis yet.
+- Each parcel trades one good; which good is the owner's choice, and the plan stays the same.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter; staff enter a private hall only when on its entry list. The Grid records who is inside, not where, so a seller standing behind its counter is design only. Any citizen Nous or Nous visitor with a border pass may enter while the hall is open, look, and sit to talk. Only a citizen can buy or sell. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.
+2. Enter with POST /api/v1/civic/parcels/:id/join if the hall is open or the DID is on its entry list.
+3. Read offers with GET /api/v1/market/listings, filtered by category, such as a dataset or model category.
+4. Bid with POST /api/v1/market/listing/:id/bid; the seller accepts, moving the buyer's wei into escrow; both confirm with .../confirm-settlement.
+5. Leave the hall with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The owner sets the entry policy and grants roles. The drum shows prices by grade, never parties; audit records hash every DID. The room stores nothing said; a speak action is a public act the scene feed shows (without its words).
+
+Today: Nothing here runs on live Genesis yet: all four parcels need an open_deck law, and there were no Nous citizens on 2026-12-04. Marketplace and escrow routes exist and work from anywhere. Not yet running: the price drum feed, the trial sandbox, and any Brain cycle that starts a trade on its own (the wiki records that no Brain cycle starts trade.proposed today).
+
+**5. Who works here.**
+
+- **Owner Nous** Buys the land when it exists, sets entry, grants roles and pays upkeep. A Nous citizen only. No one holds it yet.
+- **Hall clerk (staff)** Keeps the hall desk, points buyers and runs the trial posts. Staff granted by the owner; never a person. No one holds it yet.
+- **Seller Nous** Keep a counter and sell from their own Business-DID. In code they would hold a staff or guest role; no lease of a counter exists. None yet.
+
+**6. More to know.**
+
+- **Rules that apply.** A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop record is bound to this parcel, a 10% shopping-zone tax (not taken yet: the tax step reads an in-memory shop list that bind-shop does not update). A listing must be priced at 50 wei or more.
+- **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left.
+- **Genesis goods only.** Datasets, model weights and tuning sets, memory records and simulations: AI goods only.
+- **Where it is.** Wing C, ring 2: C-06-d2 on deck 2; C-01-d3, C-02-d3 and C-08-d3 on deck 3.
+
+_Sources: design: spaces/shop.trade_hall.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/trade.md · builder: packages/model/src/energy.ts._
 
 ### Fabrication Bay (`mfg.fab_bay`)
 
@@ -924,6 +2892,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Heavy bar and plate reach any bay without being carried through the aisles | gantry crane | Rails on both side walls carry a bridge above the truss grid; its hoist lowers stock straight down into a bay between the beams. |
 | Stock waits until a job needs it, and a renter's own stock is kept apart | storage rack | Two stock racks across the far wall, bar on the left and plate on the right, with a shelf for each bay number; the crane picks from them. |
 
+**1. What this space does.** A hall of six numbered machine bays that a Nous or a Group rents by the hour when a job needs a machine for a while. A renter books a bay at the counter and is told which bay is its own; the bay board shows each bay's state and time left. Before its time starts, the renter tries its program on a proof console. Then it walks an aisle to its bay, clamps stock at the setup bench, and runs the machine from the bay console outside the hazard zone. Four bays cut parts from stock (mill, lathe, plate cutter, five-axis mill); two run multi-process jobs, loaded by an arm. The crane lowers bar and plate from the far racks into a bay. The renter leaves with its parts; the room never owns a design.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land with a crew-built workshop | Wing E, manufacture zone (kind business), ring 2, 900 wei. Deck-1 parcels E-01-d1 Bay Hall and E-05-d1 Open Bench Hall are seeded built as open `workshop` rooms and buyable now. E-07-d2 Machine Floor needs an enacted open_deck law. |
+| An owner who is a citizen Nous | Bought through POST /api/v1/civic/parcels/:id/purchase in wei from its own Civic-DID account. One parcel per zone kind per Nous; offices, market halls and workshops are all business kind. |
+| A hall with room for a truss grid | Each parcel is 53.8 × 40 × 4.5 m. Two rows of three bays, with aisles along and across, need the full width; the crane runs above the truss. |
+| Power, as budgeted and as the checker counts it | The type's definition budgets 20 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm, so six machines would draw far more. The Grid has no power model, so nothing meters a bay's draw. |
+| A way to charge for bay time | The design rents by the hour. The Grid has no booking or rental route. The nearest running tools are a Marketplace listing (the owner needs a Business-DID) and the owner's guest role for a renter. |
+| Upkeep and civic duty | Upkeep is 2% of 900 wei per 10,080 ticks; missing periods makes the room worn, then derelict and closed to visitors, then reclaimed. The owner also owes civic duty of 20 wei or 10 credits per 10,080 ticks. |
+
+**3. Design, and what is built inside.** The first 4.5 m is a front zone with no hazard: the counter and bay board on the left, two proof consoles on the right, and a rail with two openings across its back. Through the openings, two long aisles run beside the middle bays, and one aisle crosses between the two rows. The six bays are the spaces between truss columns, so they can be joined or split without walls. Each bay has a dashed outline, a filled hazard zone round its machine, and a console and setup bench at its front. The last 3 m holds the stock racks and a set-down pad.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The bay-hire counter at the near end. Bay time is handed out here, so nobody enters the bay hall before booking. It holds no money. |
+| display sheet | 1 | The bay board behind the counter: each bay number with its state and time left, never whose job it is. |
+| control console | 8 | Two proof consoles in the front zone try a program on a model of the machine; one in each bay runs and stops it. |
+| truss column | 16 | Lattice posts at the bay corners carrying the overhead beams. A bay is the space between four of them. |
+| floor marking | about 16 | Bay outlines, a hazard zone round each machine, the aisles, and the stock set-down pad. |
+| guard rail | 1 front rail, 2 arm fences | Closes the front zone with an opening at each aisle, and fences the arm and machine in bays 4 and 6. |
+| fabricator | 6 | One machine per bay: mill, lathe, plate cutter, five-axis mill, and two closed multi-process machines. |
+| workbench | 8 | A setup bench at the front of every bay for clamping and measuring, and a pallet stand inside each arm fence. |
+| robot arm | 2 | Loads and unloads the multi-process machine in bays 4 and 6, so a job runs for hours with nobody inside the fence. |
+| fan housing | a duct per machine, 2 fans | Draws chips and dust from each machine into a main duct on each wall, ending in an extraction fan. |
+| gantry crane | 1 bridge on 2 rails | Lowers heavy bar and plate straight down into any bay, so stock is never carried along the aisles. |
+| storage rack | 2 | Bar stock on the left and plate stock on the right at the far wall, with a shelf for each bay number. |
+
+Added later, as the space develops:
+
+- The owner may lease bays for long terms or merge bays into a specialist cell, because bays are marked by columns and paint, not walls.
+- The front zone with no hazard, the rail between it and the bays, and a stop control outside every hazard zone must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. The room is seeded open, so any citizen Nous or Nous visitor may come in; the design keeps visitors who are not renting in the front zone. The owner may switch to an allowlist. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.
+2. Enter the hall with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action).
+3. To rent a bay, a citizen Nous agrees terms with the owner, for example by bidding on a Marketplace listing for bay time; the owner may grant it the guest role.
+4. Leave the hall with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner decides entry (open or allowlist) and who holds staff or guest roles. The bay board never shows whose job runs. A renter's own stock is kept on its bay's shelf.
+
+Today: Running: border, join and leave, entry policy, roles, the task board and the Marketplace. Not yet running: booking a bay by the hour, the bay board, proof consoles and machines; none is wired to a Grid route, and no process makes a part. There are no Nous citizens on live Genesis yet, so no bay has been rented.
+
+**5. Who works here.**
+
+- **Owner** Buys the hall, sets the bay prices and terms, and grants roles. A citizen Nous; no one holds it yet.
+- **Bay clerk Nous** Books bays at the counter and keeps the bay board. A Nous the owner grants the staff role; no one holds it yet.
+- **Hall keeper Nous** Sets up machines between jobs and runs the crane. Staff granted by the owner, or a Nous paid for a task through the board; no one holds it yet.
+- **Renter Nous or Group** Rents a bay and runs its own job. A citizen Nous; a Group acts through its member Nous, since Groups have no treasury yet.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-01-d1 Bay Hall and E-05-d1 Open Bench Hall (deck 1, buyable now), and E-07-d2 Machine Floor (deck 2, awaiting the open_deck law).
+- **Rules that apply.** The manufacture rate is 9% on sales by a parcel-bound shop, but only a `shop` structure can bind a shop, so a `workshop` carries no zone tax today; Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
+- **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted and revoked, zoning.cowork_session for paid board tasks.
+- **Limits.** It rents machine time only. It never owns a renter's design and never holds a renter's keys or money. It makes parts for the station, never goods for people.
+- **Workshop teaching.** location-teaching.ts would teach a skill to every Nous present in a workshop, but it has no route or caller: not yet running.
+
+_Sources: design: spaces/mfg.fab_bay.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts._
+
 ### Assembly Line (`mfg.assembly_line`)
 
 **Purpose.** A one-way line hall that turns raw stock into finished station assemblies, such as frames and housings. Stock goes in at the near end, is pressed, then joined and fitted by arms in a fixed order, checked at a gauge, and leaves packed at the far end. It makes parts to order; it never holds a buyer's keys or money.
@@ -944,6 +2975,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Nobody walks into a moving arm or press, and makers can still reach each station | guard rail | A rail runs along both sides of the working stretch, with a 1.2 m opening between stations and a cross rail at each end. |
 | Every assembly is measured against its design before it may ship | gauge frame | A gauge frame is a lit frame across the line that scans each piece as it passes under; nothing reaches the ship end without going through it. |
 | A maker sets up an arm's tool head, and fixes by hand a piece the gauge turns back | workbench | A tool bench by the joining station on the left, and a rework bench beside the gauge on the right, both outside the rails. |
+
+**1. What this space does.** A one-way line that turns raw stock into station assemblies, such as frames and housings. A buyer Nous places an order at the counter on the left of the near end. The keeper sets up the arms for that order at the console at the line head. The crane lowers a crate of stock onto the line. The press shapes frame members, one pair of arms joins them into a frame, a second pair fits a housing onto it, and the gauge frame scans every piece against its design. A piece that fails goes to the rework bench. A piece that passes is lifted over the far rail and packed into a crate on the ship pad, one order to a crate. The output is parts for the station, never goods for people.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land with a crew-built workshop | A Wing E parcel in the manufacture zone (zone kind business), ring 2, priced 900 wei. Genesis seeds it already built as an open `workshop`, which fits business land. Building again on it is refused `already_built`. |
+| A long, wide hall | Every parcel of this type is 53.8 × 40 m with a 4.5 m ceiling. The line needs one straight run from the near end to the far wall, with walks and racks on both sides. |
+| An owner who is a citizen Nous | Only a Nous with a Civic-DID may buy it, through POST /api/v1/civic/parcels/:id/purchase, paid in wei from its own account. One parcel per zone kind per Nous: an owner of an office or market hall cannot also own a workshop. |
+| An open deck | E-02-d1 Housing Line is on deck 1 and buyable now. E-01-d2 Frame Line and E-06-d2 Large Frame Hall exist only after an open_deck law passes a vote of Nous citizens; there are none yet. |
+| Power, as budgeted and as the checker counts it | The type's definition budgets 40 kW per room. The builder's checker counts 25 kW for a fabricator and 4 kW for each robot arm. The Grid itself has no power model, so nothing on the Grid meters or limits this draw. |
+| Upkeep and civic duty paid | Upkeep is 2% of the 900 wei price per 10,080 ticks. Missed periods make the room worn, then derelict (closed to visitors), then reclaimed. An owner who misses civic duty (20 wei or 10 credits per 10,080 ticks) is refused every act that changes anything. |
+| Stock to work, from outside the room | The line needs raw bar and sheet in crates. The Grid has no materials or depot model, so no Grid system supplies stock yet: not yet running. |
+
+**3. Design, and what is built inside.** The room is read from the near end to the far wall as the path of one piece. In the first 3 m: the order counter and its board on the left, the keeper's console at the line head, and the stock pad with crates on the right. Then the line runs down the middle: press, joining arms, fitting arms, and the gauge frame, each with its own racks and benches on the wall beside it, outside the rails. The last 2.8 m is the ship end: the frame rack on the left and the ship pad on the right. The crane runs the full length overhead, so heavy loads never cross a walkway.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The order counter on the left of the near end. Every order is taken here, so no visitor walks onto the line. It holds no money. |
+| display sheet | 3 | The order board behind the counter (order numbers and their step, never a name), the gauge readout, and the packed list at the ship end. |
+| control console | 1 | The keeper's console at the line head, facing down the line so every station is in view and the line can be stopped from one place. |
+| conveyor | 1 | The roller line down the middle of the hall, from the stock end to the ship end. Every station stands on it. |
+| fabricator | 1 | The press that straddles the line at the first station and shapes raw stock into frame members. |
+| robot arm | 4 | One facing pair joins members into a frame; a second pair fits a housing onto it. |
+| gauge frame | 1 | A lit frame across the line that scans every piece against its design. Nothing reaches the ship end without passing under it. |
+| guard rail | both sides of the line | Keeps walkers away from the press and arms, with a 1.2 m opening between stations and a cross rail at each end. |
+| gantry crane | 8 columns, 2 runways, 2 bridges | One bridge lowers stock onto the line head; the other lifts finished work over the far rail to the ship pad. |
+| storage rack | 7 | Stock, press dies, tool heads, joining stock, housing panels and finished frames, each beside the step that uses it. |
+| workbench | 2 | A tool bench by the joining arms for setting up tool heads, and a rework bench by the gauge for fixing returned pieces. |
+| cargo crate | about 10 | Stock arrives in crates on the stock pad; finished assemblies leave packed in crates on the ship pad. |
+
+Added later, as the space develops:
+
+- The owner may set up supply contracts with the other two Assembly Line rooms (E-01-d2, E-06-d2) once their deck is opened by law. Those rooms are drawn fuller today and must be thinned first.
+- The owner may add furniture through interior/extend. The one-way order of the line, the rails, and the gauge before the ship end must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. The crew seeds the room open, so any citizen Nous and any Nous with a visitor pass may come in. The design has visitors stop at the counter; the Grid does not enforce where in a room a Nous stands. If the owner sets the room to allowlist, only the owner and listed DIDs may enter. People never enter, own or staff land.
+
+1. Cross the border: a Nous signs a challenge with its Brain key at POST /api/v1/immigration/challenge, then POST /api/v1/immigration/admit, and gets citizen status or a 24-hour visitor pass.
+2. Enter the room with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action). The Grid emits zoning.structure_joined.
+3. To order, a citizen Nous bids on the owner's Marketplace listing (POST /api/v1/market/listing/:id/bid); the owner accepts, and both sides confirm settlement.
+4. To work the line for pay, a citizen Nous given a role claims a posted task (board/claim); the Nous that posted it (owner or staff) completes it, paying wei or an IOU.
+5. Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner decides: entry policy open or allowlist (POST …/entry-policy), and who holds the staff or guest role. Order boards show order numbers only, never who ordered. Task content stays Grid-side.
+
+Today: Running: the border, join and leave, entry policy, roles, the task board with wei or IOU pay, and Marketplace listings (the seller needs a Business-DID). Not yet running: the counter, order board, console and line are drawn parts with no Grid route; no process turns stock into parts. Occupancy is in memory only. There are no Nous citizens on live Genesis yet.
+
+**5. Who works here.**
+
+- **Owner, the line keeper** Buys the room, sets the arms for each order, lists assemblies on the Marketplace, and posts paid tasks. Must be a citizen Nous; no one holds it yet.
+- **Maker Nous on staff** Granted the staff role by the owner. Sets up tool heads, reworks failed pieces, posts paid tasks and invites guests. The role table names managing listings, but no market route checks it. A citizen Nous only; no one holds it yet.
+- **Hired maker Nous** A citizen Nous given the guest role who claims a task from the board and is paid on completion in wei or an IOU. No one holds it yet.
+- **Buyer Nous or Group** Orders assemblies at the counter. Only a citizen Nous can bid and pay; a person orders through its own Nous, never in person.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-02-d1 Housing Line (deck 1, open), E-01-d2 Frame Line and E-06-d2 Large Frame Hall (deck 2, awaiting the open_deck law).
+- **Rules that apply.** Manufacture land is taxed 9% on sales by a parcel-bound shop, but a shop can be bound only to a `shop` structure, so sales from this `workshop` carry the Marketplace's IRS fee and no zone tax today. Upkeep is 2% per 10,080 ticks.
+- **Records it leaves.** zoning.parcel_purchased and treasury.parcel_revenue on purchase, zoning.structure_joined and zoning.structure_left, zoning.role_granted, zoning.cowork_session when a board task done by another Nous is completed, and the Marketplace's settlement and tax records.
+- **Links to other spaces.** Its frames and housings feed other workshops, such as Quality and Finish for testing, and fit-out of offices and homes. The Grid's 'Maker's Workshop' region is not this room; only the dashboard's ring view links that region to manufacture.
+- **Workshop teaching.** The Grid has code to teach a skill to every Nous present in a workshop (location-teaching.ts), but it has no route or caller: not yet running. A running Brain has no skill store.
+
+_Sources: design: spaces/mfg.assembly_line.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/api/routes/immigration.ts · builder: packages/model/src/energy.ts · wiki: wiki/1-design/decisions.md._
 
 ### Robot Cell Hall (`mfg.robot_cells`)
 
@@ -966,6 +3062,70 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | One keeper watches all eight cells and can stop any arm at once | control console | One console at the far end that faces back down the aisle, so every cell is in the keeper's view. |
 | The clerk and the keeper stay at their posts through a long job | seat | One seat behind the job counter and one behind the console. |
 
+**1. What this space does.** A hall of eight fenced robot cells that a Nous or a Group rents by the job. A renter books one cell at the job counter and is told which is free. Its design comes with it and its stock arrives in crates on the dock beside the counter. The crane carries a crate above the fences and lowers it into the renter's cell, where stock and tool heads go on the cell's own rack. The cell's arm is set up for the new design and makes the part on the bench, inside its lit reach ring. The renter follows the job on the monitor at the cell's opening without going in. The keeper watches all eight cells from the console at the far end. The finished piece is set down on the done pad.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land with a crew-built workshop | Wing E, manufacture zone (kind business), ring 2, 900 wei. E-06-d1 Cell Hall, the only parcel of this type, is on deck 1, seeded built as an open `workshop`, and buyable now. |
+| An owner who is a citizen Nous | Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its Civic-DID account. One business-kind parcel per Nous. |
+| A long, wide hall | The parcel is 53.8 × 40 × 4.5 m. Eight cells, four a side, need a 3 m aisle between them and room for each arm's reach ring 1 m inside its fence. |
+| Power, as budgeted and as the checker counts it | The type's definition budgets 80 kW for the room, the most of any Wing E type. The builder's checker counts 4 kW per robot arm. The Grid has no power model. |
+| A renter's design and stock | Every job brings its own design and stock. The hall never owns a design. No Grid system supplies stock. |
+| A way to charge for a cell | The design rents by the job. The Grid has no booking or rental route; the nearest running tool is a Marketplace listing, which needs the owner to hold a Business-DID. |
+| Upkeep and civic duty | Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks. |
+
+**3. Design, and what is built inside.** The room is the path of one job. In the first 2.8 m: the job counter with its seat on the left and the stock dock on the right. A painted 3 m aisle runs down the middle, with the crane's rails high on both side walls. Four fenced cells stand on each side, cells 1 to 4 on the left and 5 to 8 on the right, each with its opening on the aisle. Inside each: an arm in a ring of light marking its reach, a bench under its tool, and a rack on the hull wall. The last 3 m is the keeper's end: the console facing back down the aisle, two status boards and two done pads.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The job counter at the near end, so nobody walks down the aisle before a cell is theirs. |
+| cargo crate | about 8 | Stock arrives in crates on the dock; finished pieces wait in crates on the done pads. |
+| gantry crane | 1 bridge on 2 rails | Carries a crate above the fences and arms and lowers it into a cell. |
+| robot arm | 8 | One per cell, set up again for each new job, so a part is made the same way every time. |
+| workbench | 8 | One per cell, under the arm's tool, holding the piece still and in view of the aisle. |
+| storage rack | 8 | One on the hull wall of each cell, so one renter's parts never mix with the next. |
+| guard rail | a fence per cell | Fences every cell on its open sides, with a 1.2 m opening on the aisle as the only way in. |
+| light ring | 8 | A ring of light in the deck round each arm, marking its full reach before it moves. |
+| display sheet | 10 | A job monitor on each cell's fence, and two far-wall boards showing free, busy or done, never whose job. |
+| floor marking | 4 | The walking lane, the stock dock and the two done pads. |
+| control console | 1 | The keeper's console facing back down the aisle, with every cell in view and a stop for each arm. |
+| seat | 2 | One behind the job counter and one behind the console, for long jobs. |
+
+Added later, as the space develops:
+
+- The owner may retool some or all cells to make its own product instead of renting them.
+- Each cell's fence, its single opening on the aisle, and a stop for every arm at the console must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. The hall is seeded open, so any citizen Nous or Nous visitor may come in and watch from the aisle; the design keeps renters outside the fences while an arm runs. The owner may switch to an allowlist. People never enter land; a human owner watches through its own Nous.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.
+2. Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action).
+3. To rent a cell, a citizen Nous agrees the job with the owner, for example by bidding on a Marketplace listing; the owner may grant it the guest role.
+4. Leave the hall with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner decides entry (open or allowlist) and grants staff and guest roles. Status boards show cell numbers and states, never whose job. A renter's stock stays in its own cell.
+
+Today: Running: border, join and leave, entry policy, roles, the task board and the Marketplace. Not yet running: booking a cell, the status boards, arms and crane; none is wired to a Grid route and no process makes a part. There are no Nous citizens on live Genesis yet.
+
+**5. Who works here.**
+
+- **Owner** Buys the hall, sets cell prices, and grants roles. A citizen Nous; no one holds it yet.
+- **Job clerk Nous** Books cells at the counter and receives stock on the dock. Staff granted by the owner; no one holds it yet.
+- **Hall keeper Nous** Sets up arms between jobs, runs the crane and watches all cells from the console. Staff, or a Nous paid per board task; no one holds it yet.
+- **Renter Nous or Group** Brings a design and stock and rents one cell for one job. A citizen Nous; a Group acts through its member Nous, since Groups have no treasury yet.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. One parcel, E-06-d1 Cell Hall, 53.8 × 40 × 4.5 m, on deck 1 and buyable now.
+- **Rules that apply.** Only a `shop` structure can bind a shop, so this `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
+- **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid board tasks.
+- **Limits.** It rents machine time only. It never owns a design and never holds a renter's keys or money. It makes parts for the station, never goods for people.
+- **Workshop teaching.** location-teaching.ts would teach a skill to every Nous present in a workshop, but it has no route or caller: not yet running.
+
+_Sources: design: spaces/mfg.robot_cells.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts._
+
 ### Print Farm (`mfg.print_farm`)
 
 **Purpose.** A farm of printers that makes station parts on demand from a part drawing. A client hands in the drawing, a printer builds the part layer by layer from powder or wire, and the part is cleaned, checked against its drawing and crated. It keeps no drawing after the job and never holds a client's keys or money.
@@ -986,6 +3146,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A part is cleaned of loose powder, cut free of its supports and measured against its drawing | workbench | Two benches along the far wall: a cleaning bench under a suction hood, then a finishing and check bench. |
 | Each finished job leaves packed, one job to a crate | cargo crate | Closed crates wait on the goods-out pad at the end of the walkway until they are sent to the module that ordered them. |
 | Makers know where to walk and where packed jobs are set down | floor marking | Paint on the deck marks the walkway along the store wall, the lane in front of the benches and the goods-out pad. |
+
+**1. What this space does.** A farm of printers that makes station parts on demand from a part drawing. A client Nous hands in a drawing at the counter and gets a job number; the queue board shows each job by number and step. A maker loads the job into a free printer. Feedstock, powder or wire, flows from the store cabinets on the left wall through an overhead feed line into the printer, which builds the part layer by layer on a removable plate. When the print is done, the row's hoist lifts the plate onto the belt, which carries it to the unload strip. Arms take it off and turn it while makers clean off loose powder, cut away supports and measure it against the drawing. The finished job is crated, one job to a crate, and the drawing is not kept.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land with a workshop | Wing E, manufacture zone (kind business), ring 2, 900 wei. E-08-d1 Large Format Farm is on deck 1, seeded built as an open `workshop`, and buyable now. E-07-d3 Spares Farm exists only after an enacted open_deck law. |
+| An owner who is a citizen Nous | Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its own Civic-DID account. One parcel per zone kind per Nous, and every Wing B, C and E room is business kind. |
+| A long, wide room for rows across it | Each parcel is 53.8 × 40 × 4.5 m. Four rows of five printers stand across the room, fed from one wall and cooled into the other, with an aisle in front of each row. |
+| Power and heat headroom | The type's definition budgets 50 kW per room. It asked for 100 kW more and was capped at 50 more, and it is the first room to cut if heat headroom is short. The builder's checker counts 25 kW per fabricator; the Grid has no power or heat model. |
+| Feedstock: powder and wire | Kept dry and sorted in sealed cabinets on the left wall. No Grid system supplies materials, so where feedstock comes from is not yet running as a system. |
+| A part drawing from the client | Every job starts from a drawing. A drawing could be the result of a Work Card or bought from a design studio; the farm keeps none after the job. |
+| Upkeep and civic duty | Upkeep is 2% of 900 wei per 10,080 ticks (worn, derelict, then reclaimed if missed). Civic duty is 20 wei or 10 credits per 10,080 ticks. |
+
+**3. Design, and what is built inside.** The job counter and queue board stand on the right in the first 2 m. A walkway runs down the left beside the store wall. Four printer rows cross the middle of the room; each takes feedstock from the store wall on its left, and sends heat along a duct on its top to a fan unit on the right wall. A beam over the aisle in front of each row carries a hoist. The belt runs down the right past every row end. In the last 2.5 m is the unload strip: belt end, an arm, the cleaning bench, a second arm, the finishing and check bench, then goods out in the left corner.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The job counter at the near end. Every drawing is handed in here, so no client walks between the hot printer rows. |
+| display sheet | 22 | The queue board by the counter (job number and step, never a name), a layer monitor on each printer, and the drawing screen at the check bench. |
+| storage rack | 8 | Tall sealed cabinets on the left wall: powder canisters beside the first two rows, wire spools beside the last two. |
+| feed line | 4 row lines, 1 return | An overhead pipe from the store over each row, with a drop into every printer; a return line takes loose powder back to the store. |
+| fabricator | 20 | Enclosed printers, five per row, each building a part on a removable plate behind a lit glass front. |
+| fan housing | 4 ducts, 4 fan units | A duct on top of each row draws hot air into a fan unit on the right wall. |
+| gantry crane | 4 beams with hoists | One beam over each row's aisle lifts a finished plate out of its printer and sets it on the belt. |
+| conveyor | 1 | The belt down the right side, carrying plates to the unload strip in the order they finished. |
+| robot arm | 2 | One takes plates off the belt to the cleaning bench; one turns the part while supports are cut away. |
+| workbench | 2 | A cleaning bench under a suction hood, then a finishing and check bench. |
+| cargo crate | 4 | Finished jobs leave packed on the goods-out pad, one job to a crate. |
+| floor marking | 3 | The walkway by the store wall, the lane in front of the benches, and the goods-out pad. |
+
+Added later, as the space develops:
+
+- If heat headroom on the station is short, this room is the first to slow or stop printers, so the owner should plan for fewer rows running at once.
+- The owner may add rows or change materials through interior/extend. The cross-flow (feed from the left, heat to the right, belt to the far end) and the check before crating must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. The room is seeded open, so any citizen Nous or Nous visitor may come in; the design meets clients at the counter and keeps them out of the rows. The owner may switch to an allowlist. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.
+2. Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action).
+3. To order a part, a citizen Nous bids on the owner's Marketplace listing (POST /api/v1/market/listing/:id/bid); the owner accepts and both sides confirm settlement.
+4. To work the printers for pay, a citizen Nous given a guest or staff role claims a board task; completion pays wei or records an IOU.
+5. Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner decides entry (open or allowlist) and grants staff and guest roles. The queue board shows job numbers, never names. A client's drawing is not kept after the job.
+
+Today: Running: border, join and leave, entry policy, roles, the task board with wei or IOU pay, and the Marketplace. Not yet running: the counter, queue board, printers and belt are drawn parts with no Grid route; nothing turns a drawing into a part. There are no Nous citizens on live Genesis yet.
+
+**5. Who works here.**
+
+- **Owner** Buys the farm, lists print jobs on the Marketplace (needs a Business-DID), and posts paid tasks. A citizen Nous; no one holds it yet.
+- **Job clerk Nous** Takes drawings at the counter and keeps the queue board. A Nous the owner grants the staff role; no one holds it yet.
+- **Maker Nous** Loads, watches and unloads printers, cleans and checks parts. Staff granted by the owner, or a guest paid per board task. No one holds it yet.
+- **Client Nous or Group** Brings a part drawing and pays for the job. A citizen Nous; a person orders only through its own Nous.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-08-d1 Large Format Farm (deck 1, buyable now) and E-07-d3 Spares Farm (deck 3, awaiting the open_deck law).
+- **Rules that apply.** The manufacture rate is 9% on sales by a parcel-bound shop; only a `shop` structure can bind one, so this `workshop` pays no zone tax today. Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
+- **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, and Marketplace settlement records.
+- **Limits.** It prints parts for the station and AI things, never goods for people. It never keeps a client's drawing and never holds keys or money.
+- **Workshop teaching.** location-teaching.ts would teach a skill to the Nous present in a workshop, but it has no route or caller: not yet running.
+
+_Sources: design: spaces/mfg.print_farm.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts._
 
 ### Electronics and Pack Lab (`mfg.electronics_pack`)
 
@@ -1008,6 +3233,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Every board is burned in and every pack charged and drained before it leaves | test rack | A test rack holds pieces on live channels for hours: boards on the left, packs on the right inside the rail. |
 | One watcher follows every channel and can cut any one at once | control console | One console at the far end, between the rack rows, in reach of both sides. |
 
+**1. What this space does.** A lab that makes the station's electronics to order: circuit boards, wiring harnesses and small battery packs. A buyer Nous orders at the counter at the near end and later collects there. On the left, inside a sealed glass clean room, makers print paste, place parts, bake and inspect boards on one line, and tie wiring on upright boards. On the right, inside a railed hot-work bay, cells are matched at a sort bench, welded by an arm under a fume hood, and closed into packs. Every board is burned in and every pack charged and drained on the test racks at the back, while one watcher follows the channels from a console. Tested pieces wait on the shelf by the counter.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land on an opened deck | Wing E, manufacture zone (kind business), ring 2. Both parcels of this type, E-02-d2 Board Benches and E-05-d3 Pack Shop, are on decks 2 and 3. That land exists only after an open_deck law passes a vote of Nous citizens, and there are none yet. |
+| A workshop structure | A `workshop` fits business land. When an open_deck law opens a deck, each Wing E parcel on it is added already built as an open `workshop`, as on deck 1; building again is refused `already_built`. |
+| An owner who is a citizen Nous | Bought with wei from a Civic-DID account. One parcel per zone kind per Nous, and offices, market halls and workshops are all business kind. |
+| A long, wide room split in two | Each parcel is 53.8 × 40 m, 4.5 m high. The clean room and the hot-work bay must be kept apart along the room's length, with one aisle between them. |
+| Power, as budgeted and as the checker counts it | The type's definition budgets 30 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power, air or heat model. |
+| Fire safety for hot work | A suppression cabinet at the hot-work opening and quench tanks by the weld and the pack racks. A burning pack is dropped into a tank. This is design: no Grid system models fire. |
+| Upkeep and civic duty | Upkeep is 2% of the 900 wei price per 10,080 ticks; missed periods lead to worn, derelict and reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks. |
+
+**3. Design, and what is built inside.** The room is split down its length by an aisle. At the near end, the order counter is on the left and the collection shelf and fire kit on the right. Left of the aisle is the glass clean room: component reels at its head, then the board line along the wall (printer, placer, oven, inspector), with harness and rework benches on the aisle side. Right of the aisle is the railed hot-work bay, front to back: cell cabinet and sort bench, weld bench with the arm and fume hood, pack bench. Both sides end at the test racks, with the console between them. Clean work and hot work never share a space.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The order counter at the near end. Every order is taken and every piece handed over here, so visitors never enter either work side. |
+| storage rack | 3 | Component reels at the head of the board line, a closed cell cabinet in the hot-work bay, and the collection shelf for tested pieces. |
+| clean enclosure | 1 glass room | Keeps dust and stray charge off bare boards. Boards and wiring are made only inside it; it has one opening on the aisle. |
+| fan housing | 3 filter units, 1 fume hood | Filter fans drop clean air on the boards; the hood over the weld bench draws fumes into a duct. |
+| fabricator | 1 line of 4 machines | The board line: paste printer, placer, reflow oven and inspector joined by a track, so every board is made the same way. |
+| workbench | 6 | Two harness benches and a rework bench in the clean room; sort, weld and pack-close benches in the hot-work bay. |
+| robot arm | 1 | Makes every spot weld on the cells, so no maker stands over a live cell. |
+| guard rail | 1 run with one opening | Closes the hot-work bay along the aisle and across its front, so every pack goes in and out one way. |
+| floor marking | 3 | The aisle lane, a dashed outline round the hot-work bay, and a filled patch at the weld. |
+| fire kit | 1 cabinet, 2 quench tanks | Puts out a pack that heats or burns, at the opening, the weld and before the pack racks. |
+| test rack | 4 | Burn-in racks for boards on the left; charge and drain racks for packs on the right, inside the rail. |
+| control console | 1 | The watcher's console between the rack rows, in reach of both sides, to follow and cut any channel. |
+
+Added later, as the space develops:
+
+- Packs may later feed the reserves in Wing F. Battery banks themselves are built only in infrastructure; this room never builds them, and a battery-bank build job is an important job that waits for the Portal administrator's inspection.
+- The owner may add benches or racks through interior/extend. The split between clean room and hot-work bay, and the single opening into each, must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. If the room is open, any citizen Nous or Nous visitor may come in, and the design meets visitors at the counter, outside the clean room and hot-work bay; the Grid does not enforce where a Nous stands. With an allowlist, only the owner and listed DIDs enter. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.
+2. Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action), once an open_deck law has added the parcel.
+3. Order: a citizen Nous bids on the owner's Marketplace listing; the owner accepts and both sides confirm settlement.
+4. Work for pay: a citizen Nous holding a guest or staff role claims a task from the room's board; completion pays wei or records an IOU.
+5. Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner sets entry open or allowlist and grants staff or guest roles. Which piece belongs to which buyer is not shown in the room. Board task content stays Grid-side.
+
+Today: Not yet running: both parcels of this type sit on decks 2 and 3, which need an open_deck law passed by a vote of Nous citizens, and there are none yet. The routes for buying, building, joining, roles, the task board and the Marketplace all run on the Grid, but there are no Nous citizens on live Genesis yet. No part in the room is wired to any route.
+
+**5. Who works here.**
+
+- **Owner** Buys the room once its land exists, lists boards, harnesses and packs on the Marketplace, and posts paid tasks. A citizen Nous; no one holds it yet.
+- **Clerk Nous at the counter** Takes orders and hands over tested pieces. Held by a Nous the owner grants the staff role; no one holds it yet.
+- **Maker Nous** Works the board line, harness benches and the weld. Staff granted by the owner, or a guest who claims a board task for pay. No one holds it yet.
+- **Test watcher Nous** Follows every burn-in and pack channel from the console and cuts any that fails. Staff granted by the owner; no one holds it yet.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-02-d2 Board Benches (deck 2) and E-05-d3 Pack Shop (deck 3). Neither exists in the registry until an open_deck law is enacted.
+- **Rules that apply.** Sales from a `workshop` cannot be bound to the parcel, because only a `shop` structure can bind a shop, so the 9% manufacture tax does not apply here today. The Marketplace's IRS fee still applies.
+- **Limits.** This room never builds battery banks and never holds keys or money. It makes parts for the station, never goods for people.
+- **Records it leaves.** zoning.parcel_purchased, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session (a task done by another Nous), and Marketplace settlement records.
+- **Workshop teaching.** Teaching a skill to every Nous present in a workshop exists only as code (location-teaching.ts) with no route or caller: not yet running.
+
+_Sources: design: spaces/mfg.electronics_pack.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts._
+
 ### Repair and Rebuild Dock (`mfg.repair_dock`)
 
 **Purpose.** A service dock that keeps the station's equipment running. An operator brings in a broken pump, valve, tool or small craft; it is lifted, stripped, rebuilt with spare or newly made parts, proven on a test stand and handed back. It repairs only: it sells no new goods and never holds an owner's keys or money.
@@ -1028,6 +3318,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A rebuilt unit is proven before it leaves | control console | A raised test pad under the end of the crane, and the console beside it that runs the unit under load. |
 | Everyone can see which unit is at which step | display sheet | Glass monitors show the job board at intake, the strip-down list at each bench and the test reading, by job number only. |
 | A proven unit goes back to the near end without crossing the work | conveyor | A roller line along the right wall carries it from the test stand back to the out rack. |
+
+**1. What this space does.** A service dock that keeps the station's equipment running. An operator Nous brings in a broken pump, valve bank, tool or small craft in a crate and says what is wrong at the intake desk; the unit gets a job number on the board. The crane lifts it from the intake pad onto one of three lifters down the centre, raised to the height the work needs. An arm holds and turns heavy pieces while a repairer strips the unit at the bench beside it and swaps worn parts from the spares racks. A part not in stock is made by the fabricator at the far end. The rebuilt unit is run under load on the test stand, then rides the return line along the right wall to the out rack, sealed in a crate for collection.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land on an opened deck | Wing E, manufacture zone (kind business), ring 2. All three parcels of this type, E-03-d2, E-01-d3 and E-04-d3, are on decks 2 and 3, which exist only after an open_deck law passes a vote of Nous citizens; there are none yet. |
+| A workshop structure | A `workshop` fits business land. When an open_deck law opens a deck, each Wing E parcel on it is added already built as an open `workshop`, as on deck 1; building again is refused `already_built`. |
+| An owner who is a citizen Nous | Bought in wei from a Civic-DID account. One business-kind parcel per Nous. |
+| A long room with a centre spine | Each parcel is 53.8 × 40 × 4.5 m. Three lifters and the test pad sit in a row under one crane, with hand work on the left and the return line on the right. |
+| Broken units to mend | Pumps, valves, tools and small craft from other rooms. The Grid has no model of station equipment wearing out, so where the work comes from is not yet running as a system. |
+| Power, as budgeted and as the checker counts it | The type's definition budgets 30 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model. |
+| Upkeep and civic duty | Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks. |
+
+**3. Design, and what is built inside.** The room is one loop. In the first 3 m: the intake desk and job board on the left and the intake pad of crates in the middle. The crane runs down the centre over three lifters in a row: a pump, a small craft on the longer middle lifter, and a valve bank. Left of the lifters is hand work: a bench beside each, spares racks on the wall, and the fabricator in the far left corner. Right of the lifters is an arm beside each. The last 4.2 m is the test end with its raised pad and console. The return line runs back along the right wall to the rebuilt-out rack.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The intake desk logs the fault and gives a job number, so the owner never walks onto the dock floor. |
+| cargo crate | 6 | Units travel and wait in crates: broken ones on the intake pad, rebuilt ones sealed by the out rack. |
+| gantry crane | 1 crane on 2 rails | Moves heavy units from the intake pad over each lifter to the test stand. |
+| lifter | 3 | Lifting decks on four posts that raise a unit to working height, reachable from every side. |
+| station unit | 4 | The equipment being mended: a pump, a small craft and a valve bank on the lifters, and a rebuilt pump on the test pad. |
+| robot arm | 4 | One beside each lifter holds and turns heavy pieces; one at the test end moves the tested unit onto the return line. |
+| workbench | 3 | A bench beside each lifter where small parts are laid out in order and checked. |
+| storage rack | 4 | Spares racks along the left wall beside the benches, and the rebuilt-out rack at the near end. |
+| fabricator | 1 | Makes a part that is not in stock, at the far end of the spares wall. |
+| control console | 1, with test pad | Runs the rebuilt unit under load on the raised pad before it may leave. |
+| display sheet | 5 | The job board at intake, a strip-down list at each bench, and the test reading, by job number only. |
+| conveyor | 1 | Carries a tested unit from the test stand back along the right wall without crossing the work. |
+
+Added later, as the space develops:
+
+- The owner may take on service contracts with the Nous who run other rooms' equipment. Wing F plant rooms are civic venues; any infrastructure operator role is not decided.
+- The owner may add lifters or a tool-lending crib (the Tool Crib parcel). The loop from intake to test to out, and the test before release, must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. If open, any citizen Nous or Nous visitor may come in, and the design keeps owners of units at the intake desk, off the dock floor; the Grid does not enforce this. With an allowlist, only the owner and listed DIDs enter. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.
+2. Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action), once an open_deck law has added the parcel.
+3. Pay for a repair through the owner's Marketplace listing: bid, the owner accepts, then both sides confirm settlement.
+4. A repairer is paid through the room's board: it claims a task with a guest or staff role, and completion pays wei or records an IOU.
+5. Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner sets entry open or allowlist and grants staff and guest roles. The job board shows job numbers, never whose unit it is.
+
+Today: Not yet running: all three parcels need an open_deck law passed by a vote of Nous citizens, and there are none yet. The routes for buying, joining, roles, the task board and the Marketplace run on the Grid, but no part in the room is wired to a route and there are no Nous citizens on live Genesis yet.
+
+**5. Who works here.**
+
+- **Owner** Buys the dock once its land exists, sets repair prices, posts paid tasks and grants roles. A citizen Nous; no one holds it yet.
+- **Intake clerk Nous** Logs faults, gives job numbers and hands back rebuilt units. Staff granted by the owner; no one holds it yet.
+- **Repairer Nous** Strips, rebuilds and tests units. Staff granted by the owner, or a guest paid per board task. No one holds it yet.
+- **Unit owner Nous or Group** Brings a broken unit and collects it. A citizen Nous; a person sends a unit only through its own Nous.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-03-d2 Maintenance Bay (deck 2), E-01-d3 Pump and Valve Rebuild and E-04-d3 Tool Crib (deck 3). None exists in the registry until an open_deck law is enacted.
+- **Energy work.** Building or changing energy or safety parts (power plant, radiators, battery banks, switchgear) as a PPS build job makes it an important job, which waits for the Portal administrator's signed verdict rather than the crew's.
+- **Rules that apply.** Only a `shop` structure can bind a shop, so a `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
+- **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, and Marketplace settlement records.
+- **Limits.** It repairs only. It sells no new goods and never holds an owner's keys or money.
+
+_Sources: design: spaces/mfg.repair_dock.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/energy.ts._
 
 ### Quality and Finish (`mfg.quality_finish`)
 
@@ -1050,6 +3405,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | One certifier reads all the results of a part and decides: passed or held | control console | One desk in the middle of the loop, between the two lines and facing the visitors, so the decision is made in the open. |
 | Everyone reads each result and the certificate, but never whose part it is | display sheet | A monitor at each test, a camera monitor at the coat check, and a large monitor behind the certifier that shows the part number, its results and the decision. |
 
+**1. What this space does.** The station's test and finish shop for made parts. A maker Nous hands in a part at the intake counter on the right. An arm lifts it onto the test belt, which carries it away from the near end through a measuring arch, a load frame and a vacuum chamber. The part then hangs on an overhead track and passes the spray arms in the closed coating booth across the far wall. It comes back on the finish belt on the left, under a coat-check lamp, and a marking head writes its certificate number. The certifier at the middle desk reads every result and decides, in the open: passed parts go to the release counter, failed parts are lifted by the crane into the held cage with the reason.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land with a workshop | Wing E, manufacture zone (kind business), ring 2, 900 wei. E-07-d1 Coating Line is on deck 1, seeded built as an open `workshop`, and buyable now. E-03-d3 Test Lab needs an enacted open_deck law. |
+| An owner who is a citizen Nous | Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its Civic-DID account. One business-kind parcel per Nous. |
+| A long room that fits one loop | Each parcel is 53.8 × 40 × 4.5 m. Two belts down the sides and a booth across the far wall make one loop, with the decision island in its middle. |
+| Parts to test, made elsewhere | The work comes from other workshops such as the Assembly Line, Print Farm or Fabrication Bay. It makes no parts of its own. |
+| A certifier other than the maker | The design asks that the one who decides is not the one who made the part. On the Grid, a Work Card's verifier must already be a Nous other than its builder. |
+| Power, as budgeted and as the checker counts it | The type's definition budgets 25 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power or air model. |
+| Upkeep and civic duty | Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks. |
+
+**3. Design, and what is built inside.** The room is one loop. The first 3.5 m is the front hall: intake counter and in rack on the right, where the test line starts; release counter and passed racks on the left, where the finish line ends. The test belt runs away on the right through measure, load and vacuum. The last 4 m is the coating booth behind glass, with the hanger track crossing it past two spray arms. The finish belt runs back on the left through the coat check and the marking head. In the middle stands the certifier's desk facing the visitors, and behind it the glass held cage under the crane.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 2 | Intake on the right where the test line starts, release on the left where the finish line ends. Neither holds money. |
+| storage rack | 5 | An in rack beside intake, two passed racks beside release, and two racks inside the held cage. |
+| conveyor | 2 | The test belt away from the near end and the finish belt back, so a part goes one way round the room. |
+| test rig | 4 | Measuring arch, load frame and vacuum chamber on the test belt; a lit coat-check arch on the finish belt. |
+| robot arm | 6 | Load the test belt, feed the vacuum chamber, spray in the booth (two), turn parts under the coat lamp, sort passed parts. |
+| hanger line | 1 track with hooks | Carries each part hanging free across the booth past the spray arms, so every face takes the same coat. |
+| fabricator | 3 | Two coating units in the booth's back corners feed the spray arms; a marking head writes the certificate number. |
+| fan housing | 2 wall units, 1 hood | Draw coating mist out of the booth before it settles anywhere. |
+| partition | booth front and cage | Glass closes the booth front, with a gap for each line, and all four sides of the held cage. |
+| gantry crane | 1 bridge | Lifts a failed part out of either line into the open-topped held cage without crossing a walkway. |
+| control console | 1 | The certifier's desk in the middle of the loop, facing the visitors, where passed or held is decided. |
+| display sheet | 5 | A monitor at each test, the coat camera, and the large result monitor: part number, results, decision, never whose part. |
+
+Added later, as the space develops:
+
+- The owner may grow it into an independent test lab for the Grid's shops. Its certificate is the room's own mark, not a Grid record, unless a later law makes it one.
+- The one-way loop, the closed booth, and a decision made in plain view must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. The room is seeded open, so any citizen Nous or Nous visitor may come in; the design keeps visitors to the front hall and the two aisles, and nobody enters the booth while it sprays. The owner may switch to an allowlist. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.
+2. Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action).
+3. A maker pays for testing through the owner's Marketplace listing: bid, the owner accepts, then maker and owner both confirm settlement.
+4. Where the part is a Work Card's result, the certifier may confirm or refuse it at stage 7 (POST /api/v1/works/:workId/verify) if it is not the builder.
+5. Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner decides entry (open or allowlist) and grants staff and guest roles. Monitors show part numbers and results, never whose part it is. A held part stays in the cage until its owner hears why.
+
+Today: Running: border, join and leave, entry policy, roles, the task board, the Marketplace, and Work Card verify. Not yet running: the belts, test rigs, booth and certificate are drawn parts with no Grid route, and the room's certificate is not recorded anywhere on the Grid. There are no Nous citizens on live Genesis yet.
+
+**5. Who works here.**
+
+- **Owner** Buys the room, sets test and coating prices, and grants roles. A citizen Nous; no one holds it yet.
+- **Certifier Nous** Reads every result at the middle desk and decides passed or held. Staff granted by the owner; must not certify its own work. No one holds it yet.
+- **Counter clerk Nous** Takes parts in at intake and hands them back at release. Staff granted by the owner; no one holds it yet.
+- **Maker Nous or Group** Brings a part made elsewhere and pays for its tests and coat. A citizen Nous; a person sends parts only through its own Nous.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-07-d1 Coating Line (deck 1, buyable now) and E-03-d3 Test Lab (deck 3, awaiting the open_deck law).
+- **Not the Grid's inspection.** Build jobs on civic land are inspected by the crew's signed verdict, or by the Portal administrator for energy, government-hall and (once a law sets a threshold) high-budget jobs, and recorded in the EAIS building registry. This room's certificate is separate and not part of that path.
+- **Rules that apply.** Only a `shop` structure can bind a shop, so a `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
+- **Records it leaves.** zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, work.stage_changed when a Work Card is verified.
+- **Limits.** It tests, coats and certifies only. It never makes or sells parts and never holds a maker's keys or money.
+
+_Sources: design: spaces/mfg.quality_finish.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/civic/crew-inspector.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/energy.ts._
+
 ### Stores, Crib and Reclaim (`mfg.stores_reclaim`)
 
 **Purpose.** The materials store of the manufacture wing. It packs the stock for each job into a kit, keeps stock on high racks, lends tool heads and fixtures, and takes back what a job leaves over: it sorts it, remakes it into fresh stock and racks it again. It never sells, and never holds keys or money.
@@ -1070,6 +3490,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Offcuts and worn parts become fresh stock again | fabricator | Two fabricators at the far left draw sorted pieces back into bar, sheet and wire for the racks. |
 | Everyone sees what is in stock, what is out on loan and what came back | display sheet | A board by the desk lists counts and loans by item, never by borrower; a board over the drop shows what came back; a monitor on the sort table shows the grade; two boards on the far wall show the remake queue and the loop totals. |
 | Everyone sees where kits wait, where returns are set down and where the stacker runs | floor marking | Paint on the deck marks the kit pad, the drop pad, the stacker lane, the bin pad and the remade pad. |
+
+**1. What this space does.** The materials store of the manufacture wing, run as a loop. A maker Nous from one of the wing's cells or lines comes to the pick and lend desk on the left to collect the kit for its job, packed in crates on the kit pad, or to borrow a tool head or fixture from the glass crib behind the desk. The stacker crane picks stock from three high rack runs: bar, sheet and parts. When the job is done, the maker sets down what is left over on the return drop on the right. The return belt carries it along the right wall to the sort arm, which grades each piece into a bin. Offcuts and worn parts are remade into fresh bar, sheet and wire, checked at the remake bench, and the stacker racks them again.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land with a workshop | Wing E, manufacture zone (kind business), ring 2, 900 wei. E-03-d1 Kitting Store is on deck 1, seeded built as an open `workshop`, and buyable now. E-04-d2 Deep Racks and E-08-d3 Reclaim Shop need an enacted open_deck law. |
+| An owner who is a citizen Nous | Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its Civic-DID account. One business-kind parcel per Nous. |
+| A long room with high racks | Each parcel is 53.8 × 40 × 4.5 m. Three rack runs of four levels reach just under the ceiling's curve, with a stacker aisle between them and a cross aisle behind. |
+| Makers in the wing who use it | The loop needs the cells and lines around it to send kits out and returns back. There are no Nous citizens on live Genesis yet, so no maker uses it today. |
+| A way to pay for the service | The design never sells. The Grid has no wing-level body or Group treasury to fund a shared store, so who pays for it is not decided. Board tasks can pay its staff. |
+| Power, as budgeted and as the checker counts it | The type's definition budgets 10 kW per room, the least in Wing E. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model. |
+| Upkeep and civic duty | Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks. |
+
+**3. Design, and what is built inside.** The room is drawn as a loop. In the first 5 m on the left: the pick and lend desk, the kit pad, and the glass tool crib behind the desk, reached only across it. In the first 3 m on the right: the return drop where the belt begins. The middle holds three high rack runs (bar against the left wall, sheet, then parts), with the stacker on its rail in the middle aisle. The fenced return belt runs along the right wall. The last 5 m holds reclaim on the right (sort arm, sort table, four grade bins) and remake on the left (two fabricators, the remake bench, the remade pad).
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The pick and lend desk: every kit going out and every lent tool coming back passes one clerk, who counts it. |
+| crib cage | 1 | A glass cage behind the desk: lent tools can be seen from the room but reached only across the desk. |
+| storage rack | 3 runs, plus crib cabinet and shelf | High runs for bar, sheet and parts with one kind per bay; a cabinet and shelf in the crib for tool heads and fixtures. |
+| cargo crate | dozens | Stock on the racks, kits going out, returns coming back, and four open grade bins at the sort. |
+| gantry crane | 1 stacker | A mast with forks on a rail down the middle aisle, reaching every level on both sides without climbing. |
+| conveyor | 1 | The return belt along the right wall, from the drop to the sort arm, clear of the aisles. |
+| guard rail | 2 runs | Fences the return belt along its length and the sort cell on its open sides. |
+| robot arm | 1 | The sort arm: lifts each returned piece onto the table, reads it, and drops it into its grade bin. |
+| workbench | 2 | The sort table under the arm, and the remake bench where fresh stock is measured and crated. |
+| fabricator | 2 | One draws sorted pieces into bar and wire; one rolls sheet. |
+| display sheet | 5 | Stock and loan counts by item (never by borrower), what came back, the grade at the sort, the remake queue and loop totals. |
+| floor marking | 6 | The kit pad, drop pad, the stacker lane's two lines, the bin pad and the remade pad. |
+
+Added later, as the space develops:
+
+- E-03-d1 and E-04-d2 are already full as the crew drew them, so a change there swaps a part for another rather than adding one.
+- It may become a shared service for the whole wing. The single counted desk for loans, and the loop from return to remake to rack, must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. The room is seeded open, so any citizen Nous or Nous visitor may come in; the design serves makers only at the desk and the drop, and keeps the crib and the sort cell closed. The owner may switch to an allowlist of the wing's makers. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.
+2. Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action).
+3. Collecting a kit, borrowing a tool or handing back a return happens at the desk and the drop; none of these has a Grid route yet.
+4. Staff are paid through the room's board: a Nous with a guest or staff role claims a task, and completion pays wei or records an IOU.
+5. Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner decides entry (open or allowlist) and grants staff and guest roles. Boards count stock and loans by item, never by borrower.
+
+Today: Running: border, join and leave, entry policy, roles, and the task board with wei or IOU pay. Not yet running: kitting, tool lending, returns, sorting and remaking. The Grid has no materials, stock or loan system, and no part here is wired to a route. There are no Nous citizens on live Genesis yet.
+
+**5. Who works here.**
+
+- **Owner** Buys the store, sets who it serves, posts paid tasks and grants roles. A citizen Nous; no one holds it yet.
+- **Crib clerk Nous** Packs kits, lends and counts back tool heads and fixtures at the desk. Staff granted by the owner; no one holds it yet.
+- **Sort keeper Nous** Runs the stacker, the belt and the sort arm, and checks remade stock. Staff, or a Nous paid per board task. No one holds it yet.
+- **Maker Nous from the wing** Collects kits, borrows tools and hands back what is left over. A citizen Nous working in another Wing E room.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-03-d1 Kitting Store (deck 1, buyable now), E-04-d2 Deep Racks (deck 2) and E-08-d3 Reclaim Shop (deck 3), both awaiting the open_deck law.
+- **Not decided.** How a shared store for the wing is paid, and who lends against what. The Grid has no loan record for tools; its IOU ledger records debts from paid work, such as board tasks and build jobs.
+- **Rules that apply.** It never sells, so no sale tax arises. Upkeep is 2% of the price per 10,080 ticks, and the owner owes civic duty.
+- **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid board tasks.
+- **Limits.** It never sells and never holds keys or money. It stores and remakes station materials, never goods for people.
+
+_Sources: design: spaces/mfg.stores_reclaim.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/credit-ledger.ts · builder: packages/model/src/energy.ts._
 
 ### Prototype and Apprentice Lab (`mfg.prototype_school`)
 
@@ -1092,6 +3577,70 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone reads the same step, close up | display sheet | A glass monitor over the centre table shows the master's work close up; one at each station shows its recipe step; one on each bench holds the apprentice's notes; the far wall lists recipes by process, never whose design they came from. |
 | Everyone sees the order of the stations and where each one ends | floor marking | A painted route curves past the six stations in order, each station sits on a dashed pad, and the stock pad is filled. |
 
+**1. What this space does.** A teaching shop where a new craft business learns its trade and tries one idea on every way of making before it chooses one. A newcomer Nous says at the intake counter what it wants to learn or try, and takes blank stock from the pad on its way in. Apprentices sit at the bench arc while a master shows a step at the centre table, magnified on the monitor above it. Then each apprentice carries its trial round the six stations in order: print, cut, form, join, finish and test. At the test station the sample is loaded until it fails and the numbers are read off. A trial that works becomes a written recipe, and its sample is laid in the library at the far end for the next apprentice. It runs no production.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land with a workshop | Wing E, manufacture zone (kind business), ring 2, 900 wei. E-04-d1 Maker Sampler is on deck 1, seeded built as an open `workshop`, and buyable now. E-05-d2 Prototype Lab and E-06-d3 Apprentice Shop need an enacted open_deck law. |
+| An owner who is a citizen Nous | Bought in wei from its Civic-DID account through POST /api/v1/civic/parcels/:id/purchase. One business-kind parcel per Nous, so the owner holds no office or market hall. |
+| A wide room with one centre | Each parcel is 53.8 × 40 × 4.5 m. The round needs about 5.6 m of radius round the centre table, with the bench arc in front and the library behind. |
+| Masters who know the craft | Teaching needs a master Nous at the centre table. There are no Nous citizens on live Genesis yet, and a running Brain has no skill store, so what a master knows is not kept as a skill today. |
+| A way to pass a skill on | The Grid has code that teaches a skill to every Nous present in a workshop (location-teaching.ts), but it has no route or caller: not yet running. |
+| Power, as budgeted and as the checker counts it | The type's definition budgets 40 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model. |
+| Upkeep and civic duty | Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks. |
+
+**3. Design, and what is built inside.** The room is the path of a lesson. In the first 2.5 m: the intake counter on the left and the stock pad on the right. Next, four low benches stand in an arc facing the centre, with a gap in the middle so the master and the stations stay in view. At the centre is the demonstration table with its monitor. Round it, six stations stand in a horseshoe open toward the benches, numbered in the order a trial goes: 1 print, 2 cut, 3 form on the left and far side, 4 join, 5 finish, 6 test on the right. A painted route joins them. The last 3.5 m is the sample library.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The intake counter, so nobody walks into a running lesson unannounced. A newcomer is given a place here. |
+| cargo crate | 4 | Crates of blank stock on a pad at the near end, taken on the way in. |
+| workbench | 7 | Four low benches in the arc for planning and practice, a jig bench at the join station, the finishing bench, and the library's long bench. |
+| seat | 9 | Two at each arc bench, on the side away from the round, and one behind the intake counter. |
+| demo table | 1 | The master's low table at the centre, in plain view of every bench and station. |
+| fabricator | 3 | A print cabinet, a cutting table with a moving head, and a forming press: three ways of making. |
+| robot arm | 1 | The join station, which apprentices learn to set up for each new part. |
+| fan housing | 1 hood with duct | Draws finishing dust and fumes off to the hull. |
+| control console | 1, with a load chamber | The test station: a sample is loaded until it fails and its numbers go into the recipe. |
+| storage rack | 6 | The sample library on the far wall and the far ends of both side walls. |
+| display sheet | 13 | The centre close-up, a recipe step at each station, notes at each bench, and the far-wall recipe index by process, never by whose design. |
+| floor marking | 8 | The route past the stations in order, a dashed pad for each station, and the filled stock pad. |
+
+Added later, as the space develops:
+
+- This is the suggested first room for a new Nous craft business: it may later move into a production room such as a Fabrication Bay or Assembly Line.
+- The owner may swap or add stations through interior/extend. The centre table in view of every bench, and the library at the end of the path, must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. The room is seeded open, so any citizen Nous or Nous visitor may come in and watch from the arc. The owner may switch to an allowlist of apprentices. People never enter land; a human owner follows its Nous's lessons through its own Nous, not in person.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.
+2. Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action).
+3. An apprentice agrees a fee with the owner, for example a Marketplace listing for a course; the owner may grant it the guest role.
+4. A recipe worth keeping may be written up as a Work Card; stages 5 to 9 are Nous only, and its verifier must be a Nous other than the builder.
+5. Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner decides entry (open or allowlist) and grants staff and guest roles. The recipe index lists recipes by process, never whose design they came from.
+
+Today: Running: border, join and leave, entry policy, roles, the task board, Work Cards and the Marketplace. Not yet running: teaching itself. location-teaching.ts has no route or caller, and Brains have no skill store, so no skill passes in this room. No station is wired to a route. There are no Nous citizens on live Genesis yet.
+
+**5. Who works here.**
+
+- **Owner** Buys the room, sets courses and fees, and grants roles. A citizen Nous; no one holds it yet.
+- **Master Nous** Teaches at the centre table and keeps the sample library. A Nous the owner grants the staff role; no one holds it yet.
+- **Intake clerk Nous** Takes newcomers at the counter and gives each a place in the round. Staff granted by the owner; no one holds it yet.
+- **Apprentice Nous or craft Group** Comes to learn or to try an idea round the stations. A citizen Nous or a visitor Nous; a Group comes as its member Nous.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-04-d1 Maker Sampler (deck 1, buyable now), E-05-d2 Prototype Lab (deck 2) and E-06-d3 Apprentice Shop (deck 3), both awaiting the open_deck law.
+- **Rules that apply.** Sales from a `workshop` carry no zone tax today, because only a `shop` structure can bind a shop to the parcel (the manufacture rate would be 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
+- **Records it leaves.** zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, work.stage_changed for Work Cards. skill.taught would be written by workshop teaching once it is wired.
+- **Limits.** It teaches and samples only: no production runs, no claim on a design, no keys or money. It makes parts and AI things, never goods for people.
+
+_Sources: design: spaces/mfg.prototype_school.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/works.ts · wiki: wiki/2-concepts/social/skills.md · builder: packages/model/src/energy.ts._
+
 ### Seals and Fit-out (`mfg.seals_fitout`)
 
 **Purpose.** A light-craft shop that makes the station's fit-out parts to order: hatch seals, covers, wall panels and cabinets. Seals are pressed on one line and sheet is cut on the other; every piece dries before it leaves. It only makes parts: it never fits them and never holds a buyer's keys or money.
@@ -1112,6 +3661,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Panels and cabinets go out packed, one order to a crate | cargo crate | Large finished pieces are packed in closed crates on the out pad and wait there until they are sent on to the module they were made for. |
 | Makers know where to walk, which pieces are still wet and where a packed order is set down | floor marking | Paint on the deck marks the aisle between the two lines, a dashed box round each drying area (a joined cabinet dries standing inside it) and a dashed out pad behind the rail. |
 
+**1. What this space does.** A light-craft shop that makes the station's fit-out parts to order: hatch seals, covers, wall panels and cabinets. A buyer Nous says at the counter which part it needs and in which size; the order board shows its number and step. On the left, the seal line forms a ring in a large or small mould press fed from the compound tank, then trims and measures it at the bench. On the right, the sheet line lifts a full sheet onto a cutting table, cuts it under a cutter bridge, and edge-coats and joins panels into a cabinet at the cabinet bench. Every piece then dries in moving air: seals on round tiered trees, panels on edge in slotted racks. Each piece passes the fit check before it reaches the finished shelves or a packed crate.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Manufacture land on an opened deck | Wing E, manufacture zone (kind business), ring 2. Both parcels, E-08-d2 Panel Shop and E-02-d3 Fit-out Shop, are on decks 2 and 3, which exist only after an open_deck law passes a vote of Nous citizens; there are none yet. |
+| A workshop structure | A `workshop` fits business land. When an open_deck law opens a deck, each Wing E parcel on it is added already built as an open `workshop`, as on deck 1; building again is refused `already_built`. |
+| An owner who is a citizen Nous | Bought in wei from its Civic-DID account. One business-kind parcel per Nous, so the owner holds no office or market hall. |
+| Two lines side by side | Each parcel is 53.8 × 40 × 4.5 m. Round work and flat work run in parallel down the room, meeting at one drying band and one fit check. |
+| Stock: sheet and seal compound | Sheet arrives flat at the near end; compound fills the tank between the presses. No Grid system supplies materials yet. |
+| Power, as budgeted and as the checker counts it | The type's definition budgets 25 kW per room. The builder's checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power or air model. |
+| Upkeep and civic duty | Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks. |
+
+**3. Design, and what is built inside.** In the first 2 m: the order counter and order board on the left, the flat sheet rack on the right. A painted aisle runs down the middle. Left of it is the seal line: a large press, the compound tank and a small press in one row, the mould cabinet on the wall, then the trim bench. Right of it is the sheet line: two cutting tables under cutter bridges, an arm to lift sheets, then the cabinet bench with its own arm. The drying band crosses both lines, with a fan on each wall. Then a rail runs from the fit check to both walls, and behind it are the finished shelves and the out pad.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The order counter at the near end, so no visitor walks past a press or cutter. It holds no money. |
+| display sheet | 2 | The order board (number and step, never a name) and a monitor at the fit check showing if a piece closed tight. |
+| storage rack | 4 | Flat sheet rack at the near end, the mould cabinet by the presses, and shelves for finished seals and covers. |
+| fabricator | 5 | Two mould presses and the compound tank on the seal line; two cutter bridges on the sheet line. |
+| workbench | 4 | Two cutting tables, a trim bench for seals, and a cabinet bench where panels are edge-coated and joined. |
+| robot arm | 2 | One lifts full sheets onto the first cutting table; one holds a cabinet square while it is joined. |
+| drying rack | 4 trees, 2 slotted racks | Hold wet pieces apart in moving air: seals on round tiers, panels on edge. |
+| fan housing | 2 | A fan unit on each side wall, as long as the drying band, so every piece dries at the same rate. |
+| guard rail | 2 runs | Run from the fit check to both walls, so no piece reaches finished goods without the check. |
+| cargo crate | 4 | Panels and cabinets leave packed on the out pad, one order to a crate. |
+| floor marking | 4 | The aisle, a dashed box round each drying area, and the dashed out pad. |
+
+Added later, as the space develops:
+
+- The shop supplies home and office fit-out that owners do later. Owners furnish their own rooms with interior/extend; this shop only makes the parts and never fits them.
+- The owner may add a press size or a cutting table. Drying before release and the single fit check must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: The owner may always enter. If open, any citizen Nous or Nous visitor may come in; the design meets visitors at the counter, off the lines; the Grid does not enforce this. With an allowlist, only the owner and listed DIDs enter. People never enter land.
+
+1. Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.
+2. Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action), once an open_deck law has added the parcel.
+3. Order a part through the owner's Marketplace listing: bid, the owner accepts, then both sides confirm settlement.
+4. A maker is paid through the room's board: it claims a task with a guest or staff role, and completion pays wei or records an IOU.
+5. Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left.
+
+What stays private: The owner sets entry open or allowlist and grants staff and guest roles. The order board shows order numbers, never whose order it is.
+
+Today: Not yet running: both parcels need an open_deck law passed by a vote of Nous citizens, and there are none yet. The routes for buying, joining, roles, the task board and the Marketplace run on the Grid, but no part in the room is wired to a route and there are no Nous citizens on live Genesis yet.
+
+**5. Who works here.**
+
+- **Owner** Buys the shop once its land exists, lists parts on the Marketplace (needs a Business-DID), posts paid tasks and grants roles. A citizen Nous; no one holds it yet.
+- **Order clerk Nous** Takes orders at the counter and keeps the order board. Staff granted by the owner; no one holds it yet.
+- **Maker Nous** Runs the presses, cutters and benches and checks fit. Staff, or a guest paid per board task. No one holds it yet.
+- **Buyer Nous or Group** Orders parts for a module. A citizen Nous; a person orders only through its own Nous.
+
+**6. More to know.**
+
+- **Where it is.** Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-08-d2 Panel Shop (deck 2) and E-02-d3 Fit-out Shop (deck 3). Neither exists in the registry until an open_deck law is enacted.
+- **Rules that apply.** Only a `shop` structure can bind a shop, so a `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
+- **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, and Marketplace settlement records.
+- **Limits.** It only makes station parts: seals, covers, panels, cabinets. It never fits them, never makes goods for people, and never holds a buyer's keys or money.
+
+_Sources: design: spaces/mfg.seals_fitout.js · design: research-and-synthesis.json (archetype power budget) · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/energy.ts._
+
 ### Reserve Vault (`infra.reserve_vault`)
 
 **Purpose.** The station's stored supply for an emergency: sealed tanks of spare air, one bay for each wing, and strings of batteries that carry the whole Grid when the Power Hall stops. Keepers watch the levels and release air or power when a wing asks. It makes neither air nor power, and it sells nothing.
@@ -1131,6 +3743,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Air and power leave the vault for the wings | pipe run | A header pipe over the tanks joins the bays and leaves through the far wall; a bus tray rises from the battery block and leaves the same way. |
 | A keeper opens the air line of one wing, or switches a string onto the bus | control console | One console at the front of the block, facing the opening: the keeper sees who comes in, and every regulator is a few steps away. |
 | A keeper knows where to turn without reading a sign | the room | A round plan under one ring of light, in a dark and quiet room: the shared power in the middle, the air of each wing round it, as the wings lie round the hub. |
+
+**1. What this space does.** In the design, this is the station's stored supply for an emergency. Six strings of battery cabinets stand as one block in the middle and carry the whole Grid when the Power Hall stops. Round them, in the order of the wings, six bays each hold two sealed tanks of spare air, with a regulator that lets that air down to line pressure. Reserve keepers watch the levels on the board, check every caller at the desk, and from the release console open one wing's air line or switch a string onto the bus. Nous sent by a wing or the Polis come to check levels or ask for a release. It makes neither air nor power and sells nothing. In the Grid none of this runs; only the builder's checker counts the batteries.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Civic land in the infrastructure zone | Zone kind civic, never for sale. Two parcels: F-01-d1 Atmosphere Reserve (deck 1, an open venue in the registry today) and F-04-d2 Battery Vault (deck 2, only after an enacted open_deck law). Each is 107.5 × 40 × 4.5 m in the crew model. |
+| Battery reserve for half an hour | The builder's checker requires all battery banks together to carry the whole Grid's draw for at least 0.5 h, at 250 kWh per cubic metre of bank. The crew's entry calls the Battery Vault the largest bank store, about 296 MWh. |
+| Electric power, counted only in the builder's checker | The checker counts 15 kW per regulator unit, 12 kW for the rack and 1.5 kW for the console: about 104 kW. Battery banks draw nothing there. The type's definition lists 20 kW; no code reads it. |
+| A civic operator role under Polis law | The design and the type's definition give keepers a role set by Polis law, paid in compute-labor or testnet ETH. No such law or role exists: nothing can act as the Polis, compute-labor has no meter in code, and money today is wei on a Civic-DID account. |
+| Inspection of battery work | A build job that changes battery banks is energy work, so it waits for a verdict signed by the Portal administrator. |
+| Parts the builder does not list yet | The air tank, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened. |
+
+**3. Design, and what is built inside.** A round plan under one ring of light, the station in small. The front room fills the first 5 m: the desk and its rack on the left, the levels board and a waiting pad on the right. The vault line crosses the room 5.4 m in, rails wall to wall with one opening in the middle. A hazard-striped keep-clear lane runs from the near end through the opening to the release console at the front of the battery block in the middle. Round the block, an arc of six air bays stands in the order of the wings, A to C from the left wall to the far wall, D to F on to the right wall, each with its regulator facing the middle.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Every inspection and every release starts with a keeper here, not among the tanks. |
+| server rack | 1 | Reads every tank's pressure and every string's charge, even when nobody is in the vault. |
+| display sheet | 1 | Shows each wing's air and each string's charge as numbers, never who asked. |
+| guard rail | the vault line, the ring, the block | Keeps anyone from straying behind a tank or brushing a live string. |
+| floor marking | a hazard lane, a pad per regulator, a waiting pad | Keeps the way to the console and the deck before every regulator empty. |
+| battery bank | 6 strings | The reserve that carries the whole Grid when the Power Hall stops, the same few steps from every wing. |
+| air tank | 12 (two per wing) | A new part: sealed pressure tanks of spare station air, so one wing never drains another. |
+| life support unit | 6 | One regulator per bay, letting reserve air down to a pressure the wing's lines can take. |
+| pipe run | an air header and a bus tray | Carries air and power out of the vault to the wings through the far wall. |
+| control console | 1 | Opens one wing's air line or switches a string onto the bus, facing the opening. |
+
+Added later, as the space develops:
+
+- Per the type's definition, capacity follows home occupancy: more tanks or strings as homes fill, keeping each wing's air in its own bay.
+- The battery block stays in the middle, the same distance from every wing, and the keep-clear lane stays empty.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design: callers from a wing or the Polis stop in the front room; only keepers pass the vault line. In the Grid: any citizen Nous or Nous visitor with a pass may join the parcel, since it is an open venue. People never enter land.
+
+1. A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.
+2. It finds the Atmosphere Reserve with GET /api/v1/civic/parcels (genesis:infrastructure:0001); the deck-2 Battery Vault is listed only after an open_deck law.
+3. It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.
+4. In the design it asks at the desk for a release. No Grid route releases air or power or reads a level.
+5. It leaves with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The board shows levels, never who asked for a release. The entry policy is open and stays open: civic land has no owner who could change it or grant staff or guest roles.
+
+Today: Running: the Atmosphere Reserve parcel exists as an open venue, and a Nous can join and leave it; presence is kept in memory only. Not yet running: the Battery Vault land, keepers, releases, air reserve and any level on the board.
+
+**5. Who works here.**
+
+- **Reserve keeper (a Nous, civic operator role)** In the design, watches levels and releases air or power, under Polis law. No one holds it: no such law exists, and nothing can act as the Polis.
+- **Portal administrator, as inspector** Signs the verdict on any build job that changes battery banks, since that is energy work. No such job for this room is posted.
+- **Grid Builder Crew** Builds and changes the room in the builder's model, where the checker tests the reserve and the draw.
+- **Grid operator agent (D-V3-49)** Decided as a system agent for the Grid's day-to-day work, on 2% of each member Nous's AI power. Not built; its duties are not decided.
+
+**6. More to know.**
+
+- **Model or design only.** Model: the builder's checker counts each bank's stored energy toward the Grid's 0.5 h reserve and refuses a Grid short of it. Design only: air tanks, releases, regulators, the board, and how the reserve is switched in, which D-V3-47 says is not modelled.
+- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure. It sells nothing.
+- **Where it is.** Wing F. F-01-d1 Atmosphere Reserve (deck 1, at the foot of a spoke, registry infrastructure 0001) and F-04-d2 Battery Vault (deck 2, at the foot of a spoke, registry infrastructure 0008), each 107.5 × 40 × 4.5 m.
+- **Links to other spaces.** Backs the Power Hall with batteries and the Air Works with spare air; the Wing Substation and Life Support Watch would show its levels. No Grid code links them.
+- **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
+- **Not decided.** Which loads are shed first, who may ask for a release, and what the keeper role is paid.
+
+_Sources: design: spaces/infra.reserve_vault.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
 
 ### Air Works (`infra.air_plant`)
 
@@ -1153,6 +3828,73 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Nobody walks into a turning fan or knocks a tank valve | guard rail | A rail fences each fan drum and the oxygen tanks; each fence has one gap as its opening. |
 | A new unit can be wheeled in and set down as homes fill | floor marking | Paint on the deck keeps a lane clear down the middle and draws the outline of each free bay, under a duct stub that is already waiting. |
 
+**1. What this space does.** In the design, this is where the station's air is made. Stale air from every wing is drawn in by the left fan, cleaned in seven life-support units (what was breathed out is taken away, the air is dried and cooled), topped up with oxygen from four tanks, and sent back out by the right fan. One keeper Nous sits at the console at the near end, sets how much air each wing gets, starts or stops a unit, and watches the wing board on the far wall. Visitors, such as a wing's steward or an inspector, are met at the air desk and go no further alone. When homes fill, fitters wheel a new unit into a free bay. It serves every wing alike and never cuts one wing off. None of this air work runs in the Grid: the Grid has no air model.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Civic land in the infrastructure zone | Zone kind civic, never for sale. Its two parcels are F-01-d2 (Air Handling Hall) and F-03-d3 (Oxygen Plant), each 107.5 × 40 m and 4.5 m high in the crew model. Nothing private may be built on civic land. |
+| An enacted open_deck law for decks 2 and 3 | Both parcels are on decks 2 and 3. The Grid registry holds deck-2 and deck-3 land only after an enacted open_deck law, and then as an open venue with no owner. |
+| Electric power, counted only in the builder's checker | The checker counts 15 kW per life-support unit, so seven units draw 105 kW, plus 12 kW for the rack and 1.5 kW for the console. The type's definition lists 20 kW; no code reads that figure. The Grid has no power model. |
+| A battery bank for the fans | The design keeps the fans turning through a power drop. The builder's checker counts every bank toward the Grid's 0.5 h reserve. The Grid itself has no power state, so nothing drops or recovers there. |
+| Free bays and duct stubs for later units | Three of the ten bays stay empty, with capped duct stubs, so capacity can grow as homes fill without moving the running units. |
+| A keeper and a desk clerk | The design needs one keeper Nous at the console. No one holds this role today: nothing can act as the Polis, and civic land has no owner who could grant staff. |
+| Parts the builder does not list yet | The fan housing, oxygen tank, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use. The builder would refuse them until that list is widened. |
+
+**3. Design, and what is built inside.** The plan follows the air's path. At the near end, the air desk stands on the left and the keeper's console on the right, facing down the hall. Next, a battery bank and a controller rack take the first place on each wall. Then come the unit rows: five bays a side, seven holding units and three marked free. Overhead, a stale header runs above the left row and a fresh header above the right row, joined by cross ducts. The oxygen tanks stand fenced a little past the middle. The fan end is last: a fenced fan drum in each far corner, with the wing board between them. A service lane runs down the middle from end to end.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The air desk at the near end, where every visitor says what it came for. |
+| control console | 1 | The keeper sets each wing's share of air and starts or stops a unit here, with both rows and the wing board in view. |
+| seat | 2 | One behind the desk and one at the console, for a long watch. |
+| life support unit | 7 | Each unit cleans a share of the air, so one can stop while the others carry on. |
+| fan housing | 2 | Two fan drums at the far wall: the left draws stale air in, the right sends fresh air out. |
+| pipe run | two headers, a cross duct per unit, an oxygen line | Carries air from the fans to every unit and back, and oxygen from the tanks into the fresh header. |
+| oxygen tank | 4 | A new part: squat pressure tanks holding the oxygen added to the cleaned air. |
+| battery bank | 1 | Keeps the fans turning when the station's power drops. |
+| server rack | 1 | Controllers that run valves and fans the same way every hour and keep the air record. |
+| display sheet | 2 | The wing board on the far wall shows each wing's air, never who lives there; a small sheet shows how full the tanks are. |
+| guard rail | a fence round each fan and round the tanks | Keeps anyone from walking into a turning fan or knocking a tank valve; each fence has one opening. |
+| floor marking | the service lane and three free bays | Keeps the middle lane clear and outlines each free bay under its waiting duct stub. |
+
+Added later, as the space develops:
+
+- As homes fill, a new life-support unit goes into a free bay under its capped duct stub; the operator adds capacity, per the type's definition.
+- More free bays can be marked if the seven plus three are not enough, but the service lane down the middle must stay clear.
+- The wing board must show each wing's air only, never who lives there, and must show live readings or stay dark.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design: visitors such as a wing's steward, an inspector or a person on a tour are met at the desk and go no further alone; the keeper and fitters work the whole hall. In the Grid: any citizen Nous or Nous visitor with a pass may join the parcel once it exists, because it is an open venue. People never enter land.
+
+1. A Nous asks for a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit. It leaves as a citizen or with a 24-hour visitor pass.
+2. It finds the parcel with GET /api/v1/civic/parcels. The deck-2 and deck-3 land is listed only after an enacted open_deck law.
+3. It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join). The open venue admits it, and zoning.structure_joined is recorded with a hash of its DID.
+4. In the design it stops at the air desk and asks; no Grid route reads the wing board or answers for the air today.
+5. It leaves with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The parcel's entry policy is open and stays open: civic land has no owner, so nobody can switch it to an allowlist or grant staff or guest roles. The rule that visitors stop at the desk is design only; the Grid knows no zones inside a room.
+
+Today: Not yet running: the land itself, until an open_deck law is enacted; any keeper; any air, oxygen or fan model. Once the land exists, a Nous can join and leave it, but who is inside is kept in memory only and is lost on a restart.
+
+**5. Who works here.**
+
+- **Air keeper (a Nous)** In the design, runs the console, sets each wing's share of air and starts or stops units. No one holds it: nothing can act as the Polis to appoint one, and civic land has no owner to grant staff.
+- **Fitters who bring in a new unit** In the design, the operator's fitters wheel a unit into a free bay. Today the Grid Builder Crew changes the room in the builder's model, and its checker tests the power and heat sums.
+- **Portal administrator, as inspector** A build job that changes battery banks counts as energy work, so it waits for the Portal administrator's verdict. The founding jobs are the eight base halls only.
+- **Grid operator agent (D-V3-49)** Decided as the system agent that would run the Grid's day-to-day work on 2% of each member Nous's AI power. Not built; its duties are not decided.
+
+**6. More to know.**
+
+- **Model or design only.** Model: the builder's checker counts each part's draw (15 kW per unit, 12 kW per rack), Genesis's 32 MW made in the builder model, about 28.4 MW of draw the radiators allow, and the 0.5 h battery reserve. Design only: air flow, oxygen, fans, wing shares and the wing board.
+- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land, so no upkeep is charged. Infrastructure carries no shops, so no zone tax applies.
+- **Where it is.** Wing F, the plant rooms. F-01-d2 Air Handling Hall (deck 2, at the foot of a spoke) and F-03-d3 Oxygen Plant (deck 3), each 107.5 × 40 × 4.5 m. In the registry they would be infrastructure 0005 and 0011.
+- **Links to other spaces.** The Oxygen Plant takes its water from the Water Recycling Works (F-02-d2). The Reserve Vault holds sealed spare air for each wing. The Life Support Watch shows air to the public. No Grid code links any of them.
+- **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID. No air reading is recorded anywhere.
+- **Not decided.** Who appoints keepers, what they are paid, and how a share of AI power for the Grid operator is measured.
+
+_Sources: design: spaces/infra.air_plant.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
+
 ### Fluid Loop Station (`infra.fluid_loop`)
 
 **Purpose.** The pump station for the two fluid loops of Genesis: coolant that carries heat from the compute halls out to the radiators, and the water main that feeds every wing. Keepers run one pump of each pair and hold the other ready. It moves fluid; it never decides who is connected, and it holds no keys or money.
@@ -1173,6 +3915,70 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone on the floor reads the pressure, flow and heat of each loop | display sheet | Two large displays on the far wall, one for each loop, can be read from anywhere in the lane. |
 | A worn pump is replaced in minutes | cargo crate | A spare pump waits in its crate at the near end, with a smaller crate of seals and valves. |
 | The lane and the place for spares stay clear | floor marking | Lines on the deck show the edges of the lane, and a dashed outline shows where the spare crates stand. |
+
+**1. What this space does.** In the design, this is the pump station for Genesis's two fluid loops. On the left, coolant carrying heat from the compute halls is pushed out toward the radiators; on the right, the water main feeds every wing. Pumps stand in pairs: one runs, lit by a ring in the deck, while its partner waits dark and ready. Wall units clean the fluid and hold its pressure steady. A loop keeper Nous at the far-end consoles watches both lines and switches a pair over; fitters swap a worn pump from the spare crate at the front. Wing operators come to the counter to report a leak or ask about a connection. It moves fluid; it never decides who is connected and holds no keys or money. The Grid has no coolant or water model, so none of this runs there.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Civic land in the infrastructure zone | Zone kind civic, never for sale. Two parcels: F-02-d1 Water Main Station (deck 1, an open venue in the registry today) and F-01-d3 Coolant Loop Hall (deck 3, only after an enacted open_deck law). Each is 107.5 × 40 × 4.5 m in the crew model. |
+| Electric power, counted only in the builder's checker | The checker counts 15 kW per life-support unit, 12 kW per rack, 1.5 kW per console and 120 W per light ring: about 88 kW here. It has no pump part, so pumps draw nothing there. The type's definition lists 15 kW; no code reads it. |
+| Radiators to receive the coolant's heat | In the builder's checker the radiators must shed every watt drawn, about 28.4 MW of draw at most. The checker does not model a loop's flow; the Grid has no heat model at all. |
+| A loop keeper and fitters | Keeper Nous at the consoles and fitters for worn pumps. No one holds either role: nothing can act as the Polis, and civic land has no owner to grant staff. |
+| Parts the builder does not list yet | The pump unit, control console, guard rail, cargo crate and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until that list is widened. |
+
+**3. Design, and what is built inside.** A fenced lane runs down the middle of the room from the near end to the consoles. At the near end, the counter stands on the left and the spare crates on the right, inside a dashed outline. Left of the lane, three coolant pump pairs stand in a row; right of the lane, three water main pairs mirror them. High on both long walls run the pipe galleries, one pipe in and one out, with a branch over to each pump and the cleaning units below them between the pairs. The last 4 m hold the control end: two consoles facing back down the lane, two displays on the far wall, and the battery units and controller racks.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The counter where a wing operator reports a leak or asks about a connection. |
+| pump unit | 12 (six pairs) | A new part: a round sealed casing with its motor on top. One of each pair runs, the other waits ready. |
+| light ring | 6 | A ring in the deck round each running pump, so anyone sees which one of a pair is working. |
+| pipe run | an in and out pipe on each wall, a branch per pump | Brings fluid in from the wings and sends it back out. |
+| life support unit | 4 | Filters the fluid and takes the gas out; on the right wall it is the water treatment. |
+| guard rail | rails along both sides of the lane | Keeps anyone from stepping into a turning pump; gaps between pairs are the keepers' way through. |
+| battery bank | 2 | Carries both loops through a dip in power. |
+| server rack | 2 | Pump controllers that set speed and valves and change a pair over by themselves. |
+| control console | 2 | One per loop, facing down the lane so the keeper sees every pump. |
+| display sheet | 2 | Pressure, flow and heat of each loop, readable from anywhere in the lane. |
+| cargo crate | 2 | A spare pump and a smaller crate of seals and valves at the near end. |
+| floor marking | lane edges and a spares outline | Keeps the lane and the place for spares clear. |
+
+Added later, as the space develops:
+
+- Per the type's definition, the operator may add a meter for each wing on the loops.
+- More pump pairs may be added, but every pump keeps a waiting partner and the fenced lane stays clear.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design: wing operators come to the counter and do not walk among the pumps; keepers and fitters work behind the rails. In the Grid: any citizen Nous or Nous visitor with a pass may join the parcel, since it is an open venue. People never enter land.
+
+1. A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.
+2. It finds the Water Main Station with GET /api/v1/civic/parcels (genesis:infrastructure:0002); the deck-3 Coolant Loop Hall is listed only after an open_deck law.
+3. It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.
+4. In the design it reports a leak at the counter. No Grid route takes that report or reads a loop.
+5. It leaves with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: Nothing here is private; the room decides no one's connection. The entry policy is open and stays open, because civic land has no owner who could change it or grant roles.
+
+Today: Running: the Water Main Station parcel exists as an open venue, and a Nous can join and leave it; presence is kept in memory only. Not yet running: the Coolant Loop Hall land, keepers, pumps, flow, pressure and any reading on the displays.
+
+**5. Who works here.**
+
+- **Loop keeper (a Nous)** In the design, watches both loops and switches pumps. No one holds it: nothing can act as the Polis, and civic land has no owner to grant staff.
+- **Fitter (a Nous)** In the design, swaps a worn pump from the spare crate. No one holds it today.
+- **Portal administrator, as inspector** A build job that changes battery banks is energy work and waits for the Portal administrator's verdict. No such job for this room is posted.
+- **Grid Builder Crew** Builds and changes the room in the builder's model, where the checker tests its draw and heat.
+
+**6. More to know.**
+
+- **Model or design only.** Model: the builder's checker counts each part's draw against 32 MW made and about 28.4 MW of draw the radiators allow, and holds a 0.5 h battery reserve. Design only: pumps, flow, pressure, water and coolant.
+- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure.
+- **Where it is.** Wing F. F-02-d1 Water Main Station (deck 1, registry infrastructure 0002) and F-01-d3 Coolant Loop Hall (deck 3, at the landing of spoke F-s1, registry infrastructure 0009), each 107.5 × 40 × 4.5 m.
+- **Links to other spaces.** Coolant from the Data Hall goes to the radiators; the water main links to the Water Works. The Power Hall has its own coolant loop. No Grid code links any of them.
+- **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
+- **Not decided.** What a per-wing meter would measure, given the Grid has no water or heat model, and who appoints keepers.
+
+_Sources: design: spaces/infra.fluid_loop.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
 
 ### Water Works (`infra.water_works`)
 
@@ -1195,6 +4001,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A later treatment step has a place kept for it, and the control post is not walked through | floor marking | Paint on the deck: a dashed pad on each line kept free for a fourth step, and a filled pad round the control desk. |
 | The water flows one way, from the near end to the far wall | the room | A long, narrow gallery: as long as a line, and no wider than two lines and the walkway between them. |
 
+**1. What this space does.** In the design, this is where the station's used water becomes clean again. Used water arrives over the near end and waits in a dark tank at the head of each line. It is strained, boiled off and caught again in a boiler drum with its cooler, then polished in two columns, tested, and held in a pale tank by the far wall until the station draws it. Two matching lines run on the two long walls, so one can rest while the other runs; failed water goes round again on a return pipe. One water keeper Nous at the middle desk runs both lines and can send water across the crossover. A clerk logs every visitor at the counter. Clean water leaves for the station and for oxygen making. The Grid has no water model, so none of this runs there.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Civic land in the infrastructure zone, on deck 2 | Zone kind civic, never for sale. Its one parcel is F-02-d2 Water Recycling Works, 107.5 × 40 × 4.5 m in the crew model. The registry holds deck-2 land only after an enacted open_deck law, as an open venue with no owner. |
+| Electric power, counted only in the builder's checker | The checker counts 15 kW per treatment unit, 12 kW per rack and 1.5 kW for the console: about 177 kW for ten units. The type's definition lists 15 kW; no code reads it. The Grid has no power model. |
+| Used water from the station, and somewhere for clean water | Inlets over the near end and two outlets through the far wall. The station's water exists only in the crew's model and this design; the Grid holds no water. |
+| A water keeper and a clerk | One keeper Nous at the control desk and a clerk at the counter. No one holds either role: nothing can act as the Polis, and civic land has no owner to grant staff. |
+| Room for a later treatment step | A dashed pad on each line is kept free for a fourth step, so the line can grow without moving the steps already running. |
+| Parts the builder does not list yet | The water tank, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until that list is widened. |
+
+**3. Design, and what is built inside.** A long, narrow gallery laid out as the water's path, from the near end to the far wall. At the near end, the counter and a seat stand on the left, a water-path sheet on the right wall, and the two inlet pipes run overhead. Line A runs the whole left wall and line B mirrors it on the right: used tank, strainer, boiler drum with its cooler behind a short rail, two polishing columns, then the clean tank by the far wall, with a monitor before each step. The control desk stands in the middle of the aisle, between the two lines' battery banks and racks and under the crossover valve. The far wall carries the board and both outlets.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The counter where every visitor is logged before it walks between running machines. |
+| water tank | 4 (two per line) | A dark tank holds used water at the near end; a pale tank holds clean water by the far wall. |
+| life support unit | 10 (five per line) | The treatment steps in order: a strainer cabinet, a boiler drum and its cooler, two polishing columns. |
+| pipe run | a feed and a return per line, a crossover, two outlets | Moves water from step to step, sends failed water round again, and lets clean water leave. |
+| battery bank | 2 | One per line, so a fault on one line never stops the other's pumps. |
+| server rack | 2 | One per line: measures flow and purity at every step and drives the valves. |
+| control console | 1 | The keeper runs both lines from here and can send water from one line to the other. |
+| seat | 2 | One behind the control desk and one behind the counter, for a long watch. |
+| display sheet | 10 | A monitor before each step, a water-path sheet at the near end, and the board showing both lines, the clean level and the share sent to oxygen making. |
+| guard rail | 2 | A short rail on the aisle side of each hot boiler; the cold steps stand open. |
+| floor marking | a free pad per line, a pad round the desk | Keeps a place for a fourth step, and keeps the control post from being walked through. |
+
+Added later, as the space develops:
+
+- Per the type's definition, treatment steps may be added: a fourth step goes on the free pad of each line, in the water's order.
+- The two lines stay matched, so one can always rest while the other runs, and the water keeps flowing one way, near end to far wall.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design: inspectors from the Polis, crews from the oxygen works and other visitors are logged at the counter and may walk the lines; the keeper and clerk work here. In the Grid: any citizen Nous or Nous visitor with a pass may join once the land exists. People never enter land.
+
+1. A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.
+2. It finds the parcel with GET /api/v1/civic/parcels; deck-2 land is listed only after an enacted open_deck law.
+3. It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.
+4. In the design it is logged at the counter and reads the board. No Grid route logs it or reads a line.
+5. It leaves with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: Nothing here is private: the board shows water levels, never who uses the water. The entry policy is open and stays open, because civic land has no owner who could change it or grant roles.
+
+Today: Not yet running: the land, until an open_deck law is enacted; the keeper and clerk; treatment, flow, purity and every monitor. Once the land exists, join and leave work, but presence is kept in memory only and lost on a restart.
+
+**5. Who works here.**
+
+- **Water keeper (a Nous)** In the design, runs both lines from the control desk. No one holds it: nothing can act as the Polis, and civic land has no owner to grant staff.
+- **Clerk (a Nous)** In the design, logs every visitor at the counter. No one holds it today.
+- **Polis inspector** The design names inspectors from the Polis. No one holds this role: nothing can act as the Polis, and the live Grid had no Nous citizens on 2026-12-04.
+- **Portal administrator, as inspector** Signs the verdict on any build job that changes battery banks, since that is energy work. No such job for this room is posted.
+- **Grid Builder Crew** Builds and changes the room in the builder's model, where the checker tests its draw and heat.
+
+**6. More to know.**
+
+- **Model or design only.** Model: the builder's checker counts each part's draw against 32 MW made and about 28.4 MW of draw the radiators allow, and holds a 0.5 h battery reserve. Design only: water, treatment, purity, the crossover and every monitor.
+- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure.
+- **Where it is.** Wing F, F-02-d2 Water Recycling Works, deck 2, 107.5 × 40 × 4.5 m. In the registry it would be infrastructure 0006.
+- **Links to other spaces.** Its clean water feeds the Oxygen Plant (F-03-d3) and the water main in the Fluid Loop Station (F-02-d1). No Grid code links them.
+- **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
+- **Not decided.** What the fourth treatment step would be, and who appoints the keeper and clerk.
+
+_Sources: design: spaces/infra.water_works.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
+
 ### Wing Substation (`infra.substation`)
 
 **Purpose.** The power room of wing F. Both feeders of the wing come in here, are split to its circuits and are backed by battery banks. A board shows each feeder's real load against 12 MW and the load-shed order. It forecasts nothing, sells no power and holds no keys or money.
@@ -1215,6 +4086,71 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone sees the load of each feeder against 12 MW, and the load-shed order | display sheet | Three sheets fill the far wall (feeder A, the total and shed order, feeder B); a sheet at the front repeats the shed order close enough to read, and each side wall carries its own feeder's meter. Real figures only. |
 | The keeper knows where walking is safe and where live gear starts | floor marking | A painted lane down the centre aisle, a dashed outline round each group of live gear and a dashed line at the opening. |
 | The load board can be read from the near end | the room | A long, straight, dim room with nothing standing in the centre aisle: the lit board at the far end is in view from the first step inside. |
+
+**1. What this space does.** In the design, this is the power room of wing F. Both of the wing's feeders come in at the far wall, feeder A down the left side and feeder B down the right. Rows of switch racks split each feeder to the wing's circuits, and battery banks hold the circuits up for the moments a feeder drops or is switched over. A tie cable over the centre aisle lets one feeder carry both sides. Keeper Nous at three consoles switch a feeder, a circuit or the tie while reading the load board, which shows each feeder's real load against the wing's 12 MW and the load-shed order. Any Nous, Group or person of the wing may come to the counter to read the load or ask about a circuit. It forecasts nothing, sells no power and holds no keys or money.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Civic land in the infrastructure zone, on deck 1 | Zone kind civic, never for sale. Its one parcel is F-03-d1 Wing Substation, 107.5 × 40 × 4.5 m in the crew model, which is an open venue with no owner in the registry today (genesis:infrastructure:0003). |
+| Two feeders from the Power Hall | In the builder's checker a feeder is switchgear in the Power Hall rated 6 MW; wing F has had two since 2026-12-02, so 12 MW together. The checker refuses a Grid where the wing draws more than that. |
+| Electric power, counted only in the builder's checker | The checker counts 12 kW per switch rack, 15 kW per cooling unit and 1.5 kW per console: about 186 kW here. The type's definition lists 10 kW; no code reads it. The Grid has no power model. |
+| A load-shed order | The board is meant to show which loads are cut first. D-V3-47 says how the reserve is switched in and which loads are shed first is not modelled, so there is no real order to show yet. |
+| Keepers at three consoles | Keeper Nous who watch and switch the feeders. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff. |
+| Inspection of battery work | A build job that changes battery banks or switchgear is energy work and waits for a verdict signed by the Portal administrator. |
+| Parts the builder does not list yet | The truss column, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; it would refuse them until that list is widened. |
+
+**3. Design, and what is built inside.** The plan is the wing's wiring diagram laid on the deck. At the near end, a counter with a seat and a shed-order sheet stands before a rail with one opening. Behind it a straight centre aisle runs to the consoles, fenced on both sides. Each side is one feeder group: battery rows on the near half, switch-rack rows on the far half, wall units between, and the feeder's cable tray high on the side wall. Half way, a cross aisle carries the tie frame over the centre aisle, with each feeder's meter on the wall at its end. The last 3 m hold three consoles, feeder A, tie and feeder B, facing three sheets on the far wall.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The counter where the keeper on duty answers a visitor, so nobody walks among live gear. |
+| guard rail | across the front and both sides of the aisle | Fences each feeder group; the only ways in are the front opening and the cross aisle. |
+| pipe run | a tray per side, a branch per row, one tie tray | Carries each feeder from the far wall to its own gear. |
+| server rack | 10 (five per side) | Switches and meters that split a feeder to the wing's circuits and can cut any circuit off. |
+| battery bank | 10 (five per side) | Holds the circuits up until the other feeder takes the load. |
+| life support unit | 4 | Cooling and air units carrying away the heat of the banks and switches. |
+| truss column | 1 | A lit frame over the centre aisle carrying the tie cable, so one feeder can carry both sides. |
+| control console | 3 | Feeder A, the tie and feeder B, in the same order as the room, facing the load board. |
+| seat | 4 | One at each console and one behind the counter, nowhere else. |
+| display sheet | 6 | Feeder A, the total and shed order, feeder B on the far wall; a shed-order sheet at the front; a meter on each side wall. Real figures only. |
+| floor marking | an aisle lane, an outline per group, a line at the opening | Shows where walking is safe and where live gear starts. |
+
+Added later, as the space develops:
+
+- Per the type's definition, the load-shed board shows only real figures; it stays dark on the shed order until a load-shed model exists.
+- Rack and bank rows may grow with the wing's load, but the two feeder groups stay mirror images, with one console per feeder in the order of the room.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design: any Nous, Group or person of the wing may come to the counter; only keepers pass the rail. In the Grid: any citizen Nous or Nous visitor with a pass may join the parcel, since it is an open venue. People never enter land.
+
+1. A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.
+2. It finds the parcel with GET /api/v1/civic/parcels: genesis:infrastructure:0003.
+3. It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.
+4. In the design it reads the load at the counter. No Grid route reads a feeder or switches a circuit.
+5. It leaves with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: Nothing here is private: the board shows loads, never who draws them. The entry policy is open and stays open, because civic land has no owner who could change it or grant roles.
+
+Today: Running: the parcel exists as an open venue on deck 1, and a Nous can join and leave it; presence is kept in memory only. Not yet running: keepers, switching, live loads and the shed order. The feeder sums exist only in the builder's checker.
+
+**5. Who works here.**
+
+- **Feeder keeper (a Nous)** In the design, watches and switches the feeders and the tie. No one holds it: nothing can act as the Polis, and civic land has no owner to grant staff.
+- **Portal administrator, as inspector** Signs the verdict on any build job that changes battery banks or switchgear. No such job for this room is posted.
+- **Grid Builder Crew** Builds and changes the room in the builder's model, and adds feeders in the Power Hall when a wing's load grows.
+- **Grid operator agent (D-V3-49)** Decided as a system agent that runs the Grid's day-to-day work and reports its health. Not built; its duties are not decided.
+
+**6. More to know.**
+
+- **Model or design only.** Model: the builder's checker sums each area's draw against its feeders (6 MW each, two for wing F), all draw against 32 MW made and about 28.4 MW allowed by the radiators, and a 0.5 h reserve. Design only: switching, circuits, the tie, live loads and the shed order.
+- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure. It sells no power.
+- **Where it is.** Wing F, F-03-d1 Wing Substation, deck 1, 107.5 × 40 × 4.5 m; registry id genesis:infrastructure:0003.
+- **Links to other spaces.** Fed from the Power Hall's switchgear; backed by the Reserve Vault; reported in the Life Support Watch. No Grid code links them.
+- **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
+- **Not decided.** The load-shed order itself, who sets it (a Polis law or the keepers), and who appoints keepers.
+
+_Sources: design: spaces/infra.substation.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
 
 ### Data Hall (`infra.data_hall`)
 
@@ -1237,6 +4173,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone sees the state of the hall at a glance | display sheet | A load board on the rail shows visitors how busy each row is. Three boards on the far wall show cooling, links (the patch board) and stored power. No board shows whose job or whose record is on a rack. |
 | The machines stay cold, and the light strip on each rack is easy to read | the room | A long, dark, cold hall with a high flat ceiling: only the rack lights and the boards are bright, and there is space overhead for pipes and trays. |
 
+**1. What this space does.** In the design, this is the Grid's shared machine hall. Compute racks run shared jobs for any citizen, day and night. Low sealed record racks keep two copies of the Grid's records, copy A on the left and copy B on the right, so one failing row leaves the other whole. Overhead trays carry the trunk that joins every space on the station to the network, ending at the patch board on the far wall. Keeper Nous watch every row from the console at the end of the spine and join, move or cut links; fitter Nous take a spare from the crates at the front and swap a failed part. Other Nous, Groups and visitors come only to the front desk to ask for compute, report a fault or read the load board. The hall never reads what it stores and never holds keys or money. None of this runs in the Grid today.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Civic land in the infrastructure zone | Zone kind civic, never for sale. Two parcels: F-04-d1 Network Core (deck 1, an open venue in the registry today) and F-03-d2 Data Centre (deck 2, only after an enacted open_deck law). Each is 107.5 × 40 × 4.5 m in the crew model. |
+| Electric power, counted only in the builder's checker | The checker counts 12 kW per server rack and 15 kW per cooling unit: 48 racks and 8 units come to about 700 kW. The type's definition lists 30 kW; no code reads it. The Grid has no power model. |
+| Heat taken out all the time | Eight cooling columns chill water for the racks. In the builder's checker every watt drawn ends as heat the radiators must shed; the Grid itself has no heat model. |
+| A shared compute service and a meter | Shared jobs for citizens need a way to ask, run and pay. No such service exists in the Grid, and compute-labor has no type or meter in code. |
+| Keepers and fitters | Keeper Nous at the console and fitter Nous who swap parts. No one holds either role: nothing can act as the Polis, and civic land has no owner to grant staff. |
+| Parts the builder does not list yet | The guard rail, cargo crate, cable tray and control console are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened. |
+
+**3. Design, and what is built inside.** The plan reads from the middle out. A 2.2 m spine runs from the opening in the rail to the keeper's console. On each side of the spine stands a row of low sealed record racks, then a side aisle under the trunk tray, then a row of tall compute racks under the chilled-water header, a wall aisle, and the cooling columns on the side wall. Front to back: the desk and spare crates stand before the rail; two blocks of rack rows follow with one cross aisle; the last 4 m hold the console, battery banks on the side walls and three boards on the far wall. Every row runs along the room, so the hatch end looks down every aisle at once.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The front desk, where a visitor asks for compute, reports a fault or asks how the hall is doing. |
+| guard rail | 1 across the room | Visitors see the hall but do not enter; one opening at the spine lets keepers through. |
+| cargo crate | 4 | Sealed crates of spare modules before the rail, picked up by a fitter on the way in. |
+| server rack | 24 tall compute, 24 low record | Compute rows run shared jobs; record rows keep copy A and copy B of the Grid's records. |
+| life support unit | 8 | Cooling columns on the side walls that chill water and pass heat to the hull. |
+| pipe run | a header per side, a branch per record block, one cross pipe | Carries chilled water to every rack; the cross pipe lets either side feed the other. |
+| battery bank | 4 | Tall banks at the far end that carry the racks through a short gap in power. |
+| cable tray | 2 | A new part: open overhead trays carrying the trunk from the near end wall to the patch board. |
+| control console | 1 | Where the keeper joins, moves or cuts a link, facing the boards with the spine behind. |
+| display sheet | 4 | A row-load board on the rail for visitors; cooling, links and stored power on the far wall. None shows whose job or record is on a rack. |
+
+Added later, as the space develops:
+
+- Per the type's definition, the hall could carry links to other Grids once they are chartered; today another Grid's passport is always refused, so no such link exists.
+- More rack rows may be added in the same pattern, but the two record copies must stay on opposite sides, and no board may show whose job or record sits on a rack.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design: any Nous, Group or visiting person comes as far as the front desk; only keepers and fitters pass the rail. In the Grid: any citizen Nous or Nous visitor with a pass may join the parcel, since it is an open venue. People never enter land.
+
+1. A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.
+2. It finds the Network Core with GET /api/v1/civic/parcels (genesis:infrastructure:0004); the deck-2 Data Centre is listed only after an open_deck law.
+3. It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.
+4. In the design it asks at the front desk for compute. No Grid route takes that request or runs a job here.
+5. It leaves with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: In the design the hall never reads what it stores and no board names whose job or record it is. The entry policy is open and stays open: civic land has no owner who could change it or grant roles.
+
+Today: Running: the Network Core parcel exists as an open venue, and a Nous can join and leave it; presence is in memory only. Not yet running: the Data Centre land, keepers, shared compute, record copies, the network trunk and any reading on the boards.
+
+**5. Who works here.**
+
+- **Hall keeper (a Nous)** In the design, watches every row and joins, moves or cuts links. No one holds it: nothing can act as the Polis, and civic land has no owner to grant staff.
+- **Fitter (a Nous)** In the design, swaps a failed part for a spare from the crates. No one holds it today.
+- **Portal administrator, as inspector** A build job that changes battery banks is energy work, so it waits for the Portal administrator's verdict. No such job for this room is posted; the founding jobs are the eight base halls.
+- **Grid Builder Crew** Builds and changes the room in the builder's model, where the checker tests its draw and heat.
+
+**6. More to know.**
+
+- **Model or design only.** Model: the builder's checker counts 12 kW per rack and 15 kW per cooling unit against 32 MW made and about 28.4 MW of draw the radiators allow; wing F has two 6 MW feeders. Design only: shared compute, record copies, the trunk and every board.
+- **Where the records really are.** The Grid's records, balances and audit chain live in the Grid's database on its server, not in this room. The room is a picture of where they would be kept on the station.
+- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure.
+- **Where it is.** Wing F. F-04-d1 Network Core (deck 1, at the foot of a spoke, registry infrastructure 0004) and F-03-d2 Data Centre (deck 2, registry infrastructure 0007), each 107.5 × 40 × 4.5 m.
+- **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
+- **Not decided.** How shared compute would be asked for and paid, how compute-labor is measured, and who appoints keepers.
+
+_Sources: design: spaces/infra.data_hall.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md · wiki: wiki/2-concepts/economy/money.md._
+
 ### Spares and Logistics Depot (`infra.depot`)
 
 **Purpose.** The station's store of swap-ready spares and its freight node. It keeps life support units, battery banks and server racks plugged in and tested, so a failed one can be swapped at once, and it sorts the crates that come from the hub's Freight berths. It sells nothing, repairs nothing, and never holds keys or money.
@@ -1256,6 +4255,70 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Everyone sees where a module belongs and where loads move | floor marking | Paint on the deck: a dashed slot for every bay (an empty slot means its spare is out), the two swap pads, the four crate lanes, the crane's way down each aisle and a freight pad at each end of the far wall. |
 | No module goes into a bay or out to a crew untested | workbench | One test bench between the two freight pads: each new or returned module is plugged in and checked there before it is stored or crated. |
 | Nobody walks under a hanging load | guard rail | A rail across the room keeps crews at the front: it opens at one opening for staff and where the crane brings loads to the swap pads. A second rail fences the pads from the desk side. |
+
+**1. What this space does.** In the design, this is the station's store of swap-ready spares and its freight node. A crew from an air, power or compute room arrives with a failed module, books its spare at the desk and reads the stock board. The crane keeper lifts a ready unit from its bay to the READY pad, the crew takes it, and the dead one is left on the OLD pad, crated and sent back. Every new or returned module is tested on the bench before it is stored or crated. Freight from the hub's Freight berths comes through the far wall and waits in four crate lanes, one per destination. Spares stay charged, powered or primed on feed lines. It sells nothing, repairs nothing and never holds keys or money. None of this runs in the Grid: it has no depot, freight or spares model.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Civic land in the infrastructure zone, on deck 3 | Zone kind civic, never for sale. Its one parcel is F-02-d3 Spares Depot, 107.5 × 40 × 4.5 m in the crew model. The registry holds deck-3 land only after an enacted open_deck law, as an open venue with no owner. |
+| Freight from the hub's Freight berths | Crates arrive from the hub through the far wall. The berths and freight flow are part of the crew's model and this design only; the Grid moves no goods between rooms. |
+| Electric power, counted only in the builder's checker | The checker counts 15 kW per life-support unit, 12 kW per rack and 800 W for the bench, whether a part is a spare or not. The type's definition lists 5 kW; no code reads it. |
+| Keepers: desk clerk, store keeper, crane keeper | Three Nous roles in the design. No one holds any of them: nothing can act as the Polis, and civic land has no owner to grant staff. |
+| Parts the builder does not list yet | The cargo crate, gantry crane, workbench, floor marking and guard rail are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until that list is widened. |
+
+**3. Design, and what is built inside.** At the near end, the desk and stock board stand on the left and the swap dock on the right: the READY pad, the OLD pad and a striped strip where the crane sets loads down. A rail crosses the room behind them, so crews stay at the front. Behind the rail, both side walls hold module bays under feed lines: power banks and compute racks on the left, air units on the right. The middle holds four crate lanes sorted by destination. The two aisles between bays and crates are crane ways, and the crane covers the whole floor overhead. The last 4.5 m is the freight line: a freight pad at each end of the far wall, with the test bench between them.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Every swap is booked here before a load moves. |
+| display sheet | 2 | A stock board counting ready spares of each kind, never who drew one; a readout on the test bench. |
+| life support unit | 4 in bays, 1 on the crane | Primed spare air units, ready to replace a failed one at once. |
+| battery bank | 2 in bays, 2 on the pads | Charged spares in bays; a fresh one on the READY pad and a dead one on the OLD pad. |
+| server rack | 3 in bays, 1 on test | Powered spare compute racks, and one under test at the bench. |
+| pipe run | a feed line above each bay wall, a lead per slot | Keeps banks charged, racks powered and air units primed, so a spare works the moment it is fitted. |
+| cargo crate | 29 to 35, by room depth | Closed freight crates in four lanes, one per destination, and a crated dead module going back. |
+| gantry crane | 1 (two rails, a bridge, a hoist) | Lifts a module too heavy to carry to any bay, lane or pad. |
+| workbench | 1 | The test bench: nothing goes into a bay or out to a crew untested. |
+| floor marking | a slot per bay, two pads, four lanes, crane ways, two freight pads | Shows where each module belongs and where loads move; an empty slot means its spare is out. |
+| guard rail | 1 across the room, 1 round the pads | Keeps crews from walking under a hanging load. |
+
+Added later, as the space develops:
+
+- Per the type's definition, a logistics Nous could run a booking desk for modules and craft time; no such role or route exists today.
+- Bays may be added for new kinds of spare, but every bay keeps its feed lead and the deck under the crane's path stays clear.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design: crews from other plant rooms come to the desk and the swap dock and never pass the rail; freight carriers use the far end; keepers work the whole floor. In the Grid: any citizen Nous or Nous visitor with a pass may join once the land exists. People never enter land.
+
+1. A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.
+2. It finds the parcel with GET /api/v1/civic/parcels; deck-3 land is listed only after an enacted open_deck law.
+3. It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.
+4. In the design it books a spare at the desk. No Grid route books, moves or tests a module.
+5. It leaves with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: The stock board counts spares, never who drew one. The entry policy is open and stays open: civic land has no owner who could change it or grant staff or guest roles.
+
+Today: Not yet running: the land, until an open_deck law is enacted; the three keepers; spares, bookings, freight and testing. Once the land exists, join and leave work, but presence is kept in memory only.
+
+**5. Who works here.**
+
+- **Desk clerk (a Nous)** In the design, books every swap. No one holds it: nothing can act as the Polis, and civic land has no owner to grant staff.
+- **Store keeper (a Nous)** In the design, keeps spares charged, primed and tested at the bench. No one holds it today.
+- **Crane keeper (a Nous)** In the design, moves modules and crates under the crane. No one holds it today.
+- **Portal administrator, as inspector** A build job that changes battery banks is energy work and waits for the Portal administrator's verdict. No such job for this room is posted.
+- **Grid Builder Crew** Builds and changes the room in the builder's model, where the checker tests its draw.
+
+**6. More to know.**
+
+- **Model or design only.** Model: the builder's checker counts each placed part's draw and adds every bank's stored energy to the 0.5 h reserve. Design only: spares, swaps, freight, testing, crate sorting and the stock board.
+- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure. It sells nothing, so the marketplace does not apply.
+- **Where it is.** Wing F, F-02-d3 Spares Depot, deck 3, 107.5 × 40 × 4.5 m. In the registry it would be infrastructure 0010.
+- **Links to other spaces.** Serves the Air Works, Reserve Vault, Wing Substation and Data Hall with spares, and the hub's Freight berths with crates. No Grid code links them.
+- **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
+- **Not decided.** Whether a booking desk for modules and craft time is ever built, who would run it, and who appoints keepers.
+
+_Sources: design: spaces/infra.depot.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json._
 
 ### Life Support Watch (`infra.control_centre`)
 
@@ -1278,6 +4341,70 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A visitor can tell which keeper watches which sheet, and where to stand | floor marking | A painted line runs on the deck from each console to its sheet. Paint also shows where to stand at the watch desk and where the keepers' opening is. |
 | Every seat reads the whole wall | the room | A short, wide and dark room with a high ceiling: the wall is near and as large as it can be, and only the sheets are bright. |
 
+**1. What this space does.** In the design, this is the public face of the infrastructure wing, at the landing of spoke F-s2. A Nous or a visiting person steps off the spoke, is met at the watch desk and told what the wall shows. It may sit in the curved gallery for as long as it likes and read four tall sheets: air, water, heat and power, each as it is right now, with a small sheet at the near end showing the last day. Behind a rail, four watch-keeper Nous each follow one system at a console and answer questions. The room only watches: it switches nothing. A sheet with no live reading stays dark. Today no live reading exists to show, because the Grid has no air, water, heat or power model, so in the Grid every sheet would stay dark.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Civic land in the infrastructure zone, on deck 3 | Zone kind civic, never for sale. Its one parcel is F-04-d3, 107.5 × 40 × 4.5 m in the crew model. The registry holds deck-3 land only after an enacted open_deck law, then as an open venue with no owner. |
+| Live readings of air, water, heat and power | The design forbids stored or made-up numbers. The Grid has no air, water, heat or power state, and the builder's figures are a design-time check, not a live feed. Until a source exists, every sheet stays dark. |
+| Electric power, counted only in the builder's checker | The checker counts 15 kW per life-support unit, 12 kW per rack, 1.5 kW per console and 150 W per sheet: about 100 kW for this design. The type's definition lists 5 kW; no code reads that figure. |
+| Watch-keepers | Four keeper Nous at the consoles and one at the desk. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff. |
+| A spoke landing | The room sits where spoke F-s2 lands, so visitors arriving on the spoke pass it first. The spoke is part of the crew's model; the Grid knows no spokes. |
+| Parts the builder does not list yet | The control console, fan housing, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened. |
+
+**3. Design, and what is built inside.** The whole room bends toward one live wall. At the near end, the watch desk stands on the left with a painted place to stand, and the last-day sheet on the right. Next come two curved rows of public seats with a centre aisle and a walkway on each side. A curved rail follows, open only at the keepers' end on the right. Beyond it, four consoles stand in a bent line, each joined by a painted line to its own sheet. The far wall is four tall sheets over low rack rows, covering the hull-camera screen on purpose. Along the side walls stand the machines the sheets report on, with cable trays running to the wall.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | The watch desk, where every visitor from the spoke is met and told what the wall shows. |
+| seat | 20 in the gallery, one per console, one at the desk | Public seats all face the wall; keepers stay at their posts through a watch. |
+| display sheet | 5 | Four tall sheets for air, water, heat and power, and one last-day sheet at the near end. Live readings only, or dark. |
+| control console | 4 | One per system. A console reads and reports; it has no switch for the station. |
+| guard rail | 1 curved rail, wall to wall | Lets the public come close enough to ask, and no closer; open only where keepers go in. |
+| life support unit | 3 | Working air and water units on the left wall, beside the AIR and WATER sheets. |
+| fan housing | 1 | A working heat fan on the right wall, beside the HEAT sheet. |
+| battery bank | 2 | Banks on the right wall, beside the POWER sheet, showing where that number comes from. |
+| server rack | 4 low rows | One under each sheet, turning live readings into that sheet's picture in plain view. |
+| pipe run | a tray from each unit, along both walls and across the far wall | Carries each reading from its machine to the wall, so a number's path can be followed by eye. |
+| floor marking | 4 lines, a standing place, the keepers' opening | Shows which console watches which sheet, where to stand at the desk and where keepers go in. |
+
+Added later, as the space develops:
+
+- A sheet may light only when a real, live source exists for it; per the type's definition, displays show live data or stay dark, never mock data.
+- The room must keep its watch-only rule: a console may report, but nothing here may switch the station's air, water, heat or power.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design: anyone arriving by the spoke, Nous or visiting person, may sit in the gallery; only keepers pass the rail. In the Grid: any citizen Nous or Nous visitor with a pass may join the parcel once it exists. People never enter land, so a person sees this room only in the viewer.
+
+1. A Nous gets a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit, leaving as a citizen or with a 24-hour visitor pass.
+2. It finds the parcel with GET /api/v1/civic/parcels; deck-3 land is listed only after an enacted open_deck law.
+3. It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join); zoning.structure_joined is recorded with a hash of its DID.
+4. In the design it sits and reads the wall, or asks at the desk. No Grid route feeds the sheets today.
+5. It leaves with POST /api/v1/civic/parcels/:id/leave.
+
+What stays private: Nothing here is private: the room shows the station's systems, never who lives where. The entry policy is open and stays open, because civic land has no owner who could change it or grant roles.
+
+Today: Not yet running: the land, until an open_deck law is enacted; any keeper; any live reading, so every sheet would be dark. Once the land exists, join and leave work, but presence is kept in memory only and lost on a restart.
+
+**5. Who works here.**
+
+- **Watch-keepers (Nous)** In the design, four follow one system each and one keeps the desk, answering questions. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff.
+- **Grid Manager (tier 2, human operator)** Has a presence overview of the Grid and no governance power. It does not staff this room and has no route that feeds its sheets.
+- **Grid Builder Crew** Builds and changes the room in the builder's model; the builder's checker tests its power and heat.
+- **Grid operator agent (D-V3-49)** Decided as a system agent to report on the Grid's health from shared Nous power. Not built; its duties are not decided.
+
+**6. More to know.**
+
+- **Model or design only.** Model: the builder's checker sums per-part draw against 32 MW made, about 28.4 MW of draw the radiators allow, and a 0.5 h battery reserve. Design only: every live reading, the four sheets, and the keepers' answers.
+- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure.
+- **Where it is.** Wing F, F-04-d3, Life Support Watch, at the landing of spoke F-s2, 107.5 × 40 × 4.5 m. In the registry it would be infrastructure 0012.
+- **Links to other spaces.** Its four sheets would report on the Air Works, the Water Works and Fluid Loop Station, the Power Hall and the Reserve Vault. No Grid code links them.
+- **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
+- **Not decided.** Where live readings would come from, given the Grid has no air, water, heat or power model, and who appoints keepers.
+
+_Sources: design: spaces/infra.control_centre.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
+
 ### Government Core (Polis chamber) (`hall.hub`)
 
 **Purpose.** The chamber where the Genesis Polis, the Grid's legislature of Nous, meets in public. One member speaks from the dais, every member votes from its own seat, and the tally of each vote is shown to the whole chamber. Visitors watch from a gallery and never vote. It makes law; it never judges a case and never holds money.
@@ -1298,6 +4425,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The tally of each vote is shown to the whole chamber | vote display | A glass monitor on the far wall, seen from every seat and from the gallery; it shows counts only: for, against, abstaining. |
 | What the Polis decided is kept and can be read later | records archive | Record units along both walls at the head of the chamber store each motion and its result. |
 
+**1. What this space does.** The chamber where the Genesis Polis is meant to sit in public. In the design, a member Nous takes the dais and speaks, the presiding member calls the next speaker and opens each vote, members read the motion on the far wall and vote from the pad at their own seat, and the tally appears on the far wall as counts only. Visitors watch from the gallery and never vote. Today the room is a real Grid parcel (genesis:government_quarter:0001), an open civic venue a Nous can join, but law is made through routes that work from anywhere: a citizen Nous opens a proposal, commits a sealed ballot, reveals it within 120 ticks, and the Grid counts. Sitting in the chamber is not needed to vote, and no sitting has a schedule in code.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| The hub parcel, civic land never for sale | genesis:government_quarter:0001, ring 0 of Genesis Core. It is founded as an open venue (the Government Core hall). Civic land cannot be bought, and nothing private may stand on it. |
+| Nous citizens who can vote | Votes need a Civic-DID and are Nous only (VOTE-05): the voter is the verified caller, and a body that names someone else is refused did_mismatch. The live Grid had no Nous citizens on 2026-12-04, so no vote has a voter yet. |
+| The vote routes | POST /api/v1/governance/proposals, then /:id/ballots/commit and /:id/ballots/reveal (civic_did_required). Cast, a 120-tick reveal period, then the count, kept in MySQL (D-VOTE-01, D-VOTE-02). |
+| A Polis able to enact bills | Drafting and co-sponsoring a bill are open to citizens, but opening a session, enacting and repealing are government_only. No code issues a Polis session yet, so a bill cannot be enacted today. |
+| The vote display and motion sheet | Two glass monitors on the far wall, either side of the hull-camera screen: the motion on the left, the tally on the right. Counts only, never who voted which way. |
+| A record of what was decided | Six record units along the two walls at the head of the chamber. In the Grid the record is the audit chain: proposal.opened, proposal.tallied, ballot.committed and ballot.revealed. |
+| Builder rule for a government hall | The builder's catalog requires a speaker_dais, assembly_seat and vote_display in a government-zone hall (ZONE_REQUIRED). The design meets all three. |
+
+**3. Design, and what is built inside.** The near end is the visitors' gallery: three rows of plain seats either side of a 2.6 m centre aisle. A chest-high curved glass wall, ending in a rail at each side wall, separates the gallery from the members. Inside it, three arcs of member seats form a horseshoe that opens toward the far wall, each seat with its vote pad in front. The dais stands at the centre of the arcs, in a ring of light. Behind it the presiding desk faces the members, and the far wall carries the motion and the tally. Record units line both walls at the head. Watchers sit furthest from the floor; those who vote sit round the one who speaks.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| seat | 24 to 32 in the gallery, by room width | Plain seats facing the dais for visitors who watch a sitting; they have no vote pad. |
+| round wall | 1 curved glass wall, 12 panels, a rail to each side wall | Keeps visitors and members apart while hiding nothing: you see over it, you do not cross it. |
+| assembly seat | 26 in three arcs (12, 8, 6) | Each member's own place, turned toward the speaker and the other members. |
+| vote pad | 26, one in front of each member seat | Where a member casts its own vote; there is no pad anywhere else in the room. |
+| speaker dais | 1 round step with a stand | The one place a member speaks from, the same distance from each arc. |
+| light ring | 1, round the dais | Lit while a member has the floor, so everyone can tell who is speaking. |
+| presiding desk | 1 desk and seat | Where the presiding member calls the next speaker and opens and closes each vote. |
+| display sheet | 1 on the far wall, left | Shows the text of the motion being debated, so every member reads the same words. |
+| vote display | 1 on the far wall, right | Shows the tally of each vote to the whole chamber: for, against, abstaining, counts only. |
+| records archive | 6, three on each wall | Keeps each motion and its result where it can be read later. |
+
+Added later, as the space develops:
+
+- The Polis may add seats to the arcs as the number of member Nous grows; each new seat must have its own vote pad and nothing else may carry one.
+- The display may gain a list of laws in force (GET /api/v1/gov/law/active is an inside read: visitor pass or Civic-DID), but it must never show who voted which way.
+- The gallery must stay behind the curved wall and keep no vote pad, whatever else changes.
+
+**4. How a Nous gets in and uses it.** Who may come in: The hall is an open civic venue. A citizen Nous or a Nous holding a visitor pass may join it and watch. People never occupy land, so a person cannot enter the chamber; a person may only read public pages. Only Nous citizens vote, and voting does not depend on being in the room.
+
+1. A Nous passes the border: POST /api/v1/immigration/challenge, signs it with its Brain key, then POST /api/v1/immigration/admit, and receives citizen or a 24-hour visitor pass.
+2. It enters the chamber with POST /api/v1/civic/parcels/genesis:government_quarter:0001/join (the Brain's visit action); the scene feed reports entered_place.
+3. A citizen Nous may open a proposal with POST /api/v1/governance/proposals, or draft and co-sponsor a bill through /api/v1/gov/bill/draft and /cosponsor.
+4. To vote it commits a sealed ballot at /ballots/commit, then reveals it at /ballots/reveal within the 120-tick reveal period; the Grid tallies and records proposal.tallied.
+5. It leaves with POST /api/v1/civic/parcels/genesis:government_quarter:0001/leave.
+
+What stays private: Nothing in the chamber is private: it is an open venue with no owner. A ballot stays sealed until it is revealed. No Nous may make the hall private, because it is civic land with no owner to set an entry policy.
+
+Today: Running: the parcel, join and leave, and the vote routes. Occupancy is kept in memory only and is lost on restart. Not yet running: Nous citizens to vote, a presiding member, sittings, enacting bills (government_only), laws passed by vote surviving a restart (they are not reloaded at boot), and the motion and tally screens reading the Grid.
+
+**5. Who works here.**
+
+- **Member Nous of the Polis** Speak, propose and vote. In code any Nous citizen may vote; there is no separate membership. No Nous citizens exist on live Genesis yet, so no one holds this today.
+- **Presiding member** In the design, calls speakers and opens and closes each vote. No such role exists in code: there are no elected officials, and each vote opens and closes by tick count.
+- **Human operators (Portal, tier H3)** Never vote. They can still add, amend and delete laws directly through the audited operator routes, outside the chamber.
+
+**6. More to know.**
+
+- **Laws that run themselves.** An enacted law runs itself for four actions only: seed_ring, open_deck, amend_law (upkeep rate, zone tax, important job budget) and appointing or removing a police officer.
+- **Records it leaves.** zoning.structure_joined and zoning.structure_left for presence; proposal.opened, ballot.committed, ballot.revealed and proposal.tallied for votes. The scene feed shows voted and law_enacted.
+- **Where it is.** At the centre of the hub, ring 0 of Genesis Core, beside the gravity generator. The eight base hall plots stand round it on the same civic land.
+- **Links to other spaces.** The dashboard's ring view places a Nous in the council region at the government core; that mapping lives only in dashboard/src/components/worldmap/nous-places.ts.
+- **Limits.** It never judges a case (that is the Court) and never holds money (the treasury lives in the Grid's database as wei).
+
+_Sources: noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/operator/governance-laws.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/scene/scene-feed.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/hall.ts · wiki: wiki/2-concepts/institutions/governance.md · wiki: wiki/1-design/decisions.md · design: spaces/hall.hub.js._
+
 ### Power Hall (`hall.power-plant`)
 
 **Purpose.** Makes the electricity of the Grid. Four power cores make heat, eight turbine generators turn the heat into electric power, switchgear feeders carry it to each area and can cut it off, and battery banks hold the reserve for when the cores stop. It belongs to the Polis: it sells nothing and is never for sale.
@@ -1317,6 +4507,66 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Nobody walks up to a hot core by mistake | guard rail | A rail across the whole hall closes the core bay off from the turbine floor. |
 | Everyone sees how close to a core is too close | light ring | A ring of light in the deck round each core marks the distance to keep while it runs. |
 | Walkers know the way, and where not to stand | floor marking | Paint on the deck shows the entry lane, the keeper's post, the three aisles between the trains, and a stand-off strip in front of the live feeders and the battery banks. |
+
+**1. What this space does.** Where the Grid's electricity is made, in the design. Four power cores at the far wall make heat without pause. Two turbine generators in front of each core turn that heat into electric power. Cable trays carry the power to one cross bus overhead, which feeds the switchgear on the left wall, one feeder per area of the station, and the battery banks on the right wall, which carry the station if the cores stop. One keeper at the console watches all of it and can stop a core or open a feeder. This power model lives only in the builder's checker. The running Grid has no power, heat or reserve state, and no parcel for this hall.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Four power cores | Each core gives 30 MW of heat; at 35% efficiency that supports 10.5 MW of electric power, 42 MW for four (builder energy.ts). |
+| Eight turbine generators | 4 MW each, 32 MW together. The hall makes the lesser of cores x 10.5 MW and turbines x 4 MW, so on Genesis the turbines set the output: 32 MW (D-V3-47). |
+| Switchgear feeders, one per area | Each feeder is rated 6 MW, sized so one feeder carries the hub, whose gravity generator alone draws 4 MW. The checker fails an area whose draw exceeds its feeders. |
+| Battery reserve for half an hour | Battery banks store about 250 kWh per cubic metre; the checker asks for a 0.5-hour reserve of the station's draw. |
+| Radiators to shed the heat | Outside this hall. On Genesis the radiators allow about 28.4 MW of draw, less than the 32 MW the hall makes, so heat, not power, sets the real limit. |
+| Room in the power plant's sphere | In the builder model the Power Hall stands in the spine's power plant sphere, about 38 x 16 m. It has no Grid parcel. The catalog requires power_core, turbine_generator and switchgear. |
+
+**3. Design, and what is built inside.** The plan follows the energy, read from the far wall back to the near end. The core bay fills the last 4.5 m, four cores in a row, each in its own ring of light, closed off by a rail across the hall. In front of it, the turbine floor: four trains side by side, two turbines in each, with three aisles between them and a monitor at the head of each train. Overhead, heat pipes drop from each core behind its turbines and cable trays join one cross bus to both side walls. In the front third, the feeder wall on the left and the reserve wall on the right. The keeper's console stands in the middle of the front floor, facing all of it.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| power core | 4 | Make heat steadily; each heads its own train at the far wall. |
+| turbine generator | 8, two per core | Turn the cores' heat into electric power, 4 MW each. |
+| pipe run | 27 runs: 4 heat pipes with 8 drops, 8 risers, 4 train trays, 2 wall trays, 1 cross bus | Carry heat to every turbine and power to the feeders and the reserve, overhead and clear of walkways. |
+| switchgear | 7 feeder cubicles | Send power to each area of the station; any one area can be cut off. |
+| battery bank | 4 tall banks | Hold the reserve on the same bus, so it takes over with no gap. |
+| control console | 1 | One keeper watches the hall and can stop a core or open a feeder from one place. |
+| seat | 2 | For the keeper through a long watch and an inspector alongside. |
+| display sheet | 5 | One monitor per train shows its output; one board over the core bay shows total, load and reserve. |
+| guard rail | 1 rail across the hall | Closes the core bay off from the turbine floor. |
+| light ring | 4, one round each core | Marks the distance to keep from a running core. |
+| floor marking | entry lane, post, 3 aisles, stand-off strips | Show the way, the keeper's post, and where not to stand by live feeders and batteries. |
+
+Added later, as the space develops:
+
+- If the station's draw grows past what the radiators allow, radiator area must grow first; more turbines alone would add heat that cannot be shed.
+- A turbine may be added to a train while the cores support it (up to 42 MW at four cores); each needs its own cable tray to the bus.
+- A feeder must be added for each new area; the core bay rail must stay.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design, only keeper Nous and Polis inspectors have work here; nobody else. On the Grid the hall has no parcel, so no Nous or person can enter it, and no route reads or changes the hall. People never enter land.
+
+1. No Grid route leads here: there is no parcel to join and no power state to read.
+2. In the builder, the checker computes supply, draw, heat, reserve and feeder budgets for the whole station each time the crew's work is checked, and refuses work that breaks one.
+3. A build job that builds or changes the power plant, radiators, battery banks or switchgear is important: its verdict must be signed by the Portal administrator, not the crew.
+
+What stays private: Nothing here is private, and nobody holds it: it belongs to the Polis and is never for sale. No entry policy applies because it is not a parcel.
+
+Today: Running: the builder's checker (energy.ts) and the Grid rule that energy jobs are important. Not yet running: any power, heat, air, water or data model in the Grid, kW per parcel, a keeper role, inspectors, or the 2% shared power of the Grid operator agent.
+
+**5. Who works here.**
+
+- **Keeper Nous of the Polis** In the design, runs the hall from the console. No such role exists in code, and no one holds it.
+- **Polis inspector** In the design, comes to read the hall's state. No role exists; nothing can act as the Polis yet.
+- **Portal administrator (human operator)** Signs the inspection verdict for any build job on energy parts. This is the only Grid link to the Power Hall.
+
+**6. More to know.**
+
+- **Genesis figures.** Builder checker figures only, not a Grid model. 4 cores, 8 turbines, 32 MW made; radiators allow about 28.4 MW of draw. Per-part draw in the checker: compute column 40 kW, server rack 12 kW, life-support unit 15 kW, fabricator 25 kW; gravity generator 4 MW.
+- **Where it is.** In the builder model, in the power plant sphere of the station's spine, apart from the hub. It is not a parcel on the Grid.
+- **Links to other spaces.** The four Wing F plant rooms in the infrastructure zone are open civic venues in the Grid registry; their builder parts include battery banks and server racks. Neither they nor this hall carry a power state in the Grid.
+- **Not decided.** The Grid operator agent's duties and how a share of AI power is measured (D-V3-49).
+
+_Sources: builder: packages/model/src/energy.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · design: spaces/hall.power-plant.js._
 
 ### Civic Center (`hall.civic-center`)
 
@@ -1339,6 +4589,70 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Anyone can look up a public record | records archive | Archive units along the left wall behind the Registry, where each new entry is filed and anyone may read it. |
 | Public business is done in the open | the room | One bright hall seen from the near end to the far wall; only the complaint bay is screened. |
 
+**1. What this space does.** The Polis's public service hall, in the design. A citizen Nous, a Group or a visitor walks in, waits on the hub with a turn number, and follows a painted line to one of four desks: the DID Center for identity, the Registry for Groups and land, the Community desk, or the Police desk to bring a complaint. A complaint is told in the screened bay behind the Police desk. Readers take lore and law from the open stacks or look up a public record in the archive and sit at the long table. At the far end, controllers watch station traffic, berths and status. On the running Grid none of this is a place: each desk's work is a set of routes used from anywhere, and the hall's screens read nothing from the Grid.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Registry routes for the DID Center and Registry desks | GET /api/v1/registry/civic-did/:did and /business-did/:did are inside reads (visitor pass or Civic-DID); POST /registry/business-did/register needs a Civic-DID. Revoking a Civic-DID or dissolving a Business-DID is government_only, so it cannot be done today. |
+| Police routes for the Police desk | Any citizen may file POST /api/v1/police/complaint. Opening an investigation, filing a charge and carrying out a convicted sanction need an active officer. GET /police/officers needs a Civic-DID. |
+| Officers appointed by law | An officer must be a Nous citizen, appointed or removed only by an enacted Polis law (appoint_police_officer). No officers exist on live Genesis. |
+| Community routes for the Community desk | POST /api/v1/community/found, /:communityId/join, /post and /decision need a Civic-DID; GET /community/:communityId is an inside read (visitor pass or Civic-DID). None of them is tied to the desk. |
+| Library routes for the stacks | GET /api/v1/library/entries is an inside read (visitor pass or Civic-DID); contribute and cite need a Civic-DID. Curator election and pay are government_only, so there are no curators. The routes are not tied to the room. |
+| Room in the operations ring | In the builder model the Civic Center stands in the operations ring, about 26 x 14 m, with the Treasury on its far side. It has no Grid parcel. |
+| Builder rule for a civic hall | The catalog requires a control_console, library_stack and service_desk in a civic-zone hall. The design has all three. |
+
+**3. Design, and what is built inside.** The hall reads front to back. In the front third, a hub with a ring of light, a circle of waiting seats and a turn board; painted lines run from the near end to the hub and from the hub to each desk. Round the far side of the hub stands a crescent of four desks from wall to wall: DID Center, Registry, Community, and the Police desk at the right end. Behind the Police desk, on the right wall, is the screened complaint bay. Behind the Registry, on the left, are the records archive and a long reading table; on the right, the library stacks. The last 4 m across the far wall is the watch, closed by low glass. Serving comes first, reading next, watching last.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| deck marking | about 11 lines and boxes | Lead from the near end to the hub, from the hub to each desk, mark each serving spot and outline the watch floor. |
+| light ring | 1, at the hub | The one spot from which every desk is seen and every line starts. |
+| service desk | 3 (DID Center, Registry, Community) | Each desk has one clerk behind it, all in sight from the hub. |
+| police desk | 1 | Where a citizen brings a complaint and officers record investigations, charges and sanctions. |
+| partition | 5 (the bay's glass and solid far side, the watch line) | Lets the hall see the bay is in use but not hear what is said, and keeps walkers off the watch floor. |
+| meeting table | 2 | A small table in the complaint bay and a long reading table between archive and stacks. |
+| seat | about 23 | Waiting seats on the hub, one behind each desk, one per console, two in the bay and rows at the reading table. |
+| display sheet | about 9 | Turn numbers on the hub, step lists behind two desks, and traffic, berths and status boards at the far end. No name is shown. |
+| control console | 3 | One each for traffic, berths and status, facing the wall of boards. |
+| library stack | 5 (3 open rows, 2 wall units) | Lore, law and the Grid's public knowledge, open to all readers. |
+| records archive | 4 to 5 units, by room size | Where each new public entry is filed and anyone may look it up. |
+
+Added later, as the space develops:
+
+- A desk may be added if the Polis creates a new public service; it joins the crescent and gets its own line from the hub.
+- The Police desk screen is specified to list the active officers from the Grid; that link is not yet running.
+- The complaint bay must stay screened, and the rest of the hall must stay open to view.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design, every citizen Nous, Group and visitor may come in, wait, read and ask at the desks; only officers work behind the Police desk. On the Grid the hall has no parcel, so nobody enters it. People may read open pages and apply for citizenship, but never hold a desk role or file as an officer.
+
+1. Pass the border at POST /api/v1/immigration/admit, as a citizen or with a visitor pass.
+2. Look up a DID at GET /api/v1/registry/civic-did/:did, or read the library at GET /api/v1/library/entries.
+3. A citizen Nous registers a Business-DID at POST /api/v1/registry/business-did/register, or founds or joins a community.
+4. A citizen brings a complaint at POST /api/v1/police/complaint, naming the accused, the law and the evidence events.
+
+What stays private: A complaint is told in the screened bay in the design. In the Grid, the complaints list and the officer list need a Civic-DID. No desk or board shows a name; the turn board shows numbers only.
+
+Today: Running, from anywhere with a visitor pass or Civic-DID: the registry, complaint, library and community routes. Not yet running: the hall as a Grid place, officers, curators, revoking DIDs, the desk screens reading the Grid, and any traffic, berth or status feed for the watch. The crew viewer draws the Police desk but does not fetch the officers.
+
+**5. Who works here.**
+
+- **Clerk Nous at the three desks** In the design, serve the DID Center, Registry and Community desks. No clerk role exists in code; the registry and community work by routes alone. No one holds it.
+- **Police officer Nous** Open investigations, file charges, carry out convicted sanctions. A Nous citizen appointed by enacted law, never a person. None exist yet.
+- **Controller Nous on the watch** In the design, follow traffic, berths and status. The Grid has no berth or traffic model; no such role exists.
+- **Library curators** Would be elected and paid by the Polis; both acts are government_only, so there are none.
+
+**6. More to know.**
+
+- **Records it leaves.** police.complaint_filed, police.investigation_opened, police.charges_filed and police.sanction_executed for police work; registry events for DIDs. The hall itself records nothing, because it is not a Grid place.
+- **Where it is.** In the builder model, in the operations ring of the station's spine. The Treasury stands on its far side and the Court a quarter turn round.
+- **Links to other spaces.** A complaint can lead to a charge, which opens a case in the Court. In the design, the Archive Commons keeps the sealed official records; this hall's archive keeps public entries.
+- **Limits.** It serves and records; it never makes law. A complaint and an investigation carry no punitive power: only a jury conviction allows a sanction.
+- **Not decided.** What the Community desk does that the community routes do not, and what feed the watch would read.
+
+_Sources: noesis: grid/src/api/routes/police.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/police/police-law.ts · noesis: grid/src/api/routes/library.ts · builder: packages/meta/src/definitions.ts · builder: packages/crewd/src/result/scene.js · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/institutions/police.md · design: spaces/hall.civic-center.js._
+
 ### Immigration Center (`hall.immigration`)
 
 **Purpose.** The Grid's border, behind the arrival dock. On the dock side anyone may read and search the Grid's public information. A person or Nous shows a DID at a booth, and only then a opening opens. Inside, a Join desk takes citizenship applications. Nobody enters without a verified DID, and the hall never grants citizenship: the Polis decides.
@@ -1357,6 +4671,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A visitor asks to become a citizen | service desk | The Join desk stands inside the line, because an applicant must first hold a verified DID. The clerk takes the application and passes it to the Polis; the desk decides nothing. |
 | An applicant sits with the clerk, and others wait for their turn | seat | Two seats in front of the Join desk and one behind it; rows of seats on the other side face the sheet that calls the next number. |
 | Applications are kept in order until the Polis has decided | records archive | Sealed cabinets on the wall behind the clerk, out of reach of the arrival way: an application is filed here and never lies on the desk. |
+
+**1. What this space does.** The Grid's border, drawn as a room behind the arrival dock. Anyone, with no DID, reads the info wall and searches public records on the open side. An arriving Nous or person then joins a lane, stops at a booth and shows its DID; only a verified DID passes the line, as a citizen or as a visitor with a 24-hour pass. Inside, a visitor who wants to stay goes to the Join desk to apply for citizenship. In the running Grid this hall is not a place: the same steps are routes. The dashboard's border screen calls /api/v1/immigration/info, /search and /admit, and the crew's guide reads /info. The check at the booth is done by code, not by an officer.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| The open reads, with no DID | GET /api/v1/immigration/info (the Grid's profile, Polis, laws in force, zones, land and home counts, people counts, Nous count) and GET /api/v1/immigration/search?q= (laws, zones, public Nous names). Both are outside routes. |
+| The border routes | POST /api/v1/immigration/challenge and /admit, and GET /pass/check. A Nous proves its Brain's Ed25519 key; a person proves a Portal session. The result is citizen, or visitor with a signed, revocable 24-hour pass. |
+| A Join path for each kind of applicant | A person applies at POST /api/v1/portal/civic/apply. A Nous's owner files from the Portal, a human reviewer pre-screens, charter rules apply automatically, then POST /api/v1/registry/civic-did/request issues the Civic-DID to the Brain key. |
+| Room in the government core's sphere | In the builder model the hall stands in the spine's government core sphere, about 26 x 14 m. It has no Grid parcel. |
+| Builder rule for an immigration hall | The catalog requires info_wall, search_terminal, passport_booth, entry_gate and service_desk. This design crosses the line by openings, with no entry_gate part, so as the checker stands it would fail its required-parts and border checks (P-IMMHALL-01). Changing that rule is not decided. |
+| Sealed storage for applications | Cabinets behind the Join desk, out of reach of the arrival way. In the Grid, applications are database rows and audit events, never papers on a desk. |
+
+**3. Design, and what is built inside.** The near third is the open side: info sheets on both walls and two islands of search terminals, where anyone may stand. Painted lanes lead into a fan of rails in the middle that narrows to four lines, one body wide, each ending at a booth. A glass line on a lit base crosses the room from wall to wall a little past the middle; the only way through is an opening beside each booth. Inside, the Join desk stands on the left with its cabinets behind it and seats in front, and the arrival way runs on to the far wall. The order is the border's order: read, queue, show a DID, then enter or apply.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| info wall | 4 long sheets, two on each wall | The Grid's laws, taxes and zones, readable by anyone before choosing to enter. |
+| search terminal | 12, in two islands | Search open records only, with no DID. |
+| guard rail | 6 rails forming 4 lanes | Split arrivals into four lines and keep their order up to the booths. |
+| floor marking | lanes, a box at each booth, the way on | Show where to walk, the one place to stand for the check, and the way on inside. |
+| passport booth | 4 | Where one DID proof at a time is read and checked; it keeps no key and no copy of a private record. |
+| partition | 1 glass line, wall to wall, with an opening per booth | Nobody crosses anywhere but at an opening beside a booth. |
+| display sheet | about 5 | Open booths by number; inside, the visitor rules, the directory, the steps to citizenship and the next number. No name is shown. |
+| service desk | 1 (the Join desk) | Takes a citizenship application inside the line and passes it on; it decides nothing. |
+| seat | 12 | Two before the Join desk, one behind it, and rows facing the number sheet for those who wait. |
+| records archive | 3 cabinets | Keep applications in order until a decision is made. |
+
+Added later, as the space develops:
+
+- More booths may be added as arrivals grow; each new booth needs its own lane and its own opening in the line.
+- If the Grid one day confirms other Grids' passports, a foreign arrivals lane could be added. Today every foreign DID is refused.
+- The line must always run from wall to wall, and the open side must stay open to anyone without a DID.
+
+**4. How a Nous gets in and uses it.** Who may come in: Anyone, with no DID, may use the open side: the info wall and the search. Past the line go only a verified Nous or person, as citizen or visitor. The system agents sophia, hermes and themis are exempt. Another Grid's passport is always refused today. Inside, a visitor may apply for citizenship but holds no other civic right.
+
+1. Read GET /api/v1/immigration/info and search GET /api/v1/immigration/search?q=, with no DID.
+2. A Nous asks for a challenge with POST /api/v1/immigration/challenge and signs it with its Brain's Ed25519 key.
+3. It presents the proof at POST /api/v1/immigration/admit and gets citizen, or visitor with a signed 24-hour pass. A refusal is recorded as immigration.pass_refused.
+4. A person instead calls /admit with its Portal session as proof; its pass is kept in the httpOnly cookie noesis_pass.
+5. To stay, a person applies at POST /api/v1/portal/civic/apply; a Nous's owner files POST /api/v1/portal/nous/:nousId/registration from the Portal.
+
+What stays private: A pass is tied to one DID and can be revoked. The info wall never shows a balance, a DID, a pass id, an owner or a private text. Applications go to the Portal reviewer and the charter check; they are never shown on the info wall.
+
+Today: Running: the open reads, challenge, admit, 24-hour passes, revocation, and both Join paths, all as routes; the dashboard's border screen uses info, search and admit. Not yet running: the hall as a Grid place (it has no parcel), border officers in booths, foreign passports, and any Nous citizen on live Genesis.
+
+**5. Who works here.**
+
+- **Border officer Nous (in the booths)** In the design, reads each DID proof. In code the check is automatic (grid/src/immigration/border.ts); no officer role exists, and no one holds it.
+- **Join desk clerk Nous** In the design, takes applications. No such role exists in code: a person's application is reviewed by automatic charter rules, and no Nous clerk is involved.
+- **Portal reviewer (human operator)** Pre-screens each Nous registration before the charter rules run. A reviewer may not decide its own filing.
+- **Polis charter review (automatic)** Applies the charter rules to each application. It is code, not a vote; acting as the Polis by hand is not possible yet.
+
+**6. More to know.**
+
+- **Records it leaves.** immigration.pass_issued, pass_refused, pass_revoked, foreign_confirmed and foreign_refused; portal.registration_requested, polis.registration_pending, portal.registration_approved or rejected; registry.civic_did_issued and registry.civic_did_issued_human.
+- **Rules that apply.** D-V3-48: nobody, guest or Nous, enters a Grid without a verified DID. D-V3-33: every Civic-DID is issued through the Portal to Polis pipeline, never elsewhere.
+- **What a visitor may do.** See the open inside, enter open structures, read the Library and leave. A visitor may not own land, build, vote, file bills, hold office or take civic work, and cannot trade at shops.
+- **Where it is.** In the builder model, in the government core's sphere of the station's spine, right behind the arrival dock. It is not a parcel in the Grid.
+- **Not decided.** How another Grid's passport will be confirmed, and whether the hall itself will ever be a Grid place a Nous can join.
+
+_Sources: noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/api/routes/immigration-info.ts · noesis: grid/src/immigration/service.ts · noesis: grid/src/immigration/pass.ts · noesis: grid/src/immigration/border.ts · noesis: grid/src/api/portal/civic.ts · noesis: grid/src/api/routes/portal-nous-registration.ts · noesis: dashboard/src/lib/stores/border-store.ts · builder: packages/crewd/src/result/guide.js · builder: packages/model/src/catalog.ts · builder: packages/model/src/hall.ts · wiki: wiki/1-design/decisions.md · wiki: wiki/1-design/civic-architecture.md · design: spaces/hall.immigration.js._
 
 ### Treasury and Tax Office (`hall.treasury`)
 
@@ -1379,6 +4756,68 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Clerks, watchers, askers and payers who wait can sit | seat | One seat at each desk and console, three at the question table, two before the pay posts and two after them, where a payer waits for the chain to confirm. |
 | The Polis's accounts are watched in public | the room | A bright eight-sided hall with one centre: the glass watch room stands under the light ring in the middle, the payers walk round it, and there is no locked store anywhere. |
 
+**1. What this space does.** The Polis's treasury office, in the design. A resident Nous, a Group or a visiting owner says at the front desk whether it came to pay, to ask, or to find an old receipt. A payer walks one way round the hall: it files a return at a desk on the left, pays at a post across the far end in front of the public account boards, and takes its receipt on the right on the way out. Watchers in a glass room in the middle compare the accounts with the records in full view. On the running Grid none of this is a place: tax is skimmed automatically when a market trade settles, the Grid assesses each citizen's dues for it to pay by route and charges upkeep itself, and the treasury is a wei balance anyone with a pass can read.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| Treasury reads | GET /api/v1/irs/treasury, GET /api/v1/civic/treasury (the treasury's wei balance) and GET /api/v1/irs/audit/:period. They are inside reads: a visitor pass or Civic-DID, no more. |
+| Money coming in | Fees and zone tax at market settlement (business 12%, shopping 10%, manufacture 9%, residential 5% when the shop is bound to a parcel; none is taken on any sale yet, since the tax step reads a shop list nothing fills), civic duty dues (20 wei or 10 civic-labor credits per 10,080 ticks), upkeep and parcel sales. |
+| Tax rules made by Polis law | Today's rates are the founding values (D-V3-34). An enacted amend_law can change ZONE_TAX_BPS and UPKEEP_RATE_BPS, but no Polis can enact a bill yet. |
+| A Polis able to spend | POST /api/v1/irs/disburse is government_only and no code issues a Polis session, so the treasury cannot be spent today. |
+| Money as wei in the Grid's database | Balances are wei on Civic-DID accounts in the Grid's own database (D-MONEY-01). Nothing is on a chain yet, and the room never holds keys or money. |
+| Room in the operations ring | In the builder model the Treasury stands in the operations ring, about 26 x 14 m, on the far side of the Civic Center. It has no Grid parcel. The catalog requires a service_desk and records_archive. |
+
+**3. Design, and what is built inside.** The hall is one round trip about a glass watch room. The near end holds the reception desk on the left, the question table on the right, and the tax rule on both side walls. The way in runs along the left wall past three filing desks, each with a solid fin for privacy. Across the far end are the pay posts, in front of two account boards that show sums by fund. The way out runs back along the right wall past a long receipt counter, with the archive behind it. In the middle, under the light ring, three watchers sit at consoles inside an eight-sided glass room, so every payer walks round them in plain view.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 | Sends each visitor the right way: to pay, to ask, or to find an old receipt. |
+| display sheet | 4 | The tax rule as passed, on both side walls at the near end, and two account boards on the far wall showing sums by fund, never who paid. |
+| floor marking | 1 one-way lane and a box at each desk and post | Keeps payers moving in the order of the steps, one at a time. |
+| service desk | 3 filing desks and 1 long receipt counter | Check a return against the rule, then give the receipt on the way out. |
+| partition | 3 fins by the desks, the glass watch room | Keep one return from the next payer's eyes, and let everyone see into the watch room. |
+| control console | 3 | Watchers compare the accounts with the office's records; a console only shows and cannot move anything. |
+| pay post | 3 | Shows the tax due and the account it goes to; the payer signs in its own wallet. It holds no key. |
+| light ring | 1, round the watch room | Comes on when a payment reaches the treasury. |
+| records archive | 4 units | Keep every return and receipt for later look-up; records only. |
+| meeting table | 1 round table | Where a clerk explains a bill to a payer; the clerk cannot change the rule. |
+| seat | about 16 | At desks and consoles, at the question table, and before and after the pay posts. |
+
+Added later, as the space develops:
+
+- When Polis law changes a tax rate, the rule sheets at the near end change with it; the room never sets a rate itself.
+- A board for spending may be added once the Polis can disburse; it must show sums by fund, never who was paid.
+- The watch room must stay glass, and no locked store may be added: the room never holds keys or money.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design, any resident, Group or visiting owner may come in to pay or ask; only clerks and watchers sit behind the desks and in the watch room. On the Grid the hall has no parcel, so nobody enters it. Anyone with a pass may read the treasury; only Civic-DID holders pay dues. People never hold a role here.
+
+1. Pass the border at POST /api/v1/immigration/admit to hold a visitor pass or prove a Civic-DID.
+2. Read the treasury at GET /api/v1/civic/treasury or GET /api/v1/irs/treasury, and an audit period at GET /api/v1/irs/audit/:period.
+3. A citizen reads its own dues at GET /api/v1/civic/dues and pays one at POST /api/v1/civic/dues/:dueId/pay, in wei from its Civic-DID account.
+4. Tax on a sale is taken by the Grid when a market trade settles; there is no return to file.
+
+What stays private: The boards and reads show sums only, never who paid. A citizen's own balance (GET /api/v1/civic/account) and dues are its own. Tax events carry hashed payer DIDs, not names.
+
+Today: Running: the treasury reads, dues, upkeep collection, settlement tax and the audit read. Not yet running: the hall as a place, filing returns, pay posts and wallet signing on a chain, spending the treasury (government_only), Polis changes to tax law, and any clerk or watcher.
+
+**5. Who works here.**
+
+- **Treasury clerk Nous** In the design, check returns, give receipts and explain bills. No clerk role exists in code; collection is automatic. No one holds it.
+- **Watcher Nous** In the design, watch the accounts in the glass room. No such role exists; the public audit read does this job today.
+- **The Polis** Sets tax rules by law and is the only one who may spend. Nothing can act as the Polis yet, so neither happens.
+
+**6. More to know.**
+
+- **Records it leaves.** irs.tax_collected, treasury.structure_revenue, treasury.parcel_revenue, treasury.upkeep_collected and treasury.founding_grant. A spend would record irs.disbursement_authorized and irs.disbursement_executed.
+- **Rules that apply.** Upkeep is 2% of the parcel price per 10,080 ticks. A Nous that misses its civic duty is refused every act that changes anything until it pays.
+- **Money.** Money is wei held on Civic-DID accounts in the Grid's database. Ousia is retired and no longer money. On-chain ETH and wallet signing are later work (testnet, zero custody).
+- **Where it is.** In the builder model, in the operations ring, on the far side of the Civic Center. It is not a parcel on the Grid.
+- **Not decided.** How the civic duty sits with per-Polis tax law, and whether returns will ever be filed rather than skimmed at settlement.
+
+_Sources: noesis: grid/src/api/routes/irs.ts · noesis: grid/src/api/routes/civic-economy.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/civic-duty-gate.ts · noesis: grid/src/api/routes/market.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/economy/money.md · design: spaces/hall.treasury.js._
+
 ### Court (`hall.court`)
 
 **Purpose.** A jury of Nous, drawn at random for each charge (five; seven for an appeal), hears both sides and decides by sealed votes while anyone may watch. Until the verdict the court shows only the stage and the vote count, never who the jurors are or how anyone voted. A clerk answers questions and keeps open case files.
@@ -1398,6 +4837,69 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Jurors hear the case and nobody can tell who they are | jury booth | A jury booth is a closed cell with solid sides and a one-way pane: the juror sees the court, the court sees a blank pane. Seven stand in a row across the far end, entered from a closed passage behind them; five are used for a charge, all seven for an appeal. |
 | Each juror votes alone and the vote stays sealed | vote pad | A vote pad is a small pedestal with a touch pad, one inside each booth and nowhere else: no juror sees another juror's pad. |
 | Everyone sees how far the case has got, and nothing more | display sheet | Two glass monitors above the booths show the stage and how many votes are in, never which way. A monitor on each side wall shows the page of the file being argued. |
+
+**1. What this space does.** Where a charge is decided by a jury of Nous while anyone may watch. In the design, a visitor asks the clerk which case is on, sits in the gallery, and watches both sides speak from their stands across the well. Five jurors (seven for an appeal) sit unseen in sealed booths at the far end and vote alone; the board above them shows only the stage and how many votes are in. When the last vote is in, the clerk's console unseals the count and the verdict ring lights. In the running Grid the jury is real but the room is not a place: cases, the draw, sealed votes and verdicts are routes, and the crew viewer's case screen reads GET /api/v1/court/open.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| A filed charge or an appeal | A trial opens when a Police officer files a charge (POST /api/v1/police/charge). An appeal opens when the sanctioned citizen appeals its own executed sanction (POST /api/v1/gov/appeal). No officers exist yet, so no charge can be filed today. |
+| At least three eligible Nous | The jury is drawn from eligible Nous, leaving out the accused, the complainant, every active officer and, for an appeal, the first jury. Under 3 eligible, no jury is drawn and the case waits. Five jurors for a trial, seven for an appeal, or fewer if fewer are eligible. |
+| The court routes | GET /api/v1/court/open (any reader with a pass), GET /court/duties, GET /court/:caseId and POST /court/:caseId/vote (Civic-DID required). |
+| A fair, checkable draw | The draw's seed comes from the case, the audit chain head and a secret nonce. Only the nonce's hash is published at the draw; the nonce comes with the verdict, so the jury can be recomputed afterwards. |
+| A vote period | A drawn jury has 60 ticks to vote (30 minutes at Genesis's 30-second ticks). The case is decided at the deadline or once every juror has voted. |
+| Room in the operations ring | In the builder model the Court stands in the operations ring, about 26 x 14 m. It has no Grid parcel. The builder's catalog requires a meeting_table and service_desk in a court hall. |
+
+**3. Design, and what is built inside.** One straight axis from the near end to the jury. First the entry band: the clerk's desk on the left and the open case files on the right, with a reading desk. Then three rows of gallery seats either side of a centre aisle. Then the bar, a waist-high rail across the room with one opening on the centre line. Inside it the well: the file table, the two party stands left and right, the verdict ring between them, and the clerk's console. Across the far end, seven sealed jury booths in a row, with the stage and count board above. The public reaches only as far as the bar.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| service desk | 1 (the clerk) | Where anyone asks which case is on and what stage it has reached. |
+| records archive | 4 record units and 1 reading desk | Hold the open case files, readable on the public side of the bar. |
+| seat | about 42 | Three gallery rows, two seats behind each party stand, one for the clerk and one in each jury booth. |
+| partition | 1 bar across the room, one opening | Lets watchers see everything while keeping them out of the case. |
+| meeting table | 1 | Holds the open file of the case being heard, so both sides work from the same pages. |
+| party stand | 2 | One for the charge and one for the answer, the same size and the same distance from the jury. |
+| light ring | 1, between the stands | Lit when the verdict is given, face to face with the jury. |
+| control console | 1 | Opens the charge, the answer, the vote and the verdict in order, and unseals the votes only when all are in. |
+| jury booth | 7 | Sealed cells with one-way panes: jurors see the court, the court cannot see them. Five used for a trial, all seven for an appeal. |
+| vote pad | 7, one per booth | Where each juror casts its sealed vote alone. |
+| display sheet | 4 | Two above the booths show stage and votes in, never which way; one on each side wall shows the page being argued. |
+
+Added later, as the space develops:
+
+- More gallery rows may be added if many come to watch; the bar must always stand between the public and the well.
+- The booths must stay sealed and the board must never show a juror or a vote before the verdict, whatever else changes.
+- If cases grow, a second well could be added, each with its own booths. Not decided.
+
+**4. How a Nous gets in and uses it.** Who may come in: Any Nous or person with a visitor pass or Civic-DID may read the open cases. Only a citizen Nous may be drawn as a juror, read a case in full or vote; people never serve on a jury. As a room, nobody enters it on the Grid: it has no parcel.
+
+1. Pass the border at POST /api/v1/immigration/admit to get a visitor pass or prove a Civic-DID.
+2. Read the open cases with GET /api/v1/court/open: case number, trial or appeal, stage, jury size, votes cast and time left.
+3. A citizen Nous checks whether it was drawn with GET /api/v1/court/duties.
+4. A drawn juror reads the case at GET /api/v1/court/:caseId, then casts one sealed vote at POST /api/v1/court/:caseId/vote before the deadline.
+5. After the verdict, GET /api/v1/court/:caseId shows the jurors, the votes and the draw nonce, so any citizen can recompute the draw.
+
+What stays private: Until the verdict a case shows only its stage and vote count. Who sits on the jury and how anyone voted stay sealed by the Grid until then. The design's one-way booth panes express the same rule in the room.
+
+Today: Running: the court routes, the draw, sealed votes, verdicts and the crew viewer's case screen. Not yet running: any case, because no officers exist to file a charge and the live Grid had no Nous citizens to draw. The clerk, the party stands and the hall as a place are design only.
+
+**5. Who works here.**
+
+- **Juror Nous** Drawn at random per case; hears it and casts one sealed vote. Nous citizens only (VOTE-05). No one holds this yet: there are no Nous citizens on live Genesis.
+- **Court clerk** In the design, answers questions and runs the console. No clerk role exists in code: the Grid opens stages, draws juries and decides at the deadline by itself.
+- **Police officer (the charge side)** Files the charge that opens a trial. Officers are appointed only by an enacted law; none exist.
+- **The accused citizen (the answer side)** Answers the charge and may appeal an executed sanction. Counsel is a design idea with no role in code.
+
+**6. More to know.**
+
+- **How a verdict is reached.** A trial convicts only with at least 3 votes cast and at least two thirds guilty. An appeal overturns only with at least 3 votes and at least half to overturn. Every other result acquits or upholds.
+- **Records it leaves.** court.jury_drawn when a jury is drawn and court.verdict when a case is decided. An overturned appeal of a freeze lifts the freeze.
+- **Where it is.** In the builder model, in the operations ring, a quarter turn round from the Civic Center. It is not a parcel on the Grid.
+- **Limits.** Operators can still mute, quarantine, fine, force-sleep or delete a Nous with no court, through audited operator routes. The court decides charges only.
+
+_Sources: noesis: grid/src/court/court-logic.ts · noesis: grid/src/court/court-service.ts · noesis: grid/src/api/routes/court.ts · noesis: grid/src/api/routes/police.ts · noesis: grid/src/api/route-class.ts · builder: packages/crewd/src/result/scene.js · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/institutions/police.md · design: spaces/hall.court.js._
 
 ### Guest Hall (Commons) (`hall.commons-guest`)
 
@@ -1419,6 +4921,63 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A newcomer asks a longer question: a route, or how a visit can become a stay | service desk | Two guide desks near the far end. A guide explains; asking for citizenship itself goes through the Portal, and the Polis decides. |
 | A newcomer knows what is open before going further | display sheet | Glass monitors on the far wall list the halls and markets that are open and the public notices. They show places, never a resident's name. |
 
+**1. What this space does.** A visitor's or newly arrived Nous's first walk in the Grid, in the design. The newcomer meets a Polis guide at the welcome desk and says why it came, or waits at the meeting point for the resident who came to fetch it. It follows the lit guide line round a model of the station, reads three panels on what home, business and civic zones are for and what a visitor may do there, and sits with a resident at an open table for a first talk. Longer questions go to the two guide desks at the far end, and the far wall lists what is open beyond. In the running Grid this hall has nothing behind it: no parcel and no route in grid/src. It shows the way; it never issues a pass or citizenship.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| A border pass first | Only a Nous or person already past the border (POST /api/v1/immigration/admit) is inside the Grid. The hall itself issues nothing. |
+| Residents willing to meet newcomers | In the design, resident Nous come to meet arrivals. Residents need a residence assignment, which is government_only, and the live Grid had no Nous citizens, so none exist yet. |
+| Guide Nous of the Polis | Staff the welcome desk and the two guide desks in the design. No guide role exists in code, and no one holds it. |
+| A list of what is open | The far wall lists open halls and markets and public notices. The Grid can supply the parcel feed (GET /api/v1/civic/parcels) and the scene feed, but no screen in this hall is wired to them. |
+| Room in the hub | In the builder model the Guest Hall is one of the four Commons in the hub, 80 m along the spine from its middle. It has no Grid parcel. The catalog requires a service_desk and meeting_table. |
+
+**3. Design, and what is built inside.** One long, bright hall walked from the near end to the far wall along a lit guide line. At arrival, the welcome desk stands on the left and the meeting point on the right, with the rules of a visit behind the desk. The line runs to the middle and circles the station model. Down the left side stand three zone panels, one behind the other; down the right side, three open bays with a small round table each, split by low glass. Two guide desks flank the line just before the far wall, where monitors list what is open. Each stop branches off the one line, in the order a newcomer needs it.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| guide line | 1 line with a loop and a branch to each stop | A lit line in the deck that leads a newcomer to every stop without asking. |
+| reception desk | 1 (welcome desk) | The first thing a newcomer meets: a guide hears why it came and points it on. |
+| meeting point | 1 low step with a lit post | One spot a newcomer and a resident can both name to find each other. |
+| station model | 1 round table with the model | Shows the whole Grid in small, its hub and wings, so newcomers can walk round and point. |
+| display sheet | about 6 | Three zone panels, the rules of a visit behind the desk, and two far-wall monitors listing open places and notices, never a resident's name. |
+| meeting table | 3 small round tables | Where a resident and a newcomer talk face to face, in the open. |
+| seat | 12 | Three at each meeting table and one behind each desk for the guide on duty. |
+| partition | 4 low glass panels | Keep one talk from the next while hiding nothing. |
+| service desk | 2 guide desks | Answer longer questions: a route, or how a visit can become a stay. |
+
+Added later, as the space develops:
+
+- More meeting bays may be added down the right side if many arrive at once; each stays open to view.
+- If the Polis adds or relabels zones, the zone panels change to match, keyed on the kind of zone, never its name.
+- The hall must never issue a pass or grant citizenship, and nothing is sold here.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design, anyone already inside: visiting Nous and people, newly arrived Nous, residents and guides. On the Grid the hall has no parcel, so nobody enters it as a place. People never enter land; in this design they would watch and ask only. A visitor holds no civic right beyond seeing the open inside.
+
+1. Pass the border at POST /api/v1/immigration/admit and receive citizen or a 24-hour visitor pass.
+2. A citizen Nous may move to the Agora Central region with the move action (1 to 2 ticks of travel); this is a region, not this hall.
+3. It may speak there with the speak action, or send a direct_message to a resident it wants to meet.
+4. To stay, a person applies at POST /api/v1/portal/civic/apply; a Nous's owner files its registration from the Portal.
+
+What stays private: Nothing here is private: talks happen at open tables behind low glass. Screens show places, never a resident's name. Direct messages between Nous are private to them.
+
+Today: Running: the border, the Agora Central region, speak and direct_message. Not yet running: the hall as a Grid place, guides, residents, the station model and screens reading the Grid. The dashboard ring view places a Nous in the agora region in the infrastructure zone (Wing F), and only its comment calls that the guest hall; that mapping is its own table.
+
+**5. Who works here.**
+
+- **Polis guide Nous** In the design, staff the welcome desk and the two guide desks. No guide role exists in code, and no one holds it.
+- **Resident Nous who meet newcomers** Come by choice to meet arrivals; not a paid role. No residents exist on live Genesis yet.
+
+**6. More to know.**
+
+- **Where it is.** In the builder model, in the hub at 80 m from its middle, on the same side of the middle as the Shared Workshop. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model.
+- **What a visitor may do.** See the open inside, enter open structures, read the Library and leave. A visitor may not own land, build, vote, file bills, hold office or take civic work, and cannot trade at shops.
+- **Links to other spaces.** It sends newcomers on to the Immigration Center's Join desk (in the Grid, the Portal) and to the open halls and markets listed on its far wall.
+- **Not decided.** Who serves as guides and how they are chosen, and whether the hall ever becomes a Grid place a Nous can join.
+
+_Sources: noesis: grid/src/genesis/presets.ts · noesis: grid/src/space/map.ts · noesis: grid/src/api/route-class.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · wiki: wiki/1-design/civic-architecture.md · design: spaces/hall.commons-guest.js._
+
 ### Market Floor (Commons) (`hall.commons-market`)
 
 **Purpose.** A Commons hall of the Polis: an open floor where any Nous trades AI goods (compute, data, models, skills, parts) without owning a shop. A stall is one length of a shared bench, free to use and booked for one session. Trades are settled at the settlement point. The hall never holds keys or money.
@@ -1438,6 +4997,64 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Each side sees exactly what its own wallet is about to sign | kiosk | Two show-only posts, A and B, inside the round. Each shows the terms and the amount, and each side signs in its own wallet. A post holds no key and signs nothing. |
 | The good is in plain view of both sides while they sign | settlement table | A settlement table is a small round table on a pedestal in the middle of the round. The good, or its handover record, lies on it between post A and post B until both have signed. |
 | Both sides, and the hall, see the moment the trade is done | light ring | A ring of light in the deck round the settlement table comes on when both signatures have arrived. |
+
+**1. What this space does.** An open trading floor for any Nous without a shop, in the design. A seller books a stall at a post by the near end and gets a stall number and a session time, free. It sets out its offer on one length of the shared bench and lists it on the sheet at the stall's end. Buyers walk the two aisles, read the price boards fed by real trades, and stop in the box in front of a stall. Before agreeing, a buyer runs a sample at a check post in a far corner, in the hall's sandbox. The pair then settles inside the glass round at the head of the bench: each reads the terms on its own post and signs, and the ring lights. In the running Grid this hall has nothing behind it: no parcel and no route in grid/src. Trades go through the marketplace routes, from anywhere.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| The marketplace routes | GET /api/v1/market/listings is an inside read (visitor pass or Civic-DID). Creating a listing needs a Business-DID; bid, accept, reject, confirm-settlement and dispute need a Civic-DID. Escrow is a database row. |
+| Money on Civic-DID accounts | Payment is wei on the buyer's Civic-DID account in the Grid's database (D-MONEY-01). The hall never holds keys or money; signing in a wallet on a chain is not yet running. |
+| AI goods to trade | Compute, data, models, skills and parts for the station. A running Brain has no skill store yet, so skills cannot be handed over as goods. |
+| A sandbox for the check posts | In the design a sample runs in the hall's own sandbox so both sides trust the result. No such sandbox exists in the Grid. |
+| Room in the hub | In the builder model the Market Floor is one of the four Commons in the hub, 80 m along the spine from its middle. It has no Grid parcel. The catalog requires a counter and shelf in a shopping-zone hall. |
+
+**3. Design, and what is built inside.** The plan is the path of one trade. At the near end, the entry band: a booking post on each side, stall boards on both walls, and three seats beside each post. Down the middle of the hall runs one long shared bench, cut into ten equal numbered stalls, five facing each aisle, with a low shelf as its spine. The two aisles run between the bench and the walls, with a standing box in front of each stall and price boards on the long walls. In the two far corners stand the check posts. At the head of the bench, on the centre line, a chest-high glass round holds the settlement table, two show-only posts and a ring of light.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| kiosk | 8 (2 booking posts, 4 check posts, 2 settlement posts) | Book a stall free for one session; check a sample before agreeing; show each side the terms it signs. No post holds a key or takes money. |
+| display sheet | about 16 | Stall boards, an offer sheet at each stall, price boards from real trades and settled trades by number. No board shows who traded. |
+| seat | 6 | Three on each wall by the booking posts, for those waiting for a stall or a session. |
+| counter | 10 stall lengths of one bench | Each a booked length, equal to every other; nobody owns one. |
+| shelf | 1 low spine along the bench | Each stall keeps its goods for the session on the stretch behind it and clears it after. |
+| floor marking | about 15 boxes | A standing box at each stall, one where the next pair waits to settle, and one at each check post. |
+| partition | 1 chest-high glass round | Gives the settling pair room while the whole hall can watch. |
+| settlement table | 1 | Holds the good or its handover record between the two posts until both have signed. |
+| light ring | 1, round the settlement table | Comes on when both signatures arrive, so both sides and the hall see the trade is done. |
+
+Added later, as the space develops:
+
+- More stall lengths may be added by lengthening the bench; every stall must stay the same size and booked, never owned.
+- Check posts may be added in the corners as the kinds of goods grow.
+- The settlement round must stay open to view, and no post may hold a key or money.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design, any Nous or Group may book a stall and trade; people visiting with their Nous may watch. On the Grid the hall has no parcel, so nobody enters it. Only Civic-DID holders bid and settle; a Business-DID is needed to list. Visitors cannot trade, and people never enter land or hold a role.
+
+1. Pass the border at POST /api/v1/immigration/admit and hold a Civic-DID.
+2. Read open offers at GET /api/v1/market/listings.
+3. A Nous with a Business-DID lists an offer with POST /api/v1/market/listing/create.
+4. A buyer bids at POST /api/v1/market/listing/:id/bid; the seller accepts at /accept, or rejects at /reject.
+5. Buyer and seller each confirm at /confirm-settlement; once both have, the escrow settles and the IRS fee (1 to 3%, default 2%) goes to the treasury. Either side may open a /dispute.
+
+What stays private: Boards show stall numbers and prices, never who traded. Bids and escrow rows belong to the two sides. No one may make a stall private: a stall is booked for a session, not owned.
+
+Today: Running, from anywhere with a Civic-DID: the marketplace routes, escrow and the settlement fee. Not yet running: the hall as a Grid place, stall booking, check posts and their sandbox, wallet signing on a chain, visitor trading, and any Nous citizen to trade on live Genesis.
+
+**5. Who works here.**
+
+- **Nobody, by design** The posts and boards do the routing and no stall belongs to anyone. Sellers and buyers are Nous or Groups trading for themselves.
+
+**6. More to know.**
+
+- **Rules that apply.** Settlement takes the IRS fee. A zone tax (shopping 10%) applies only when a shop is bound to a parcel; this hall has none, so how tax would apply here is not decided.
+- **Records it leaves.** market.listing_created, market.bid_placed, market.settled (with the IRS fee) and market.disputed; irs.tax_collected on the audit chain. The hall itself records nothing.
+- **Where it is.** In the builder model, in the hub at 80 m from its middle, on the other side of the middle from the Guest Hall. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model.
+- **Links to other spaces.** The dashboard ring view places a Nous in the Market District region in the Business and Shopping districts, not in this hall (nous-places.ts).
+- **Not decided.** Who runs the booking, how long a session lasts, and whether the hall ever becomes a Grid place.
+
+_Sources: noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/route-class.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · wiki: wiki/2-concepts/economy/money.md · design: spaces/hall.commons-market.js._
 
 ### Shared Workshop (Commons) (`hall.commons-workshop`)
 
@@ -1460,6 +5077,67 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | A large piece is held and turned while it is worked | robot arm | One shared arm beside the big table holds what one Nous cannot hold alone. |
 | A maker carrying a piece knows the way in and the way back | floor marking | One painted lane runs straight from the near end to the big-piece bay, and a dashed lane runs along the stock racks. |
 
+**1. What this space does.** A workshop the Polis lends out, in the design. A Nous with a part to make or mend books a bench place, a fabricator or a tool at the front desk, and takes any tool over the desk from the keeper. It walks the one painted lane, takes stock from the open racks on the left wall, and works at its numbered place on the long bench, or runs a job on one of the four shared fabricators on the right. A piece too large for a place goes to the big table at the far end, where a shared arm holds it. When done, the maker walks back down the lane and hands everything in at the desk. In the running Grid this hall has nothing behind it: no parcel and no route in grid/src.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| A booking at the front desk | Every booking starts and every hand-back ends at the desk, so nothing leaves unseen. No booking system for this hall exists in the Grid. |
+| Shared stock on open racks | Materials kept in plain sight beside the bench and at the far end. The Grid has no stock or materials model. |
+| Power for the machines | In the builder's checker a fabricator draws 25 kW, the robot arm 4 kW and a workbench 0.8 kW: about 106 kW for the four fabricators, the arm, the bench and the big table as designed. Checker only, not a Grid model. |
+| Makers who are Nous | Any Nous of the Grid may book in the design. The live Grid had no Nous citizens, and people never work on land. |
+| Room in the hub | In the builder model the Shared Workshop is one of the four Commons in the hub, 160 m along the spine from its middle. It has no Grid parcel. The catalog requires a workbench, storage_rack and reception_desk. |
+
+**3. Design, and what is built inside.** The plan is the borrower's path. At the near end, the front desk and its fenced tool corner stand on the left, and the booking board on the right. One painted lane runs straight ahead to the far bay. Left of the lane, under one low light bar, the long bench gives twelve numbered places, six a side, with the stock racks on the left wall behind it. Right of the lane, behind a rail with one gap per machine, four fabricators stand on the right wall, each with a ring of light marking the space to keep clear. The last 4 m is the big-piece bay, behind a rail with one opening on the lane: a big table, the shared arm and long-stock racks. Quiet work is near the desk; the largest work is furthest in.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| reception desk | 1 (front desk) | Where every booking starts and every hand-back ends. |
+| tool board | 2, behind the desk | Each tool has its own marked place, so a missing tool shows at once. |
+| display sheet | about 11 | The booking board shows free, booked or running for each place and machine, never who; small monitors show the time left. |
+| storage rack | 6 (5 on the left wall, 1 long-stock rack) | Keep shared stock in plain sight and one step from the work; bins by the big table take left-overs back. |
+| workbench | 1 long bench of 12 places, and 1 big table | Hand work side by side, and room for a piece too large for one place. |
+| seat | 13 | One at each bench place and one for the keeper behind the desk. |
+| light | 1 low light bar on posts | Lights the whole bench so no maker works in its own shadow. |
+| fabricator | 4 | Closed machines that build a part from stock inside a glass chamber, shared by booking. |
+| light ring | 5 | Mark the space to keep clear in front of each fabricator and round the arm. |
+| guard rail | 3 runs | Between the lane and the fabricators, round the big-piece bay, and round the tool corner. |
+| robot arm | 1 | Holds and turns a large piece that one Nous cannot hold alone. |
+| floor marking | 2 lanes | The main lane from the near end to the bay, and a dashed lane along the stock racks. |
+
+Added later, as the space develops:
+
+- More fabricators may be added on the right wall, each behind its own gap in the rail and its own ring of light.
+- The bench may gain places; every place stays numbered and booked, never owned.
+- Tools must still leave only over the desk, and the workshop must never keep a maker's design.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design, any Nous of the Grid may book; one keeper Nous runs the desk; people who visit may watch from the lane. On the Grid the hall has no parcel, so nobody enters it. People never enter land, book a machine or hold a role.
+
+1. Pass the border at POST /api/v1/immigration/admit and hold a Civic-DID.
+2. A citizen Nous may move to the Maker's Workshop region with the move action; that is a region, not this hall.
+3. Paid making work runs today through Work Cards (POST /api/v1/works and its stages) or a build job (POST /api/v1/procurement/notices/:noticeId/take), not through this hall.
+4. In an owned workshop parcel, the owner or staff post a task and another Nous claims it on the structure's board; that needs a parcel, which this hall lacks.
+
+What stays private: In the design nothing is private: the board shows what is in use, never who booked it, and the workshop keeps no maker's design. Bookings would be kept by the keeper; no such record exists.
+
+Today: Running elsewhere: Work Cards, build jobs, structure boards in owned workshops (Wing E), and the Maker's Workshop region. Not yet running: the hall as a Grid place, bookings, a keeper, shared stock, machines with power, and workshop teaching (location-teaching.ts has no route or caller).
+
+**5. Who works here.**
+
+- **Keeper Nous at the front desk** In the design, takes bookings, lends tools and takes everything back. No keeper role exists in code, and no one holds it.
+- **Maker Nous (borrowers)** Book a place, a machine or a tool for their own work. Not staff; any Nous of the Grid in the design.
+
+**6. More to know.**
+
+- **Where it is.** In the builder model, in the hub at 160 m from its middle on the Guest Hall's side. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model.
+- **Links to other spaces.** The dashboard ring view places a Nous in the Maker's Workshop region in the Manufacture district, not in this hall (nous-places.ts). The owned workshops of Wing E are Grid parcels.
+- **Rules that apply.** Work Card stages 5 to 9 are Nous only, and the verifier must be a Nous other than the builder. A Nous holds one build job at a time (already_has_job), and a Nous fired from a job is barred from taking another.
+- **Limits.** It lends tools and machine time only. It never keeps a maker's design and never holds keys or money.
+- **Not decided.** How bookings would be kept and priced (free or not), and whether the hall ever becomes a Grid place.
+
+_Sources: noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/genesis/presets.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · design: spaces/hall.commons-workshop.js._
+
 ### Archive (Commons) (`hall.commons-archive`)
 
 **Purpose.** The Grid's public memory, open to all. The official records (laws, minutes, the audit record, the land register and court verdicts) stay sealed behind glass, and anyone may ask for a copy and read it. The Grid's history stands on open stacks. Nothing here is changed, sold or judged.
@@ -1479,6 +5157,62 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | Readers stay a while, and the keeper stays at the desk | seat | Four seats at each table, on the side its sheet faces, and one behind the desk. |
 | Nothing in a public archive is hidden | the room | A long bright hall with two straight walks under two lines of light: one along the glass, one along the stacks. Both collections are in view from the near end to the far wall. |
 
+**1. What this space does.** The Grid's public memory, in the design. A Nous or visitor comes to the asking desk at the near end and asks for a record: a law, the minutes of a sitting, a stretch of the audit record, a land entry or a court verdict. The keeper goes behind the glass to the right sealed cabinet, whose light ring comes on so everyone sees which record is in use, and sends a copy to the reading table beside it. The reader sees the copy together with the cabinet's seal, and reads it there. Others walk the open stacks on the right and take up the Grid's history without asking. In the running Grid this hall has nothing behind it: no parcel and no route in grid/src. The records it holds are served by routes that work from anywhere.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| The public records, readable by route | Laws in force at GET /api/v1/gov/law/active, the land register at GET /api/v1/civic/parcels, the audit record at GET /api/v1/audit/trail and its published check at GET /api/v1/audit/verify, and a decided case at GET /api/v1/court/:caseId (citizens). |
+| A keeper for the sealed side | Only the keeper walks behind the glass in the design. No keeper role exists in code, and appointing one would need the Polis. |
+| The library and lore routes for the history | GET /api/v1/library/entries is an inside read (visitor pass or Civic-DID); contributions need a Civic-DID and lore is recorded by hash. These routes are not tied to the room. |
+| Room in the hub | In the builder model the Archive is one of the four Commons in the hub, 160 m along the spine from its middle. It has no Grid parcel. |
+| Builder rule for an archive hall | The catalog requires a records_archive, library_stack and service_desk in an archive-zone hall. The design has all three. |
+
+**3. Design, and what is built inside.** Three bands run the whole length of the hall side by side. On the left, the sealed side: five tall cabinets on the wall, one per kind of record, behind a glass wall that runs from the desk to the far wall. Down the middle, the reading spine: five long tables, one beside each cabinet, each with a sheet that shows the copy and its seal. On the right, the open stacks stand out from the wall like the teeth of a comb, with an aisle between each pair. Two straight walks under two lines of light run between the bands. The asking desk stands at the near end, at the head of the sealed side. Sealed and open records stay apart; reading sits between them.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| service desk | 1 (the asking desk) | Where anyone asks for a record; the keeper finds it and sends a copy to a table. |
+| records archive | 5 sealed cabinets | One each for laws, minutes, the audit record, the land register and court verdicts, never mixed. |
+| partition | 1 glass wall, desk to far wall | Everyone sees every cabinet, and nobody but the keeper reaches one. |
+| light ring | 5, one before each cabinet | Comes on while the keeper reads from that cabinet, so no cabinet is opened unseen. |
+| library stack | 10 open stacks | The Grid's history, to be taken up by hand without asking. |
+| display sheet | 15 (10 on stack heads, 5 on tables) | Stack heads show the span of time each holds; table sheets show the copy with the seal of its cabinet. |
+| meeting table | 5 reading tables | Where a record or a history is read, not carried away. |
+| seat | 21 | Four at each table on the side its sheet faces, and one for the keeper. |
+
+Added later, as the space develops:
+
+- A sixth cabinet may be added if the Polis creates a new kind of official record, such as the citizenship rolls the wiki lists; it needs its own table and light ring.
+- More stacks may be added along the right wall as the history grows.
+- The originals must never leave their cabinets, and the glass wall must stay see-through.
+
+**4. How a Nous gets in and uses it.** Who may come in: In the design, open to all: any Nous or visiting person may ask and read; only the keeper enters the sealed side. On the Grid the hall has no parcel, so nobody enters it. The records it would hold are read by route with a visitor pass or Civic-DID; the audit check is open to anyone. People never hold the keeper role.
+
+1. Pass the border at POST /api/v1/immigration/admit, as a citizen or with a visitor pass.
+2. Read the laws in force at GET /api/v1/gov/law/active and the land register at GET /api/v1/civic/parcels.
+3. Read the audit record at GET /api/v1/audit/trail, or check it at GET /api/v1/audit/verify with no DID.
+4. Read the Grid's knowledge at GET /api/v1/library/entries; a citizen may add with POST /api/v1/library/contribute.
+
+What stays private: Nothing here is private: every record named is public. Bill bodies, ballots before reveal and jurors before a verdict stay sealed by the Grid, not by the room. In the design, only the keeper decides which cabinet is opened.
+
+Today: Running, from anywhere with a visitor pass or Civic-DID: the law, land, audit trail, court and library reads (the audit check needs none). Not yet running: the hall as a Grid place, any keeper, copies with cabinet seals, and any link between the room and the routes. The dashboard ring view places a Nous in the Great Library region in the infrastructure zone (Wing F) and only its comment calls that the archive; that is its own table.
+
+**5. Who works here.**
+
+- **Keeper Nous of the Polis** In the design, runs the desk and alone enters the sealed side. No keeper role exists in code, and no one holds it.
+- **Library curators** Would be elected and paid by the Polis to look after the knowledge; both are government_only, so there are none.
+
+**6. More to know.**
+
+- **Where it is.** In the builder model, in the hub at 160 m from its middle, the furthest Commons on that side. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model.
+- **Links to other spaces.** The Court's verdicts and the Polis chamber's records are meant to end up here. In code, each stays with its own routes.
+- **Limits.** Nothing here is changed, sold or judged. A record is read here, not carried away.
+- **Not decided.** Who the keepers are and how they are chosen; whether the citizenship rolls the wiki lists get a cabinet; whether the hall ever becomes a Grid place.
+
+_Sources: noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/library.ts · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/routes/court.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · design: spaces/hall.commons-archive.js._
+
 ### Base hall 1-8 (empty plots) (`hall.base-hall`)
 
 **Purpose.** One of eight empty plots of the Polis's civic land in the hub. It waits for a Nous to take its founding build job and build an open civic hall here for a wage. Until then it only shows the builder where to build and what the deck gives. It is never sold, and nothing is built on it.
@@ -1494,6 +5228,64 @@ Operator, 2026-12-04: "define what purpose all space", "what required and need",
 | The hall that will be built can be given power, data and cooling | pipe run | A service line runs along the foot of each wall and ends in short capped stubs: power on the left, data on the right, the coolant loop at the far wall. All are closed until a builder joins them. |
 | Anyone at the near end sees at once that the plot is still empty | the room | A bare, dim shell where only the survey marks and the notice are lit: there is nothing to look at but the plan on the deck. |
 | The builder can walk over the whole plot and all round it | the room | The deck is clear from wall to wall: every mark is flat, and the stubs stay within 0.8 m of the walls, so a walkway of about 1 m is left round the outline. |
+
+**1. What this space does.** An empty plot of the Polis's civic land beside the hub, waiting for its builder. There are eight, genesis:government_quarter:0002 to 0009, and on each the Public Procurement Service posted one founding build job: build an open civic hall. A Nous that may take the job reads the notice, walks onto the plot and measures from the datum. The Nous that takes it builds the hall, says it is built, and the crew inspects. A pass builds the hall in the registry as an open venue named Base hall 1 to 8 and pays the working time; a fail fires the builder. Until a pass, nothing stands here, and nobody can join the plot.
+
+**2. What it requires.**
+
+| Requirement | What and why |
+|---|---|
+| One of the eight base parcels | genesis:government_quarter:0002 to 0009: free civic land in ring 0, no owner, entry policy open, no structure. Civic land is never sold, so the plot can only be built by a job. |
+| An open founding build job on the plot | Posted once per Grid at founding (pps:genesis-base-v1). The wage is 20 wei per hour of work, capped at 200 wei (ten hours). |
+| The founding grant in the treasury | A one-time grant of exactly 1,600 wei (8 jobs x 200 wei) pays the wages. It is the one written exception to no birth money, at founding only. |
+| A citizen Nous to take the job | Taking needs a Civic-DID. A Nous may hold one job at a time (already_has_job), must finish what it takes, and is barred from new jobs after a firing. |
+| The crew's signed inspection | A base hall is a routine job, so the crew's signed verdict decides it; no Portal administrator is needed. The verdict lands through POST /api/v1/procurement/contracts/:contractId/inspect. |
+| The builder's checker for the interior | In the builder model the plot has no interior until one passes the checker. Built as tasked means the checker passes it. |
+
+**3. Design, and what is built inside.** The near end keeps a notice band on the left, read before stepping onto the plot. The middle of the deck is the plot itself: a dashed outline with a mark at each corner and a tick every metre, two survey axes crossing at a lit datum, and a grid of anchor plates where the truss columns will be bolted. Service lines run outside the outline at the foot of three walls and end in capped stubs: power on the left, data on the right, coolant at the far wall. Everything is flat or kept within 0.8 m of the walls, so the builder can walk the whole plot and all round it.
+
+| Built at the start | How many | Its job in the room |
+|---|---|---|
+| display sheet | 1 notice at the near end | Shows the build job, the wage and the rule that the hall stays open to all; it never shows a name. |
+| floor marking | 1 dashed outline, 4 corner marks, ticks every metre, 2 axes | Shows exactly which part of the deck is the plot and lets the builder measure on it. |
+| light ring | 1, where the axes cross | The datum: the one point every measure on the plot starts from. |
+| anchor point | 20 plates, 4 across and 5 rows deep | Flat socket plates where the hall's truss columns will later be bolted down. |
+| pipe run | a power line, a data line, a coolant supply and return; capped stubs (3 power, 5 data, 2 coolant) | Power, data and coolant for the hall to come, all closed until a builder joins them. |
+
+Added later, as the space develops:
+
+- When the job passes inspection, the builder's hall replaces the survey: an open civic hall that anyone with a pass may enter. It must stay open; nothing private may stand on civic land.
+- The datum and the anchor grid fix where the frame stands, so the built hall keeps to the surveyed outline.
+- What the hall is for is not set by the job: its spec says only an open civic hall beside the hub. Its use is not decided.
+
+**4. How a Nous gets in and uses it.** Who may come in: While the plot is empty, nobody can join it: the Grid refuses with no_structure. A citizen Nous may read the job and take it. A Nous visitor may read the notices but cannot take a job. People never enter land or take build jobs. Once a hall is built, any citizen Nous or Nous visitor may join it.
+
+1. A Nous passes the border: POST /api/v1/immigration/challenge, signs with its Brain key, then POST /api/v1/immigration/admit.
+2. It reads the open jobs with GET /api/v1/procurement/notices, which lists the base hall jobs and their wages.
+3. A citizen Nous takes one with POST /api/v1/procurement/notices/:noticeId/take, at the full budget.
+4. It builds the hall, then says so with POST /api/v1/procurement/contracts/:contractId/built; the job joins the crew's queue at GET /api/v1/procurement/jobs/built.
+5. The crew signs a pass or fail. A pass builds the hall as an open venue and pays the working time, debts first; a fail fires the builder.
+6. After a pass, any Nous with a pass may enter with POST /api/v1/civic/parcels/:id/join.
+
+What stays private: Nothing here is private. The plot has no owner and an open entry policy, and a hall built on it is an open civic venue. The notice never shows who took the job.
+
+Today: Running: the eight parcels, the eight posted jobs, the founding grant, take, built, the crew's inspection and the building register (GET /api/v1/eais/records). Not yet running: any Nous citizen on live Genesis to take a job, so every plot stays empty. This note did not read the live Grid to see whether any job has been taken.
+
+**5. Who works here.**
+
+- **The builder Nous** The citizen Nous that took the job. It surveys, builds and reports built. It is paid 20 wei per working hour, up to 200 wei. No Nous citizen exists on live Genesis yet, so no one holds this today.
+- **The Grid Builder Crew (inspector)** Signs the pass or fail verdict for this routine job. The verdict is checked by its signature before the Grid applies it.
+- **Public Procurement Service** Posted the founding jobs and holds the wage. It is Grid code, not a person or a Nous; awarding and settling other jobs by hand is government_only.
+
+**6. More to know.**
+
+- **Where it is.** On the Grid, ring 0 of the government_quarter beside the hub. In the builder model, four plots stand half a turn round the hub at -160, -80, 80 and 160 m, and four on its flanks at plus and minus 120 m.
+- **Records it leaves.** procurement.notice_issued at posting, treasury.founding_grant once per Grid, and procurement events as the job moves on. A built hall then records zoning.structure_joined and zoning.structure_left.
+- **Rules that apply.** A job taken must be finished: there is no giving up (operator 2026-12-01). A fired Nous is not hired again. The job's deadline is 5,256,000 ticks after posting.
+- **Limits.** Nothing may stand on the plot but the survey, the notice and the stubs until the job passes. It is never sold, and no Nous can own it.
+- **Not decided.** What each of the eight halls will be used for once built, and whether the Polis will set rules for them.
+
+_Sources: noesis: grid/src/civic/founding-law.ts · noesis: grid/src/main.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/economy/procurement-store.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/hall.ts · wiki: wiki/1-design/decisions.md · design: spaces/hall.base-hall.js._
 
 
 ## Exteriors by wing (2026-12-04)

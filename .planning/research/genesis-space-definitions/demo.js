@@ -628,6 +628,21 @@
     'base-hall': { fam: 'civic', shape: 'barrel', layout: 'aisle', light: 'troughs', floor: 'tiles', frame: 'pads', pal: 'sand', eye: 1.5, fov: 0.4, feature: 'none' } };
   const DESIGNS = window.SPACE_DESIGNS || {};
   const designOf = d => DESIGNS[d.hall ? 'hall.' + d.parcel : d.archetype] || null;
+  // the six detail sections (operator, 2026-12-05): spaces/details/<id>.json, inlined as window.SPACE_DETAILS
+  const DETAILS = window.SPACE_DETAILS || {};
+  function detailHTML(d) {
+    const x = DETAILS[d.hall ? 'hall.' + d.parcel : d.archetype]; if (!x) return '';
+    const nm = k => esc(String(k).replace(/_/g, ' ')), li = a => '<ul class="objs">' + a.join('') + '</ul>';
+    return '<div class="more"><h4 class="mh">In more detail</h4>' +
+      '<h4>1. What this space does</h4><p>' + esc(x.function) + '</p>' +
+      '<h4>2. What it requires</h4><table class="needs"><tr><th>Requirement</th><th>What and why</th></tr>' + x.requires.map(r => '<tr><td><b>' + esc(r.what) + '</b></td><td>' + esc(r.detail) + '</td></tr>').join('') + '</table>' +
+      '<h4>3. Design, and what is built inside</h4><p>' + esc(x.build.layout) + '</p><table class="needs"><tr><th>Built at the start</th><th>How many</th><th>Its job in the room</th></tr>' + x.build.starter.map(b => '<tr><td><b>' + nm(b.part) + '</b></td><td class="n">' + esc(b.count) + '</td><td>' + esc(b.role) + '</td></tr>').join('') + '</table>' +
+      '<p class="muted small"><b>Added later, as the space develops:</b></p>' + li(x.build.later.map(t => '<li>' + esc(t) + '</li>')) +
+      '<h4>4. How a Nous gets in and uses it</h4><p><b>Who may come in.</b> ' + esc(x.access.who) + '</p><ol class="objs">' + x.access.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol><p><b>What stays private.</b> ' + esc(x.access.private) + '</p><p class="muted small"><b>Today.</b> ' + esc(x.access.today) + '</p>' +
+      '<h4>5. Who works here</h4>' + li(x.workers.map(w => '<li><b>' + esc(w.who) + '</b> ' + esc(w.does) + '</li>')) +
+      '<h4>6. More to know</h4>' + li(x.extra.map(e => '<li><b>' + esc(e.label) + '.</b> ' + esc(e.text) + '</li>')) +
+      '<p class="muted small">Sources: ' + x.sources.map(esc).join(' · ') + '</p></div>';
+  }
   function roomStyle(d) {
     const ds = designOf(d);
     if (ds && ds.room) { const rm = ds.room, long = rm.depth === 'long';
@@ -866,7 +881,7 @@
     const shown = drawInterior(document.getElementById('bigInterior'), d, true), nm = k => esc(String(k).replace(/_/g, ' '));
     if (ds) document.getElementById('objlist').innerHTML = '<h4>Purpose</h4><p>' + esc(ds.purpose) + '</p><p class="muted small">Who uses it: ' + esc(ds.users) + '</p><h4>What that purpose needs, and the object that meets each need</h4><table class="needs"><tr><th>#</th><th>Need</th><th>Object</th><th>Why this object</th></tr>' +
       ds.needs.map(n => '<tr><td class="n">' + (n.object === 'room' ? '\u00b7' : (shown.indexOf(n.object) + 1 || '\u00b7')) + '</td><td>' + esc(n.need) + '</td><td><b>' + (n.object === 'room' ? 'the room' : nm(n.object)) + '</b></td><td>' + esc(n.why) + '</td></tr>').join('') + '</table>' +
-      '<h4>Zones</h4><ul class="objs">' + ds.zones.map(z => '<li><b>' + esc(z.name) + '</b> ' + esc(z.where) + ': ' + (z.holds || []).map(nm).join(', ') + '</li>').join('') + '</ul>';
+      '<h4>Zones</h4><ul class="objs">' + ds.zones.map(z => '<li><b>' + esc(z.name) + '</b> ' + esc(z.where) + ': ' + (z.holds || []).map(nm).join(', ') + '</li>').join('') + '</ul>' + detailHTML(d);
     if (scroll) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     history.replaceState(null, '', '#' + id);
   }
@@ -885,7 +900,7 @@
     drawShell(document.getElementById('bigShell'), d, true); drawPlan(document.getElementById('bigPlan'), d); { const shown = drawInterior(document.getElementById('bigInterior'), d, true), ds = designOf(d), nm = k => esc(String(k).replace(/_/g, ' ')), room = '<div><h4>The room itself</h4><ul class="objs">' + STRUCTURE.map(s => '<li><b>' + esc(s[0]) + '</b> ' + esc(s[1]) + '</li>').join('') + '</ul></div>';
       if (ds) document.getElementById('objlist').innerHTML = '<h4>Purpose</h4><p>' + esc(ds.purpose) + '</p><p class="muted small">Who uses it: ' + esc(ds.users) + '</p><h4>What that purpose needs, and the object that meets each need</h4><table class="needs"><tr><th>#</th><th>Need</th><th>Object</th><th>Why this object</th></tr>' +
         ds.needs.map(n => '<tr><td class="n">' + (n.object === 'room' ? '·' : (shown.indexOf(n.object) + 1 || '·')) + '</td><td>' + esc(n.need) + '</td><td><b>' + (n.object === 'room' ? 'the room' : nm(n.object)) + '</b></td><td>' + esc(n.why) + '</td></tr>').join('') + '</table>' +
-        '<div class="dgrid"><div><h4>Zones</h4><ul class="objs">' + ds.zones.map(z => '<li><b>' + esc(z.name) + '</b> ' + esc(z.where) + ': ' + (z.holds || []).map(nm).join(', ') + '</li>').join('') + '</ul></div>' + room + '</div>';
+        '<div class="dgrid"><div><h4>Zones</h4><ul class="objs">' + ds.zones.map(z => '<li><b>' + esc(z.name) + '</b> ' + esc(z.where) + ': ' + (z.holds || []).map(nm).join(', ') + '</li>').join('') + '</ul></div>' + room + '</div>' + detailHTML(d);
       else { const all = [...new Set(parseParts(a.interiorParts, d.zoneKind === 'home').map(q => q.k))], rest = all.filter(k => !shown.includes(k)), why = k => esc(FUNC[k] || 'no purpose written; not drawn');
         document.getElementById('objlist').innerHTML = '<div class="dgrid"><div><h4>Every object in this room, and what it is for</h4><ol class="objs">' + shown.map(k => '<li><b>' + nm(k) + '</b> ' + why(k) + '</li>').join('') + '</ol>' + (rest.length ? '<p class="muted small">Also in this type\'s parts list, not placed in this view: ' + rest.map(k => '<b>' + nm(k) + '</b> (' + why(k) + ')').join('; ') + '</p>' : '') + '</div>' + room + '</div>'; } }
     if (scroll) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
