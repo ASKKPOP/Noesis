@@ -48,6 +48,25 @@ pub fn truthy(value: Option<&Value>) -> bool {
     }
 }
 
+/// `a == b` for two values of a JSON answer, as Python compares them (1 == 1.0 == True, and a
+/// missing key is `None`).
+pub fn py_eq(a: Option<&Value>, b: Option<&Value>) -> bool {
+    let number = |v: &Value| match v {
+        Value::Int(n) => Some(*n as f64),
+        Value::Bool(b) => Some(f64::from(u8::from(*b))),
+        Value::Float(x) => Some(*x),
+        _ => None,
+    };
+    let (a, b) = (a.unwrap_or(&Value::Null), b.unwrap_or(&Value::Null));
+    match (a, b) {
+        (Value::Int(x), Value::Int(y)) => x == y,
+        _ => match (number(a), number(b)) {
+            (Some(x), Some(y)) => x == y,
+            _ => a == b,
+        },
+    }
+}
+
 /// `value is not None`: present and not null.
 pub fn non_null(value: Option<&Value>) -> Option<&Value> {
     value.filter(|v| !matches!(v, Value::Null))
