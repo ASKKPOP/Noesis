@@ -1,6 +1,5 @@
 import './globals.css';
 import type { ReactNode } from 'react';
-import { AgencyIndicator } from '@/components/agency/agency-indicator';
 import { AgencyHydrator } from '@/components/agency/agency-hydrator';
 import { RegisterSW } from '@/components/pwa/RegisterSW';
 
@@ -18,10 +17,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <html lang="en" className="dark">
             <body className="min-h-screen bg-neutral-950 text-neutral-100 antialiased">
                 <RegisterSW />
+                {/* The H1–H5 agency chip is not shown on noesiis.com or system.noesiis.com (operator,
+                    2026-12-05). The tier store still hydrates: elevation dialogs read it. */}
                 <AgencyHydrator />
-                <div className="fixed right-4 top-4 z-50">
-                    <AgencyIndicator />
-                </div>
                 {children}
             </body>
         </html>

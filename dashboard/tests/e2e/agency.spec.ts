@@ -45,8 +45,7 @@ let mock: MockGridHandle;
 test.beforeAll(async () => { mock = await startMockGrid(8080); });
 test.afterAll(async () => { if (mock) await mock.stop(); });
 
-// Routes that MUST mount the indicator per SC#1. Update when a new
-// top-level route is added in the same commit that introduces it.
+// Routes checked for the absence of the agency chip (it was SC#1; removed by the operator 2026-12-05).
 const DASHBOARD_ROUTES: readonly string[] = ['/grid'];
 
 // Known DID spawned by the mock fixture (see mock-grid-server.ts nous.spawned).
@@ -54,19 +53,11 @@ const DASHBOARD_ROUTES: readonly string[] = ['/grid'];
 // non-matching DID would fall through to null on click and break SC#5.
 const MOCK_DID = 'did:noesis:alice';
 
-test.describe('Phase 6 — Agency Indicator on every route (SC#1)', () => {
+test.describe('Agency chip removed (operator 2026-12-05)', () => {
     for (const route of DASHBOARD_ROUTES) {
-        test(`SC#1: indicator renders on ${route}`, async ({ page }: { page: Page }) => {
+        test(`no agency chip on ${route}`, async ({ page }: { page: Page }) => {
             await page.goto(route);
-
-            const indicator = page.locator('[data-testid="agency-indicator"]');
-            await expect(indicator).toBeVisible({ timeout: 5_000 });
-
-            const chip = page.locator('[data-testid="agency-chip"]');
-            await expect(chip).toBeVisible();
-            // Default H1 Observer on first load (SSR snapshot locked per D-01).
-            await expect(chip).toContainText('H1');
-            await expect(chip).toContainText('Observer');
+            await expect(page.locator('[data-testid="agency-indicator"]')).toHaveCount(0);
         });
     }
 });

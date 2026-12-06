@@ -70,31 +70,14 @@ beforeEach(() => {
 });
 
 describe('RootLayout — mount structure', () => {
-    it('renders the AgencyIndicator (data-testid="agency-indicator") unconditionally', () => {
-        const { baseElement } = render(
-            <RootLayout>
-                <div data-testid="page-child">page</div>
-            </RootLayout>,
-        );
-        const indicator = baseElement.querySelector('[data-testid="agency-indicator"]');
-        expect(indicator).not.toBeNull();
-    });
-
-    it('wraps the indicator in a fixed-position top-right overlay (z-50)', () => {
+    it('does not render the agency chip (removed on both sites, operator 2026-12-05)', () => {
         const { baseElement } = render(
             <RootLayout>
                 <div>child</div>
             </RootLayout>,
         );
-        const indicator = baseElement.querySelector('[data-testid="agency-indicator"]');
-        expect(indicator).not.toBeNull();
-        const wrapper = indicator?.parentElement;
-        expect(wrapper).not.toBeNull();
-        const cls = wrapper?.className ?? '';
-        expect(cls).toContain('fixed');
-        expect(cls).toContain('right-4');
-        expect(cls).toContain('top-4');
-        expect(cls).toContain('z-50');
+        expect(baseElement.querySelector('[data-testid="agency-indicator"]')).toBeNull();
+        expect(baseElement.textContent).not.toContain('Observer');
     });
 
     it('renders the children prop into the body (no displacement by the indicator)', () => {
