@@ -2,7 +2,7 @@
  * D-V3-48 Area B / Task B1 — where visitor passes are kept, so a pass can be revoked and so a
  * Nous's Brain (which carries no pass token, R-B1) can be found to hold a live one.
  *
- * Table immigration_passes (schema v84). A pass is live when it is not revoked and its expiry is
+ * Table immigration_passes (schema v84; token_hash since v94, D-PQC-05). A pass is live when it is not revoked and its expiry is
  * after "now". Every read error propagates: the caller refuses (fail-closed).
  */
 import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
@@ -16,6 +16,8 @@ export interface PassRow {
     readonly revokedAt: number | null;
     /** 'visitor' (the border admitted a non-citizen) or 'citizen' (a citizen person's pass). */
     readonly basis: PassBasis;
+    /** SHA-256 (hex) of the pass token (D-PQC-05); null for a pass issued before, which no token opens. */
+    readonly tokenHash: string | null;
 }
 
 export type PassBasis = 'visitor' | 'citizen';
@@ -50,9 +52,9 @@ export function visitorsPresent(rows: Iterable<PassRow>, gridName: string, now: 
 }
 
 export const PASS_SQL = {
-    insert: 'INSERT INTO immigration_passes (pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis) VALUES (?, ?, ?, ?, ?, NULL, ?)',
-    get: 'SELECT pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis FROM immigration_passes WHERE pass_id = ? LIMIT 1',
-    liveFor: 'SELECT pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis FROM immigration_passes '
+    insert: 'INSERT INTO immigration_passes (pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis, token_hash) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)',
+    get: 'SELECT pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis, token_hash FROM immigration_passes WHERE pass_id = ? LIMIT 1',
+    liveFor: 'SELECT pass_id, existence_did, grid_name, issued_at, expires_at, revoked_at, basis, token_hash FROM immigration_passes '
         + 'WHERE existence_did = ? AND grid_name = ? AND revoked_at IS NULL AND expires_at > ?',
     revoke: 'UPDATE immigration_passes SET revoked_at = ? WHERE pass_id = ? AND revoked_at IS NULL',
     // P-IMMINFO-01: the same live rule as isLive (revoked_at IS NULL AND expires_at > now), visitor basis only.
@@ -63,6 +65,7 @@ export const PASS_SQL = {
 interface Row extends RowDataPacket {
     pass_id: string; existence_did: string; grid_name: string;
     issued_at: number | string; expires_at: number | string; revoked_at: number | string | null; basis: string;
+    token_hash: string | null;
 }
 
 function fromRow(r: Row): PassRow {
@@ -75,6 +78,7 @@ function fromRow(r: Row): PassRow {
         revokedAt: r.revoked_at === null ? null : Number(r.revoked_at),
         // fail-closed: anything but exactly 'visitor' is the stricter citizen basis
         basis: r.basis === 'visitor' ? 'visitor' : 'citizen',
+        tokenHash: typeof r.token_hash === 'string' && /^[0-9a-f]{64}$/.test(r.token_hash) ? r.token_hash : null,
     };
 }
 
@@ -82,7 +86,7 @@ export class MySqlPassStore implements PassStore {
     constructor(private readonly pool: Pool) {}
 
     async insert(row: PassRow): Promise<void> {
-        await this.pool.query(PASS_SQL.insert, [row.passId, row.existenceDid, row.gridName, row.issuedAt, row.expiresAt, row.basis]);
+        await this.pool.query(PASS_SQL.insert, [row.passId, row.existenceDid, row.gridName, row.issuedAt, row.expiresAt, row.basis, row.tokenHash]);
     }
 
     async get(passId: string): Promise<PassRow | null> {

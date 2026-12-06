@@ -562,16 +562,15 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     // (refuse to start otherwise) and must load before the Grid serves anyone.
     await loadGridKeys({ requireDir: Boolean(dbConn) });
 
-    // D-V3-48: the border. With a database the pass key must live in a file (refuse to start
-    // otherwise) and must load before the Grid serves anyone.
+    // D-V3-48: the border. With a database its passes live in immigration_passes (opaque ids since
+    // D-PQC-05: no key to load).
     const immigration = createImmigration({
         gridName: launcher.gridName,
         audit: launcher.audit,
         tick: () => launcher.clock.currentTick,
-        ...(dbConn ? { pool: dbConn.getPool(), requireKeyPath: true } : {}),
+        ...(dbConn ? { pool: dbConn.getPool() } : {}),
         ...(brainTokenStore ? { brainTokenStore } : {}),
     });
-    await immigration.ready();
 
     const server = buildServer({
         immigration,

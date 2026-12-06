@@ -123,3 +123,13 @@ jobs:
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-portal-sessions-real-mysql.ts
+
+      - name: Visitor passes on real MySQL 8.0 (hash only, kept across restarts, old rows refused, revoke and expiry end them)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-visitor-passes-real-mysql.ts

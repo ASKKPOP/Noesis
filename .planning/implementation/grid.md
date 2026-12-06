@@ -43,7 +43,7 @@ With a database, `main.ts` hands one `GovernanceStore` (tables `governance_propo
 - **Gate.** `grid/scripts/check-governance-real-mysql.ts` (workflow `real-mysql-migrations`).
 - **Not covered.** A process stopped between marking a proposal tallied and appending `proposal.tallied` (or enacting the law) loses that step.
 
-## Signing keys, hybrid signatures and sessions (D-PQC-02, D-PQC-03, D-PQC-04)
+## Signing keys, hybrid signatures, sessions and passes (D-PQC-02 … D-PQC-05)
 
 `crypto/suite.ts` is the only Grid file that names a signature algorithm (CI gate `scripts/check-crypto-suite.mjs`).
 
@@ -55,7 +55,8 @@ With a database, `main.ts` hands one `GovernanceStore` (tables `governance_propo
 - **Crew switch:** the Grid accepts the crew's v1 (Ed25519 only) verdict until `GRID_CREW_INSPECTOR_PQ_PUBKEY` is set; from then only v2 with `signature` + `signature_pq`. The crew's signer is in `noesis-grid-builder` (studio session).
 - **Storage:** `procurement_contracts.inspection_sig` (classical, VARCHAR 100) and `inspection_sig_pq` (TEXT, migration 92).
 - **Portal sessions (D-PQC-04):** `api/portal/session-store.ts`. The cookie `noesis_portal_token` holds `ps1_` + 32 random bytes (base64url); the Grid keeps `sha256(token)` → claims + `expires_at_ms` in `portal_sessions` (migration 93), memory when there is no database (tests). `auth.ts` `startSession` / `verifySession`; logout calls `revokeSession`. Expired rows are pruned every 64th sign-in. Nothing is signed, so the session role in `suite.ts` signs nothing; its old key file stays in `GRID_KEYS_DIR`. Tests mint sessions with `startSession(claims, ttlS)`.
-- **Open:** re-issuing credentials issued before D-PQC-03 (single ES256 proof); ML-DSA-44 for passes and Brain tokens (Python and Rust Brains); ML-DSA for the Brain oath.
+- **Visitor passes (D-PQC-05):** `immigration/pass.ts`. The cookie `noesis_pass` holds `pp1_<pass id>_<32 random bytes, base64url>`; the row in `immigration_passes` keeps `token_hash` = `sha256(token)` (migration 94), compared with `timingSafeEqual`, and is the authority for the DID and basis. A row from before (null hash) opens for no token. No key: `ImmigrationKey`, `loadOrCreateImmigrationKey`, `immigration.ready()` and `GRID_IMMIGRATION_KEY_PATH` are gone; an old key file on a server stays where it is. A Brain's pass is still found by its DID (`hasLivePass`). Real-MySQL gate: `scripts/check-visitor-passes-real-mysql.ts`.
+- **Open:** re-issuing credentials issued before D-PQC-03 (single ES256 proof); ML-DSA-44 for Brain tokens (Python and Rust Brains); ML-DSA for the Brain oath.
 
 ## Module map (`grid/src/`)
 

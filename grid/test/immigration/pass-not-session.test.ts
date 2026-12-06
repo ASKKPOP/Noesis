@@ -1,16 +1,13 @@
 /**
  * D-V3-48 review fixes: a pass is never a Portal session or an operator identity, a pass never
  * renews itself, a Brain registration body is a proof once, the challenge store is bounded, and
- * the pass key must live in a file on a Grid with a database.
+ * (since D-PQC-05) a pass needs no key at all.
  */
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { makeHarness, sessionCookie, COOKIE_NAME, brainKey, nousAdmit, type Harness, type BrainKey } from './helpers.js';
 import { ChallengeStore, MAX_PER_DID, MAX_OUTSTANDING, CHALLENGE_TTL_MS } from '../../src/immigration/challenge.js';
 import { createImmigration } from '../../src/immigration/service.js';
-import { loadOrCreateImmigrationKey } from '../../src/immigration/pass.js';
+import { InMemoryPassStore } from '../../src/immigration/pass-store.js';
 import { AuditChain } from '../../src/audit/chain.js';
 
 const HUMAN = 'did:noesis:human:alice';
@@ -122,31 +119,23 @@ describe('the challenge store is bounded and never evicts a live nonce (review 6
     });
 });
 
-describe('the pass key (review 3)', () => {
+describe('passes need no key (review 3; D-PQC-05)', () => {
     const base = { gridName: 'Genesis', audit: new AuditChain(), tick: () => 0 };
-    it('a Grid with a database refuses to start without GRID_IMMIGRATION_KEY_PATH', () => {
+    it('a Grid with a database builds its border without GRID_IMMIGRATION_KEY_PATH', () => {
         const saved = process.env.GRID_IMMIGRATION_KEY_PATH;
         delete process.env.GRID_IMMIGRATION_KEY_PATH;
         try {
-            expect(() => createImmigration({ ...base, pool: {} as never, requireKeyPath: true })).toThrow(/GRID_IMMIGRATION_KEY_PATH is required/);
+            expect(() => createImmigration({ ...base, pool: {} as never })).not.toThrow();
         } finally {
             if (saved !== undefined) process.env.GRID_IMMIGRATION_KEY_PATH = saved;
         }
     });
-    it('a broken key file fails ready() visibly, naming the path and never the contents', async () => {
-        const dir = mkdtempSync(join(tmpdir(), 'imm-bad-'));
-        const path = join(dir, 'k.json');
-        writeFileSync(path, '{"d":"SECRET-MATERIAL", not json');
-        const imm = createImmigration({ ...base, keyPath: path, requireKeyPath: true, pool: {} as never });
-        const err = await imm.ready().then(() => null, (e: Error) => e);
-        expect(err?.message).toContain(path);
-        expect(err?.message).not.toContain('SECRET');
-    });
-    it('two processes creating the key at once end with the same key (EEXIST re-reads)', async () => {
-        const dir = mkdtempSync(join(tmpdir(), 'imm-race-'));
-        const path = join(dir, 'k.json');
-        const [a, b] = await Promise.all([loadOrCreateImmigrationKey(path), loadOrCreateImmigrationKey(path)]);
-        const { exportJWK } = await import('jose');
-        expect((await exportJWK(a.publicKey)).x).toBe((await exportJWK(b.publicKey)).x);
+    it('a pass issued by one border verifies at another over the same store (a restart ends no pass)', async () => {
+        const passStore = new InMemoryPassStore();
+        const standing = { standing: async () => { throw new Error('unused'); } };
+        const one = createImmigration({ ...base, passStore, standing });
+        const { token } = await one.passes.issuePass(HUMAN, 'genesis');
+        const two = createImmigration({ ...base, passStore, standing });
+        expect(await two.passes.verifyPass(token)).toMatchObject({ did: HUMAN });
     });
 });

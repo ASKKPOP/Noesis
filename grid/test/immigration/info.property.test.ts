@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { buildImmigrationInfo } from '../../src/api/routes/immigration-info.js';
 import { InMemoryPassStore, type PassRow } from '../../src/immigration/pass-store.js';
-import { createPassService, generateImmigrationKey } from '../../src/immigration/pass.js';
+import { createPassService } from '../../src/immigration/pass.js';
 import { ParcelRegistry } from '../../src/civic/parcel-registry.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
@@ -23,7 +23,6 @@ const runs = Number(process.env.FC_RUNS ?? 1000);
 const opts = { seed, numRuns: runs };
 
 const GRID = 'Genesis';
-const key = generateImmigrationKey();
 
 // identifiers: distinctive enough that "absent from the JSON" is a real check
 const hex = fc.stringMatching(/^[0-9a-f]{10}$/);
@@ -39,6 +38,7 @@ const passRow = (dids: string[]) => fc.record({
     expiresAt: ms,
     revokedAt: fc.option(ms, { nil: null }),
     basis: fc.constantFrom('visitor' as const, 'citizen' as const),
+    tokenHash: fc.constant(null),
 });
 const passes = fc.uniqueArray(existenceDid, { minLength: 1, maxLength: 6 })
     .chain((dids) => fc.uniqueArray(passRow(dids), { maxLength: 30, selector: (r) => r.passId }));
@@ -83,7 +83,7 @@ function services(o: { rows?: PassRow[]; now?: number; tables?: InfoTables; land
     const store = new InMemoryPassStore();
     for (const r of o.rows ?? []) store.rows.set(r.passId, r);
     if (o.passesDown) store.countVisitorsPresent = async () => { throw new Error('db down'); };
-    const passesSvc = createPassService({ gridName: GRID, store, key, now: () => o.now ?? 0 });
+    const passesSvc = createPassService({ gridName: GRID, store, now: () => o.now ?? 0 });
     return {
         gridName: GRID, logos: o.logos ?? new LogosEngine(), audit: new AuditChain(), space: new SpatialMap(),
         immigration: { passes: passesSvc } as never,

@@ -7,7 +7,8 @@
  * - A suite id names an algorithm: its JOSE `alg` and its key type.
  * - A role is a job a key does. Each role has the suites it accepts and the suite it signs with
  *   (GRID_SIG_SUITE, e.g. `credential=es256+ml-dsa-65`; unset = the defaults below). The session
- *   role signs nothing since D-PQC-04 (Portal sessions are opaque ids); it stays for its key files.
+ *   role signs nothing since D-PQC-04 and the pass role since D-PQC-05 (Portal sessions and visitor
+ *   passes are opaque ids); both stay so their old key files still parse.
  * - A Grid key lives in a key file `<GRID_KEYS_DIR>/<role>/<kid>.json`
  *   `{v, role, suite, kid, created_at, jwk}`; `kid` is the RFC 7638 thumbprint of the public key.
  *   The newest file of the configured suite signs; every file of the role still verifies, so an
@@ -45,7 +46,7 @@ export type SuiteId = keyof typeof SUITES;
 export type SuiteSet = readonly SuiteId[];
 
 /** session: Portal session cookies (and the government session that rides on them).
- *  credential: W3C VCs the registry issues. pass: Immigration visitor passes.
+ *  credential: W3C VCs the registry issues. pass: Immigration visitor passes (signs nothing since D-PQC-05).
  *  brain: keys a Brain holds (bearer tokens, signed registration bodies, the visitor challenge).
  *  oath: the existence key that signs the civic oath (a Brain's key, or an older ES256 key).
  *  inspector: the Portal inspector's verdict key. */
@@ -272,7 +273,7 @@ export async function loadKeyring(role: Role, dir: string | null, suites: SuiteS
     return ring(role, signers, keys);
 }
 
-/** A keyring holding the keys the caller already has (the Immigration key file, test keys): the
+/** A keyring holding the keys the caller already has (key files, test keys): the
  *  first signs single signatures, all of them sign a hybrid one (their suites must form a set). */
 export async function keyringFromJwk(role: Role, ...privateJwks: JWK[]): Promise<Keyring> {
     const keys: SuiteKey[] = [];
