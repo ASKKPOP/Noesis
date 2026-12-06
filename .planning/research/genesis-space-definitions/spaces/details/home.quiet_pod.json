@@ -56,17 +56,17 @@
         "role": "Keeps the column untouched; its opening, shut by a door, faces the far end, on the path round the back."
       },
       {
-        "part": "rest",
+        "part": "seat",
         "count": "2",
         "role": "A padded seat on a round base where the owner sits while its column runs at low load."
       },
       {
-        "part": "privacy",
+        "part": "partition",
         "count": "1",
         "role": "A solid screen wall from the chamber to the side wall, hiding the alcove from the near end."
       },
       {
-        "part": "lamp",
+        "part": "light",
         "count": "2",
         "role": "A small warm light at seat height by each rest seat."
       },

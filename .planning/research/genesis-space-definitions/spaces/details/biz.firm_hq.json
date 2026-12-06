@@ -23,7 +23,7 @@
       {"part": "floor_marking", "count": "8 (aisle line, 6 plots, the free plot)", "role": "Team plots are paint, so teams are redrawn without rebuilding."},
       {"part": "control_console", "count": "1", "role": "The ops post that turns the founders' course into each team's work."},
       {"part": "light_ring", "count": "1", "role": "Where the whole Group gathers to hear the course."},
-      {"part": "raised_deck", "count": "1 deck with 2 steps", "role": "Lets the founders see every plot and the Work-stage wall from their table."}
+      {"part": "column_platform", "count": "1 deck with 2 steps", "role": "Lets the founders see every plot and the Work-stage wall from their table."}
     ],
     "later": [
       "The Group re-plans the desk field to fit its own teams, by repainting plots and moving desks, as the design brief allows.",

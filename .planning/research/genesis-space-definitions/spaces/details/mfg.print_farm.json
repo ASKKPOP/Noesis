@@ -17,7 +17,7 @@
       {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, left of the job counter, left open. Nothing in the farm is private, so no door is shut."},
       {"part": "display_sheet", "count": "22", "role": "The queue board by the counter (job number and step, never a name), a layer monitor on each printer, and the drawing screen at the check bench."},
       {"part": "storage_rack", "count": "8", "role": "Tall sealed cabinets on the left wall: powder canisters beside the first two rows, wire spools beside the last two."},
-      {"part": "feed_line", "count": "4 row lines, 1 return", "role": "An overhead pipe from the store over each row, with a drop into every printer; a return line takes loose powder back to the store."},
+      {"part": "pipe_run", "count": "4 row lines, 1 return", "role": "An overhead pipe from the store over each row, with a drop into every printer; a return line takes loose powder back to the store."},
       {"part": "fabricator", "count": "20", "role": "Enclosed printers, five per row, each building a part on a removable plate behind a lit glass front."},
       {"part": "fan_housing", "count": "4 ducts, 4 fan units", "role": "A duct on top of each row draws hot air into a fan unit on the right wall."},
       {"part": "gantry_crane", "count": "4 beams with hoists", "role": "One beam over each row's aisle lifts a finished plate out of its printer and sets it on the belt."},

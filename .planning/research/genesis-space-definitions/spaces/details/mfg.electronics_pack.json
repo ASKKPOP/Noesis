@@ -16,15 +16,15 @@
       {"part": "reception_desk", "count": "1", "role": "The order counter at the near end. Every order is taken and every piece handed over here, so visitors never enter either work side."},
       {"part": "door", "count": "3: the way in, open; the clean room, shut; the hot-work bay, shut", "role": "The way in at the near end stands open. Shut doors close the clean room's front glass beside the aisle and the hot-work bay's front rail past the fire kit."},
       {"part": "storage_rack", "count": "3", "role": "Component reels at the head of the board line, a closed cell cabinet in the hot-work bay, and the collection shelf for tested pieces."},
-      {"part": "clean_enclosure", "count": "1 glass room", "role": "Keeps dust and stray charge off bare boards. Boards and wiring are made only inside it; one shut door in its front glass, beside the aisle, closes it."},
+      {"part": "partition", "count": "1 glass room", "role": "Keeps dust and stray charge off bare boards. Boards and wiring are made only inside it; one shut door in its front glass, beside the aisle, closes it."},
       {"part": "fan_housing", "count": "3 filter units, 1 fume hood", "role": "Filter fans drop clean air on the boards; the hood over the weld bench draws fumes into a duct."},
       {"part": "fabricator", "count": "1 line of 4 machines", "role": "The board line: paste printer, placer, reflow oven and inspector joined by a track, so every board is made the same way."},
       {"part": "workbench", "count": "6", "role": "Two harness benches and a rework bench in the clean room; sort, weld and pack-close benches in the hot-work bay."},
       {"part": "robot_arm", "count": "1", "role": "Makes every spot weld on the cells, so no maker stands over a live cell."},
       {"part": "guard_rail", "count": "1 run with one shut door", "role": "Closes the hot-work bay along the aisle and across its front, so every pack goes in and out one way."},
       {"part": "floor_marking", "count": "3", "role": "The aisle lane, a dashed outline round the hot-work bay, and a filled patch at the weld."},
-      {"part": "fire_kit", "count": "1 cabinet, 2 quench tanks", "role": "Puts out a pack that heats or burns, at the hot-work door, the weld and before the pack racks."},
-      {"part": "test_rack", "count": "4", "role": "Burn-in racks for boards on the left; charge and drain racks for packs on the right, inside the rail."},
+      {"part": "storage_rack", "count": "1 cabinet, 2 quench tanks", "role": "Puts out a pack that heats or burns, at the hot-work door, the weld and before the pack racks."},
+      {"part": "workbench", "count": "4", "role": "Burn-in racks for boards on the left; charge and drain racks for packs on the right, inside the rail."},
       {"part": "control_console", "count": "1", "role": "The watcher's console between the rack rows, in reach of both sides, to follow and cut any channel."}
     ],
     "later": [

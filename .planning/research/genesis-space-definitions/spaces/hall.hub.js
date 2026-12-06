@@ -10,19 +10,19 @@ SPACE('hall.hub', {
     { need: 'Visitors watch a sitting without taking part', object: 'seat', why: 'Plain seats in rows at the near end, all facing the dais; they have no vote pad.' },
     { need: 'Visitors and members stay apart, yet nothing is hidden', object: 'round_wall', why: 'A chest-high curved wall of glass that wraps the back of the members\' seats and ends in a rail at each side wall: you see over it, you do not cross it.' },
     { need: 'Each member has its own place and faces the speaker', object: 'assembly_seat', why: 'Three arcs of seats in a horseshoe round the dais, so every member is turned to the speaker and to the other members.' },
-    { need: 'Each member casts its own vote from its own place', object: 'vote_pad', why: 'A vote pad is a small pedestal with a touch pad, one in front of each member seat and nowhere else: only Nous members vote.' },
+    { need: 'Each member casts its own vote from its own place', object: 'vote_display', why: 'A vote pad is a small pedestal with a touch pad, one in front of each member seat and nowhere else: only Nous members vote.' },
     { need: 'One member speaks at a time and all can see it', object: 'speaker_dais', why: 'A round raised step with a stand, at the centre of the horseshoe: the same distance from each arc.' },
     { need: 'Everyone can tell who has the floor', object: 'light_ring', why: 'A ring of light in the deck round the dais is lit while a member is speaking.' },
-    { need: 'Someone calls the next speaker and opens and closes each vote', object: 'presiding_desk', why: 'A presiding desk is one desk and seat behind the dais, facing the members: the presiding member keeps the order of the sitting.' },
+    { need: 'Someone calls the next speaker and opens and closes each vote', object: 'speaker_dais', why: 'A presiding desk is one desk and seat behind the dais, facing the members: the presiding member keeps the order of the sitting.' },
     { need: 'Everyone reads the same motion before voting', object: 'display_sheet', why: 'A glass monitor on the far wall shows the text of the motion being debated.' },
     { need: 'The tally of each vote is shown to the whole chamber', object: 'vote_display', why: 'A glass monitor on the far wall, seen from every seat and from the gallery; it shows counts only: for, against, abstaining.' },
     { need: 'What the Polis decided is kept and can be read later', object: 'records_archive', why: 'Record units along both walls at the head of the chamber store each motion and its result.' },
   ],
   zones: [
     { name: 'Visitors\' gallery', where: 'from the way in at the near end to the curved wall and its low door, and round its two sides', holds: ['door', 'seat', 'round_wall'] },
-    { name: 'Members\' horseshoe', where: 'three arcs inside the curved wall, open toward the far wall', holds: ['assembly_seat', 'vote_pad'] },
+    { name: 'Members\' horseshoe', where: 'three arcs inside the curved wall, open toward the far wall', holds: ['assembly_seat', 'vote_display'] },
     { name: 'The floor', where: 'the centre of the horseshoe', holds: ['speaker_dais', 'light_ring'] },
-    { name: 'Head of the chamber', where: 'behind the dais, to the far wall', holds: ['presiding_desk', 'display_sheet', 'vote_display', 'records_archive'] },
+    { name: 'Head of the chamber', where: 'behind the dais, to the far wall', holds: ['speaker_dais', 'display_sheet', 'vote_display', 'records_archive'] },
   ],
   room: { theme: 'champagne', depth: 'medium', width: 'wide', ceiling: 'vault', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'ivory', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.62 },
   draw(K) {
@@ -60,7 +60,7 @@ SPACE('hall.hub', {
         const a = s * (a0 + (A - a0) * k / (n - 1));
         const [x, z] = at(R, a), [px, pz] = at(R - 0.56, a);
         K.seat('assembly_seat', x, z);
-        K.box('vote_pad', px - 0.08, px + 0.08, 0, 0.8, pz - 0.08, pz + 0.08, { edge: true });
+        K.box('vote_display', px - 0.08, px + 0.08, 0, 0.8, pz - 0.08, pz + 0.08, { edge: true });
       }
     }
 
@@ -71,8 +71,8 @@ SPACE('hall.hub', {
 
     // The head of the chamber: the presiding desk, the motion and the tally on the far wall, the records at both walls.
     const zd = zf + (Dp - zf) * 0.46;
-    K.desk('presiding_desk', 0, zd, 2.4);
-    K.seat('presiding_desk', 0, zd + 1.2);
+    K.desk('speaker_dais', 0, zd, 2.4);
+    K.seat('speaker_dais', 0, zd + 1.2);
     K.backScreen('display_sheet', -hw * 0.74, -hw * 0.34, 1.2, 3.1); // the motion (left of the hull-camera screen)
     K.backScreen('vote_display', hw * 0.34, hw * 0.74, 1.2, 3.1);    // the tally (right of it)
     K.sign('MOTION', -hw * 0.54, 0.95, Dp - 0.14);

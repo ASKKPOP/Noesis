@@ -17,12 +17,12 @@ SPACE('mfg.assembly_line', {
     { need: 'Raw stock is pressed into frame members of the right shape', object: 'fabricator', why: 'One press straddles the line at the first station, so the stock passes under its ram without leaving the line.' },
     { need: 'Members are joined into a frame, and a housing is fitted onto the frame', object: 'robot_arm', why: 'A pair of arms faces each other across the line at the joining station and another pair at the fitting station, one on each side of the piece.' },
     { need: 'Nobody walks into a moving arm or press, and makers can still reach each station', object: 'guard_rail', why: 'A rail runs along both sides of the working stretch, with a 1.2 m opening between stations and a cross rail at each end.' },
-    { need: 'Every assembly is measured against its design before it may ship', object: 'gauge_frame', why: 'A gauge frame is a lit frame across the line that scans each piece as it passes under; nothing reaches the ship end without going through it.' },
+    { need: 'Every assembly is measured against its design before it may ship', object: 'workbench', why: 'A gauge frame is a lit frame across the line that scans each piece as it passes under; nothing reaches the ship end without going through it.' },
     { need: 'A maker sets up an arm\'s tool head, and fixes by hand a piece the gauge turns back', object: 'workbench', why: 'A tool bench by the joining station on the left, and a rework bench beside the gauge on the right, both outside the rails.' },
   ],
   zones: [
     { name: 'In-end', where: 'the first 3 m of the room: the order counter and its board on the left, the keeper\'s console at the line head, the stock pad on the right', holds: ['door', 'reception_desk', 'display_sheet', 'control_console', 'cargo_crate', 'gantry_crane'] },
-    { name: 'The line', where: 'down the middle of the hall, from the line head to the far rail', holds: ['conveyor', 'fabricator', 'robot_arm', 'gauge_frame', 'display_sheet', 'guard_rail'] },
+    { name: 'The line', where: 'down the middle of the hall, from the line head to the far rail', holds: ['conveyor', 'fabricator', 'robot_arm', 'workbench', 'display_sheet', 'guard_rail'] },
     { name: 'Side walks', where: 'both sides, between the rails and the walls: racks and benches beside the station they serve', holds: ['storage_rack', 'workbench', 'gantry_crane'] },
     { name: 'Ship end', where: 'the last 2.8 m before the far wall: the frame rack on the left, the ship pad on the right', holds: ['storage_rack', 'cargo_crate', 'display_sheet', 'gantry_crane'] },
   ],
@@ -98,7 +98,7 @@ SPACE('mfg.assembly_line', {
     K.sign('HOUSINGS', hw - 1.05, 3.4, zF - 1.2);
 
     // ---- 8. Gauge: a lit portal over the line, its readout on the right; rework bench beside it ----
-    K.arch('gauge_frame', zG, 1.1, 2.3);
+    K.arch('workbench', zG, 1.1, 2.3);
     K.sign('GAUGE', 0, 2.75, zG - 0.05);
     K.screen('display_sheet', 1.4, 2.4, 1.15, 1.95, zG);
     K.table('workbench', hw - 1.4, zG - 0.4, 1.6, 1.2);

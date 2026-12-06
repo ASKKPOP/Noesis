@@ -17,8 +17,8 @@ SPACE('home.archive_den', {
     { need: 'The mind is closed off but can watch its records', object: 'round_wall', why: 'A round chamber of glass round the column: nobody walks in, the owner sees every range through it, and its one opening, on the far side off the aisle, is closed by a shut door.' },
     { need: 'Every record gets an address before it is put away, and every search starts in one place', object: 'console_table', why: 'The Index: one table just behind the opening, at the head of the aisle, where a record is named, dated and given its drawer.' },
     { need: 'A record, and where it is kept, can be read without opening a drawer', object: 'display_sheet', why: 'Glass sheets: one on the counter (the copy a visitor is shown), one over the Index (where each record is), and one at the head of each range (which span of time or which subject it holds).' },
-    { need: 'The owner\'s own memory is kept in order of time and reached by hand', object: 'memory_cabinet', why: 'Four ranges of drawer cabinets on the left of the aisle, drawers facing the near end. The newest stands nearest and lowest; each older range is taller, so every range can be seen over the one before.' },
-    { need: 'Gathered lore is packed small, because it is read less often', object: 'memory_stack', why: 'Two dense stacks on the right of the aisle, behind the chamber: deeper and taller than the cabinets, and furthest from the near end.' },
+    { need: 'The owner\'s own memory is kept in order of time and reached by hand', object: 'records_archive', why: 'Four ranges of drawer cabinets on the left of the aisle, drawers facing the near end. The newest stands nearest and lowest; each older range is taller, so every range can be seen over the one before.' },
+    { need: 'Gathered lore is packed small, because it is read less often', object: 'records_archive', why: 'Two dense stacks on the right of the aisle, behind the chamber: deeper and taller than the cabinets, and furthest from the near end.' },
     { need: 'The archive can grow, and it is plain where', object: 'floor_marking', why: 'A line on the deck marks the centre aisle and stops at a dashed outline: the Development Bay, over 40% of the floor, left empty for the next ranges on both sides.' },
     { need: 'Ranges need length, not height, and memory at rest needs little light', object: 'room', why: 'A long, narrow room under a low barrel ceiling with one line of light over the aisle; the bright things are the glass sheets and the range lights.' },
   ],
@@ -26,8 +26,8 @@ SPACE('home.archive_den', {
     { name: 'Visitor band', where: 'the first 2 m of the room, wall to wall', holds: ['door', 'reception_desk', 'display_sheet', 'guard_rail'] },
     { name: 'Index point', where: 'left, just behind the rail and the opening', holds: ['console_table', 'display_sheet'] },
     { name: 'Owner\'s chamber', where: 'right, just behind the rail', holds: ['round_wall', 'door', 'compute_column'] },
-    { name: 'Memory ranges', where: 'left of the centre aisle, from the Index to the Bay', holds: ['memory_cabinet', 'display_sheet'] },
-    { name: 'Lore stacks', where: 'right of the centre aisle, behind the chamber', holds: ['memory_stack', 'display_sheet'] },
+    { name: 'Memory ranges', where: 'left of the centre aisle, from the Index to the Bay', holds: ['records_archive', 'display_sheet'] },
+    { name: 'Lore stacks', where: 'right of the centre aisle, behind the chamber', holds: ['records_archive', 'display_sheet'] },
     { name: 'Centre aisle', where: 'down the middle, from the counter to the Bay', holds: ['floor_marking'] },
     { name: 'Development Bay', where: 'the far 45% of the room, wall to wall, left empty', holds: ['floor_marking'] },
   ],
@@ -67,7 +67,7 @@ SPACE('home.archive_den', {
     const zL = 4.6, dL = 0.6, step = (zEnd - dL - zL) / 3;           // 1 m in front of the first range; aisles of about 1 m between
     for (let k = 0; k < 4; k++) {
       const z = zL + k * step, h = 1.25 + 0.25 * k;                  // 1.25, 1.5, 1.75, 2.0 m: all within reach
-      K.rack('memory_cabinet', -hw + 0.3, -sx, z, h, { depth: dL });
+      K.rack('records_archive', -hw + 0.3, -sx, z, h, { depth: dL });
       K.screen('display_sheet', -1.15, -sx - 0.05, h + 0.05, h + 0.45, z - 0.01);   // at the head of the range: the span of time it holds
     }
     K.sign('MEMORY', -1.95, 1.55, zL - 0.02);
@@ -77,7 +77,7 @@ SPACE('home.archive_den', {
     const zS = [zEnd - dS - 2.0, zEnd - dS];                         // the second stack's back is level with the last range
     zS.forEach((z, k) => {
       const h = hTop - 0.2 * (1 - k);                                // 2.0 then 2.2 m
-      K.rack('memory_stack', sx, hw - 0.3, z, h, { depth: dS, color: '#cdb48c' });
+      K.rack('records_archive', sx, hw - 0.3, z, h, { depth: dS, color: '#cdb48c' });
       K.screen('display_sheet', sx + 0.05, 1.15, h + 0.05, h + 0.45, z - 0.01);     // at the head of the stack: the subject it holds
     });
     K.sign('LORE', 2.0, hTop + 0.1, zS[0] - 0.02);

@@ -11,7 +11,7 @@ SPACE('mfg.prototype_school', {
     { need: 'Each trial starts from raw stock', object: 'cargo_crate', why: 'Closed crates of blank stock stand on a pad at the near end, so an apprentice takes its stock on the way in.' },
     { need: 'Apprentices plan a trial, practise a step by hand and write down what worked', object: 'workbench', why: 'Low benches in an arc facing the round, low so nothing hides the master; and a long bench in the library where a new sample is laid beside the old ones.' },
     { need: 'Apprentices sit through a lesson and the clerk stays at the intake', object: 'seat', why: 'Two seats at each bench on the side away from the round, and one seat behind the intake counter.' },
-    { need: 'The master shows a step so that every apprentice sees it at once', object: 'demo_table', why: 'A demonstration table: one low table at the centre of the round, in plain view of every bench and every station.' },
+    { need: 'The master shows a step so that every apprentice sees it at once', object: 'workbench', why: 'A demonstration table: one low table at the centre of the round, in plain view of every bench and every station.' },
     { need: 'One idea is tried on several ways of making', object: 'fabricator', why: 'Three different machines, a print cabinet, a cutting table with a moving head and a forming press, each its own station on the round.' },
     { need: 'Parts are joined the same way every time', object: 'robot_arm', why: 'The join station is one arm that apprentices learn to set up for each new part.' },
     { need: 'Finishing dust and fumes do not reach the rest of the room', object: 'fan_housing', why: 'A hood over the finishing bench draws the air off through a duct to the hull.' },
@@ -23,7 +23,7 @@ SPACE('mfg.prototype_school', {
   zones: [
     { name: 'Intake and stock', where: 'the first 2.5 m of the room: the counter on the left, the stock pad on the right', holds: ['door', 'reception_desk', 'seat', 'cargo_crate', 'floor_marking'] },
     { name: 'Bench arc', where: 'a curved row of four benches across the room, facing the round, with a 1.8 m gap in the middle', holds: ['workbench', 'seat', 'display_sheet'] },
-    { name: 'The round', where: 'the middle of the room: the demonstration table at its centre, six process stations in a horseshoe round it, open toward the benches', holds: ['demo_table', 'display_sheet', 'fabricator', 'robot_arm', 'workbench', 'fan_housing', 'control_console', 'floor_marking'] },
+    { name: 'The round', where: 'the middle of the room: the demonstration table at its centre, six process stations in a horseshoe round it, open toward the benches', holds: ['workbench', 'display_sheet', 'fabricator', 'robot_arm', 'workbench', 'fan_housing', 'control_console', 'floor_marking'] },
     { name: 'Sample library', where: 'the last 3.5 m before the far wall', holds: ['storage_rack', 'workbench', 'display_sheet'] },
   ],
   room: { theme: 'nostromo', depth: 'long', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
@@ -55,7 +55,7 @@ SPACE('mfg.prototype_school', {
     }
 
     // 3. The centre: the master's table, with the close-up monitor above and behind it.
-    K.table('demo_table', 0, zc - 0.5, 1.6, 1.0);
+    K.table('workbench', 0, zc - 0.5, 1.6, 1.0);
     K.screen('display_sheet', -1.1, 1.1, 2.0, 2.9, zc + 0.9);
 
     // The route: a painted band at 3 m from the centre, past the six stations in order.

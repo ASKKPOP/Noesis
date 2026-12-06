@@ -9,11 +9,11 @@ SPACE('home.counting_room', {
     { need: 'A visitor waits while its offer is read, and the owner sits to write', object: 'seat', why: 'Two seats at the near end for visitors, and one seat at the ledger desk.' },
     { need: 'The books stay out of a visitor\'s reach', object: 'guard_rail', why: 'A short rail joins the counter to the wall, so the only way into the annex is past the owner.' },
     { need: 'A visitor sees where it comes in, and the owner\'s chamber is closed', object: 'door', why: 'The way in at the near end stands open; a shut door fills the chamber\'s one opening, facing the settle tray at the end of the line.' },
-    { need: 'Nothing is taken on and nothing is paid without the owner\'s yes', object: 'approval_tray', why: 'Two trays: one behind the counter where an offer waits for a yes, one at the chamber\'s door where a payment waits for a yes.' },
-    { need: 'The work done on each job is measured', object: 'compute_rack', why: 'A status rack that shows how much compute-labor the column has spent on each job. It only shows the work; it is not a second column.' },
+    { need: 'Nothing is taken on and nothing is paid without the owner\'s yes', object: 'console_table', why: 'Two trays: one behind the counter where an offer waits for a yes, one at the chamber\'s door where a payment waits for a yes.' },
+    { need: 'The work done on each job is measured', object: 'server_rack', why: 'A status rack that shows how much compute-labor the column has spent on each job. It only shows the work; it is not a second column.' },
     { need: 'Each job is written into the ledger', object: 'work_desk', why: 'One desk with a glass monitor, after the rack, where work done becomes an entry: earned, owed, to settle.' },
     { need: 'The count can be read from anywhere on the line', object: 'display_sheet', why: 'One long glass sheet above the line shows each job as a row moving along it. It shows sums, never a key.' },
-    { need: 'The dues owed to the Polis are worked out and filed', object: 'dues_terminal', why: 'A standing console with a screen, the last station before settling, so dues are filed before a payment is approved.' },
+    { need: 'The dues owed to the Polis are worked out and filed', object: 'console_table', why: 'A standing console with a screen, the last station before settling, so dues are filed before a payment is approved.' },
     { need: 'The owner does the labor and gives the yes', object: 'compute_column', why: 'The Nous\'s own compute column stands at the end of the line: the work starts and the approvals end here.' },
     { need: 'The owner\'s chamber is private', object: 'round_wall', why: 'A round glass wall encloses the column; its one opening, closed by a shut door, faces the end of the counting line.' },
     { need: 'The order of the steps and the space kept free are both plain to see', object: 'floor_marking', why: 'A painted line in the deck runs from the counter to the chamber\'s door past every station; a dashed outline marks the Development Bay that stays empty.' },
@@ -21,7 +21,7 @@ SPACE('home.counting_room', {
   ],
   zones: [
     { name: 'Entry and reception', where: 'the first 2 m of the room', holds: ['door', 'reception_desk', 'seat', 'guard_rail'] },
-    { name: 'Ledger annex (the counting line)', where: 'along the left wall, from the counter to the chamber', holds: ['approval_tray', 'compute_rack', 'work_desk', 'seat', 'display_sheet', 'dues_terminal', 'floor_marking'] },
+    { name: 'Ledger annex (the counting line)', where: 'along the left wall, from the counter to the chamber', holds: ['console_table', 'server_rack', 'work_desk', 'seat', 'display_sheet', 'console_table', 'floor_marking'] },
     { name: 'Chamber', where: 'the far left corner, at the end of the line', holds: ['round_wall', 'door', 'compute_column'] },
     { name: 'Development Bay', where: 'the whole right side from 2.3 m to the far wall, a little over 40% of the deck, left empty', holds: ['floor_marking'] },
   ],
@@ -39,13 +39,13 @@ SPACE('home.counting_room', {
     K.seat('seat', 2.8, 1.2);
 
     // 1 ASK: an offer waits here for the owner's yes.
-    K.table('approval_tray', L + 1.5, zA, 1.4, 0.7);
-    K.box('approval_tray', L + 0.95, L + 2.05, 0.8, 0.88, zA + 0.1, zA + 0.6, { edge: true, detail: false });
+    K.table('console_table', L + 1.5, zA, 1.4, 0.7);
+    K.box('console_table', L + 0.95, L + 2.05, 0.8, 0.88, zA + 0.1, zA + 0.6, { edge: true, detail: false });
     K.sign('1 ASK', L + 1.5, 1.25, zA);
 
     // 2 LABOR: the status rack shows the work the column has done on each job.
     const zr = zA + len * 0.2;
-    K.wallUnit('compute_rack', -1, zr, 1.6, { style: 'rack' });
+    K.wallUnit('server_rack', -1, zr, 1.6, { style: 'rack' });
     K.sign('2 LABOR', L + 1.05, 2.38, zr);
 
     // 3 COUNT: the ledger desk, where the work becomes an entry.
@@ -55,13 +55,13 @@ SPACE('home.counting_room', {
     K.sign('3 COUNT', L + 2.2, 1.6, zs + 0.6);
 
     // 4 DUES: the console where dues to the Polis are worked out and filed.
-    K.box('dues_terminal', L + 0.7, L + 1.9, 0, 1.05, zB - 0.75, zB - 0.15, { edge: true });
-    K.screen('dues_terminal', L + 0.8, L + 1.8, 1.1, 1.85, zB - 0.45);
+    K.box('console_table', L + 0.7, L + 1.9, 0, 1.05, zB - 0.75, zB - 0.15, { edge: true });
+    K.screen('console_table', L + 0.8, L + 1.8, 1.1, 1.85, zB - 0.45);
     K.sign('4 DUES', L + 1.3, 2.1, zB - 0.75);
 
     // 5 SETTLE: a payment waits at the chamber\'s door for the owner's last yes; the chain settles it, the room holds nothing.
-    K.table('approval_tray', L + 2.75, zB - 0.75, 1.0, 0.6);
-    K.box('approval_tray', L + 2.35, L + 3.15, 0.8, 0.88, zB - 0.67, zB - 0.23, { edge: true, detail: false });
+    K.table('console_table', L + 2.75, zB - 0.75, 1.0, 0.6);
+    K.box('console_table', L + 2.35, L + 3.15, 0.8, 0.88, zB - 0.67, zB - 0.23, { edge: true, detail: false });
     K.sign('5 SETTLE', L + 2.75, 1.25, zB - 0.75);
 
     // The ledger: one long sheet above the line, each job a row that moves along it.

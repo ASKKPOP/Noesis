@@ -13,7 +13,7 @@
     "starter": [
       {"part": "door", "count": "2: the way in, open; the keeper's door to the tool corner, shut", "role": "Shows where a Nous comes in, and keeps the tool corner to the keeper so tools leave only over the desk."},
       {"part": "reception_desk", "count": "1 (front desk)", "role": "Where every booking starts and every hand-back ends."},
-      {"part": "tool_board", "count": "2, behind the desk", "role": "Each tool has its own marked place, so a missing tool shows at once."},
+      {"part": "storage_rack", "count": "2, behind the desk", "role": "Each tool has its own marked place, so a missing tool shows at once."},
       {"part": "display_sheet", "count": "about 11", "role": "The booking board shows free, booked or running for each place and machine, never who; small monitors show the time left."},
       {"part": "storage_rack", "count": "6 (5 on the left wall, 1 long-stock rack)", "role": "Keep shared stock in plain sight and one step from the work; bins by the big table take left-overs back."},
       {"part": "workbench", "count": "1 long bench of 12 places, and 1 big table", "role": "Hand work side by side, and room for a piece too large for one place."},

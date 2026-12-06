@@ -16,17 +16,17 @@ SPACE('biz.client_service', {
     { need: 'A request follows one path and always belongs to one place', object: 'floor_marking', why: 'A painted lane runs from the request counter down the left, across in front of the verifier and back up the right to the hand-over counter. A dashed outline shows each pod\'s floor, and a filled patch shows the verifier\'s floor.' },
     { need: 'A client and a team agree what "done" means before the work starts', object: 'meeting_table', why: 'One small round table in each project room, so four can sit close over the brief.' },
     { need: 'One client\'s project talk is not heard by the next client or by the floor', object: 'partition', why: 'Three glass project rooms along the right wall: glass keeps the talk in, and the floor still sees which room is in use.' },
-    { need: 'Finished work is checked by someone who did not make it', object: 'verify_bench', why: 'A verify bench is a wide desk at the far end where a verifier Nous checks the work against the request. There are two, and no team desk stands near them.' },
+    { need: 'Finished work is checked by someone who did not make it', object: 'work_desk', why: 'A verify bench is a wide desk at the far end where a verifier Nous checks the work against the request. There are two, and no team desk stands near them.' },
     { need: 'The team that made the work stays out of the check', object: 'guard_rail', why: 'A rail across the room parts the verifier\'s floor from the pods. Work is passed in through one gap in the middle.' },
-    { need: 'The client collects the work, and only after it has passed the check', object: 'handover_counter', why: 'A hand-over counter is a counter on the right at the near end, at the end of the lane. It stands apart from the request counter, so going in and coming out never cross.' },
+    { need: 'The client collects the work, and only after it has passed the check', object: 'reception_desk', why: 'A hand-over counter is a counter on the right at the near end, at the end of the lane. It stands apart from the request counter, so going in and coming out never cross.' },
     { need: 'A client can see its request being worked on', object: 'room', why: 'A long, wide, light room with an open floor: from the near end a client sees the pods, the verifier and the request board at once.' },
   ],
   zones: [
-    { name: 'Entry band', where: 'the first 2.5 m of the room: requests in on the left, finished work out on the right', holds: ['door', 'reception_desk', 'handover_counter', 'seat'] },
+    { name: 'Entry band', where: 'the first 2.5 m of the room: requests in on the left, finished work out on the right', holds: ['door', 'reception_desk', 'reception_desk', 'seat'] },
     { name: 'Help line', where: 'along the left wall', holds: ['control_console', 'display_sheet', 'seat'] },
     { name: 'Team pods', where: 'the middle of the floor, three pods in a zigzag', holds: ['work_desk', 'seat', 'display_sheet', 'floor_marking'] },
     { name: 'Project rooms', where: 'along the right wall, behind glass', holds: ['partition', 'door', 'meeting_table', 'seat', 'display_sheet'] },
-    { name: 'Verifier\'s floor', where: 'the last 3 m, behind the rail, under the request board', holds: ['guard_rail', 'verify_bench', 'seat', 'display_sheet', 'floor_marking'] },
+    { name: 'Verifier\'s floor', where: 'the last 3 m, behind the rail, under the request board', holds: ['guard_rail', 'work_desk', 'seat', 'display_sheet', 'floor_marking'] },
   ],
   room: { theme: 'amber', depth: 'long', width: 'wide', ceiling: 'octa', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.5 },
   draw(K) {
@@ -46,7 +46,7 @@ SPACE('biz.client_service', {
     K.door('door', 0, 0, 2.2);                                        // the way in, open
     K.counter('reception_desk', -hw * 0.55, 1.0, 2.2, { label: 'REQUESTS' });
     K.seat('seat', -hw * 0.55 + 0.7, 2.3);                            // the Nous who takes requests
-    K.counter('handover_counter', hw * 0.55, 1.0, 2.2, { label: 'HAND-OVER' });
+    K.counter('reception_desk', hw * 0.55, 1.0, 2.2, { label: 'HAND-OVER' });
     K.seat('seat', hw * 0.55 + 0.7, 2.3);                             // the Nous who hands work over
     for (const s of [-1, 1]) for (const z of [0.75, 1.5]) K.seat('seat', s * (hw - 0.95), z);   // clients who wait
 
@@ -96,7 +96,7 @@ SPACE('biz.client_service', {
     K.rail('guard_rail', 0.9, zR, hw - 0.6, zR);                      // the gap in the middle is where work is passed in
     for (const e of [-1, 1]) {
       K.seat('seat', e * hw * 0.42, Dp - 2.45);
-      K.desk('verify_bench', e * hw * 0.42, Dp - 1.85, 2.2);
+      K.desk('work_desk', e * hw * 0.42, Dp - 1.85, 2.2);
       K.sign('VERIFIER', e * hw * 0.42, 1.3, zR);
     }
     K.backScreen('display_sheet', -hw * 0.5, hw * 0.5, 1.4, 2.8);     // the request board: numbers and states, never names

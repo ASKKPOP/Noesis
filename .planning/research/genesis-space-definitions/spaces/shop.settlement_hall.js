@@ -14,7 +14,7 @@ SPACE('shop.settlement_hall', {
     { need: 'Each party sees exactly what its own wallet is about to sign', object: 'kiosk', why: 'Show-only signing stations in pairs, A and B: each shows the text and the amount, and the party signs in its own wallet. The station holds no key and signs nothing.' },
     { need: 'Both sides see the moment the deal is signed by both', object: 'light_ring', why: 'A ring of light in the deck between station A and station B comes on when both signatures have arrived.' },
     { need: 'Two sides work out a contract or a dispute without being overheard', object: 'partition', why: 'Booths at the far end with glass fronts, solid dividers and a shut door each: the hall can see a booth is in use, not what is said.' },
-    { need: 'The two sides face each other as equals with the text between them', object: 'booth_table', why: 'A booth table is a low table on a pedestal in each booth; one side sits left, the other right, and the contract sheet is at its head.' },
+    { need: 'The two sides face each other as equals with the text between them', object: 'counter', why: 'A booth table is a low table on a pedestal in each booth; one side sits left, the other right, and the contract sheet is at its head.' },
     { need: 'Clerks, parties in a booth and parties who wait for the other side can sit', object: 'seat', why: 'One seat behind each desk, four at each booth table, and a row between the booths for a party whose other side has not come yet.' },
     { need: 'Nothing of value is kept here', object: 'room', why: 'An open, bright hall seen from the near end to far wall, with no locked store: there is nowhere to hold a key or a coin.' },
   ],
@@ -23,7 +23,7 @@ SPACE('shop.settlement_hall', {
     { name: 'Queue lanes', where: 'from the entry band to the counter line, two lanes on each side of the middle way', holds: ['guard_rail', 'floor_marking'] },
     { name: 'Counter line', where: 'across the hall at one third of its depth', holds: ['counter', 'seat', 'display_sheet'] },
     { name: 'Signing floor', where: 'behind the counter line, both sides of the middle way', holds: ['kiosk', 'light_ring', 'display_sheet'] },
-    { name: 'Contract and dispute booths', where: 'the last 5 m, contract booths on the left wall and dispute booths on the right', holds: ['partition', 'door', 'booth_table', 'seat', 'display_sheet'] },
+    { name: 'Contract and dispute booths', where: 'the last 5 m, contract booths on the left wall and dispute booths on the right', holds: ['partition', 'door', 'counter', 'seat', 'display_sheet'] },
   ],
   room: { theme: 'champagne', depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.47, frame: 'pads', centre: 0.34 },
   draw(K) {
@@ -81,7 +81,7 @@ SPACE('shop.settlement_hall', {
         if (i === 0) K.wall('partition', s * xg, s * hw, z0 + bd, 2.2);         // the solid divider between the two booths
         K.glass('partition', s * xg, z0 + 0.95, s * xg, z0 + bd, 2.2);         // the side toward the middle way; the first 0.95 m is the door
         K.door('door', s * xg, z0 + 0.05, 0.85, 1.9, { at: s * xg, closed: true });   // the booth's door, shut, in the glass line
-        K.table('booth_table', s * tx, z0 + 0.75, 0.9, 1.3);
+        K.table('counter', s * tx, z0 + 0.75, 0.9, 1.3);
         for (const dx of [-0.95, 0.95]) for (const dz of [1.1, 1.75]) K.seat('seat', s * tx + dx, z0 + dz);
         K.screen('display_sheet', s * tx - 0.7, s * tx + 0.7, 1.0, 2.0, z0 + bd - 0.1);   // the contract sheet at the head of the table
         K.sign((s < 0 ? 'CONTRACT ' : 'DISPUTE ') + (i + 1), s * tx, 2.4, z0);

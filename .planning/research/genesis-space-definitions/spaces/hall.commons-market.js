@@ -17,7 +17,7 @@ SPACE('hall.commons-market', {
     { need: 'A buyer checks that the good is what the offer sheet says, before it agrees', object: 'kiosk', why: 'Four check posts in the two far corners belong to the hall, not to a seller. The sample runs in the hall\'s sandbox, so both sides trust the result even though the seller is only here for a session.' },
     { need: 'The pair that settles is not crowded, yet the whole hall can watch', object: 'partition', why: 'Chest-high glass in a round, from the opening to the far wall. You see over it and through it, but you do not lean in.' },
     { need: 'Each side sees exactly what its own wallet is about to sign', object: 'kiosk', why: 'Two show-only posts, A and B, inside the round. Each shows the terms and the amount, and each side signs in its own wallet. A post holds no key and signs nothing.' },
-    { need: 'The good is in plain view of both sides while they sign', object: 'settlement_table', why: 'A settlement table is a small round table on a pedestal in the middle of the round. The good, or its handover record, lies on it between post A and post B until both have signed.' },
+    { need: 'The good is in plain view of both sides while they sign', object: 'counter', why: 'A settlement table is a small round table on a pedestal in the middle of the round. The good, or its handover record, lies on it between post A and post B until both have signed.' },
     { need: 'Both sides, and the hall, see the moment the trade is done', object: 'light_ring', why: 'A ring of light in the deck round the settlement table comes on when both signatures have arrived.' },
   ],
   zones: [
@@ -25,7 +25,7 @@ SPACE('hall.commons-market', {
     { name: 'The shared bench', where: 'down the middle of the hall, from 3 m from the near end to the opening', holds: ['counter', 'shelf', 'display_sheet'] },
     { name: 'Two aisles', where: 'both sides of the bench, between the bench and the walls', holds: ['floor_marking', 'display_sheet'] },
     { name: 'Check corners', where: 'the far left and far right corners', holds: ['kiosk', 'floor_marking', 'display_sheet'] },
-    { name: 'Settlement point', where: 'the far end, on the centre line, at the head of the bench', holds: ['floor_marking', 'partition', 'kiosk', 'settlement_table', 'light_ring'] },
+    { name: 'Settlement point', where: 'the far end, on the centre line, at the head of the bench', holds: ['floor_marking', 'partition', 'kiosk', 'counter', 'light_ring'] },
   ],
   room: { theme: 'nostromo', depth: 'long', width: 'medium', ceiling: 'barrel', light: 'troughs', floor: 'tiles', floorTone: 'cream', palette: 'coral', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.4 },
   draw(K) {
@@ -90,7 +90,7 @@ SPACE('hall.commons-market', {
       K.glass('partition', s * R * Math.sin(a0), zs - R * Math.cos(a0), s * R * Math.sin(a1), zs - R * Math.cos(a1), 1.3);
     }
     K.floorRing('light_ring', 0, zs, 1.6);
-    K.roundTable('settlement_table', 0, zs - 0.1, 0.55);
+    K.roundTable('counter', 0, zs - 0.1, 0.55);
     for (const [s, tag] of [[-1, 'A'], [1, 'B']]) {
       K.box('kiosk', s * 1.1 - 0.25, s * 1.1 + 0.25, 0, 1.15, zs + 0.2, zs + 0.7, { edge: true });
       K.screen('kiosk', s * 1.1 - 0.3, s * 1.1 + 0.3, 1.25, 1.85, zs + 0.45);

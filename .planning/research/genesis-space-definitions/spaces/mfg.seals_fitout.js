@@ -14,7 +14,7 @@ SPACE('mfg.seals_fitout', {
     { need: 'A seal ring is formed to a hatch\'s size, and a sheet is cut to a panel\'s size, the same way every time', object: 'fabricator', why: 'On the left, two round mould presses (a large and a small one) are fed with seal compound from the tank that stands between them. On the right, a cutter bridge rides over each cutting table.' },
     { need: 'A piece lies flat and still while it is cut, trimmed or put together', object: 'workbench', why: 'Two cutting tables under the cutter bridges, one bench where a pressed seal is trimmed and measured, and one bench where cut panels are edge-coated and joined into a cabinet.' },
     { need: 'A full sheet is lifted onto the table, and a cabinet is held square while it is joined', object: 'robot_arm', why: 'One arm on the aisle side of the first cutting table and one at the cabinet bench: a sheet is too wide to carry across a walkway without bending it.' },
-    { need: 'A fresh seal and a freshly coated panel set hard before anything touches them', object: 'drying_rack', why: 'A drying rack holds wet pieces apart in moving air. Seals lie on round tiered trees; panels stand on edge in low slotted racks, so no face touches another.' },
+    { need: 'A fresh seal and a freshly coated panel set hard before anything touches them', object: 'storage_rack', why: 'A drying rack holds wet pieces apart in moving air. Seals lie on round tiered trees; panels stand on edge in low slotted racks, so no face touches another.' },
     { need: 'Air moves across the wet pieces so that they all dry at the same rate', object: 'fan_housing', why: 'One fan unit on each side wall, as long as the drying band, blows along the trees and the slots.' },
     { need: 'No piece reaches the finished goods without the fit check', object: 'guard_rail', why: 'A rail runs from the fit check to both side walls, with a shut door in the gap between its two runs, so that door is the only way into the finished-goods end.' },
     { need: 'Panels and cabinets go out packed, one order to a crate', object: 'cargo_crate', why: 'Large finished pieces are packed in closed crates on the out pad and wait there until they are sent on to the module they were made for.' },
@@ -25,7 +25,7 @@ SPACE('mfg.seals_fitout', {
     { name: 'Seal line (round work)', where: 'the left side, front to back: a large press, the tank and a small press in one row, the mould cabinet on the wall beside them, then the trim bench', holds: ['storage_rack', 'fabricator', 'workbench'] },
     { name: 'Sheet line (flat work)', where: 'the right side, front to back: two cutting tables under their cutter bridges, then the cabinet bench', holds: ['workbench', 'fabricator', 'robot_arm'] },
     { name: 'Aisle', where: 'a painted lane down the middle, from the near end to the test frame', holds: ['floor_marking'] },
-    { name: 'Drying band', where: 'across both lines, the 3 m before the test frame: seal trees on the left, panel racks on the right, a fan on each wall', holds: ['drying_rack', 'fan_housing', 'floor_marking'] },
+    { name: 'Drying band', where: 'across both lines, the 3 m before the test frame: seal trees on the left, panel racks on the right, a fan on each wall', holds: ['storage_rack', 'fan_housing', 'floor_marking'] },
     { name: 'Fit check and finished goods', where: 'the last 3.6 m: the fit check and its rail with a shut door, then shelves on the left and the out pad on the right', holds: ['guard_rail', 'door', 'display_sheet', 'storage_rack', 'cargo_crate', 'floor_marking'] },
   ],
   room: { theme: 'cupola', depth: 'long', width: 'medium', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'terracotta', palette: 'rose', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.5 },
@@ -90,18 +90,18 @@ SPACE('mfg.seals_fitout', {
     }
     for (const x of [-2.2, -(hw - 2.15)]) for (const dz of [0.45, 1.85]) {   // four trees: a post with four round tiers, seals lying on each
       const z = zD + dz;
-      K.cyl('drying_rack', x, z, 0.07, 0, 1.6);
-      for (const y of [0.45, 0.8, 1.15, 1.5]) K.cyl('drying_rack', x, z, 0.42, y, y + 0.07, { color: SEAL });
+      K.cyl('storage_rack', x, z, 0.07, 0, 1.6);
+      for (const y of [0.45, 0.8, 1.15, 1.5]) K.cyl('storage_rack', x, z, 0.42, y, y + 0.07, { color: SEAL });
     }
     K.sign('SEALS DRYING', xL, 2.3, zD + 0.45);
     for (let r = 0; r < 2; r++) {                                            // two slotted racks: a base, two end posts, a top rail, panels on edge
       const z = zD + r * 1.6, x0 = 1.7, x1 = hw - 1.8;
-      K.box('drying_rack', x0, x1, 0, 0.2, z, z + 0.7, { detail: false });
-      for (const x of [x0, x1]) K.pipe('drying_rack', [x, 0.2, z + 0.35], [x, 1.3, z + 0.35], 3);
-      K.pipe('drying_rack', [x0, 1.3, z + 0.35], [x1, 1.3, z + 0.35], 3);
+      K.box('storage_rack', x0, x1, 0, 0.2, z, z + 0.7, { detail: false });
+      for (const x of [x0, x1]) K.pipe('storage_rack', [x, 0.2, z + 0.35], [x, 1.3, z + 0.35], 3);
+      K.pipe('storage_rack', [x0, 1.3, z + 0.35], [x1, 1.3, z + 0.35], 3);
       for (let x = x0 + 0.22, i = 0; x < x1 - 0.15; x += 0.3, i++) {
         if (K.rnd('slot' + r + ':' + i) > 0.9) continue;                     // a slot that is empty just now
-        K.box('drying_rack', x - 0.03, x + 0.03, 0.2, 0.85 + 0.35 * K.rnd('panel' + r + ':' + i), z + 0.05, z + 0.65, { color: SHEET, detail: false });
+        K.box('storage_rack', x - 0.03, x + 0.03, 0.2, 0.85 + 0.35 * K.rnd('panel' + r + ':' + i), z + 0.05, z + 0.65, { color: SHEET, detail: false });
       }
     }
     K.sign('PANELS DRYING', xR, 2.65, zD);

@@ -20,7 +20,7 @@
       {"part": "display_sheet", "count": "9", "role": "All runs, lane load and station feed on the far wall; wing routes on the side walls; the run-state sheet; the route sheet."},
       {"part": "light_ring", "count": "6, one per console", "role": "Grows bright when a console's runs fall late, seen from the bridge."},
       {"part": "meeting_table", "count": "1", "role": "The planning table on the bridge, low enough to look over at the boards."},
-      {"part": "watch_bridge", "count": "1 raised deck with 2 steps", "role": "Lets planners and the duty lead see every board over the dispatchers."},
+      {"part": "column_platform", "count": "1 raised deck with 2 steps", "role": "Lets planners and the duty lead see every board over the dispatchers."},
       {"part": "work_desk", "count": "1", "role": "The duty desk, which shares out the runs and answers for late ones."},
       {"part": "guard_rail", "count": "6 glass lengths", "role": "Edges the bridge, open only at its two steps."},
       {"part": "floor_marking", "count": "4", "role": "The client's spot at the counter, the end of the visitors' band, and the free centre aisle."}

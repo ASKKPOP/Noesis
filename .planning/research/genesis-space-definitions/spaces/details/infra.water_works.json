@@ -14,7 +14,7 @@
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The counter where every visitor is logged before it walks between running machines."},
       {"part": "door", "count": "1: the way in, open", "role": "The open pressure door at the near end, where every visitor comes in; nothing inside is closed off."},
-      {"part": "water_tank", "count": "4 (two per line)", "role": "A dark tank holds used water at the near end; a pale tank holds clean water by the far wall."},
+      {"part": "life_support_unit", "count": "4 (two per line)", "role": "A dark tank holds used water at the near end; a pale tank holds clean water by the far wall."},
       {"part": "life_support_unit", "count": "10 (five per line)", "role": "The treatment steps in order: a strainer cabinet, a boiler drum and its cooler, two polishing columns."},
       {"part": "pipe_run", "count": "a feed and a return per line, a crossover, two outlets", "role": "Moves water from step to step, sends failed water round again, and lets clean water leave."},
       {"part": "battery_bank", "count": "2", "role": "One per line, so a fault on one line never stops the other's pumps."},

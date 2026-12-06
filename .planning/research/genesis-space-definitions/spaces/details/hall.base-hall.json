@@ -16,7 +16,7 @@
       {"part": "display_sheet", "count": "1 notice at the near end", "role": "Shows the build job, the wage and the rule that the hall stays open to all; it never shows a name."},
       {"part": "floor_marking", "count": "1 dashed outline, 4 corner marks, ticks every metre, 2 axes", "role": "Shows exactly which part of the deck is the plot and lets the builder measure on it."},
       {"part": "light_ring", "count": "1, where the axes cross", "role": "The datum: the one point every measure on the plot starts from."},
-      {"part": "anchor_point", "count": "20 plates, 4 across and 5 rows deep", "role": "Flat socket plates where the hall's truss columns will later be bolted down."},
+      {"part": "floor_marking", "count": "20 plates, 4 across and 5 rows deep", "role": "Flat socket plates where the hall's truss columns will later be bolted down."},
       {"part": "pipe_run", "count": "a power line, a data line, a coolant supply and return; capped stubs (3 power, 5 data, 2 coolant)", "role": "Power, data and coolant for the hall to come, all closed until a builder joins them."}
     ],
     "later": [

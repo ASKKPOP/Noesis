@@ -18,9 +18,9 @@
       {"part": "kiosk", "count": "3", "role": "Hall-owned trial posts, so neither side runs the test alone."},
       {"part": "floor_marking", "count": "3 tester boxes, 1 watch field", "role": "One tester at a post at a time; watchers stand in the field before the show deck."},
       {"part": "seat", "count": "9 seats, 4 benches", "role": "One behind the hall desk and each counter; a curved bench round each deal table."},
-      {"part": "deal_table", "count": "4", "role": "Small round tables with the offer sheet between the two sides."},
+      {"part": "counter", "count": "4", "role": "Small round tables with the offer sheet between the two sides."},
       {"part": "light_ring", "count": "4", "role": "Lit round an island while a talk is under way, so others pass outside it."},
-      {"part": "show_deck", "count": "1", "role": "A low raised deck in the far right corner from which a seller shows a release to many buyers."},
+      {"part": "shelf", "count": "1", "role": "A low raised deck in the far right corner from which a seller shows a release to many buyers."},
       {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between the hall desk and the list of offers; nothing in the hall is behind a shut door."}
     ],
     "later": [

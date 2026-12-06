@@ -24,6 +24,9 @@ const THEMES = ['pewter', 'glacier', 'nostromo', 'lab', 'deco', 'cupola', 'amber
 // `door` (the builder requires one in every zone); the border post's `entry_gate` is a part too. Other gate, portal, hatch
 // or airlock kinds are still refused.
 const DOORISH = /(gate|portal|hatch|airlock)/i, DOOR_OK = new Set(['entry_gate']);
+// The builder's closed part catalog (packages/model/src/catalog.ts, 2026-12-06) plus the 7 kinds its PR adds on the
+// operator's ok (2026-12-06). A design may draw only these kinds, so the builder can build it.
+const BUILDER_KINDS = new Set(['corridor_panel','wall_rib','window','door','seat','light_ring','light','display_sheet','round_wall','compute_column','column_platform','console_table','reception_desk','work_desk','meeting_table','partition','counter','shelf','kiosk','fabricator','workbench','storage_rack','robot_arm','server_rack','battery_bank','life_support_unit','pipe_run','assembly_seat','speaker_dais','vote_display','records_archive','power_core','turbine_generator','switchgear','control_console','library_stack','service_desk','police_desk','info_wall','search_terminal','passport_booth','entry_gate', 'floor_marking', 'guard_rail', 'cargo_crate', 'gantry_crane', 'fan_housing', 'conveyor', 'truss_column']);
 const BANNED = /\b(gates?|windows?|kitchen|bed|beds|bedroom|sofa|couch|rug|curtain|toilet|bathroom|restroom|shower|coffee|tea|cafe|café|food|snack|restaurant|garden|flowers?|plants?|toys?|shoes|lobby|lounge|house|apartment|roof|chimney|street|yellow|green|human body)\b/i;
 const DEPTH = { short: 12, medium: 15, long: 19 }, WIDTH = { narrow: 4.6, medium: 5.6, wide: 6.6 }, H = 4.5;
 
@@ -106,6 +109,7 @@ for (const id of process.argv.slice(2)) {
   if (roomNeeds > 2) problems.add('at most 2 needs may be met by the room itself (object: "room")');
   for (const o of objects) if (DOORISH.test(o) && !DOOR_OK.has(o)) problems.add(`object "${o}" is a gate, portal, hatch or airlock: a room's way in is a \`door\` part (operator 2026-12-06)`);
   // operator 2026-12-06: every room has a door (the builder's ZONE_REQUIRED lists `door` for every zone)
+  for (const o of objects) if (o !== 'room' && !BUILDER_KINDS.has(o)) problems.add(`object "${o}" is not a builder part kind: use one of the builder's kinds (operator 2026-12-06)`);
   if (!objects.has('door')) problems.add('no need has the object "door": every room has a door (operator 2026-12-06)');
   const text = JSON.stringify({ n: def.name, p: def.purpose, u: def.users, needs: def.needs, zones: def.zones });
   // "portal" as a doorway is refused; "Portal" (capital P) is the Noēsis Portal, the system's name, and stays

@@ -55,12 +55,12 @@
         "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."
       },
       {
-        "part": "approval_tray",
+        "part": "console_table",
         "count": "2",
         "role": "One for offers waiting for a yes, one for payments waiting for a yes."
       },
       {
-        "part": "compute_rack",
+        "part": "server_rack",
         "count": "1",
         "role": "Shows the labor the column has spent on each job; it is not a second column."
       },
@@ -75,7 +75,7 @@
         "role": "Shows each job as a row moving along the line; sums only, never a key."
       },
       {
-        "part": "dues_terminal",
+        "part": "console_table",
         "count": "1 with its screen",
         "role": "Works out and files dues before a payment is approved."
       },

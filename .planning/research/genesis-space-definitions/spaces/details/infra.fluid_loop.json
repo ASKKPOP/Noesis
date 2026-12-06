@@ -13,7 +13,7 @@
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The counter where a wing operator reports a leak or asks about a connection."},
       {"part": "door", "count": "1: the way in, open", "role": "The open pressure door at the near end, where every Nous comes in; nothing inside is closed off."},
-      {"part": "pump_unit", "count": "12 (six pairs)", "role": "A new part: a round sealed casing with its motor on top. One of each pair runs, the other waits ready."},
+      {"part": "life_support_unit", "count": "12 (six pairs)", "role": "A new part: a round sealed casing with its motor on top. One of each pair runs, the other waits ready."},
       {"part": "light_ring", "count": "6", "role": "A ring in the deck round each running pump, so anyone sees which one of a pair is working."},
       {"part": "pipe_run", "count": "an in and out pipe on each wall, a branch per pump", "role": "Brings fluid in from the wings and sends it back out."},
       {"part": "life_support_unit", "count": "4", "role": "Filters the fluid and takes the gas out; on the right wall it is the water treatment."},

@@ -11,7 +11,7 @@ SPACE('mfg.print_farm', {
     { need: 'A client sees at once where it comes in, beside the job counter', object: 'door', why: 'One pressure door at the near end, left of the job counter, stands open. Nothing in the farm is private, so no door is shut.' },
     { need: 'Everyone can see where each job is, and a maker can see how far each print has come', object: 'display_sheet', why: 'A queue board on the wall by the counter lists jobs by number and step, never by name. A small monitor on each printer shows its layer count, and one at the check bench shows the drawing to measure against.' },
     { need: 'Powder and wire are kept dry and sorted by material, close to the printers that use them', object: 'storage_rack', why: 'Tall sealed cabinets line the left wall: powder canisters beside the powder rows, wire spools beside the wire rows.' },
-    { need: 'Every printer gets its feedstock without anyone carrying it across the floor, and loose powder goes back to the store', object: 'feed_line', why: 'A feed line is an overhead pipe: one runs from the store over each row with a drop into every printer, and one returns loose powder from the cleaning bench to the store.' },
+    { need: 'Every printer gets its feedstock without anyone carrying it across the floor, and loose powder goes back to the store', object: 'pipe_run', why: 'A feed line is an overhead pipe: one runs from the store over each row with a drop into every printer, and one returns loose powder from the cleaning bench to the store.' },
     { need: 'A part is built from its drawing, many jobs at once', object: 'fabricator', why: 'Five enclosed printers stand in each row across the room, each with a lit build chamber behind a glass front. Each builds on a removable plate that leaves the printer with the finished part on it.' },
     { need: 'The heat of the printing is taken away before it builds up', object: 'fan_housing', why: 'A duct along the top of each row draws hot air into a fan unit on the right wall; this room is the first to slow down when the station is short of heat headroom.' },
     { need: 'A finished plate is lifted out of its printer without being carried down an aisle', object: 'gantry_crane', why: 'One beam over the aisle in front of each row, spanning from the store wall to the fan wall, with a hoist that lifts a plate and sets it on the conveyor.' },
@@ -23,10 +23,10 @@ SPACE('mfg.print_farm', {
   ],
   zones: [
     { name: 'Job counter', where: 'the first 2 m of the room, on the right, beside the open door', holds: ['door', 'reception_desk', 'display_sheet'] },
-    { name: 'Store wall', where: 'the left wall, from the counter band to the unload strip, with the walkway beside it', holds: ['storage_rack', 'feed_line', 'floor_marking'] },
-    { name: 'Printer rows', where: 'four rows across the middle of the room, each with an aisle in front of it', holds: ['fabricator', 'display_sheet', 'feed_line', 'gantry_crane'] },
+    { name: 'Store wall', where: 'the left wall, from the counter band to the unload strip, with the walkway beside it', holds: ['storage_rack', 'pipe_run', 'floor_marking'] },
+    { name: 'Printer rows', where: 'four rows across the middle of the room, each with an aisle in front of it', holds: ['fabricator', 'display_sheet', 'pipe_run', 'gantry_crane'] },
     { name: 'Fan wall and belt', where: 'the right side: the conveyor next to the row ends, the fan units on the wall behind it', holds: ['conveyor', 'fan_housing'] },
-    { name: 'Unload strip', where: 'the last 2.5 m before the far wall: belt end, two arms, two benches, then goods out in the left corner', holds: ['robot_arm', 'workbench', 'display_sheet', 'feed_line', 'cargo_crate', 'floor_marking'] },
+    { name: 'Unload strip', where: 'the last 2.5 m before the far wall: belt end, two arms, two benches, then goods out in the left corner', holds: ['robot_arm', 'workbench', 'display_sheet', 'pipe_run', 'cargo_crate', 'floor_marking'] },
   ],
   room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'indigo', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.5 },
   draw(K) {
@@ -55,10 +55,10 @@ SPACE('mfg.print_farm', {
       K.wallUnit('storage_rack', -1, z - 1.0, 1.3, { style: powder ? 'stack' : 'rack', tall: true });
       K.wallUnit('storage_rack', -1, z + 0.5, 1.3, { style: powder ? 'stack' : 'rack', tall: true });
       // the feed line: out of the store, over the walkway, along the row, a drop into each printer
-      K.pipe('feed_line', [xS, 2.9, z + 0.3], [px0 + (nP - 1) * pp, 2.9, z + 0.3], 4);
+      K.pipe('pipe_run', [xS, 2.9, z + 0.3], [px0 + (nP - 1) * pp, 2.9, z + 0.3], 4);
       for (let i = 0; i < nP; i++) {
         const x = px0 + i * pp;
-        K.pipe('feed_line', [x, 2.9, z + 0.3], [x, 1.95, z + 0.3], 2);
+        K.pipe('pipe_run', [x, 2.9, z + 0.3], [x, 1.95, z + 0.3], 2);
         K.box('fabricator', x - pw / 2, x + pw / 2, 0, 1.95, z, z + 1.1, { edge: true });
         K.glass('fabricator', x - 0.45, z - 0.02, x + 0.45, z - 0.02, 0.75, 0.45);     // the lit build chamber's glass front
         K.screen('display_sheet', x - 0.3, x + 0.3, 1.35, 1.75, z - 0.03);              // this print's layer count
@@ -87,10 +87,10 @@ SPACE('mfg.print_farm', {
     K.arm('robot_arm', hw - 4.3, zU, 1);                                  // takes the plate off the belt end
     const xb1 = hw - 6.1, xb2 = hw - 9.6;
     K.table('workbench', xb1, zU - 0.5, 1.4, 1.0);
-    K.box('feed_line', xb1 - 0.6, xb1 + 0.6, 1.9, 2.2, zU - 0.3, zU + 0.3);   // the suction hood over the cleaning bench
-    K.pipe('feed_line', [xb1, 2.2, zU], [xb1, 2.9, zU], 4);
-    K.pipe('feed_line', [xb1, 2.9, zU], [-(hw - 1.0), 2.9, zU], 4);
-    K.pipe('feed_line', [-(hw - 1.0), 2.9, zU], [-(hw - 1.0), 2.9, zRn + 1.8], 4);   // loose powder back to the store
+    K.box('pipe_run', xb1 - 0.6, xb1 + 0.6, 1.9, 2.2, zU - 0.3, zU + 0.3);   // the suction hood over the cleaning bench
+    K.pipe('pipe_run', [xb1, 2.2, zU], [xb1, 2.9, zU], 4);
+    K.pipe('pipe_run', [xb1, 2.9, zU], [-(hw - 1.0), 2.9, zU], 4);
+    K.pipe('pipe_run', [-(hw - 1.0), 2.9, zU], [-(hw - 1.0), 2.9, zRn + 1.8], 4);   // loose powder back to the store
     K.sign('CLEAN', xb1, 1.2, zU - 0.5);
     K.arm('robot_arm', hw - 8.0, zU, 1);                                  // turns the part while supports are cut away
     K.table('workbench', xb2, zU - 0.5, 1.4, 1.0);

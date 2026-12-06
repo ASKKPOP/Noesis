@@ -20,7 +20,7 @@
       {"part": "conveyor", "count": "1", "role": "The roller line down the middle of the hall, from the stock end to the ship end. Every station stands on it."},
       {"part": "fabricator", "count": "1", "role": "The press that straddles the line at the first station and shapes raw stock into frame members."},
       {"part": "robot_arm", "count": "4", "role": "One facing pair joins members into a frame; a second pair fits a housing onto it."},
-      {"part": "gauge_frame", "count": "1", "role": "A lit frame across the line that scans every piece against its design. Nothing reaches the ship end without passing under it."},
+      {"part": "workbench", "count": "1", "role": "A lit frame across the line that scans every piece against its design. Nothing reaches the ship end without passing under it."},
       {"part": "guard_rail", "count": "both sides of the line", "role": "Keeps walkers away from the press and arms, with a 1.2 m opening between stations and a cross rail at each end."},
       {"part": "gantry_crane", "count": "8 columns, 2 runways, 2 bridges", "role": "One bridge lowers stock onto the line head; the other lifts finished work over the far rail to the ship pad."},
       {"part": "storage_rack", "count": "7", "role": "Stock, press dies, tool heads, joining stock, housing panels and finished frames, each beside the step that uses it."},

@@ -61,7 +61,7 @@
         "role": "The sight lane down the middle and the two dashed Bay outlines."
       },
       {
-        "part": "observatory",
+        "part": "display_sheet",
         "count": "1 raised deck with 2 side-wall camera screens",
         "role": "Gives the view on three sides: Grid camera left, Earth camera right, hull-camera screen ahead."
       },

@@ -20,7 +20,7 @@
       {"part": "life_support_unit", "count": "8", "role": "Cooling columns on the side walls that chill water and pass heat to the hull."},
       {"part": "pipe_run", "count": "a header per side, a branch per record block, one cross pipe", "role": "Carries chilled water to every rack; the cross pipe lets either side feed the other."},
       {"part": "battery_bank", "count": "4", "role": "Tall banks at the far end that carry the racks through a short gap in power."},
-      {"part": "cable_tray", "count": "2", "role": "A new part: open overhead trays carrying the trunk from the near end wall to the patch board."},
+      {"part": "pipe_run", "count": "2", "role": "A new part: open overhead trays carrying the trunk from the near end wall to the patch board."},
       {"part": "control_console", "count": "1", "role": "Where the keeper joins, moves or cuts a link, facing the boards with the spine behind."},
       {"part": "display_sheet", "count": "4", "role": "A row-load board on the rail for visitors; cooling, links and stored power on the far wall. None shows whose job or record is on a rack."}
     ],

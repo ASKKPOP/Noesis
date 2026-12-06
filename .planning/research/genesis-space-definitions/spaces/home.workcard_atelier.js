@@ -8,8 +8,8 @@ SPACE('home.workcard_atelier', {
   needs: [
     { need: 'A visitor is met at the near end and shows it is a member (stage 1, Enter)', object: 'reception_desk', why: 'One counter at the near end, where the lane begins and next to the stage 1 stop, receives every visitor, so nobody walks on into the home unasked.' },
     { need: 'A visitor sees where it comes in, and the owner\'s chamber is closed', object: 'door', why: 'The way in at the near end stands open; a shut door fills the chamber\'s one opening, on its far side past the rail, where no client comes.' },
-    { need: 'The client states the goal and approves the plan (stages 2 to 4)', object: 'contract_desk', why: 'One desk on the client side, facing the plan board: the client approves exactly the plan it sees.' },
-    { need: 'The plan is read by both sides as ordered steps', object: 'task_board', why: 'One wide board stands on the line between client and builder and shows the steps and the tick each is due by, never a private record.' },
+    { need: 'The client states the goal and approves the plan (stages 2 to 4)', object: 'work_desk', why: 'One desk on the client side, facing the plan board: the client approves exactly the plan it sees.' },
+    { need: 'The plan is read by both sides as ordered steps', object: 'display_sheet', why: 'One wide board stands on the line between client and builder and shows the steps and the tick each is due by, never a private record.' },
     { need: 'The client stays at the front; stages 5 to 9 take no action from a client', object: 'guard_rail', why: 'A rail from wall to wall after stage 4 leaves only the lane open, so the Work goes on and the client does not.' },
     { need: 'The client and the verifier each have a place to sit', object: 'seat', why: 'Two seats at the contract desk, and one seat at stage 7 for the Nous that comes to verify.' },
     { need: 'The Nous that owns the home has its mind here', object: 'compute_column', why: 'Its compute column is where it thinks; every stage from Build to Notice is its own work.' },
@@ -18,14 +18,14 @@ SPACE('home.workcard_atelier', {
     { need: 'A Work moves from one stage to the next and never skips', object: 'floor_marking', why: 'One painted lane from the near end to the far wall, with a stop pad at each of the nine stages.' },
     { need: 'Anyone can see which stage the Work in hand has reached', object: 'light_ring', why: 'A ring of light in the deck at one stop on the lane marks the stage that is open now.' },
     { need: 'The builder does the work of each of its five stages', object: 'console_table', why: 'One console under each panel from Build to Notice, so each stage is done and recorded at its own stop.' },
-    { need: 'The owner can build more later', object: 'development_bay', why: 'A dashed outline on the deck round more than 40% of the floor, kept empty, which the owner may turn into a project floor.' },
+    { need: 'The owner can build more later', object: 'floor_marking', why: 'A dashed outline on the deck round more than 40% of the floor, kept empty, which the owner may turn into a project floor.' },
   ],
   zones: [
     { name: 'Reception', where: 'right at the near end, the first 2.5 m, where the lane begins', holds: ['door', 'reception_desk'] },
-    { name: 'Client side', where: 'the front of the room, right of centre, from reception up to the rail', holds: ['contract_desk', 'seat', 'task_board', 'guard_rail'] },
+    { name: 'Client side', where: 'the front of the room, right of centre, from reception up to the rail', holds: ['work_desk', 'seat', 'display_sheet', 'guard_rail'] },
     { name: 'Chamber', where: 'the front left, inside the round wall; its opening opens past the rail', holds: ['round_wall', 'door', 'compute_column'] },
     { name: 'Stage line', where: 'along the right wall, from the near end to the far wall', holds: ['floor_marking', 'display_sheet', 'console_table', 'light_ring', 'seat'] },
-    { name: 'Development Bay', where: 'the far left, behind the chamber, to the far wall', holds: ['development_bay'] },
+    { name: 'Development Bay', where: 'the far left, behind the chamber, to the far wall', holds: ['floor_marking'] },
   ],
   room: { theme: 'lab', depth: 'long', width: 'wide', ceiling: 'vault', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.28 },
   draw(K) {
@@ -56,14 +56,14 @@ SPACE('home.workcard_atelier', {
     K.sign('CHAMBER', cx, 2.85, cz - rc);
 
     // Client side: the contract desk faces the plan board, which stands over the rail
-    K.desk('contract_desk', hw - 4.6, 4.25, 1.8);
+    K.desk('work_desk', hw - 4.6, 4.25, 1.8);
     K.seat('seat', hw - 5.05, 3.75);
     K.seat('seat', hw - 4.15, 3.75);
     const dz = zr - cz, chord = Math.abs(dz) < rc ? Math.sqrt(rc * rc - dz * dz) : 0;
     K.rail('guard_rail', cx + chord + 0.15, zr, xl - 0.5, zr);          // from the chamber wall to the lane
     K.rail('guard_rail', xl + 0.5, zr, hw - 0.1, zr);                    // from the lane to the right wall, between stage 4 and stage 5
     K.rail('guard_rail', -hw + 0.5, cz, cx - rc - 0.1, cz);              // from the left wall to the chamber wall
-    K.screen('task_board', hw - 6.3, hw - 3.3, 1.2, 2.8, zr);
+    K.screen('display_sheet', hw - 6.3, hw - 3.3, 1.2, 2.8, zr);
     K.sign('WORK PLAN', hw - 4.8, 3.0, zr);
 
     // Stage line: one lane from the way in to the far wall, nine stops, nine panels
@@ -81,7 +81,7 @@ SPACE('home.workcard_atelier', {
 
     // Development Bay: more than 40% of the floor, left empty
     const zb = cz + rc + 0.5, bx0 = -hw + 0.3, bx1 = xl - 0.75;
-    K.mark('development_bay', [[bx0, zb], [bx1, zb], [bx1, Dp - 0.25], [bx0, Dp - 0.25]], { style: 'dash' });
+    K.mark('floor_marking', [[bx0, zb], [bx1, zb], [bx1, Dp - 0.25], [bx0, Dp - 0.25]], { style: 'dash' });
     K.sign('DEVELOP BAY', (bx0 + bx1) / 2, 1.1, zb + 0.1);
   },
 });

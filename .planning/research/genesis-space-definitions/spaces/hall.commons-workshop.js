@@ -11,7 +11,7 @@ SPACE('hall.commons-workshop', {
   needs: [
     { need: 'A Nous books a bench place, a fabricator or a tool, and hands it back when done', object: 'reception_desk', why: 'One desk at the near end: every booking starts here and every hand-back ends here, so nothing leaves unseen.' },
     { need: 'A Nous sees where it comes in, and that only the keeper enters the tool corner', object: 'door', why: 'The way in stands open in the middle of the near end. A shut door in the back of the tool corner, behind the desk, is the keeper\'s way in, so tools leave only over the desk.' },
-    { need: 'Shared tools are lent out, and every tool comes back', object: 'tool_board', why: 'A tool board is a rack where each tool has its own marked place, so an empty place shows at once. The boards stand behind the desk, in the keeper\'s reach.' },
+    { need: 'Shared tools are lent out, and every tool comes back', object: 'storage_rack', why: 'A tool board is a rack where each tool has its own marked place, so an empty place shows at once. The boards stand behind the desk, in the keeper\'s reach.' },
     { need: 'Anyone sees what is free before asking', object: 'display_sheet', why: 'A glass board at the near end shows free, booked or running for each bench place and fabricator, never who booked it. Small monitors on the bench and by each fabricator show the time left.' },
     { need: 'Shared stock is in plain sight and one step from the work', object: 'storage_rack', why: 'Open racks line the left wall beside the bench. Long stock stands in a rack at the far end, and bins by the big table take left-over stock back.' },
     { need: 'Twelve makers do hand work side by side, and a large piece has room too', object: 'workbench', why: 'One long bench with twelve numbered places, six a side, so makers see and help each other. One big table at the far end holds a piece too large for a place.' },
@@ -24,7 +24,7 @@ SPACE('hall.commons-workshop', {
     { need: 'A maker carrying a piece knows the way in and the way back', object: 'floor_marking', why: 'One painted lane runs straight from the near end to the big-piece bay, and a dashed lane runs along the stock racks.' },
   ],
   zones: [
-    { name: 'Front desk and tool corner', where: 'the first 4 m of the room, on the left, with the keeper\'s shut door at the back of the corner', holds: ['reception_desk', 'seat', 'tool_board', 'guard_rail', 'door'] },
+    { name: 'Front desk and tool corner', where: 'the first 4 m of the room, on the left, with the keeper\'s shut door at the back of the corner', holds: ['reception_desk', 'seat', 'storage_rack', 'guard_rail', 'door'] },
     { name: 'Booking board', where: 'the first 3 m of the room, on the right, facing the near end', holds: ['display_sheet'] },
     { name: 'Main lane', where: 'straight ahead from the open door at the near end to the far bay', holds: ['door', 'floor_marking'] },
     { name: 'Stock wall', where: 'the whole left wall, past the tool corner', holds: ['storage_rack', 'floor_marking'] },
@@ -50,8 +50,8 @@ SPACE('hall.commons-workshop', {
     const xd = -(hw - 3.4), xe = xd + 1.3;
     K.counter('reception_desk', xd, 1.0, 2.6, { label: 'FRONT DESK' });
     K.seat('seat', xd, 2.5);                                             // the keeper
-    K.wallUnit('tool_board', -1, 1.0, 2.2, { style: 'cabinet' });        // tools on the wall, beside the desk
-    K.rack('tool_board', -(hw - 0.7), xe - 1.0, 3.3, 1.9, { depth: 0.5 });   // tools across the back, their front toward the keeper
+    K.wallUnit('storage_rack', -1, 1.0, 2.2, { style: 'cabinet' });        // tools on the wall, beside the desk
+    K.rack('storage_rack', -(hw - 0.7), xe - 1.0, 3.3, 1.9, { depth: 0.5 });   // tools across the back, their front toward the keeper
     K.door('door', xe - 0.5, 3.3, 0.9, 2.2, { closed: true });           // the keeper's door, shut
     K.sign('TOOLS', (xe - (hw - 0.7)) / 2, 2.15, 3.3);
     K.rail('guard_rail', xe, 1.75, xe, 3.3);

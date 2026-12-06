@@ -20,7 +20,7 @@
       {"part": "life_support_unit", "count": "7", "role": "Each unit cleans a share of the air, so one can stop while the others carry on."},
       {"part": "fan_housing", "count": "2", "role": "Two fan drums at the far wall: the left draws stale air in, the right sends fresh air out."},
       {"part": "pipe_run", "count": "two headers, a cross duct per unit, an oxygen line", "role": "Carries air from the fans to every unit and back, and oxygen from the tanks into the fresh header."},
-      {"part": "oxygen_tank", "count": "4", "role": "A new part: squat pressure tanks holding the oxygen added to the cleaned air."},
+      {"part": "life_support_unit", "count": "4", "role": "A new part: squat pressure tanks holding the oxygen added to the cleaned air."},
       {"part": "battery_bank", "count": "1", "role": "Keeps the fans turning when the station's power drops."},
       {"part": "server_rack", "count": "1", "role": "Controllers that run valves and fans the same way every hour and keep the air record."},
       {"part": "display_sheet", "count": "2", "role": "The wing board on the far wall shows each wing's air, never who lives there; a small sheet shows how full the tanks are."},

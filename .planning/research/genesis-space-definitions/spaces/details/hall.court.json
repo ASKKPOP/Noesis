@@ -18,11 +18,11 @@
       {"part": "seat", "count": "about 42", "role": "Three gallery rows, two seats behind each party stand, one for the clerk and one in each jury booth."},
       {"part": "partition", "count": "1 bar across the room, with the low door in its middle", "role": "Lets watchers see everything while keeping them out of the case."},
       {"part": "meeting_table", "count": "1", "role": "Holds the open file of the case being heard, so both sides work from the same pages."},
-      {"part": "party_stand", "count": "2", "role": "One for the charge and one for the answer, the same size and the same distance from the jury."},
+      {"part": "service_desk", "count": "2", "role": "One for the charge and one for the answer, the same size and the same distance from the jury."},
       {"part": "light_ring", "count": "1, between the stands", "role": "Lit when the verdict is given, face to face with the jury."},
       {"part": "control_console", "count": "1", "role": "Opens the charge, the answer, the vote and the verdict in order, and unseals the votes only when all are in."},
-      {"part": "jury_booth", "count": "7", "role": "Sealed cells with one-way panes: jurors see the court, the court cannot see them. Five used for a trial, all seven for an appeal."},
-      {"part": "vote_pad", "count": "7, one per booth", "role": "Where each juror casts its sealed vote alone."},
+      {"part": "partition", "count": "7", "role": "Sealed cells with one-way panes: jurors see the court, the court cannot see them. Five used for a trial, all seven for an appeal."},
+      {"part": "control_console", "count": "7, one per booth", "role": "Where each juror casts its sealed vote alone."},
       {"part": "display_sheet", "count": "4", "role": "Two above the booths show stage and votes in, never which way; one on each side wall shows the page being argued."}
     ],
     "later": [

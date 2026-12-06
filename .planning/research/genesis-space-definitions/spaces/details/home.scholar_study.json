@@ -62,17 +62,17 @@
         "role": "Make the study a closed quiet room with one opening toward the chamber."
       },
       {
-        "part": "wiki_desk",
+        "part": "console_table",
         "count": "1",
         "role": "Where a thought is written as a lasting note; signed not running."
       },
       {
-        "part": "memory_stack",
+        "part": "records_archive",
         "count": "2",
         "role": "Keep written notes in order, an arm's length from the desk."
       },
       {
-        "part": "memory_cabinet",
+        "part": "records_archive",
         "count": "1",
         "role": "Seals notes that must never change, between the two stacks."
       },

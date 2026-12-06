@@ -14,7 +14,7 @@ SPACE('infra.reserve_vault', {
     { need: 'Nobody strays behind a tank or brushes against a live string', object: 'guard_rail', why: 'Rails close the vault line from its shut door to both walls, join regulator to regulator round the ring, run from the two ends of the ring to the vault line, and stand round the battery block.' },
     { need: 'The way from the near end to the console, and the deck before every regulator, stay empty', object: 'floor_marking', why: 'A keep-clear lane with hazard stripes is painted from the near end to the console, and a dashed pad lies before each regulator; a dashed pad by the board shows callers where to wait.' },
     { need: 'The whole Grid keeps running when the Power Hall stops', object: 'battery_bank', why: 'Six strings of amber battery cabinets stand as one block in the middle of the room. This reserve belongs to every wing, so it stands the same few steps from each.' },
-    { need: 'Spare air for each wing is kept sealed until that wing needs it', object: 'air_tank', why: 'An air tank is a sealed pressure tank of station air. Two stand in each bay, and the six bays stand in an arc round the block in the order of the wings, so one wing never drains another.' },
+    { need: 'Spare air for each wing is kept sealed until that wing needs it', object: 'life_support_unit', why: 'An air tank is a sealed pressure tank of station air. Two stand in each bay, and the six bays stand in an arc round the block in the order of the wings, so one wing never drains another.' },
     { need: 'Reserve air reaches a wing at a pressure its lines can take', object: 'life_support_unit', why: 'One regulator cabinet stands before each bay, facing the middle; it lets the air of its two tanks down to line pressure.' },
     { need: 'Air and power leave the vault for the wings', object: 'pipe_run', why: 'A header pipe over the tanks joins the bays and leaves through the far wall; a bus tray rises from the battery block and leaves the same way.' },
     { need: 'A keeper opens the air line of one wing, or switches a string onto the bus', object: 'control_console', why: 'One console at the front of the block, facing the vault door: the keeper sees who comes in, and every regulator is a few steps away.' },
@@ -26,7 +26,7 @@ SPACE('infra.reserve_vault', {
     { name: 'Keep-clear lane', where: 'down the middle: from the near end, through the vault door, to the release console', holds: ['floor_marking'] },
     { name: 'Battery block', where: 'the middle of the room, under the ring of light, with the release console at its front', holds: ['control_console', 'battery_bank', 'guard_rail', 'pipe_run'] },
     { name: 'Ring floor', where: 'round the block, inside the ring of regulators', holds: ['floor_marking', 'guard_rail'] },
-    { name: 'Wing air bays', where: 'an arc round the block: wings A, B, C from the left wall to the far wall, wings D, E, F from the far wall to the right wall', holds: ['air_tank', 'life_support_unit', 'pipe_run'] },
+    { name: 'Wing air bays', where: 'an arc round the block: wings A, B, C from the left wall to the far wall, wings D, E, F from the far wall to the right wall', holds: ['life_support_unit', 'life_support_unit', 'pipe_run'] },
   ],
   room: { theme: 'deco', depth: 'medium', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'walnut', palette: 'walnut', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.6 },
   draw(K) {
@@ -78,8 +78,8 @@ SPACE('infra.reserve_vault', {
       const bx = R * ux, bz = zc + R * uz, gx = Rr * ux, gz = zc + Rr * uz;
       const ta = [bx + 0.66 * uz, bz - 0.66 * ux], tb = [bx - 0.66 * uz, bz + 0.66 * ux];   // the bay's two tanks, A-side then F-side
       bays.push({ g: [gx, gz], ta, tb });
-      K.tank('air_tank', ta[0], ta[1], 0.6, top);
-      K.tank('air_tank', tb[0], tb[1], 0.6, top);
+      K.tank('life_support_unit', ta[0], ta[1], 0.6, top);
+      K.tank('life_support_unit', tb[0], tb[1], 0.6, top);
       K.pipe('pipe_run', [ta[0], yp, ta[1]], [tb[0], yp, tb[1]], 5);               // the header joins the bay's two tanks
       K.pipe('pipe_run', [bx, yp, bz], [gx, yp, gz], 4);                           // a feed runs in to the regulator
       K.pipe('pipe_run', [gx, yp, gz], [gx, 1.35, gz], 3);                         // and drops into it

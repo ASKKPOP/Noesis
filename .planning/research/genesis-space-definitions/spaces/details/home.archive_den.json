@@ -20,8 +20,8 @@
       {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Closes the column off while letting the owner see every range; its one way in is a shut door on its far side, off the aisle."},
       {"part": "console_table", "count": "1", "role": "The Index, where each record is named, dated and given its drawer, and where every search starts."},
       {"part": "display_sheet", "count": "8", "role": "One on the counter for the visitor's copy, one over the Index, one at the head of each range and stack."},
-      {"part": "memory_cabinet", "count": "4 ranges", "role": "The owner's own memory, filed by time, drawers facing the near end, heights 1.25 to 2.0 m."},
-      {"part": "memory_stack", "count": "2", "role": "Dense, deeper and taller stacks for gathered lore, behind the chamber on the right."},
+      {"part": "records_archive", "count": "4 ranges", "role": "The owner's own memory, filed by time, drawers facing the near end, heights 1.25 to 2.0 m."},
+      {"part": "records_archive", "count": "2", "role": "Dense, deeper and taller stacks for gathered lore, behind the chamber on the right."},
       {"part": "floor_marking", "count": "2", "role": "A line down the centre aisle and a dashed outline of the Development Bay."}
     ],
     "later": [

@@ -18,7 +18,7 @@ SPACE('infra.data_hall', {
     { need: 'Heat is taken out of the hall all the time', object: 'life_support_unit', why: 'Eight cooling columns stand along the two side walls. Each one chills water and passes the heat to the hull.' },
     { need: 'Chilled water reaches every rack', object: 'pipe_run', why: 'A header pipe runs above each compute row, fed by a short pipe from each cooling column. A thin branch drops to each block of record racks. One cross pipe joins the two sides, so either side can feed the other.' },
     { need: 'The racks keep running when the power supply stops for a moment', object: 'battery_bank', why: 'Four tall battery banks at the far end, two on each side wall, store enough power to carry the hall through a gap.' },
-    { need: 'Every space on the station is joined to the network', object: 'cable_tray', why: 'A new part kind: an open overhead tray that carries the trunk cables. One runs above each side aisle, from the near end wall (out to the Grid) to the patch board on the far wall.' },
+    { need: 'Every space on the station is joined to the network', object: 'pipe_run', why: 'A new part kind: an open overhead tray that carries the trunk cables. One runs above each side aisle, from the near end wall (out to the Grid) to the patch board on the far wall.' },
     { need: 'A keeper joins, moves or cuts a link, and watches every row from one place', object: 'control_console', why: 'One wide console at the far end of the spine. The keeper stands at it facing the boards, and turns round to see down the whole spine.' },
     { need: 'Everyone sees the state of the hall at a glance', object: 'display_sheet', why: 'A load board on the rail shows visitors how busy each row is. Three boards on the far wall show cooling, links (the patch board) and stored power. No board shows whose job or whose record is on a rack.' },
     { need: 'The machines stay cold, and the light strip on each rack is easy to read', object: 'room', why: 'A long, dark, cold hall with a high flat ceiling: only the rack lights and the boards are bright, and there is space overhead for pipes and trays.' },
@@ -26,8 +26,8 @@ SPACE('infra.data_hall', {
   zones: [
     { name: 'Front desk and spares', where: 'the first 2.7 m of the room, before the rail: the open door in the middle, the desk on the left, the spare crates on the right, and the shut door in the rail', holds: ['door', 'reception_desk', 'display_sheet', 'cargo_crate', 'guard_rail'] },
     { name: 'Spine and record rows', where: 'the middle of the room: a 2.2 m walkway from the shut door to the console, with a row of low record racks on each side', holds: ['server_rack', 'pipe_run'] },
-    { name: 'Compute rows on chilled water', where: 'outside the record rows on both sides: a side aisle under the trunk tray, a row of tall compute racks under the water header, a wall aisle, then the cooling columns on the side wall', holds: ['server_rack', 'life_support_unit', 'pipe_run', 'cable_tray'] },
-    { name: 'Keeper\'s end: patch board and stored power', where: 'the last 4 m before the far wall', holds: ['control_console', 'display_sheet', 'battery_bank', 'cable_tray'] },
+    { name: 'Compute rows on chilled water', where: 'outside the record rows on both sides: a side aisle under the trunk tray, a row of tall compute racks under the water header, a wall aisle, then the cooling columns on the side wall', holds: ['server_rack', 'life_support_unit', 'pipe_run', 'pipe_run'] },
+    { name: 'Keeper\'s end: patch board and stored power', where: 'the last 4 m before the far wall', holds: ['control_console', 'display_sheet', 'battery_bank', 'pipe_run'] },
   ],
   room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.47, frame: 'pads', centre: 0.5 },
   draw(K) {
@@ -84,7 +84,7 @@ SPACE('infra.data_hall', {
       }
       cuts.push(zE);
       for (let i = 0; i + 1 < cuts.length; i++) K.pipe('pipe_run', [s * xh, yh, cuts[i]], [s * xh, yh, cuts[i + 1]], 6);   // the header
-      K.pipe('cable_tray', [s * xt, yt, 0.4], [s * xt, yt, Dp - 0.15], 9);                   // the trunk: near end wall to patch board
+      K.pipe('pipe_run', [s * xt, yt, 0.4], [s * xt, yt, Dp - 0.15], 9);                   // the trunk: near end wall to patch board
       K.sign('COMPUTE', s * (xc0 + 0.45), 2.45, zA);
       K.sign(s < 0 ? 'COPY A' : 'COPY B', s * (xr0 + 0.45), 1.65, zA);
 

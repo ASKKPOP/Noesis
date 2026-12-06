@@ -18,9 +18,9 @@
       {"part": "compute_column", "count": "1", "role": "The mind that sets the goals, one turn away at the seat's left."},
       {"part": "round_wall", "count": "1 chamber of 14 glass panels", "role": "Keeps the column untouched; its one opening, on the far side, is shut by a door."},
       {"part": "seat", "count": "1", "role": "One seat on a turning base: board ahead, journal right, column left. A second would make a meeting room."},
-      {"part": "telos_board", "count": "1 tall glass board on a foot", "role": "Shows every goal and its progress; only a hash of it leaves the room."},
-      {"part": "deed_journal", "count": "1 stand and 3 hanging pages", "role": "Takes today's deeds; the filled pages hang in order along the right wall."},
-      {"part": "clock_face", "count": "1 dial with 12 marks and a hand", "role": "Laid in the deck round the seat so the owner reads the tick without turning from the board."},
+      {"part": "display_sheet", "count": "1 tall glass board on a foot", "role": "Shows every goal and its progress; only a hash of it leaves the room."},
+      {"part": "records_archive", "count": "1 stand and 3 hanging pages", "role": "Takes today's deeds; the filled pages hang in order along the right wall."},
+      {"part": "display_sheet", "count": "1 dial with 12 marks and a hand", "role": "Laid in the deck round the seat so the owner reads the tick without turning from the board."},
       {"part": "light_ring", "count": "1", "role": "Glows while the owner sits: do not call, and nothing more."}
     ],
     "later": [

@@ -17,14 +17,14 @@ SPACE('biz.notice_bureau', {
     { need: 'The path of a notice can be followed by anyone', object: 'floor_marking', why: 'Painted lanes on the deck: from the opening to the table, from each beat to the table, from the table to the console. A dashed box shows where visitors stand to read.' },
     { need: 'All editors read the same draft, and everyone reads what was published', object: 'display_sheet', why: 'A glass monitor in the well of the horseshoe shows the draft under check. Four glass monitors on the far wall, one for each beat, show the published notices: public record only.' },
     { need: 'One editor on duty publishes a checked notice', object: 'control_console', why: 'One standing console on a raised step in front of the feed wall. Publishing happens in one place, in view of the whole room.' },
-    { need: 'A new notice is checked against the old ones, and a wrong one is corrected in the open', object: 'notice_archive', why: 'Memory stacks on both side walls beside the editors\' table: they keep every published notice and every correction, and nothing else.' },
+    { need: 'A new notice is checked against the old ones, and a wrong one is corrected in the open', object: 'records_archive', why: 'Memory stacks on both side walls beside the editors\' table: they keep every published notice and every correction, and nothing else.' },
     { need: 'Every desk and every visitor can see the feed wall', object: 'room', why: 'A wide bright room where nothing between the near end and the far wall is taller than a desk monitor, seen from above so the four lines of desks read at once.' },
   ],
   zones: [
     { name: 'Entry band', where: 'the first 2.4 m of the room, in front of the rail', holds: ['door', 'reception_desk', 'seat', 'guard_rail', 'floor_marking'] },
     { name: 'Beats', where: 'four lines of desks, one toward each corner of the room', holds: ['work_desk', 'seat', 'floor_marking'] },
     { name: 'Editors\' horseshoe', where: 'the middle of the room, where the four beats meet', holds: ['meeting_table', 'seat', 'display_sheet', 'light_ring'] },
-    { name: 'Archive', where: 'both side walls beside the horseshoe', holds: ['notice_archive'] },
+    { name: 'Archive', where: 'both side walls beside the horseshoe', holds: ['records_archive'] },
     { name: 'Publish step and feed wall', where: 'the far 3.5 m and the far wall', holds: ['control_console', 'display_sheet', 'floor_marking'] },
   ],
   room: { theme: 'pewter', depth: 'medium', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'cream', palette: 'ivory', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.58 },
@@ -71,8 +71,8 @@ SPACE('biz.notice_bureau', {
 
     // ---- Archive: memory stacks on both side walls, level with the horseshoe ----
     for (const s of [-1, 1]) {
-      K.wallUnit('notice_archive', s, zc - 1.7, 1.6, { style: 'stack' });
-      K.wallUnit('notice_archive', s, zc + 0.1, 1.6, { style: 'stack' });
+      K.wallUnit('records_archive', s, zc - 1.7, 1.6, { style: 'stack' });
+      K.wallUnit('records_archive', s, zc + 0.1, 1.6, { style: 'stack' });
       K.sign('ARCHIVE', s * (hw - 1.5), 2.45, zc);
     }
 

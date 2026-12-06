@@ -9,7 +9,7 @@ SPACE('infra.water_works', {
   needs: [
     { need: 'A visitor says why it came and is logged before it walks between running machines', object: 'reception_desk', why: 'One counter at the near end, so nobody walks the lines unannounced.' },
     { need: 'A visitor sees where it comes in, and that the whole gallery is open to walk', object: 'door', why: 'One pressure door in the middle of the near end stands open; visitors may walk the lines once logged, so nothing is closed off and no door is shut.' },
-    { need: 'Used water waits until a line can take it, and clean water waits until the station draws it', object: 'water_tank', why: 'A closed standing tank at each end of each line: a dark one for used water at the near end, a pale one for clean water by the far wall.' },
+    { need: 'Used water waits until a line can take it, and clean water waits until the station draws it', object: 'life_support_unit', why: 'A closed standing tank at each end of each line: a dark one for used water at the near end, a pale one for clean water by the far wall.' },
     { need: 'Used water is made clean in steps: strained, boiled off and caught again, then polished', object: 'life_support_unit', why: 'Three treatment units stand in that order along each wall (a strainer cabinet, a boiler drum with its cooler, two polishing columns), so the water\'s path is the room\'s length.' },
     { need: 'Water moves from step to step, failed water goes round again, and clean water leaves', object: 'pipe_run', why: 'Pipes hang overhead, clear of the walkway: a feed pipe and a thin return pipe along each line, one crossover with its valve in the middle, and two outlets through the far wall.' },
     { need: 'The pumps keep turning when the station\'s power dips', object: 'battery_bank', why: 'One bank for each line at the middle of its wall, so a fault on one line never stops the other.' },
@@ -23,8 +23,8 @@ SPACE('infra.water_works', {
   ],
   zones: [
     { name: 'Near end', where: 'the first 2.6 m of the room: the open door in the middle, the counter on the left, the water-path sheet on the right wall, the two inlet pipes overhead', holds: ['door', 'reception_desk', 'seat', 'display_sheet', 'pipe_run'] },
-    { name: 'Line A', where: 'the whole left wall, from the used tank at the near end to the clean tank by the far wall', holds: ['water_tank', 'life_support_unit', 'battery_bank', 'server_rack', 'display_sheet', 'guard_rail', 'pipe_run', 'floor_marking'] },
-    { name: 'Line B', where: 'the whole right wall: the same steps in the same order, mirrored', holds: ['water_tank', 'life_support_unit', 'battery_bank', 'server_rack', 'display_sheet', 'guard_rail', 'pipe_run', 'floor_marking'] },
+    { name: 'Line A', where: 'the whole left wall, from the used tank at the near end to the clean tank by the far wall', holds: ['life_support_unit', 'life_support_unit', 'battery_bank', 'server_rack', 'display_sheet', 'guard_rail', 'pipe_run', 'floor_marking'] },
+    { name: 'Line B', where: 'the whole right wall: the same steps in the same order, mirrored', holds: ['life_support_unit', 'life_support_unit', 'battery_bank', 'server_rack', 'display_sheet', 'guard_rail', 'pipe_run', 'floor_marking'] },
     { name: 'Control desk', where: 'the middle of the aisle, between the two battery banks and under the crossover', holds: ['control_console', 'seat', 'pipe_run', 'floor_marking'] },
     { name: 'Clean end', where: 'the far wall: the board, the header pipe that joins both clean tanks, and the two outlets', holds: ['display_sheet', 'pipe_run'] },
   ],
@@ -53,7 +53,7 @@ SPACE('infra.water_works', {
 
       // used water is held
       const zU = z + 0.75;
-      K.cyl('water_tank', s * xl, zU, 0.75, 0, 2.7, { color: '#76828f', band: true });
+      K.cyl('life_support_unit', s * xl, zU, 0.75, 0, 2.7, { color: '#76828f', band: true });
       K.sign(s < 0 ? 'LINE A' : 'LINE B', s * xl, 2.25, zU - 0.78);
       K.sign('USED', s * xl, 1.6, zU - 0.78);
       z += 1.5 + g1;
@@ -91,7 +91,7 @@ SPACE('infra.water_works', {
       // tested, then held clean
       const zC = z + 0.75, zT = zC - 0.87;
       reading(zC - 0.75, 'TEST');
-      K.tank('water_tank', s * xl, zC, 0.75, 2.7);
+      K.tank('life_support_unit', s * xl, zC, 0.75, 2.7);
       K.sign('CLEAN', s * (hw - 1.1), 2.5, zC - 0.78);
 
       // the feed pipe: in over the near end, along the line, out to the header on the far wall; a drop into each vessel

@@ -4,7 +4,7 @@ SPACE('hall.civic-center', {
   purpose: 'The public service hall of the Grid, owned by its Polis. Citizens and visitors bring their business to four desks: the DID Center, the Police desk, the Community desk and the Registry. A watch follows station traffic, berths and status. The library stacks and the records archive are open to all. It serves and records; it never makes law.',
   users: 'Clerk Nous at the DID Center, Community and Registry desks, Police officers, controllers on the watch, and every citizen Nous, Group and visiting person who has business with the Polis or comes to read.',
   needs: [
-    { need: 'A newcomer finds the right desk without asking anyone', object: 'deck_marking', why: 'Deck marking is paint on the deck: one line runs from the near end to the hub and one from the hub to each desk, a dashed box is the serving spot, and an outline shows where the watch floor begins.' },
+    { need: 'A newcomer finds the right desk without asking anyone', object: 'floor_marking', why: 'Deck marking is paint on the deck: one line runs from the near end to the hub and one from the hub to each desk, a dashed box is the serving spot, and an outline shows where the watch floor begins.' },
     { need: 'A Nous sees where it comes in, and which parts are closed to passers-by', object: 'door', why: 'The way in stands open in the middle of the near end. A shut door in the front of the complaint bay, right behind the Police desk, and a low shut door in the gap of the watch\'s glass line; the rest of the hall is open.' },
     { need: 'Identity, community matters and the register of Groups and land each have their own desk', object: 'service_desk', why: 'Three labelled desks (DID Center, Registry, Community) stand in a crescent round the hub with a clerk behind each, so all of them are in sight from one spot.' },
     { need: 'Any citizen can bring a complaint, and officers open investigations, file charges and record sanctions', object: 'police_desk', why: 'The fourth desk of the crescent, at its right end, with the complaint bay straight behind it.' },
@@ -19,12 +19,12 @@ SPACE('hall.civic-center', {
     { need: 'Public business is done in the open', object: 'room', why: 'One bright hall seen from the near end to the far wall; only the complaint bay is screened.' },
   ],
   zones: [
-    { name: 'Hub', where: 'from the way in at the near end to the middle of the front third', holds: ['door', 'deck_marking', 'light_ring', 'seat', 'display_sheet'] },
-    { name: 'Desk crescent', where: 'round the far side of the hub, from the left wall to the right wall', holds: ['service_desk', 'police_desk', 'seat', 'display_sheet', 'deck_marking'] },
+    { name: 'Hub', where: 'from the way in at the near end to the middle of the front third', holds: ['door', 'floor_marking', 'light_ring', 'seat', 'display_sheet'] },
+    { name: 'Desk crescent', where: 'round the far side of the hub, from the left wall to the right wall', holds: ['service_desk', 'police_desk', 'seat', 'display_sheet', 'floor_marking'] },
     { name: 'Complaint bay', where: 'on the right wall, straight behind the Police desk', holds: ['partition', 'door', 'meeting_table', 'seat', 'display_sheet'] },
     { name: 'Records archive and reading table', where: 'the left wall and the left half, behind the Registry', holds: ['records_archive', 'meeting_table', 'seat'] },
     { name: 'Library stacks', where: 'the right half, behind the Community desk and the complaint bay', holds: ['library_stack'] },
-    { name: 'Watch', where: 'the last 4 m, across the far wall', holds: ['partition', 'door', 'control_console', 'seat', 'display_sheet', 'deck_marking'] },
+    { name: 'Watch', where: 'the last 4 m, across the far wall', holds: ['partition', 'door', 'control_console', 'seat', 'display_sheet', 'floor_marking'] },
   ],
   room: { theme: 'cupola', depth: 'long', width: 'wide', ceiling: 'vault', light: 'ring', floor: 'rings', floorTone: 'cream', palette: 'sand', eye: 2.6, lens: 0.47, frame: 'round', centre: 0.25 },
   draw(K) {
@@ -33,8 +33,8 @@ SPACE('hall.civic-center', {
     const xo = hw * 0.72, zo = zr + 0.2;    // the two outer desks of the crescent, beside the hub
     const xi = hw * 0.25, zi = zr + 3.0;    // the two inner desks, beyond the hub
     const zk = Dp - 4.2;                    // the glass line where the watch floor begins
-    const strip = (x0, z0, x1, z1) => K.mark('deck_marking', [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], { style: 'line' });
-    const spot = (x, z) => K.mark('deck_marking', [[x - 0.7, z - 1.1], [x + 0.7, z - 1.1], [x + 0.7, z - 0.15], [x - 0.7, z - 0.15]], { style: 'dash' });
+    const strip = (x0, z0, x1, z1) => K.mark('floor_marking', [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], { style: 'line' });
+    const spot = (x, z) => K.mark('floor_marking', [[x - 0.7, z - 1.1], [x + 0.7, z - 1.1], [x + 0.7, z - 0.15], [x - 0.7, z - 0.15]], { style: 'dash' });
 
     K.door('door', 0, 0, 2.2);                                              // the way in, open
 
@@ -89,7 +89,7 @@ SPACE('hall.civic-center', {
     strip(-0.15, zr + 2.0, 0.15, zk - 0.3);
 
     // 6. Watch: a low glass line, three consoles (traffic, berths, status) and the boards they face.
-    K.mark('deck_marking', [[-hw + 0.4, zk + 0.2], [hw - 0.4, zk + 0.2], [hw - 0.4, Dp - 0.4], [-hw + 0.4, Dp - 0.4]], { style: 'line' });
+    K.mark('floor_marking', [[-hw + 0.4, zk + 0.2], [hw - 0.4, zk + 0.2], [hw - 0.4, Dp - 0.4], [-hw + 0.4, Dp - 0.4]], { style: 'line' });
     for (const s of [-1, 1]) {
       K.glass('partition', s * 0.7, zk, s * (hw - 0.3), zk, 1.1);          // the gap in the middle is the controllers' way in
       K.backScreen('display_sheet', s * hw * 0.38, s * hw * 0.92, 0.9, 2.9);

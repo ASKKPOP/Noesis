@@ -12,7 +12,7 @@ SPACE('home.observatory_pod', {
     { need: 'The column is kept apart, yet the owner still sees down the room to the view', object: 'round_wall', why: 'A round wall of glass panels closes the chamber; its one opening, closed by a shut door, faces the view wall, away from the near end.' },
     { need: 'A guest can tell where the private chamber begins', object: 'light_ring', why: 'A ring of light in the deck round the chamber marks the line a guest does not cross.' },
     { need: 'The eye and the feet go straight from the near end to the view', object: 'floor_marking', why: 'A painted sight lane runs down the middle to the deck, and dashed outlines mark the two bays left empty beside it.' },
-    { need: 'Watch the Grid and the Earth more widely than one screen can show', object: 'observatory', why: 'The observatory is the view kit brought in for this pod: a raised deck at the hull-camera wall with a wide camera screen on each side wall, so a watcher has the view on three sides.' },
+    { need: 'Watch the Grid and the Earth more widely than one screen can show', object: 'display_sheet', why: 'The observatory is the view kit brought in for this pod: a raised deck at the hull-camera wall with a wide camera screen on each side wall, so a watcher has the view on three sides.' },
     { need: 'Two watchers (the owner\'s guests) sit and watch for a long time', object: 'seat', why: 'Two seats on the deck, side by side, their backs to the near end so they face out at the view.' },
     { need: 'Choose which hull camera to look through, and aim and zoom it', object: 'control_console', why: 'One low console in front of the two seats, in reach of both, low enough not to hide the view.' },
     { need: 'What was noticed is written down where the watchers can read it', object: 'display_sheet', why: 'Two Percepts sheets on the far wall, one each side of the view: they list what changed, never who did it.' },
@@ -25,7 +25,7 @@ SPACE('home.observatory_pod', {
     { name: 'Chamber', where: 'left of the lane, behind reception, 1 m clear of the left wall', holds: ['compute_column', 'round_wall', 'door', 'light_ring'] },
     { name: 'Sight lane', where: 'the middle of the room, from the near end to the deck', holds: ['floor_marking'] },
     { name: 'Development Bay', where: 'the whole right side beside the lane, and the left side behind the chamber: over 40% of the deck, empty', holds: ['floor_marking'] },
-    { name: 'View annex', where: 'the last 4 m, wall to wall, on the hull-camera wall', holds: ['observatory', 'guard_rail', 'seat', 'control_console', 'display_sheet'] },
+    { name: 'View annex', where: 'the last 4 m, wall to wall, on the hull-camera wall', holds: ['display_sheet', 'guard_rail', 'seat', 'control_console', 'display_sheet'] },
   ],
   room: { theme: 'glacier', depth: 'long', width: 'medium', ceiling: 'barrel', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'deepblue', eye: 1.5, lens: 0.47, frame: 'octa', centre: 0.8 },
   draw(K) {
@@ -59,10 +59,10 @@ SPACE('home.observatory_pod', {
     K.sign('DEV BAY B', -(0.9 + hw - 0.4) / 2, 0.6, (7.6 + zb) / 2);
 
     // View annex: the observatory deck on the hull-camera wall, with a wide camera screen on each side wall.
-    K.platform('observatory', -(hw - 0.7), hw - 0.7, d0, Dp - 0.5, dh);
-    K.sideScreen('observatory', -1, Dp - 3.8, Dp - 0.8, 0.7, K.yv - 0.2);
+    K.platform('display_sheet', -(hw - 0.7), hw - 0.7, d0, Dp - 0.5, dh);
+    K.sideScreen('display_sheet', -1, Dp - 3.8, Dp - 0.8, 0.7, K.yv - 0.2);
     K.sign('GRID CAM', -(hw - 0.4), K.yv + 0.05, Dp - 2.3);
-    K.sideScreen('observatory', 1, Dp - 3.8, Dp - 0.8, 0.7, K.yv - 0.2);
+    K.sideScreen('display_sheet', 1, Dp - 3.8, Dp - 0.8, 0.7, K.yv - 0.2);
     K.sign('EARTH CAM', hw - 0.4, K.yv + 0.05, Dp - 2.3);
     for (const s of [-1, 1]) K.rail('guard_rail', s * (hw - 0.7), Dp - 4.1, s * 0.9, Dp - 4.1);
 

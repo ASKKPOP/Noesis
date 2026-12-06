@@ -13,9 +13,9 @@ SPACE('home.scholar_study', {
     { need: 'The owner\'s mind runs', object: 'compute_column', why: 'The Nous\'s own compute column: every note starts here as a thought.' },
     { need: 'The mind is kept apart from the rest of the home', object: 'round_wall', why: 'A ring of glass round the column makes the round chamber; its one opening, on the far side off the aisle, is closed by a shut door.' },
     { need: 'Notes are written without being disturbed', object: 'partition', why: 'Glass walls make the study a closed quiet room; its one opening faces the chamber, so a thought crosses the aisle straight to the desk.' },
-    { need: 'A thought is written down as a lasting note', object: 'wiki_desk', why: 'One desk with a glass monitor in the middle of the study. The wiki writer does not run yet, so the desk is signed as not running.' },
-    { need: 'Written notes are kept in order and within reach', object: 'memory_stack', why: 'Two stacks of memory slates along the study wall, one arm\'s length from the desk.' },
-    { need: 'Notes that must never change are sealed', object: 'memory_cabinet', why: 'One closed cabinet between the two stacks, so a note moves from either stack into it.' },
+    { need: 'A thought is written down as a lasting note', object: 'console_table', why: 'One desk with a glass monitor in the middle of the study. The wiki writer does not run yet, so the desk is signed as not running.' },
+    { need: 'Written notes are kept in order and within reach', object: 'records_archive', why: 'Two stacks of memory slates along the study wall, one arm\'s length from the desk.' },
+    { need: 'Notes that must never change are sealed', object: 'records_archive', why: 'One closed cabinet between the two stacks, so a note moves from either stack into it.' },
     { need: 'A kept note is found again and read', object: 'console_table', why: 'A low table at the far end of the study where pages are called up and laid side by side.' },
     { need: 'The owner sees every page the wiki holds', object: 'display_sheet', why: 'A glass monitor over the console shows the wiki index; from the desk seat it is straight ahead.' },
     { need: 'The owner can build more later, such as a reading room', object: 'floor_marking', why: 'A dashed outline on the deck marks the Development Bay: more than 40% of the floor, kept empty.' },
@@ -23,7 +23,7 @@ SPACE('home.scholar_study', {
   zones: [
     { name: 'Reception', where: 'the first 3 m of the room', holds: ['door', 'reception_desk', 'seat', 'guard_rail'] },
     { name: 'Round chamber', where: 'left side, behind the rail', holds: ['round_wall', 'door', 'compute_column'] },
-    { name: 'Study annex', where: 'right side, a glass room facing the chamber', holds: ['partition', 'wiki_desk', 'seat', 'memory_stack', 'memory_cabinet', 'console_table', 'display_sheet'] },
+    { name: 'Study annex', where: 'right side, a glass room facing the chamber', holds: ['partition', 'console_table', 'seat', 'records_archive', 'records_archive', 'console_table', 'display_sheet'] },
     { name: 'Development Bay', where: 'the far 45% of the deck, wall to wall', holds: ['floor_marking'] },
   ],
   room: { theme: 'terracotta', depth: 'medium', width: 'medium', ceiling: 'barrel', light: 'troughs', floor: 'tiles', floorTone: 'walnut', palette: 'lilac', eye: 2.6, lens: 0.4, frame: 'pads', centre: 0.37 },
@@ -60,14 +60,14 @@ SPACE('home.scholar_study', {
     //    The desk in the middle: the owner sits with the index straight ahead and the stacks at its right hand.
     const xd = xs + 1.65, zd = z0 + 1.35;
     K.seat('seat', xd, z0 + 0.75);
-    K.desk('wiki_desk', xd, zd, 1.6);
+    K.desk('console_table', xd, zd, 1.6);
     K.sign('NOT RUNNING', xd, 1.72, zd + 0.4);
 
     //    The wall row: stack, sealed cabinet, stack.
     const sl = (z1 - z0 - 1.9) / 2, za = z0 + 0.25;
-    K.wallUnit('memory_stack', 1, za, sl, { style: 'stack' });
-    K.wallUnit('memory_cabinet', 1, za + sl + 0.1, 1.2, { style: 'cabinet' });
-    K.wallUnit('memory_stack', 1, za + sl + 1.4, sl, { style: 'stack' });
+    K.wallUnit('records_archive', 1, za, sl, { style: 'stack' });
+    K.wallUnit('records_archive', 1, za + sl + 0.1, 1.2, { style: 'cabinet' });
+    K.wallUnit('records_archive', 1, za + sl + 1.4, sl, { style: 'stack' });
 
     //    The far end: the index console, with the wiki index on glass over it.
     K.seat('seat', xd, z1 - 1.85);

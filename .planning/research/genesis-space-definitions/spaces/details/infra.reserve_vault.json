@@ -19,7 +19,7 @@
       {"part": "guard_rail", "count": "the vault line, the ring, the block", "role": "Keeps anyone from straying behind a tank or brushing a live string."},
       {"part": "floor_marking", "count": "a hazard lane, a pad per regulator, a waiting pad", "role": "Keeps the way to the console and the deck before every regulator empty."},
       {"part": "battery_bank", "count": "6 strings", "role": "The reserve that carries the whole Grid when the Power Hall stops, the same few steps from every wing."},
-      {"part": "air_tank", "count": "12 (two per wing)", "role": "A new part: sealed pressure tanks of spare station air, so one wing never drains another."},
+      {"part": "life_support_unit", "count": "12 (two per wing)", "role": "A new part: sealed pressure tanks of spare station air, so one wing never drains another."},
       {"part": "life_support_unit", "count": "6", "role": "One regulator per bay, letting reserve air down to a pressure the wing's lines can take."},
       {"part": "pipe_run", "count": "an air header and a bus tray", "role": "Carries air and power out of the vault to the wings through the far wall."},
       {"part": "control_console", "count": "1", "role": "Opens one wing's air line or switches a string onto the bus, facing the vault door."}

@@ -12,9 +12,9 @@ SPACE('mfg.quality_finish', {
     { need: 'A Nous sees where it comes in, and that the coating booth and the held cage are closed', object: 'door', why: 'A pressure door at the near end, between the two counters, stands open. A shut door in the middle of the booth\'s glass front keeps everyone out while it sprays, and a shut door in the front of the held cage, facing the certifier, keeps held parts in.' },
     { need: 'Parts wait in order: brought-in parts before testing, passed parts before release, held parts until their owner hears why', object: 'storage_rack', why: 'An in rack beside intake, two passed racks beside release, and two racks inside the held cage.' },
     { need: 'A part moves one way round the room and is never carried across a walkway', object: 'conveyor', why: 'One belt runs away from the near end on the right (tests) and a second belt runs back on the left (finish), so the room is one loop.' },
-    { need: 'A part is checked for size, for strength, for holding in vacuum, and its coat is checked', object: 'test_rig', why: 'On the test belt: a measuring arch, a load frame that presses the part, and a vacuum chamber that proves it holds in space. On the finish belt: a lit arch where the coat is looked over.' },
+    { need: 'A part is checked for size, for strength, for holding in vacuum, and its coat is checked', object: 'workbench', why: 'On the test belt: a measuring arch, a load frame that presses the part, and a vacuum chamber that proves it holds in space. On the finish belt: a lit arch where the coat is looked over.' },
     { need: 'A part is lifted on and off the belts and turned under the tools', object: 'robot_arm', why: 'Arms load the test belt, move a part into the vacuum chamber, spray in the booth, turn a part under the coat-check lamp and sort passed parts onto the racks.' },
-    { need: 'Every face of a part takes the same even coat', object: 'hanger_line', why: 'An overhead track (a new kind) with a hook for each part: the part hangs free and is carried across the booth past the spray arms, then set down on the finish belt.' },
+    { need: 'Every face of a part takes the same even coat', object: 'conveyor', why: 'An overhead track (a new kind) with a hook for each part: the part hangs free and is carried across the booth past the spray arms, then set down on the finish belt.' },
     { need: 'The coat is made and sprayed, and a passed part is marked with its certificate number', object: 'fabricator', why: 'Two coating units in the back corners of the booth feed the spray arms by hoses laid on the deck; a marking head over the finish belt writes the number onto the part.' },
     { need: 'Coating mist is drawn out before it settles anywhere', object: 'fan_housing', why: 'A fan unit in each side wall of the booth and a hood over the hanger track pull the mist out through ducts.' },
     { need: 'The mist stays in the booth, and a held part cannot be taken out of its cage', object: 'partition', why: 'Glass walls close the booth front (with one gap for each line and a shut door in the middle) and all four sides of the held cage (with a shut door in its front), so both stay in plain view.' },
@@ -24,9 +24,9 @@ SPACE('mfg.quality_finish', {
   ],
   zones: [
     { name: 'Front hall', where: 'the first 3.5 m of the room: intake counter and in rack on the right, release counter and passed racks on the left', holds: ['door', 'reception_desk', 'storage_rack', 'robot_arm'] },
-    { name: 'Test line', where: 'the right side, from the near end to the booth: measuring arch, load frame, vacuum chamber', holds: ['conveyor', 'test_rig', 'robot_arm', 'display_sheet'] },
-    { name: 'Coating booth', where: 'the last 4 m, across the whole far wall, behind glass', holds: ['partition', 'door', 'hanger_line', 'robot_arm', 'fabricator', 'fan_housing'] },
-    { name: 'Finish line', where: 'the left side, from the booth back to the near end: coat-check arch, marking head, sorting arm', holds: ['conveyor', 'test_rig', 'fabricator', 'robot_arm', 'display_sheet'] },
+    { name: 'Test line', where: 'the right side, from the near end to the booth: measuring arch, load frame, vacuum chamber', holds: ['conveyor', 'workbench', 'robot_arm', 'display_sheet'] },
+    { name: 'Coating booth', where: 'the last 4 m, across the whole far wall, behind glass', holds: ['partition', 'door', 'conveyor', 'robot_arm', 'fabricator', 'fan_housing'] },
+    { name: 'Finish line', where: 'the left side, from the booth back to the near end: coat-check arch, marking head, sorting arm', holds: ['conveyor', 'workbench', 'fabricator', 'robot_arm', 'display_sheet'] },
     { name: 'Decision island', where: 'the middle of the loop: the certifier\'s desk and monitor in front, the held cage under the crane behind', holds: ['control_console', 'display_sheet', 'partition', 'door', 'storage_rack', 'gantry_crane'] },
   ],
   room: { theme: 'lab', depth: 'long', width: 'wide', ceiling: 'coffer', light: 'troughs', floor: 'lanes', floorTone: 'cream', palette: 'azure', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.3 },
@@ -51,21 +51,21 @@ SPACE('mfg.quality_finish', {
     // ---- 2. Test line (right): the belt runs away from the door through three tests ----
     K.conveyor('conveyor', xr - bw, xr + bw, 3.0, zE);
     const z1 = 5.0;                                                                 // measuring arch: a light frame with a scan head
-    for (const s of [-1, 1]) K.box('test_rig', xr + s * 0.62 - 0.06, xr + s * 0.62 + 0.06, 0, 2.0, z1, z1 + 0.25, { detail: false });
-    K.box('test_rig', xr - 0.68, xr + 0.68, 2.0, 2.2, z1, z1 + 0.25, { edge: true, detail: false });
-    K.box('test_rig', xr - 0.2, xr + 0.2, 1.6, 2.0, z1 + 0.05, z1 + 0.2, { detail: false });
+    for (const s of [-1, 1]) K.box('workbench', xr + s * 0.62 - 0.06, xr + s * 0.62 + 0.06, 0, 2.0, z1, z1 + 0.25, { detail: false });
+    K.box('workbench', xr - 0.68, xr + 0.68, 2.0, 2.2, z1, z1 + 0.25, { edge: true, detail: false });
+    K.box('workbench', xr - 0.2, xr + 0.2, 1.6, 2.0, z1 + 0.05, z1 + 0.2, { detail: false });
     K.screen('display_sheet', xr - 0.6, xr + 0.6, 2.3, 2.85, z1);                   // its size reading, by part number
     K.sign('MEASURE', xr, 3.1, z1);
     const z2 = (z1 + zE) / 2 - 1.0;                                                 // load frame: heavy posts, a crosshead and a ram over the belt
-    for (const s of [-1, 1]) K.box('test_rig', xr + s * 0.7 - 0.1, xr + s * 0.7 + 0.1, 0, 2.4, z2, z2 + 0.5, { detail: false });
-    K.box('test_rig', xr - 0.8, xr + 0.8, 2.4, 2.75, z2, z2 + 0.5, { edge: true, detail: false });
-    K.cyl('test_rig', xr, z2 + 0.25, 0.16, 1.35, 2.4, { band: true });
-    K.box('test_rig', xr - 0.35, xr + 0.35, 1.2, 1.35, z2 + 0.05, z2 + 0.45, { detail: false });
+    for (const s of [-1, 1]) K.box('workbench', xr + s * 0.7 - 0.1, xr + s * 0.7 + 0.1, 0, 2.4, z2, z2 + 0.5, { detail: false });
+    K.box('workbench', xr - 0.8, xr + 0.8, 2.4, 2.75, z2, z2 + 0.5, { edge: true, detail: false });
+    K.cyl('workbench', xr, z2 + 0.25, 0.16, 1.35, 2.4, { band: true });
+    K.box('workbench', xr - 0.35, xr + 0.35, 1.2, 1.35, z2 + 0.05, z2 + 0.45, { detail: false });
     K.sideScreen('display_sheet', 1, z2 - 0.6, z2 + 1.1, 1.0, 2.5);                  // the load curve of the part under the ram
     K.sign('LOAD TEST', xr, 3.0, z2);
     const zV = zE - 1.6;                                                            // vacuum chamber beside the belt, fed by an arm
     K.arm('robot_arm', hw - 1.6, zV - 1.6, 1);
-    K.tank('test_rig', hw - 1.5, zV, 0.75, 2.2);
+    K.tank('workbench', hw - 1.5, zV, 0.75, 2.2);
     K.screen('display_sheet', hw - 2.2, hw - 0.8, 2.3, 2.85, zV - 0.76);            // pressure held, or leak found
     K.sign('VACUUM', hw - 1.5, 3.1, zV - 0.8);
 
@@ -77,13 +77,13 @@ SPACE('mfg.quality_finish', {
     K.glass('partition', xr + 0.75, zB, hw - 0.15, zB, 2.6);
     K.sign('COATING', 0, 2.85, zB);
     const zc = zB + 1.9, yt = 3.2;                                                  // the track's cross run, high in the booth
-    K.pipe('hanger_line', [xr, yt, zE - 0.6], [xr, yt, zc], 5);
-    K.pipe('hanger_line', [xr, yt, zc], [-xr, yt, zc], 5);
-    K.pipe('hanger_line', [-xr, yt, zc], [-xr, yt, zE - 0.6], 5);
-    for (const s of [-1, 1]) for (const z of [zE - 0.6, zc]) K.pipe('hanger_line', [s * xr, 4.45, z], [s * xr, yt, z], 3);
+    K.pipe('conveyor', [xr, yt, zE - 0.6], [xr, yt, zc], 5);
+    K.pipe('conveyor', [xr, yt, zc], [-xr, yt, zc], 5);
+    K.pipe('conveyor', [-xr, yt, zc], [-xr, yt, zE - 0.6], 5);
+    for (const s of [-1, 1]) for (const z of [zE - 0.6, zc]) K.pipe('conveyor', [s * xr, 4.45, z], [s * xr, yt, z], 3);
     for (let x = -xr + 0.7, i = 0; x < xr - 0.6; x += 0.75, i++) {                  // a hook for each part; left of the arms the coat is on
-      K.pipe('hanger_line', [x, yt, zc], [x, 2.5, zc], 2);
-      K.box('hanger_line', x - 0.22, x + 0.22, 1.75, 2.5, zc - 0.18, zc + 0.18, { color: x < 0 ? COAT : RAW, detail: false });
+      K.pipe('conveyor', [x, yt, zc], [x, 2.5, zc], 2);
+      K.box('conveyor', x - 0.22, x + 0.22, 1.75, 2.5, zc - 0.18, zc + 0.18, { color: x < 0 ? COAT : RAW, detail: false });
     }
     K.arm('robot_arm', -2.0, zB + 1.0, -1);                                         // two spray arms in front of the hanging parts
     K.arm('robot_arm', 2.0, zB + 1.0, 1);
@@ -98,9 +98,9 @@ SPACE('mfg.quality_finish', {
     // ---- 4. Finish line (left): the belt runs back to the door through the coat check and the marking head ----
     K.conveyor('conveyor', -xr - bw, -xr + bw, 3.0, zE);
     const zC = zE - 3.4;                                                            // coat-check arch: four posts and an even lamp
-    for (const s of [-1, 1]) for (const z of [zC, zC + 0.75]) K.box('test_rig', -xr + s * 0.62 - 0.06, -xr + s * 0.62 + 0.06, 0, 2.3, z, z + 0.15, { detail: false });
-    K.box('test_rig', -xr - 0.68, -xr + 0.68, 2.3, 2.5, zC, zC + 0.9, { edge: true, detail: false });
-    K.box('test_rig', -xr - 0.5, -xr + 0.5, 2.15, 2.3, zC + 0.1, zC + 0.8, { edge: true, detail: false });
+    for (const s of [-1, 1]) for (const z of [zC, zC + 0.75]) K.box('workbench', -xr + s * 0.62 - 0.06, -xr + s * 0.62 + 0.06, 0, 2.3, z, z + 0.15, { detail: false });
+    K.box('workbench', -xr - 0.68, -xr + 0.68, 2.3, 2.5, zC, zC + 0.9, { edge: true, detail: false });
+    K.box('workbench', -xr - 0.5, -xr + 0.5, 2.15, 2.3, zC + 0.1, zC + 0.8, { edge: true, detail: false });
     K.arm('robot_arm', -(xr + 1.4), zC + 0.45, -1);                                 // turns the part under the lamp
     K.sideScreen('display_sheet', -1, zC - 0.4, zC + 1.3, 1.0, 2.6);                // the camera's close view of the coat
     K.sign('COAT CHECK', -xr, 2.75, zC);

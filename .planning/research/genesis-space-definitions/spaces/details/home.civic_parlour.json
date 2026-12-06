@@ -14,14 +14,14 @@
     "layout": "One walk from public to private, from the open door at the near end, all on the left of a painted lane. At the near end, the reception desk and the mailbox. Next, the law wall: two panels, law in force and open bills, readable without going further. Then the drafting parlour: a round table, six seats in a horseshoe open toward the draft sheet. A rail crosses the room behind it, with one gap on the lane. Behind the rail, the civic terminal stands beside the chamber's shut door, and the chamber with the compute column fills the far left corner. The whole right side, about 42% of the floor, is the empty Development Bay.",
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "Meets a visitor at the near end before it reaches the table."},
-      {"part": "mailbox", "count": "1", "role": "Where bills and notices are left for the owner without walking through the home."},
+      {"part": "records_archive", "count": "1", "role": "Where bills and notices are left for the owner without walking through the home."},
       {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."},
-      {"part": "notice_board", "count": "2", "role": "One panel for the law in force, one for open bills. Texts only, never who voted."},
+      {"part": "display_sheet", "count": "2", "role": "One panel for the law in force, one for open bills. Texts only, never who voted."},
       {"part": "meeting_table", "count": "1", "role": "A round table with no head, where a circle drafts a bill with equal say."},
       {"part": "seat", "count": "6", "role": "A horseshoe round the table, open toward the draft sheet."},
       {"part": "display_sheet", "count": "1", "role": "Shows the draft text to the whole seated circle at once."},
       {"part": "guard_rail", "count": "2 runs", "role": "Across the room behind the table and along the Bay; its one gap is the owner's way through."},
-      {"part": "civic_terminal", "count": "1 with its monitor", "role": "Where the owner reads the law in full, files a draft and votes. Shows law text, never a ballot."},
+      {"part": "console_table", "count": "1 with its monitor", "role": "Where the owner reads the law in full, files a draft and votes. Shows law text, never a ballot."},
       {"part": "compute_column", "count": "1", "role": "The owner Nous's own compute column."},
       {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Closes the chamber; its one opening, shut by a door, is on the owner's side of the rail."},
       {"part": "floor_marking", "count": "3", "role": "The Bay outline, the lane, and the stop line across the gap in the rail."}

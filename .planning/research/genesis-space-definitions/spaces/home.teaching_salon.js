@@ -11,10 +11,10 @@ SPACE('home.teaching_salon', {
     { need: 'A visitor sees where it comes in, and the owner\'s chamber is closed', object: 'door', why: 'The way in at the near end, at the back of the class, stands open; a shut door fills the chamber\'s one opening, at its back toward the owner\'s own bay.' },
     { need: 'Each learner sees the teacher, the lineage and the other learners', object: 'seat', why: 'Eight seats in one arc round the lectern, four on each side of a centre aisle, all turned to the teacher.' },
     { need: 'A visitor waits for the next lesson, or a full class spills over', object: 'seat', why: 'Three more seats at the near end, behind the arc: a place to wait that still sees the lectern.' },
-    { need: 'One voice teaches at a time', object: 'lectern', why: 'A stand with a small glass pane at the middle of the arc: the owner speaks through it, and a guest teacher stands behind it.' },
+    { need: 'One voice teaches at a time', object: 'console_table', why: 'A stand with a small glass pane at the middle of the arc: the owner speaks through it, and a guest teacher stands behind it.' },
     { need: 'Everyone knows who holds the floor', object: 'light_ring', why: 'A ring of light in the deck round the lectern: whoever stands in it is teaching, so a learner who teaches back steps into it.' },
     { need: 'Every skill shows where it came from', object: 'display_sheet', why: 'A tall glass sheet left of the lectern shows the chain of lessons the skill passed through, down to this class. It shows no private record.' },
-    { need: 'A learner tries the skill that was just taught', object: 'skill_terminal', why: 'One terminal right of the lectern, in front of the class. It runs practice only: the skill store is not connected yet.' },
+    { need: 'A learner tries the skill that was just taught', object: 'console_table', why: 'One terminal right of the lectern, in front of the class. It runs practice only: the skill store is not connected yet.' },
     { need: 'The class watches the try and learns from it', object: 'display_sheet', why: 'A second glass sheet behind the terminal shows the learner\'s try large enough for every seat.' },
     { need: 'The owner\'s mind runs here and teaches from here', object: 'compute_column', why: 'The owner\'s compute column stands at the head of the class, on the same line as the aisle and the lectern, so every seat looks straight at its teacher.' },
     { need: 'The class sees its teacher, but nobody steps into the chamber', object: 'round_wall', why: 'A ring of glass panels round the column: clear to look through, closed on every side a visitor can reach; its one opening, at the back toward the owner\'s own bay, is closed by a shut door.' },
@@ -24,7 +24,7 @@ SPACE('home.teaching_salon', {
   zones: [
     { name: 'Back of the class', where: 'the first 3 m of the room: counter on the right, waiting seats on the left', holds: ['door', 'reception_desk', 'seat'] },
     { name: 'Salon fan', where: 'the arc of seats round the lectern, with the aisle up the middle', holds: ['seat'] },
-    { name: 'Teaching front', where: 'one row across the room at the lectern: lineage on the left, practice on the right', holds: ['display_sheet', 'lectern', 'light_ring', 'skill_terminal'] },
+    { name: 'Teaching front', where: 'one row across the room at the lectern: lineage on the left, practice on the right', holds: ['display_sheet', 'console_table', 'light_ring', 'console_table'] },
     { name: 'Owner\'s chamber', where: 'on the centre line, right behind the lectern', holds: ['round_wall', 'door', 'compute_column'] },
     { name: 'Development Bay', where: 'everything behind the chamber, wall to wall, to the far wall: left empty', holds: ['floor_marking'] },
   ],
@@ -56,9 +56,9 @@ SPACE('home.teaching_salon', {
     K.screen('display_sheet', -(hw - 0.4), -(hw - 2.3), 0.6, 2.6, zl + 0.9);
     K.sign('LINEAGE', -(hw - 1.35), 2.85, zl + 0.9);
     K.floorRing('light_ring', 0, zl, 1.2);
-    K.box('lectern', -0.4, 0.4, 0, 1.15, zl - 0.2, zl + 0.2, { edge: true });
-    K.screen('lectern', -0.3, 0.3, 1.18, 1.5, zl);
-    K.desk('skill_terminal', hw - 1.35, zl - 0.1, 1.4);
+    K.box('console_table', -0.4, 0.4, 0, 1.15, zl - 0.2, zl + 0.2, { edge: true });
+    K.screen('console_table', -0.3, 0.3, 1.18, 1.5, zl);
+    K.desk('console_table', hw - 1.35, zl - 0.1, 1.4);
     K.screen('display_sheet', hw - 2.3, hw - 0.4, 0.6, 2.6, zl + 0.9);
     K.sign('PRACTICE', hw - 1.35, 2.85, zl + 0.9);
 

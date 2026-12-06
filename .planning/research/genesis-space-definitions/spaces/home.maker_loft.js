@@ -12,8 +12,8 @@ SPACE('home.maker_loft', {
     { need: 'The owner Nous lives and thinks here', object: 'compute_column', why: 'The owner\'s mind runs in its compute column; every bench on the strip is worked from it.' },
     { need: 'The owner\'s column stays private', object: 'round_wall', why: 'A round glass wall closes the chamber at the far end of the strip; its one opening, closed by a shut door, is inside the rail, so the only way in is along the owner\'s own strip.' },
     { need: 'Parts come in packed, and finished pieces go out packed', object: 'cargo_crate', why: 'Crates stand on a dock at the near end of the strip, so nothing is hauled through the rest of the room.' },
-    { need: 'The form of a part is drawn before it is made', object: 'drafting_table', why: 'A long table next after the crates, where the shape is drawn and measured.' },
-    { need: 'The part\'s code is written and run', object: 'code_bench', why: 'One bench with a glass monitor after the drafting table: the code follows the drawing.' },
+    { need: 'The form of a part is drawn before it is made', object: 'work_desk', why: 'A long table next after the crates, where the shape is drawn and measured.' },
+    { need: 'The part\'s code is written and run', object: 'work_desk', why: 'One bench with a glass monitor after the drafting table: the code follows the drawing.' },
     { need: 'The piece is put together and tried', object: 'workbench', why: 'A workbench is a bench where a part is assembled and tested; it stands last on the strip, nearest the owner\'s chamber.' },
     { need: 'A crate or a piece moves along the strip without being dragged over the deck', object: 'gantry_crane', why: 'One beam with a trolley and a hook runs over all four stations, from the crate dock to the workbench.' },
     { need: 'The crane beam is held up clear of the benches', object: 'truss_column', why: 'Two open truss columns, one at each end of the strip, carry the beam, so the hull wall carries no load.' },
@@ -23,7 +23,7 @@ SPACE('home.maker_loft', {
   ],
   zones: [
     { name: 'Entry band', where: 'the first 2 m of the room, on the right', holds: ['door', 'reception_desk'] },
-    { name: 'Work strip', where: 'along the left wall, behind the rail: crates, drafting, code, trial, in that order from the near end', holds: ['floor_marking', 'guard_rail', 'truss_column', 'gantry_crane', 'cargo_crate', 'drafting_table', 'code_bench', 'workbench'] },
+    { name: 'Work strip', where: 'along the left wall, behind the rail: crates, drafting, code, trial, in that order from the near end', holds: ['floor_marking', 'guard_rail', 'truss_column', 'gantry_crane', 'cargo_crate', 'work_desk', 'work_desk', 'workbench'] },
     { name: 'Owner\'s chamber', where: 'the far left corner, at the end of the strip, behind round glass', holds: ['round_wall', 'door', 'compute_column'] },
     { name: 'Development Bay', where: 'the middle and right of the deck, from the entry band to the far wall, beside the strip', holds: ['floor_marking'] },
   ],
@@ -76,9 +76,9 @@ SPACE('home.maker_loft', {
     K.box('cargo_crate', xw + 0.2, xw + 1.05, 0, 0.75, zt - 1.05, zt - 0.5, { color: '#c9a77c' });
     K.box('cargo_crate', xw + 0.3, xw + 0.95, 0.75, 1.35, zt - 1.0, zt - 0.55, { color: '#b8946a' });
     K.sign('CRATES', xw - 0.2, 2.35, zt - 0.7);    // station signs on the wall, at two heights so none hides the next
-    K.table('drafting_table', xb, zt, 1.3, 1.4);
+    K.table('work_desk', xb, zt, 1.3, 1.4);
     K.sign('DRAFT', xw - 0.2, 1.8, zt + 0.7);
-    K.desk('code_bench', xb, zn, 1.3);
+    K.desk('work_desk', xb, zn, 1.3);
     K.sign('CODE', xw - 0.2, 2.35, zn + 0.4);
     K.table('workbench', xb, zw, 1.3, 1.2);
     K.sign('TRIAL', xw - 0.2, 1.8, zw + 0.6);

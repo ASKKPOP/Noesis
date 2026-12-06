@@ -20,7 +20,7 @@
       {"part": "fabricator", "count": "5", "role": "Two mould presses and the compound tank on the seal line; two cutter bridges on the sheet line."},
       {"part": "workbench", "count": "4", "role": "Two cutting tables, a trim bench for seals, and a cabinet bench where panels are edge-coated and joined."},
       {"part": "robot_arm", "count": "2", "role": "One lifts full sheets onto the first cutting table; one holds a cabinet square while it is joined."},
-      {"part": "drying_rack", "count": "4 trees, 2 slotted racks", "role": "Hold wet pieces apart in moving air: seals on round tiers, panels on edge."},
+      {"part": "storage_rack", "count": "4 trees, 2 slotted racks", "role": "Hold wet pieces apart in moving air: seals on round tiers, panels on edge."},
       {"part": "fan_housing", "count": "2", "role": "A fan unit on each side wall, as long as the drying band, so every piece dries at the same rate."},
       {"part": "guard_rail", "count": "2 runs", "role": "Run from the fit check to both walls, with a shut door between them, so no piece reaches finished goods without the check."},
       {"part": "cargo_crate", "count": "4", "role": "Panels and cabinets leave packed on the out pad, one order to a crate."},

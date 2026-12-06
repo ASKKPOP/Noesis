@@ -14,8 +14,8 @@
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "Receives every visitor at stage 1, where the lane begins."},
       {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."},
-      {"part": "contract_desk", "count": "1", "role": "Where the client states the goal and approves exactly the plan it sees (stages 2 to 4)."},
-      {"part": "task_board", "count": "1", "role": "Shows the plan's ordered steps and the tick each is due; never a private record."},
+      {"part": "work_desk", "count": "1", "role": "Where the client states the goal and approves exactly the plan it sees (stages 2 to 4)."},
+      {"part": "display_sheet", "count": "1", "role": "Shows the plan's ordered steps and the tick each is due; never a private record."},
       {"part": "guard_rail", "count": "3 runs", "role": "Wall to wall after stage 4, open only at the lane, so the Work goes on and the client does not."},
       {"part": "seat", "count": "3", "role": "Two for the client at the contract desk, one for the verifier at stage 7."},
       {"part": "compute_column", "count": "1", "role": "The builder's mind, which does every stage from Build to Notice."},
@@ -24,7 +24,7 @@
       {"part": "floor_marking", "count": "1 lane and 9 stop pads", "role": "The Work moves from stop to stop and never skips."},
       {"part": "light_ring", "count": "1", "role": "Marks the stage open now on the lane."},
       {"part": "console_table", "count": "5", "role": "One under each panel from Build to Notice, where that stage is done."},
-      {"part": "development_bay", "count": "1 dashed outline", "role": "Over 40% of the floor, kept empty for a later project floor."}
+      {"part": "floor_marking", "count": "1 dashed outline", "role": "Over 40% of the floor, kept empty for a later project floor."}
     ],
     "later": [
       "Turn the Bay into a project floor for more Works at once.",

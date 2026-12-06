@@ -15,10 +15,10 @@
       {"part": "reception_desk", "count": "1", "role": "Receives a visitor at the back of the class before it walks up the aisle."},
       {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the back of the class shows where a visitor comes in; the shut door closes the owner's chamber."},
       {"part": "seat", "count": "11", "role": "Eight in the arc round the lectern, three at the near end for those waiting or overflow."},
-      {"part": "lectern", "count": "1 stand with a small glass pane", "role": "One voice teaches at a time: the owner speaks through it, or a guest teacher stands behind it."},
+      {"part": "console_table", "count": "1 stand with a small glass pane", "role": "One voice teaches at a time: the owner speaks through it, or a guest teacher stands behind it."},
       {"part": "light_ring", "count": "1", "role": "Whoever stands in it holds the floor, including a learner teaching back."},
       {"part": "display_sheet", "count": "2", "role": "The skill's lineage on the left; the learner's try, large, on the right."},
-      {"part": "skill_terminal", "count": "1", "role": "Where a learner tries the skill just taught; practice only, the skill store is not connected."},
+      {"part": "console_table", "count": "1", "role": "Where a learner tries the skill just taught; practice only, the skill store is not connected."},
       {"part": "compute_column", "count": "1", "role": "The owner's mind at the head of the class, on the aisle line."},
       {"part": "round_wall", "count": "1 chamber of 7 glass panels", "role": "Clear to look through, closed on every side a visitor reaches; its one opening, toward the Bay, is shut by a door."},
       {"part": "floor_marking", "count": "1", "role": "The dashed outline of the Development Bay behind the chamber."}

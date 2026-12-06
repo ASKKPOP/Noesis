@@ -8,10 +8,10 @@ SPACE('hall.commons-guest', {
   needs: [
     { need: 'Anyone may come in, and sees at once where to go', object: 'room', why: 'One long, bright, open hall with no closed bay: from the near end you see every stop and the far end of the walk.' },
     { need: 'A newcomer sees where it comes in, and that nothing here is closed off', object: 'door', why: 'One pressure door in the middle of the near end, left open while the hall is open. The hall has no private part, so there is no other door.' },
-    { need: 'A newcomer finds each stop without asking', object: 'guide_line', why: 'A guide line is a lit line in the deck. It runs from the near end to the far wall, circles the station model, and sends one branch to each stop.' },
+    { need: 'A newcomer finds each stop without asking', object: 'floor_marking', why: 'A guide line is a lit line in the deck. It runs from the near end to the far wall, circles the station model, and sends one branch to each stop.' },
     { need: 'A newcomer says why it came and is pointed to the right stop', object: 'reception_desk', why: 'One welcome desk at the left at the near end, with a Polis guide behind it: the first thing a newcomer meets.' },
-    { need: 'A newcomer and the resident who came for it find each other', object: 'meeting_point', why: 'A meeting point is a low round step with a lit post, at the right at the near end: one spot both can name ("meet me at the post").' },
-    { need: 'A newcomer sees the whole Grid in small and where each zone lies', object: 'station_model', why: 'A station model is a round table that carries a model of the station, its hub and its wings. People walk round it and point.' },
+    { need: 'A newcomer and the resident who came for it find each other', object: 'light_ring', why: 'A meeting point is a low round step with a lit post, at the right at the near end: one spot both can name ("meet me at the post").' },
+    { need: 'A newcomer sees the whole Grid in small and where each zone lies', object: 'display_sheet', why: 'A station model is a round table that carries a model of the station, its hub and its wings. People walk round it and point.' },
     { need: 'A newcomer learns what each kind of zone is for and what a visitor may do there', object: 'display_sheet', why: 'Three standing glass panels down the left side, one per kind of zone (homes, business, civic), and one behind the welcome desk with the rules of a visit.' },
     { need: 'A resident and a newcomer talk face to face', object: 'meeting_table', why: 'Three small round tables down the right side, in the open: a first talk is seen by all, not hidden.' },
     { need: 'Those who talk can sit, and each desk has a place for its guide', object: 'seat', why: 'Three seats at each meeting table, and one behind each desk for the guide on duty.' },
@@ -20,9 +20,9 @@ SPACE('hall.commons-guest', {
     { need: 'A newcomer knows what is open before going further', object: 'display_sheet', why: 'Glass monitors on the far wall list the halls and markets that are open and the public notices. They show places, never a resident\'s name.' },
   ],
   zones: [
-    { name: 'Arrival', where: 'the first 4 m of the room: the way in in the middle, the desk on the left, the post on the right', holds: ['door', 'reception_desk', 'meeting_point', 'display_sheet', 'seat'] },
-    { name: 'The path', where: 'the centre line from the near end to the far wall, with a branch to each stop', holds: ['guide_line'] },
-    { name: 'The station model', where: 'the middle of the hall, inside the loop of the path', holds: ['station_model'] },
+    { name: 'Arrival', where: 'the first 4 m of the room: the way in in the middle, the desk on the left, the post on the right', holds: ['door', 'reception_desk', 'light_ring', 'display_sheet', 'seat'] },
+    { name: 'The path', where: 'the centre line from the near end to the far wall, with a branch to each stop', holds: ['floor_marking'] },
+    { name: 'The station model', where: 'the middle of the hall, inside the loop of the path', holds: ['display_sheet'] },
     { name: 'Zone panels', where: 'the left side, three panels one behind the other', holds: ['display_sheet'] },
     { name: 'Meeting tables', where: 'the right side, three open bays along the wall', holds: ['meeting_table', 'seat', 'partition'] },
     { name: 'Guide desks', where: 'both sides of the path, just before the far wall', holds: ['service_desk', 'seat'] },
@@ -37,8 +37,8 @@ SPACE('hall.commons-guest', {
     const zM = zc(1), R = 2.3;                                        // the station model stands in the middle bay; the path loops it at R
     const zDesk = Dp - 4.9, zDoor = Dp - 2.5;
     const xDesk = hw * 0.45;                                          // the welcome desk, the post and the guide desks stand this far off the centre line
-    const along = (z0, z1) => K.mark('guide_line', [[-0.1, z0], [0.1, z0], [0.1, z1], [-0.1, z1]], { style: 'line' });
-    const branch = (z, x0, x1) => K.mark('guide_line', [[x0, z - 0.1], [x1, z - 0.1], [x1, z + 0.1], [x0, z + 0.1]], { style: 'line' });
+    const along = (z0, z1) => K.mark('floor_marking', [[-0.1, z0], [0.1, z0], [0.1, z1], [-0.1, z1]], { style: 'line' });
+    const branch = (z, x0, x1) => K.mark('floor_marking', [[x0, z - 0.1], [x1, z - 0.1], [x1, z + 0.1], [x0, z + 0.1]], { style: 'line' });
     const off = z => (Math.abs(z - zM) < R ? Math.sqrt(R * R - (z - zM) * (z - zM)) : 0.1);   // where a branch leaves the path (the loop or the centre line)
     const panel = (x, z, w) => {                                      // a standing glass panel on a foot, facing the near end
       K.box('display_sheet', x - w / 2, x + w / 2, 0, 0.55, z, z + 0.25, { edge: true, detail: false });
@@ -49,7 +49,7 @@ SPACE('hall.commons-guest', {
 
     // The path: the way in -> loop round the model -> the way onward near the far wall.
     along(0.3, zM - R);
-    K.floorRing('guide_line', 0, zM, R);
+    K.floorRing('floor_marking', 0, zM, R);
     along(zM + R, zDoor + 0.6);
 
     // Arrival, left: the welcome desk, its guide, and the rules of a visit behind them.
@@ -60,16 +60,16 @@ SPACE('hall.commons-guest', {
     branch(1.1, -xDesk, -0.1);
 
     // Arrival, right: the meeting point (a low round step and a lit post).
-    K.cyl('meeting_point', xDesk, 2.1, 1.0, 0, 0.14);
-    K.cyl('meeting_point', xDesk, 2.08, 0.08, 0.14, 2.3, { band: true });
+    K.cyl('light_ring', xDesk, 2.1, 1.0, 0, 0.14);
+    K.cyl('light_ring', xDesk, 2.08, 0.08, 0.14, 2.3, { band: true });
     K.sign('MEET HERE', xDesk, 2.5, 2.08);
     branch(2.1, 0.1, xDesk - 1.0);
 
     // The station model: a round table carrying the hub and three wings, inside the loop of the path.
-    K.roundTable('station_model', 0, zM, 1.3);
-    K.cyl('station_model', 0, zM - 0.02, 0.3, 0.8, 1.8, { band: true });                                  // the hub
-    for (const s of [-1, 1]) K.box('station_model', s * 0.28, s * 1.05, 1.15, 1.35, zM - 0.13, zM + 0.13, { edge: true, detail: false });   // side wings
-    K.box('station_model', -0.13, 0.13, 1.15, 1.35, zM - 1.05, zM - 0.3, { edge: true, detail: false });   // the wing toward the near end
+    K.roundTable('display_sheet', 0, zM, 1.3);
+    K.cyl('display_sheet', 0, zM - 0.02, 0.3, 0.8, 1.8, { band: true });                                  // the hub
+    for (const s of [-1, 1]) K.box('display_sheet', s * 0.28, s * 1.05, 1.15, 1.35, zM - 0.13, zM + 0.13, { edge: true, detail: false });   // side wings
+    K.box('display_sheet', -0.13, 0.13, 1.15, 1.35, zM - 1.05, zM - 0.3, { edge: true, detail: false });   // the wing toward the near end
 
     // Left side: one zone panel per bay (by kind of zone), each with a branch to the spot where you stand to read it.
     const xP = -(hw - 2.3), KINDS = ['HOMES', 'BUSINESS', 'CIVIC'];

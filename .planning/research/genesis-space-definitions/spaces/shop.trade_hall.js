@@ -13,18 +13,18 @@ SPACE('shop.trade_hall', {
     { need: 'A buyer tests a sample before it talks price', object: 'kiosk', why: 'Three trial posts in the far left corner belong to the hall, not to a seller: the sample runs in the hall\'s sandbox, so both sides trust the result.' },
     { need: 'One buyer tests at a time, and a crowd knows where to stand for a showing', object: 'floor_marking', why: 'A dashed box on the deck in front of each trial post is the spot for one tester; a dashed field in front of the show deck is where watchers stand.' },
     { need: 'A buyer and a seller sit face to face to talk a deal', object: 'seat', why: 'A curved bench round each deal table: the two sides sit at its two ends and face each other. One more seat stands behind each counter and the hall desk.' },
-    { need: 'Both sides read the same offer while they talk', object: 'deal_table', why: 'A deal table is a small round table on a pedestal in the middle of each bench; the offer sheet lies on it between the two sides.' },
+    { need: 'Both sides read the same offer while they talk', object: 'counter', why: 'A deal table is a small round table on a pedestal in the middle of each bench; the offer sheet lies on it between the two sides.' },
     { need: 'Nobody walks into a deal talk', object: 'light_ring', why: 'A ring of light in the deck round each island comes on while a talk is under way, so others pass outside it.' },
-    { need: 'A seller shows a new release to many buyers at once', object: 'show_deck', why: 'A show deck is a low raised deck in the far right corner with a large sheet behind it; the one who shows stands on it and is seen over the crowd.' },
+    { need: 'A seller shows a new release to many buyers at once', object: 'shelf', why: 'A show deck is a low raised deck in the far right corner with a large sheet behind it; the one who shows stands on it and is seen over the crowd.' },
     { need: 'Nothing of value is kept here', object: 'room', why: 'An open, bright hall seen from the near end to the far wall, with no locked store: a deal agreed here is signed and paid in each side\'s own wallet, somewhere else.' },
   ],
   zones: [
     { name: 'Entry band', where: 'the first 3 m of the room', holds: ['door', 'counter', 'seat', 'display_sheet'] },
     { name: 'Seller counters', where: 'both long walls, four counters a side', holds: ['counter', 'seat', 'shelf'] },
-    { name: 'Deal islands', where: 'four islands winding down the middle, right then left', holds: ['deal_table', 'seat', 'light_ring'] },
+    { name: 'Deal islands', where: 'four islands winding down the middle, right then left', holds: ['counter', 'seat', 'light_ring'] },
     { name: 'Price drum', where: 'hung over the middle of the hall, above head height', holds: ['display_sheet'] },
     { name: 'Trial corner', where: 'the far left corner', holds: ['kiosk', 'floor_marking'] },
-    { name: 'Show corner', where: 'the far right corner', holds: ['show_deck', 'display_sheet', 'floor_marking'] },
+    { name: 'Show corner', where: 'the far right corner', holds: ['shelf', 'display_sheet', 'floor_marking'] },
   ],
   room: { theme: 'deco', depth: 'long', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'terracotta', palette: 'honey', eye: 2.6, lens: 0.4, frame: 'round', centre: 0.45 },
   draw(K) {
@@ -55,7 +55,7 @@ SPACE('shop.trade_hall', {
     for (let j = 0; j < 4; j++) {
       const x = (j % 2 ? -1 : 1) * xi, z = z0 + j * step;
       K.floorRing('light_ring', x, z, 1.9);
-      K.roundTable('deal_table', x, z, 0.5, { bench: true, benchKind: 'seat' });   // the bench reaches 1.8 m from the table's centre
+      K.roundTable('counter', x, z, 0.5, { bench: true, benchKind: 'seat' });   // the bench reaches 1.8 m from the table's centre
     }
 
     // 4. The price drum: hung from the ceiling over the middle, clear of the deck, read from every side.
@@ -74,7 +74,7 @@ SPACE('shop.trade_hall', {
     K.sign('TRY A SAMPLE', -hw * 0.62, 2.3, Dp - 1.9);
 
     // 6. Show corner (far right): the show deck against the far wall, the sheet behind it, the standing field in front.
-    K.platform('show_deck', hw * 0.42, hw - 0.8, Dp - 1.5, Dp - 0.3, 0.3);
+    K.platform('shelf', hw * 0.42, hw - 0.8, Dp - 1.5, Dp - 0.3, 0.3);
     K.backScreen('display_sheet', hw * 0.5, hw * 0.9, 0.9, 2.9);
     K.mark('floor_marking', [[hw * 0.36, Dp - 4.0], [hw - 0.9, Dp - 4.0], [hw - 0.9, Dp - 1.7], [hw * 0.36, Dp - 1.7]], { style: 'dash' });
     K.sign('NEW RELEASE', hw * 0.7, 3.12, Dp - 0.14);

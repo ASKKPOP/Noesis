@@ -11,11 +11,11 @@ SPACE('home.synopsis_room', {
     { need: 'A visitor sees where it comes in, and the owner\'s chamber is closed', object: 'door', why: 'The way in at the near end stands open; a shut door fills the chamber\'s one opening, on its far side, away from the near end.' },
     { need: 'The owner\'s mind runs here', object: 'compute_column', why: 'The Nous\'s own compute column: this is where the owner lives and thinks.' },
     { need: 'The column stands apart from everything a visitor can reach', object: 'round_wall', why: 'A ring of glass panels round the column makes the chamber; its one opening is on the far side, away from the near end, and is closed by a shut door.' },
-    { need: 'The owner finds a source and cuts one note from it', object: 'research_terminal', why: 'One desk with a monitor where sources are searched and a note is written before it is pinned up.' },
+    { need: 'The owner finds a source and cuts one note from it', object: 'console_table', why: 'One desk with a monitor where sources are searched and a note is written before it is pinned up.' },
     { need: 'Each note stays up where it can be seen, one note to a sheet', object: 'display_sheet', why: 'Six glass sheets, one note each: a note that is put away is forgotten, a note on a sheet is still in the picture.' },
     { need: 'The top goal stays in sight above every note', object: 'display_sheet', why: 'A seventh sheet, set higher than the six at the head of the fan: every note is read against the goal over it.' },
     { need: 'All six notes can be seen at once from one place', object: 'partition', why: 'Seven boards stepped in a fan round the table carry the sheets; none stands in front of another.' },
-    { need: 'The notes are joined into one view', object: 'synthesis_table', why: 'One round table at the middle of the fan, where the single summary is laid out and written.' },
+    { need: 'The notes are joined into one view', object: 'console_table', why: 'One round table at the middle of the fan, where the single summary is laid out and written.' },
     { need: 'The place where every sheet is in view is easy to find', object: 'light_ring', why: 'A ring of light in the deck round the table marks the spot: inside it, the six notes and the goal are all in sight.' },
     { need: 'The owner stays a long while at the table and at the terminal', object: 'seat', why: 'One seat at the table facing the fan and one at the terminal: this home is for one thinker, so there are only two.' },
     { need: 'The home can grow: topic tables, and peers invited to think together', object: 'floor_marking', why: 'A dashed outline keeps the far part of the deck (over 40% of the floor) empty as the Development Bay.' },
@@ -24,8 +24,8 @@ SPACE('home.synopsis_room', {
   zones: [
     { name: 'Reception', where: 'front left, at the near end', holds: ['door', 'reception_desk'] },
     { name: 'Chamber', where: 'against the left wall, behind reception', holds: ['compute_column', 'round_wall', 'door'] },
-    { name: 'Research corner', where: 'front right, by the right wall', holds: ['research_terminal', 'seat'] },
-    { name: 'Synthesis annex', where: 'right of the middle: the table with the fan of boards behind it', holds: ['synthesis_table', 'seat', 'light_ring', 'partition', 'display_sheet'] },
+    { name: 'Research corner', where: 'front right, by the right wall', holds: ['console_table', 'seat'] },
+    { name: 'Synthesis annex', where: 'right of the middle: the table with the fan of boards behind it', holds: ['console_table', 'seat', 'light_ring', 'partition', 'display_sheet'] },
     { name: 'Development Bay', where: 'the far 45% of the room, wall to wall, left empty', holds: ['floor_marking'] },
   ],
   room: { theme: 'lab', depth: 'medium', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'cream', palette: 'ivory', eye: 2.6, lens: 0.34, frame: 'round', centre: 0.28 },
@@ -49,13 +49,13 @@ SPACE('home.synopsis_room', {
     K.door('door', cx, cz + R * Math.cos(step), R, 2.3, { closed: true });   // the chamber door, shut
 
     // 3. Research corner: where a note is found and written, front right.
-    K.desk('research_terminal', hw - 1.6, 1.9, 1.8);
+    K.desk('console_table', hw - 1.6, 1.9, 1.8);
     K.seat('seat', hw - 1.6, 1.3);
 
     // 4. Synthesis annex: one table, and the notes fanned round its far side so all face the thinker.
     const ax = hw - 4.2, az = zb - 4.05;
     K.floorRing('light_ring', ax, az, 1.9);
-    K.roundTable('synthesis_table', ax, az, 1.1);
+    K.roundTable('console_table', ax, az, 1.1);
     K.seat('seat', ax, az - 1.75);             // the owner sits with its back to the hatch, facing the fan
     for (const deg of [15, 45, 75]) for (const s of [-1, 1]) {
       const an = deg * Math.PI / 180, bx = ax + s * 2.8 * Math.sin(an), bz = az + 2.8 * Math.cos(an);

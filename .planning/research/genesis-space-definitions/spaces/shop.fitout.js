@@ -11,9 +11,9 @@ SPACE('shop.fitout', {
     { need: 'Each class of part is shown on its own, fitted as it would be in a hab', object: 'partition', why: 'A solid partition closes the far side of each bay: it is a stretch of hab wall at true size with the parts fixed to it. The partitions grow longer and taller toward the far wall, as the parts do.' },
     { need: 'A visitor sees how much of a module a part takes up, and finds the way through the shop', object: 'floor_marking', why: 'A dashed outline on the deck of each bay is the footprint of one hab module at true size. A painted band is the aisle from the near end to the kit floor, and a dashed pad shows where a kit is packed.' },
     { need: 'A light is judged while it is lit', object: 'light', why: 'The first bay is a lamp wall: rows of lamps that are on, tube lamps along the hull side, and standing lamps that each throw a pool of light on the deck.' },
-    { need: 'Wall panels are compared side by side', object: 'wall_panel', why: 'A wall panel is a flat plate that clips to a hab wall: a screen plate, a switch plate or a plain cover. The second bay shows them fixed to its partition and loose on two sample stands.' },
+    { need: 'Wall panels are compared side by side', object: 'shelf', why: 'A wall panel is a flat plate that clips to a hab wall: a screen plate, a switch plate or a plain cover. The second bay shows them fixed to its partition and loose on two sample stands.' },
     { need: 'A console is tried before it is ordered', object: 'control_console', why: 'The third bay has a console bank on its partition and one console standing free, both switched on.' },
-    { need: 'A locker is opened and measured', object: 'locker', why: 'A locker is a store unit with a closing front, made for a hab. The fourth bay shows a full-height run on its partition and a low one standing free.' },
+    { need: 'A locker is opened and measured', object: 'shelf', why: 'A locker is a store unit with a closing front, made for a hab. The fourth bay shows a full-height run on its partition and a low one standing free.' },
     { need: 'The part seen in a bay is found in stock', object: 'shelf', why: 'Four shelf rows stand across the aisle, one opposite each bay and of the same class. Small parts are on low shelves at the near end; large parts are on tall shelves near the crane.' },
     { need: 'A visitor knows which bay and which row hold which class, and what is in stock', object: 'display_sheet', why: 'A glass sheet at the end of each partition and on each shelf row lists sizes and stock. A sheet by the counter shows prices, and one on the far wall lists kits by order number, never by buyer.' },
     { need: 'A whole fit-out goes out as one kit', object: 'cargo_crate', why: 'A kit is one crate that holds every part of an order. Crates are packed on the pad and stacked by the far wall until they are sent on to the buyer\'s hab.' },
@@ -21,7 +21,7 @@ SPACE('shop.fitout', {
   ],
   zones: [
     { name: 'Entry band', where: 'the first 2.4 m of the room: catalogue stations on the left, the order counter on the right', holds: ['door', 'kiosk', 'counter', 'display_sheet'] },
-    { name: 'Fit-out bays', where: 'the left side, four bays one behind the other: lights, panels, consoles, lockers', holds: ['partition', 'floor_marking', 'light', 'wall_panel', 'control_console', 'locker', 'display_sheet'] },
+    { name: 'Fit-out bays', where: 'the left side, four bays one behind the other: lights, panels, consoles, lockers', holds: ['partition', 'floor_marking', 'light', 'shelf', 'control_console', 'shelf', 'display_sheet'] },
     { name: 'Aisle', where: 'the middle of the room, from the near end to the kit floor', holds: ['floor_marking'] },
     { name: 'Shelf rows', where: 'the right side, four rows across, each opposite the bay of its class', holds: ['shelf', 'display_sheet'] },
     { name: 'Kit floor', where: 'the last 5 m, under the crane', holds: ['gantry_crane', 'cargo_crate', 'floor_marking', 'display_sheet'] },
@@ -78,10 +78,10 @@ SPACE('shop.fitout', {
         }
       } else if (i === 1) {
         // PANELS: two rows of plates fixed to the partition, and two stands of loose samples
-        K.box('wall_panel', -hw + 0.2, -hw + 2.1, 0.15, 1.0, zf - 0.08, zf, { color: '#e9dcc6' });
-        K.box('wall_panel', -hw + 0.2, -hw + 2.1, 1.1, 1.95, zf - 0.08, zf, { color: '#f3ead9', edge: true });
-        K.box('wall_panel', -2.85, -1.75, 0, 1.1, z0 + 0.95, z0 + 1.25, { edge: true });
-        K.box('wall_panel', -4.1, -3.1, 0, 1.1, z0 + 1.45, z0 + 1.75, { edge: true });
+        K.box('shelf', -hw + 0.2, -hw + 2.1, 0.15, 1.0, zf - 0.08, zf, { color: '#e9dcc6' });
+        K.box('shelf', -hw + 0.2, -hw + 2.1, 1.1, 1.95, zf - 0.08, zf, { color: '#f3ead9', edge: true });
+        K.box('shelf', -2.85, -1.75, 0, 1.1, z0 + 0.95, z0 + 1.25, { edge: true });
+        K.box('shelf', -4.1, -3.1, 0, 1.1, z0 + 1.45, z0 + 1.75, { edge: true });
       } else if (i === 2) {
         // CONSOLES: a console bank on the partition with its monitors, and one console standing free
         K.box('control_console', -hw + 0.2, -hw + 2.65, 0, 0.95, zf - 0.6, zf, { edge: true });
@@ -89,8 +89,8 @@ SPACE('shop.fitout', {
         K.desk('control_console', -2.3, z0 + 0.95, 1.1);
       } else {
         // LOCKERS: a full-height run on the partition, and a low locker standing free
-        K.box('locker', -hw + 0.2, -hw + 3.25, 0, 2.2, zf - 0.55, zf, { color: '#e6d8c0' });
-        K.box('locker', -2.85, -1.75, 0, 0.9, z0 + 0.95, z0 + 1.45, { edge: true });
+        K.box('shelf', -hw + 0.2, -hw + 3.25, 0, 2.2, zf - 0.55, zf, { color: '#e6d8c0' });
+        K.box('shelf', -2.85, -1.75, 0, 0.9, z0 + 0.95, z0 + 1.45, { edge: true });
       }
 
       // the shelf row of the same class, across the aisle; its back is on the partition's line

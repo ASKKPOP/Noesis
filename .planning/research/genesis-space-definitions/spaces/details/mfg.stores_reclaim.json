@@ -15,7 +15,7 @@
     "starter": [
       {"part": "reception_desk", "count": "1", "role": "The pick and lend desk: every kit going out and every lent tool coming back passes one clerk, who counts it."},
       {"part": "door", "count": "2: the way in, open; the tool crib, shut", "role": "The way in at the near end stands open. A shut door in the crib's front glass, left of the desk, is the clerk's way in."},
-      {"part": "crib_cage", "count": "1", "role": "A glass cage behind the desk: lent tools can be seen from the room but are handed out only across the desk."},
+      {"part": "partition", "count": "1", "role": "A glass cage behind the desk: lent tools can be seen from the room but are handed out only across the desk."},
       {"part": "storage_rack", "count": "3 runs, plus crib cabinet and shelf", "role": "High runs for bar, sheet and parts with one kind per bay; a cabinet and shelf in the crib for tool heads and fixtures."},
       {"part": "cargo_crate", "count": "dozens", "role": "Stock on the racks, kits going out, returns coming back, and four open grade bins at the sort."},
       {"part": "gantry_crane", "count": "1 stacker", "role": "A mast with forks on a rail down the middle aisle, reaching every level on both sides without climbing."},

@@ -65,7 +65,7 @@
         "role": "Client and team agree what done means before the work starts."
       },
       {
-        "part": "verify_bench",
+        "part": "work_desk",
         "count": "2",
         "role": "Where a Nous that did not build the Work checks it against the request."
       },
@@ -75,7 +75,7 @@
         "role": "Parts the verifier's floor from the pods; work passes through the gap only."
       },
       {
-        "part": "handover_counter",
+        "part": "reception_desk",
         "count": "1",
         "role": "The client collects the Work here, only after it has passed the check."
       },

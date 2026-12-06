@@ -67,7 +67,7 @@
         "role": "Gives the settling pair room while the whole hall can watch."
       },
       {
-        "part": "settlement_table",
+        "part": "counter",
         "count": "1",
         "role": "Holds the good or its handover record between the two posts until both have signed."
       },

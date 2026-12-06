@@ -14,7 +14,7 @@ SPACE('hall.treasury', {
     { need: 'A payer\'s return is checked against the rule, and after it has paid it is given its receipt', object: 'service_desk', why: 'Three filing desks on the left, each with a glass monitor for the return, and one long receipt counter on the right that the payer walks along on its way out.' },
     { need: 'One payer\'s return is not read by the next, and the watchers are not disturbed', object: 'partition', why: 'A solid fin stands beside each filing desk\'s monitor. Glass walls close the watch room: everyone sees into it, and its one door faces the near end.' },
     { need: 'The treasury accounts are kept and watched', object: 'control_console', why: 'Three consoles in the watch room, where watchers compare each account on the chain with the office\'s records. A console only shows the accounts; it cannot move anything.' },
-    { need: 'A payer sees exactly the sum its own wallet is about to pay', object: 'pay_post', why: 'A pay post is a standing post with a glass monitor that only shows: the tax due and the treasury account it goes to. The payer signs in its own wallet; the post holds no key and takes no money.' },
+    { need: 'A payer sees exactly the sum its own wallet is about to pay', object: 'service_desk', why: 'A pay post is a standing post with a glass monitor that only shows: the tax due and the treasury account it goes to. The payer signs in its own wallet; the post holds no key and takes no money.' },
     { need: 'Everyone sees the moment a payment reaches the treasury', object: 'light_ring', why: 'A ring of light in the deck round the watch room comes on when a payment lands in the account on the chain.' },
     { need: 'Every return and every receipt can be looked up later', object: 'records_archive', why: 'Archive units along the right wall, behind the receipt counter and out of a visitor\'s reach. They keep records only: no keys and no money.' },
     { need: 'A payer with a question about its bill gets an answer', object: 'meeting_table', why: 'A round table at the near end where a clerk and the payer sit over the bill. The clerk explains the rule; it cannot change it.' },
@@ -25,7 +25,7 @@ SPACE('hall.treasury', {
     { name: 'Entry band', where: 'the first 3 m of the room: the way in in the middle, reception on the left, the question table on the right', holds: ['door', 'reception_desk', 'meeting_table', 'seat', 'display_sheet'] },
     { name: 'Filing side (the way in)', where: 'along the left wall, three desks one after the other', holds: ['service_desk', 'partition', 'seat', 'floor_marking'] },
     { name: 'Watch room', where: 'the middle of the room, an eight-sided glass room under the light ring', holds: ['partition', 'door', 'control_console', 'seat', 'light_ring'] },
-    { name: 'Pay line', where: 'across the far end, in front of the account boards on the far wall', holds: ['pay_post', 'display_sheet', 'seat', 'floor_marking'] },
+    { name: 'Pay line', where: 'across the far end, in front of the account boards on the far wall', holds: ['service_desk', 'display_sheet', 'seat', 'floor_marking'] },
     { name: 'Receipt and records side (the way out)', where: 'along the right wall, from the far end back to the near end', holds: ['service_desk', 'records_archive', 'seat', 'floor_marking'] },
   ],
   room: { theme: 'deco', depth: 'medium', width: 'wide', ceiling: 'octa', light: 'ring', floor: 'rings', floorTone: 'terracotta', palette: 'ivory', eye: 2.6, lens: 0.34, frame: 'octa', centre: 0.47 },
@@ -86,8 +86,8 @@ SPACE('hall.treasury', {
     for (const x of [-hw * 0.4, 0, hw * 0.4]) {
       n++;
       K.mark('floor_marking', [[x - 0.6, zp - 1.3], [x + 0.6, zp - 1.3], [x + 0.6, zp - 0.35], [x - 0.6, zp - 0.35]], { style: 'dash' });
-      K.box('pay_post', x - 0.3, x + 0.3, 0, 1.15, zp - 0.25, zp + 0.25, { edge: true });
-      K.screen('pay_post', x - 0.35, x + 0.35, 1.25, 1.9, zp);
+      K.box('service_desk', x - 0.3, x + 0.3, 0, 1.15, zp - 0.25, zp + 0.25, { edge: true });
+      K.screen('service_desk', x - 0.35, x + 0.35, 1.25, 1.9, zp);
       K.sign('PAY ' + n, x, 2.15, zp);
     }
     // The account boards on the far wall, either side of the hull-camera screen: what came in (left), what was spent (right).

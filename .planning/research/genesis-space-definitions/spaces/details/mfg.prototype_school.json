@@ -18,7 +18,7 @@
       {"part": "cargo_crate", "count": "4", "role": "Crates of blank stock on a pad at the near end, taken on the way in."},
       {"part": "workbench", "count": "7", "role": "Four low benches in the arc for planning and practice, a jig bench at the join station, the finishing bench, and the library's long bench."},
       {"part": "seat", "count": "9", "role": "Two at each arc bench, on the side away from the round, and one behind the intake counter."},
-      {"part": "demo_table", "count": "1", "role": "The master's low table at the centre, in plain view of every bench and station."},
+      {"part": "workbench", "count": "1", "role": "The master's low table at the centre, in plain view of every bench and station."},
       {"part": "fabricator", "count": "3", "role": "A print cabinet, a cutting table with a moving head, and a forming press: three ways of making."},
       {"part": "robot_arm", "count": "1", "role": "The join station, which apprentices learn to set up for each new part."},
       {"part": "fan_housing", "count": "1 hood with duct", "role": "Draws finishing dust and fumes off to the hull."},

@@ -16,7 +16,7 @@
       {"part": "kiosk", "count": "2", "role": "Search stands that answer with a section and a bay number."},
       {"part": "shelf", "count": "8 bays and the records wall", "role": "Every work has one place: lore left, histories right, records far wall, one subject to a bay."},
       {"part": "display_sheet", "count": "6", "role": "One on each row head showing what is new, and one on each reading table facing its seats."},
-      {"part": "reading_table", "count": "4", "role": "Small round tables that show a sample; they cannot make a copy."},
+      {"part": "counter", "count": "4", "role": "Small round tables that show a sample; they cannot make a copy."},
       {"part": "seat", "count": "14", "role": "One behind each counter and three at each reading table."},
       {"part": "light_ring", "count": "4", "role": "A ring round each island that is lit while a sample is read, so a shopper sees which island is free."},
       {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between the two counters; no part of the shop is behind a shut door."}

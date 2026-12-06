@@ -13,7 +13,7 @@ SPACE('biz.operations_dispatch', {
     { need: 'Everyone reads the same picture of all runs', object: 'display_sheet', why: 'The far wall is all boards (all runs, lane load, station feed), the side walls show each wing\'s routes, and small sheets serve the waiting row and the planning table. A board shows run numbers and places, never a name or a cargo.' },
     { need: 'The duty lead sees at once which console needs help', object: 'light_ring', why: 'A ring of light in the deck round each console grows bright when its runs fall late, and it is seen from the bridge above.' },
     { need: 'A run that crosses several wings is planned together with the client', object: 'meeting_table', why: 'One planning table on the bridge, with its route sheet on the far edge, low enough to look over at the boards.' },
-    { need: 'Planners and the duty lead see every board over the dispatchers', object: 'watch_bridge', why: 'A raised deck two steps up, between the visitors\' band and the consoles. From it the whole wall of boards and every console is in view.' },
+    { need: 'Planners and the duty lead see every board over the dispatchers', object: 'column_platform', why: 'A raised deck two steps up, between the visitors\' band and the consoles. From it the whole wall of boards and every console is in view.' },
     { need: 'One dispatcher on duty shares out the runs and answers for the late ones', object: 'work_desk', why: 'The duty desk stands at the far edge of the bridge and looks down on all six consoles.' },
     { need: 'Nobody steps off the bridge by mistake, and visitors stay on it', object: 'guard_rail', why: 'A glass guard runs round the bridge and is open only at the two steps, so the view of the boards stays clear.' },
     { need: 'Visitors know where they may walk, and the way to every console stays clear', object: 'floor_marking', why: 'Paint on the deck shows where a client stands at the counter, where the visitors\' band ends, and the centre aisle that is kept free.' },
@@ -22,7 +22,7 @@ SPACE('biz.operations_dispatch', {
   ],
   zones: [
     { name: 'Visitors\' band', where: 'the first 3 m of the room', holds: ['door', 'reception_desk', 'seat', 'display_sheet', 'floor_marking'] },
-    { name: 'Planning bridge', where: 'a raised deck across the middle, with a walkway on each side', holds: ['watch_bridge', 'guard_rail', 'meeting_table', 'display_sheet', 'work_desk', 'seat'] },
+    { name: 'Planning bridge', where: 'a raised deck across the middle, with a walkway on each side', holds: ['column_platform', 'guard_rail', 'meeting_table', 'display_sheet', 'work_desk', 'seat'] },
     { name: 'Console floor', where: 'the far half of the room, beyond the bridge', holds: ['control_console', 'seat', 'light_ring', 'floor_marking'] },
     { name: 'Board wall', where: 'the whole far wall, and both side walls beside the consoles', holds: ['display_sheet'] },
   ],
@@ -49,9 +49,9 @@ SPACE('biz.operations_dispatch', {
     for (const s of [-1, 1]) K.mark('floor_marking', [[s * bw, 3.12], [s * (hw - 0.6), 3.12], [s * (hw - 0.6), 3.28], [s * bw, 3.28]], { style: 'fill' });   // the visitors' band ends here
 
     // ---- Planning bridge: a raised island; the side walkways stay at deck level ----
-    K.platform('watch_bridge', -bw, bw, zb0, zb1, hb);
-    K.platform('watch_bridge', -1.1, 1.1, zb0 - 0.45, zb0, hb / 2);                             // the step up from the visitors' band
-    K.platform('watch_bridge', -1.1, 1.1, zb1, zb1 + 0.45, hb / 2);                             // the step down to the console floor
+    K.platform('column_platform', -bw, bw, zb0, zb1, hb);
+    K.platform('column_platform', -1.1, 1.1, zb0 - 0.45, zb0, hb / 2);                             // the step up from the visitors' band
+    K.platform('column_platform', -1.1, 1.1, zb1, zb1 + 0.45, hb / 2);                             // the step down to the console floor
     for (const s of [-1, 1]) {
       K.glass('guard_rail', s * 1.1, zb0, s * bw, zb0, 0.9, hb);                                // near edge, either side of the step
       K.glass('guard_rail', s * bw, zb0, s * bw, zb1, 0.9, hb);                                 // side edge

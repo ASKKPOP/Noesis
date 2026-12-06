@@ -17,10 +17,10 @@
       {"part": "seat", "count": "24 to 32 in the gallery, by room width", "role": "Plain seats facing the dais for visitors who watch a sitting; they have no vote pad."},
       {"part": "round_wall", "count": "1 curved glass wall, 12 panels, a rail to each side wall", "role": "Keeps visitors and members apart while hiding nothing: you see over it, you do not cross it."},
       {"part": "assembly_seat", "count": "26 in three arcs (12, 8, 6)", "role": "Each member's own place, turned toward the speaker and the other members."},
-      {"part": "vote_pad", "count": "26, one in front of each member seat", "role": "Where a member casts its own vote; there is no pad anywhere else in the room."},
+      {"part": "vote_display", "count": "26, one in front of each member seat", "role": "Where a member casts its own vote; there is no pad anywhere else in the room."},
       {"part": "speaker_dais", "count": "1 round step with a stand", "role": "The one place a member speaks from, the same distance from each arc."},
       {"part": "light_ring", "count": "1, round the dais", "role": "Lit while a member has the floor, so everyone can tell who is speaking."},
-      {"part": "presiding_desk", "count": "1 desk and seat", "role": "Where the presiding member calls the next speaker and opens and closes each vote."},
+      {"part": "speaker_dais", "count": "1 desk and seat", "role": "Where the presiding member calls the next speaker and opens and closes each vote."},
       {"part": "display_sheet", "count": "1 on the far wall, left", "role": "Shows the text of the motion being debated, so every member reads the same words."},
       {"part": "vote_display", "count": "1 on the far wall, right", "role": "Shows the tally of each vote to the whole chamber: for, against, abstaining, counts only."},
       {"part": "records_archive", "count": "6, three on each wall", "role": "Keeps each motion and its result where it can be read later."}

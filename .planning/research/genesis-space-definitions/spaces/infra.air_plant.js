@@ -17,7 +17,7 @@ SPACE('infra.air_plant', {
     { need: 'Stale air is cleaned: what was breathed out is taken away, and the air is dried and cooled', object: 'life_support_unit', why: 'Seven units stand in two rows on the long walls. Each one does the whole job for a share of the air, so one unit can stop and the others carry on.' },
     { need: 'Air is moved: pulled back from the wings and pushed out to them again', object: 'fan_housing', why: 'Two big fan drums at the far wall, where the ducts to the wings pass through: the left one draws stale air in, the right one sends fresh air out.' },
     { need: 'Air gets from the fans to every unit and back', object: 'pipe_run', why: 'A stale header runs above the left row and a fresh header above the right row; a cross duct joins each unit to the header on the other side, and a thin line brings oxygen up from the tanks.' },
-    { need: 'Oxygen is held ready to be added to the cleaned air', object: 'oxygen_tank', why: 'A new part: a squat pressure tank that holds oxygen. Four of them stand together in the middle of the hall, the same short pipe run from either row.' },
+    { need: 'Oxygen is held ready to be added to the cleaned air', object: 'life_support_unit', why: 'A new part: a squat pressure tank that holds oxygen. Four of them stand together in the middle of the hall, the same short pipe run from either row.' },
     { need: 'The fans keep turning when the station\'s power drops', object: 'battery_bank', why: 'A battery bank on the left wall holds enough charge to keep the air moving until power comes back.' },
     { need: 'Valves and fans are run the same way every hour, and the air record is kept', object: 'server_rack', why: 'A rack of controllers on the right wall, two steps from the console that commands them.' },
     { need: 'Nobody walks into a turning fan or knocks a tank valve', object: 'guard_rail', why: 'A rail fences each fan drum and the oxygen tanks; each fence has one gap as its opening.' },
@@ -28,7 +28,7 @@ SPACE('infra.air_plant', {
     { name: 'Power and control', where: 'the first place on each long wall, before the units', holds: ['battery_bank', 'server_rack'] },
     { name: 'Unit rows', where: 'both long walls, five bays a side: seven bays hold a unit and three are free', holds: ['life_support_unit', 'floor_marking'] },
     { name: 'Duct headers', where: 'overhead: one header above each row and the cross ducts between them', holds: ['pipe_run'] },
-    { name: 'Oxygen tanks', where: 'the middle of the hall, a little past half way, inside a fence', holds: ['oxygen_tank', 'guard_rail', 'display_sheet', 'pipe_run'] },
+    { name: 'Oxygen tanks', where: 'the middle of the hall, a little past half way, inside a fence', holds: ['life_support_unit', 'guard_rail', 'display_sheet', 'pipe_run'] },
     { name: 'Fan end', where: 'the last 4 m: a fenced fan drum in each far corner and the wing board between them', holds: ['fan_housing', 'guard_rail', 'pipe_run', 'display_sheet'] },
     { name: 'Service lane', where: 'down the middle from the near end to the far wall, round the tanks', holds: ['floor_marking'] },
   ],
@@ -76,7 +76,7 @@ SPACE('infra.air_plant', {
     // 4. Oxygen tanks: four squat tanks inside a fence in the middle; a thin line lifts oxygen into the fresh header.
     const zo = K.fz, f = 1.7;
     for (const [tx, tz] of [[-0.7, 0.7], [0.7, 0.7], [-0.7, -0.7], [0.7, -0.7]]) {
-      K.tank('oxygen_tank', tx, zo + tz, 0.6, 1.6);
+      K.tank('life_support_unit', tx, zo + tz, 0.6, 1.6);
       K.pipe('pipe_run', [tx, 1.6, zo + tz], [0, 1.6, zo], 3);
     }
     K.pipe('pipe_run', [0, 0, zo], [0, yc, zo], 3);                           // the riser stands on the deck between the four tanks

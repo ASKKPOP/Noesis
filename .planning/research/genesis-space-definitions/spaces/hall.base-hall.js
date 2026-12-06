@@ -9,14 +9,14 @@ SPACE('hall.base-hall', {
     { need: 'A Nous learns that this plot has a build job, what must be built and what the wage is', object: 'display_sheet', why: 'One glass notice at the near end shows the job, the wage and the rule that the hall stays open to all; it never shows a name.' },
     { need: 'The builder sees exactly which part of the deck is the plot, and can measure on it', object: 'floor_marking', why: 'Paint on the deck: a dashed outline with a mark at each corner, a tick every metre along its edges, and two axes that cross at the middle.' },
     { need: 'Every measure starts from the same fixed point', object: 'light_ring', why: 'A ring of light in the deck where the two axes cross is the datum: the one point the survey is measured from.' },
-    { need: 'The builder knows where the hall\'s frame may be fixed to the deck', object: 'anchor_point', why: 'An anchor point is a flat socket plate set in the deck, where a truss column will later be bolted down; the plates lie on an even grid inside the outline.' },
+    { need: 'The builder knows where the hall\'s frame may be fixed to the deck', object: 'floor_marking', why: 'An anchor point is a flat socket plate set in the deck, where a truss column will later be bolted down; the plates lie on an even grid inside the outline.' },
     { need: 'The hall that will be built can be given power, data and cooling', object: 'pipe_run', why: 'A service line runs along the foot of each wall and ends in short capped stubs: power on the left, data on the right, the coolant loop at the far wall. All are closed until a builder joins them.' },
     { need: 'Anyone at the near end sees at once that the plot is still empty', object: 'room', why: 'A bare, dim shell where only the survey marks, the notice and the frame of the open door are lit: there is nothing to look at but the plan on the deck.' },
     { need: 'The builder can walk over the whole plot and all round it', object: 'room', why: 'The deck is clear from wall to wall: every mark is flat, and the stubs stay within 0.8 m of the walls, so a walkway of about 1 m is left round the outline.' },
   ],
   zones: [
     { name: 'Notice band', where: 'the first 2.5 m of the room: the way in in the middle, the notice on the left', holds: ['door', 'display_sheet'] },
-    { name: 'The plot', where: 'the middle of the deck, inside the dashed outline', holds: ['floor_marking', 'light_ring', 'anchor_point'] },
+    { name: 'The plot', where: 'the middle of the deck, inside the dashed outline', holds: ['floor_marking', 'light_ring', 'floor_marking'] },
     { name: 'Service edge', where: 'the foot of both side walls and of the far wall, outside the outline', holds: ['pipe_run'] },
   ],
   room: { theme: 'pewter', depth: 'medium', width: 'wide', ceiling: 'barrel', light: 'grid', floor: 'tiles', floorTone: 'walnut', palette: 'deepblue', eye: 2.6, lens: 0.34, frame: 'pads', centre: 0.53 },
@@ -53,7 +53,7 @@ SPACE('hall.base-hall', {
     // 4. The anchor grid: four plates across, five rows deep, flat in the deck. The middle row lies on the cross axis.
     const xa = xo - 0.7, row = i => z0 + 0.7 + i * (z1 - z0 - 1.4) / 4;
     for (let i = 0; i < 5; i++) for (const x of [-xa, -xa / 3, xa / 3, xa])
-      K.box('anchor_point', x - 0.2, x + 0.2, 0, 0.05, row(i) - 0.2, row(i) + 0.2, { edge: true });
+      K.box('floor_marking', x - 0.2, x + 0.2, 0, 0.05, row(i) - 0.2, row(i) + 0.2, { edge: true });
 
     // 5. The service stubs, outside the outline at the foot of three walls. Each line ends in capped risers.
     const xw = hw - 0.22, xr = hw - 0.6;

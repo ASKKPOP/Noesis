@@ -17,7 +17,7 @@ SPACE('biz.firm_hq', {
     { need: 'The Group changes its teams without rebuilding the room', object: 'floor_marking', why: 'Each team\'s plot is paint on the deck, so a plot is redrawn when a team grows or shrinks. A dashed plot is kept free for the next team, and one line marks the edge of the aisle along the Work-stage wall.' },
     { need: 'The day\'s work is handed out to the teams', object: 'control_console', why: 'One team ops post between the founders\' deck and the team plots: it turns the course set on the deck into the work each team takes.' },
     { need: 'The whole Group stands together to hear the course', object: 'light_ring', why: 'A ring of light in the deck round the ops post marks where the Group gathers at the start of a work cycle.' },
-    { need: 'The founders see the whole floor while they decide', object: 'raised_deck', why: 'A raised deck is a part of the floor built three quarters of a metre higher, with two steps up to it. From their table on it the founders look over every team plot and down the whole Work-stage wall.' },
+    { need: 'The founders see the whole floor while they decide', object: 'column_platform', why: 'A raised deck is a part of the floor built three quarters of a metre higher, with two steps up to it. From their table on it the founders look over every team plot and down the whole Work-stage wall.' },
     { need: 'The founders sit together to set the Group\'s course', object: 'meeting_table', why: 'One long table on the raised deck with three seats on each side: the course is set by the founders together, not at one desk.' },
     { need: 'The Group works as one body', object: 'room', why: 'One long, wide and bright room with no walled offices: every team sees every other team and the same Work-stage wall.' },
   ],
@@ -26,7 +26,7 @@ SPACE('biz.firm_hq', {
     { name: 'Work-stage aisle', where: 'along the left wall, from the first team plots to the founders\' deck', holds: ['display_sheet', 'floor_marking'] },
     { name: 'Team plots', where: 'the middle of the room, three bands of two plots, each band split at a different place', holds: ['work_desk', 'seat', 'floor_marking'] },
     { name: 'Ops ring', where: 'on the right, between the team plots and the founders\' deck', holds: ['control_console', 'light_ring', 'seat'] },
-    { name: 'Founders\' deck', where: 'the last 4 m, raised three quarters of a metre across the far end', holds: ['raised_deck', 'partition', 'door', 'meeting_table', 'seat', 'display_sheet'] },
+    { name: 'Founders\' deck', where: 'the last 4 m, raised three quarters of a metre across the far end', holds: ['column_platform', 'partition', 'door', 'meeting_table', 'seat', 'display_sheet'] },
   ],
   room: { theme: 'glacier', depth: 'long', width: 'wide', ceiling: 'octa', light: 'grid', floor: 'tiles', floorTone: 'terracotta', palette: 'ivory', eye: 2.6, lens: 0.47, frame: 'pads', centre: 0.7 },
   draw(K) {
@@ -95,9 +95,9 @@ SPACE('biz.firm_hq', {
     K.sign('OPS POST', xo, 2.05, zr + 0.6);
 
     // Founders' deck: raised across the far end, two steps up from the Work-stage aisle, glass in front of the table.
-    K.platform('raised_deck', -hw + 0.15, hw - 0.15, zd, Dp - 0.15, dh);
-    K.platform('raised_deck', -hw + 0.3, -hw + 1.8, zd - 0.8, zd - 0.4, dh / 3);       // the first step
-    K.platform('raised_deck', -hw + 0.3, -hw + 1.8, zd - 0.4, zd, dh * 2 / 3);         // the second step
+    K.platform('column_platform', -hw + 0.15, hw - 0.15, zd, Dp - 0.15, dh);
+    K.platform('column_platform', -hw + 0.3, -hw + 1.8, zd - 0.8, zd - 0.4, dh / 3);       // the first step
+    K.platform('column_platform', -hw + 0.3, -hw + 1.8, zd - 0.4, zd, dh * 2 / 3);         // the second step
     const gh = Math.min(2.0, K.yv - dh - 0.15);
     K.glass('partition', -hw + 2.0, zd + 0.12, hw - 0.3, zd + 0.12, gh, dh);
     K.door('door', -hw + 1.075, zd + 0.12, 1.5, dh + gh - 0.28, { closed: true });   // the founders' door at the top of the steps, shut
