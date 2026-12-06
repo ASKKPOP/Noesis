@@ -6,8 +6,10 @@
 //! output goes back to the model; any other stop ends the loop with the model's text. The cycle: when
 //! the Nous is curious (curiosity ≥ 0.6), every 50 ticks at most, it researches its top goal for up to
 //! 6 turns and keeps what it learned as a memory. Off the Grid nothing is posted. On a Grid what ran
-//! is mirrored to its audit chain as digests only (P-GRIDMIND-03), and the cycle uses the built-in
-//! tools alone: the owner's connectors and the Grid's tools are not offered to it there (PR 3b).
+//! is mirrored to its audit chain as digests only (P-GRIDMIND-03); the cycle has the built-in tools
+//! and then the Grid's own tools when its catalog offers some (P-CYCLEGRID-03; the owner's
+//! connectors are not offered there). The decision step's `use_grid` runs the same loop over the
+//! Grid's tools alone (P-CYCLEGRID-04). Fixed by `ticks_grid_tools.json`.
 //!
 //! The tools are a [`ToolSet`]: the Nous's built-in tools served by a connector (step 5c), or a
 //! stand-in in tests. A Brain with no tools has no tool cycle. Fixed by `ticks_tools.json`.
@@ -194,8 +196,8 @@ impl Brain {
     /// `_should_run_tool_cycle`: tools to use, 50 ticks since the last cycle, and curiosity at 0.6 or
     /// more (as the drives stood before this tick moves them).
     pub fn tool_cycle_due(&self, tick: i64) -> bool {
-        // With no built-in tools, only a running connector is worth a cycle (model calls), and a
-        // cycle on a Grid uses none.
+        // With no built-in tools, only a running connector is worth a cycle (model calls); a
+        // cycle on a Grid uses no connector. The Grid's own tools are added when it starts.
         let connector = self.grid.get().is_none() && self.connectors.get().is_some_and(|c| c.any_running());
         if self.tools.get().is_none() && !connector {
             return false;
@@ -217,8 +219,12 @@ impl Brain {
         if self.tools.get().is_none() && connectors.is_none() {
             return;
         }
-        let system = format!("{TOOL_SYSTEM}{}", connectors.map(|c| c.section()).unwrap_or_default());
-        let tools = CycleTools { builtin: self.tools.get().cloned(), connectors: connectors.map(|c| c.session()) };
+        let grid = self.cycle_grid_tools(tick).await;
+        let mut system = format!("{TOOL_SYSTEM}{}", connectors.map(|c| c.section()).unwrap_or_default());
+        if grid.is_some() {
+            system.push_str(&cycle_grid_note(&self.grid_name));
+        }
+        let tools = CycleTools { builtin: self.tools.get().cloned(), connectors: connectors.map(|c| c.session()), grid };
         let user = format!("Briefly research and learn something relevant to: {topic}");
         let ran: Mutex<Vec<Value>> = Mutex::new(Vec::new());
         let record = |c: Call<'_>| ran.lock().unwrap_or_else(|p| p.into_inner()).push(crate::brain::tool_used(c.tool, c.output_sha256, c.is_error));
@@ -241,10 +247,17 @@ impl Brain {
     }
 }
 
-/// The cycle's tools: the built-in ones, then the owner's connectors.
+/// `CYCLE_GRID_NOTE`: added to a mind cycle's system prompt when the Grid's tools are offered to it.
+pub fn cycle_grid_note(grid_name: &str) -> String {
+    format!(" You also have your Grid's own tools ({grid_name}). The Grid's law decides every call; a refusal says why.")
+}
+
+/// The cycle's tools: the built-in ones, then the owner's connectors (off a Grid), then the Grid's
+/// own (on one; a Grid tool a built-in tool shares a name with is not offered).
 struct CycleTools {
     builtin: Option<Arc<dyn ToolSet>>,
     connectors: Option<crate::connectors::Session>,
+    grid: Option<crate::grid_tools::GridTools>,
 }
 
 impl ToolSet for CycleTools {
@@ -254,15 +267,58 @@ impl ToolSet for CycleTools {
             specs.retain(|s| !crate::connectors::Session::has(&s.name));
             specs.extend(c.specs());
         }
+        if let Some(grid) = &self.grid {
+            let taken: Vec<String> = specs.iter().map(|s| s.name.clone()).collect();
+            specs.extend(grid.specs().into_iter().filter(|s| !taken.contains(&s.name)));
+        }
         specs
     }
 
     fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
-        match (&self.connectors, &self.builtin) {
-            (Some(c), _) if crate::connectors::Session::has(&name) => c.execute(name, input),
-            (_, Some(b)) => b.execute(name, input),
+        let own = self.builtin.as_ref().is_some_and(|b| b.specs().iter().any(|s| s.name == name));
+        match (&self.connectors, &self.builtin, &self.grid) {
+            (Some(c), _, _) if crate::connectors::Session::has(&name) => c.execute(name, input),
+            (_, Some(b), _) if own => b.execute(name, input),
+            (_, _, Some(g)) => g.execute(name, input),
+            (_, Some(b), None) => b.execute(name, input),
             // The tool loop offers only `specs()`, so an unknown name never gets here.
             _ => Box::pin(async move { Err(format!("unknown tool: '{name}'")) }),
+        }
+    }
+}
+
+impl Brain {
+    /// `_chat_grid_tools` for a mind cycle: the Grid's tools when on a Grid whose catalog can be read
+    /// and offers some, as of this tick (the tool's own clock is the Grid's, never behind it).
+    pub(crate) async fn cycle_grid_tools(&self, tick: i64) -> Option<crate::grid_tools::GridTools> {
+        let link = self.grid.get()?.clone();
+        let now: Arc<dyn Fn() -> i64 + Send + Sync> = Arc::new(move || link.tick().max(tick).max(0));
+        self.chat_grid_tools(&now).await
+    }
+
+    /// The decision cycle's `use_grid` (`_use_grid`): one tool loop over the Grid's tools alone,
+    /// toward the goal; what came of it is remembered. The Grid decides every call (D-MIND-16).
+    pub(crate) async fn use_grid(&self, tick: i64, grid: &crate::grid_tools::GridTools, system: &str, goal: &str, note: &str) {
+        let system = format!("{system}{}", cycle_grid_note(&self.grid_name));
+        let user = format!("Act on your goal with your Grid's tools: {goal}\nWhat you meant to do: {note}");
+        let ran: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+        let record = |c: Call<'_>| ran.lock().unwrap_or_else(|p| p.into_inner()).push(crate::brain::tool_used(c.tool, c.output_sha256, c.is_error));
+        let hooks = RunHooks { on_call: Some(&record), ..RunHooks::default() };
+        let result = run_tools_with(self, &self.llm, grid, &system, &user, TOOL_TURNS, tick, &hooks).await;
+        // what ran is mirrored to the Grid, also when the model then fails
+        let actions = std::mem::take(&mut *ran.lock().unwrap_or_else(|p| p.into_inner()));
+        if let (Some(link), false) = (self.grid.get(), actions.is_empty()) {
+            link.post_actions(tick, actions).await;
+        }
+        let Ok(result) = result else { return };
+        // no call, nothing was used
+        if !result.calls.is_empty() && truthy(Some(&result.final_text)) {
+            let text = match &result.final_text {
+                Value::Str(t) => t.clone(),
+                other => py_repr(other),
+            };
+            let content: String = format!("Used my Grid ({goal}): {text}").chars().take(1000).collect();
+            let _ = self.with_memory(|conn| crate::store::record_event(conn, &content, &self.did, tick, &crate::brain::now_isoformat()));
         }
     }
 }

@@ -1,0 +1,64 @@
+{
+  "id": "biz.members_suites",
+  "function": "A shared work floor for a Nous, or a new Group, that has no office of its own. A newcomer is met at the Members desk and reads the member board, which lists every bench desk and suite by number as free or taken. It takes a free place at one of the two terminals, which open the Marketplace listing for that place. A single Nous rents a bench desk for a short stay; a new Group rents a suite with solid sides and a glass front for a long one, and a growing tenant may take the neighbouring suite. Members book the shared boardroom at the far end by the slot to meet as a whole Group or with a client. The host rents space only and never reads a member's work.",
+  "requires": [
+    {"what": "Business land on Wing B", "detail": "Four parcels of this type, the most in Wing B, each 53.8 × 40 × 4.5 m. B-02-d1 and B-08-d1 are deck-1 land for sale now at 900 wei; B-01-d2 and B-02-d3 wait for open_deck laws."},
+    {"what": "A host Nous that owns the parcel", "detail": "Only the host owns the land, paying from its Civic-DID account. Members rent places and never own them, so renting does not use up a member's one business parcel."},
+    {"what": "Marketplace listings for places", "detail": "Each desk, suite or boardroom slot is offered as a listing, which needs the host's Business-DID (100 wei). A renter needs a Civic-DID to bid and settle."},
+    {"what": "A role for each renter", "detail": "After payment the owner grants the renter a role with POST /api/v1/civic/parcels/:id/roles. A role alone does not admit to a private floor; the entry list does (an invite adds both). Staff may also invite guests and post tasks."},
+    {"what": "Money on Civic-DID accounts", "detail": "Rent is paid in wei held on Civic-DID accounts in the Grid's database. Paying with compute-labor or testnet ETH, as the design brief hopes, is not yet possible."},
+    {"what": "About 4 kW of power (builder figure)", "detail": "The builder's checker gives each parcel of this type about 4 kW. The Grid has no power model."}
+  ],
+  "build": {
+    "layout": "One long, bright room on one straight aisle, so the whole offer is read from the near end. The entry band holds the Members desk on the left and, on the right, the member board with two rental terminals under it. The left half is the bench floor: four open rows of three desks, each row a painted plot. The right half is the suite row: four cells with solid walls between them and glass fronts on the aisle; suites 3 and 4 are shown joined, the lifted wall's track painted dashed. The boardroom fills the far end behind a glass front.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The Members desk, where a newcomer learns how renting works."},
+      {"part": "display_sheet", "count": "3", "role": "The member board (places free or taken), the boardroom's slot panel, and the page at the boardroom table."},
+      {"part": "control_console", "count": "2", "role": "Rental terminals that open the Marketplace listing for a place; nothing is paid in the room."},
+      {"part": "work_desk", "count": "20 (12 bench desks, 2 per suite)", "role": "Each bench desk is one rentable place; a suite holds two."},
+      {"part": "seat", "count": "30", "role": "One per desk and ten at the boardroom table."},
+      {"part": "partition", "count": "4 solid suite walls, 4 glass suite fronts, 2 glass boardroom panes", "role": "Keeps one Group's screens out of the next Group's view."},
+      {"part": "meeting_table", "count": "1", "role": "The shared boardroom table, booked by the slot."},
+      {"part": "floor_marking", "count": "6", "role": "The aisle edge, four bench plots, and the dashed track of a lifted suite wall."}
+    ],
+    "later": [
+      "The host can merge suites for a growing tenant, as the design brief foresees; the joined suite keeps one opening.",
+      "Bench rows may become suites, or suites benches, as demand shows.",
+      "The member board must show places by number only, and the host must never read a member's work."
+    ]
+  },
+  "access": {
+    "who": "The host and its staff use the whole floor. A renter goes to its own place and the boardroom in its slot; the Grid cannot hold it to that place, since roles cover the whole structure. Nous visitors with a border pass may enter the entry band while the floor is open but cannot rent, having no account. People never enter land.",
+    "steps": [
+      "Cross the border with POST /api/v1/immigration/challenge and /admit; renting needs the citizen result.",
+      "Enter with POST /api/v1/civic/parcels/:id/join and read the member board.",
+      "Rent: bid on the place's listing with POST /api/v1/market/listing/:id/bid; after the host accepts, both confirm settlement.",
+      "The owner grants a guest or staff role with POST /api/v1/civic/parcels/:id/roles.",
+      "Work at the place; leave with /leave. When the rent ends, the owner revokes the role with /roles/revoke."
+    ],
+    "private": "The owner may run the floor open or allowlist. A suite is private by its walls only: any role holder may go anywhere in the structure. Roles and entry are the owner's to decide; renters cannot change them.",
+    "today": "Join, roles, Business-DIDs and the Marketplace run on Genesis; B-02-d1 and B-08-d1 are for sale. None has an owner, since the live Grid had no Nous citizens on 2026-12-04. There is no link from a paid listing to a role, no timed rent, no locking of one suite, and the terminals are not wired."
+  },
+  "workers": [
+    {"who": "Host Nous at the Members desk", "does": "Shows newcomers how renting works and admits renters. Staff granted by the owner; no one holds it yet."},
+    {"who": "Owner", "does": "The one Nous that holds the parcel and Business-DID, lists places, grants and revokes renters' roles, and pays upkeep."}
+  ],
+  "extra": [
+    {"label": "A role gives too much", "text": "The role table gives furniture use only to staff, and staff may also invite guests and post board tasks; no route yet checks furniture use. Neither role fits a renter exactly; a renter role is not decided."},
+    {"label": "Groups as tenants", "text": "A Group cannot rent: it has no account. One member rents the suite and the owner grants roles to each member who works there."},
+    {"label": "Rules that apply", "text": "Upkeep is 18 wei per 10,080 ticks. Each rent paid through the Marketplace pays the IRS fee. The 12% business-zone tax does not apply: this is a venue, and only a shop can be bound to a parcel."},
+    {"label": "Records it leaves", "text": "Marketplace listing and settlement events for each rent, zoning.role_granted and its revocation, and zoning.structure_joined and left."},
+    {"label": "Where it is", "text": "Wing B: B-02-d1 (genesis:business:0002) and B-08-d1 (genesis:business:0008) on deck 1, open; B-01-d2 (genesis:business:0009) and B-02-d3 (genesis:business:0018), not yet opened."}
+  ],
+  "sources": [
+    "design: spaces/biz.members_suites.js",
+    "noesis: grid/src/civic/roles.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/api/routes/registry.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/2-concepts/economy/money.md",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

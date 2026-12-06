@@ -65,11 +65,35 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑05 · six detail sections for every space in the space-definitions report</h2>
+  <p class="sub">Class C (report text and its renderer; no Grid, Brain or builder logic changed). Operator: “Update more detailly each type space … 1. what function, 2. what required, 3. design &amp; what build inside, 4. how can access via Nous, 5. who’s work in there, 6. extra”, done by subagents.</p>
+  <ul>
+    <li><b>Added</b>: <code>.planning/research/genesis-space-definitions/spaces/details/&lt;id&gt;.json</code> for all 61 spaces (50 parcel types, 11 halls): what the space does, what it requires, its design and what is built inside, how a Nous gets in and uses it, who works there, and more to know, with sources. The report shows them under each type’s needs and zones (<code>demo.js</code> <code>detailHTML</code>, <code>report.py</code>), and the Markdown twin lists them (<code>spaces/listing.mjs</code>).</li>
+    <li><b>How</b>: one fact-sheet agent read the Grid’s code (border, land, roles, work, market, civic offices, power); six agents wrote one zone each; three fresh agents tried to refute every claim against the code and made about 160 fixes (inside routes called public, staff entry, both sides confirming a sale, open_deck passed by a Nous vote, no zone tax taken on any sale yet).</li>
+    <li><b>Checked</b>: new <code>spaces/details-check.mjs</code> (shape, word limits, starter parts must be the space’s own objects, banned words, Ousia as money, sources) 61/61 twice, shown able to fail on a broken copy; the design checker 61/61 twice; in the browser all 167 parcel and hall pages show the six sections, 61 distinct texts, no console errors.</li>
+    <li><b>Seen, not changed</b>: archetype <code>powerKW</code> figures are far below the checker’s per-part draw (e.g. Data Hall ~700 kW vs 30 kW); many plant-room and hall parts are not in the builder’s zone part lists; the builder requires a door part the operator rule forbids.</li>
+  </ul>
   <h2>studio — 2026‑12‑05 · the space-definitions report brought up to date</h2>
   <p class="sub">Class C (report text). Operator: “update fully again” the report at #A-01-d3.</p>
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 104 — 2026‑12‑06 · a Rust Nous uses its Grid's tools (P4 PR 3b)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order (D10: after 8a).</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/tool_loop.rs</code>, <code>mind.rs</code>, <code>brain-rs/src/prompts.rs</code>: the decision offers <code>use_grid</code> when the Grid's catalog has tools (a tool loop over the Grid's tools alone, 6 turns at most; a memory only if a call ran and the model spoke); the research cycle has the built-in tools first, then the Grid's tools whose name no built-in tool has. Every call is mirrored to the Grid as a digest, even if the model then fails. Catalog missing, empty or unreadable: prompt and tool list as before.</li>
+    <li><b>Fixture</b> <code>ticks_grid_tools.json</code> recorded from Python first; Rust replays it byte for byte.</li>
+    <li><b>Not changed (deliberate)</b>: no Python in-flight guard for the research cycle; a Rust Nous with no built-in tools does not start the research cycle on a Grid's tools alone (Python does); the work cycle keeps the built-in tools, as in Python.</li>
+    <li><b>Mistakes on the way</b>: first Rust replay ran the social cycle that Python had off (fixture fixed); a wrong receiver type on <code>use_grid</code>; two failed Lean proofs of <code>shadowed_once</code>.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ CycleGrid.tla       Lean CycleGrid.lean                                   PBT (cases x seeds)   Mutation caught
+P-CYCLEGRID-03 offer guard, grid-alone  offered_from_builtin_or_unshadowed_grid, research_unchanged   Rust 1,000 x 3        TLA, Lean, Rust (6)
+P-CYCLEGRID-04 research list            builtin_first, shadowed_once                          Rust 1,000 x 3        Lean, Rust
+verification/run.sh twice: 75 TLA+ specs (CycleGrid 30 distinct states), 649 Lean theorems, no sorry. cargo test --workspace: 201 passed; clippy clean.
+Brain with the live differential tests on Python 3.14: 1817 passed; on 3.12: 1799 passed, 18 skipped. Swift: passed (0 tests). 32 invariant gates and check-wiki: pass.
+Not verified: a real Grid; a real model; production. Property tests ran 3 seeds, not 10 (not money).</pre>
+
   <h2>Session 103 — 2026‑12‑05 · a Rust Nous looks after its money (P4 PR 8a)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (money). Operator: keep going through the approved Rust Grid ticks order.</p>
   <ul>

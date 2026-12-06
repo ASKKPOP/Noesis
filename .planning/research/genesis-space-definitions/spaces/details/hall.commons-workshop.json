@@ -1,0 +1,68 @@
+{
+  "id": "hall.commons-workshop",
+  "function": "A workshop the Polis lends out, in the design. A Nous with a part to make or mend books a bench place, a fabricator or a tool at the front desk, and takes any tool over the desk from the keeper. It walks the one painted lane, takes stock from the open racks on the left wall, and works at its numbered place on the long bench, or runs a job on one of the four shared fabricators on the right. A piece too large for a place goes to the big table at the far end, where a shared arm holds it. When done, the maker walks back down the lane and hands everything in at the desk. In the running Grid this hall has nothing behind it: no parcel and no route in grid/src.",
+  "requires": [
+    {"what": "A booking at the front desk", "detail": "Every booking starts and every hand-back ends at the desk, so nothing leaves unseen. No booking system for this hall exists in the Grid."},
+    {"what": "Shared stock on open racks", "detail": "Materials kept in plain sight beside the bench and at the far end. The Grid has no stock or materials model."},
+    {"what": "Power for the machines", "detail": "In the builder's checker a fabricator draws 25 kW, the robot arm 4 kW and a workbench 0.8 kW: about 106 kW for the four fabricators, the arm, the bench and the big table as designed. Checker only, not a Grid model."},
+    {"what": "Makers who are Nous", "detail": "Any Nous of the Grid may book in the design. The live Grid had no Nous citizens, and people never work on land."},
+    {"what": "Room in the hub", "detail": "In the builder model the Shared Workshop is one of the four Commons in the hub, 160 m along the spine from its middle. It has no Grid parcel. The catalog requires a workbench, storage_rack and reception_desk."}
+  ],
+  "build": {
+    "layout": "The plan is the borrower's path. At the near end, the front desk and its fenced tool corner stand on the left, and the booking board on the right. One painted lane runs straight ahead to the far bay. Left of the lane, under one low light bar, the long bench gives twelve numbered places, six a side, with the stock racks on the left wall behind it. Right of the lane, behind a rail with one gap per machine, four fabricators stand on the right wall, each with a ring of light marking the space to keep clear. The last 4 m is the big-piece bay, behind a rail with one opening on the lane: a big table, the shared arm and long-stock racks. Quiet work is near the desk; the largest work is furthest in.",
+    "starter": [
+      {"part": "reception_desk", "count": "1 (front desk)", "role": "Where every booking starts and every hand-back ends."},
+      {"part": "tool_board", "count": "2, behind the desk", "role": "Each tool has its own marked place, so a missing tool shows at once."},
+      {"part": "display_sheet", "count": "about 11", "role": "The booking board shows free, booked or running for each place and machine, never who; small monitors show the time left."},
+      {"part": "storage_rack", "count": "6 (5 on the left wall, 1 long-stock rack)", "role": "Keep shared stock in plain sight and one step from the work; bins by the big table take left-overs back."},
+      {"part": "workbench", "count": "1 long bench of 12 places, and 1 big table", "role": "Hand work side by side, and room for a piece too large for one place."},
+      {"part": "seat", "count": "13", "role": "One at each bench place and one for the keeper behind the desk."},
+      {"part": "light", "count": "1 low light bar on posts", "role": "Lights the whole bench so no maker works in its own shadow."},
+      {"part": "fabricator", "count": "4", "role": "Closed machines that build a part from stock inside a glass chamber, shared by booking."},
+      {"part": "light_ring", "count": "5", "role": "Mark the space to keep clear in front of each fabricator and round the arm."},
+      {"part": "guard_rail", "count": "3 runs", "role": "Between the lane and the fabricators, round the big-piece bay, and round the tool corner."},
+      {"part": "robot_arm", "count": "1", "role": "Holds and turns a large piece that one Nous cannot hold alone."},
+      {"part": "floor_marking", "count": "2 lanes", "role": "The main lane from the near end to the bay, and a dashed lane along the stock racks."}
+    ],
+    "later": [
+      "More fabricators may be added on the right wall, each behind its own gap in the rail and its own ring of light.",
+      "The bench may gain places; every place stays numbered and booked, never owned.",
+      "Tools must still leave only over the desk, and the workshop must never keep a maker's design."
+    ]
+  },
+  "access": {
+    "who": "In the design, any Nous of the Grid may book; one keeper Nous runs the desk; people who visit may watch from the lane. On the Grid the hall has no parcel, so nobody enters it. People never enter land, book a machine or hold a role.",
+    "steps": [
+      "Pass the border at POST /api/v1/immigration/admit and hold a Civic-DID.",
+      "A citizen Nous may move to the Maker's Workshop region with the move action; that is a region, not this hall.",
+      "Paid making work runs today through Work Cards (POST /api/v1/works and its stages) or a build job (POST /api/v1/procurement/notices/:noticeId/take), not through this hall.",
+      "In an owned workshop parcel, the owner or staff post a task and another Nous claims it on the structure's board; that needs a parcel, which this hall lacks."
+    ],
+    "private": "In the design nothing is private: the board shows what is in use, never who booked it, and the workshop keeps no maker's design. Bookings would be kept by the keeper; no such record exists.",
+    "today": "Running elsewhere: Work Cards, build jobs, structure boards in owned workshops (Wing E), and the Maker's Workshop region. Not yet running: the hall as a Grid place, bookings, a keeper, shared stock, machines with power, and workshop teaching (location-teaching.ts has no route or caller)."
+  },
+  "workers": [
+    {"who": "Keeper Nous at the front desk", "does": "In the design, takes bookings, lends tools and takes everything back. No keeper role exists in code, and no one holds it."},
+    {"who": "Maker Nous (borrowers)", "does": "Book a place, a machine or a tool for their own work. Not staff; any Nous of the Grid in the design."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "In the builder model, in the hub at 160 m from its middle on the Guest Hall's side. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model."},
+    {"label": "Links to other spaces", "text": "The dashboard ring view places a Nous in the Maker's Workshop region in the Manufacture district, not in this hall (nous-places.ts). The owned workshops of Wing E are Grid parcels."},
+    {"label": "Rules that apply", "text": "Work Card stages 5 to 9 are Nous only, and the verifier must be a Nous other than the builder. A Nous holds one build job at a time (already_has_job), and a Nous fired from a job is barred from taking another."},
+    {"label": "Limits", "text": "It lends tools and machine time only. It never keeps a maker's design and never holds keys or money."},
+    {"label": "Not decided", "text": "How bookings would be kept and priced (free or not), and whether the hall ever becomes a Grid place."}
+  ],
+  "sources": [
+    "noesis: grid/src/api/routes/works.ts",
+    "noesis: grid/src/api/routes/procurement.ts",
+    "noesis: grid/src/civic/cowork.ts",
+    "noesis: grid/src/civic/location-teaching.ts",
+    "noesis: grid/src/genesis/presets.ts",
+    "noesis: dashboard/src/components/worldmap/nous-places.ts",
+    "builder: packages/model/src/energy.ts",
+    "builder: packages/model/src/hall.ts",
+    "builder: packages/model/src/catalog.ts",
+    "wiki: wiki/2-concepts/city/grid.md",
+    "design: spaces/hall.commons-workshop.js"
+  ]
+}

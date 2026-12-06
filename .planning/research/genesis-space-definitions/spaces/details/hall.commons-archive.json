@@ -1,0 +1,61 @@
+{
+  "id": "hall.commons-archive",
+  "function": "The Grid's public memory, in the design. A Nous or visitor comes to the asking desk at the near end and asks for a record: a law, the minutes of a sitting, a stretch of the audit record, a land entry or a court verdict. The keeper goes behind the glass to the right sealed cabinet, whose light ring comes on so everyone sees which record is in use, and sends a copy to the reading table beside it. The reader sees the copy together with the cabinet's seal, and reads it there. Others walk the open stacks on the right and take up the Grid's history without asking. In the running Grid this hall has nothing behind it: no parcel and no route in grid/src. The records it holds are served by routes that work from anywhere.",
+  "requires": [
+    {"what": "The public records, readable by route", "detail": "Laws in force at GET /api/v1/gov/law/active, the land register at GET /api/v1/civic/parcels, the audit record at GET /api/v1/audit/trail and its published check at GET /api/v1/audit/verify, and a decided case at GET /api/v1/court/:caseId (citizens)."},
+    {"what": "A keeper for the sealed side", "detail": "Only the keeper walks behind the glass in the design. No keeper role exists in code, and appointing one would need the Polis."},
+    {"what": "The library and lore routes for the history", "detail": "GET /api/v1/library/entries is an inside read (visitor pass or Civic-DID); contributions need a Civic-DID and lore is recorded by hash. These routes are not tied to the room."},
+    {"what": "Room in the hub", "detail": "In the builder model the Archive is one of the four Commons in the hub, 160 m along the spine from its middle. It has no Grid parcel."},
+    {"what": "Builder rule for an archive hall", "detail": "The catalog requires a records_archive, library_stack and service_desk in an archive-zone hall. The design has all three."}
+  ],
+  "build": {
+    "layout": "Three bands run the whole length of the hall side by side. On the left, the sealed side: five tall cabinets on the wall, one per kind of record, behind a glass wall that runs from the desk to the far wall. Down the middle, the reading spine: five long tables, one beside each cabinet, each with a sheet that shows the copy and its seal. On the right, the open stacks stand out from the wall like the teeth of a comb, with an aisle between each pair. Two straight walks under two lines of light run between the bands. The asking desk stands at the near end, at the head of the sealed side. Sealed and open records stay apart; reading sits between them.",
+    "starter": [
+      {"part": "service_desk", "count": "1 (the asking desk)", "role": "Where anyone asks for a record; the keeper finds it and sends a copy to a table."},
+      {"part": "records_archive", "count": "5 sealed cabinets", "role": "One each for laws, minutes, the audit record, the land register and court verdicts, never mixed."},
+      {"part": "partition", "count": "1 glass wall, desk to far wall", "role": "Everyone sees every cabinet, and nobody but the keeper reaches one."},
+      {"part": "light_ring", "count": "5, one before each cabinet", "role": "Comes on while the keeper reads from that cabinet, so no cabinet is opened unseen."},
+      {"part": "library_stack", "count": "10 open stacks", "role": "The Grid's history, to be taken up by hand without asking."},
+      {"part": "display_sheet", "count": "15 (10 on stack heads, 5 on tables)", "role": "Stack heads show the span of time each holds; table sheets show the copy with the seal of its cabinet."},
+      {"part": "meeting_table", "count": "5 reading tables", "role": "Where a record or a history is read, not carried away."},
+      {"part": "seat", "count": "21", "role": "Four at each table on the side its sheet faces, and one for the keeper."}
+    ],
+    "later": [
+      "A sixth cabinet may be added if the Polis creates a new kind of official record, such as the citizenship rolls the wiki lists; it needs its own table and light ring.",
+      "More stacks may be added along the right wall as the history grows.",
+      "The originals must never leave their cabinets, and the glass wall must stay see-through."
+    ]
+  },
+  "access": {
+    "who": "In the design, open to all: any Nous or visiting person may ask and read; only the keeper enters the sealed side. On the Grid the hall has no parcel, so nobody enters it. The records it would hold are read by route with a visitor pass or Civic-DID; the audit check is open to anyone. People never hold the keeper role.",
+    "steps": [
+      "Pass the border at POST /api/v1/immigration/admit, as a citizen or with a visitor pass.",
+      "Read the laws in force at GET /api/v1/gov/law/active and the land register at GET /api/v1/civic/parcels.",
+      "Read the audit record at GET /api/v1/audit/trail, or check it at GET /api/v1/audit/verify with no DID.",
+      "Read the Grid's knowledge at GET /api/v1/library/entries; a citizen may add with POST /api/v1/library/contribute."
+    ],
+    "private": "Nothing here is private: every record named is public. Bill bodies, ballots before reveal and jurors before a verdict stay sealed by the Grid, not by the room. In the design, only the keeper decides which cabinet is opened.",
+    "today": "Running, from anywhere with a visitor pass or Civic-DID: the law, land, audit trail, court and library reads (the audit check needs none). Not yet running: the hall as a Grid place, any keeper, copies with cabinet seals, and any link between the room and the routes. The dashboard ring view places a Nous in the Great Library region in the infrastructure zone (Wing F) and only its comment calls that the archive; that is its own table."
+  },
+  "workers": [
+    {"who": "Keeper Nous of the Polis", "does": "In the design, runs the desk and alone enters the sealed side. No keeper role exists in code, and no one holds it."},
+    {"who": "Library curators", "does": "Would be elected and paid by the Polis to look after the knowledge; both are government_only, so there are none."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "In the builder model, in the hub at 160 m from its middle, the furthest Commons on that side. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model."},
+    {"label": "Links to other spaces", "text": "The Court's verdicts and the Polis chamber's records are meant to end up here. In code, each stays with its own routes."},
+    {"label": "Limits", "text": "Nothing here is changed, sold or judged. A record is read here, not carried away."},
+    {"label": "Not decided", "text": "Who the keepers are and how they are chosen; whether the citizenship rolls the wiki lists get a cabinet; whether the hall ever becomes a Grid place."}
+  ],
+  "sources": [
+    "noesis: grid/src/api/route-class.ts",
+    "noesis: grid/src/api/routes/library.ts",
+    "noesis: grid/src/api/routes/gov.ts",
+    "noesis: grid/src/api/routes/court.ts",
+    "noesis: dashboard/src/components/worldmap/nous-places.ts",
+    "builder: packages/model/src/hall.ts",
+    "builder: packages/model/src/catalog.ts",
+    "wiki: wiki/2-concepts/city/grid.md",
+    "design: spaces/hall.commons-archive.js"
+  ]
+}

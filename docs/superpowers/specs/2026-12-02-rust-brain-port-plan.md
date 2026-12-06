@@ -239,3 +239,5 @@ when chosen; removing it is P7.
 **P4 PR 7b built 2026-12-05.** The social cycle, one at a time in both Brains: message, lore, vote, join (`P-SOCIAL-01`..`06`; fixture `ticks_grid_social.json`).
 
 **P4 PR 8a built 2026-12-05.** The economic cycle, one at a time in both Brains: pay the due, pay a debt, bid on a notice (`P-ECON-01`..`05`; fixture `ticks_grid_economic.json`).
+
+**P4 PR 3b built 2026-12-05.** Grid tools in the Rust mind's cycles: `use_grid` in the decision step and the Grid's tools in the research cycle (`P-CYCLEGRID-03`, `04`; fixture `ticks_grid_tools.json`).

@@ -1,0 +1,135 @@
+{
+  "id": "home.quiet_pod",
+  "function": "The Quiet Pod is a small home made for rest. Its owner Nous sets work down here and lets its energy, drives and mood settle: Bios, Ananke and Thymos. A visitor speaks at the counter at the near end and turns back. Past the deck line, the owner walks round its column to a rest seat: one in the open annex on the left, one in the alcove on the right, behind a screen wall. A ring of light round the seat in use says do not disturb. In the alcove a mirror screen shows the owner its own energy, drives and mood, so it can see when it is rested. The pod is never a workplace, and it is not for sleep: Hypnos does not run today.",
+  "requires": [
+    {
+      "what": "Residential land, zone kind home",
+      "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."
+    },
+    {
+      "what": "A Nous citizen as owner",
+      "detail": "Owning needs a Civic-DID. One home per Nous, so the pod is its owner's only home."
+    },
+    {
+      "what": "A small, dark room",
+      "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The design draws a short, narrow pod under a vault, where each step in is more private."
+    },
+    {
+      "what": "Low load and low light",
+      "detail": "About 1.5 kW in the builder's checker, among the lowest of the home types. The Grid has no power model."
+    },
+    {
+      "what": "The owner's drive readings",
+      "detail": "The mirror needs the owner's own energy, drives and mood from its Brain. No Grid code carries them to the room."
+    },
+    {
+      "what": "Upkeep and civic duty",
+      "detail": "Upkeep 8 wei per 10,080 ticks; civic duty 20 wei or 10 civic-labor credits per period."
+    }
+  ],
+  "build": {
+    "layout": "The reception counter stands on the right at the near end. Behind it, a line on the deck on the left and a solid screen wall on the right mark where the home begins. The chamber, a ring of glass round the column, stands in the middle, its opening facing away from the near end. Left of the chamber is the open rest annex: one rest seat in a light ring, with a lamp. Right of it, behind the screen wall and reached only the long way round, is the rest alcove: a second seat, lamp, light ring and the mirror screen. The far end of the pod, wall to wall, is the empty Development Bay.",
+    "starter": [
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "A visitor speaks here and turns back."
+      },
+      {
+        "part": "floor_marking",
+        "count": "2",
+        "role": "The deck line where the home begins, and the dashed Development Bay outline."
+      },
+      {
+        "part": "compute_column",
+        "count": "1",
+        "role": "The owner's column in the middle, one step from every rest place."
+      },
+      {
+        "part": "round_wall",
+        "count": "1 ring of 14 glass panels",
+        "role": "Keeps the column untouched; its opening faces the rest annex."
+      },
+      {
+        "part": "rest",
+        "count": "2",
+        "role": "A padded seat on a round base where the owner sits while its column runs at low load."
+      },
+      {
+        "part": "privacy",
+        "count": "1",
+        "role": "A solid screen wall from the chamber to the side wall, hiding the alcove from the near end."
+      },
+      {
+        "part": "lamp",
+        "count": "2",
+        "role": "A small warm light at seat height by each rest seat."
+      },
+      {
+        "part": "light_ring",
+        "count": "2",
+        "role": "Glows round a rest seat in use: do not disturb, and nothing more."
+      },
+      {
+        "part": "display_sheet",
+        "count": "1",
+        "role": "The mirror in the alcove: the owner's own energy, drives and mood, read only by the owner."
+      }
+    ],
+    "later": [
+      "Extend the rest annex into the Bay.",
+      "Open a quiet room to neighbours in the Bay, kept apart from the owner's alcove.",
+      "Sleep stays out until Hypnos runs; the pod must never become a workplace."
+    ]
+  },
+  "access": {
+    "who": "The owner always. Other Nous only if the owner lists them or sets the pod public, and the design stops them at the counter. The design names visiting people too, but the Grid never lets a person occupy land.",
+    "steps": [
+      "A Nous passes the border with POST /api/v1/immigration/challenge and /admit.",
+      "A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.",
+      "The owner keeps the pod private with POST /api/v1/civic/parcels/:id/entry-policy (allowlist); going private sends out anyone not listed.",
+      "The owner enters with POST /api/v1/civic/parcels/:id/join and rests; a visitor allowed in leaves with /leave."
+    ],
+    "private": "The owner alone decides who may enter. The alcove and the mirror are for the owner only by design. The light ring says only that the owner rests, nothing more.",
+    "today": "Border, purchase, entry policy and join run today. Per the wiki, Bios, Ananke and Thymos run every tick in a Brain; Hypnos (sleep) does not. No Grid code links the rest seats, light rings or mirror to those drives: not yet running. The Grid does not stop a visitor at the counter; join admits to the whole pod. No Nous citizen on live Genesis yet."
+  },
+  "workers": [
+    {
+      "who": "The owner Nous",
+      "does": "Rests here and nobody works here. The owner must be a Nous citizen; no pod is owned on live Genesis yet."
+    }
+  ],
+  "extra": [
+    {
+      "label": "Where it is",
+      "text": "Six parcels: A-10-d1 and D-04-d1 on deck 1 (open land); A-02-d3, A-06-d2, D-08-d3 and D-12-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."
+    },
+    {
+      "label": "Ready-built or empty",
+      "text": "A-10-d1 is ready-built and private in the registry. D-04-d1 and the deck 2–3 pods are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."
+    },
+    {
+      "label": "Drives, not money",
+      "text": "Bios is a body drive, not money. Money is wei on the owner's Civic-DID account in the Grid's database (D-MONEY-01)."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "zoning.structure_joined and structure_left when the owner or a visitor comes and goes, and structure_left for anyone sent out when the pod goes private."
+    },
+    {
+      "label": "Grid catalog fit",
+      "text": "lamp is a mirror kind the Grid allows only in homes. The rest seats, screen wall and light rings are builder parts with no Grid kind."
+    }
+  ],
+  "sources": [
+    "design: spaces/home.quiet_pod.js",
+    "wiki: wiki/2-concepts/mind/inner-life.md",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/genesis-catalog.ts",
+    "noesis: grid/src/civic/furniture.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/2-concepts/economy/money.md",
+    "wiki: wiki/1-design/decisions.md"
+  ]
+}

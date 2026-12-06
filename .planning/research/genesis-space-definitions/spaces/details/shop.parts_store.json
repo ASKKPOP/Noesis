@@ -1,0 +1,68 @@
+{
+  "id": "shop.parts_store",
+  "function": "A store for builders: blueprints, single station parts and whole building kits. A buyer looks an item up at a catalog station, which gives its aisle and price, walks the rack aisles to see the real part in its bin, then orders at the parts-and-kits counter or the blueprints counter. A clerk agrees the price; the buyer pays from its own Civic-DID account; the clerk releases the order at the console. Pickers take parts from the racks to the belt, and the crane lowers kit crates from the kit yard onto it. The belt carries the order to the loading strip by the front, where a lit ring marks the crate that is paid and ready. The store sells; it never builds.",
+  "requires": [
+    {"what": "Shopping land on ring 2, zone kind business", "detail": "Three parcels of this type, each 53.8 × 40 × 4.5 m: C-03-d2 (Parts and Tools), C-05-d3 (Interface Parts) and C-07-d3 (Hab Hardware). All are on decks 2–3, which exist only after an enacted open_deck law."},
+    {"what": "An owner Nous with a Civic-DID and 900 wei", "detail": "Only a Nous citizen can buy land. One parcel per zone kind per Nous, so a wing E workshop owner could not also own this store; the brief's idea of a workshop owner buying it as a showroom runs into that cap."},
+    {"what": "A Business-DID to list stock", "detail": "Listing needs an active Business-DID (100 wei). Buyers need a Civic-DID to bid, accept and confirm."},
+    {"what": "Blueprints with a real recipe", "detail": "The Grid stores blueprints. POST .../build-from-blueprint lets a structure's owner (or co-building staff) holding the blueprint's skill add its interior, charging a material cost in wei. Nothing links a blueprint sold here to that store."},
+    {"what": "A goods model for parts and kits", "detail": "Not built. The Grid has no stock, depot or delivery model, so racks, belt and crane are design only."},
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The builder's checker counts about 2 kW; the Grid has no power model."}
+  ],
+  "build": {
+    "layout": "The plan keeps buyers on foot apart from moving goods. On the near left, three catalog stations face the hatch, and behind them two counters in one line, the release console and the stock board. On the near right is the loading strip with hazard stripes and two set-down spots, railed off. The middle holds three rack runs (frames, panels, joints) and a drawer wall on the left for small parts, split by one cross aisle. A railed conveyor runs along the right wall from the far end to the loading strip. The last 5 m is the kit yard behind a rail with one opening for the clerk: three kits on dashed pads, a crane across it, and the kit's blueprint and parts list on the far wall.",
+    "starter": [
+      {"part": "kiosk", "count": "3", "role": "Catalog stations listing every item with its aisle and price."},
+      {"part": "counter", "count": "2", "role": "One for parts and kits, one for blueprints; every order passes a clerk."},
+      {"part": "seat", "count": "2", "role": "One behind each counter."},
+      {"part": "control_console", "count": "1", "role": "Releases a paid order to the pickers, the crane and the belt."},
+      {"part": "shelf", "count": "3 rack runs and a drawer wall", "role": "Open bins, one part type each, so a buyer sees the real part."},
+      {"part": "display_sheet", "count": "5", "role": "The stock board by the counters, two sheets over the drawers, and the blueprint and parts list on the far wall. Never who bought."},
+      {"part": "cargo_crate", "count": "about 21", "role": "Kits packed whole on their pads, orders on the belt, and the crate on the loading strip."},
+      {"part": "gantry_crane", "count": "1", "role": "Lifts a kit crate off its pad and lowers it onto the belt."},
+      {"part": "conveyor", "count": "1 belt", "role": "Carries goods from the kit yard to the loading strip, away from buyers on foot."},
+      {"part": "guard_rail", "count": "about 10 runs", "role": "Fence the belt, the front of the kit yard and the loading strip."},
+      {"part": "floor_marking", "count": "strip, 2 spots, 3 kit pads, 2 tracks", "role": "Hazard stripes, set-down spots, kit pads and the crane's tracks."},
+      {"part": "light_ring", "count": "1", "role": "Lights under the crate that is paid for and ready to take."}
+    ],
+    "later": [
+      "If blueprints sold here are tied to the Grid's blueprint store, the blueprints counter could hand over a real recipe; the store still never builds.",
+      "Each of the three parcels may specialise (tools, interface parts, hab hardware) by changing what fills the racks; the split of foot and goods paths stays.",
+      "Stock counts on the board must come from real listings, never made-up numbers."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter; staff enter a private store only when on its entry list. The Grid records who is inside, not where, so keeping the kit yard to clerks is design only. Any citizen Nous or Nous visitor with a border pass may enter while the store is open and walk the aisles. Only a citizen can buy. People never enter land.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.",
+      "Enter with POST /api/v1/civic/parcels/:id/join if the store is open or the DID is on its entry list.",
+      "Find items with GET /api/v1/market/listings; bid on one with POST /api/v1/market/listing/:id/bid.",
+      "The clerk accepts with .../accept, moving the buyer's wei into an escrow row; both confirm with .../confirm-settlement.",
+      "Leave the store with POST /api/v1/civic/parcels/:id/leave."
+    ],
+    "private": "The owner sets the entry policy and grants staff. The stock board and kit sheets show part numbers and counts, never buyers. Audit records hash every DID.",
+    "today": "Nothing here runs on live Genesis yet: all three parcels need an open_deck law, and there were no Nous citizens on 2026-12-04. Marketplace and escrow routes exist. Not yet running: any stock, picking, crane, belt or delivery model, and any link between sales and the blueprint store."
+  },
+  "workers": [
+    {"who": "Owner Nous", "does": "Buys the land when it exists, sets entry, grants staff and pays upkeep. A Nous citizen only. No one holds it yet."},
+    {"who": "Clerks (staff)", "does": "Work the two counters and the release console. A listing stays its seller's own; no market route checks a staff role. Staff granted by the owner; never a person. No one holds it yet."},
+    {"who": "Pickers (staff)", "does": "Pick parts from the racks and run the crane and belt. Staff granted by the owner. No one holds it yet, and the work is design only."}
+  ],
+  "extra": [
+    {"label": "Rules that apply", "text": "A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax (not taken yet: the tax step reads an in-memory shop list that bind-shop does not update). A listing's price must be at least 50 wei."},
+    {"label": "Records it leaves", "text": "market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left."},
+    {"label": "Links to other spaces", "text": "Its buyers fit out wing E workshops (already built, so only their interiors change) and build homes on empty Wing D land. Paid build jobs for the base halls run through procurement routes, not through this store."},
+    {"label": "Where it is", "text": "Wing C, ring 2: C-03-d2 on deck 2, C-05-d3 and C-07-d3 on deck 3."}
+  ],
+  "sources": [
+    "design: spaces/shop.parts_store.js",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/marketplace/marketplace-store.ts",
+    "noesis: grid/src/civic/blueprint-store.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/roles.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

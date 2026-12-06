@@ -4,9 +4,9 @@
 //! allowed, is the Grid's; a refusal comes back as `{"denied":true,"rule",…,"reason",…}`.
 //!
 //! `relay_request` and `read_answer` are pure and give what Python gives, byte for byte
-//! (`brain/parity/fixtures/grid_relay.json`). The Rust Brain does not join a Grid yet (no
-//! enrollment, no token): [`GridTools`] takes the HTTP call as a [`GridCaller`], and nothing in the
-//! running Brain builds one until that port step lands. Until then a Rust Nous has no Grid tools.
+//! (`brain/parity/fixtures/grid_relay.json`). [`GridTools`] takes the HTTP call as a
+//! [`GridCaller`]; the running Brain builds one from the Grid link it holds once it has joined, for
+//! chat turns and for the mind's cycles (`use_grid` and the research cycle).
 
 use std::sync::Arc;
 

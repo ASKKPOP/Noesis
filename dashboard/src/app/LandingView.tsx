@@ -190,7 +190,6 @@ export default function LandingView() {
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
                     gap: 16,
-                    // Extra top padding clears the fixed AgencyIndicator chip (top-4 right-4, z-50).
                     padding: '52px 0 0',
                 }}>
                     <Link href="/" aria-label="Noēsis home" style={{ ...wordmarkStyle, textDecoration: 'none' }}>
