@@ -48,6 +48,8 @@ button,input{font:inherit;color:inherit}
 .decks button{border:0;border-bottom:1px solid var(--line);background:var(--paper);padding:9px 0;width:46px;cursor:pointer;font-weight:600}
 .decks button:last-child{border-bottom:0}
 .decks button[aria-pressed=true]{background:var(--clay);color:#fff}
+.decks button.all{font-weight:500;color:var(--mute)}
+.decks button.all[aria-pressed=true]{color:#fff}
 .zoom{display:flex;flex-direction:column;overflow:hidden}
 .zoom button{border:0;border-bottom:1px solid var(--line);background:var(--paper);width:46px;height:36px;cursor:pointer;font-size:18px}
 .zoom button:last-child{border-bottom:0}
@@ -56,8 +58,9 @@ button,input{font:inherit;color:inherit}
 .legend .items{display:flex;flex-wrap:wrap;gap:4px 12px}
 .legend .scale{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--mute)}
 .legend .bar{height:6px;border:2px solid var(--ink);border-top:0}
+.legend .decksnote{margin:8px 0 0;color:var(--mute);max-width:520px}
 .status{position:fixed;right:12px;top:12px;max-width:calc(100vw - 420px);overflow:hidden;text-overflow:ellipsis;padding:8px 14px;z-index:2;color:var(--mute);font-size:12.5px;white-space:nowrap}
-@media (max-width:820px){.status{display:none}.legend{bottom:12px;max-width:calc(100vw - 84px)}.legend .items{display:none}}
+@media (max-width:820px){.status{display:none}.legend{bottom:12px;max-width:calc(100vw - 84px)}.legend .items,.legend .decksnote{display:none}}
 svg text{font-family:"DM Sans", "Inter Tight", sans-serif;pointer-events:none}
 .room{stroke:var(--paper);cursor:pointer}
 .room:hover{filter:brightness(.96)}
@@ -65,6 +68,9 @@ svg text{font-family:"DM Sans", "Inter Tight", sans-serif;pointer-events:none}
 .room.hit{stroke:var(--clay2);stroke-width:2;vector-effect:non-scaling-stroke;stroke-dasharray:4 3}
 .rl{fill:var(--ink);text-anchor:middle;dominant-baseline:central}
 .wl{fill:var(--mute);font-family:"DM Sans","Inter Tight",sans-serif}
+.dl{fill:var(--mute);text-anchor:end;dominant-baseline:central;font-weight:600}
+.room.dim{opacity:.22}
+.stop{fill:var(--paper);stroke:var(--ink);stroke-width:1.2;vector-effect:non-scaling-stroke}
 .sec{fill:var(--mute);text-anchor:middle;font-style:italic}
 .pin path{fill:var(--clay);stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .pin text{fill:var(--clay);font-weight:700}
@@ -83,7 +89,7 @@ svg text{font-family:"DM Sans", "Inter Tight", sans-serif;pointer-events:none}
   <div class="card" id="side" role="region" aria-live="polite" aria-label="Room"></div>
 </div>
 <div class="card status" id="status" role="status">Loading the Grid…</div>
-<div class="ctl"><div class="card decks" id="decks" role="group" aria-label="Deck"></div>
+<div class="ctl"><div class="card decks" id="decks" role="group" aria-label="Deck to light up"></div>
 <div class="card zoom" role="group" aria-label="Zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit" aria-label="Show the whole Grid">⤢</button></div></div>
 <div class="card legend" id="legend"></div>
 <script>
@@ -93,14 +99,18 @@ svg text{font-family:"DM Sans", "Inter Tight", sans-serif;pointer-events:none}
 // since the page draws whatever the server holds.
 //
 // Map frame, metres: x runs along the spine (station x), y runs down the screen. The spine band is centred on
-// y = 0; each wing is unrolled into a flat strip (its length along x, centred on the wing's xc, its width down y) in
-// a row above the band (theta < 180) or below it; rows are filled nearest-first and a wing goes to the first row
-// where its strip clears every strip already there. Rooms inside a strip follow their section order, each starting
-// at its section's mark or, when the one before runs long, right after it, so blocks never overlap. Halls sit in
-// lanes of the spine band by their angle round the spine. Distances between rows and lanes are schematic; room
-// sizes are true metres. A home (a residential parcel) belongs to its Nous: the map never shows its sign or contents.
+// y = 0; each wing is unrolled into a flat stack of deck strips (its length along x, centred on the wing's xc, one
+// strip of the wing's width per deck down y) in a row above the band (theta < 180) or below it; rows are filled
+// nearest-first and a wing goes to the first row where its stack clears every stack already there. Every deck is
+// drawn at once: deck 1 is the floor, farthest from the spine, so it is the strip farthest from the band, and the top
+// deck sits next to the band. Rooms inside a strip follow their section order, each starting at its section's mark
+// or, when the one before runs long, right after it, so blocks never overlap. Halls sit in lanes of the spine band
+// by their angle round the spine. Distances between rows, decks and lanes are schematic; room sizes are true
+// metres. A home (a residential parcel) belongs to its Nous: the map never shows its sign or contents.
 var GUIDE_ROW_GAP = 70;
 var GUIDE_STRIP_GAP = 20;
+var GUIDE_DECK_GAP = 4;
+var GUIDE_MAX_DECKS = 16;
 var GUIDE_LANE_GAP = 6;
 var GUIDE_BAND_PAD = 8;
 
@@ -148,7 +158,8 @@ function guideMeets(a0, a1, b0, b1, gap) { return a0 < b1 + gap && b0 < a1 + gap
 /**
  * The whole flat layout. Returns { rooms, wings, spine, halls lanes, bounds, decks }: `rooms` has one entry per
  * parcel and per hall, each with its rectangle { x, y, w, h } in map metres and `deck` (a number for a parcel, null
- * for a hall: halls are drawn on every deck).
+ * for a hall: halls are reached from every deck). Every room is drawn at once; a wing's `deckRows` say where each
+ * of its deck strips lies.
  */
 function guideLayout(model) {
   model = model && typeof model === 'object' ? model : {};
@@ -263,15 +274,33 @@ function guideLayout(model) {
     if (!row) { row = []; rows.push(row); }
     row.push(s);
   });
-  var rowH = function (row) { return row.reduce(function (m, s) { return Math.max(m, s.W); }, 0); };
+  // every deck of a strip is drawn, stacked: the decks its rooms are on, plus every deck the wing declares (an empty
+  // deck still shows as an empty row), 1 .. GUIDE_MAX_DECKS
+  strips.forEach(function (s) {
+    var set = {}, n = s.w ? Math.min(GUIDE_MAX_DECKS, Math.max(0, Math.floor(guideNum(s.w.decks, 0)))) : 0, d;
+    for (d = 1; d <= n; d++) set[d] = true;
+    s.placed.forEach(function (q) { set[q.deck] = true; });
+    s.deckNums = Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
+    if (!s.deckNums.length) s.deckNums = [1];
+    s.H = s.deckNums.length * s.W + (s.deckNums.length - 1) * GUIDE_DECK_GAP;
+  });
+  var rowH = function (row) { return row.reduce(function (m, s) { return Math.max(m, s.H); }, 0); };
   var yy = top;
-  rowsTop.forEach(function (row) { var h = rowH(row); yy -= GUIDE_ROW_GAP + h; row.forEach(function (s) { s.y = yy; s.side = 'top'; }); });
+  rowsTop.forEach(function (row) { var h = rowH(row); yy -= GUIDE_ROW_GAP + h; row.forEach(function (s) { s.y = yy + h - s.H; s.side = 'top'; }); });
   yy = top + bandH;
   rowsBottom.forEach(function (row) { var h = rowH(row); yy += GUIDE_ROW_GAP; row.forEach(function (s) { s.y = yy; s.side = 'bottom'; }); yy += h; });
 
   var wingsOut = [];
   strips.forEach(function (s) {
     var w = s.w;
+    // deck rows of the stack: deck 1 is the floor, farthest from the spine, so it is the row farthest from the band;
+    // the top deck is nearest the spine and sits next to the band (the stack reads like the wing's cross-section)
+    var n = s.deckNums.length, rowY = {}, deckRows = [];
+    s.deckNums.forEach(function (d, i) {
+      var y = s.y + (s.side === 'top' ? i : n - 1 - i) * (s.W + GUIDE_DECK_GAP);
+      rowY[d] = y; deckRows.push({ deck: d, y: y, h: s.W });
+    });
+    deckRows.sort(function (a, b) { return a.y - b.y; });
     s.placed.forEach(function (q) {
       var p = q.p, id = guideStr(p.id) || ((s.id || 'room') + '-' + q.deck), v = p.volume || {};
       var zone = guideStr(p.zone) || s.zone || 'other', home = zone === 'residential';
@@ -281,12 +310,13 @@ function guideLayout(model) {
         sign: c ? c.sign : null, kinds: c ? c.kinds : home ? null : none, deck: q.deck, wing: s.other ? null : s.id,
         size: { length: guidePos(v.length, 0), width: guidePos(v.width, 0), height: guidePos(v.height, 0) },
         state: guideStr(p.state) || null, offer: guideStr(p.offer) || null, angle: null,
-        x: q.x, y: s.y, w: q.len, h: s.W,
+        x: q.x, y: rowY[q.deck], w: q.len, h: s.W,
       });
     });
     var spokes = w ? guideArr(model.spokes).filter(function (k) { return k && k.wing === w.id && isFinite(k.u); })
       .map(function (k) { return { id: guideStr(k.id), x: guideNum(w.xc, 0) + Math.max(-1, Math.min(1, k.u)) * s.L / 2, elevator: k.elevator === true }; }) : [];
-    wingsOut.push({ id: s.id, zone: s.zone, other: !!s.other, x: s.x0, y: s.y, w: s.x1 - s.x0, h: s.W, side: s.side, spokes: spokes,
+    wingsOut.push({ id: s.id, zone: s.zone, other: !!s.other, x: s.x0, y: s.y, w: s.x1 - s.x0, h: s.H, side: s.side, spokes: spokes, deckRows: deckRows,
+      sections: w ? Math.max(0, Math.floor(guideNum(w.sections, 0))) : 0,
       decks: w ? Math.max(0, Math.floor(guideNum(w.decks, 0))) : 0, decksOpen: w ? Math.max(0, Math.floor(guideNum(w.decksOpen, 0))) : 0 });
   });
 
@@ -331,7 +361,8 @@ function guideSearch(rooms, q) {
 }
 
 // The guide map page's behaviour (inlined after guide-core.js by generateGuideMap). Reads data/<grid>.json, draws
-// guideLayout's rooms as SVG, and handles pan, zoom, pinch, the deck switcher, search and the room card. All text
+// guideLayout's rooms as SVG (every deck of every wing at once, stacked), and handles pan, zoom, pinch, the deck
+// highlight (d1, d2 … or every deck), search and the room card. All text
 // from the data is set with textContent; zone names become CSS variable names only when they are plain words.
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
@@ -347,8 +378,8 @@ function guideSearch(rooms, q) {
 
   var svg = $('map');
   var world = sv('g', {}, svg);
-  var gBase = sv('g', {}, world), gRooms = sv('g', {}, world), gLabels = sv('g', {}, world), gPins = sv('g', {}, world);
-  var L = null, deck = 1, selected = null, hits = {}, labels = [], k = 1, tx = 0, ty = 0;
+  var gBase = sv('g', {}, world), gRooms = sv('g', {}, world), gLabels = sv('g', {}, world), gOver = sv('g', {}, world), gPins = sv('g', {}, world);
+  var L = null, deck = 0, selected = null, hits = {}, labels = [], k = 1, tx = 0, ty = 0; // deck 0: every deck lit
 
   function status(t) { $('status').textContent = t; }
 
@@ -450,15 +481,23 @@ function guideSearch(rooms, q) {
   function drawBase() {
     var s = L.spine;
     sv('rect', { x: s.x, y: s.y, width: s.w, height: s.h, rx: 6, fill: 'var(--band)', stroke: 'var(--line)' }, gBase);
-    s.sections.forEach(function (c, i) {
+    s.sections.forEach(function (c, i) { // section names under the band, clear of the entry pins above it
       if (i) sv('line', { x1: c.x0, x2: c.x0, y1: s.y, y2: s.y + s.h, stroke: 'var(--line)', 'stroke-dasharray': '4 4' }, gBase);
-      label(gBase, (c.x0 + c.x1) / 2, s.y - 6, pretty(c.name), 9, 'sec', c.x1 - c.x0);
+      sv('line', { x1: c.x0 + 2, x2: c.x1 - 2, y1: s.y + s.h + 4, y2: s.y + s.h + 4, stroke: 'var(--line)' }, gBase);
+      label(gBase, (c.x0 + c.x1) / 2, s.y + s.h + 15, pretty(c.name), 9, 'sec', c.x1 - c.x0);
     });
-    label(gBase, s.x + 4, s.y + s.h + 14, 'Spine · halls round the hub and spine', 9, 'wl', 400).setAttribute('text-anchor', 'start');
+    s.lanes.forEach(function (l) { // each lane: the halls at one angle round the spine
+      label(gBase, s.x + 5, l.y + l.h / 2, l.angle + '°', 8, 'dl', 40).setAttribute('text-anchor', 'start');
+    });
+    label(gBase, s.x + 4, s.y - 6, 'Spine · halls', 9, 'wl', 160).setAttribute('text-anchor', 'start');
     L.wings.forEach(function (w) {
-      var nearY = w.side === 'top' ? w.y + w.h : w.y, toY = w.side === 'top' ? s.y : s.y + s.h;
+      var nearY = w.side === 'top' ? w.y + w.h : w.y, farY = w.side === 'top' ? w.y : w.y + w.h, toY = w.side === 'top' ? s.y : s.y + s.h;
       w.spokes.forEach(function (p) { sv('line', { x1: p.x, x2: p.x, y1: nearY, y2: toY, stroke: 'var(--mute)', 'stroke-width': 3, 'stroke-dasharray': '6 5', opacity: 0.45 }, gBase); });
       sv('rect', { x: w.x - 3, y: w.y - 3, width: w.w + 6, height: w.h + 6, rx: 5, fill: 'var(--strip)', stroke: 'var(--line)' }, gBase);
+      w.deckRows.forEach(function (d) { // the empty deck strip, under its rooms, and its name at the left
+        sv('rect', { x: w.x, y: d.y, width: w.w, height: d.h, rx: 1.5, fill: 'var(--band)', opacity: 0.6 }, gBase);
+        label(gBase, w.x - 6, d.y + d.h / 2, 'd' + d.deck, 10, 'dl', 60);
+      });
       var name = w.other ? 'Rooms outside any wing' : 'Wing ' + w.id + ' · ' + pretty(w.zone) + (w.decks ? ' · ' + w.decks + ' decks' : '');
       var ly = w.side === 'top' ? w.y - 10 : w.y + w.h + 18;
       label(gBase, w.x, ly, name, 13, 'wl', w.w * 0.7).setAttribute('text-anchor', 'start');
@@ -466,6 +505,11 @@ function guideSearch(rooms, q) {
         var ax = w.x + w.w - 70, dir = w.side === 'top' ? 1 : -1, ay = w.side === 'top' ? w.y + w.h + 22 : w.y - 22;
         sv('path', { d: 'M' + (ax - 6) + ' ' + (ay - 6 * dir) + 'L' + (ax + 6) + ' ' + (ay - 6 * dir) + 'L' + ax + ' ' + (ay + 7 * dir) + 'Z', class: 'arrow' }, gBase);
         label(gBase, ax + 12, ay + 3, 'toward hub', 9, 'wl', 80).setAttribute('text-anchor', 'start');
+        // the spoke runs on through the stack; an elevator stops at every deck
+        w.spokes.forEach(function (p) {
+          sv('line', { x1: p.x, x2: p.x, y1: farY, y2: nearY, stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3', opacity: 0.5, 'vector-effect': 'non-scaling-stroke' }, gOver);
+          if (p.elevator) w.deckRows.forEach(function (d) { sv('rect', { x: p.x - 3, y: d.y + d.h / 2 - 3, width: 6, height: 6, class: 'stop' }, gOver); });
+        });
       }
     });
   }
@@ -473,12 +517,13 @@ function guideSearch(rooms, q) {
     gRooms.textContent = ''; gLabels.textContent = ''; gPins.textContent = '';
     labels = labels.filter(function (l) { return l.e.parentNode === gBase; });
     L.rooms.forEach(function (r, i) {
-      if (r.deck !== null && r.deck !== deck) return;
-      var rect = sv('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 1.5, fill: zoneVar(r.zone), class: 'room' + (r === selected ? ' sel' : '') + (hits[i] ? ' hit' : ''), 'data-room': i }, gRooms);
-      var tip = sv('title', {}, rect); tip.textContent = r.name + (r.name !== r.id ? ' (' + r.id + ')' : '');
+      var dim = deck > 0 && r.deck !== null && r.deck !== deck; // another deck than the lit one: drawn, but faded
+      var rect = sv('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 1.5, fill: zoneVar(r.zone), class: 'room' + (r === selected ? ' sel' : '') + (hits[i] ? ' hit' : '') + (dim ? ' dim' : ''), 'data-room': i }, gRooms);
+      var tip = sv('title', {}, rect); tip.textContent = r.name + (r.name !== r.id ? ' (' + r.id + ')' : '') + (r.deck === null ? '' : ' · deck d' + r.deck);
       var fs = Math.max(2, Math.min(r.h * 0.2, r.w * 0.16, 7));
-      label(gLabels, r.x + r.w / 2, r.y + r.h / 2 - (r.name !== r.id ? fs * 0.6 : 0), r.name, fs, 'rl', r.w * 0.92);
-      if (r.name !== r.id) label(gLabels, r.x + r.w / 2, r.y + r.h / 2 + fs * 0.75, r.id, fs * 0.72, 'rl', r.w * 0.92).style.opacity = 0.7;
+      var t1 = label(gLabels, r.x + r.w / 2, r.y + r.h / 2 - (r.name !== r.id ? fs * 0.6 : 0), r.name, fs, 'rl', r.w * 0.92);
+      if (dim) t1.style.opacity = 0.35;
+      if (r.name !== r.id) label(gLabels, r.x + r.w / 2, r.y + r.h / 2 + fs * 0.75, r.id, fs * 0.72, 'rl', r.w * 0.92).style.opacity = dim ? 0.25 : 0.7;
       if (r.kind === 'hall' && ENTRY_HALLS[r.id]) {
         var at = 'translate(' + (r.x + r.w / 2) + ' ' + r.y + ')';
         var g = sv('g', { class: 'pin', 'data-at': at }, gPins);
@@ -492,12 +537,15 @@ function guideSearch(rooms, q) {
   }
   function drawDecks() {
     var box = $('decks'); box.textContent = '';
-    L.decks.slice().reverse().forEach(function (d) {
-      var b = el('button', 'd' + d); b.type = 'button'; b.setAttribute('aria-pressed', String(d === deck)); b.setAttribute('aria-label', 'Deck ' + d);
+    var add = function (d, text, aria) {
+      var b = el('button', text); b.type = 'button'; b.setAttribute('aria-pressed', String(d === deck)); b.setAttribute('aria-label', aria);
+      if (!d) b.className = 'all';
       b.onclick = function () { setDeck(d); }; box.appendChild(b);
-    });
+    };
+    add(0, 'all', 'Every deck');
+    L.decks.slice().reverse().forEach(function (d) { add(d, 'd' + d, 'Light up deck ' + d); });
   }
-  function setDeck(d) { if (d === deck) return; deck = d; drawDecks(); drawRooms(); }
+  function setDeck(d) { d = L && L.decks.indexOf(d) >= 0 ? d : 0; if (d === deck) return; deck = d; drawDecks(); drawRooms(); }
   function drawLegend(zones) {
     var lg = $('legend'); lg.textContent = '';
     lg.appendChild(el('h3', 'Zones'));
@@ -507,6 +555,7 @@ function guideSearch(rooms, q) {
     var sc = el('div', null, 'scale'); var bar = el('div', null, 'bar'); bar.id = 'scaleBar'; var st = el('span'); st.id = 'scaleTxt';
     sc.append(bar, st, el('span', '· room sizes to scale; wings unrolled flat, gaps between them are not'));
     lg.appendChild(sc);
+    lg.appendChild(el('p', 'Every deck of a wing is drawn, stacked as in the wing itself: d1 is the floor, farthest from the spine; the top deck is nearest it. Pick a deck at the right to light it up. A dashed line is a spoke; a small square on it is an elevator stop.', 'decksnote'));
   }
 
   // ---------- room card
@@ -514,7 +563,7 @@ function guideSearch(rooms, q) {
     selected = r || null;
     var side = $('side'); side.textContent = '';
     if (!r) { side.classList.remove('on'); drawRooms(); if (location.hash) history.replaceState(null, '', location.pathname + location.search); return; }
-    if (r.deck !== null && r.deck !== deck) { deck = r.deck; drawDecks(); }
+    if (deck > 0 && r.deck !== null && r.deck !== deck) { deck = r.deck; drawDecks(); } // a lit deck follows the room
     drawRooms();
     side.classList.add('on');
     var head = el('div'); var x = el('button', '✕', 'iconbtn'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.style.float = 'right'; x.onclick = function () { select(null); };
@@ -528,7 +577,7 @@ function guideSearch(rooms, q) {
     if (r.sign && r.sign !== r.name) row('Sign', r.sign);
     row('Zone', cap(r.zone));
     row('Size', m1(r.size.length) + ' × ' + m1(r.size.width) + ' × ' + m1(r.size.height) + ' m');
-    row('Deck', r.deck === null ? 'Spine hall (reached from every deck)' : 'd' + r.deck);
+    row('Deck', r.deck === null ? 'Spine hall (reached from every deck)' : 'd' + r.deck + (r.deck === 1 ? ' · the floor, farthest from the spine' : r.deck === L.decks[L.decks.length - 1] ? ' · top deck, nearest the spine' : ''));
     if (r.wing) row('Wing', r.wing);
     if (r.state || r.offer) row('State', [r.state, r.offer].filter(Boolean).map(pretty).join(' · '));
     side.appendChild(dl);
@@ -578,7 +627,7 @@ function guideSearch(rooms, q) {
     var zones = []; L.rooms.forEach(function (r) { if (zones.indexOf(r.zone) < 0) zones.push(r.zone); });
     var halls = L.rooms.filter(function (r) { return r.kind === 'hall'; }).length;
     status(L.rooms.length + ' rooms · ' + (L.rooms.length - halls) + ' in ' + L.wings.filter(function (w) { return !w.other; }).length + ' wings, ' + halls + ' halls · commit ' + String(d.commit).slice(0, 7) + ' · ' + new Date(d.publishedAt).toLocaleString());
-    deck = L.decks[0];
+    deck = 0;
     drawBase(); drawDecks(); drawLegend(zones); fit(L.bounds, 40); drawRooms();
     var fromHash = function () {
       var m = /^#room=(.+)$/.exec(location.hash), r = null;
