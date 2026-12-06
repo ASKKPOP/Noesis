@@ -2,7 +2,8 @@
 
 import type { FastifyRequest } from 'fastify';
 import { decodeProtectedHeader, decodeJwt } from 'jose';
-import { publicKeyring, verifyJwtWith, roleAcceptsAlg } from '../../crypto/suite.js';
+import { verifyJwtWith } from '../../crypto/suite.js';
+import { brainBearerAlg, brainBearerKeyring } from '../brain-bearer-key.js';
 import { verifySession, COOKIE_NAME } from '../portal/auth.js';
 import { DID_RE } from '../../audit/append-human-joined.js';
 import type { DIDContext } from './types.js';
@@ -99,14 +100,15 @@ export async function tryDid(
             const hdr = decodeProtectedHeader(token);
             const claims = decodeJwt(token);
             const iss = claims.iss;
-            if (roleAcceptsAlg('brain', hdr.alg) && typeof iss === 'string' && NOUS_DID_RE.test(iss)) {
+            if (brainBearerAlg(hdr.alg) && typeof iss === 'string' && NOUS_DID_RE.test(iss)) {
                 // Brain-signed JWT path.
                 const store = (services as TryDidServices | undefined)?.brainTokenStore;
                 if (store) {
                     // Revocation check: a revoked Brain DID → null (anonymous).
                     if (await store.isRevoked(iss)) return null;
                     const rec = await store.getByDid(iss);
-                    const held = rec ? await publicKeyring('brain', rec.publicKeyJwk) : null;
+                    // D-PQC-06: its ML-DSA-44 key once bound, else its Ed25519 key (P-BRAINPQ-01).
+                    const held = rec ? await brainBearerKeyring(rec) : null;
                     if (held) {
                         // Verify the signature against the stored public JWK (alg and kid: P-SUITE-01).
                         const { payload } = await verifyJwtWith(held, token);

@@ -19,7 +19,7 @@ Token rotation policy:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from nacl.signing import SigningKey  # type: ignore[import]
 
@@ -70,10 +70,13 @@ class TokenManager:
         civic_did: str,
         signing_key: SigningKey,
         clock: Optional[Callable[[], float]] = None,
+        pq_key: Any = None,
     ) -> None:
         self._existence_did = existence_did
         self._civic_did = civic_did
         self._signing_key = signing_key
+        # D-PQC-06: the ML-DSA-44 token key, once the Grid has bound it; tokens are then signed with it.
+        self._pq_key = pq_key
         self._clock: Callable[[], float] = clock if clock is not None else __import__("time").time
         self._current: Optional[TokenRecord] = None
 
@@ -93,7 +96,10 @@ class TokenManager:
             "exp": expires_at,
             "scope": "brain_wire",
         }
-        token_str: str = suite.sign_jwt(self._signing_key, payload)
+        token_str: str = (
+            suite.pq_sign_jwt(self._pq_key, payload) if self._pq_key is not None
+            else suite.sign_jwt(self._signing_key, payload)
+        )
         record = TokenRecord(token=token_str, issued_at=now, expires_at=expires_at)
         self._current = record
         return record

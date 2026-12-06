@@ -22,7 +22,11 @@
  * checker's configuration, never from what was sent (P-HYBRID-02). Credentials and inspector
  * verdicts are hybrid by default.
  *
- * Properties P-SUITE-01..04, P-HYBRID-01..03 (verification/PROPERTIES.md).
+ * D-PQC-06 (P2, Brain tokens): the `brain-token` role holds a Brain's ML-DSA-44 bearer-token key,
+ * bound next to its Ed25519 `brain` key; once bound, that Brain's bearer tokens verify only under it
+ * (api/brain-bearer-key.ts). The Grid never signs with it and keeps no key file for it.
+ *
+ * Properties P-SUITE-01..04, P-HYBRID-01..03, P-BRAINPQ-01..03 (verification/PROPERTIES.md).
  */
 import { randomUUID, createPublicKey, generateKeyPairSync, sign as nodeSign, verify as nodeVerify, type KeyObject } from 'node:crypto';
 import { mkdir, open, link, unlink, readdir, readFile } from 'node:fs/promises';
@@ -48,23 +52,26 @@ export type SuiteSet = readonly SuiteId[];
 /** session: Portal session cookies (and the government session that rides on them).
  *  credential: W3C VCs the registry issues. pass: Immigration visitor passes (signs nothing since D-PQC-05).
  *  brain: keys a Brain holds (bearer tokens, signed registration bodies, the visitor challenge).
+ *  brain-token: a Brain's ML-DSA-44 bearer-token key (D-PQC-06), bound next to its brain key; once
+ *  bound, that Brain's bearer tokens verify only under it. The Grid never signs with this role.
  *  oath: the existence key that signs the civic oath (a Brain's key, or an older ES256 key).
  *  inspector: the Portal inspector's verdict key. */
-export type Role = 'session' | 'credential' | 'pass' | 'brain' | 'oath' | 'inspector';
-export const ROLES: readonly Role[] = ['session', 'credential', 'pass', 'brain', 'oath', 'inspector'];
+export type Role = 'session' | 'credential' | 'pass' | 'brain' | 'brain-token' | 'oath' | 'inspector';
+export const ROLES: readonly Role[] = ['session', 'credential', 'pass', 'brain', 'brain-token', 'oath', 'inspector'];
 
 export const ROLE_SUITES: Readonly<Record<Role, readonly SuiteId[]>> = {
     session: ['es256', 'ed25519'],
     credential: ['es256', 'ed25519', 'ml-dsa-65'],
     pass: ['ed25519'],
     brain: ['ed25519'],
+    'brain-token': ['ml-dsa-44'],
     oath: ['ed25519', 'es256'],
     inspector: ['ed25519', 'ml-dsa-65'],
 };
 /** P2 (D-PQC-03): credentials and inspector verdicts outlive their keys and move money, so they
  *  are hybrid by default; the rest keep one classical suite until their own step. */
 export const DEFAULT_SUITES: Readonly<Record<Role, SuiteSet>> = {
-    session: ['es256'], credential: ['es256', 'ml-dsa-65'], pass: ['ed25519'], brain: ['ed25519'],
+    session: ['es256'], credential: ['es256', 'ml-dsa-65'], pass: ['ed25519'], brain: ['ed25519'], 'brain-token': ['ml-dsa-44'],
     oath: ['ed25519'], inspector: ['ed25519', 'ml-dsa-65'],
 };
 export class SuiteConfigError extends Error {

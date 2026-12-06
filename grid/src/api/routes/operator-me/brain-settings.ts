@@ -27,7 +27,8 @@
  */
 
 import { decodeProtectedHeader, decodeJwt } from 'jose';
-import { publicKeyring, verifyJwtWith, roleAcceptsAlg } from '../../../crypto/suite.js';
+import { verifyJwtWith } from '../../../crypto/suite.js';
+import { brainBearerAlg, brainBearerKeyring } from '../../brain-bearer-key.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../../server.js';
 import { getSettings } from '../../../operator/data/operator-settings-store.js';
@@ -55,7 +56,7 @@ export async function registerOperatorMeBrainSettingsRoutes(
             const claims = decodeJwt(token);
             const rawIss = claims.iss;
             if (
-                !roleAcceptsAlg('brain', hdr.alg) ||
+                !brainBearerAlg(hdr.alg) ||
                 typeof rawIss !== 'string' ||
                 !NOUS_DID_RE.test(rawIss)
             ) {
@@ -84,7 +85,8 @@ export async function registerOperatorMeBrainSettingsRoutes(
 
         // Step 4: Verify the signature against the stored public key (alg and kid: P-SUITE-01).
         try {
-            const held = await publicKeyring('brain', rec.publicKeyJwk);
+            // D-PQC-06: its ML-DSA-44 key once bound, else its Ed25519 key (P-BRAINPQ-01).
+            const held = await brainBearerKeyring(rec);
             if (!held) throw new Error('stored key is not a Brain key');
             await verifyJwtWith(held, token);
         } catch {

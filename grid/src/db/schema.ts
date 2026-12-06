@@ -2201,4 +2201,13 @@ export const MIGRATIONS: Migration[] = [
         up: `ALTER TABLE immigration_passes ADD COLUMN token_hash CHAR(64) NULL AFTER basis`,
         down: `ALTER TABLE immigration_passes DROP COLUMN token_hash`,
     },
+    {
+        // D-PQC-06 (post-quantum plan P2, step 3b): a Brain's ML-DSA-44 bearer-token key, bound once
+        // next to its Ed25519 key (POST /api/v1/brain/token/register-pq). NULL: the Brain has not
+        // bound one, and its bearer tokens verify under public_key_jwk as before.
+        version: 95,
+        name: 'brain_token_pq_key',
+        up: `ALTER TABLE brain_tokens ADD COLUMN pq_public_key_jwk JSON NULL AFTER public_key_jwk`,
+        down: `ALTER TABLE brain_tokens DROP COLUMN pq_public_key_jwk`,
+    },
 ];

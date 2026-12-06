@@ -23,6 +23,8 @@ export interface BrainTokenRecord {
     expiresAt: number;                       // unix seconds
     revoked: boolean;
     operatorDid: string | null;             // Phase 39 TENANT-01 — null until claimed via /operator/me/brains
+    /** D-PQC-06: the Brain's ML-DSA-44 bearer-token key {kty: AKP, alg, pub}; null/absent until bound. */
+    pqPublicKeyJwk?: Record<string, unknown> | null;
 }
 
 interface BrainTokenRow extends RowDataPacket {
@@ -32,6 +34,7 @@ interface BrainTokenRow extends RowDataPacket {
     expires_at: number;
     revoked: number;  // TINYINT(1) — mysql2 returns as number
     operator_did: string | null;
+    pq_public_key_jwk?: string | Record<string, unknown> | null;
 }
 
 function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
@@ -46,6 +49,9 @@ function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
         expiresAt: row.expires_at,
         revoked: row.revoked === 1,
         operatorDid: row.operator_did ?? null,
+        pqPublicKeyJwk: typeof row.pq_public_key_jwk === 'string'
+            ? (JSON.parse(row.pq_public_key_jwk) as Record<string, unknown>)
+            : (row.pq_public_key_jwk ?? null),
     };
 }
 
@@ -109,13 +115,27 @@ export class BrainTokenStore {
 
     async getByDid(brainDid: string): Promise<BrainTokenRecord | null> {
         const [rows] = await this.pool.query<BrainTokenRow[]>(
-            `SELECT brain_did, public_key_jwk, issued_at, expires_at, revoked, operator_did
+            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, issued_at, expires_at, revoked, operator_did
              FROM brain_tokens
              WHERE grid_name = ? AND brain_did = ?
              LIMIT 1`,
             [this.gridName, brainDid],
         );
         return rows[0] ? rowToRecord(rows[0]) : null;
+    }
+
+    /**
+     * D-PQC-06 (P-BRAINPQ-02): bind the Brain's ML-DSA-44 bearer-token key, once. Writes only
+     * when the row exists, is not revoked and has no such key yet, so a bound key is never
+     * replaced here. Returns true when this call bound it.
+     */
+    async bindPqKey(brainDid: string, pqPublicKeyJwk: Record<string, unknown>): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE brain_tokens SET pq_public_key_jwk = ?
+             WHERE grid_name = ? AND brain_did = ? AND revoked = 0 AND pq_public_key_jwk IS NULL`,
+            [JSON.stringify(pqPublicKeyJwk), this.gridName, brainDid],
+        );
+        return res.affectedRows === 1;
     }
 
     /**
@@ -166,7 +186,7 @@ export class BrainTokenStore {
      */
     async findByOperator(operatorDid: string): Promise<BrainTokenRecord[]> {
         const [rows] = await this.pool.query<BrainTokenRow[]>(
-            `SELECT brain_did, public_key_jwk, issued_at, expires_at, revoked, operator_did
+            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, issued_at, expires_at, revoked, operator_did
              FROM brain_tokens
              WHERE grid_name = ? AND operator_did = ? AND revoked = 0`,
             [this.gridName, operatorDid],

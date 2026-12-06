@@ -18,6 +18,7 @@ export const CIVIC_DUTY_OPEN_ROUTES: ReadonlySet<string> = new Set([
     'POST /api/v1/procurement/notices/:noticeId/bids',    // offer to build for the Polis
     'POST /api/v1/civic/parcels/:id/give-to-polis',       // hand property to the Polis
     'POST /api/v1/brain/token/register',                  // stay signed in
+    'POST /api/v1/brain/token/register-pq',               // stay signed in (D-PQC-06)
 ]);
 
 /**

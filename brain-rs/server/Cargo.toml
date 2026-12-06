@@ -16,7 +16,7 @@ name = "noesis-brain-replay"
 path = "src/bin/replay.rs"
 
 [dependencies]
-noesis-brain = { path = ".." }
+noesis-brain = { path = "..", features = ["pq"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync", "process", "io-util"] }
 libc = "0.2"

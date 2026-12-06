@@ -14,10 +14,15 @@
  *
  * Verification uses Node.js built-in crypto (KeyObject from JWK, verify(null, ...))
  * so no extra npm packages are needed.
+ *
+ * D-PQC-06: POST /api/v1/brain/token/register-pq — PUBLIC — binds the Brain's ML-DSA-44
+ * bearer-token key once, next to its Ed25519 key; from then on its bearer tokens verify only
+ * under the ML-DSA key (api/brain-bearer-key.ts, P-BRAINPQ-01/02).
  */
 
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
-import { verifyDetached } from '../../crypto/suite.js';
+import { verifyDetached, isRoleJwk } from '../../crypto/suite.js';
+import { decidePqBind, PQ_BIND_PURPOSE } from '../brain-bearer-key.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { BrainTokenStore } from '../../db/stores/brain-token-store.js';
@@ -237,6 +242,54 @@ export async function registerBrainTokenRoutes(
             req.log.info({ event: 'brain_token.registered', brain_did, civic_did });
 
             return reply.code(200).send({ ok: true, brain_did, expires_at });
+        },
+    );
+
+    // ── POST /api/v1/brain/token/register-pq (D-PQC-06) ──────────────────────
+    // PUBLIC (ROUTE_DID_POLICY 'public'): the body is signed twice over the same text
+    //   JSON.stringify({ purpose, brain_did, pq_public_key_jwk: {kty, alg, pub}, issued_at })
+    // by the Brain's bound Ed25519 key (`signature`) and by the new ML-DSA-44 key (`signature_pq`).
+    app.post<{ Body: Record<string, unknown> }>(
+        '/api/v1/brain/token/register-pq',
+        async (req, reply) => {
+            const store = services.brainTokenStore;
+            if (!store) return reply.code(503).send({ error: 'brain_token_store_unavailable' });
+            const body = (req.body ?? {}) as Record<string, unknown>;
+            const brain_did = body['brain_did'];
+            const sent = body['pq_public_key_jwk'] as Record<string, unknown> | null | undefined;
+            const issued_at = body['issued_at'];
+            const signature = body['signature'];
+            const signature_pq = body['signature_pq'];
+            if (typeof brain_did !== 'string' || !BRAIN_DID_RE.test(brain_did)
+                || typeof sent !== 'object' || sent === null || typeof issued_at !== 'number'
+                || typeof signature !== 'string' || typeof signature_pq !== 'string') {
+                return reply.code(400).send({ error: 'invalid_request' });
+            }
+            // Only these three members are signed and stored, in this order.
+            const pq_public_key_jwk = { kty: sent['kty'], alg: sent['alg'], pub: sent['pub'] };
+            if (!isRoleJwk('brain-token', pq_public_key_jwk) || Object.keys(sent).length !== 3) {
+                return reply.code(400).send({ error: 'invalid_request' });
+            }
+            const message = Buffer.from(JSON.stringify({ purpose: PQ_BIND_PURPOSE, brain_did, pq_public_key_jwk, issued_at }), 'utf8');
+            const rec = await store.getByDid(brain_did);
+            const verdict = decidePqBind({
+                rec,
+                nowS: Math.floor(Date.now() / 1000),
+                issuedAt: issued_at,
+                edOk: rec !== null && verifyEd25519Sig(rec.publicKeyJwk, message, signature),
+                pqOk: verifyDetached('brain-token', pq_public_key_jwk, message, signature_pq),
+                pub: pq_public_key_jwk.pub as string,
+            });
+            if (verdict.kind === 'refuse') return reply.code(verdict.status).send({ error: verdict.error });
+            if (verdict.kind === 'bind' && !(await store.bindPqKey(brain_did, pq_public_key_jwk))) {
+                // Lost a race with another binding (or a revoke): answer by what is stored now.
+                const now = await store.getByDid(brain_did);
+                if (!now || now.revoked || now.pqPublicKeyJwk?.['pub'] !== pq_public_key_jwk.pub) {
+                    return reply.code(409).send({ error: 'pq_key_already_bound' });
+                }
+            }
+            req.log.info({ event: 'brain_token.pq_key_bound', brain_did, again: verdict.kind === 'same' });
+            return reply.code(200).send({ ok: true, brain_did, suite: 'ml-dsa-44' });
         },
     );
 

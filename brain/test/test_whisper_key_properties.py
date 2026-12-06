@@ -125,11 +125,13 @@ def _start_brain(env: dict[str, str]) -> SigningKey:
 
     captured: dict[str, SigningKey] = {}
 
-    def fake_token_manager(*, existence_did: str, civic_did: str, signing_key: SigningKey):
+    def fake_token_manager(*, existence_did: str, civic_did: str, signing_key: SigningKey, pq_key: object):
         captured["key"] = signing_key
         raise _Stop
 
+    # The Grid here is not real: binding the ML-DSA token key (D-PQC-06) answers "bound".
     with patch.dict(os.environ, env, clear=False), \
+         patch("noesis_brain.wire.enrollment.bind_pq_key", new=AsyncMock(return_value=True)), \
          patch("noesis_brain.wire.token_manager.TokenManager", side_effect=fake_token_manager):
         with pytest.raises(_Stop):
             asyncio.run(main_mod.create_brain_app_from_env())
