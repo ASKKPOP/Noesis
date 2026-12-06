@@ -115,7 +115,12 @@ server {
     location /spec/   { alias /usr/share/nginx/spec/; index index.html; autoindex off; }
     # Short shareable link → the 3-developer QA testing guide (served in place, no redirect).
     location = /qa    { alias /usr/share/nginx/spec/qa-testing-guide.html; default_type text/html; }
-    location /console { proxy_pass http://noesis_steward; }
+    # Administration lives on system.${DOMAIN} (D-SITE-01): the Portal Manager pages and the
+    # Steward console redirect there, path and query kept. 302, not 301, so a browser never
+    # caches the move for good. `= /system` + `^~ /system/` leave /system-map here.
+    location = /system   { return 302 https://system.${DOMAIN}$request_uri; }
+    location ^~ /system/ { return 302 https://system.${DOMAIN}$request_uri; }
+    location /console    { return 302 https://system.${DOMAIN}$request_uri; }
     # The Bevy world map (option C): a ~13 MB WebAssembly bundle + its JS glue. The
     # dashboard does not compress, so gzip just these (~4.6 MB on the wire). Scoped to
     # /viz/ so no HTML response changes.
@@ -171,8 +176,8 @@ server {
 # system.${DOMAIN} is the Henry-side meta-ops console (read-only monitoring:
 # reviewer queue + DID-issuance tracker + audit-chain viewer). Still gated
 # server-side: GRID_PORTAL_MANAGER_ENABLED + a Portal session (operatorScope) on
-# the grid — this subdomain is convenience, not authority. Also reachable at
-# ${DOMAIN}/system/portal-manager.
+# the grid — this subdomain is convenience, not authority. The Steward console
+# (/console) is served here too; ${DOMAIN}/system/* and /console redirect here.
 server {
     listen 80;
     server_name system.${DOMAIN};
@@ -185,5 +190,6 @@ server {
 
     absolute_redirect off;
     location = / { return 302 /system/portal-manager; }
+    location /console { proxy_pass http://noesis_steward; }
     location /   { proxy_pass http://noesis_dashboard; }
 }
