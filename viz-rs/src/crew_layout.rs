@@ -6,7 +6,11 @@
 //! A wing point at u ∈ [-1, 1] is at angle θ + u·arc/2 around the spine and at x = xc + u·twist
 //! along it; `radial(r, a, x) = (x, r cos a, r sin a)` (three.js / Bevy axes, y up).
 //!
-//! Properties P-CREWLAYOUT-01, 02, 04 (verification/PROPERTIES.md); TypeScript = Rust is the parity fixture.
+//! The plant modules (`model.plant`, crew plan C) are straight boxes beside the spine, one per module,
+//! turned by its angle about the spine axis; their rooms are parcels of wing `P` (section = module,
+//! deck 1..decks), at [`plant_point`].
+//!
+//! Properties P-CREWLAYOUT-01, 02, 04, 05 (verification/PROPERTIES.md); TypeScript = Rust is the parity fixture.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -19,6 +23,10 @@ pub const DEG: f64 = PI / 180.0;
 pub const SHELL_SEG: usize = 140;
 /// Segments along one parcel cell.
 pub const CELL_SEG: usize = 6;
+/// The `address.wing` of a plant module's rooms (builder plant.ts PLANT_WING).
+pub const PLANT_WING: &str = "P";
+/// The plant hull outside the decks, each side (builder plant.ts PLANT_HULL).
+pub const PLANT_HULL: f64 = 2.0;
 
 /// The crew's zone colours (scene.js ZONE_COLOR); anything else is the commons grey.
 pub fn zone_color(zone: &str) -> u32 {
@@ -120,6 +128,29 @@ pub struct Exterior {
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct PlantModule {
+    pub section: u32,
+    pub angle_deg: f64,
+}
+
+/// The plant modules, as crew-layout.ts `parsePlant` keeps them.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CrewPlant {
+    pub xc: f64,
+    pub floor_radius: f64,
+    pub length: f64,
+    pub width: f64,
+    pub decks: u32,
+    pub deck_height: f64,
+    pub modules: Vec<PlantModule>,
+    /// Each link's x offset from xc: a strut from the spine to the module's inner face.
+    pub links: Vec<f64>,
+    pub link_width: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct CrewModel {
     pub grid: String,
     pub rotation_minutes: f64,
@@ -129,6 +160,9 @@ pub struct CrewModel {
     pub spokes: Vec<CrewSpoke>,
     pub parcels: Vec<CrewParcel>,
     pub exteriors: Vec<Exterior>,
+    /// The plant modules, or None (none published, or malformed). Missing in models from before it.
+    #[serde(default)]
+    pub plant: Option<CrewPlant>,
     /// The structure detail, as crew-detail.ts `parseDetails` reads it.
     pub details: Vec<crate::crew_detail::DetailFile>,
 }
@@ -155,15 +189,24 @@ pub struct WingLayout {
     pub shell: Vec<[V3; 4]>,
 }
 
+/// Where a parcel cell stands: in `wings[i]`, or in `plant.modules[i]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CellIn {
+    Wing(usize),
+    Plant(usize),
+}
+
 #[derive(Debug, Clone)]
 pub struct ParcelCell {
     pub id: String,
-    pub wing: usize,
+    pub on: CellIn,
     pub section: u32,
     pub deck: u32,
     pub zone: Option<String>,
     pub color: u32,
     pub built: bool,
+    /// A wing room: u along the wing. A plant room: x along the spine. r: from the spine axis (a plant
+    /// room: along the module's normal).
     pub u0: f64,
     pub u1: f64,
     pub r_lo: f64,
@@ -171,6 +214,43 @@ pub struct ParcelCell {
     pub center: V3,
     /// (u0|u1) × (rLo|rHi) × (−W/2|+W/2), in that bit order.
     pub corners: [V3; 8],
+}
+
+/// One plant module: a box beside the spine, turned by `angle` (rad) about it.
+#[derive(Debug, Clone)]
+pub struct PlantModuleLayout {
+    pub section: u32,
+    pub angle: f64,
+    pub center: V3,
+    /// Columns: along the spine (+x), out from the axis, across (the module's width).
+    pub basis: [V3; 3],
+    /// Length, thickness (rOut − rIn), width.
+    pub size: V3,
+}
+
+#[derive(Debug, Clone)]
+pub struct PlantLinkLayout {
+    pub section: u32,
+    pub p0: V3,
+    pub p1: V3,
+    pub width: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct PlantLayout {
+    pub xc: f64,
+    pub x0: f64,
+    pub x1: f64,
+    pub r_in: f64,
+    pub r_out: f64,
+    pub half_width: f64,
+    pub floor_radius: f64,
+    pub deck_height: f64,
+    pub decks: u32,
+    pub modules: Vec<PlantModuleLayout>,
+    /// The x of each stiffening band around every module.
+    pub bands: Vec<f64>,
+    pub links: Vec<PlantLinkLayout>,
 }
 
 #[derive(Debug, Clone)]
@@ -225,7 +305,22 @@ pub struct CrewLayout {
     pub spokes: Vec<SpokeLayout>,
     pub parcels: Vec<ParcelCell>,
     pub blocks: Vec<BlockLayout>,
+    pub plant: Option<PlantLayout>,
     pub details: crate::crew_detail::DetailLayout,
+}
+
+impl CrewLayout {
+    /// The wing a cell stands in (None: a plant room).
+    pub fn cell_wing(&self, c: &ParcelCell) -> Option<&WingLayout> {
+        match c.on {
+            CellIn::Wing(i) => self.wings.get(i),
+            CellIn::Plant(_) => None,
+        }
+    }
+    /// The `address.wing` of a cell: its wing's id, or `P` for a plant room.
+    pub fn cell_wing_id(&self, c: &ParcelCell) -> &str {
+        self.cell_wing(c).map(|w| w.id.as_str()).unwrap_or(PLANT_WING)
+    }
 }
 
 pub fn radial(r: f64, a: f64, x: f64) -> V3 {
@@ -299,6 +394,37 @@ fn wing_of(w: &CrewWing) -> WingLayout {
     a
 }
 
+/// A point of plant module angle `a`: x along the spine, r out from the axis along the module's normal,
+/// `across` along its width.
+pub fn plant_point(a: f64, x: f64, r: f64, across: f64) -> V3 {
+    [x, r * a.cos() - across * a.sin(), r * a.sin() + across * a.cos()]
+}
+
+/// P-CREWLAYOUT-05: the plant modules' boxes, bands and links. `spine_r`: the spine's radius (the links' foot).
+pub fn plant_layout(p: &CrewPlant, spine_r: f64) -> PlantLayout {
+    let (x0, x1) = (p.xc - p.length / 2.0, p.xc + p.length / 2.0);
+    let r_in = p.floor_radius - p.decks as f64 * p.deck_height - PLANT_HULL;
+    let r_out = p.floor_radius + PLANT_HULL;
+    let nb = ((p.length / 18.0).round() as i64).max(2);
+    let bands = (0..=nb).map(|i| x0 + 0.6 + (p.length - 1.2) * i as f64 / nb as f64).collect();
+    let mut modules = Vec::new();
+    let mut links = Vec::new();
+    for m in &p.modules {
+        let a = m.angle_deg * DEG;
+        modules.push(PlantModuleLayout {
+            section: m.section,
+            angle: a,
+            center: plant_point(a, p.xc, (r_in + r_out) / 2.0, 0.0),
+            basis: [[1.0, 0.0, 0.0], [0.0, a.cos(), a.sin()], [0.0, -a.sin(), a.cos()]],
+            size: [p.length, r_out - r_in, p.width],
+        });
+        for l in &p.links {
+            links.push(PlantLinkLayout { section: m.section, p0: radial(spine_r, a, p.xc + l), p1: radial(r_in, a, p.xc + l), width: p.link_width });
+        }
+    }
+    PlantLayout { xc: p.xc, x0, x1, r_in, r_out, half_width: p.width / 2.0, floor_radius: p.floor_radius, deck_height: p.deck_height, decks: p.decks, modules, bands, links }
+}
+
 /// Section s (1-based) of n spans u ∈ [−1 + 2(s−1)/n, −1 + 2s/n]; deck d spans r ∈ [R − d·h, R − (d−1)·h].
 /// Returns (u0, u1, rLo, rHi).
 pub fn cell_bounds(r: f64, deck_h: f64, n: u32, section: u32, deck: u32) -> (f64, f64, f64, f64) {
@@ -331,16 +457,48 @@ pub fn layout_crew(m: &CrewModel) -> CrewLayout {
     }
     let x0 = xs.iter().copied().fold(f64::INFINITY, f64::min);
     let x1 = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let spine_r = (hub_r * 0.34).max(1.5);
+    let plant = m.plant.as_ref().map(|p| plant_layout(p, spine_r));
 
     let mut parcels = Vec::new();
     let mut taken = std::collections::HashSet::new();
     for p in &m.parcels {
-        let Some(&wi) = by_id.get(p.wing.as_str()) else { continue };
+        let Some(&wi) = by_id.get(p.wing.as_str()) else {
+            let Some(pl) = plant.as_ref().filter(|_| p.wing == PLANT_WING) else { continue };
+            let Some(k) = pl.modules.iter().position(|q| q.section == p.section) else { continue };
+            if p.deck < 1 || p.deck > pl.decks || !taken.insert((CellIn::Plant(k), p.section, p.deck)) {
+                continue; // no such deck, or a second parcel in one room: not drawn
+            }
+            let ang = pl.modules[k].angle;
+            let r_lo = pl.floor_radius - p.deck as f64 * pl.deck_height;
+            let r_hi = pl.floor_radius - (p.deck as f64 - 1.0) * pl.deck_height;
+            let hw = pl.half_width;
+            let mut corners = [[0.0; 3]; 8];
+            for (q, c) in corners.iter_mut().enumerate() {
+                *c = plant_point(ang, if q & 1 != 0 { pl.x1 } else { pl.x0 }, if q & 2 != 0 { r_hi } else { r_lo }, if q & 4 != 0 { hw } else { -hw });
+            }
+            parcels.push(ParcelCell {
+                id: p.id.clone(),
+                on: CellIn::Plant(k),
+                section: p.section,
+                deck: p.deck,
+                zone: p.zone.clone(),
+                color: zone_color(p.zone.as_deref().unwrap_or("")),
+                built: p.built,
+                u0: pl.x0,
+                u1: pl.x1,
+                r_lo,
+                r_hi,
+                center: plant_point(ang, pl.xc, (r_lo + r_hi) / 2.0, 0.0),
+                corners,
+            });
+            continue;
+        };
         let a = &wings[wi];
         if p.section < 1 || p.section > a.n || p.deck < 1 || p.deck > a.decks {
             continue; // no place in its wing: not drawn
         }
-        if !taken.insert((wi, p.section, p.deck)) {
+        if !taken.insert((CellIn::Wing(wi), p.section, p.deck)) {
             continue; // a second parcel at one address: only the first is drawn
         }
         let (u0, u1, r_lo, r_hi) = cell_bounds(a.r, a.deck, a.n, p.section, p.deck);
@@ -350,7 +508,7 @@ pub fn layout_crew(m: &CrewModel) -> CrewLayout {
         }
         parcels.push(ParcelCell {
             id: p.id.clone(),
-            wing: wi,
+            on: CellIn::Wing(wi),
             section: p.section,
             deck: p.deck,
             zone: p.zone.clone(),
@@ -413,13 +571,14 @@ pub fn layout_crew(m: &CrewModel) -> CrewLayout {
         x1,
         xm: (x0 + x1) / 2.0,
         ext: rmax.max((x1 - x0) / 2.0).max(40.0),
-        spine: (x0, x1, (hub_r * 0.34).max(1.5)),
+        spine: (x0, x1, spine_r),
         sections: m.sections.clone(),
         hub: HubLayout { x0: h.x0, x1: h.x1, r: hub_r, gen_x: h.gravity_generator_x, gen_r: hub_r * 1.42 },
         wings,
         spokes,
         parcels,
         blocks,
+        plant,
         details: Default::default(),
     };
     let lengths: HashMap<String, f64> = m.wings.iter().map(|w| (w.id.clone(), w.length)).collect();
@@ -458,6 +617,47 @@ pub fn cell_triangles(a: &WingLayout, c: &ParcelCell) -> Vec<[V3; 3]> {
     quad([p(CELL_SEG, c.r_lo, -1.0), p(CELL_SEG, c.r_hi, -1.0), p(CELL_SEG, c.r_hi, 1.0), p(CELL_SEG, c.r_lo, 1.0)]);
     out
 }
+
+/// The 12 triangles of a box given by its 8 corners, in the cells' bit order (1: u, 2: r, 4: across).
+pub fn corner_box(c: &[V3; 8]) -> Vec<[V3; 3]> {
+    let mut out = Vec::with_capacity(12);
+    for f in [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]] {
+        out.push([c[f[0]], c[f[1]], c[f[2]]]);
+        out.push([c[f[0]], c[f[2]], c[f[3]]]);
+    }
+    out
+}
+
+/// The surface a cell is drawn with: a wing room's curved cell, a plant room's box.
+pub fn cell_surface(l: &CrewLayout, c: &ParcelCell) -> Vec<[V3; 3]> {
+    match c.on {
+        CellIn::Wing(i) => cell_triangles(&l.wings[i], c),
+        CellIn::Plant(_) => corner_box(&c.corners),
+    }
+}
+
+/// What a click on a cell is tested against. A wing room: its surface. A plant room: its box, the top
+/// deck's reaching in to the module's inner face and deck 1's out to its outer face, so the whole module
+/// picks a room by the deck the click lands on (scene.js `parcelOnPlant` clamps the same way).
+pub fn cell_pick_surface(l: &CrewLayout, c: &ParcelCell) -> Vec<[V3; 3]> {
+    match (c.on, l.plant.as_ref()) {
+        (CellIn::Plant(k), Some(pl)) => {
+            let a = pl.modules[k].angle;
+            let r_lo = if c.deck >= pl.decks { pl.r_in } else { c.r_lo };
+            let r_hi = if c.deck <= 1 { pl.r_out } else { c.r_hi };
+            let hw = pl.half_width;
+            let mut q = [[0.0; 3]; 8];
+            for (i, p) in q.iter_mut().enumerate() {
+                *p = plant_point(a, if i & 1 != 0 { pl.x1 } else { pl.x0 }, if i & 2 != 0 { r_hi } else { r_lo }, if i & 4 != 0 { hw } else { -hw });
+            }
+            corner_box(&q)
+        }
+        _ => cell_surface(l, c),
+    }
+}
+
+/// How far inside each plant module's box its occluder sits, so a room's own box is always hit first.
+pub const PLANT_PICK_INSET: f64 = 1e-3;
 
 /// Möller–Trumbore: the distance along the ray to the triangle, both faces.
 pub fn ray_triangle(o: V3, d: V3, t: &[V3; 3]) -> Option<f64> {
@@ -521,7 +721,7 @@ fn ring(out: &mut Vec<Occluder>, x: f64, r: f64, t: f64) {
 }
 
 pub fn pick_scene(l: &CrewLayout) -> PickScene {
-    let cells = l.parcels.iter().map(|c| cell_triangles(&l.wings[c.wing], c)).collect();
+    let cells = l.parcels.iter().map(|c| cell_pick_surface(l, c)).collect();
     let mut o = Vec::new();
     let rs = l.rs;
     let axis = |x: f64| [x, 0.0, 0.0];
@@ -579,6 +779,16 @@ pub fn pick_scene(l: &CrewLayout) -> PickScene {
     }
     for b in &l.blocks {
         o.push(Occluder::Box(b.pos, b.basis, [b.size[0] / 2.0, b.size[1] / 2.0, b.size[2] / 2.0]));
+    }
+    // the plant modules: a module with a room missing still hides what is behind it; the links
+    if let Some(pl) = &l.plant {
+        for m in &pl.modules {
+            let half = [m.size[0] / 2.0 - PLANT_PICK_INSET, m.size[1] / 2.0 - PLANT_PICK_INSET, m.size[2] / 2.0 - PLANT_PICK_INSET];
+            o.push(Occluder::Box(m.center, m.basis, half));
+        }
+        for k in &pl.links {
+            o.push(Occluder::Capsule(k.p0, k.p1, k.width / 2.0));
+        }
     }
     PickScene { cells, occluders: o }
 }

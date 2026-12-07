@@ -147,6 +147,67 @@ theorem parseAll_dup (valid : α → Bool) (xs : List α) (h : ¬ xs.Nodup) : pa
   unfold parseAll
   exact if_neg (fun hc => h hc.2)
 
+/-! ## The plant modules (P-CREWLAYOUT-05) -/
+
+/-! A plant module (crew plan C) is a straight box beside the spine: along it from x0 to x1, out from the
+axis (along the module's normal) from pIn = F − D·h − c to pOut = F + c, F the floor radius of deck 1,
+D decks of height h, c the hull. The room of deck d spans the whole length and width of the module and
+r ∈ [F − d·h, F − (d−1)·h] (`rLo`, `rHi` above). A click on the module picks a room by deck: deck d's
+pick range is its room, except that deck 1's reaches out to pOut and deck D's in to pIn (scene.js
+`parcelOnPlant` clamps a hit on the hull to the nearest deck). Turning the box about the spine is not
+modelled (trigonometry): the property tests map generated points back from 3D. -/
+
+/-- P-CREWLAYOUT-05: every room of a module lies strictly inside its box, and the box clears the spine
+axis when its decks and hull fit inside the floor radius (D·h + c < F). -/
+theorem plant_room_in_box (F h D c d : Int) (hd1 : 1 ≤ d) (hdD : d ≤ D) (hh : 0 < h) (hc : 0 < c)
+    (hfit : D * h + c < F) :
+    0 < rIn F h D c ∧ rIn F h D c < rLo F h d ∧ rLo F h d < rHi F h d ∧ rHi F h d < rOut F c := by
+  have hdh : d * h ≤ D * h := Int.mul_le_mul_of_nonneg_right hdD (Int.le_of_lt hh)
+  have hd0 : 0 ≤ (d - 1) * h := Int.mul_nonneg (by omega) (Int.le_of_lt hh)
+  have hsub := sub_one_mul d h
+  unfold rLo rHi rIn rOut
+  generalize d * h = x at *
+  generalize D * h = y at *
+  generalize (d - 1) * h = z at *
+  omega
+
+/-- P-CREWLAYOUT-05: two rooms of one module (different decks) do not overlap. -/
+theorem plant_rooms_apart (F h d d' : Int) (hh : 0 < h) (hne : d ≠ d') :
+    rHi F h d' ≤ rLo F h d ∨ rHi F h d ≤ rLo F h d' := by
+  rcases Int.lt_or_gt_of_ne hne with hlt | hgt
+  · exact Or.inl (deck_below F h d d' hh hlt)
+  · exact Or.inr (deck_below F h d' d hh hgt)
+
+/-- Deck d's pick range on a module of D decks. -/
+def pickLo (F h D c d : Int) : Int := if d = D then rIn F h D c else rLo F h d
+def pickHi (F h c d : Int) : Int := if d = 1 then rOut F c else rHi F h d
+
+/-- P-CREWLAYOUT-05: the pick ranges tile the box: deck 1's starts at its outer face, deck D's ends at its
+inner face, each ends where the next deck's starts, and each is a room's range or wider, never empty. -/
+theorem plant_picks_tile (F h D c : Int) (hh : 0 < h) (hc : 0 < c) :
+    pickHi F h c 1 = rOut F c ∧ pickLo F h D c D = rIn F h D c ∧
+    (∀ d, 1 ≤ d → d < D → pickLo F h D c d = pickHi F h c (d + 1)) ∧
+    (∀ d, 1 ≤ d → d ≤ D → pickLo F h D c d < pickHi F h c d ∧
+      pickLo F h D c d ≤ rLo F h d ∧ rHi F h d ≤ pickHi F h c d) := by
+  refine ⟨by simp [pickHi], by simp [pickLo], ?_, ?_⟩
+  · intro d h1 hlt
+    have hsub := sub_one_mul (d + 1) h
+    have hne : d ≠ D := by omega
+    have hne1 : d + 1 ≠ 1 := by omega
+    simp only [pickLo, pickHi, hne, hne1, if_false]
+    unfold rLo rHi
+    have : (d + 1 - 1) * h = d * h := by rw [Int.add_sub_cancel]
+    omega
+  · intro d h1 hdD
+    have hdh : d * h ≤ D * h := Int.mul_le_mul_of_nonneg_right hdD (Int.le_of_lt hh)
+    have hd0 : 0 ≤ (d - 1) * h := Int.mul_nonneg (by omega) (Int.le_of_lt hh)
+    have hsub := sub_one_mul d h
+    unfold pickLo pickHi rLo rHi rIn rOut
+    generalize d * h = x at *
+    generalize D * h = y at *
+    generalize (d - 1) * h = z at *
+    split <;> split <;> omega
+
 end CrewLayout
 
 #print axioms CrewLayout.cell_in_shell
@@ -156,3 +217,6 @@ end CrewLayout
 #print axioms CrewLayout.parseAll_sound
 #print axioms CrewLayout.parseAll_bad
 #print axioms CrewLayout.parseAll_dup
+#print axioms CrewLayout.plant_room_in_box
+#print axioms CrewLayout.plant_rooms_apart
+#print axioms CrewLayout.plant_picks_tile
