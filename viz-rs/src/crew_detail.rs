@@ -3,7 +3,8 @@
 //! "structure detail"): every part built in its own surface frame from shared primitives.
 //! The layout is one definition: `tests/parity.rs` (mod crew) replays the TypeScript's answers.
 //! A plant module's parts (area `plant:<n>`) are placed like a wing face's on a straight box ([`plant_frame`]).
-//! Pure (no Bevy). Property P-CREWDETAIL-01 (verification/PROPERTIES.md) is about the TS parse.
+//! Pure (no Bevy). Property P-CREWDETAIL-01 (verification/PROPERTIES.md) is about the TS parse;
+//! P-CREWDETAIL-02: all 20 kinds the crew publishes are drawn.
 
 use crate::crew_layout::{plant_point, radial, CrewLayout, PlantLayout, PlantModuleLayout, WingLayout, DEG, V3};
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,9 @@ pub struct DetailPart {
     pub sign: f64,
     pub x: f64,
     pub angle: f64,
+    /// What an address plate's marks are made from (the TS parse: the viewer's String(label || parcel || '')).
+    #[serde(default)]
+    pub mark: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -290,8 +294,89 @@ fn build_kind(o: &mut Out, f: &M4, p: &DetailPart, s: V3, lit: f64, seg: usize) 
             o.bx(f, Finish::Plate, [0.0, 0.0, c * 0.2], [a - 0.32, b - 0.32, c * 0.4], None);
             o.bx(f, Finish::Frame, [0.0, 0.0, c * 0.45], [a * 0.4, 0.08, 0.1], None);
         }
+        "vent_grille" => {
+            for s in [-1.0, 1.0] {
+                o.bx(f, Finish::Frame, [s * (a / 2.0 - 0.05), 0.0, c / 2.0], [0.1, b, c], None);
+                o.bx(f, Finish::Frame, [0.0, s * (b / 2.0 - 0.05), c / 2.0], [a, 0.1, c], None);
+            }
+            o.bx(f, Finish::Nozzle, [0.0, 0.0, c * 0.15], [a - 0.2, b - 0.2, c * 0.3], None);
+            let cell = 0.2f64.max(a.min(b) / 3.0).max(a.max(b) / 8.0);
+            let nx = ((a - 0.2) / cell).floor().max(1.0) as usize;
+            let ny = ((b - 0.2) / cell).floor().max(1.0) as usize;
+            for j in 0..ny {
+                let odd = j % 2 == 1 && nx > 1;
+                for i in 0..nx - usize::from(odd) {
+                    let x = -((nx - 1) as f64) * cell / 2.0 + (i as f64 + if odd { 0.5 } else { 0.0 }) * cell;
+                    o.cyl(f, Prim::Tube, Finish::Dark, [x, -((ny - 1) as f64) * cell / 2.0 + j as f64 * cell, c * 0.55], Axis::Out, cell * 0.42, c * 0.5, None);
+                }
+            }
+        }
+        "edge_light" => {
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.25], [a, b, c * 0.5], None);
+            o.bx(f, Finish::Glow, [0.0, 0.0, c * 0.6], [a * 0.98, b * 0.5, c * 0.2], Some(glow(lit, 0xbfe9f2)));
+        }
+        "status_light" => {
+            o.cyl(f, Prim::Cyl, Finish::Dark, [0.0, 0.0, c * 0.2], Axis::Out, a.min(b) * 0.45, c * 0.4, None);
+            o.cyl(f, Prim::Sphere, Finish::Glow, [0.0, 0.0, c * 0.6], Axis::Out, a.min(b) * 0.3, c * 0.6, Some(hex_linear(0x5fd4e6, (0.25 + 0.75 * lit) * 0.7)));
+        }
+        "gyro_housing" => {
+            let r = a.min(b) * 0.4;
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.1], [a, b, c * 0.2], None);
+            o.cyl(f, Prim::Cyl, Finish::Plate, [0.0, 0.0, c * 0.6], Axis::Out, r, c * 0.8, None);
+            o.cyl(f, Prim::Tube, Finish::Frame, [0.0, 0.0, c * 0.6], Axis::Out, r * 1.06, c * 0.14, None);
+            for sx in [-1.0, 1.0] {
+                for sy in [-1.0, 1.0] {
+                    o.bx(f, Finish::Frame, [sx * (a / 2.0 - a * 0.08), sy * (b / 2.0 - b * 0.08), c * 0.3], [a * 0.12, b * 0.12, c * 0.2], None);
+                }
+            }
+        }
+        "address_plate" => {
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.3], [a, b, c * 0.6], None);
+            o.bx(f, Finish::Plate, [0.0, 0.0, c * 0.65], [a - 0.16, b - 0.16, c * 0.7], None);
+            let n = ((a - 0.4) / 0.3).round().clamp(4.0, 16.0) as usize;
+            let (w, h) = ((a - 0.4) / n as f64, address_hash(&p.mark));
+            for i in 0..n {
+                let end = i == 0 || i == n - 1;
+                if (h >> (i % 32)) & 1 == 1 || end {
+                    o.bx(f, Finish::Nozzle, [-(a - 0.4) / 2.0 + (i as f64 + 0.5) * w, 0.0, c * 1.01], [w * 0.6, (b - 0.4) * if end { 1.0 } else { 0.6 }, c * 0.06], None);
+                }
+            }
+        }
+        "hull_camera" => {
+            let lr = (0.15 * a.min(b)).min(0.2 * c);
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.075], [a, b, c * 0.15], None);
+            o.cyl(f, Prim::Cyl, Finish::Frame, [0.0, 0.0, c * 0.3], Axis::Out, 0.12 * a.min(b), c * 0.3, None);
+            o.bx(f, Finish::Plate, [-a * 0.1, 0.0, c * 0.7], [a * 0.7, b * 0.6, c * 0.4], None);
+            o.cyl(f, Prim::Cyl, Finish::Nozzle, [a * 0.375, 0.0, c * 0.7], Axis::Along, lr, a * 0.25, None);
+        }
+        "grapple_fixture" => {
+            let s = a.min(b);
+            o.bx(f, Finish::Frame, [0.0, 0.0, c * 0.1], [a, b, c * 0.2], None);
+            for e in [-1.0, 1.0] {
+                o.bx(f, Finish::Plate, [e * a * 0.3, 0.0, c * 0.3], [a * 0.12, b * 0.5, c * 0.2], None);
+                o.bx(f, Finish::Plate, [0.0, e * b * 0.3, c * 0.3], [a * 0.5, b * 0.12, c * 0.2], None);
+            }
+            o.cyl(f, Prim::Cyl, Finish::Dark, [0.0, 0.0, c * 0.55], Axis::Out, s * 0.08, c * 0.7, None);
+            o.cyl(f, Prim::Cyl, Finish::Dark, [0.0, 0.0, c * 0.95], Axis::Out, s * 0.14, c * 0.1, None);
+        }
+        "robot_rail" => {
+            let (n, m) = ((a / 2.0).round().max(1.0) as usize, (a / 3.0).round().max(1.0) as usize);
+            for i in 0..n {
+                o.bx(f, Finish::Dark, [-a / 2.0 + (i as f64 + 0.5) * a / n as f64, 0.0, c * 0.125], [0.2f64.min(a / 4.0), b, c * 0.25], None);
+            }
+            o.bx(f, Finish::Frame, [0.0, 0.0, c * 0.5], [a, b * 0.3, c * 0.5], None);
+            o.bx(f, Finish::Frame, [0.0, 0.0, c * 0.86], [a, b, c * 0.22], None);
+            for i in 0..m {
+                o.bx(f, Finish::Nozzle, [-a / 2.0 + (i as f64 + 0.5) * a / m as f64, 0.0, c * 0.97], [0.15f64.min(a / 4.0), b * 0.5, c * 0.06], None);
+            }
+        }
         _ => {}
     }
+}
+
+/// An address plate's marks: FNV-1a (32 bit) over the mark's UTF-16 units (crew-detail.ts `addressHash`).
+pub fn address_hash(text: &str) -> u32 {
+    text.encode_utf16().fold(2166136261u32, |h, c| (h ^ c as u32).wrapping_mul(16777619))
 }
 
 fn w_ang(a: &WingLayout, u: f64) -> f64 {
@@ -351,7 +436,11 @@ pub fn axis_frame(r: f64, ang_deg: f64, x: f64) -> M4 {
     basis(XAX, [0.0, ang.cos(), ang.sin()], radial(r, ang, x))
 }
 
-const KINDS: [&str; 12] = ["hull_rib", "plating_band", "window_row", "antenna", "sensor_dish", "radiator_fin", "docking_port", "thruster", "truss", "beacon", "conduit", "hatch"];
+/// The 20 kinds the crew publishes (builder model/src/detail.ts), all drawn (P-CREWDETAIL-02).
+pub const KINDS: [&str; 20] = [
+    "hull_rib", "plating_band", "window_row", "antenna", "sensor_dish", "radiator_fin", "docking_port", "thruster", "truss", "beacon", "conduit", "hatch",
+    "vent_grille", "edge_light", "status_light", "gyro_housing", "address_plate", "hull_camera", "grapple_fixture", "robot_rail",
+];
 
 /// Every part of every file, placed and built (crew-detail.ts `layoutDetails`). Pure.
 pub fn layout_details(l: &CrewLayout, details: &[DetailFile], lengths: &HashMap<String, f64>) -> DetailLayout {
@@ -359,7 +448,7 @@ pub fn layout_details(l: &CrewLayout, details: &[DetailFile], lengths: &HashMap<
     let (mut built, mut skipped) = (0, 0);
     let wings: HashMap<&str, &WingLayout> = l.wings.iter().map(|w| (w.id.as_str(), w)).collect();
     let (spine_r, hub_r, hub_xc) = (l.spine.2, l.hub.r, (l.hub.x0 + l.hub.x1) / 2.0);
-    let segmented = |k: &str| matches!(k, "plating_band" | "window_row" | "conduit" | "truss" | "radiator_fin");
+    let segmented = |k: &str| matches!(k, "plating_band" | "window_row" | "conduit" | "truss" | "radiator_fin" | "edge_light" | "robot_rail");
     let wrapped = |k: &str| matches!(k, "plating_band" | "radiator_fin");
     for d in details {
         let wing_id = d.area.strip_prefix("wing:").filter(|s| !s.is_empty());
@@ -433,4 +522,68 @@ pub fn layout_details(l: &CrewLayout, details: &[DetailFile], lengths: &HashMap<
         }
     }
     DetailLayout { instances: inst, built, skipped }
+}
+
+/// P-CREWDETAIL-02 on generated parts (proptest): every kind the crew publishes is drawn with at least the
+/// fewest pieces its builder makes (`MIN_PIECES`, the same table as `minPieces` in
+/// verification/lean/Verification/CrewDetail.lean), every piece finite. PROPTEST_CASES sets the case count
+/// (default 1000); CREWDETAIL_SEED the seed (printed). In the crate's unit tests (see crew_labels.rs).
+#[cfg(test)]
+mod props {
+    use super::{address_hash, build_kind, DetailPart, Out, KINDS, M4};
+    use proptest::prelude::*;
+    use proptest::test_runner::RngSeed;
+
+    const MIN_PIECES: [(&str, usize); 20] = [
+        ("hull_rib", 2), ("plating_band", 1), ("window_row", 2), ("antenna", 6), ("sensor_dish", 5), ("radiator_fin", 3), ("docking_port", 5), ("thruster", 5), ("truss", 9), ("beacon", 2), ("conduit", 3), ("hatch", 6),
+        ("vent_grille", 6), ("edge_light", 2), ("status_light", 2), ("gyro_housing", 7), ("address_plate", 4), ("hull_camera", 4), ("grapple_fixture", 7), ("robot_rail", 4),
+    ];
+    const ID: M4 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+
+    fn seed() -> u64 {
+        let s = std::env::var("CREWDETAIL_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(20261207);
+        eprintln!("[crew_detail::props] seed = {s}");
+        s
+    }
+    fn cases() -> u32 {
+        std::env::var("PROPTEST_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(1000)
+    }
+
+    #[test]
+    fn every_kind_has_a_minimum() {
+        assert_eq!(MIN_PIECES.len(), KINDS.len());
+        for k in KINDS {
+            assert!(MIN_PIECES.iter().any(|(m, n)| *m == k && *n > 0), "{k} has no minimum");
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: cases(), rng_seed: RngSeed::Fixed(seed()), ..ProptestConfig::default() })]
+
+        /// P-CREWDETAIL-02: a part of any of the 20 kinds, any size the layout passes (0.05..200 m), any
+        /// light, any label, is drawn with at least its fewest pieces, all finite.
+        #[test]
+        fn every_kind_is_drawn(k in 0usize..20, a in 0.05f64..200.0, b in 0.05f64..200.0, c in 0.05f64..200.0, lit in 0.0f64..1.0, seg in 0usize..40, mark in ".{0,40}") {
+            let (kind, min) = MIN_PIECES[k];
+            let p = DetailPart { kind: kind.into(), size: [a, b, c], lit, u: 0.0, across: 0.0, face: None, sign: 1.0, x: 0.0, angle: 0.0, mark };
+            let mut v = Vec::new();
+            build_kind(&mut Out(&mut v), &ID, &p, [a, b, c], lit, seg);
+            prop_assert!(v.len() >= min, "{kind}: {} pieces, want at least {min}", v.len());
+            for i in &v {
+                prop_assert!(i.m.iter().chain(i.color.iter()).all(|x| x.is_finite()), "{kind}: a non-finite piece");
+            }
+        }
+
+        /// The marks of a plate depend on its label alone.
+        #[test]
+        fn marks_from_the_label(mark in ".{0,40}") {
+            prop_assert_eq!(address_hash(&mark), address_hash(&mark.clone()));
+        }
+    }
+
+    #[test]
+    fn fnv1a_vectors() {
+        assert_eq!(address_hash(""), 2166136261);
+        assert_eq!(address_hash("a"), 0xe40c292c);
+    }
 }

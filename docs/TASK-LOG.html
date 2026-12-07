@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · the 3D station view draws all 20 hull part kinds</h2>
+  <p class="sub">Class B (pure drawing code). Operator, on a screenshot of a bare wing: “The surface is still bare … Is it still under construction?”, then “Yes, fix it here”. The first Mac was told on the stack (#554).</p>
+  <ul>
+    <li><b>Cause</b>: the Bevy outside view (<code>viz-rs/src/crew_detail.rs</code>, ported from <code>dashboard/src/components/worldmap/crew-detail.ts</code>) knew 12 of the crew’s 20 hull kinds and skipped the rest: 2,044 of 4,983 parts on Genesis <code>2cd4a80</code> (659 edge lights, 396 status lights, 260 vent grilles, 230 address plates, 174 hull cameras, 165 robot rails, 152 grapple fixtures, 4 gyro housings). The “High quality” button only drives the crew’s room viewer, not this view.</li>
+    <li><b>Change</b>: drawers for the 8 kinds in both ports, shapes as the crew viewer’s <code>scene.js</code> draws them; edge lights and robot rails follow the wing’s curve as long parts; an address plate’s marks are FNV‑1a over its label (else its parcel), as the viewer computes them. Parity fixture re-recorded (the generator now makes all 20 kinds and labels).</li>
+    <li><b>Verification (V‑11)</b>: P‑CREWDETAIL‑02. TLA+ N/A (V‑9.2, pure function). Lean <code>crew_kinds_drawn</code>, <code>every_kind_has_pieces</code>, <code>read_part_drawn</code>: <code>lake build</code> clean twice, no sorry/admit/axiom. Property tests on the real code: fast-check 1,000 cases × seeds 1, 11, 22; proptest 1,000 cases × seeds 20261207, 4242. TS = Rust parity 17/17 twice. Shown able to fail: robot_rail out of the Lean list (decide failed); edge_light without its light strip (TS: 1 piece, want 2); address_plate without marks (Rust: 2 pieces, want 4); each reverted. The models are checked, the code is tested: not proven correct.</li>
+    <li><b>Not changed</b> (the operator’s call, D‑V3‑50): the wings’ box crust (2,291 plain blocks) and the lit window texture on the wing sides; this view still draws <code>window_row</code> as windows where the crew viewer now draws louvres.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>; <code>verification/PROPERTIES.md</code>. Live after the first Mac deploys the dashboard.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · seven new part kinds, and Genesis pass 17 that places them</h2>
   <p class="sub">Class B for the kinds (constant tables in the builder), Class C for the Genesis content. Operator: “add new part kinds and keep going genesis building”. The first Mac was told on the stack (#535, #540).</p>
   <ul>

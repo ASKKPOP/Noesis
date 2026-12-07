@@ -35,7 +35,7 @@ flowchart LR
 - **1,182 hull parts name their parcel**: 230 address plates and 230 status lights (one of each on both long sides of the wing for every parcel), 502 edge lights and 220 vent grilles. Four control gyros sit on the spine and belong to no parcel. Since 2026-12-07 each of the 106 rooms on wings A to E also has a **hull camera** that names it: the rooms have no openings in the hull, so the camera is the room's view outside (106 more parts that name a parcel). The 12 plant rooms in the plant modules have no hull parts of their own yet; 109 of the 1,182 still name one of wing F's nine closed rooms.
 - **The checker holds the rule** `detail.parcel` on every landing: a part that names a parcel must lie on that parcel's own patch of hull.
 - **`frozen` is false on every definition.** The Grid Builder Crew does not yet learn when a parcel is bought, so nothing sets it.
-- **The Grid Station View page does not draw the new hull parts yet.** The parts are in the published file; the page that draws them is updated in the repository and shows them after the next deploy of the guide. The dashboard and the Rust view skip the kinds they do not know.
+- **The 3D station view draws every hull part kind the crew publishes (all 20), from the next dashboard deploy after 2026-12-07.** Before, it drew 12 and skipped vent grilles, edge lights, status lights, gyro housings, address plates, hull cameras, grapple fixtures and robot rails: 2,044 of the 4,983 parts on the station at `2cd4a80` were not shown. Each kind is drawn as the crew's own viewer draws it; an address plate's marks are made from its label (property P-CREWDETAIL-02).
 
 ## What it is
 
