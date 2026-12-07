@@ -614,7 +614,8 @@ function render(d) {
     const blocks = (m.exteriors || []).filter((e) => e.wing === w.id).reduce((s, e) => s + (e.blocks || []).length, 0);
     W.append(row([w.id, w.zone, ps.length, ps.filter((p) => p.offer === 'ready_built').length + ' · ' + ps.filter((p) => p.offer === 'build_yourself').length,
       ps.filter((p) => ins.has(p.id)).length, blocks,
-      w.floorRadius + ' m from the spine · ' + w.length + ' m long · ' + w.width + ' m wide · ' + w.decks + ' decks × ' + w.deckHeight + ' m']));
+      w.floorRadius + ' m from the spine · ' + w.length + ' m long · ' + w.width + ' m wide · ' + w.decks + ' decks × ' + w.deckHeight + ' m · ' +
+        (function () { var ns = []; for (var i = 0; i < Math.max(1, Math.min(16, w.decks)); i++) { var d = (w.deckPlan || []).find(function (x) { return x && x.deck === i + 1; }); ns.push(d ? d.sections : w.sections); } return (ns.every(function (n) { return n === ns[0]; }) ? ns[0] : ns.join(' · ')) + ' rooms per deck'; })()]));
   }
   const F = $('craft'), fleet = Array.isArray(m.craft) ? m.craft : [];
   F.append(row(['Craft', 'Kind', 'Owner', 'Builder', 'Purpose', 'Home berth'], 'th'));
@@ -684,7 +685,7 @@ else {
     if (!EMBED) try { GridGuide.mount(document.querySelector('.view'), data, { fetch: window.fetch.bind(window) }); } catch (e) { console.error('guide', e); } // guide.js: the top-left guide bar
     watch(grid, data.commit); // before the scene: a page without WebGL still tells you about new lands
     window.GRID_MODEL = data.model;
-    window.GRID_KINDS = {"detail":{"hull_rib":"Structural hoop round a wing or spine section that carries the hull loads between bulkheads.","plating_band":"Raised strip of armour plating that shields the hull from debris and micrometeoroids.","window_row":"Row of windows that lets the decks behind it see out; lit when the decks are in use.","antenna":"Communications mast for radio links to craft, Earth and the other Grids.","sensor_dish":"Dish antenna for high-gain links and tracking craft and debris.","radiator_fin":"Array of heat radiator panels that sheds the waste heat of the plant into space.","docking_port":"Berth for craft: a collar that seals to a craft's hatch, with a guide light.","thruster":"Attitude thruster quad that holds the station's orientation and orbit.","truss":"Lattice beam that carries equipment and ties structure together.","beacon":"Navigation light that marks the hull's extent for craft (blinks).","conduit":"Pipe and cable run along the hull carrying coolant, power and data between sections.","hatch":"Service hatch for crews and robots to reach the hull and what is mounted on it."},"drawW":{"corridor_panel":0,"wall_rib":0,"window":0,"door":60,"seat":0,"light_ring":120,"light":40,"display_sheet":150,"round_wall":0,"compute_column":40000,"column_platform":0,"console_table":400,"reception_desk":200,"work_desk":300,"meeting_table":100,"partition":0,"counter":200,"shelf":0,"kiosk":500,"fabricator":25000,"workbench":800,"storage_rack":0,"robot_arm":4000,"server_rack":12000,"battery_bank":0,"life_support_unit":15000,"pipe_run":0,"assembly_seat":30,"speaker_dais":300,"vote_display":1000,"records_archive":500,"power_core":0,"turbine_generator":0,"switchgear":0,"control_console":1500,"library_stack":200,"service_desk":300,"police_desk":400,"info_wall":1200,"search_terminal":400,"passport_booth":600,"entry_gate":300},"detailDrawW":{"hull_rib":0,"plating_band":0,"window_row":0,"antenna":400,"sensor_dish":1500,"radiator_fin":0,"docking_port":2000,"thruster":500,"truss":0,"beacon":100,"conduit":0,"hatch":0}};
+    window.GRID_KINDS = {"detail":{"hull_rib":"Structural hoop round a wing or spine section that carries the hull loads between bulkheads.","plating_band":"Raised strip of armour plating that shields the hull from debris and micrometeoroids.","window_row":"Row of windows that lets the decks behind it see out; lit when the decks are in use.","antenna":"Communications mast for radio links to craft, Earth and the other Grids.","sensor_dish":"Dish antenna for high-gain links and tracking craft and debris.","radiator_fin":"Array of heat radiator panels that sheds the waste heat of the plant into space.","docking_port":"Berth for craft: a collar that seals to a craft's hatch, with a guide light.","thruster":"Attitude thruster quad that holds the station's orientation and orbit.","truss":"Lattice beam that carries equipment and ties structure together.","beacon":"Navigation light that marks the hull's extent for craft (blinks).","conduit":"Pipe and cable run along the hull carrying coolant, power and data between sections.","hatch":"Service hatch for crews and robots to reach the hull and what is mounted on it.","vent_grille":"Relief vent: a grille of hexagonal cells that lets purge gas and pressure out of the hull space behind it.","edge_light":"Light strip along a hull edge that shows craft and service robots where the hull ends.","status_light":"Small lamp that shows the state of the hatch or equipment beside it.","gyro_housing":"Housing of a control-moment gyroscope, which turns the station without spending propellant.","address_plate":"Plate that carries a parcel's address on the hull, so craft and service robots find the parcel from outside."},"drawW":{"corridor_panel":0,"wall_rib":0,"window":0,"door":60,"seat":0,"light_ring":120,"light":40,"display_sheet":150,"round_wall":0,"compute_column":40000,"column_platform":0,"console_table":400,"reception_desk":200,"work_desk":300,"meeting_table":100,"partition":0,"counter":200,"shelf":0,"kiosk":500,"fabricator":25000,"workbench":800,"storage_rack":0,"robot_arm":4000,"server_rack":12000,"battery_bank":0,"life_support_unit":15000,"pipe_run":0,"assembly_seat":30,"speaker_dais":300,"vote_display":1000,"records_archive":500,"power_core":0,"turbine_generator":0,"switchgear":0,"control_console":1500,"library_stack":200,"service_desk":300,"police_desk":400,"info_wall":1200,"search_terminal":400,"passport_booth":600,"entry_gate":300,"floor_marking":0,"guard_rail":0,"cargo_crate":0,"gantry_crane":8000,"fan_housing":3000,"conveyor":1500,"truss_column":0},"detailDrawW":{"hull_rib":0,"plating_band":0,"window_row":0,"antenna":400,"sensor_dish":1500,"radiator_fin":0,"docking_port":2000,"thruster":500,"truss":0,"beacon":100,"conduit":0,"hatch":0,"vent_grille":0,"edge_light":60,"status_light":5,"gyro_housing":3000,"address_plate":0}};
     try {
       (function(){
 // ===================== Grid result — 3D view built from the landed model (three.js r160, MIT) =====================
@@ -702,6 +703,8 @@ const INTERIORS = new Map((MODEL.interiors || []).map(d => [d.parcel, d]));
 const WINGS = (MODEL.wings || []).map(w => ({
   doc: w, id: w.id, zone: w.zone, th: w.theta * DEG, span: w.arcDeg * DEG, x: w.xc, R: w.floorRadius, W: w.width,
   deck: w.deckHeight, decks: Math.max(1, Math.min(10, w.decks)), open: Math.min(10, w.decksOpen), n: Math.max(1, Math.min(200, w.sections)),
+  // each deck's own cut (structure/wings/<id>.json deckPlan; a deck not listed has deck 1's): sections per deck, index deck - 1
+  nAt: Array.from({ length: Math.max(1, Math.min(10, w.decks)) }, (_, i) => { const d = (w.deckPlan || []).find(x => x && x.deck === i + 1); return Math.max(1, Math.min(200, d ? d.sections : w.sections)); }),
   tw: Number(w.twist) || 0, parcels: [], // tw: offset along the spine at u = +1 (u = -1 gets -tw): the wing winds helically
 }));
 const WING_BY = new Map(WINGS.map(a => [a.id, a]));
@@ -808,19 +811,19 @@ function windowTexture(a, forceLit) {
   const W = 2048, H = 32 * a.decks, rowH = H / a.decks, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   g.fillStyle = '#5d6572'; g.fillRect(0, 0, W, H);
   for (let i = 0; i < W; i += 24) { g.fillStyle = 'rgba(0,0,0,' + (0.05 + 0.08 * hash(i, 1, 2, 3)) + ')'; g.fillRect(i, 0, 24, H); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(i, 0, 1, H); }
-  const per = W / a.n;
-  for (let p = 0; p < a.n; p++) {
-    for (let d = 0; d < a.decks; d++) { // canvas top = the floor side = deck 1
-      const y = d * rowH, pc = parcelAt(a, p + 1, d + 1);
+  for (let d = 0; d < a.decks; d++) { // canvas top = the floor side = deck 1; each deck cut to its own plan
+    const n = a.nAt[d], per = W / n, y = d * rowH;
+    for (let p = 0; p < n; p++) {
+      const pc = parcelAt(a, p + 1, d + 1);
       const lit = (pc && (pc.state === 'starter_built' || INTERIORS.has(pc.id))) || (forceLit && forceLit.section === p + 1 && forceLit.deck === d + 1);
       g.fillStyle = 'rgba(20,24,30,.9)'; g.fillRect(p * per, y + rowH * 0.58, per, rowH * 0.12); // the deck's conduit tray
       if (lit) {
         g.fillStyle = 'rgba(225,238,255,.85)'; g.fillRect(p * per + 6, y + rowH * 0.2, per - 12, 2); // work-light strip
         g.fillStyle = 'rgba(95,212,230,.95)'; g.fillRect(p * per + per * 0.5 - 6, y + rowH * 0.36, 4, 4); g.fillRect(p * per + per * 0.5 + 2, y + rowH * 0.36, 4, 4); // status pips
       }
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(p * per, y, 2, rowH); // parcel wall
+      g.fillStyle = 'rgba(255,64,64,.8)'; g.fillRect(p * per + 3, y + 2, 3, 3); // marker pip
     }
-    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(p * per, 0, 2, H); // parcel wall
-    g.fillStyle = 'rgba(255,64,64,.8)'; g.fillRect(p * per + 3, 2, 3, 3); // marker pip
   }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -1437,6 +1440,37 @@ const DETAIL = (() => {
       box(F, 'plate', [0, 0, c * 0.2], [a - 0.32, b - 0.32, c * 0.4]);
       box(F, 'frame', [0, 0, c * 0.45], [a * 0.4, 0.08, 0.1]);
     },
+    vent_grille(F, p, [a, b, c]) { // a frame round a dark well of round cells, every other row shifted half a cell
+      for (const s of [-1, 1]) { box(F, 'frame', [s * (a / 2 - 0.05), 0, c / 2], [0.1, b, c]); box(F, 'frame', [0, s * (b / 2 - 0.05), c / 2], [a, 0.1, c]); }
+      box(F, 'nozzle', [0, 0, c * 0.15], [a - 0.2, b - 0.2, c * 0.3]);
+      const cell = Math.max(0.2, Math.min(a, b) / 3, Math.max(a, b) / 8), nx = Math.max(1, Math.floor((a - 0.2) / cell)), ny = Math.max(1, Math.floor((b - 0.2) / cell));
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx - (j % 2 && nx > 1 ? 1 : 0); i++) {
+        cyl(F, 'tube', 'dark', [-(nx - 1) * cell / 2 + (i + (j % 2 && nx > 1 ? 0.5 : 0)) * cell, -(ny - 1) * cell / 2 + j * cell, c * 0.55], 'out', cell * 0.42, c * 0.5);
+      }
+    },
+    edge_light(F, p, [a, b, c], lit) { // a dark rail carrying one strip of cool light
+      box(F, 'dark', [0, 0, c * 0.25], [a, b, c * 0.5]);
+      box(F, 'glow', [0, 0, c * 0.6], [a * 0.98, b * 0.5, c * 0.2], glow(lit, 0xbfe9f2));
+    },
+    status_light(F, p, [a, b, c], lit) { // a small collar and a dim cyan lamp (no status green: operator, 2026-12-03)
+      cyl(F, 'cyl', 'dark', [0, 0, c * 0.2], 'out', Math.min(a, b) * 0.45, c * 0.4);
+      cyl(F, 'sphere', 'glow', [0, 0, c * 0.6], 'out', Math.min(a, b) * 0.3, c * 0.6, glow(lit, 0x5fd4e6).multiplyScalar(0.7));
+    },
+    gyro_housing(F, p, [a, b, c]) { // a drum on a base plate, a hoop round its middle and four hold-down blocks
+      const r = Math.min(a, b) * 0.4;
+      box(F, 'dark', [0, 0, c * 0.1], [a, b, c * 0.2]);
+      cyl(F, 'cyl', 'plate', [0, 0, c * 0.6], 'out', r, c * 0.8);
+      cyl(F, 'tube', 'frame', [0, 0, c * 0.6], 'out', r * 1.06, c * 0.14);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) box(F, 'frame', [sx * (a / 2 - a * 0.08), sy * (b / 2 - b * 0.08), c * 0.3], [a * 0.12, b * 0.12, c * 0.2]);
+    },
+    address_plate(F, p, [a, b, c]) { // a light plate in a dark rim; its address is a row of machine-read marks made from the label
+      box(F, 'dark', [0, 0, c * 0.3], [a, b, c * 0.6]);
+      box(F, 'plate', [0, 0, c * 0.65], [a - 0.16, b - 0.16, c * 0.7]);
+      const text = String(p.label || p.parcel || ''), n = Math.max(4, Math.min(16, Math.round((a - 0.4) / 0.3))), w = (a - 0.4) / n;
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+      for (let i = 0; i < n; i++) if ((h >>> (i % 32)) & 1 || i === 0 || i === n - 1) box(F, 'nozzle', [-(a - 0.4) / 2 + (i + 0.5) * w, 0, c * 1.01], [w * 0.6, (b - 0.4) * (i === 0 || i === n - 1 ? 1 : 0.6), c * 0.06]);
+    },
   };
   // --- frames ---
   const basis = (e1, e3, at) => { const e2 = new T.Vector3().crossVectors(e3, e1).normalize(), e1o = new T.Vector3().crossVectors(e2, e3).normalize(); return new T.Matrix4().makeBasis(e1o, e2, e3).setPosition(at); };
@@ -1451,7 +1485,7 @@ const DETAIL = (() => {
   };
   const axisFrame = (r, angDeg, x) => { const ang = angDeg * DEG; return basis(XAX, new T.Vector3(0, Math.cos(ang), Math.sin(ang)), radial(r, ang, x)); };
   const SPINE_R = Math.max(1.5, HUB.radius * 0.34), HUB_XC = (HUB.x0 + HUB.x1) / 2;
-  const SEGMENTED = new Set(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin']); // long parts follow the wing's curve
+  const SEGMENTED = new Set(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light']); // long parts follow the wing's curve
   const WRAPPED = new Set(['plating_band', 'radiator_fin']); // wide parts follow the spine's and hub's round
   let built = 0, skipped = 0;
   const part = (fn) => { try { fn(); built++; } catch (e) { skipped++; console.warn('detail part skipped: ' + (e && e.message)); } };
@@ -1637,7 +1671,8 @@ function pickCraft(c) { if (craftPick) craftPick.mesh.material.emissiveIntensity
 // Parcel-local frame (metres): x along the wing, y up (away from the floor, toward the spine), z across (along the spine).
 // With a twisted wing, x follows the helix and z is the spine axis made square to it (so the room sits inside the hull).
 function parcelFrame(a, p) {
-  const uc = -1 + 2 * (p.address.section - 0.5) / a.n, ang = wAng(a, uc), rf = a.R - (p.address.deck - 1) * a.deck;
+  const n = a.nAt[Math.max(0, Math.min(a.nAt.length - 1, p.address.deck - 1))];
+  const uc = -1 + 2 * (p.address.section - 0.5) / n, ang = wAng(a, uc), rf = a.R - (p.address.deck - 1) * a.deck;
   const t = wTan(a, uc, rf), up = new T.Vector3(0, -Math.cos(ang), -Math.sin(ang)), z = new T.Vector3().crossVectors(t, up).normalize();
   return new T.Matrix4().makeBasis(t, up, z).setPosition(radial(rf, ang, wX(a, uc)));
 }
@@ -2084,6 +2119,79 @@ const BUILD = {
     mesh(new T.BoxGeometry(sx * 0.9, 0.02, 0.012), m, k, 0, y0 + 0.04 + sy * 0.4, f + sz * 0.15 - 0.007);    // the status strip, on the pedestal's −z face
     if (it.label) labelPlate(k, it.label, Math.min(1.2, sx * 0.9), y0 + 0.04 + sy * 0.25, f + sz * 0.15 - 0.012, Math.PI);
   },
+  // ---- the Genesis space designs' parts (operator, 2026-12-06). Fronts face −z; turn with rotY. ----
+  floor_marking(k, it, [sx, sy, sz]) { // paint on the deck: a solid line when narrow, the outline of a lane or a stand-here box when wide
+    const m = tint(LAB.white, it.color), b = Math.min(0.1, Math.min(sx, sz) / 5);
+    if (Math.min(sx, sz) < 0.5) { mesh(new T.BoxGeometry(sx, sy, sz), m, k); return; }
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(sx, sy, b), m, k, 0, 0, e * (sz - b) / 2);
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(b, sy, sz - 2 * b), m, k, e * (sx - b) / 2, 0, 0);
+  },
+  guard_rail(k, it, [sx, sy, sz]) { // a waist-high steel rail along its longer horizontal side: posts every ≈1.2 m, a top rail, a mid rail and a black kick plate at the foot
+    const along = sx >= sz, L = along ? sx : sz, d = along ? sz : sx, f = Math.min(0.06, L / 10, d), n = Math.max(2, Math.round(L / 1.2) + 1), m = tint(LAB.steel, it.color);
+    const bar = (l, h, w, x, y, mat) => mesh(along ? new T.BoxGeometry(l, h, w) : new T.BoxGeometry(w, h, l), mat, k, along ? x : 0, y, along ? 0 : x);
+    for (let i = 0; i < n; i++) bar(f, sy, d, -L / 2 + f / 2 + (L - f) * i / (n - 1), 0, m);   // the posts
+    const t = Math.min(0.05, sy / 10); bar(L, t, d, 0, sy / 2 - t / 2, m);                      // the top rail
+    bar(L, Math.min(0.03, sy / 20), d * 0.6, 0, 0, m);                                          // the mid rail
+    const kp = Math.min(0.1, sy / 8); bar(L, kp, d * 0.3, 0, -sy / 2 + kp / 2, LAB.black);      // the kick plate
+  },
+  cargo_crate(k, it, [sx, sy, sz]) { // a latched crate: a grey body in a steel edge frame, a dark lid seam, two black latches on the −z face
+    const f = Math.min(0.06, sx / 10, sy / 10, sz / 10);
+    mesh(new T.BoxGeometry(sx - f, sy - f, sz - f), tint(LAB.mat(0x8a929a, 0.7, 0.1), it.color), k);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      mesh(new T.BoxGeometry(f, sy, f), LAB.steel, k, a * (sx - f) / 2, 0, b * (sz - f) / 2);   // the upright edges
+      mesh(new T.BoxGeometry(sx, f, f), LAB.steel, k, 0, a * (sy - f) / 2, b * (sz - f) / 2);   // the edges along x
+      mesh(new T.BoxGeometry(f, f, sz), LAB.steel, k, a * (sx - f) / 2, b * (sy - f) / 2, 0);   // the edges along z
+    }
+    mesh(new T.BoxGeometry(sx - f + 0.004, Math.min(0.015, sy / 20), sz - f + 0.004), LAB.black, k, 0, sy * 0.3, 0); // the lid seam
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(Math.min(0.12, sx * 0.1), Math.min(0.1, sy * 0.15), 0.03), LAB.black, k, e * sx * 0.25, sy * 0.3, -sz / 2 - 0.015); // the latches
+  },
+  gantry_crane(k, it, [sx, sy, sz]) { // overhead (the box runs from the rails down to the hook): two steel runway rails along x, a white bridge girder across z, a black trolley with a cyan status light, a cable and a black hook block
+    const r = Math.min(0.25, sy / 6, sz / 8), bw = Math.min(0.5, sx / 4), bh = Math.max(r, Math.min(0.4, sy / 4)), th = Math.min(0.3, sy / 5), hh = Math.min(0.35, sy / 5);
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(sx, r, r), tint(LAB.steel, it.color), k, 0, sy / 2 - r / 2, e * (sz - r) / 2); // the runway rails
+    mesh(new T.BoxGeometry(bw, bh, sz), LAB.white, k, 0, sy / 2 - bh / 2, 0);                   // the bridge girder
+    const tw = Math.min(0.8, sz / 5), ty = sy / 2 - bh - th / 2;
+    mesh(new T.BoxGeometry(bw * 1.2, th, tw), LAB.black, k, 0, ty, 0);                         // the trolley
+    mesh(new T.BoxGeometry(bw * 0.6, 0.03, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, ty, -tw / 2 - 0.007); // its status light
+    const cl = Math.max(0.01, sy - bh - th - hh);
+    mesh(new T.CylinderGeometry(0.015, 0.015, cl, 8), LAB.steel, k, 0, -sy / 2 + hh + cl / 2, 0); // the cable
+    mesh(new T.BoxGeometry(Math.min(0.3, bw), hh, Math.min(0.3, tw)), LAB.black, k, 0, -sy / 2 + hh / 2, 0); // the hook block
+  },
+  fan_housing(k, it, [sx, sy, sz]) { // a ducted fan: a white housing, a steel shroud ring round a black intake on its −z face, six steel blades on a black hub, a steel duct collar on top, a cyan status strip
+    const hc = Math.min(0.3, sy * 0.15), hy = sy - hc, d = Math.min(0.12, sz * 0.2), fz = -sz / 2 + d, cy = -hc / 2, R = Math.min(sx, hy) * 0.4;
+    mesh(new T.BoxGeometry(sx, hy, sz - d), LAB.white, k, 0, cy, d / 2);                         // the housing
+    const t = Math.min(d / 2, R * 0.1); mesh(new T.TorusGeometry(R, t, 12, 48), LAB.steel, k, 0, cy, -sz / 2 + t); // the shroud
+    const disc = mesh(new T.CircleGeometry(R, 48), LAB.black, k, 0, cy, fz - 0.004); disc.rotation.y = Math.PI; // the intake
+    for (let i = 0; i < 6; i++) { const b = mesh(new T.BoxGeometry(R * 0.8, R * 0.22, 0.02), LAB.steel, k, 0, cy, fz - d / 2); b.rotation.z = i * Math.PI / 3; b.geometry.translate(R * 0.45, 0, 0); } // the blades
+    const hub = mesh(new T.CylinderGeometry(R * 0.18, R * 0.18, d * 0.8, 24), LAB.black, k, 0, cy, fz - d / 2); hub.rotation.x = Math.PI / 2; // the hub
+    mesh(new T.CylinderGeometry(Math.min(sx, sz) * 0.3, Math.min(sx, sz) * 0.3, hc, 24), LAB.steel, k, 0, sy / 2 - hc / 2, d / 2); // the duct collar
+    mesh(new T.BoxGeometry(0.05, hy * 0.5, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, sx / 2 - Math.min(0.1, sx * 0.05), cy, fz - 0.007); // the status strip
+  },
+  conveyor(k, it, [sx, sy, sz]) { // a powered belt along its longer horizontal side: steel side frames on legs, a black belt over two steel end rollers, a white drive box under one end with a cyan status light
+    const along = sx >= sz, L = along ? sx : sz, W = along ? sz : sx, g = new T.Group(); if (!along) g.rotation.y = Math.PI / 2; k.add(g);
+    const h = Math.min(0.12, sy * 0.15), rr = h / 2, fw = Math.min(0.04, W / 10), m = tint(LAB.steel, it.color);
+    mesh(new T.BoxGeometry(L - 2 * rr, 0.03, W * 0.9), LAB.black, g, 0, sy / 2 - 0.015, 0);                      // the belt
+    for (const e of [-1, 1]) { const rl = mesh(new T.CylinderGeometry(rr, rr, W * 0.9, 16), LAB.steel, g, e * (L / 2 - rr), sy / 2 - rr, 0); rl.rotation.x = Math.PI / 2; } // the end rollers
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(L, h, fw), m, g, 0, sy / 2 - h / 2, e * (W - fw) / 2);          // the side frames
+    const n = Math.max(2, Math.round(L / 1.5) + 1);
+    for (let i = 0; i < n; i++) for (const e of [-1, 1]) mesh(new T.BoxGeometry(0.05, sy - h, 0.05), LAB.steel, g, -L / 2 + 0.025 + (L - 0.05) * i / (n - 1), -h / 2, e * (W / 2 - 0.025)); // the legs
+    const dw = Math.min(0.4, L * 0.15), dh = (sy - h) * 0.5, dd = W * 0.6, dx = L / 2 - 0.05 - dw / 2;
+    mesh(new T.BoxGeometry(dw, dh, dd), LAB.white, g, dx, sy / 2 - h - dh / 2, 0);                                 // the drive box
+    mesh(new T.BoxGeometry(dw * 0.5, 0.03, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, g, dx, sy / 2 - h - dh * 0.3, -dd / 2 - 0.007); // its status light
+  },
+  truss_column(k, it, [sx, sy, sz]) { // a square lattice column: four steel corner chords, ties every ≈0.8 m and a diagonal brace in each bay of each face, black base and cap plates
+    const p = Math.min(0.06, sy / 20), c = Math.min(0.08, sx / 6, sz / 6), m = tint(LAB.steel, it.color), h = sy - 2 * p, n = Math.max(1, Math.round(h / 0.8)), bay = h / n;
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(sx, p, sz), LAB.black, k, 0, e * (sy - p) / 2, 0);            // the base and cap plates
+    for (const a of [-1, 1]) for (const b of [-1, 1]) mesh(new T.BoxGeometry(c, h, c), m, k, a * (sx - c) / 2, 0, b * (sz - c) / 2); // the chords
+    const wx = sx - 2 * c, wz = sz - 2 * c, t = c * 0.5;
+    for (let j = 0; j < n; j++) {
+      const y = -h / 2 + (j + 0.5) * bay, s = j % 2 ? 1 : -1;
+      if (j > 0) for (const e of [-1, 1]) { mesh(new T.BoxGeometry(wx, t, t), m, k, 0, y - bay / 2, e * (sz - c) / 2); mesh(new T.BoxGeometry(t, t, wz), m, k, e * (sx - c) / 2, y - bay / 2, 0); } // the ties
+      for (const e of [-1, 1]) {
+        const dx = mesh(new T.BoxGeometry(Math.hypot(wx, bay) - t, t, t), m, k, 0, y, e * (sz - c) / 2); dx.rotation.z = s * Math.atan2(bay, wx); // the braces on the ±z faces
+        const dz = mesh(new T.BoxGeometry(t, t, Math.hypot(wz, bay) - t), m, k, e * (sx - c) / 2, y, 0); dz.rotation.x = s * Math.atan2(bay, wz); // and on the ±x faces
+      }
+    }
+  },
   light(k, it, [sx, sy, sz], ctx) { // a light fitting; the first few also light the room
     // a brass-rimmed fitting with a warm glowing pane (deco interiors, operator 2026-11-28)
     mesh(new T.BoxGeometry(sx * 1.12, sy * 0.6, sz * 1.12), LAB.brass, k, 0, sy * 0.25, 0);
@@ -2360,12 +2468,13 @@ const watts = w => w >= 1e6 ? fmt(w / 1e6, 2) + ' MW' : w >= 1e3 ? fmt(w / 1e3, 
 // the parcel a point on a wing belongs to: section from where along the wing, deck from how far in from the floor
 function parcelOnWing(a, local) {
   const r = Math.hypot(local.y, local.z); let d = Math.atan2(local.z, local.y) - a.th; d = Math.atan2(Math.sin(d), Math.cos(d));
-  const u = Math.max(-1, Math.min(1, d / (a.span / 2))), section = Math.max(1, Math.min(a.n, Math.floor((u + 1) / 2 * a.n) + 1));
+  const u = Math.max(-1, Math.min(1, d / (a.span / 2)));
   let deck;
   if (r >= a.R - 0.5) deck = 1; // the floor (outer face): deck 1
   else if (r <= a.rIn + 1) deck = Math.max(1, a.open); // the roof side: the highest open deck
   else deck = Math.max(1, Math.min(a.decks, Math.floor((a.R - r) / a.deck) + 1));
-  return { section, deck, u, parcel: parcelAt(a, section, deck) || null };
+  const n = a.nAt[deck - 1], section = Math.max(1, Math.min(n, Math.floor((u + 1) / 2 * n) + 1));
+  return { section, deck, n, u, parcel: parcelAt(a, section, deck) || null };
 }
 const hallIn = (x0, x1) => (MODEL.halls || []).find(h => h.frame && h.frame.origin[0] >= x0 && h.frame.origin[0] < x1) || null; // a section owns its start, not its end
 const hallsIn = (x0, x1) => (MODEL.halls || []).filter(h => h.frame && h.frame.origin[0] >= x0 && h.frame.origin[0] < x1); // every hall of a section (the ring holds two)
@@ -2383,12 +2492,12 @@ function describe(info) {
   if (!info) return null;
   if (info.type === 'parcel') {
     const p = info.p, a = info.a, v = p.volume || {};
-    const rows = [['Wing', a.name], ['Section', p.address.section + ' of ' + a.n], ['Deck', p.address.deck + ' (' + a.open + ' of ' + a.decks + ' open)'], ['Zone', words(p.zone)],
+    const rows = [['Wing', a.name], ['Section', p.address.section + ' of ' + a.nAt[Math.max(0, Math.min(a.nAt.length - 1, p.address.deck - 1))]], ['Deck', p.address.deck + ' (' + a.open + ' of ' + a.decks + ' open)'], ['Zone', words(p.zone)],
       ['Offer', p.offer ? words(p.offer).replace('ready built', 'ready-built').replace('build yourself', 'build-yourself') : '—'], ['Size', fmt(v.length) + ' × ' + fmt(v.width) + ' × ' + fmt(v.height) + ' m'], ['State', words(p.state)]];
     return { title: 'Parcel ' + p.id, rows: rows.concat(interiorRows(p.id)), enter: parcelPick(p) };
   }
   if (info.type === 'wingspace') {
-    const a = info.a; return { title: a.name, rows: [['Section', info.section + ' of ' + a.n], ['Deck', info.deck + ' — not open (' + a.open + ' of ' + a.decks + ' decks open)']] };
+    const a = info.a; return { title: a.name, rows: [['Section', info.section + ' of ' + (info.n || a.n)], ['Deck', info.deck + ' — not open (' + a.open + ' of ' + a.decks + ' decks open)']] };
   }
   if (info.type === 'block') {
     const a = info.a, b = info.b, half = a.doc.length / 2, under = parcelOnWing(a, radial(b.face === 'inner' ? a.rIn : a.R, wAng(a, b.u), wX(a, b.u)));
@@ -2425,7 +2534,7 @@ function describe(info) {
     const s = info.s; return { title: 'Spoke ' + s.id, rows: [['Wing', s.wing], ['Length', fmt(s.length) + ' m'], ['Width', fmt(s.width) + ' m'], ['From', 'radius ' + fmt(s.from.radius) + ' m at x ' + fmt(s.from.x) + ' m'], ['To', 'radius ' + fmt(s.to.radius) + ' m at x ' + fmt(s.to.x) + ' m'], ['Elevator', s.elevator ? 'yes' : 'no']] };
   }
   if (info.type === 'wing') {
-    const a = info.a, w = a.doc; return { title: a.name, rows: [['Sections', String(a.n)], ['Decks', a.open + ' of ' + a.decks + ' open'], ['Length', fmt(w.length) + ' m'], ['Width', fmt(w.width) + ' m'], ['Floor radius', fmt(w.floorRadius) + ' m'], ['Parcels', String(a.parcels.length)]] };
+    const a = info.a, w = a.doc; return { title: a.name, rows: [['Sections', a.nAt.every(n => n === a.n) ? String(a.n) : a.nAt.map((n, i) => 'deck ' + (i + 1) + ': ' + n).join(' · ')], ['Decks', a.open + ' of ' + a.decks + ' open'], ['Length', fmt(w.length) + ' m'], ['Width', fmt(w.width) + ' m'], ['Floor radius', fmt(w.floorRadius) + ' m'], ['Parcels', String(a.parcels.length)]] };
   }
   return null;
 }
@@ -2471,7 +2580,7 @@ function pickAt(clientX, clientY) {
   if (best) return { info: best.q.info, at: best.q.p.clone() };
   if (!hit) return null;
   const tag = hit.object.userData.pick, local = station.worldToLocal(hit.point.clone());
-  if (tag.type === 'wing') { const w2 = parcelOnWing(tag.a, local); return { info: w2.parcel ? { type: 'parcel', a: tag.a, p: w2.parcel } : { type: 'wingspace', a: tag.a, section: w2.section, deck: w2.deck }, at: local }; }
+  if (tag.type === 'wing') { const w2 = parcelOnWing(tag.a, local); return { info: w2.parcel ? { type: 'parcel', a: tag.a, p: w2.parcel } : { type: 'wingspace', a: tag.a, section: w2.section, deck: w2.deck, n: w2.n }, at: local }; }
   return { info: tag, at: local };
 }
 function selectAt(clientX, clientY) {
