@@ -14,30 +14,24 @@ function lit(): string[] {
 }
 
 describe('StewardShell menu', () => {
-    it('shows every section of the site, with dashboard pages as plain /system links', () => {
+    it('shows every section of the site, every entry a plain /system link', () => {
         render(<StewardShell title="T" breadcrumb="B"><p>x</p></StewardShell>);
         const nav = screen.getByRole('navigation', { name: 'Administration' });
-        for (const s of ['PORTAL', 'GRID · GENESIS']) expect(nav.textContent).toContain(s);
+        for (const s of ['OVERVIEW', 'PORTAL', 'GRID · GENESIS', 'OPERATIONS', 'ADMIN']) expect(nav.textContent).toContain(s);
         expect(nav.textContent).not.toContain('LOCAL ADMIN');
         const a = Array.from(nav.querySelectorAll('a'));
         expect(a.find((l) => l.textContent === 'System users')?.getAttribute('href')).toBe('/system/portal-manager/system-users');
-        expect(a.find((l) => l.textContent === 'Nous roster')?.getAttribute('href')).toBe('/console/nous');
+        expect(a.find((l) => l.textContent === 'Nous')?.getAttribute('href')).toBe('/system/grid/nous');
+        for (const l of a) expect(l.getAttribute('href')?.startsWith('/system')).toBe(true);
         expect(screen.getByText('Noēsis · System · Genesis Grid')).toBeTruthy();
     });
 
-    it('lights the most specific steward entry (usePathname has no /console prefix)', () => {
-        for (const [p, want] of [['/', 'Dashboard'], ['/system/local-ai', 'Grid system'], ['/system', 'Grid system'],
-            ['/nous/did:noesis:nous:sophia', 'Nous roster'], ['/map', 'World map']] as const) {
+    it('lights nothing: every entry is served by the dashboard now', () => {
+        for (const p of ['/', '/system', '/nous/did:noesis:nous:sophia', '/map', '/admin/setup']) {
             pathname = p;
             render(<StewardShell title="T" breadcrumb="B"><p>x</p></StewardShell>);
-            expect(lit()).toEqual([want]);
+            expect(lit()).toEqual([]);
             cleanup();
         }
-    });
-
-    it('lights only Dashboard on the unlisted Local Admin pages', () => {
-        pathname = '/admin/setup';
-        render(<StewardShell title="T" breadcrumb="B"><p>x</p></StewardShell>);
-        expect(lit()).toEqual(['Dashboard']);
     });
 });

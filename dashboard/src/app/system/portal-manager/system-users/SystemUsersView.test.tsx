@@ -30,7 +30,7 @@ describe('SystemUsersView', () => {
         render(<SystemUsersView list={okList([ENV, DB, NOMAIL])} />);
         await waitFor(() => expect(rows()).toHaveLength(3));
         const [env, db, nomail] = rows().map((r) => r.textContent ?? '');
-        expect(env).toContain('root@noesiis.com'); expect(env).toContain('H5 Sovereign'); expect(env).toContain('Super user (.env)'); expect(env).toContain('—');
+        expect(env).toContain('root@noesiis.com'); expect(env).toContain('H5 Sovereign'); expect(env).toContain('Super user (fixed)'); expect(env).toContain('—');
         expect(db).toContain('ana@example.com'); expect(db).toContain('H2 Reviewer'); expect(db).toContain('Added'); expect(db).toContain('2026-12-06');
         expect(nomail).toContain('—'); expect(nomail).toContain('H4 Driver');
     });
