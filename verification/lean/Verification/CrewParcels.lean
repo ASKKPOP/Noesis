@@ -79,7 +79,7 @@ These facts are proved by computation on the actual table. -/
 
 def genesisTable : List (String × List String) := [
   ("government_quarter", ["hub"]),
-  ("infrastructure", ["F-01-d1", "F-02-d1", "F-03-d1", "F-04-d1"]),
+  ("infrastructure", ["P-01-d1", "P-02-d1", "P-03-d1", "P-04-d1"]),
   ("business", ["B-01-d1", "B-02-d1", "B-03-d1", "B-04-d1", "B-05-d1", "B-06-d1", "B-07-d1", "B-08-d1"]),
   ("shopping", ["C-01-d1", "C-02-d1", "C-03-d1", "C-04-d1", "C-05-d1", "C-06-d1", "C-07-d1", "C-08-d1"]),
   ("manufacture", ["E-01-d1", "E-02-d1", "E-03-d1", "E-04-d1", "E-05-d1", "E-06-d1", "E-07-d1", "E-08-d1"]),
@@ -99,7 +99,7 @@ def wingOf (c : String) : String := if c = "hub" then "hub" else (c.take 1)
 
 /-- P-CREWPARCEL-02: each zone holds only its own wing's parcels; homes are wing A, then wing D. -/
 theorem zone_governmentquarter : ((genesisTable.lookup "government_quarter").getD []).all (fun c => wingOf c = "hub") = true := by decide
-theorem zone_infrastructure : ((genesisTable.lookup "infrastructure").getD []).all (fun c => wingOf c = "F") = true := by decide
+theorem zone_infrastructure : ((genesisTable.lookup "infrastructure").getD []).all (fun c => wingOf c = "P") = true := by decide
 theorem zone_business : ((genesisTable.lookup "business").getD []).all (fun c => wingOf c = "B") = true := by decide
 theorem zone_shopping : ((genesisTable.lookup "shopping").getD []).all (fun c => wingOf c = "C") = true := by decide
 theorem zone_manufacture : ((genesisTable.lookup "manufacture").getD []).all (fun c => wingOf c = "E") = true := by decide

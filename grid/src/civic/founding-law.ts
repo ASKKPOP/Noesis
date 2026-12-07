@@ -66,7 +66,7 @@ export const CREW_WING_STRUCTURE: Readonly<Record<string, FoundingStructure | nu
     C: { type: 'shop', visibility: 'open' },        // market halls
     D: null,                                        // build-yourself homes
     E: { type: 'workshop', visibility: 'open' },    // workshops
-    F: { type: 'venue', visibility: 'open' },       // plant rooms (civic)
+    P: { type: 'venue', visibility: 'open' },       // plant modules round the power plant section (civic; crew plan C)
 });
 
 /**
@@ -86,7 +86,7 @@ export const CREW_WING_STRUCTURE: Readonly<Record<string, FoundingStructure | nu
 export const GENESIS_CORE_SEED_PLAN: readonly SeedPlanEntry[] = [
     // Ring 0 — Government Core monument (civic land, not for sale): the crew's hub hall.
     { ring: 0, zoneId: 'government_quarter', count: 1, crewBuilt: CREW_WING_STRUCTURE.hub! },
-    // Ring 1 — infrastructure commons: pre-built open Polis venue floors (civic) = Wing F.
+    // Ring 1 — infrastructure commons: pre-built open Polis venue floors (civic) = the plant modules (P).
     { ring: 1, zoneId: 'infrastructure', count: 4, prebuiltStructure: { type: 'venue', visibility: 'open' } },
     // Ring 2 — business / shopping / manufacture (purchasable @ gravityPrice(2) = 900),
     // sold with the crew's interiors: offices (B), market halls (C), workshops (E).
@@ -107,7 +107,9 @@ export const GENESIS_CORE_SEED_PLAN: readonly SeedPlanEntry[] = [
  * founding plan (operator: "the parcel registry follows the crew's parcels"). Registry ids, prices,
  * rings and the audit chain are unchanged; the table only says which room each parcel is.
  *   government_quarter 0001       → hub (the gravity generator / Government Core)
- *   infrastructure 0001–0004      → F-01-d1 … F-04-d1
+ *   infrastructure 0001–0004      → P-01-d1 … P-04-d1 (the four plant modules round the power plant
+ *                                   section, crew plan C 2026-12-06; wing F's old rooms are empty shells
+ *                                   with no zone, so no registry parcel is any of them)
  *   business 0001–0008            → B-01-d1 … B-08-d1
  *   shopping 0001–0008            → C-01-d1 … C-08-d1
  *   manufacture 0001–0008         → E-01-d1 … E-08-d1
@@ -118,7 +120,7 @@ export const GENESIS_CORE_SEED_PLAN: readonly SeedPlanEntry[] = [
 const wing = (w: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${w}-${String(i + 1).padStart(2, '0')}-d1`);
 export const GENESIS_CREW_PARCELS: Readonly<Record<string, readonly string[]>> = {
     government_quarter: ['hub'],
-    infrastructure: wing('F', 4),
+    infrastructure: wing('P', 4),
     business: wing('B', 8),
     shopping: wing('C', 8),
     manufacture: wing('E', 8),

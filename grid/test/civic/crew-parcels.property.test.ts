@@ -21,8 +21,11 @@ console.log(`[crew-parcels properties] seed=${SEED} runs=${RUNS}`);
 const opts = { seed: SEED, numRuns: RUNS };
 
 const crew = JSON.parse(readFileSync(new URL('../fixtures/crew-genesis-parcels.json', import.meta.url), 'utf8')) as {
-    parcels: { id: string; wing: string; zone: string; offer?: string }[];
+    parcels: { id: string; wing: string; zone: string | null; offer?: string }[];
 };
+// Crew plan C: a room with no zone (wing F's empty shells) is not land: no registry parcel is it.
+const zoned = crew.parcels.filter(p => p.zone !== null);
+const unzoned = crew.parcels.filter(p => p.zone === null).map(p => p.id);
 const seed = buildGenesisCoreParcels('genesis');
 const seedIds = seed.map(p => p.id);
 // decks 2 and 3 (opened 2026-12-01): genesis:<zone>:<n·(d−1)+k> is room k on deck d
@@ -31,8 +34,8 @@ const deck2Ids = [2, 3].flatMap(d => seed.filter(p => p.zoneId !== 'government_q
     const perZone = seed.filter(q => q.zoneId === z).length;
     return `${g}:${z}:${String(Number(n) + perZone * (d - 1)).padStart(4, '0')}`;
 }));
-const crewIds = [...crew.parcels.map(p => p.id), 'hub'];
-const zoneOfCrew = new Map<string, string>([...crew.parcels.map(p => [p.id, p.zone] as const), ['hub', 'government_quarter']]);
+const crewIds = [...zoned.map(p => p.id), 'hub'];
+const zoneOfCrew = new Map<string, string>([...zoned.map(p => [p.id, p.zone!] as const), ['hub', 'government_quarter']]);
 
 describe('P-CREWPARCEL-01: the table is one-to-one', () => {
     it('every seed parcel maps to a distinct crew parcel, and back', () => {
@@ -90,6 +93,20 @@ describe('P-CREWPARCEL-03: the table covers exactly the founding plan and the cr
         const all = Object.values(GENESIS_CREW_PARCELS).flat();
         expect(new Set(all).size).toBe(all.length);
         expect([...all].sort()).toEqual([...crewIds].sort());
+    });
+});
+
+describe('P-CREWPARCEL-03: a room with no zone is no registry parcel (crew plan C)', () => {
+    it('the fixture has wing F\'s unzoned shells, and none of them maps to or from the registry', () => {
+        expect(unzoned.length).toBeGreaterThan(0);
+        expect(unzoned.every(id => id.startsWith('F-'))).toBe(true);
+        fc.assert(
+            fc.property(fc.constantFrom(...unzoned), fc.constantFrom(...seedIds, ...deck2Ids), (shell, reg) => {
+                expect(registryParcelOf(shell)).toBeNull();
+                expect(crewParcelOf(reg)).not.toBe(shell);
+            }),
+            opts,
+        );
     });
 });
 

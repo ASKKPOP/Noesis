@@ -1,6 +1,7 @@
 {
  "source": "https://noesiis.com/grids/data/genesis.json",
  "commit": "c63378a2fc569e027925b75635486247ec24c795",
+ "derived": "crew plan C (studio #387, 2026-12-06), before it landed: from the commit above, wing F's rooms renamed P-0k-dN (same zone) and kept as unzoned shells (zone null, no offer). Replace with the commit that lands plan C.",
  "parcels": [
   {
    "id": "A-01-d1",
@@ -267,24 +268,44 @@
    "zone": "manufacture"
   },
   {
+   "id": "P-01-d1",
+   "wing": "P",
+   "zone": "infrastructure"
+  },
+  {
+   "id": "P-02-d1",
+   "wing": "P",
+   "zone": "infrastructure"
+  },
+  {
+   "id": "P-03-d1",
+   "wing": "P",
+   "zone": "infrastructure"
+  },
+  {
+   "id": "P-04-d1",
+   "wing": "P",
+   "zone": "infrastructure"
+  },
+  {
    "id": "F-01-d1",
    "wing": "F",
-   "zone": "infrastructure"
+   "zone": null
   },
   {
    "id": "F-02-d1",
    "wing": "F",
-   "zone": "infrastructure"
+   "zone": null
   },
   {
    "id": "F-03-d1",
    "wing": "F",
-   "zone": "infrastructure"
+   "zone": null
   },
   {
    "id": "F-04-d1",
    "wing": "F",
-   "zone": "infrastructure"
+   "zone": null
   }
  ]
 }
