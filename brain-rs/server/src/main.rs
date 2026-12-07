@@ -121,6 +121,13 @@ async fn main() {
     // The Nous's hooks (D-MIND-11): only with a home folder that holds a valid hooks.json.
     if let Some(home) = &launch.nous_home {
         let _ = brain.nous_home.set(home.clone());
+        // NOUS.md and the skill files (D-MIND-12), read once now; a change is read at the next start.
+        let found = noesis_brain_server::home::load_home(Some(home));
+        if !found.is_empty() {
+            let md = if noesis_brain::pytext::strip(&found.nous_md).is_empty() { "no NOUS.md" } else { "NOUS.md" };
+            eprintln!("[Brain:{name}] home: {md}, {} skill(s) from {}", found.skills.len(), home.display());
+        }
+        let _ = brain.home.set(found);
         if brain.start_hooks(home) {
             eprintln!("[Brain:{name}] hooks loaded from {}", home.join("hooks.json").display());
         }

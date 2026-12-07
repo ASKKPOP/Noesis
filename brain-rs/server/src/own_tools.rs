@@ -687,9 +687,10 @@ pub struct ChatTools {
 }
 
 impl ChatTools {
-    /// `own`, `connector`, or the Grid catalog's kind. An own tool shadows any other of its name.
+    /// `own`, `connector`, or the Grid catalog's kind. An own tool shadows any other of its name, and the
+    /// home's `Skill` tool (an own tool, D-MIND-12) shadows every other.
     pub fn kind(&self, name: &str) -> String {
-        if self.own.has(name) {
+        if self.own.brain.is_home_skill(name) || self.own.has(name) {
             "own".into()
         } else if self.connectors.is_some() && crate::connectors::Session::has(name) {
             "connector".into()

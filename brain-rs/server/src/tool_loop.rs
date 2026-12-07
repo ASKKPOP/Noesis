@@ -13,6 +13,10 @@
 //!
 //! The tools are a [`ToolSet`]: the Nous's built-in tools served by a connector (step 5c), or a
 //! stand-in in tests. A Brain with no tools has no tool cycle. Fixed by `ticks_tools.json`.
+//!
+//! Every loop goes through [`run_tools_with`], which adds the owner's home (D-MIND-12): the home layer
+//! after the loop's system prompt, once, last (P-NOUSMD-03), and, when the home has a skill, the
+//! `Skill` tool first among the tools ([`WithSkill`], P-SKILLFILE-04). Without a home both are as before.
 
 use std::sync::{Arc, Mutex};
 
@@ -105,7 +109,8 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
 #[allow(clippy::too_many_arguments)]
 pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>) -> Result<RunResult, Failure> {
     let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
-    let options = Options { system_prompt: Some(system.into()), ..Options::default() };
+    let options = Options { system_prompt: Some(brain.with_home(system)), ..Options::default() };
+    let tools = WithSkill::new(brain, tools);
     let mut calls = Vec::new();
     for _ in 0..max_iterations {
         // Read each turn: a connector's tool is offered once a `ToolSearch` returned it.
@@ -311,14 +316,48 @@ impl Brain {
             link.post_actions(tick, actions).await;
         }
         let Ok(result) = result else { return };
-        // no call, nothing was used
-        if !result.calls.is_empty() && truthy(Some(&result.final_text)) {
+        // no call, nothing was used; reading a skill alone is not using the Grid (P-SKILLFILE-05)
+        if result.calls.iter().any(|(name, _)| !self.is_home_skill(name)) && truthy(Some(&result.final_text)) {
             let text = match &result.final_text {
                 Value::Str(t) => t.clone(),
                 other => py_repr(other),
             };
             let content: String = format!("Used my Grid ({goal}): {text}").chars().take(1000).collect();
             let _ = self.with_memory(|conn| crate::store::record_event(conn, &content, &self.did, tick, &crate::brain::now_isoformat()));
+        }
+    }
+}
+
+/// A loop's tools with the home's `Skill` tool (D-MIND-12): first, in place of any other tool of that
+/// name, when the home has a skill; otherwise the tools exactly as they are (P-SKILLFILE-04).
+pub struct WithSkill<'a> {
+    home: Option<&'a noesis_brain::skills::Home>,
+    tools: &'a dyn ToolSet,
+}
+
+impl<'a> WithSkill<'a> {
+    pub fn new(brain: &'a Brain, tools: &'a dyn ToolSet) -> Self {
+        WithSkill { home: brain.home_skills(), tools }
+    }
+}
+
+impl ToolSet for WithSkill<'_> {
+    fn specs(&self) -> Vec<ToolSpec> {
+        let mut specs = self.tools.specs();
+        if self.home.is_some() {
+            specs.retain(|s| s.name != noesis_brain::skills::SKILL_TOOL);
+            specs.insert(0, crate::home::skill_tool());
+        }
+        specs
+    }
+
+    fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
+        match self.home {
+            Some(home) if name == noesis_brain::skills::SKILL_TOOL => {
+                let answer = crate::home::call_skill(home, &input);
+                Box::pin(async move { answer })
+            }
+            _ => self.tools.execute(name, input),
         }
     }
 }

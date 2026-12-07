@@ -190,6 +190,30 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 112 — 2026‑12‑07 · the running Rust Brain uses NOUS.md and skill files (D‑MIND‑12, D‑APP‑08)</h2>
+  <p class="sub">Class A (behaviour over time: prompts and tool lists across a run of calls). Parent session: wire <code>home.rs</code> into the running Brain.</p>
+  <ul>
+    <li><b>Home</b>: <code>main.rs</code> reads <code>NOUS_HOME</code> once at start (<code>load_home</code>) and keeps it on the Brain; a change is read at the next Brain start.</li>
+    <li><b>Prompts</b>: one helper, <code>Brain::with_home</code>, adds the home layer last and once at every model call with a system prompt: chat, chat_without_tools, decision, economic, property, social, work_think, and once per tool loop in <code>run_tools_with</code> (chat stream turn, research cycle, work_act, use_grid). No prompt builder composes.</li>
+    <li><b>Exception</b>: the conversation cycle (a reply to a human on the Grid) gets no home layer, so another person cannot draw out the owner’s NOUS.md or skill list (P‑NOUSMD‑04).</li>
+    <li><b>Skill tool</b>: <code>WithSkill</code> offers <code>Skill</code> first in every tool loop when the home has a skill, in place of any other tool of that name; <code>GET /local/tools</code> lists it as kind <code>own</code>. A Skill read alone does not make use_grid remember “Used my Grid” (P‑SKILLFILE‑05; the P‑CYCLEGRID‑04 sentence now says so).</li>
+    <li><b>No home</b>: without <code>NOUS_HOME</code>, or with an empty home, every prompt and tool list is byte-identical to before (checked request by request).</li>
+    <li><b>Left</b>: economic, property and work_think are covered by the source check, not by a property test; the Mac app’s Skills screen does not say a change waits for the next Brain start; <code>CycleGrid.tla</code> does not model Skill.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ HomeWired.tla        Lean NousHomeWired.lean                                   PBT (cases x seeds)  Mutation caught
+P-NOUSMD-03     HomeOnceLast              nousmd_03_once, nousmd_03_last, nousmd_03_no_home,       1,000 x 2            TLA+ (decision hands use_grid a composed prompt), Lean (hypothesis dropped),
+                                          nousmd_03_twice_is_wrong                                                       PBT (same; source check)
+P-NOUSMD-04     NoHomeToStrangers         nousmd_04_conversation                                    1,000 x 2            TLA+, PBT (conversation composes; tick test and source check)
+P-SKILLFILE-02  OnlyByName                (P-SKILLFILE-02 theorems, NousHome.lean)                  1,000 x 2            TLA+ (a body enters on any Skill call)
+P-SKILLFILE-04  SkillOffered              skillfile_04_once, skillfile_04_first, skillfile_04_no_skill 1,000 x 2         TLA+ (no shadowing), PBT (no shadowing; /local/tools without WithSkill)
+P-SKILLFILE-05  SkillAloneIsNotGridUse    skillfile_05_skill_alone, skillfile_05_grid_call,         1,000 x 2            TLA+ (old rule), Lean (hypothesis dropped), PBT (old rule)
+                                          skillfile_05_no_home
+TLC bounds: 1 skill, 2 asked names, 3 turns per loop, 3 prompt parts, every home kind: 98,312 states generated, 49,968 distinct, depth 16, 2 clean runs.
+Lean: lake build clean twice from an empty build folder; no sorry, admit or axiom; #print axioms lists only propext, Quot.sound, Classical.choice.
+PBT: home_wired_properties.rs (decision + use_grid + research, a Grid tick, a stateful run of chats, a source check of every call site) on the real Brain
+with a fake model, the same steps run with and without a home; home_properties.rs and skills_properties.rs unchanged and green. Seeds 20261207 and 4242.</pre>
+
   <h2>Session 111 — 2026‑12‑06 · connectors from chat (P-CHATCONN-01…03)</h2>
   <p class="sub">Class A (behaviour over time: ask, confirm on the next turn, apply). Operator: build the connectors-from-chat PR, the last open gap of step 04 of the chat control plan (D-MIND-16 said "connectors are not changed from chat").</p>
   <ul>

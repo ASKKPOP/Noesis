@@ -4,14 +4,18 @@
 //! Nothing is read from outside the home: a NOUS.md, a skill folder, a SKILL.md or a skill's other file whose
 //! real path (symlinks resolved) leaves the home is skipped (P-SKILLFILE-03).
 //!
-//! Entry points for the Rust tick loop and chat turn (port piece P4): `load_home` at start;
-//! `noesis_brain::skills::compose(prompt, &home)` on every system prompt; `skill_tool()` to register the
-//! `Skill` tool in a tool loop and `call_skill(&home, &input)` to answer it.
+//! How the running Brain uses it: `main.rs` calls `load_home` once at start and keeps the result on the Brain
+//! (`Brain::home`). `Brain::with_home` composes every system prompt where it leaves for the model, the
+//! conversation cycle's replies to other people excepted (P-NOUSMD-03/04). Every tool loop
+//! (`tool_loop::run_tools_with`) offers `skill_tool()` first when the home has a skill, answered by
+//! `call_skill(&home, &input)` (P-SKILLFILE-04). A file changed later is read at the next Brain start.
 
 use std::path::{Path, PathBuf};
 
 use noesis_brain::json::{self, Value};
 use noesis_brain::skills::{self, Home, Skill, SKILLS_MAX, SKILL_TOOL};
+
+use crate::llm::ToolSpec;
 
 fn inside(path: &Path, root: &Path) -> bool {
     match (path.canonicalize(), root.canonicalize()) {
@@ -81,13 +85,19 @@ pub fn load_home(home: Option<&Path>) -> Home {
     Home { nous_md, skills: load_skills(home) }
 }
 
-/// The `Skill` tool as a tool loop registers it: (name, description, JSON input schema).
-pub fn skill_tool() -> (&'static str, &'static str, &'static str) {
-    (
-        SKILL_TOOL,
-        "Load one of your skills' instructions by its name (see 'Skills you can use').",
-        r#"{"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}"#,
-    )
+/// The `Skill` tool as a tool loop offers it.
+pub fn skill_tool() -> ToolSpec {
+    let s = |x: &str| Value::Str(x.to_string());
+    let name = Value::Object(vec![("type".into(), s("string"))]);
+    ToolSpec {
+        name: SKILL_TOOL.into(),
+        description: "Load one of your skills' instructions by its name (see 'Skills you can use').".into(),
+        input_schema: Value::Object(vec![
+            ("type".into(), s("object")),
+            ("properties".into(), Value::Object(vec![("name".into(), name)])),
+            ("required".into(), Value::List(vec![s("name")])),
+        ]),
+    }
 }
 
 /// Answer a `Skill` call: the named skill's body, or an error naming the skills there are.
