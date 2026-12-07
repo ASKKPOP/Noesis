@@ -122,6 +122,9 @@ pub fn tool_prompt(name: &str, history: &[(Role, String)], text: &str, on_grid: 
 /// catalog cannot be read) in place of [`tools_note`].
 /// `CHAT_RECAP_NOTE`, `CHAT_PLAN_NOTE`: added after either note on a turn with tools.
 pub const RECAP_NOTE: &str = " When you finish a job you did with tools, end with a short recap: what is now true and what is not done.";
+/// `CHAT_RESEARCH_NOTE`: added after either note when the turn has the built-in research tools
+/// (owner 2026-12-06).
+pub const RESEARCH_NOTE: &str = " You can also search the web, read web pages and run Python code with your research tools: use them when your human asks for something that needs them, and report what they returned, never what you guess they would.";
 /// `CHAT_NO_TOOLS_NOTE`: added under the reply when the model cannot use tools.
 pub const NO_TOOLS_NOTE: &str = "(My model cannot use tools, so I only talked: I looked nothing up and did nothing.)";
 pub const PLAN_NOTE: &str = " For a job of three or more steps, show them with plan_set before you start (in the same turn as your first tool is fine) and send the list again as steps finish.";

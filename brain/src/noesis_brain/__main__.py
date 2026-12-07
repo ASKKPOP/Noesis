@@ -810,6 +810,11 @@ async def main() -> None:
 
     app = await create_brain_app_from_env()
     log.info("[Brain:%s] Starting…", app.nous_name)
+    # The built-in research tools, in chat as in the research cycle (owner 2026-12-06), as the Rust
+    # Brain has them from NOUS_TOOLS.
+    if app.handler._tool_registry is None:
+        from noesis_brain.tools.agentic import build_agentic_registry
+        app.handler._tool_registry = build_agentic_registry()
 
     loop = asyncio.get_event_loop()
 

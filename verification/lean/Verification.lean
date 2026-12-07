@@ -132,6 +132,7 @@ import Verification.Oversight
 import Verification.SystemGrid
 import Verification.BrainWait
 import Verification.ToolNote
+import Verification.ChatResearch
 import Verification.OperatorServices
 import Verification.SystemOps
 import Verification.WikiTables

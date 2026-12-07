@@ -56,4 +56,13 @@ enum GridLifeText {
         let m = refused.filter { $0 }.count
         return "\(refused.count) recent act\(refused.count == 1 ? "" : "s"), \(m) refused"
     }
+
+    /// A chat act's badge: the Grid catalog's kinds (`read`, `act`) as "grid …"; the Nous's own, research
+    /// and connector tools by their own kind, since they never reach the Grid.
+    static func kindBadge(_ kind: String) -> String {
+        kind == "read" || kind == "act" ? "grid " + kind : kind
+    }
+
+    /// Whether a chat act went to the Grid (its badge is tinted as the Grid's).
+    static func isGridKind(_ kind: String) -> Bool { kind == "read" || kind == "act" }
 }

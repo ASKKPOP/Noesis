@@ -92,6 +92,12 @@ CHAT_RECAP_NOTE = (
     " When you finish a job you did with tools, end with a short recap: what is now true and what is "
     "not done."
 )
+#: Owner 2026-12-06: added after either note when the turn has the built-in research tools.
+CHAT_RESEARCH_NOTE = (
+    " You can also search the web, read web pages and run Python code with your research tools: use them "
+    "when your human asks for something that needs them, and report what they returned, never what you "
+    "guess they would."
+)
 # Added under the reply when the model cannot use tools, so the owner is not led to think anything ran.
 CHAT_NO_TOOLS_NOTE = "(My model cannot use tools, so I only talked: I looked nothing up and did nothing.)"
 # Added to a mind cycle's system prompt when the Grid's tools are offered to it.
@@ -104,6 +110,15 @@ CHAT_PLAN_NOTE = (
 )
 
 log = logging.getLogger(__name__)
+
+
+def _chat_kind(name: str, own: Any, research: Any, grid: Any) -> str:
+    """A chat tool's kind: ``own``, ``research`` (the built-in research tools) or the Grid catalog's."""
+    if own.has(name):
+        return "own"
+    if research is not None and research.has(name):
+        return "research"
+    return (grid.kind(name) if grid is not None else None) or ""
 
 
 class BrainHandler:
@@ -675,7 +690,7 @@ class BrainHandler:
         grid_tools = await self._chat_grid_tools()
         result = None  # stays None when the model cannot use tools
         if self._model_has_tools():
-            from noesis_brain.tools.grid_catalog import ToolSets
+            from noesis_brain.tools.grid_catalog import Stacked, ToolSets
             from noesis_brain.tools.journal import chat_journal
             from noesis_brain.tools.runner import ToolRunner
             tick = max(self._last_tick_seen, 0)
@@ -701,7 +716,10 @@ class BrainHandler:
             ran: list[Any] = []
             to_grid: list[Any] = []  # the calls that sent a request to the Grid
             sent = 0
-            tools = ToolSets(own, grid_tools, tick=lambda: max(self._last_tick_seen, 0))
+            # The built-in research tools, when this Brain has them (owner 2026-12-06): an own tool
+            # shadows one of the same name, and either shadows a Grid tool.
+            research = self._tool_registry
+            tools = ToolSets(Stacked(own, research), grid_tools, tick=lambda: max(self._last_tick_seen, 0))
 
             def on_call(call: Any) -> None:
                 nonlocal sent
@@ -722,6 +740,7 @@ class BrainHandler:
             try:
                 result = await runner.run(
                     system=(system_prompt + (CHAT_TOOLS_NOTE.format(grid=self.grid_name) if on_grid else CHAT_OWN_TOOLS_NOTE)
+                            + (CHAT_RESEARCH_NOTE if research is not None else "")
                             + CHAT_RECAP_NOTE + (CHAT_PLAN_NOTE if streamed else "")),
                     user=(
                         f"Your human is talking with you privately, on their own machine. The conversation so far:\n\n"
@@ -738,8 +757,8 @@ class BrainHandler:
                 await self._mirror_tool_use(to_grid, max(self._last_tick_seen, 0))
         if result is not None:
             self._last_chat_actions = [
-                # An own tool shadows a Grid tool of the same name (ToolSets), so it is labelled first.
-                {"tool": t.tool_name, "kind": "own" if own.has(t.tool_name) else ((grid_tools.kind(t.tool_name) if on_grid else None) or ""), "refused": t.is_error}
+                # An own tool shadows a research or Grid tool of the same name, so it is labelled first.
+                {"tool": t.tool_name, "kind": _chat_kind(t.tool_name, own, research, grid_tools), "refused": t.is_error}
                 for t in result.trace
             ]
             if on_grid:
@@ -773,11 +792,12 @@ class BrainHandler:
 
     async def local_tools(self) -> dict[str, Any]:
         """``GET /local/tools``: the tools a streamed chat turn would offer the model right now, in
-        the same order — own tools, then the Grid catalog's. ``kind`` is ``own`` or the catalog's.
+        the same order — own tools, the built-in research tools when this Brain has them, then the Grid
+        catalog's. ``kind`` is ``own``, ``research`` or the catalog's.
         A model without tools is offered none. Reading it runs no tool and asks no model."""
         if not self._model_has_tools():
             return {"model_tools": False, "grid": False, "tools": []}
-        from noesis_brain.tools.grid_catalog import ToolSets
+        from noesis_brain.tools.grid_catalog import Stacked, ToolSets
         from noesis_brain.tools.own import build_own_tools
 
         def unused(*_: Any) -> None:
@@ -789,8 +809,8 @@ class BrainHandler:
             "model_tools": True,
             "grid": grid is not None,
             "tools": [
-                {"name": s.name, "kind": "own" if own.has(s.name) else (grid.kind(s.name) or ""), "description": s.description}
-                for s in ToolSets(own, grid).specs()
+                {"name": s.name, "kind": _chat_kind(s.name, own, self._tool_registry, grid), "description": s.description}
+                for s in ToolSets(Stacked(own, self._tool_registry), grid).specs()
             ],
         }
 
