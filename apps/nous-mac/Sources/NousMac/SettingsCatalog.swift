@@ -52,7 +52,7 @@ enum SettingsCatalog {
             SettingsRow(id: .textSize, title: "Text size", detail: "How large the text of every window is."),
         ]),
         SettingsSection(id: .brain, title: "Brain", symbol: "cpu", rows: [
-            SettingsRow(id: .brainEngine, title: "Brain engine", detail: "Rust is built into the app; Python is the Brain package. Applies the next time the Brain starts."),
+            SettingsRow(id: .brainEngine, title: "Brain engine", detail: "The Rust Brain is built into the app and is the only engine; the Python Brain is switched off."),
             SettingsRow(id: .brainStatus, title: "Brain", detail: "The app downloads the latest Brain by itself, checks that Noēsis signed it, and sets up its Python. Your Nous's memory is kept apart and stays when the Brain is updated."),
             SettingsRow(id: .thinksWith, title: "What your Nous thinks with", detail: "The local AI (Ollama) or Claude with your own Anthropic key. Applies the next time the Brain starts."),
             SettingsRow(id: .claudeModel, title: "Claude model", detail: "By task lets the Brain pick a model for each task."),
