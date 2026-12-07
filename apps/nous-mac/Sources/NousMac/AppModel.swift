@@ -76,6 +76,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var livePlan: [PlanStep] = []
     /// Stop was pressed for the running turn.
     @Published private(set) var stopping = false
+    /// The running turn's working words (`WorkingWords`) and when the turn began.
+    @Published private(set) var workingWords: [String] = WorkingWords.all
+    @Published private(set) var workingSince = Date()
     @Published var startProblem: String?
     /// Why the Brain is not up right now while it is meant to be, and what the app is doing about it.
     @Published private(set) var brainNotice: String?
@@ -398,6 +401,9 @@ final class AppModel: ObservableObject {
         liveSteps = []
         livePlan = []
         stopping = false
+        var rng = SystemRandomNumberGenerator()
+        workingWords = WorkingWords.order(using: &rng)
+        workingSince = Date()
         let api = api
         Task {
             let turn = TurnState()

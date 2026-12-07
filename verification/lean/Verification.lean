@@ -117,3 +117,4 @@ import Verification.HybridKem
 import Verification.AlgorithmSets
 import Verification.SigninCheck
 import Verification.AuditChainVersions
+import Verification.ChatWords
