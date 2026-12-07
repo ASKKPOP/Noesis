@@ -24,6 +24,9 @@ pub const CHAT_MAX_TOKENS: i64 = 1024;
 pub enum Role {
     Human,
     Nous,
+    /// The older part of a compacted history (D-MIND-15, P-COMPACT-09): its line has no speaker. Never read from a
+    /// request.
+    Earlier,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -87,13 +90,18 @@ pub fn read_history(raw: Option<&Value>) -> Result<Vec<(Role, String)>, String> 
     Ok(turns.split_off(keep))
 }
 
-/// The conversation so far, one `Your human: …` / `<name>: …` line per turn, then this message.
+/// The conversation so far, one `Your human: …` / `<name>: …` line per turn (a compacted history's older part as
+/// its own line), then this message.
 pub fn transcript(name: &str, history: &[(Role, String)], text: &str) -> String {
     let lines: Vec<String> = history
         .iter()
         .map(|(role, said)| (*role, said.as_str()))
         .chain(std::iter::once((Role::Human, text)))
-        .map(|(role, said)| format!("{}: {said}", if role == Role::Human { "Your human" } else { name }))
+        .map(|(role, said)| match role {
+            Role::Human => format!("Your human: {said}"),
+            Role::Nous => format!("{name}: {said}"),
+            Role::Earlier => said.to_string(),
+        })
         .collect();
     lines.join("\n")
 }

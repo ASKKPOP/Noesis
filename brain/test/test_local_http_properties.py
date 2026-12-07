@@ -95,8 +95,11 @@ def _wait(port: int, proc: subprocess.Popen | None = None) -> None:
 
 def _start_rust(config_path: Path, port: int, data_dir: Path | None, name: str = "june",
                 extra: dict[str, str] | None = None) -> subprocess.Popen:
+    # NOUS_CONTEXT_TOKENS=0: the Rust Brain's context window and compaction (D-MIND-15) are Rust-only; off, its
+    # model requests are byte for byte Python's.
     env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""), "BRAIN_HTTP_SECRET": SECRET,
-           "BRAIN_HTTP_PORT": str(port), "NOUS_CONFIG": str(config_path), "NOUS_NAME": name, **(extra or {})}
+           "BRAIN_HTTP_PORT": str(port), "NOUS_CONFIG": str(config_path), "NOUS_NAME": name,
+           "NOUS_CONTEXT_TOKENS": "0", **(extra or {})}
     if data_dir is not None:
         env["BRAIN_DATA_DIR"] = str(data_dir)
     proc = subprocess.Popen([RS_BIN], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
