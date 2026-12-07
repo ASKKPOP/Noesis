@@ -16,7 +16,7 @@ Plain prose, at most 2,000 tokens.";
 
 /// `NOUS_CONTEXT_TOKENS`: the local model's context window when unset, the range a value must be in, and the
 /// window of a Claude model (P-COMPACT-05, 07).
-pub const DEFAULT_CONTEXT_TOKENS: usize = 16384;
+pub const DEFAULT_CONTEXT_TOKENS: usize = 32768;
 pub const CONTEXT_TOKENS_MIN: usize = 1024;
 pub const CONTEXT_TOKENS_MAX: usize = 1_048_576;
 pub const CLAUDE_WINDOW: usize = 200_000;

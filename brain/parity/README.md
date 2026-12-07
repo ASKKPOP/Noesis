@@ -172,7 +172,7 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   neither. Without such a home both Brains send the same bytes. A cycle on a Grid mirrors a `Skill` call to the
   audit chain as a digest, as every call it makes.
 - **The context window and compaction** (D-MIND-15) are used only by the Rust Brain, since 2026-12-07.
-  `NOUS_CONTEXT_TOKENS` (default 16,384; `0` = off) is sent to Ollama as `options.num_ctx` on every chat
+  `NOUS_CONTEXT_TOKENS` (default 32,768; `0` = off) is sent to Ollama as `options.num_ctx` on every chat
   request, and a tool loop or a chat history over 80 % of what is left of the window is compacted: the older
   part becomes one summary written by the Nous's own model (or a drop marker), which the Python Brain never
   sends. A Claude model is sent nothing new. With `NOUS_CONTEXT_TOKENS=0` both Brains send the same bytes;

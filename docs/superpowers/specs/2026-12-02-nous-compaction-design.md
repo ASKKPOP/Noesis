@@ -52,12 +52,15 @@ Each leg broken once.
 
 ## 5. Wiring into the running Brain (2026-12-07)
 
-- **The window.** `NOUS_CONTEXT_TOKENS` (default 16,384; `0` = off; a whole number from 1,024 to 1,048,576;
+- **The window.** `NOUS_CONTEXT_TOKENS` (default 32,768; `0` = off; a whole number from 1,024 to 1,048,576;
   anything else is the default and one line saying so, never a failed start). `Router::set_context` puts it on
   every tier: an Ollama model is sent it as `options.num_ctx` on every chat request (plain, with tools, the
   summary call); a Claude model is sent nothing new and compacts to 200,000. Off, no request changes and nothing
   is compacted. Without `num_ctx` Ollama picks a window from the graphics memory (32,768 on the operator's Mac,
   4,096 on a small one) and silently cuts longer prompts.
+- **Why 32,768.** The Grid's catalog alone is 144 tools, about 12,900 estimated tokens (measured 2026-12-07),
+  before the system prompt, the Nous's own tools and the 2,048-token reply. A smaller default would cut every Grid
+  tool chat. A larger catalog eats the room left for history; measure again when it grows.
 - **The budget.** `compact()` sees only the turns, so it is given the window less the estimated size of what it
   does not see: the system prompt as sent (home layer included), the tool specs, the pinned task (or the prompt
   around a chat history) and the reply's `max_tokens` (`compact::budget`, never below 0).

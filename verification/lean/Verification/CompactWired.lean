@@ -20,7 +20,7 @@ inductive Raw where
   | num (n : Nat)
   | bad
 
-def DEFAULT : Nat := 16384
+def DEFAULT : Nat := 32768
 def MIN : Nat := 1024
 def MAX : Nat := 1048576
 

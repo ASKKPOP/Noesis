@@ -31,7 +31,7 @@ pub struct Launch {
     pub uv: Option<String>,
     /// `GRID_URL` (port piece P3a): the Grid this Nous joins, or none.
     pub grid: Option<GridLaunch>,
-    /// `NOUS_CONTEXT_TOKENS` (D-MIND-15, P-COMPACT-05): the local model's context window, default 16,384; none
+    /// `NOUS_CONTEXT_TOKENS` (D-MIND-15, P-COMPACT-05): the local model's context window, default 32,768; none
     /// (`0`) is off: no `num_ctx` is sent and nothing is compacted.
     pub context_tokens: Option<usize>,
     /// The value of `NOUS_CONTEXT_TOKENS` when it was not one the Brain takes (the default is used instead).

@@ -58,7 +58,7 @@ fn raw_setting() -> impl Strategy<Value = Option<String>> {
     ]
 }
 
-/// P-COMPACT-05: unset or blank → 16,384; `0` → off; 1,024 … 1,048,576 → that; anything else → 16,384, said.
+/// P-COMPACT-05: unset or blank → 32,768; `0` → off; 1,024 … 1,048,576 → that; anything else → 32,768, said.
 #[test]
 fn p_compact_05_context_setting() {
     let seen = std::cell::RefCell::new([0usize; 4]); // default, off, taken, bad
@@ -68,13 +68,13 @@ fn p_compact_05_context_setting() {
             // the reference, written apart from the code
             let text = raw.as_deref().map(str::trim).unwrap_or("");
             let want: (Option<usize>, bool) = if text.is_empty() {
-                (Some(16384), false)
+                (Some(32768), false)
             } else {
                 let digits = text.strip_prefix('+').unwrap_or(text);
                 match (digits.chars().all(|c| c.is_ascii_digit()) && !digits.is_empty()).then(|| digits.parse::<u128>().ok()).flatten() {
                     Some(0) => (None, false),
                     Some(n) if (1024..=1_048_576).contains(&n) => (Some(n as usize), false),
-                    _ => (Some(16384), true),
+                    _ => (Some(32768), true),
                 }
             };
             prop_assert_eq!((window, bad), want, "for {:?}", raw);
@@ -84,7 +84,7 @@ fn p_compact_05_context_setting() {
             seen.borrow_mut()[match (window, bad) {
                 (_, true) => 3,
                 (None, _) => 1,
-                (Some(16384), false) if text.is_empty() => 0,
+                (Some(32768), false) if text.is_empty() => 0,
                 _ => 2,
             }] += 1;
             Ok(())
