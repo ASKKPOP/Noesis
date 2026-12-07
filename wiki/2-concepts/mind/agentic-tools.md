@@ -40,7 +40,7 @@ flowchart TD
 
 Both reuse the existing **autonomous-acquisition (AAU)** safety layer — they do not reimplement any of it:
 
-- **`web_search`** — finds candidate URLs for a query (DuckDuckGo / arXiv / Wikipedia), respecting the existing rate limiter.
+- **`web_search`** — finds candidate URLs for a query (web engines through the `ddgs` package — Bing, Google, Yahoo, DuckDuckGo, each tried in turn — then arXiv / Wikipedia), respecting the existing rate limiter. Only links a fetch can follow (absolute `http`/`https` with a host) come back; a relative redirect link is dropped.
 - **`web_fetch`** — fetches and extracts readable text from one URL, behind the existing SSRF guard, robots.txt check, credential-leak block, and content-type allowlist. Output is truncated to keep the loop's context bounded.
 
 ## What the city sees — and what it never sees

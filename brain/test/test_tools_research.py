@@ -65,3 +65,9 @@ async def test_research_tools_register_cleanly():
         reg.register(b.spec, b.handler)
     assert reg.has("web_search")
     assert reg.has("web_fetch")
+
+
+def test_ddgs_ships_with_the_brain():
+    # web_search finds web pages only through ddgs; a Brain without it answered with a guessed
+    # Wikipedia link and nothing else (found in Sophia's chat, 2026-12-07).
+    import ddgs  # noqa: F401
