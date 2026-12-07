@@ -58,6 +58,7 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
 ## Known follow-ups
 
 - Done 2026-12-07 (PR 415): the system-map surface is `surfaces.admin` ("Admin site"), renamed from `steward`;
-  old `scripts/backup-mysql.sh` deleted; prod build cache pruned (6.06 GB freed, disk 80% → 69%). Build cache
-  regrows with each deploy; the weekly prune leaves it alone (it is shared with other projects on the host).
+  old `scripts/backup-mysql.sh` deleted; prod build cache pruned (6.06 GB), but the next deploy rebuilt 5.0 GB
+  and disk went back to 80%: ~5 GB is one deploy's working cache, not waste. Do not prune it for space; the
+  space that comes back is old rollback tags (weekly prune, after 7 days).
 - `system_operators` is empty on prod: add system users on System users (super users only).
