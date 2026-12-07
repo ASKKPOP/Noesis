@@ -176,3 +176,48 @@ fn tool_names_round_trip() {
         Ok(())
     }).unwrap();
 }
+
+/// P-TOOLNOTE-02: of a connector's stderr, only the built-in tools connector's own note reaches the
+/// Brain's log, printable and bounded; every other line of every other connector stays dropped.
+#[test]
+fn p_toolnote_02_only_the_builtin_note_is_logged() {
+    let server = prop::sample::select(vec![
+        mcp::BUILTIN_SERVER, mcp::BUILTIN_SERVER, "noesis-tool", "Noesis-tools", "noesis-tools-x", "github", "",
+    ]);
+    let head = prop::sample::select(vec![
+        mcp::NOTE_PREFIX, mcp::NOTE_PREFIX, "", "[noesis-tools]", " [noesis-tools] ", "[Brain] ", "[NOESIS-TOOLS] ",
+    ]);
+    let body = prop::string::string_regex("(.|\n|\r|\t|\u{1b}|\u{0}|\u{7f}|\u{85}|é|한){0,400}").unwrap();
+    let ending = prop::sample::select(vec!["", "\n", "\r\n"]);
+    let logged = std::cell::Cell::new(0u32);
+    runner("p_toolnote_02").run(&(server, head, body, ending), |(server, head, body, ending)| {
+        let line = format!("{head}{body}{ending}");
+        let got = mcp::stderr_note(server, &line);
+        if server != mcp::BUILTIN_SERVER || !line.starts_with(mcp::NOTE_PREFIX) {
+            prop_assert_eq!(got, None);
+            return Ok(());
+        }
+        let Some(note) = got else {
+            // nothing printable left: nothing logged
+            let kept: String = line[mcp::NOTE_PREFIX.len()..].chars().filter(|c| !c.is_control()).take(mcp::NOTE_MAX).collect();
+            prop_assert!(kept.trim().is_empty());
+            return Ok(());
+        };
+        logged.set(logged.get() + 1);
+        let text = note.strip_prefix("connector noesis-tools: ").expect("named as the built-in connector");
+        prop_assert!(!text.is_empty());
+        prop_assert!(text.chars().all(|c| !c.is_control()), "control character in {:?}", text);
+        prop_assert!(text.chars().count() <= mcp::NOTE_MAX);
+        prop_assert!(!text.starts_with(char::is_whitespace) && !text.ends_with(char::is_whitespace));
+        // a plain short note passes through unchanged
+        let plain = body.chars().all(|c| c.is_ascii_graphic() || c == ' ') && body.chars().count() <= mcp::NOTE_MAX;
+        if plain && body.trim() == body && !body.is_empty() {
+            prop_assert_eq!(text, body.as_str());
+        }
+        Ok(())
+    }).unwrap();
+    // the generator reaches logged notes, not only refusals
+    assert!(logged.get() > 50, "only {} notes logged", logged.get());
+    assert_eq!(mcp::stderr_note(mcp::BUILTIN_SERVER, "[noesis-tools] run_code off: docker info took longer than 5 s\n"),
+               Some("connector noesis-tools: run_code off: docker info took longer than 5 s".into()));
+}

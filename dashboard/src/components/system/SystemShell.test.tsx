@@ -24,13 +24,14 @@ function installLocalStorage(): void {
 describe('SystemShell', () => {
     beforeEach(() => { installLocalStorage(); pathname = '/system/portal-manager/nous-registrations'; });
 
-    it('shows the one site menu: Portal, the Grid and Local admin', () => {
+    it('shows the one site menu: Portal and the Grid, no Local admin', () => {
         render(<SystemShell><p>page</p></SystemShell>);
         const nav = screen.getByRole('navigation', { name: 'Administration' });
-        for (const label of ['PORTAL', 'GRID · GENESIS', 'LOCAL ADMIN', 'Portal Manager', 'Nous registrations', 'Inspections',
-            'Brain keys', 'System users', 'Dashboard', 'Nous roster', 'Audit log', 'World map', 'Nous chat', 'Local AI']) {
+        for (const label of ['PORTAL', 'GRID · GENESIS', 'Portal Manager', 'Nous registrations', 'Inspections',
+            'Brain keys', 'System users', 'Dashboard', 'Nous roster', 'Audit log', 'World map']) {
             expect(nav.textContent).toContain(label);
         }
+        for (const gone of ['LOCAL ADMIN', 'Nous chat', 'Local AI']) expect(nav.textContent).not.toContain(gone);
         expect(screen.getByText('page')).toBeTruthy();
     });
 
@@ -48,7 +49,7 @@ describe('SystemShell', () => {
         const nav = screen.getByRole('navigation', { name: 'Administration' });
         const dash = Array.from(nav.querySelectorAll('a')).find((a) => a.textContent === 'Dashboard');
         expect(dash?.getAttribute('href')).toBe('/console');
-        expect(Array.from(nav.querySelectorAll('a')).find((a) => a.textContent === 'Local AI')?.getAttribute('href')).toBe('/console/system/local-ai');
+        expect(Array.from(nav.querySelectorAll('a')).find((a) => a.textContent === 'World map')?.getAttribute('href')).toBe('/console/map');
         expect(screen.getByTestId('system-shell').className).toContain('system-theme');
         expect(document.querySelector('[aria-current="page"]')?.textContent).toBe('Portal Manager');
     });

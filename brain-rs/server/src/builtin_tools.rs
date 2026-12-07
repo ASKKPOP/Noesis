@@ -18,7 +18,7 @@ use crate::llm::ToolSpec;
 use crate::mcp::{Conversation, McpHub, Timeouts};
 use crate::tool_loop::ToolSet;
 
-pub const SERVER: &str = "noesis-tools";
+pub const SERVER: &str = noesis_brain::mcp::BUILTIN_SERVER;
 
 /// `NOUS_TOOLS`: the command that starts the connector, or none (no built-in tools).
 pub fn server_from_env(text: Option<&str>) -> Option<Server> {

@@ -193,6 +193,25 @@ pub fn gate(server_up: bool, found_by_search: bool, allowed: bool) -> Option<&'s
     }
 }
 
+/// The Brain package's own tools connector (`noesis_brain.connectors.tools_server`).
+pub const BUILTIN_SERVER: &str = "noesis-tools";
+/// How a line of its stderr starts when it is meant for the Brain's log.
+pub const NOTE_PREFIX: &str = "[noesis-tools] ";
+pub const NOTE_MAX: usize = 300;
+
+/// What of a connector's stderr line the Brain writes into its log (P-TOOLNOTE-02): only a line of the
+/// built-in tools connector that starts with `NOTE_PREFIX`, without control characters, at most
+/// `NOTE_MAX` of them. Everything else a connector says stays unread (P-MCP-05).
+pub fn stderr_note(server: &str, line: &str) -> Option<String> {
+    if server != BUILTIN_SERVER {
+        return None;
+    }
+    let rest = line.strip_prefix(NOTE_PREFIX)?;
+    let clean: String = rest.chars().filter(|c| !c.is_control()).take(NOTE_MAX).collect();
+    let clean = clean.trim();
+    if clean.is_empty() { None } else { Some(format!("connector {BUILTIN_SERVER}: {clean}")) }
+}
+
 /// Seconds to wait before trying a down server again: 1, 2, 4 … capped at 300.
 pub fn next_backoff(previous: u64) -> u64 {
     if previous == 0 { 1 } else { previous.saturating_mul(2).min(BACKOFF_MAX) }
