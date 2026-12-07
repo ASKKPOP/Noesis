@@ -6,8 +6,8 @@ machine, behind the `NOUS_HOME` switch, frozen prompts added to and never edited
 
 **Built in the Rust core** (owner 2026-12-02: "Rust first", hybrid; "rebuild in Rust" for this piece): the
 pure rules in `brain-rs/src/skills.rs`, the file reading and the `Skill` tool in `brain-rs/server/src/home.rs`.
-There is no Python version, so this spec is the contract (no parity fixture); the Rust tick loop and chat turn
-(port piece P4) call it. Where this document says "handler" read "the Rust Brain's prompt assembly".
+There is no Python version, so this spec is the contract (no parity fixture). Since 2026-12-07 the running Rust
+Brain uses it (§6). Where this document says "handler" read "the Rust Brain's prompt assembly".
 
 ## 1. What Claude Code does, and the Nous's version
 
@@ -70,3 +70,30 @@ notes) and `skills/weekly-review/SKILL.md` (how to review her goals and memories
 TLA+ `SkillLoad.tla`: bodies in a conversation over a sequence of tool calls (02); Lean `NousHome.lean`: the
 prompt composition (NOUSMD-01/02) and name validity (SKILLFILE-01/03); Hypothesis on the real loader, handler and
 ToolRunner with generated folders (including symlinks and `..`). Each leg broken once.
+
+## 6. Wired into the running Rust Brain (2026-12-07)
+
+- **Loaded once.** `main.rs` reads the home from `NOUS_HOME` at start (`load_home`) and keeps it on the Brain
+  (`Brain::home`). A file changed later, or a skill the app turns on or off, is read at the next Brain start; the
+  app does not restart the Brain for it.
+- **Composed where the prompt leaves.** Prompt builders never compose. `Brain::with_home` adds the layer at each
+  model call that carries a system prompt (the plain chat, the chat of a model without tools, the decision, the
+  economic, property, social and work steps) and once in `tool_loop::run_tools_with` for every tool loop (the
+  chat turn, the research cycle, a Work's tool step, `use_grid`). The layer comes last, after the tool notes and
+  the connectors section, and appears exactly once (P-NOUSMD-03). A call with no system prompt (planning,
+  reflection, a prompt hook) stays without one.
+- **Not to strangers.** The conversation cycle, which writes replies to other people on the Grid, gets no home
+  layer, so a stranger cannot draw out the owner's NOUS.md or skill list (P-NOUSMD-04). The owner's own chat
+  gets it.
+- **The `Skill` tool in every loop.** `tool_loop::WithSkill` offers `Skill` first in every tool loop when the
+  home has at least one skill, in place of any other tool of that name (a Grid or connector tool called `Skill`
+  is not offered then). `GET /local/tools` lists the same, `Skill` as kind `own` (P-SKILLFILE-04,
+  P-CHATTOOLS-01). Calls to it pass the PreToolUse/PostToolUse hooks like any tool; a cycle on a Grid mirrors
+  them to its audit chain as digests, as it does every call.
+- **Not use of the Grid.** A `use_grid` loop in which only `Skill` was called leaves no "Used my Grid" memory
+  (P-SKILLFILE-05).
+- **Without a home**, or with an empty one, every prompt and tool list is byte-identical to before.
+
+Verified: TLA+ `HomeWired.tla`, Lean `NousHomeWired.lean`, property tests
+`brain-rs/server/tests/home_wired_properties.rs` (the real Brain against a scripted model and Grid, each request
+compared with the same Brain run without a home).

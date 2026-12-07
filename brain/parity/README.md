@@ -165,6 +165,12 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   RPC, do not exist in it.
 - **Unicode version of the lore search:** the Rust Brain reads Unicode 16.0, as Python 3.14 (what
   the app installs); Python 3.12 (CI) reads 15.0, so only letters added in 16.0 differ.
+- **NOUS.md and skill files** (D-MIND-12) are used only by the Rust Brain, since 2026-12-07. With a home
+  that holds a NOUS.md with text or a valid skill, every system prompt it sends (the conversation cycle's
+  replies to other people on the Grid excepted) ends with the home layer, and every tool loop offers the
+  `Skill` tool first when there is a skill (also in `GET /local/tools`, kind `own`); the Python Brain sends
+  neither. Without such a home both Brains send the same bytes. A cycle on a Grid mirrors a `Skill` call to the
+  audit chain as a digest, as every call it makes.
 - **`LLM_PROVIDER=hermes`** stops the Rust Brain at start (that provider stays on Python);
   `ANTHROPIC_BASE_URL` set to an empty value is used as given by Python and refused by Rust.
 
@@ -174,8 +180,8 @@ The own clock, the quiet tick and the mind are covered (`own_clock.json`, `ticks
 `ticks_mind.json`), and so are the hooks wired into the Brain (`hooks_wired.json`: BrainStart,
 Tick, ReminderFired, TaskCompleted and ChatReceived where Python fires them). The hooks' pre/post
 tool callbacks wait for the tool cycle. NOUS.md and skill files (D-MIND-12)
-exist only in Rust (`brain-rs/src/skills.rs`, `server/src/home.rs`); their spec is the contract, so
-there is no fixture. MCP connectors (D-MIND-13) and the team board (D-MIND-14) likewise exist only in
+exist only in Rust (`brain-rs/src/skills.rs`, `server/src/home.rs`, wired into every prompt and tool loop
+since 2026-12-07, see Known differences); their spec is the contract, so there is no fixture. MCP connectors (D-MIND-13) and the team board (D-MIND-14) likewise exist only in
 Rust (`brain-rs/src/mcp.rs`, `server/src/mcp.rs`; `src/board.rs`, `src/agents.rs`, `server/src/board.rs`), and so does
 compaction (D-MIND-15, `src/compact.rs`, `server/src/compact.rs`).
 
