@@ -37,3 +37,27 @@ enum BrainExit {
         return why.isEmpty ? "the Grid refused this Nous" : why
     }
 }
+
+/// Why a running Brain is not answering yet. On a Grid the Brain opens its port only once the Grid has let it
+/// in, and until then it says in its output what it waits for (brain-rs/server/src/grid.rs). P-APPWAIT-01.
+enum BrainWait {
+    static let prefix = "[Brain] "
+    static let markers = ["waiting for approval", "trying again"]
+    static let lead = "The Brain is running but cannot answer yet. "
+
+    /// What the Brain waits for: its newest line, when that line says it is waiting; nil otherwise.
+    static func reason(logs: [String]) -> String? {
+        guard let line = logs.last(where: { $0.hasPrefix(prefix) }),
+              markers.contains(where: line.contains) else { return nil }
+        return String(line.dropFirst(prefix.count))
+    }
+
+    /// What to show for a failed request: the Brain's own reason when nothing answered on its port, it is
+    /// running and it says it is waiting; the error as it is otherwise.
+    static func explain(_ error: Error, running: Bool, logs: [String]) -> String {
+        guard running, (error as? BrainAPIError)?.notAnswering == true, let why = reason(logs: logs) else {
+            return error.localizedDescription
+        }
+        return lead + why
+    }
+}

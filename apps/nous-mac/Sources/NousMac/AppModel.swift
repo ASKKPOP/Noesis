@@ -444,7 +444,7 @@ final class AppModel: ObservableObject {
                 }
                 if !turn.answered { messages.append(ChatMessage(role: .problem, text: "The Brain stopped answering before it replied.")) }
             } catch {
-                messages.append(ChatMessage(role: .problem, text: error.localizedDescription))
+                messages.append(ChatMessage(role: .problem, text: BrainWait.explain(error, running: brain.isRunning, logs: brain.logs)))
             }
             liveSteps = []
             livePlan = []
