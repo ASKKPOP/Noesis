@@ -18,7 +18,12 @@ console.log(`[open-deck properties] seed=${SEED} runs=${RUNS}`);
 const opts = { seed: SEED, numRuns: RUNS };
 
 type Fixture = { parcels: { id: string; wing: string; zone: string; offer?: string }[] };
-const fixture = (d: number): Fixture => JSON.parse(readFileSync(new URL(`../fixtures/crew-genesis-parcels-d${d}.json`, import.meta.url), 'utf8')) as Fixture;
+type Published = { parcels: { id: string; wing: string; zone: string | null; offer?: string }[] };
+// Crew plan C: a room with no zone (wing F's empty shells) is not land, so no law opens it.
+const fixture = (d: number): Fixture => {
+    const f = JSON.parse(readFileSync(new URL(`../fixtures/crew-genesis-parcels-d${d}.json`, import.meta.url), 'utf8')) as Published;
+    return { parcels: f.parcels.filter((p): p is Fixture['parcels'][number] => p.zone !== null) };
+};
 const seed = buildGenesisCoreParcels('genesis');
 const seedMap = (): Map<string, Parcel> => new Map(seed.map(p => [p.id, p]));
 const d1Of = (room: string): string => registryParcelOf(room.replace(/-d\d+$/, '-d1'))!;
