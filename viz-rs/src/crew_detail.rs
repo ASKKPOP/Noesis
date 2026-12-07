@@ -208,12 +208,11 @@ fn build_kind(o: &mut Out, f: &M4, p: &DetailPart, s: V3, lit: f64, seg: usize) 
             }
         }
         "window_row" => {
+            // drawn as a thermal louvre (D-V3-50: no windows): a dark frame and slats whose cool glow is the heat behind them
             o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.3], [a, b * 1.3, c * 0.6], None);
-            let n = (a / 2.0).round().max(1.0) as usize;
-            let w = a / n as f64;
-            let col = glow(lit, finish_color(Finish::Glow));
-            for i in 0..n {
-                o.bx(f, Finish::Glow, [-a / 2.0 + (i as f64 + 0.5) * w, 0.0, c * 0.65], [w * 0.7, b, c * 0.1], Some(col));
+            let (rows, col) = (4, glow(lit, 0x5fd4e6));
+            for r in 0..rows {
+                o.bx(f, Finish::Glow, [0.0, -b / 2.0 + (r as f64 + 0.5) * b / rows as f64, c * 0.65], [a * 0.96, b / rows as f64 * 0.35, c * 0.1], Some(col));
             }
         }
         "antenna" => {

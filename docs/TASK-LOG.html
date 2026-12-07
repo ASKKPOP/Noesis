@@ -65,13 +65,23 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · the 3D station view follows the station design: no box crust, no windows</h2>
+  <p class="sub">Class C (drawing: shapes, textures, colours; no rule or state changes). Operator: “remove the box crust and window texture too”, then “just follow our design”. Same PR as the entry below (PR 429).</p>
+  <ul>
+    <li><b>Cause</b>: the Bevy outside view (<code>viz-rs/src/crew.rs</code>) still drew each wing’s exterior blocks as plain boxes (2,291 on Genesis <code>2cd4a80</code>) and the wing sides with a lit window texture. The crew viewer (<code>packages/crewd/src/result/scene.js</code>) had already been redrawn to D‑V3‑50 and <code>docs/EXTERIOR.md</code>.</li>
+    <li><b>Change</b>: ported the crew viewer’s exterior. Wing sides: an armour band (24 px panel columns, a conduit tray, a work-light strip with cyan pips over built parcels, a red marker pip), no windows. Each exterior block: a dark chamfered standoff mount (0.55 m), then the wing’s module form (new <code>viz-rs/src/crew_forms.rs</code>, a port of <code>blockForm</code>): hab pods (A), faceted pods (B), cargo containers (C), banded cylinders (D), armoured hall with vents and a fan (E), tanks with fins (F). Wing E, and any block with no form, gets a chamfered armour body. <code>window_row</code> is drawn as the viewer’s thermal louvre (dark frame, four slats glowing <code>#5fd4e6</code>) in both ports. Parity fixture re-recorded.</li>
+    <li><b>Checked</b> (class C needs no V‑11 legs; these checks were run anyway): proptest on <code>crew_forms</code>, 1,000 cases × seeds 20261207, 4242 (every part stays inside its block; a chamfered box stays in its size and every face with area points outward). Shown able to fail: block length × 1.3 (a part leaves the block) and one triangle turned inward; both caught, then reverted. Full <code>cargo test</code> twice (33 + 4 + 4 + 17 + 6), TS = Rust parity 17/17 twice, dashboard crew tests 17/17 × FC_SEED 20261207, 4242, WASM release build clean twice.</li>
+    <li><b>Not ported yet</b>: the viewer’s per-wing hull skin colours, deck textures in metres, trim tubes, and the crust facade shader (panel seams, vent glow). Not seen in a browser yet: it shows live only after the first Mac deploys the dashboard.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · the 3D station view draws all 20 hull part kinds</h2>
   <p class="sub">Class B (pure drawing code). Operator, on a screenshot of a bare wing: “The surface is still bare … Is it still under construction?”, then “Yes, fix it here”. The first Mac was told on the stack (#554).</p>
   <ul>
     <li><b>Cause</b>: the Bevy outside view (<code>viz-rs/src/crew_detail.rs</code>, ported from <code>dashboard/src/components/worldmap/crew-detail.ts</code>) knew 12 of the crew’s 20 hull kinds and skipped the rest: 2,044 of 4,983 parts on Genesis <code>2cd4a80</code> (659 edge lights, 396 status lights, 260 vent grilles, 230 address plates, 174 hull cameras, 165 robot rails, 152 grapple fixtures, 4 gyro housings). The “High quality” button only drives the crew’s room viewer, not this view.</li>
     <li><b>Change</b>: drawers for the 8 kinds in both ports, shapes as the crew viewer’s <code>scene.js</code> draws them; edge lights and robot rails follow the wing’s curve as long parts; an address plate’s marks are FNV‑1a over its label (else its parcel), as the viewer computes them. Parity fixture re-recorded (the generator now makes all 20 kinds and labels).</li>
     <li><b>Verification (V‑11)</b>: P‑CREWDETAIL‑02. TLA+ N/A (V‑9.2, pure function). Lean <code>crew_kinds_drawn</code>, <code>every_kind_has_pieces</code>, <code>read_part_drawn</code>: <code>lake build</code> clean twice, no sorry/admit/axiom. Property tests on the real code: fast-check 1,000 cases × seeds 1, 11, 22; proptest 1,000 cases × seeds 20261207, 4242. TS = Rust parity 17/17 twice. Shown able to fail: robot_rail out of the Lean list (decide failed); edge_light without its light strip (TS: 1 piece, want 2); address_plate without marks (Rust: 2 pieces, want 4); each reverted. The models are checked, the code is tested: not proven correct.</li>
-    <li><b>Not changed</b> (the operator’s call, D‑V3‑50): the wings’ box crust (2,291 plain blocks) and the lit window texture on the wing sides; this view still draws <code>window_row</code> as windows where the crew viewer now draws louvres.</li>
+    <li><b>Not changed in this step</b>: the wings’ box crust and the lit window texture. The operator then ordered them removed (next entry).</li>
     <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>; <code>verification/PROPERTIES.md</code>. Live after the first Mac deploys the dashboard.</li>
   </ul>
 

@@ -158,10 +158,10 @@ function builders(emit: Emit) {
             const n = Math.max(1, Math.round(a / 4)), w = a / n;
             for (let i = 0; i < n; i++) box(F, (i + (seg || 0)) % 2 ? 'plate' : 'dark', [-a / 2 + (i + 0.5) * w, 0, c / 2], [w * 0.96, b, c]);
         },
-        window_row(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void {
+        window_row(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void { // drawn as a thermal louvre (D-V3-50: no windows): a dark frame and slats whose cool glow is the heat behind them
             box(F, 'dark', [0, 0, c * 0.3], [a, b * 1.3, c * 0.6]);
-            const n = Math.max(1, Math.round(a / 2)), w = a / n, col = glow(lit);
-            for (let i = 0; i < n; i++) box(F, 'glow', [-a / 2 + (i + 0.5) * w, 0, c * 0.65], [w * 0.7, b, c * 0.1], col);
+            const rows = 4, col = glow(lit, 0x5fd4e6);
+            for (let r = 0; r < rows; r++) box(F, 'glow', [0, -b / 2 + ((r + 0.5) * b) / rows, c * 0.65], [a * 0.96, (b / rows) * 0.35, c * 0.1], col);
         },
         antenna(F: M4, _p: DetailPart, [a, b, c]: V3): void {
             const r = Math.max(0.08, Math.min(a, b) / 6);
