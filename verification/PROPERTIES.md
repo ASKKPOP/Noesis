@@ -733,7 +733,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   `grid/src/api/preHandlers/operatorAuth.ts`, table `system_operators`): the system users of system.noesiis.com.
   TLA+ bounds: 4 DIDs, 2 super users, tiers {1, 5}, at most 3 operator ids issued, every DID calling every route,
   with restarts (3,896 distinct states). The property tests drive the real routes through Fastify with the in-memory
-  store; the MySQL store is the same three statements and is not run here. Not covered: two concurrent adds of one
+  store; the MySQL store runs on real MySQL 8.0 in CI (`grid/scripts/check-system-operators-real-mysql.ts`, real-mysql-migrations.yml). Not covered: two concurrent adds of one
   person (the table's primary key refuses the second; the route answers 409), and a database write that succeeds
   while the process dies before the map changes (the next boot's merge reads the row back).
 - **P-IMM-12** (review fix of #125): the Portal standing reaches the gate within 5 s (`GATE_STANDING_TTL_MS`), so a
