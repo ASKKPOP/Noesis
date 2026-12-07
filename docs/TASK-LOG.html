@@ -65,6 +65,19 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>first — 2026‑12‑06 · wiki tables were silently dropping text</h2>
+  <p class="sub">Class B (a parser added to <code>scripts/check-wiki.mjs</code>); the page fix itself is Class C.</p>
+  <ul>
+    <li><b>Fault</b>: D‑MIND‑10 to D‑MIND‑15 had three cells under a two-column header, so their status text never reached noesiis.com/wiki/1-design/decisions/. It is now inside the Decision cell. No other wiki page had the fault. D‑PQC‑03, counted first as a seventh, renders in full: its pipes are inside code spans.</li>
+    <li><b>Guard</b>: <code>check-wiki.mjs</code> now fails on such a row (<code>scripts/lib/wiki-tables.mjs</code>, a port of MkDocs’ row splitter; identical to it on 200,000 generated rows).</li>
+  </ul>
+  <pre>Class: B
+Property        TLA+            Lean (WikiTables.lean)   PBT (cases × seeds)             Mutation caught
+P-WIKITBL-01    N/A (V-9.2)     joined_split             1,000 × 2 and 10,000 × 1        PBT
+P-WIKITBL-02    N/A (V-9.2)     split_code               1,000 × 2 and 10,000 × 1        PBT, Lean
+P-WIKITBL-03    N/A (V-9.2)     overflows_iff            1,000 × 2 and 10,000 × 1        PBT
+Not verified: the Lean model takes backtick runs and escaped pipes as already tokenised; the tokenising is covered by the tests only.</pre>
+
   <h2>studio — 2026‑12‑06 · Genesis power budget measured (build plan step 8)</h2>
   <p class="sub">Class C — no logic changed (a measurement of the live model with the checker’s own energy functions; nothing landed). Operator: “keep going, build next step”.</p>
   <ul>
@@ -147,7 +160,7 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
-  <h2>Session 108 — 2026‑12‑06 · connectors from chat (P-CHATCONN-01…03)</h2>
+  <h2>Session 109 — 2026‑12‑06 · connectors from chat (P-CHATCONN-01…03)</h2>
   <p class="sub">Class A (behaviour over time: ask, confirm on the next turn, apply). Operator: build the connectors-from-chat PR, the last open gap of step 04 of the chat control plan (D-MIND-16 said "connectors are not changed from chat").</p>
   <ul>
     <li><b>Built</b>: two stream-only own tools in both Brains, <code>my_connector_add</code> and <code>my_connector_remove</code> (<code>brain/src/noesis_brain/tools/own.py</code>, <code>brain-rs/server/src/own_tools.rs</code>), after <code>my_settings_set</code> and shaped like it: the tool checks the input (name, one of package or command, args, secret <i>variable names</i> only, allow patterns), changes nothing, and asks the owner; the next stream turn whose text is exactly <code>Yes, change it</code> sends one <code>connector</code> event with no model call. One pending slot per Brain shared with settings. The Mac app (<code>ChatActions.swift</code> <code>ChatConnector.apply</code>, <code>AppModel.applyChatConnector</code>) writes <code>mcp.json</code> through the existing pure <code>Connectors</code> functions, opens the Add connector sheet prefilled when the connector needs secrets (nothing is written until the owner types the values), deletes only the removed connector's own secrets, says one line in the chat and restarts a running Brain. Spec: <code>docs/superpowers/specs/2026-12-06-connectors-from-chat-design.md</code>.</li>
@@ -167,6 +180,22 @@ P-CHATCONN-03   AddWithSecretsWaitsForTyping, RemoveKeepsShared,          add_li
 TLC bounds: 2 connector names, 2 secret names, 2 values, 7 turns, CHECK_DEADLOCK FALSE: 38,797,152 states generated, 7,178,504 distinct, depth 11, 2 clean runs. Lean: 17 headline theorems (21 with helpers), lake build clean twice, no sorry, standard axioms only.
 Property tests: Python 2 seeds by the worker + seed 4242 by me, Rust 2 seeds + 4242, Swift 2 seeds; every planned mutant caught on each leg. Parity: grid_chat.json re-recorded, Rust grid_chat_parity replay passed (byte-identical). Gates: check-verification.mjs OK (462 properties), check-wiki.mjs clean.
 Not verified: the installed app and the sheet's live behaviour (pure functions tested only); production. tool_start lines and the chat journal still repeat the model's raw input, so a value the model types is shown and journaled even though the tool refuses it. The TLA+ model abstracts the input checks (it takes any name and secret set the constants allow) and the Lean model does not run the real JSON parsing; only the property tests run the code.</pre>
+  <h2>Session 108 — 2026‑12‑06 · a law survives a Grid restart (D‑LAW‑01)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (zone law, voting). Operator: “Yes, fix it”.</p>
+  <ul>
+    <li><b>Cause</b>: the law engine was memory only. A restart or deploy returned to the config’s founding laws: laws passed by vote or added by an operator vanished, and repealed founding laws came back.</li>
+    <li><b>Fix</b>: table <code>grid_laws</code> (migration 105) and <code>logos/law-store.ts</code>; every boot reads it over the founding laws; the enactment is stored before <code>law.triggered</code>.</li>
+    <li><b>Limits</b>: a failed write is only logged; laws changed before this deploy are not recovered; a stored law shadows a later config edit of the same founding id.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla           Lean LawKeep.lean                               PBT (cases x seeds)   Mutation caught
+P-LAWKEEP-01    Synced, Whole              kept_after_any_changes, boot_twice              10,000 x 10           TLA+, Lean, PBT (amend / repeal not kept)
+P-LAWKEEP-02    Whole, Prefix              kept_after_any_changes, restart_gives_a_prefix  10,000 x 10           TLA+ (newest write first), PBT (writes out of order)
+P-LAWKEEP-03    RemovedStaysRemoved        removed_stays_removed                           10,000 x 10           TLA+ (removal reads as founding), PBT (boot ignores removals)
+P-LAWKEEP-04    Whole (ids not lost)       next_change_repairs                             fixed case            TLA+ (a failed law is never written again)
+TLC bounds: 2 ids, 2 versions, 5 changes, 2 restarts, 2 failed writes: 3,047,219 states generated, 1,247,629 distinct, 2 clean runs. Lean: lake build clean, no sorry, standard axioms.
+Real MySQL 8.0: full migration chain to 105; enacted, amended and repealed laws the same after two restarts (check-governance-real-mysql).</pre>
+
   <h2>Session 107 — 2026‑12‑06 · the offline action queue of a Rust Nous (P4 PR 9)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (events a Nous sends to its Grid). Operator: keep going through the approved Rust Grid ticks order; PR 9 is the last, optional piece.</p>
   <ul>
