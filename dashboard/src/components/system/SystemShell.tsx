@@ -12,7 +12,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import { SYSTEM_NAV, activeHref, systemPageTitle, type SystemIcon } from '@/lib/system-nav';
+import { SYSTEM_NAV, activeHref, appHrefs, systemPageTitle, type SystemIcon } from '@/lib/system-nav';
 
 const GRID = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 const COLLAPSE_KEY = 'noesis.system.sidebar.collapsed';
@@ -30,6 +30,7 @@ const ICON_PATHS: Record<SystemIcon | 'menu' | 'close' | 'out' | 'fold' | 'unfol
     registrations: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM16 11l2 2 4-4',
     inspections: 'M9 11l3 3 8-8M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
     keys: 'M21 2l-2 2M15.5 7.5l3 3L22 7l-3-3M15.5 7.5L19 4M11.39 11.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zM11.39 11.61 15.5 7.5',
+    users: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
     console: 'M4 17l6-6-6-6M12 19h8',
     menu: 'M3 6h18M3 12h18M3 18h18',
     close: 'M18 6 6 18M6 6l12 12',
@@ -49,7 +50,7 @@ function Icon({ name, size = 15 }: { name: keyof typeof ICON_PATHS; size?: numbe
 
 function Menu({ wide, onToggle, onNavigate, collapsed }: { wide: boolean; onToggle?: () => void; onNavigate?: () => void; collapsed: boolean }) {
     const pathname = usePathname() ?? '';
-    const lit = activeHref(pathname, SYSTEM_NAV.flatMap((s) => s.items.filter((i) => !i.external).map((i) => i.href)));
+    const lit = activeHref(pathname, appHrefs('dashboard'));
     const narrow = !wide && collapsed;
     const row = narrow ? 'justify-center px-0' : 'justify-start px-4';
 
@@ -80,8 +81,8 @@ function Menu({ wide, onToggle, onNavigate, collapsed }: { wide: boolean; onTogg
                                 {section}
                             </div>
                         )}
-                        {items.map(({ label, href, icon, external }) => {
-                            const active = !external && href === lit;
+                        {items.map(({ label, href, icon, app }) => {
+                            const active = href === lit;
                             const cls = `flex items-center gap-2 py-2 text-sm transition-colors ${row} ${active ? '' : 'hover:bg-[#2A2826]'}`;
                             const style = active ? { background: 'var(--sys-terra)', color: '#FFFFFF' } : { color: 'var(--sys-sidebar-text)' };
                             const inner = (
@@ -90,7 +91,7 @@ function Menu({ wide, onToggle, onNavigate, collapsed }: { wide: boolean; onTogg
                                     <span className={narrow ? 'sr-only' : 'flex-1'}>{label}</span>
                                 </>
                             );
-                            return external ? (
+                            return app === 'steward' ? (
                                 <a key={href} href={href} title={narrow ? label : undefined} className={cls} style={style} onClick={onNavigate}>{inner}</a>
                             ) : (
                                 <Link key={href} href={href} aria-current={active ? 'page' : undefined}

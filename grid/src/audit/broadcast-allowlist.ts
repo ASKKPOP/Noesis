@@ -798,6 +798,14 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     //   pq_kid, reason_hash, tick}; actorDid = brain_did_hash;
     //   sole producer grid/src/audit/append-portal-brain-first-key-allowed.ts
     'portal.brain_first_key_allowed',      // (174)
+    // D-SITE-02: a super user (a GRID_OPERATOR_DIDS entry) adds or removes a system user of
+    // system.noesiis.com — Allowlist 174 → 176.
+    // operator.system_operator_added (175) / operator.system_operator_removed (176): closed 6-key
+    //   {action, granted_tier, operator_id, target_did_hash, target_operator_id, tier:'H5'};
+    //   actorDid = the super user's operator_id; sole producer appendOperatorEvent
+    //   (grid/src/api/portal/system-operators.ts)
+    'operator.system_operator_added',      // (175)
+    'operator.system_operator_removed',    // (176)
 ] as const;
 
 /**

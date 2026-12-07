@@ -7,12 +7,12 @@ const OP = 'op:11111111-1111-4111-8111-111111111111';
 describe('parseOperatorAllowlist', () => {
   it('parses a single DID|op|tier entry', () => {
     const m = parseOperatorAllowlist(`${DID}|${OP}|5`);
-    expect(m.get(DID)).toEqual({ operatorId: OP, tier: 5 });
+    expect(m.get(DID)).toEqual({ operatorId: OP, tier: 5, source: 'env' });
   });
 
   it('defaults tier to 5 when omitted', () => {
     const m = parseOperatorAllowlist(`${DID}|${OP}`);
-    expect(m.get(DID)).toEqual({ operatorId: OP, tier: 5 });
+    expect(m.get(DID)).toEqual({ operatorId: OP, tier: 5, source: 'env' });
   });
 
   it('parses multiple comma-separated entries', () => {
@@ -20,7 +20,7 @@ describe('parseOperatorAllowlist', () => {
     const OP2 = 'op:22222222-2222-4222-9222-222222222222';
     const m = parseOperatorAllowlist(`${DID}|${OP}|5,${DID2}|${OP2}|3`);
     expect(m.size).toBe(2);
-    expect(m.get(DID2)).toEqual({ operatorId: OP2, tier: 3 });
+    expect(m.get(DID2)).toEqual({ operatorId: OP2, tier: 3, source: 'env' });
   });
 
   it('returns an empty map for undefined / empty (fail-closed)', () => {
@@ -35,14 +35,14 @@ describe('parseOperatorAllowlist', () => {
     );
     // only the last (valid) entry survives
     expect(m.size).toBe(1);
-    expect(m.get(DID)).toEqual({ operatorId: OP, tier: 5 });
+    expect(m.get(DID)).toEqual({ operatorId: OP, tier: 5, source: 'env' });
   });
 });
 
 describe('resolveOperator', () => {
   const allow = parseOperatorAllowlist(`${DID}|${OP}|4`);
   it('returns the grant for an allowlisted DID', () => {
-    expect(resolveOperator(DID, allow)).toEqual({ operatorId: OP, tier: 4 });
+    expect(resolveOperator(DID, allow)).toEqual({ operatorId: OP, tier: 4, source: 'env' });
   });
   it('returns null for a non-allowlisted DID', () => {
     expect(resolveOperator('did:noesis:human:0xstranger', allow)).toBeNull();

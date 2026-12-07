@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { SYSTEM_NAV, activeHref, appHrefs } from '@/lib/system-nav';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
@@ -37,15 +37,32 @@ function NavSection({ title }: { title: string }) {
     );
 }
 
-function NavItem({ href, label, exact }: { href: string; label: string; exact?: boolean }) {
-    const pathname = usePathname();
-    const active = exact ? pathname === href : pathname === href || pathname.startsWith(href + '/') || (href !== '/' && pathname.startsWith(href));
-    const dotColor = active ? '#b8542f' : '#3a3630';
+/**
+ * One entry of the site menu (src/lib/system-nav.ts, shared with the dashboard). Always a plain
+ * link: hrefs carry the full path (/console/…, /system/…) and Next's Link would add the basePath again.
+ */
+function NavItem({ href, label, active }: { href: string; label: string; active: boolean }) {
     return (
-        <Link href={href} className={`steward-nav-link${active ? ' active' : ''}`}>
-            <Dot color={dotColor} />
+        <a href={href} className={`steward-nav-link${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}>
+            <Dot color={active ? '#b8542f' : '#3a3630'} />
             {label}
-        </Link>
+        </a>
+    );
+}
+
+/** The whole administration site's menu; this app lights only its own (steward) entries. */
+function SiteNav() {
+    // usePathname() leaves out the basePath (/console), so put it back before matching.
+    const lit = activeHref(`/console${usePathname() ?? ''}`, appHrefs('steward'));
+    return (
+        <nav aria-label="Administration">
+            {SYSTEM_NAV.map(({ section, items }) => (
+                <div key={section}>
+                    <NavSection title={section} />
+                    {items.map(({ label, href }) => <NavItem key={href} href={href} label={label} active={href === lit} />)}
+                </div>
+            ))}
+        </nav>
     );
 }
 
@@ -84,40 +101,13 @@ export default function StewardShell({ title, breadcrumb, children }: StewardShe
                             marginTop: 4,
                         }}
                     >
-                        Steward Console
+                        System
                     </div>
                 </div>
 
                 <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', margin: '0 16px' }} />
 
-                {/* Operator section */}
-                <NavSection title="Operator" />
-                <NavItem href="/" label="Dashboard" exact />
-                <NavItem href="/nous" label="Nous Roster" />
-                <NavItem href="/economy" label="Economy" />
-                <NavItem href="/governance" label="Governance" />
-                <NavItem href="/users" label="Users" />
-                <NavItem href="/firehose" label="Firehose" />
-                <NavItem href="/audit" label="Audit Log" />
-
-                {/* Observatory section — Phase 25c: read-only historical/derived views */}
-                <NavSection title="Observatory" />
-                <NavItem href="/replay" label="Replay" />
-                <NavItem href="/culture" label="Culture" />
-
-                {/* Grid section */}
-                <NavSection title="Grid" />
-                <NavItem href="/system" label="System" />
-                <NavItem href="/map" label="World Map" />
-
-                {/* Local Admin section (post-v2.6 Local Management Site) */}
-                <NavSection title="Local Admin" />
-                <NavItem href="/admin" label="Overview" />
-                <NavItem href="/admin/setup" label="Setup &amp; Config" />
-                <NavItem href="/admin/audit" label="Monitoring" />
-                <NavItem href="/admin/chat" label="Nous Chat" />
-                <NavItem href="/admin/skills" label="Skills &amp; APIs" />
-                <NavItem href="/system/local-ai" label="Local AI" />
+                <SiteNav />
 
                 {/* Spacer */}
                 <div style={{ flex: 1 }} />
@@ -226,7 +216,7 @@ export default function StewardShell({ title, breadcrumb, children }: StewardShe
                         letterSpacing: '0.08em',
                     }}
                 >
-                    v2.5 · Steward Console · Genesis Grid
+                    Noēsis · System · Genesis Grid
                 </footer>
             </div>
         </div>
