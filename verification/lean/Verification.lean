@@ -93,6 +93,7 @@ import Verification.ChatMirror
 import Verification.Vote
 import Verification.VoteKeep
 import Verification.LawShape
+import Verification.LawKeep
 import Verification.GridTick
 import Verification.WorldSight
 import Verification.GridMind
@@ -124,6 +125,8 @@ import Verification.FirstKey
 import Verification.SystemOperators
 import Verification.SettingsSearch
 import Verification.SystemGate
+import Verification.Oversight
 import Verification.BrainWait
 import Verification.ToolNote
 import Verification.OperatorServices
+import Verification.WikiTables

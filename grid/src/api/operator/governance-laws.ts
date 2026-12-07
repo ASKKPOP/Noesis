@@ -85,6 +85,7 @@ export function registerGovernanceOperatorRoutes(
                 return { error: 'invalid_law' } satisfies ApiError;
             }
             services.logos.addLaw(body.law);
+            await services.logos.flush();
             appendOperatorEvent(services.audit, 'operator.law_changed', resolvedOperatorId, {
                 tier: resolvedTier,
                 action: 'add',
@@ -127,6 +128,7 @@ export function registerGovernanceOperatorRoutes(
                 reply.code(404);
                 return { error: 'law_not_found' } satisfies ApiError;
             }
+            await services.logos.flush();
             appendOperatorEvent(services.audit, 'operator.law_changed', resolvedOperatorId, {
                 tier: resolvedTier,
                 action: 'amend',
@@ -160,6 +162,7 @@ export function registerGovernanceOperatorRoutes(
                 reply.code(404);
                 return { error: 'law_not_found' } satisfies ApiError;
             }
+            await services.logos.flush();
             appendOperatorEvent(services.audit, 'operator.law_changed', resolvedOperatorId, {
                 tier: resolvedTier,
                 action: 'repeal',

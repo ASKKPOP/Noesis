@@ -104,7 +104,7 @@ jobs:
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-crew-built-real-mysql.ts
 
-      - name: Governance votes on real MySQL 8.0 (kept across restarts, counted once, on time)
+      - name: Governance votes and laws on real MySQL 8.0 (votes kept across restarts, counted once, on time; laws enacted, amended, repealed)
         working-directory: grid
         env:
           MYSQL_HOST: 127.0.0.1

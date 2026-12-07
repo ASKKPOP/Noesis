@@ -2357,4 +2357,21 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS operator_preferences; DROP TABLE IF EXISTS system_settings`,
     },
+    {
+        // D-LAW-01: the Grid's laws survive a restart. One row per law changed since the config's
+        // founding laws: the law whole (JSON), or `removed = 1` for a law repealed (so a repealed
+        // founding law is not brought back by the config on the next boot).
+        version: 105,
+        name: 'grid_laws',
+        up: `
+            CREATE TABLE IF NOT EXISTS grid_laws (
+                grid_name VARCHAR(63)  NOT NULL,
+                law_id    VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                law       JSON         NULL,
+                removed   TINYINT(1)   NOT NULL DEFAULT 0,
+                PRIMARY KEY (grid_name, law_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS grid_laws`,
+    },
 ];
