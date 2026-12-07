@@ -1,6 +1,6 @@
 /**
  * Property tests for the structure detail of the crew-built Grid (crew-detail.ts), generated inputs
- * only. P-CREWDETAIL-01 — verification/PROPERTIES.md. The frame checks below (orthonormal,
+ * only. P-CREWDETAIL-01, P-CREWDETAIL-02 — verification/PROPERTIES.md. The frame checks below (orthonormal,
  * right-handed, on the hull) are not a registered property: they need trigonometry Lean cannot state
  * here; TS = Rust is the parity fixture. Seed: FC_SEED, else random; printed. Cases: PBT_RUNS, else 1000.
  */
@@ -9,7 +9,7 @@ import path from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { layoutCrew, parseCrewModel } from '@/components/worldmap/crew-layout';
-import { DETAIL_KINDS, frameAxes, MAX_DETAIL_PARTS, parseDetails } from '@/components/worldmap/crew-detail';
+import { addressHash, DETAIL_KINDS, frameAxes, layoutDetails, MAX_DETAIL_PARTS, parseDetails, type DetailKind } from '@/components/worldmap/crew-detail';
 import { crewModelArbWith } from './crew-model-arb';
 
 const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
@@ -104,5 +104,68 @@ describe('crew detail properties', () => {
         expect(l.details.built).toBe(2299);
         expect(l.details.skipped).toBe(0);
         expect(l.details.instances.length).toBeGreaterThan(40000);
+    });
+});
+
+// P-CREWDETAIL-02. The kinds the crew publishes (builder packages/model/src/detail.ts DETAIL_KINDS, 2026-12-07),
+// and the fewest pieces each one's builder draws whatever its sizes: the same table as `minPieces` in
+// verification/lean/Verification/CrewDetail.lean.
+const CREW_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail'];
+const MIN_PIECES: Record<DetailKind, number> = {
+    hull_rib: 2, plating_band: 1, window_row: 2, antenna: 6, sensor_dish: 5, radiator_fin: 3, docking_port: 5, thruster: 5, truss: 9, beacon: 2, conduit: 3, hatch: 6,
+    vent_grille: 6, edge_light: 2, status_light: 2, gyro_housing: 7, address_plate: 4, hull_camera: 4, grapple_fixture: 7, robot_rail: 4,
+};
+
+describe('P-CREWDETAIL-02: every kind the crew publishes is drawn', () => {
+    it('the view knows exactly the crew\'s 20 kinds', () => {
+        expect([...DETAIL_KINDS].sort()).toEqual([...CREW_KINDS].sort());
+    });
+
+    it('a well-formed part of any kind, on a wing face, a plant module, the spine or the hub, is drawn with at least its fewest pieces, all finite', () => {
+        const part = fc.record({
+            kind: fc.constantFrom(...CREW_KINDS),
+            size: fc.tuple(fc.double({ min: -5, max: 400, noNaN: true }), fc.double({ min: -5, max: 300, noNaN: true }), fc.double({ min: -5, max: 60, noNaN: true })),
+            lit: fc.option(fc.double({ min: -1, max: 2, noNaN: true }), { nil: undefined }),
+            u: fc.double({ min: -1.5, max: 1.5, noNaN: true }),
+            across: fc.double({ min: -30, max: 30, noNaN: true }),
+            face: fc.constantFrom('inner', 'outer', 'side', undefined),
+            sign: fc.constantFrom(-1, 1),
+            x: fc.double({ min: -300, max: 300, noNaN: true }),
+            angle: fc.double({ min: -400, max: 400, noNaN: true }),
+            label: fc.option(fc.string({ maxLength: 40 }), { nil: undefined }),
+            parcel: fc.option(fc.string({ maxLength: 12 }), { nil: undefined }),
+        }, { requiredKeys: ['kind', 'size'] });
+        fc.assert(
+            fc.property(crewModelArbWith(1), part, fc.nat(), (model, raw, pick) => {
+                const m = parseCrewModel({ model })!;
+                const l = layoutCrew(m);
+                const areas = ['spine', 'hub', ...l.wings.map((w) => `wing:${w.id}`), ...(l.plant ? l.plant.modules.map((q) => `plant:${q.section}`) : [])];
+                const area = areas[pick % areas.length];
+                const files = parseDetails([{ area, parts: [raw] }])!;
+                expect(files[0].parts).toHaveLength(1);
+                const d = layoutDetails(l, files, new Map(m.wings.map((w) => [w.id, w.length])));
+                expect(d.built).toBe(1);
+                expect(d.skipped).toBe(0);
+                const want = MIN_PIECES[raw.kind as DetailKind];
+                if (d.instances.length < want) throw new Error(`${raw.kind} on ${area}: ${d.instances.length} pieces, want at least ${want}`);
+                for (const i of d.instances) if (![...i.m, ...i.color].every(Number.isFinite)) throw new Error(`${raw.kind} on ${area}: a non-finite piece`);
+            }),
+            opts,
+        );
+    });
+
+    it('an address plate\'s marks come from its label alone (the same label, the same marks), as the viewer reads it: label, else parcel', () => {
+        fc.assert(
+            fc.property(fc.string({ maxLength: 40 }), fc.option(fc.string({ maxLength: 12 }), { nil: undefined }), (label, parcel) => {
+                const h = addressHash(label);
+                expect(addressHash(label)).toBe(h);
+                expect(h >>> 0).toBe(h);
+                const [p] = parseDetails([{ area: 'hub', parts: [{ kind: 'address_plate', size: [2, 0.5, 0.1], label, parcel }] }])![0].parts;
+                expect(p.mark).toBe(String(label || parcel || ''));
+            }),
+            opts,
+        );
+        expect(addressHash('')).toBe(2166136261); // FNV-1a's offset basis
+        expect(addressHash('a')).toBe(0xe40c292c); // FNV-1a 32-bit test vector
     });
 });
