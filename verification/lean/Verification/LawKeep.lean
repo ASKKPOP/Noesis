@@ -84,6 +84,13 @@ theorem next_change_repairs (founding m : Nat → Option Nat) (t : Nat → Slot)
     boot founding (tableStep t c) c.id = memStep m c c.id := by
   cases c <;> simp [boot, tableStep, memStep, Change.id]
 
+/-- P-LAWKEEP-05: a voted constant is a slot that is only ever set (`keepConstant`), so after any
+amendments a boot gives each constant the value the engine has. -/
+theorem constants_kept (founding : Nat → Option Nat) (sets : List (Nat × Nat)) :
+    boot founding ((sets.map fun s => Change.set s.1 s.2).foldl tableStep empty)
+      = (sets.map fun s => Change.set s.1 s.2).foldl memStep founding :=
+  kept_after_any_changes founding _
+
 end LawKeep
 
 #print axioms LawKeep.kept_after_any_changes
@@ -91,3 +98,4 @@ end LawKeep
 #print axioms LawKeep.boot_twice
 #print axioms LawKeep.removed_stays_removed
 #print axioms LawKeep.next_change_repairs
+#print axioms LawKeep.constants_kept

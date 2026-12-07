@@ -15,6 +15,10 @@ import { LogosEngine } from '../../src/logos/engine.js';
 import { LawStore, type LawDb } from '../../src/logos/law-store.js';
 import { isLaw } from '../../src/logos/law-shape.js';
 import { AuditChain } from '../../src/audit/chain.js';
+import {
+    _resetPolisOverrides, getImportantJobBudgetWei, getUpkeepRateBps, getZoneTaxBps,
+    recordPolisOverride, subscribePolisOverrides,
+} from '../../src/civic/founding-law.js';
 import { appendLawTriggered } from '../../src/governance/appendLawTriggered.js';
 import type { Law } from '../../src/logos/types.js';
 
@@ -36,6 +40,7 @@ type Row = { law: unknown; removed: number };
 
 class FakeTable {
     rows = new Map<string, Row>();
+    constants = new Map<string, string>();
     failing = 0;
     db(): LawDb {
         const later = () => new Promise<void>((r) => setImmediate(r));
@@ -46,12 +51,17 @@ class FakeTable {
         return {
             execute: async (sql, v = []) => {
                 await hit();
+                if (sql.includes('INSERT INTO grid_polis_constants')) { this.constants.set(`${v[0]}|${v[1]}`, v[2] as string); return; }
                 if (!sql.includes('INSERT INTO grid_laws')) throw new Error(`unknown statement: ${sql}`);
                 // mysql2 returns a JSON column as a parsed value; the fake keeps the text a server would.
                 this.rows.set(`${v[0]}|${v[1]}`, { law: v[2], removed: v[3] as number });
             },
             query: async <T>(sql: string, v: unknown[] = []) => {
                 await hit();
+                if (sql.includes('FROM grid_polis_constants')) {
+                    return [...this.constants.entries()].filter(([k]) => k.startsWith(`${v[0]}|`))
+                        .map(([k, value]) => ({ const_key: k.slice(String(v[0]).length + 1), const_value: value })) as T[];
+                }
                 if (!sql.includes('FROM grid_laws')) throw new Error(`unknown statement: ${sql}`);
                 return [...this.rows.entries()]
                     .filter(([k]) => k.startsWith(`${v[0]}|`))
@@ -138,11 +148,58 @@ describe('laws that survive a restart', () => {
         expect((await boot(table)).logos.getLaw('law-1')).toEqual(law('law-1', 'info'));
     });
 
+    it(`P-LAWKEEP-05: a constant set by vote is in force after a restart (seed ${SEED}, ${RUNS} runs)`, async () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const key = fc.constantFrom('UPKEEP_RATE_BPS', 'IMPORTANT_JOB_BUDGET_WEI', 'ZONE_TAX_BPS.business', 'ZONE_TAX_BPS.new_zone', 'NOT_A_KEY', 'ZONE_TAX_BPS.BAD');
+        const value = fc.oneof(fc.nat(10_000), fc.constantFrom(0, -1, 1.5, Number.MAX_SAFE_INTEGER, 1e21, Number.NaN));
+        const step = fc.oneof(
+            { weight: 4, arbitrary: fc.record({ key, value, fails: fc.boolean() }) },
+            { weight: 2, arbitrary: fc.constant('restart' as const) },
+        );
+        const inForce = () => [getUpkeepRateBps(), String(getImportantJobBudgetWei()), getZoneTaxBps('business'), getZoneTaxBps('new_zone')];
+        const processStart = async (table: FakeTable) => {
+            _resetPolisOverrides();
+            const store = new LawStore(table.db(), GRID);
+            for (const [k, v] of await store.loadConstants()) recordPolisOverride(k, v);
+            const writes: Array<Promise<void>> = [];
+            subscribePolisOverrides((k, v) => writes.push(store.keepConstant(k, v)));
+            return writes;
+        };
+        await fc.assert(
+            fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 16 }), async (steps) => {
+                const table = new FakeTable();
+                let writes = await processStart(table);
+                /** Keys whose last write failed: a restart may give an older value of these. */
+                const lost = new Set<string>();
+                for (const s of [...steps, 'restart' as const]) {
+                    if (s === 'restart') {
+                        await Promise.all(writes);
+                        const before = inForce();
+                        writes = await processStart(table);
+                        if (lost.size === 0) expect(inForce()).toEqual(before);
+                        else lost.clear();
+                    } else {
+                        const accepted = Number.isInteger(s.value) && s.value >= 0 && !['NOT_A_KEY', 'ZONE_TAX_BPS.BAD'].includes(s.key);
+                        table.failing = accepted && s.fails ? 1 : 0;
+                        const count = writes.length;
+                        recordPolisOverride(s.key, s.value);
+                        await Promise.all(writes);
+                        expect(writes.length - count).toBe(accepted ? 1 : 0);   // only what took effect is kept
+                        if (accepted) { if (s.fails) lost.add(s.key); else lost.delete(s.key); }
+                    }
+                }
+                _resetPolisOverrides();
+            }),
+            { numRuns: RUNS, seed: SEED },
+        );
+        expect(err).toBeDefined();
+    }, 600_000);
+
     it('a law enacted by vote is in the engine and in the table before law.triggered is recorded', async () => {
         const table = new FakeTable();
         const { logos } = await boot(table);
         const audit = new AuditChain();
-        await appendLawTriggered(audit, { law: law('law-2', 'major'), enacted_by: 'collective', currentTick: 1, logos });
+        await appendLawTriggered(audit, { law: law('law-2', 'major'), proposalId: 'p1', enacted_by: 'collective', currentTick: 1, logos });
         expect([...table.rows.keys()]).toContain(`${GRID}|law-2`);          // kept already, no flush needed by the caller
         expect(audit.query({ eventType: 'law.triggered' })).toHaveLength(1);
         expect((await boot(table)).logos.getLaw('law-2')).toEqual(law('law-2', 'major'));

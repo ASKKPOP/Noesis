@@ -4,7 +4,8 @@
    `pending` is the writes the store has not yet done (they are done one at a time, in order).
    A write may fail (it is then logged and dropped); `lost` holds the ids whose last change is therefore
    not stored. A restart keeps the table, loses the pending writes, and boots from the founding laws with the
-   table read over them. `hist` lists every state of the engine since the last boot. *)
+   table read over them. A voted Polis constant (P-LAWKEEP-05) is the same shape: an id that is only ever
+   set, kept by the same ordered writes, over its founding value. `hist` lists every state of the engine since the last boot. *)
 EXTENDS Naturals, Sequences
 
 CONSTANTS Ids, Versions, MaxChanges, MaxBoots, MaxFails

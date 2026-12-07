@@ -148,6 +148,7 @@ export async function appendProposalTallied(
         }
         await appendLawTriggered(audit, {
             law,
+            proposalId: input.proposal_id,
             enacted_by: 'collective',
             currentTick: input.currentTick,
             logos: input.logos,

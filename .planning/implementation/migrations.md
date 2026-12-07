@@ -54,6 +54,8 @@ The grid test suite runs against a **mock mysql2 Pool** — no real SQL parsing.
 
 **105 `grid_laws` (D-LAW-01)**: one row per law changed since the config's founding laws (`law` JSON, or `removed = 1`), ids compared byte for byte. Read once at boot by `logos/law-store.ts`.
 
+**106 `grid_polis_constants` (D-LAW-01)**: one row per Polis constant set by vote, the number as text. Read at boot by the same store.
+
 ## 🔗 Related
 
 [[grid]] · [[deploy]] · [[economy]] · [[audit-allowlist]]

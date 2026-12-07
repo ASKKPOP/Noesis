@@ -301,6 +301,12 @@ export const UPKEEP_RATE_BPS = 200;
  * downstream reads go through getUpkeepRateBps() / getZoneTaxBps(zoneId), never the raw constant.
  */
 const polisOverrides = new Map<string, number>();
+let keepOverride: ((key: string, value: number) => void) | undefined;
+
+/** Keep every later override (D-LAW-01, P-LAWKEEP-05). Subscribe after the kept ones are recorded. */
+export function subscribePolisOverrides(keep: (key: string, value: number) => void): void {
+    keepOverride = keep;
+}
 
 /**
  * Record a Polis override of an amendable founding-law constant (ring-expansion `amend_law` hook).
@@ -311,6 +317,7 @@ export function recordPolisOverride(key: string, value: number): void {
     if (!Number.isInteger(value) || value < 0) return;
     if (key === 'UPKEEP_RATE_BPS' || key === 'IMPORTANT_JOB_BUDGET_WEI' || /^ZONE_TAX_BPS\.[a-z][a-z0-9_]{1,30}$/.test(key)) {
         polisOverrides.set(key, value);
+        keepOverride?.(key, value);
     }
 }
 
@@ -327,6 +334,7 @@ export function getImportantJobBudgetWei(): bigint | null {
 /** Test/replay isolation helper — clears all Polis overrides (production never calls this). */
 export function _resetPolisOverrides(): void {
     polisOverrides.clear();
+    keepOverride = undefined;
 }
 
 /** Read-through: the Polis override of UPKEEP_RATE_BPS if amended, else the constant default. */

@@ -2374,4 +2374,19 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS grid_laws`,
     },
+    {
+        // D-LAW-01: the Polis constants set by vote survive a restart too. The value is the number
+        // as text, so it reads back exactly as it was set.
+        version: 106,
+        name: 'grid_polis_constants',
+        up: `
+            CREATE TABLE IF NOT EXISTS grid_polis_constants (
+                grid_name   VARCHAR(63) NOT NULL,
+                const_key   VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                const_value VARCHAR(32) NOT NULL,
+                PRIMARY KEY (grid_name, const_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS grid_polis_constants`,
+    },
 ];

@@ -6,6 +6,9 @@
  * amended is stored whole, a law repealed is stored as a mark (`removed = 1`) so a repealed
  * founding law is not brought back by the config on the next boot.
  *
+ * The Polis constants a vote sets (tax and upkeep rates, the important-job budget) are kept the
+ * same way in `grid_polis_constants` (P-LAWKEEP-05).
+ *
  * Writes go one after the other, in the order of the changes (`queue`), so the row of a law is the
  * last change made to it. A failed write is logged and does not throw: the law is in force in
  * memory; the next change to that law writes it whole again.
@@ -50,17 +53,37 @@ export class LawStore {
         return { laws, removed };
     }
 
+    /** The constants the table holds, each with its last value. */
+    async loadConstants(): Promise<Array<[string, number]>> {
+        const rows = await this.db.query<{ const_key: string; const_value: string }>(
+            'SELECT const_key, const_value FROM grid_polis_constants WHERE grid_name = ?', [this.gridName]);
+        return rows.map((r) => [r.const_key, Number(r.const_value)]);
+    }
+
     /** Write one change after every earlier one. The returned promise never rejects. */
     keep(change: LawChange): Promise<void> {
         const [id, json, removed] = change.kind === 'set' ? [change.law.id, JSON.stringify(change.law), 0] : [change.id, null, 1];
-        const run = this.queue.then(() =>
-            this.db.execute(
-                'INSERT INTO grid_laws (grid_name, law_id, law, removed) VALUES (?, ?, ?, ?) ' +
-                'ON DUPLICATE KEY UPDATE law = VALUES(law), removed = VALUES(removed)',
-                [this.gridName, id, json, removed],
-            ),
-        ).catch((e: unknown) => {
-            console.error(`[logos] could not keep law ${id}: ${e instanceof Error ? e.message : String(e)}`);
+        return this.write(
+            `law ${id}`,
+            'INSERT INTO grid_laws (grid_name, law_id, law, removed) VALUES (?, ?, ?, ?) ' +
+            'ON DUPLICATE KEY UPDATE law = VALUES(law), removed = VALUES(removed)',
+            [this.gridName, id, json, removed],
+        );
+    }
+
+    /** As `keep`, for a Polis constant. */
+    keepConstant(key: string, value: number): Promise<void> {
+        return this.write(
+            `constant ${key}`,
+            'INSERT INTO grid_polis_constants (grid_name, const_key, const_value) VALUES (?, ?, ?) ' +
+            'ON DUPLICATE KEY UPDATE const_value = VALUES(const_value)',
+            [this.gridName, key, String(value)],
+        );
+    }
+
+    private write(what: string, sql: string, values: unknown[]): Promise<void> {
+        const run = this.queue.then(() => this.db.execute(sql, values)).catch((e: unknown) => {
+            console.error(`[logos] could not keep ${what}: ${e instanceof Error ? e.message : String(e)}`);
         });
         this.queue = run;
         return run;

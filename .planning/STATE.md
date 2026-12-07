@@ -331,6 +331,7 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 - Cause: `LogosEngine` was memory only; every restart returned to the config's founding laws (voted, amended and repealed laws lost).
 - `logos/law-store.ts`, table `grid_laws` (migration 105), `LogosEngine.subscribe/restore/flush`; `main.ts` restores after `bootstrap` and then keeps every change. `appendLawTriggered` and the operator law routes await the write. P-LAWKEEP-01..04.
 - Limits: a failed write is only logged; laws changed before the deploy are not recovered; a stored law shadows a later config edit of the same founding id.
+- Follow-up (same day): voted Polis constants were still memory only (`grid_polis_constants`, migration 106, P-LAWKEEP-05), and `law.triggered` of a bill with no `id` had no actor, could not be stored and left a hole in the audit chain (now named by the proposal, P-LAWSHAPE-03).
 
 ## Only a law enters the law engine — BUILT 2026-12-05 (found while fixing D-VOTE-01)
 - `appendLawTriggered` put every passed bill's JSON into `LogosEngine`. Now only `isLaw()` bodies (`grid/src/logos/law-shape.ts`). `law.triggered` and the bill bridges are unchanged. P-LAWSHAPE-01..03.
