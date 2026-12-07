@@ -5,7 +5,7 @@
  */
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { kidOf, kemKeyFromSeed, kemPublicJwk } from '../../src/crypto/suite.js';
-import type { BrainTokenRecord, BrainTokenStore } from '../../src/db/stores/brain-token-store.js';
+import type { BrainTokenRecord, BrainTokenStore, FirstKeyAllowance } from '../../src/db/stores/brain-token-store.js';
 
 export interface TestKey { readonly priv: KeyObject; readonly jwk: Record<string, string>; readonly alg: string }
 
@@ -63,19 +63,27 @@ export function kemBindBody(did: string, ed: TestKey, kemJwk: Record<string, str
     };
 }
 
-/** An in-memory BrainTokenStore: insert-once (keeping an ML-DSA key issued with, D-PQC-07), bind-once unless an administrator allowed the key (D-PQC-08), as brain-token-store.ts. */
+/**
+ * An in-memory BrainTokenStore: insert-once (keeping an ML-DSA key issued with, D-PQC-07), bind-once
+ * unless an administrator allowed the key (D-PQC-08), a first key only as an administrator allowed it
+ * (D-SEC-13), as brain-token-store.ts.
+ */
 export function memoryBrainStore() {
     const rows = new Map<string, BrainTokenRecord>();
+    const allowances = new Map<string, FirstKeyAllowance>();
     const store = {
         rows,
+        allowances,
         async insert(rec: BrainTokenRecord) { if (!rows.has(rec.brainDid)) rows.set(rec.brainDid, { ...rec, pqPublicKeyJwk: rec.pqPublicKeyJwk ? { ...rec.pqPublicKeyJwk } : null }); },
         async getByDid(did: string) { const r = rows.get(did); return r ? { ...r } : null; },
         async isRevoked(did: string) { return rows.get(did)?.revoked ?? false; },
         async revoke(did: string) { const r = rows.get(did); if (!r || r.revoked) return false; r.revoked = true; return true; },
+        // As the SQL: `pq_rebind_kid = kid OR (pq_public_key_jwk IS NULL AND pq_rebind_kid IS NULL)`.
         async bindPqKey(did: string, jwk: Record<string, unknown>, kid: string) {
             const r = rows.get(did);
             const bound = r?.pqPublicKeyJwk !== null && r?.pqPublicKeyJwk !== undefined;
-            if (!r || r.revoked || (bound && (r.pqRebindKid ?? null) !== kid)) return false;
+            const pinned = r?.pqRebindKid ?? null;
+            if (!r || r.revoked || !(pinned === kid || (!bound && pinned === null))) return false;
             r.pqPublicKeyJwk = { ...jwk };
             r.pqRebindKid = null;
             return true;
@@ -92,6 +100,16 @@ export function memoryBrainStore() {
             const r = rows.get(did);
             if (!r || r.revoked || r.pqPublicKeyJwk === null || r.pqPublicKeyJwk === undefined) return false;
             r.pqRebindKid = kid;
+            return true;
+        },
+        // D-SEC-13: as allowFirstKey / getFirstKeyAllowance / insertFirstKey.
+        async allowFirstKey(did: string, a: FirstKeyAllowance) { allowances.set(did, { ...a }); },
+        async getFirstKeyAllowance(did: string) { const a = allowances.get(did); return a ? { ...a } : null; },
+        async insertFirstKey(rec: BrainTokenRecord, x: string) {
+            const a = allowances.get(rec.brainDid);
+            if (!a || a.x !== x || rows.has(rec.brainDid)) return false;
+            rows.set(rec.brainDid, { ...rec, pqPublicKeyJwk: null, pqRebindKid: a.pqKid });
+            allowances.delete(rec.brainDid);
             return true;
         },
     };

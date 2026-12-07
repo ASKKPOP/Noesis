@@ -11,6 +11,8 @@
  *   7. SECURITY (D-SEC-05): public re-register cannot overwrite the key or un-revoke
  *   8. ROUTE_DID_POLICY has explicit entries for both new routes
  *   9. P-BRAINKEY-01 (D-PQC-01): a key derivable from the public DID is never bound
+ *  10. D-SEC-13: the mock Civic-DID names no Brain key, so a first registration takes only the
+ *      key a Portal administrator allowed (`allowFirstKey`); without one it is refused
  */
 
 import fc from 'fast-check';
@@ -23,7 +25,7 @@ import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { NousRegistry } from '../../src/registry/registry.js';
 import type { FastifyInstance } from 'fastify';
-import type { BrainTokenRecord } from '../../src/db/stores/brain-token-store.js';
+import type { BrainTokenRecord, FirstKeyAllowance } from '../../src/db/stores/brain-token-store.js';
 import { ROUTE_DID_POLICY } from '../../src/api/policy.js';
 import { didDerivedEd25519X } from '../../src/api/routes/brain-token.js';
 import { startSession } from '../../src/api/portal/auth.js';
@@ -40,8 +42,19 @@ const GOLDEN_DERIVED_X = 'LDc47xXUidX6u9XNP8EYiH8cLuq_5gUxrAiy1SE3MwU';
 
 function makeMockBrainTokenStore() {
     const store = new Map<string, BrainTokenRecord>();
+    const allowances = new Map<string, FirstKeyAllowance>();
 
     return {
+        // D-SEC-13: the first key of a Nous whose Civic-DID names none (as brain-token-store.ts).
+        async allowFirstKey(brainDid: string, a: FirstKeyAllowance): Promise<void> { allowances.set(brainDid, a); },
+        async getFirstKeyAllowance(brainDid: string): Promise<FirstKeyAllowance | null> { return allowances.get(brainDid) ?? null; },
+        async insertFirstKey(rec: BrainTokenRecord, x: string): Promise<boolean> {
+            const a = allowances.get(rec.brainDid);
+            if (!a || a.x !== x || store.has(rec.brainDid)) return false;
+            store.set(rec.brainDid, { ...rec, pqPublicKeyJwk: null, pqRebindKid: a.pqKid });
+            allowances.delete(rec.brainDid);
+            return true;
+        },
         async insert(rec: BrainTokenRecord): Promise<void> {
             const key = rec.brainDid;
             if (!store.has(key)) {
@@ -177,15 +190,20 @@ describe('POST /api/v1/brain/token/register — happy path', () => {
         const issued_at = now;
         const expires_at = now + 86400;
         const signature = signCanonical(BRAIN_DID, CIVIC_DID, publicKeyJwk, issued_at, expires_at);
+        const payload = { brain_did: BRAIN_DID, civic_did: CIVIC_DID, public_key_jwk: publicKeyJwk, issued_at, expires_at, signature };
 
-        const res = await app.inject({
-            method: 'POST',
-            url: '/api/v1/brain/token/register',
-            payload: { brain_did: BRAIN_DID, civic_did: CIVIC_DID, public_key_jwk: publicKeyJwk, issued_at, expires_at, signature },
-        });
+        // D-SEC-13: the Civic-DID names no Brain key and nobody allowed one — refused, nothing stored.
+        const refused = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', payload });
+        expect(refused.statusCode).toBe(403);
+        expect(refused.json()).toMatchObject({ error: 'brain_key_not_allowed' });
+        expect(await store.getByDid(BRAIN_DID)).toBeNull();
+
+        await store.allowFirstKey(BRAIN_DID, { x: publicKeyJwk.x, pqKid: null });
+        const res = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', payload });
 
         expect(res.statusCode).toBe(200);
         expect(res.json()).toMatchObject({ ok: true, brain_did: BRAIN_DID, expires_at });
+        expect(await store.getFirstKeyAllowance(BRAIN_DID)).toBeNull(); // used up
 
         // Verify the store was updated
         const rec = await store.getByDid(BRAIN_DID);
@@ -198,8 +216,9 @@ describe('POST /api/v1/brain/token/register — happy path', () => {
 describe('POST /api/v1/brain/token/register — error cases', () => {
     let app: FastifyInstance;
 
+    let store: ReturnType<typeof makeMockBrainTokenStore>;
     beforeAll(async () => {
-        ({ app } = buildTestApp({}));
+        ({ app, brainTokenStore: store } = buildTestApp({}));
         await app.ready();
     });
 
@@ -208,6 +227,7 @@ describe('POST /api/v1/brain/token/register — error cases', () => {
     it('invalid signature → 401', async () => {
         const now = Math.floor(Date.now() / 1000);
         const { publicKeyJwk, signCanonical } = generateBrainKeyPair();
+        await store.allowFirstKey(BRAIN_DID, { x: publicKeyJwk.x, pqKid: null }); // D-SEC-13: the key is allowed
         const issued_at = now;
         const expires_at = now + 86400;
         const signature = signCanonical(BRAIN_DID, CIVIC_DID, publicKeyJwk, issued_at, expires_at);
@@ -287,9 +307,10 @@ describe('P-BRAINKEY-01: a key derivable from the public DID is never bound (D-P
             expect(res.json()).toMatchObject({ error: 'brain_key_derivable' });
             expect(await brainStore.getByDid(brainDid)).toBeNull();
         }), { seed: SEED, numRuns: RUNS });
-        // Control: the Brain's own (random) key for the same citizenship still registers.
+        // Control: the Brain's own (random) key for the same citizenship still registers (allowed, D-SEC-13).
         const now = Math.floor(Date.now() / 1000);
         const own = generateBrainKeyPair();
+        await brainStore.allowFirstKey(BRAIN_DID, { x: own.publicKeyJwk.x, pqKid: null });
         const res = await app.inject({
             method: 'POST', url: '/api/v1/brain/token/register', remoteAddress: '192.0.2.1',
             payload: {
@@ -402,8 +423,9 @@ describe('POST /api/v1/brain/token — SECURITY (D-SEC-05): public register cann
         const brainDid = BRAIN_DID;
         const civicDid = CIVIC_DID;
 
-        // Step 1: legitimate first registration with key A.
+        // Step 1: legitimate first registration with key A (the key the administrator allowed, D-SEC-13).
         const keyA = generateBrainKeyPair();
+        await store.allowFirstKey(brainDid, { x: keyA.publicKeyJwk.x, pqKid: null });
         const sigA = keyA.signCanonical(brainDid, civicDid, keyA.publicKeyJwk, now, now + 86400);
         const reg1 = await app.inject({
             method: 'POST',

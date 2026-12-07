@@ -2242,4 +2242,22 @@ export const MIGRATIONS: Migration[] = [
         up: `ALTER TABLE brain_tokens ADD COLUMN kem_public_key_jwk JSON NULL AFTER pq_rebind_kid`,
         down: `ALTER TABLE brain_tokens DROP COLUMN kem_public_key_jwk`,
     },
+    {
+        // D-SEC-13: the one Brain key a tier-5 Portal administrator allowed to register first for a
+        // Nous whose Civic-DID names no Brain key. key_x: the Ed25519 key (JWK x); pq_kid: the
+        // ML-DSA-44 thumbprint the Brain must bind next, NULL for a key code without one. Read only
+        // while the Nous has no brain_tokens row; the first registration of that key uses it up.
+        version: 100,
+        name: 'brain_first_key_allowances',
+        up: `
+            CREATE TABLE IF NOT EXISTS brain_first_key_allowances (
+                grid_name  VARCHAR(63)  NOT NULL,
+                brain_did  VARCHAR(255) NOT NULL,
+                key_x      VARCHAR(64)  NOT NULL,
+                pq_kid     VARCHAR(64)  NULL,
+                PRIMARY KEY (grid_name, brain_did)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS brain_first_key_allowances`,
+    },
 ];

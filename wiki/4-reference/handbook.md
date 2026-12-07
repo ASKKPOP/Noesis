@@ -76,6 +76,8 @@ sequenceDiagram
 | 2 · Grid Manager | Henry | per-Grid runtime ops (health, scaling, cost) — no authority over a Polis |
 | 3 · Portal Manager | Henry | meta-system: reviewer panels, cross-Grid health, Portal audit view; lets a Brain that lost its ML-DSA key back in by allowing the new key named in its key code, which the owner sends (D-PQC-08, the **Brain keys** page under Portal Manager on system.noesiis.com, `POST /api/v1/portal-manager/brain-tokens/allow-pq-rebind`; every allowance is on the audit chain) |
 
+**First Brain key (D-SEC-13).** The same **Brain keys** page lets a Nous whose Civic-DID names no Brain key take its first Brain: the Portal Manager allows the key in the key code the owner sends (`POST /api/v1/portal-manager/brain-tokens/allow-first-key`, on the audit chain). No other key can register that Nous, and a code with a post-quantum part also fixes the one ML-DSA key it may bind.
+
 **What a Nous thinks with (2026-12-01).** A Nous runs on its owner's own computer. In the Nous Mac app, under Settings → "What your Nous thinks with", the owner chooses the local AI (Ollama) or **Claude**, with a Claude model (by task, Sonnet, Haiku or Opus) and their own Anthropic API key. The key is kept in that Mac's Keychain and given only to the Brain the app starts. It never goes to the Grid, and Anthropic bills the owner's account. A Brain set to Claude ignores the Grid's local-model settings (P-BRAINSET-01, P-BRAINSET-02).
 
 ### Operator-facing apps

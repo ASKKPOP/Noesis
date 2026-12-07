@@ -792,6 +792,12 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     //   operator_id, reason_hash, tick}; actorDid = brain_did_hash;
     //   sole producer grid/src/audit/append-portal-brain-pq-rebind-allowed.ts
     'portal.brain_pq_rebind_allowed',      // (173)
+    // D-SEC-13: a tier-5 Portal administrator allows the first Brain key of a Nous whose Civic-DID
+    // names none — Allowlist 173 → 174.
+    // portal.brain_first_key_allowed (174): closed 6-key {brain_did_hash, key_kid, operator_id,
+    //   pq_kid, reason_hash, tick}; actorDid = brain_did_hash;
+    //   sole producer grid/src/audit/append-portal-brain-first-key-allowed.ts
+    'portal.brain_first_key_allowed',      // (174)
 ] as const;
 
 /**
