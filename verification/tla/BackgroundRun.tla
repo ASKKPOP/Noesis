@@ -41,7 +41,7 @@ Resume == IF brains = 1 THEN /\ record' = TRUE /\ UNCHANGED brains
           ELSE IF other THEN UNCHANGED <<brains, record>>
           ELSE /\ brains' = brains + 1 /\ record' = TRUE   \* a start adds a process
 
-\* the app opens with or without its window (macOS opens none when it was closed at the last quit)
+\* the app opens with or without its window (a launch without the "open application" event makes none)
 Open == /\ Busy /\ ~appOpen /\ appOpen' = TRUE /\ Tick /\ window' \in BOOLEAN
         /\ IF keep THEN Resume ELSE UNCHANGED <<brains, record>>
         /\ UNCHANGED <<keep, keepOnQuit, other, otherStopped>>
