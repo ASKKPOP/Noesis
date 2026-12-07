@@ -1,5 +1,5 @@
 /**
- * Laws that survive a restart (P-LAWKEEP-01..05). Models: verification/tla/LawKeep.tla,
+ * Laws that survive a restart (P-LAWKEEP-01..06). Models: verification/tla/LawKeep.tla,
  * verification/lean/Verification/LawKeep.lean.
  *
  * The real LogosEngine and LawStore run over a fake database that keeps its table across
@@ -15,6 +15,10 @@ import { LogosEngine } from '../../src/logos/engine.js';
 import { LawStore, type LawDb } from '../../src/logos/law-store.js';
 import { isLaw } from '../../src/logos/law-shape.js';
 import { AuditChain } from '../../src/audit/chain.js';
+import {
+    _resetPolisOverrides, enactPolisOverride, getImportantJobBudgetWei, getUpkeepRateBps, getZoneTaxBps,
+    recordPolisOverride, subscribePolisOverrides,
+} from '../../src/civic/founding-law.js';
 import { appendLawTriggered } from '../../src/governance/appendLawTriggered.js';
 import { GovernanceEngine } from '../../src/governance/engine.js';
 import { createInMemoryStore } from '../../src/governance/store.js';
@@ -40,6 +44,7 @@ type Row = { law: string | null; removed: number; founding_hash: string | null; 
 
 class FakeTable {
     rows = new Map<string, Row>();
+    constants = new Map<string, string>();
     failing = 0;
     db(): LawDb {
         const hit = async () => {
@@ -49,7 +54,9 @@ class FakeTable {
         return {
             execute: async (sql, v = []) => {
                 await hit();
-                if (sql.includes('INSERT INTO grid_laws')) {
+                if (sql.includes('INSERT INTO grid_polis_constants')) {
+                    this.constants.set(`${v[0]}|${v[1]}`, v[2] as string);
+                } else if (sql.includes('INSERT INTO grid_laws')) {
                     this.rows.set(`${v[0]}|${v[1]}`, { law: v[2] as string | null, removed: v[3] as number, founding_hash: v[4] as string | null, superseded: 0 });
                 } else if (sql.includes('UPDATE grid_laws SET superseded = 1')) {
                     this.rows.get(`${v[0]}|${v[1]}`)!.superseded = 1;
@@ -57,6 +64,10 @@ class FakeTable {
             },
             query: async <T>(sql: string, v: unknown[] = []) => {
                 await hit();
+                if (sql.includes('FROM grid_polis_constants')) {
+                    return [...this.constants.entries()].filter(([k]) => k.startsWith(`${v[0]}|`))
+                        .map(([k, value]) => ({ const_key: k.slice(String(v[0]).length + 1), const_value: value })) as T[];
+                }
                 if (!sql.includes('FROM grid_laws')) throw new Error(`unknown statement: ${sql}`);
                 return [...this.rows.entries()]
                     .filter(([k]) => k.startsWith(`${v[0]}|`))
@@ -209,14 +220,84 @@ describe('laws that survive a restart', () => {
         expect((await boot(table)).getLaw('law-2')).toEqual(law('law-2', 'major'));
     });
 
+    it(`P-LAWKEEP-06: a voted constant takes effect only once stored, and is in force after a restart (seed ${SEED}, ${RUNS} runs)`, async () => {
+        const key = fc.constantFrom('UPKEEP_RATE_BPS', 'IMPORTANT_JOB_BUDGET_WEI', 'ZONE_TAX_BPS.business', 'ZONE_TAX_BPS.new_zone', 'NOT_A_KEY', 'ZONE_TAX_BPS.BAD');
+        const value = fc.oneof(fc.nat(10_000), fc.constantFrom(0, -1, 1.5, Number.MAX_SAFE_INTEGER, 1e21, Number.NaN));
+        const step = fc.oneof(
+            { weight: 4, arbitrary: fc.record({ key, value, fails: fc.boolean() }) },
+            { weight: 2, arbitrary: fc.constant('restart' as const) },
+        );
+        const inForce = () => [getUpkeepRateBps(), String(getImportantJobBudgetWei()), getZoneTaxBps('business'), getZoneTaxBps('new_zone')];
+        const processStart = async (table: FakeTable) => {
+            _resetPolisOverrides();
+            const store = new LawStore(table.db(), GRID, FOUNDING);
+            for (const [k, v] of await store.loadConstants()) recordPolisOverride(k, v);
+            subscribePolisOverrides((k, v) => store.saveConstant(k, v));
+        };
+        await fc.assert(
+            fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 16 }), async (steps) => {
+                const table = new FakeTable();
+                await processStart(table);
+                for (const s of [...steps, 'restart' as const]) {
+                    const before = inForce();
+                    if (s === 'restart') {
+                        await processStart(table);
+                        expect(inForce()).toEqual(before);
+                        continue;
+                    }
+                    const accepted = Number.isInteger(s.value) && s.value >= 0 && !['NOT_A_KEY', 'ZONE_TAX_BPS.BAD'].includes(s.key);
+                    table.failing = accepted && s.fails ? 1 : 0;
+                    if (table.failing) {
+                        await expect(enactPolisOverride(s.key, s.value)).rejects.toThrow('connection lost');
+                        expect(inForce()).toEqual(before);
+                    } else {
+                        await enactPolisOverride(s.key, s.value);
+                        if (accepted) expect(table.constants.get(`${GRID}|${s.key}`)).toBe(String(s.value));
+                        else expect(inForce()).toEqual(before);
+                    }
+                }
+                _resetPolisOverrides();
+            }),
+            { numRuns: RUNS, seed: SEED },
+        );
+    }, 600_000);
+
+    it('P-LAWKEEP-06: a vote that amends a rate is not counted until the rate is stored', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        _resetPolisOverrides();
+        const table = new FakeTable();
+        const store = new LawStore(table.db(), GRID, FOUNDING);
+        subscribePolisOverrides((k, v) => store.saveConstant(k, v));
+        const audit = new AuditChain();
+        const votes = createInMemoryStore(GRID);
+        const engine = new GovernanceEngine(audit, votes, { count: 1 } as unknown as NousRegistry, await boot(table));
+        engine.attachRingExpansion({ amendConstant: (k, v) => recordPolisOverride(k, v) });
+        await votes.insertProposal({ proposal_id: 'p1', proposer_did: 'did:noesis:ada', title_hash: 'h'.repeat(32), body_text: JSON.stringify({ action: 'amend_law', key: 'UPKEEP_RATE_BPS', value: 321 }), quorum_pct: 50, supermajority_pct: 67, deadline_tick: 1, opened_at_tick: 0 });
+        await votes.insertBallotCommit({ proposal_id: 'p1', voter_did: 'did:noesis:ada', commit_hash: 'c'.repeat(64), committed_tick: 0 });
+        await votes.updateBallotReveal({ proposal_id: 'p1', voter_did: 'did:noesis:ada', choice: 'yes', nonce: 'ab'.repeat(16), revealed_tick: 2 });
+        const before = getUpkeepRateBps();
+
+        table.failing = 1;
+        await engine.onTickClosed(2);
+        expect((await votes.getProposal('p1'))!.status).toBe('open');
+        expect(getUpkeepRateBps()).toBe(before);
+
+        await engine.onTickClosed(3);
+        expect((await votes.getProposal('p1'))!.status).toBe('tallied');
+        expect(getUpkeepRateBps()).toBe(321);
+        expect(table.constants.get(`${GRID}|UPKEEP_RATE_BPS`)).toBe('321');
+        expect(audit.query({ eventType: 'law.triggered' })[0]!.actorDid).toBe('p1');   // a bill with no id
+        _resetPolisOverrides();
+    });
+
     it('appendLawTriggered stores the law before it records the enactment', async () => {
         const table = new FakeTable();
         const logos = await boot(table);
         const audit = new AuditChain();
         table.failing = 1;
-        await expect(appendLawTriggered(audit, { law: law('law-2', 'major'), enacted_by: 'collective', currentTick: 1, logos })).rejects.toThrow();
+        await expect(appendLawTriggered(audit, { law: law('law-2', 'major'), enacted_by: 'collective', currentTick: 1, logos, proposalId: 'p1' })).rejects.toThrow();
         expect(audit.query({ eventType: 'law.triggered' })).toHaveLength(0);
-        await appendLawTriggered(audit, { law: law('law-2', 'major'), enacted_by: 'collective', currentTick: 2, logos });
+        await appendLawTriggered(audit, { law: law('law-2', 'major'), enacted_by: 'collective', currentTick: 2, logos, proposalId: 'p1' });
         expect((await boot(table)).getLaw('law-2')).toEqual(law('law-2', 'major'));
     });
 

@@ -84,7 +84,7 @@ describe('what a passed bill puts into the law engine', () => {
                 let tick = 0;
                 for (const { isLaw, body } of bills) {
                     const parsed = JSON.parse(JSON.stringify(body)); // as the tally parses body_text
-                    await appendLawTriggered(audit, { law: parsed, enacted_by: 'collective', currentTick: ++tick, logos });
+                    await appendLawTriggered(audit, { law: parsed, proposalId: `proposal-${++tick}`, enacted_by: 'collective', currentTick: tick, logos });
                     if (isLaw) { expected.set(parsed.id, parsed); reached.laws++; } else reached.notLaws++;
 
                     // P-LAWSHAPE-01: only laws are in the engine, and evaluating them never throws.
@@ -95,7 +95,11 @@ describe('what a passed bill puts into the law engine', () => {
                     expect(logos.getLaw(undefined as never)).toBeUndefined();
                     expect(() => logos.evaluate({ action_type: 'a', actor_did: 'd', actor_role: role, a: 1 })).not.toThrow();
                     // P-LAWSHAPE-03: law or not, the enactment is recorded once, as before.
-                    expect(audit.query({ eventType: 'law.triggered' })).toHaveLength(tick);
+                    const records = audit.query({ eventType: 'law.triggered' });
+                    expect(records).toHaveLength(tick);
+                    // …and names the bill's own id, else the proposal, so it can always be stored.
+                    const name = typeof parsed.id === 'string' && parsed.id !== '' ? parsed.id : `proposal-${tick}`;
+                    expect([records.at(-1)!.actorDid, records.at(-1)!.payload['law_id']]).toEqual([name, name]);
                 }
             }),
             { numRuns: RUNS, seed: SEED },

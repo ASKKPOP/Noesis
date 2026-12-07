@@ -56,6 +56,8 @@ The grid test suite runs against a **mock mysql2 Pool** — no real SQL parsing.
 
 **106 `grid_laws_config_edits` (D-LAW-02)**: `founding_hash` (the config law a change was made over) and `superseded`. A Grid older than 106 ignores both, so it would apply superseded rows.
 
+**107 `grid_polis_constants` (D-LAW-02)**: the constants a vote sets (`amend_law`), one row per Grid and key, the value as text. Read once at boot by `logos/law-store.ts`.
+
 ## 🔗 Related
 
 [[grid]] · [[deploy]] · [[economy]] · [[audit-allowlist]]

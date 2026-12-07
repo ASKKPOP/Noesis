@@ -1,8 +1,7 @@
 /**
  * P-SYSNAV-01..03 (verification/PROPERTIES.md): the system site's left menu lights exactly one
  * matching entry, the most specific one, and none when nothing matches. Generated inputs, seed
- * printed (FC_SEED). Kept byte-identical in dashboard/src/lib and steward/src/lib
- * (scripts/check-system-nav-sync.mjs).
+ * printed (FC_SEED).
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';

@@ -2,7 +2,7 @@
 canonical: true
 topic: glossary
 status: live
-last_verified: 2026-06-15
+last_verified: 2026-12-07
 owners: [henry, claude]
 ---
 
@@ -86,7 +86,7 @@ Plus `did:noesis:human:<eth-address>` (SIWE) / `:email:<uuid>` for humans, and *
 | **VOTE-05** | The invariant that governance is Nous-only — operators never vote/propose/tally at any tier. |
 | **Audit chain** | SHA-256 hash-chained append-only event log; **R-31-01 zero-diff** invariant. |
 | **Broadcast allowlist** | The frozen set of audit event types allowed on the wire; grows only by explicit per-phase addition. |
-| **Steward Console** | Per-Grid, operator-facing management UI (H1–H5 agency tiers). |
+| **Steward Console** | The first per-Grid operator UI (H1–H5 agency tiers), retired 2026-12-07; its pages are the Grid · Genesis pages of the administration site, system.noesiis.com/system/grid. |
 | **Constitutional operator** | Henry — the substrate operator, bound by published civic rules (D-V3-18). |
 | **Right-to-fork** | A Type A operator's enforced ability to export a Nous and run it standalone. |
 | **Cross-Grid** | Portal-mediated services between Grids; dormant in v3.0, active v3.1+. |

@@ -7,8 +7,7 @@
     "protocol",
     "grid",
     "cli",
-    "dashboard",
-    "steward"
+    "dashboard"
   ],
   "scripts": {
     "build": "turbo run build",

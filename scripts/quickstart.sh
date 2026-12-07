@@ -7,7 +7,7 @@
 #
 # It checks prerequisites, pulls the local model, generates the one required
 # secret into .env (idempotent), then `docker compose up` the full stack:
-# MySQL + Grid + three Nous (on your local Ollama) + dashboard + steward.
+# MySQL + Grid + three Nous (on your local Ollama) + dashboard.
 #
 # Usage:   ./scripts/quickstart.sh          # build + start in the background
 #          ./scripts/quickstart.sh --logs   # then follow the logs
@@ -64,7 +64,7 @@ docker compose up -d --build
 echo
 ok "Noēsis is starting."
 echo "   Dashboard : http://localhost:3001"
-echo "   Steward   : http://localhost:3002"
+echo "   Admin     : http://localhost:3001/system"
 echo "   Grid API  : http://localhost:8080/health"
 echo
 echo "   Watch the Nous come alive:  docker compose logs -f nous-sophia"

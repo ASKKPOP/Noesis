@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · walkways in the halls; every parcel named on both sides of its wing</h2>
+  <p class="sub">Class B — the walkway rule’s scope (halls). Operator, 2026‑12‑07: “keep going build without my confirm until tomorrow”.</p>
+  <ul>
+    <li><b>Hall walkways</b>: the walkway check, run on the halls, found 36 gallery seats in the Polis chamber (rows 0.4 m apart) and one seat in the Civic Center with no 0.6 m walkway. Lead-only run <code>x8vqads8hwsv</code>, Genesis <code>9e46afd</code>: the four gallery rows stand 1.2 m apart (64 seats moved along x only) and the Civic Center reading table with its six seats stands 0.45 m further from its screen. Nothing added or removed. Builder PR 123 (<code>712d4eb</code>) then holds every hall to <code>interior.reach</code>, base halls included.</li>
+    <li><b>Verification</b>: P‑REACH‑06 (a hall’s file gets exactly the rule’s answer for its own room). TLA+ N/A (V‑9.2). Lean: <code>verdict_kind_free</code>, <code>verdict_room</code>, <code>verdict_none_iff</code>, built clean twice, no sorry/admit/axiom. Generated-input test through the real checker: 1,000 cases × 2 seeds (20261207, 7), all 18 halls. Each leg broken once and caught. The running crewd refuses the old gallery layout (checked with a dry run).</li>
+    <li><b>Both sides</b>: lead-only run <code>jmngdilj7h9w</code>, Genesis <code>f59d288</code>: each parcel’s address plate, status light and edge lights mirrored onto its wing’s other long side, append only, +481 parts (115 plates, 115 status lights, 251 edge lights). Draw 19.62 of 32 MW. Live checked twice: 0 failed, 115 definitions, inside file 401.</li>
+    <li><b>Report</b>: step 3b was already closed on 2026‑12‑06; the status row said otherwise and is corrected.</li>
+    <li><b>Errors (studio)</b>: one crew run (<code>oueggsj7vzej</code>) ended with nothing landed because the land command carried a wrong argument and was chained with the run’s end. The answer “9 plant rooms” sent to the first Mac (#501) was too fast and was withdrawn (#507).</li>
+    <li><b>Not done</b>: plan C. Since D‑MAP‑03 wing F’s rooms are 4 × 107.5 m, 3 × 143.3 m and 2 × 215 m; the chosen plan (four 107.5 m modules, three decks each, beside a 170 m spine section) holds 12 equal rooms, not these nine. It waits for the operator’s choice and for the first Mac’s “392 live”. The published checker count still shows 115 walkway results until the next land (the halls’ ten are added then).</li>
+  </ul>
+
   <h2>studio — 2026‑12‑06 · hull kinds and published parcel definitions (build plan steps 4 and 9)</h2>
   <p class="sub">Class B — pure logic (the hull-parcel rule and the public projection of a definition). Operator: “keep going, build step 9 and step 4 hull kinds”. Decision D‑V3‑52.</p>
   <ul>
@@ -171,13 +182,14 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
-  <h2>Session 110 — 2026‑12‑06 · connectors from chat (P-CHATCONN-01…03)</h2>
+  <h2>Session 111 — 2026‑12‑06 · connectors from chat (P-CHATCONN-01…03)</h2>
   <p class="sub">Class A (behaviour over time: ask, confirm on the next turn, apply). Operator: build the connectors-from-chat PR, the last open gap of step 04 of the chat control plan (D-MIND-16 said "connectors are not changed from chat").</p>
   <ul>
     <li><b>Built</b>: two stream-only own tools in both Brains, <code>my_connector_add</code> and <code>my_connector_remove</code> (<code>brain/src/noesis_brain/tools/own.py</code>, <code>brain-rs/server/src/own_tools.rs</code>), after <code>my_settings_set</code> and shaped like it: the tool checks the input (name, one of package or command, args, secret <i>variable names</i> only, allow patterns), changes nothing, and asks the owner; the next stream turn whose text is exactly <code>Yes, change it</code> sends one <code>connector</code> event with no model call. One pending slot per Brain shared with settings. The Mac app (<code>ChatActions.swift</code> <code>ChatConnector.apply</code>, <code>AppModel.applyChatConnector</code>) writes <code>mcp.json</code> through the existing pure <code>Connectors</code> functions, opens the Add connector sheet prefilled when the connector needs secrets (nothing is written until the owner types the values), deletes only the removed connector's own secrets, says one line in the chat and restarts a running Brain. Spec: <code>docs/superpowers/specs/2026-12-06-connectors-from-chat-design.md</code>.</li>
     <li><b>No secret value through chat</b> (P-CHATCONN-02): the tools take <code>[A-Z_][A-Z0-9_]{0,63}</code> names, each once; the question and the event carry those names and never a value.</li>
     <li><b>Python first</b>: the fixture <code>brain/parity/fixtures/grid_chat.json</code> was re-recorded (new scenario <code>off_grid_stream_connector</code>; the two new tool specs appear in every stream tool list); Rust replays it byte for byte.</li>
     <li><b>Mistakes on the way</b>: on both Brains the "accept a lowercase secret name" mutant was first unreached because every generated bad secret failed for another reason; the generators gained names that start like a valid one (<code>Ghp_abc123</code>, <code>_token</code>) and the mutant then fails on every seed. The Swift sheet split a prefilled arg that held a space; it now keeps the asked args exactly.</li>
+    <li><b>Merged with PR 406</b> (connector on/off from chat, another session, same day): <code>my_settings_set</code> keeps <code>connector_on</code> / <code>connector_off</code> and now points at <code>my_connector_add</code> / <code>my_connector_remove</code> for adding and removing; both go through the one <code>propose</code> slot; the fixture <code>grid_chat.json</code> was re-recorded from Python after the merge and every leg rerun (seed 31337).</li>
   </ul>
 <pre>Class: A
 Property        TLA+ ChatConnector.tla                                   Lean ChatConnector.lean                                          PBT (cases x seeds)                      Mutation caught
@@ -191,6 +203,20 @@ P-CHATCONN-03   AddWithSecretsWaitsForTyping, RemoveKeepsShared,          add_li
 TLC bounds: 2 connector names, 2 secret names, 2 values, 7 turns, CHECK_DEADLOCK FALSE: 38,797,152 states generated, 7,178,504 distinct, depth 11, 2 clean runs. Lean: 17 headline theorems (21 with helpers), lake build clean twice, no sorry, standard axioms only.
 Property tests: Python 2 seeds by the worker + seed 4242 by me, Rust 2 seeds + 4242, Swift 2 seeds; every planned mutant caught on each leg. Parity: grid_chat.json re-recorded, Rust grid_chat_parity replay passed (byte-identical). Gates: check-verification.mjs OK (462 properties), check-wiki.mjs clean.
 Not verified: the installed app and the sheet's live behaviour (pure functions tested only); production. tool_start lines and the chat journal still repeat the model's raw input, so a value the model types is shown and journaled even though the tool refuses it. The TLA+ model abstracts the input checks (it takes any name and secret set the constants allow) and the Lean model does not run the real JSON parsing; only the property tests run the code.</pre>
+  <h2>Session 110 — 2026‑12‑06 · a voted rate survives a restart; no hole in the audit chain (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (tax, voting, audit chain). Two gaps left after Sessions 108–109.</p>
+  <ul>
+    <li><b>Rates</b>: the numbers a vote sets (upkeep rate, zone tax, important-job budget) were memory only. They are now stored first (migration 107); the vote stays open until then, and a restart keeps them.</li>
+    <li><b>Audit hole</b>: a passed bill with no id was recorded with no actor, which MySQL cannot store. It is now recorded under its proposal id.</li>
+    <li><b>Left</b>: no live vote was run on production; a later change of a default rate in the code does not override a voted value; the TLA+ model covers a constant as a set-only law id, not as its own variable.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean       PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-06    Synced, OnlySavedInForce,           constants_kept          10,000 x 10          PBT (applied before stored; tally does not store),
+                TalliedWasSaved                                                                  TLA+ and Lean (failed write applied)
+P-LAWSHAPE-03   LawShape (records named)            record_named            10,000 x 10          PBT, TLA+, Lean (unnamed record)
+Real MySQL 8.0: migrations to 107; a rate set by a real vote is in force after a restart and the audit chain verifies.</pre>
+
   <h2>Session 109 — 2026‑12‑06 · a law that cannot be stored is not made; a config edit wins (D‑LAW‑02)</h2>
   <p class="sub">Class A, correctness-critical (zone law, voting). Operator: “fix” the two limits of Session 108.</p>
   <ul>
