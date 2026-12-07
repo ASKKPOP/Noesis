@@ -4,7 +4,7 @@
 //! The layout is one definition: `tests/parity.rs` (mod crew) replays the TypeScript's answers.
 //! A plant module's parts (area `plant:<n>`) are placed like a wing face's on a straight box ([`plant_frame`]).
 //! Pure (no Bevy). Property P-CREWDETAIL-01 (verification/PROPERTIES.md) is about the TS parse;
-//! P-CREWDETAIL-02: all 20 kinds the crew publishes are drawn.
+//! P-CREWDETAIL-02: all 23 kinds the crew publishes are drawn.
 
 use crate::crew_layout::{plant_point, radial, CrewLayout, PlantLayout, PlantModuleLayout, WingLayout, DEG, V3};
 use serde::{Deserialize, Serialize};
@@ -369,6 +369,32 @@ fn build_kind(o: &mut Out, f: &M4, p: &DetailPart, s: V3, lit: f64, seg: usize) 
                 o.bx(f, Finish::Nozzle, [-a / 2.0 + (i as f64 + 0.5) * a / m as f64, 0.0, c * 0.97], [0.15f64.min(a / 4.0), b * 0.5, c * 0.06], None);
             }
         }
+        "star_tracker" => {
+            let s = a.min(b);
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.075], [a, b, c * 0.15], None);
+            o.bx(f, Finish::Frame, [0.0, 0.0, c * 0.25], [a * 0.6, b * 0.6, c * 0.2], None);
+            o.cyl(f, Prim::Tube, Finish::Plate, [0.0, 0.0, c * 0.675], Axis::Out, s * 0.3, c * 0.65, None);
+            o.cyl(f, Prim::Cyl, Finish::Nozzle, [0.0, 0.0, c * 0.38], Axis::Out, s * 0.22, c * 0.06, None);
+        }
+        "laser_link" => {
+            let (s, r) = (a.min(b), (b * 0.28).min(c * 0.3));
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.05], [a, b, c * 0.1], None);
+            o.cyl(f, Prim::Cyl, Finish::Frame, [0.0, 0.0, c * 0.2], Axis::Out, s * 0.2, c * 0.2, None);
+            for e in [-1.0, 1.0] {
+                o.bx(f, Finish::Frame, [0.0, e * b * 0.35, c * 0.5], [a * 0.2, b * 0.1, c * 0.4], None);
+            }
+            o.cyl(f, Prim::Cyl, Finish::Plate, [-a * 0.02, 0.0, c * 0.7], Axis::Along, r, a * 0.96, None);
+            o.cyl(f, Prim::Cyl, Finish::Nozzle, [a * 0.48, 0.0, c * 0.7], Axis::Along, r * 0.8, a * 0.04, None);
+        }
+        "power_coupling" => {
+            let s = a.min(b);
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.1], [a, b, c * 0.2], None);
+            o.bx(f, Finish::Plate, [0.0, 0.0, c * 0.45], [a * 0.8, b * 0.8, c * 0.5], None);
+            o.cyl(f, Prim::Cyl, Finish::Nozzle, [0.0, 0.0, c * 0.8], Axis::Out, s * 0.28, c * 0.2, None);
+            for e in [-1.0, 1.0] {
+                o.cyl(f, Prim::Cyl, Finish::Frame, [e * a * 0.3, 0.0, c * 0.85], Axis::Out, s * 0.05, c * 0.3, None);
+            }
+        }
         _ => {}
     }
 }
@@ -435,10 +461,11 @@ pub fn axis_frame(r: f64, ang_deg: f64, x: f64) -> M4 {
     basis(XAX, [0.0, ang.cos(), ang.sin()], radial(r, ang, x))
 }
 
-/// The 20 kinds the crew publishes (builder model/src/detail.ts), all drawn (P-CREWDETAIL-02).
-pub const KINDS: [&str; 20] = [
+/// The 23 kinds the crew publishes (builder model/src/detail.ts), all drawn (P-CREWDETAIL-02).
+pub const KINDS: [&str; 23] = [
     "hull_rib", "plating_band", "window_row", "antenna", "sensor_dish", "radiator_fin", "docking_port", "thruster", "truss", "beacon", "conduit", "hatch",
     "vent_grille", "edge_light", "status_light", "gyro_housing", "address_plate", "hull_camera", "grapple_fixture", "robot_rail",
+    "star_tracker", "laser_link", "power_coupling",
 ];
 
 /// Every part of every file, placed and built (crew-detail.ts `layoutDetails`). Pure.
@@ -533,9 +560,10 @@ mod props {
     use proptest::prelude::*;
     use proptest::test_runner::RngSeed;
 
-    const MIN_PIECES: [(&str, usize); 20] = [
+    const MIN_PIECES: [(&str, usize); 23] = [
         ("hull_rib", 2), ("plating_band", 1), ("window_row", 2), ("antenna", 6), ("sensor_dish", 5), ("radiator_fin", 3), ("docking_port", 5), ("thruster", 5), ("truss", 9), ("beacon", 2), ("conduit", 3), ("hatch", 6),
         ("vent_grille", 6), ("edge_light", 2), ("status_light", 2), ("gyro_housing", 7), ("address_plate", 4), ("hull_camera", 4), ("grapple_fixture", 7), ("robot_rail", 4),
+        ("star_tracker", 4), ("laser_link", 6), ("power_coupling", 5),
     ];
     const ID: M4 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
 
@@ -559,10 +587,10 @@ mod props {
     proptest! {
         #![proptest_config(ProptestConfig { cases: cases(), rng_seed: RngSeed::Fixed(seed()), ..ProptestConfig::default() })]
 
-        /// P-CREWDETAIL-02: a part of any of the 20 kinds, any size the layout passes (0.05..200 m), any
+        /// P-CREWDETAIL-02: a part of any of the 23 kinds, any size the layout passes (0.05..200 m), any
         /// light, any label, is drawn with at least its fewest pieces, all finite.
         #[test]
-        fn every_kind_is_drawn(k in 0usize..20, a in 0.05f64..200.0, b in 0.05f64..200.0, c in 0.05f64..200.0, lit in 0.0f64..1.0, seg in 0usize..40, mark in ".{0,40}") {
+        fn every_kind_is_drawn(k in 0usize..KINDS.len(), a in 0.05f64..200.0, b in 0.05f64..200.0, c in 0.05f64..200.0, lit in 0.0f64..1.0, seg in 0usize..40, mark in ".{0,40}") {
             let (kind, min) = MIN_PIECES[k];
             let p = DetailPart { kind: kind.into(), size: [a, b, c], lit, u: 0.0, across: 0.0, face: None, sign: 1.0, x: 0.0, angle: 0.0, mark };
             let mut v = Vec::new();

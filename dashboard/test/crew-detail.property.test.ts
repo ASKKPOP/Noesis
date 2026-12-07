@@ -110,14 +110,15 @@ describe('crew detail properties', () => {
 // P-CREWDETAIL-02. The kinds the crew publishes (builder packages/model/src/detail.ts DETAIL_KINDS, 2026-12-07),
 // and the fewest pieces each one's builder draws whatever its sizes: the same table as `minPieces` in
 // verification/lean/Verification/CrewDetail.lean.
-const CREW_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail'];
+const CREW_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail', 'star_tracker', 'laser_link', 'power_coupling'];
 const MIN_PIECES: Record<DetailKind, number> = {
     hull_rib: 2, plating_band: 1, window_row: 2, antenna: 6, sensor_dish: 5, radiator_fin: 3, docking_port: 5, thruster: 5, truss: 9, beacon: 2, conduit: 3, hatch: 6,
     vent_grille: 6, edge_light: 2, status_light: 2, gyro_housing: 7, address_plate: 4, hull_camera: 4, grapple_fixture: 7, robot_rail: 4,
+    star_tracker: 4, laser_link: 6, power_coupling: 5,
 };
 
 describe('P-CREWDETAIL-02: every kind the crew publishes is drawn', () => {
-    it('the view knows exactly the crew\'s 20 kinds', () => {
+    it('the view knows exactly the crew\'s 23 kinds', () => {
         expect([...DETAIL_KINDS].sort()).toEqual([...CREW_KINDS].sort());
     });
 

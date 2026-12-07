@@ -2,8 +2,8 @@
  * crew-detail — the structure detail of the crew-built Grid (`model.details`, the crew's
  * detail/<area>.json: ribs, plating, window rows, antennas, dishes, radiators, docking ports,
  * thrusters, trusses, beacons, conduits, hatches, vent grilles, edge lights, status lights, gyro
- * housings, address plates, hull cameras, grapple fixtures, robot rails: all 20 kinds the crew
- * publishes, P-CREWDETAIL-02), placed for the Bevy outside view exactly as the
+ * housings, address plates, hull cameras, grapple fixtures, robot rails, star trackers, laser
+ * links, power couplings: all 23 kinds the crew publishes, P-CREWDETAIL-02), placed for the Bevy outside view exactly as the
  * crew's three.js viewer places it (scene.js "structure detail"): every part is built in its own
  * surface frame — e1 along (the wing / the spine axis), e2 across, e3 out of the hull, origin on the
  * hull — from a few shared primitives; each (primitive, finish) is one instanced draw.
@@ -20,6 +20,8 @@ export const DETAIL_KINDS = [
     'hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch',
     // the crew's hull kinds of 2026-12-07 (builder model/src/detail.ts; operator, 2026-12-07: "Yes, fix it here")
     'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail',
+    // pass 22's hull kinds (builder model/src/detail.ts; operator, 2026-12-07: "Yes, add them")
+    'star_tracker', 'laser_link', 'power_coupling',
 ] as const;
 export type DetailKind = (typeof DETAIL_KINDS)[number];
 /** At most this many parts of one detail file are read (the crew's MAX_DETAIL_PARTS; the viewer slices too). */
@@ -275,6 +277,28 @@ function builders(emit: Emit) {
             box(F, 'frame', [0, 0, c * 0.5], [a, b * 0.3, c * 0.5]);
             box(F, 'frame', [0, 0, c * 0.86], [a, b, c * 0.22]);
             for (let i = 0; i < m; i++) box(F, 'nozzle', [-a / 2 + ((i + 0.5) * a) / m, 0, c * 0.97], [Math.min(0.15, a / 4), b * 0.5, c * 0.06]);
+        },
+        star_tracker(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a dark base, a frame collar, a baffle tube looking out and its lens
+            const s = Math.min(a, b);
+            box(F, 'dark', [0, 0, c * 0.075], [a, b, c * 0.15]);
+            box(F, 'frame', [0, 0, c * 0.25], [a * 0.6, b * 0.6, c * 0.2]);
+            cyl(F, 'tube', 'plate', [0, 0, c * 0.675], 'out', s * 0.3, c * 0.65);
+            cyl(F, 'cyl', 'nozzle', [0, 0, c * 0.38], 'out', s * 0.22, c * 0.06);
+        },
+        laser_link(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a dark base, a pedestal, two yoke arms and the terminal barrel with its aperture
+            const s = Math.min(a, b), r = Math.min(b * 0.28, c * 0.3);
+            box(F, 'dark', [0, 0, c * 0.05], [a, b, c * 0.1]);
+            cyl(F, 'cyl', 'frame', [0, 0, c * 0.2], 'out', s * 0.2, c * 0.2);
+            for (const e of [-1, 1]) box(F, 'frame', [0, e * b * 0.35, c * 0.5], [a * 0.2, b * 0.1, c * 0.4]);
+            cyl(F, 'cyl', 'plate', [-a * 0.02, 0, c * 0.7], 'along', r, a * 0.96);
+            cyl(F, 'cyl', 'nozzle', [a * 0.48, 0, c * 0.7], 'along', r * 0.8, a * 0.04);
+        },
+        power_coupling(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a dark base, a plated housing, the socket on top and two guide pins
+            const s = Math.min(a, b);
+            box(F, 'dark', [0, 0, c * 0.1], [a, b, c * 0.2]);
+            box(F, 'plate', [0, 0, c * 0.45], [a * 0.8, b * 0.8, c * 0.5]);
+            cyl(F, 'cyl', 'nozzle', [0, 0, c * 0.8], 'out', s * 0.28, c * 0.2);
+            for (const e of [-1, 1]) cyl(F, 'cyl', 'frame', [e * a * 0.3, 0, c * 0.85], 'out', s * 0.05, c * 0.3);
         },
     } satisfies Record<DetailKind, (F: M4, p: DetailPart, s: V3, lit: number, seg: number) => void>;
 }

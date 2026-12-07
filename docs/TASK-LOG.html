@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · the 3D station view draws the crew’s three new hull kinds (star tracker, laser link, power coupling)</h2>
+  <p class="sub">Class B (pure drawing functions, both ports). Operator, in this chat: “Yes, add them”. The crew added the kinds in pass 22 (stack #568); the Bevy outside view skipped them.</p>
+  <ul>
+    <li><b>Change</b>: the drawers of builder <code>packages/crewd/src/result/scene.js</code> ported to <code>dashboard/src/components/worldmap/crew-detail.ts</code> and <code>viz-rs/src/crew_detail.rs</code>: a star tracker is a dark base, a frame collar, a baffle tube looking out and its lens (4 pieces); a laser link a base, a pedestal, two yoke arms and the terminal barrel with its aperture (6); a power coupling a base, a plated housing, a socket and two guide pins (5). No lights. The view now draws all 23 kinds. On the live file at <code>genesis.json</code> today that is 48 more parts (spine 34, hub 14).</li>
+    <li><b>Verification (V‑11)</b>, property P‑CREWDETAIL‑02 (now “all 23”). <b>TLA+</b> N/A (V‑9 reason 2: pure function). <b>Lean</b> <code>CrewDetail.lean</code>: the three kinds added to <code>Kind</code>, <code>crewKinds</code>, <code>drawnKinds</code>, <code>minPieces</code>; <code>lake build</code> clean twice, no <code>sorry</code>. <b>Generated-input tests</b>: fast-check seeds 101, 202, 303, 404; proptest 1,000 cases, seeds 11, 22, 33, 44 (the Rust kind range now follows <code>KINDS.len()</code>, it was a fixed 20); parity fixture re-recorded and replayed. <b>Shown able to fail</b>: laser link’s aperture removed in TS (caught: 5 pieces, want 6) and in Rust (caught); a star-tracker radius changed in Rust only (parity caught it); power coupling dropped from Lean’s <code>drawnKinds</code> (build failed). Each reverted. This says what was checked, not that the code is proven correct.</li>
+    <li><b>Checked</b>: <code>check-verification</code> and <code>check-wiki</code> twice; the 36 rig invariants twice; no type errors in the changed files. Rendered locally (release WASM, local wasm-bindgen) with the live model: no panic, the station draws; a copy with only the new kinds, enlarged six times, shows them on the spine.</li>
+    <li><b>Not done</b>: not deployed (needs a dashboard deploy; on the operator’s request only).</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>; <code>verification/PROPERTIES.md</code>.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · hull parts on the plant modules (area <code>plant:&lt;n&gt;</code>)</h2>
   <p class="sub">Class B (pure functions in the builder: a placement frame and checker rules). Operator, in this chat: “Yes, build them”. The first Mac was told on the stack (#558, #560); the frame was agreed with it beforehand (#541, #542, #544).</p>
   <ul>

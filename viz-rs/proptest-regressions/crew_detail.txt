@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 2fedd39e41c648cacd4374b0e39ce00efe91af72d594ae9a828dda3c7f406242 # shrinks to k = 16, a = 0.05, b = 0.05, c = 0.05, lit = 0.0, seg = 0, mark = ""
+cc 7b17c54589898ab5b1afe12898718fc08320771c03eca9122a5b8bb15c633a2c # shrinks to k = 21, a = 0.05, b = 0.05, c = 0.05, lit = 0.0, seg = 0, mark = ""
