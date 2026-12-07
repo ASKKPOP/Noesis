@@ -95,6 +95,21 @@
     <li><b>Not done</b>: build plan step 7 (the walkway test as a checker rule; today it is the lead’s script); step 4’s hull kinds and fields, step 9 (publishing the definitions) and plan C (wing F’s plant to the centre) change the published shape and wait for the first Mac’s ok (#387, #476). The report’s “Build plan” status line is not yet updated. Builder queue: builder PR 116.</li>
   </ul>
 
+  <h2>studio — 2026‑12‑06 · the Nous app says what a waiting Brain waits for</h2>
+  <p class="sub">Class B (pure logic in the Mac app). Operator: a Chat screenshot of “The Brain is not answering on port 8791. Is it running?”, then “Yes, fix it”.</p>
+  <ul>
+    <li><b>Found</b>: the Brain was running. On a Grid it opens its port only after enrolling, and <code>did:noesis:hermes</code> had no approved registration, so it was waiting and said so in <code>brain.log</code>. The app only knew that nothing answered.</li>
+    <li><b>Changed</b>: <code>BrainWait</code> (<code>apps/nous-mac/Sources/NousMac/BrainExit.swift</code>): when nothing answers on the port, the Brain is running and its newest <code>[Brain]</code> line says it waits, Chat shows that line. Every other error is shown as before. The other screens’ “not answering yet” notice is unchanged.</li>
+    <li><b>Decision (studio)</b>: the reason is read from the Brain’s log, not from a new Brain route: the Brain has no port open while it waits, so there is nothing to ask.</li>
+    <li><b>Docs</b>: <code>verification/PROPERTIES.md</code> (P-APPWAIT-01), <code>apps/nous-mac/README.md</code>, wiki <code>4-reference/handbook.md</code>.</li>
+    <li><b>Not done</b>: the operator still has to register hermes in the Portal; sophia is refused with <code>brain_key_not_enrolled</code>. The installed app was not rebuilt.</li>
+  </ul>
+  <pre>Class: B
+Property        TLA+                         Lean (theorem)                                   PBT (cases × seeds)   Mutation caught
+P-APPWAIT-01    N/A (V-9.2) pure function    BrainWait.lean: reason_is_a_waiting_brain_line,  1,000 × 2             Lean: yes (4 errors); PBT: yes (563 and 126 failures)
+                                             reason_append, explain_usual, explain_reason
+Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twice (3 skipped: they need a live Grid or a folder of cards).</pre>
+
   <h2>studio — 2026‑12‑06 · Genesis upper decks rebuilt after the per-deck floor plan</h2>
   <p class="sub">Class C (Genesis model content landed through the builder’s checker; no Grid, Brain, dashboard or builder logic changed). Operator: “what status Genesis build?”, then “Yes, ask and build”. The first Mac was told on the stack (#461); its hold (#437) was until the per-deck plan was posted, which is merged (builder PR 113).</p>
   <ul>
