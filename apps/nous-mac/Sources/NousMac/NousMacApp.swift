@@ -41,8 +41,10 @@ struct NousMacApp: App {
         Settings {
             SettingsWindow()
                 .environmentObject(app)
+                .environmentObject(app.viewer)
                 .environmentObject(app.brain)
                 .environmentObject(app.account)
+                .environmentObject(app.localAI)
                 .environmentObject(app.installer)
                 .tint(coral)
         }
