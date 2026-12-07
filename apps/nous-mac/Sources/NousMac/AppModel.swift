@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Pane: String, CaseIterable, Identifiable {
-    case dashboard, chat, map, grid, works, profile, overview, memory, wiki, skills, connectors, localAI, logs, config, settings
+    case dashboard, chat, map, grid, works, profile, overview, memory, wiki, skills, connectors, localAI, logs, config
 
     var id: String { rawValue }
 
@@ -23,7 +23,6 @@ enum Pane: String, CaseIterable, Identifiable {
         case .localAI: return "Local AI"
         case .logs: return "Brain Process"
         case .config: return "Configuration"
-        case .settings: return "Settings"
         }
     }
 
@@ -43,7 +42,6 @@ enum Pane: String, CaseIterable, Identifiable {
         case .localAI: return "cpu"
         case .logs: return "terminal"
         case .config: return "doc.text"
-        case .settings: return "gearshape"
         }
     }
 }
@@ -170,10 +168,16 @@ final class AppModel: ObservableObject {
 
     private func settingsChanged(from old: AppSettings) {
         AppFiles.save(settings)
+        if settings.appearance != old.appearance { applyAppearance() }
         if settings.configPath != old.configPath {
             viewer.load(path: settings.configPath)
             messages = loadMessages()
         }
+    }
+
+    /// Light, dark or as this Mac is set, for every window of the app (Settings → Appearance).
+    func applyAppearance() {
+        NSApp.appearance = settings.appearance.nsAppearance
     }
 
     func regenerateSecret() {
@@ -327,9 +331,9 @@ final class AppModel: ObservableObject {
     /// The Brain is down while it should be up: tell the user if this has gone on, then try again.
     private func brainFailed() {
         if brainWatch.failed() {
-            Alerts.send(title: "\(nousName)'s Brain keeps stopping",
-                        message: "It has failed to stay running \(FailureWatch.alertAfter) times in a row. The app keeps trying. Open Brain Process to see why.")
-            emailAlert(.brainDown)
+            alert("\(nousName)'s Brain keeps stopping",
+                  "It has failed to stay running \(FailureWatch.alertAfter) times in a row. The app keeps trying. Open Brain Process to see why.",
+                  email: .brainDown)
         }
         let wait = brainWatch.retryDelay
         brainNotice = "The Brain stopped. Starting it again in \(Int(wait)) seconds (try \(brainWatch.failures))."
@@ -342,10 +346,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// The same alert by email, through the signed-in account on the Grid.
-    private func emailAlert(_ alert: GridAccount.Alert) {
-        guard let grid = settings.grid else { return }
-        Task { emailNotice = await account.emailAlert(alert, nous: nousName, email: settings.accountEmail, grid: grid) }
+    /// A Notification Center message and, given `email`, the same alert by email through the signed-in
+    /// account on the Grid; neither when the owner turned alerts off in Settings → Notifications.
+    private func alert(_ title: String, _ message: String, email: GridAccount.Alert? = nil) {
+        guard settings.alerts else { return }
+        Alerts.send(title: title, message: message)
+        guard let email, let grid = settings.grid else { return }
+        Task { emailNotice = await account.emailAlert(email, nous: nousName, email: settings.accountEmail, grid: grid) }
     }
 
     /// The Brain asks the model server afresh for every thought, so it reconnects by
@@ -356,14 +363,14 @@ final class AppModel: ObservableObject {
         do {
             _ = try await LocalModels.installed(host: settings.ollamaHost)
             if localAIWatch.recovered() {
-                Alerts.send(title: "Local AI is connected again", message: "\(nousName) can think again.")
+                alert("Local AI is connected again", "\(nousName) can think again.")
             }
             localAINotice = nil
         } catch {
             if localAIWatch.failed() {
-                Alerts.send(title: "\(nousName) cannot reach its local AI",
-                            message: "The model server at \(settings.ollamaHost) has not answered \(FailureWatch.alertAfter) times in a row. The app keeps trying. Check that Ollama is running.")
-                emailAlert(.localAIDown)
+                alert("\(nousName) cannot reach its local AI",
+                      "The model server at \(settings.ollamaHost) has not answered \(FailureWatch.alertAfter) times in a row. The app keeps trying. Check that Ollama is running.",
+                      email: .localAIDown)
             }
             localAINotice = "Local AI is not answering. Trying again every 15 seconds (try \(localAIWatch.failures))."
         }
