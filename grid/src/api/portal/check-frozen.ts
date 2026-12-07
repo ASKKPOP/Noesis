@@ -25,7 +25,7 @@ import { HUMAN_DID_RE } from '../../util/id-patterns.js';
  * `req.session.humanDid`, which nothing sets, so no freeze or ban was ever applied). Null when there
  * is no valid person session.
  */
-async function sessionHumanDid(req: FastifyRequest): Promise<string | null> {
+export async function sessionHumanDid(req: FastifyRequest): Promise<string | null> {
     const token = (req.cookies as Record<string, string | undefined> | undefined)?.[COOKIE_NAME];
     if (!token) return null;
     try {

@@ -74,7 +74,8 @@ const ALLOWLIST_FILE = resolve(repoRoot, 'grid/src/audit/broadcast-allowlist.ts'
 // 2026-12-06: +6 lines for portal.brain_pq_rebind_allowed (allowlist 172 → 173, D-PQC-08). Re-pinned.
 // 2026-12-07: +6 lines for portal.brain_first_key_allowed (allowlist 173 → 174, D-SEC-13). Re-pinned.
 // 2026-12-06: +8 lines for operator.system_operator_added / _removed (allowlist 174 → 176, D-SITE-02). Re-pinned.
-const ALLOWLIST_BASELINE_LINES = 1152;
+// 2026-12-07: +12 lines for the five D-SITE-03 operator events (allowlist 176 → 181). Re-pinned.
+const ALLOWLIST_BASELINE_LINES = 1164;
 
 let hadError = false;
 

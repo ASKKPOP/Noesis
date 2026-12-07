@@ -34,6 +34,7 @@ import { isHumanDid } from '../../civic/roles.js';
 import { withLedger } from './civic-parcels.js';
 import { upsertIou } from '../../civic/credit-ledger.js';
 import { checkInspection, crewInspectorKeys } from '../../civic/crew-inspector.js';
+import { notify } from '../../operator-services/notifications.js';
 
 export function registerProcurementRoutes(app: FastifyInstance, services: GridServices): void {
     // GET /api/v1/procurement/notices?status=open
@@ -247,6 +248,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 if (msg === 'contract_not_active') return reply.code(409).send({ error: msg });
                 throw err;
             }
+            if (await store.jobImportanceOf(services.gridName ?? 'genesis', req.params.contractId) === 'important') void notify(services, 'inspection.requested', { contract_id: req.params.contractId });
             return reply.send({ ok: true, status: 'built' });
         },
     );

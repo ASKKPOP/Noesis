@@ -45,6 +45,7 @@ const ALLOWED_OUTSIDE = new Set([
     'GET /api/v1/portal/human/me/progress', 'GET /api/v1/portal/human/me/nous',
     'GET /portal/api/v1/notifications', 'POST /portal/api/v1/notifications/:id/read',
     'GET /api/v1/portal/support/tickets', 'POST /api/v1/portal/support/tickets',
+    'GET /api/v1/portal/support/tickets/:id', // D-SITE-03: one's own ticket and its answers (the Portal account)
     'POST /api/v1/portal/civic/apply', 'GET /api/v1/portal/civic/application',
     'GET /api/v1/immigration/info', 'GET /api/v1/immigration/search',
     'POST /api/v1/immigration/challenge', 'POST /api/v1/immigration/admit', 'GET /api/v1/immigration/pass/check',

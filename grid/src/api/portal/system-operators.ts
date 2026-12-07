@@ -22,6 +22,7 @@ import { operatorScope } from '../preHandlers/operatorScope.js';
 import { resolveOperator, type OperatorGrant } from '../preHandlers/operatorAuth.js';
 import { passOperatorLadder } from './portal-manager.js';
 import { appendOperatorEvent } from '../../audit/operator-events.js';
+import { notify } from '../../operator-services/notifications.js';
 
 const sha256 = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex');
 
@@ -162,6 +163,7 @@ export function registerSystemOperatorRoutes(app: FastifyInstance, services: Gri
                 granted_tier: tier,
             });
             req.log.info({ event: 'system_operator.added', operator: by.operatorId, target_operator_id: operatorId, tier });
+            void notify(services, 'system_user.added', { operator_id: operatorId, tier });
             return reply.code(200).send({ ok: true, operator_id: operatorId, tier });
         },
     );
