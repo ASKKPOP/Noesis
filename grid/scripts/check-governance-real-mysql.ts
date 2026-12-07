@@ -149,9 +149,9 @@ async function restartChecks(db: DatabaseConnection): Promise<void> {
 /** D-LAW-01 / P-LAWKEEP: a law enacted, amended or repealed is the same law after the Grid stops and starts. */
 async function lawChecks(db: DatabaseConnection): Promise<void> {
     const gridName = `laws_${Date.now().toString(36)}`;
-    const boot = () => {
+    const boot = (laws = GENESIS_CONFIG.laws) => {
         Reviewer.resetForTesting();
-        return createGridApp({ genesisConfig: { ...GENESIS_CONFIG, gridName }, port: 0, db: dbConfig });
+        return createGridApp({ genesisConfig: { ...GENESIS_CONFIG, gridName, laws }, port: 0, db: dbConfig });
     };
     const voted: Law = {
         id: 'Library-Hours', title: 'Open late "🌍"', description: 'The library opens until 22:00.', severity: 'info', status: 'active',
@@ -162,9 +162,8 @@ async function lawChecks(db: DatabaseConnection): Promise<void> {
     const founding = first.launcher.logos.activeLaws().map((l) => l.id);
     assert.ok(founding.length >= 2, 'the Grid has founding laws');
     await appendLawTriggered(first.launcher.audit, { law: voted, enacted_by: 'collective', currentTick: 1, logos: first.launcher.logos });
-    first.launcher.logos.amendLaw(founding[0]!, { severity: 'major' });
-    first.launcher.logos.removeLaw(founding[1]!);
-    await first.launcher.logos.flush();
+    await first.launcher.logos.amend(founding[0]!, { severity: 'major' });
+    await first.launcher.logos.repeal(founding[1]!);
     await first.stop();
 
     const second = await boot();
@@ -173,16 +172,40 @@ async function lawChecks(db: DatabaseConnection): Promise<void> {
     assert.equal(second.launcher.logos.getLaw(founding[0]!)?.severity, 'major', 'the amendment is kept');
     assert.equal(second.launcher.logos.getLaw(founding[1]!), undefined, 'a repealed founding law is not brought back by the config');
     // enact it again after the restart: the row is updated, not duplicated
-    second.launcher.logos.addLaw({ ...voted, title: 'Open later' });
-    await second.launcher.logos.flush();
+    await second.launcher.logos.enact({ ...voted, title: 'Open later' });
     await second.stop();
     const [row] = await db.query<{ n: number }>('SELECT COUNT(*) AS n FROM grid_laws WHERE grid_name = ?', [gridName]);
     assert.equal(Number(row!.n), 3, 'one row per law changed: voted, amended, repealed');
 
     const third = await boot();
     assert.equal(third.launcher.logos.getLaw('Library-Hours')?.title, 'Open later');
+    // a law the database cannot take is not made: the table is gone for a moment
+    await db.execute('RENAME TABLE grid_laws TO grid_laws_away');
+    try {
+        await assert.rejects(third.launcher.logos.enact({ ...voted, id: 'Not-Stored' }));
+        assert.equal(third.launcher.logos.getLaw('Not-Stored'), undefined, 'a law that was not stored is not in force');
+    } finally {
+        await db.execute('RENAME TABLE grid_laws_away TO grid_laws');
+    }
     await third.stop();
-    console.log(`${TAG} laws: enacted, amended and repealed laws are the same after two restarts`);
+    console.log(`${TAG} laws: enacted, amended and repealed laws are the same after two restarts; an unsaved law is refused`);
+
+    // D-LAW-02: the config is edited after the amendment and the repeal: the edit wins, and stays
+    const edited = GENESIS_CONFIG.laws.map((l) => ({ ...l, description: `${l.description} (edited)` }));
+    const fourth = await boot(edited);
+    for (const id of [founding[0]!, founding[1]!]) {
+        assert.deepEqual(fourth.launcher.logos.getLaw(id), edited.find((l) => l.id === id), `the edited ${id} is in force`);
+    }
+    assert.equal(fourth.launcher.logos.getLaw('Library-Hours')?.title, 'Open later', 'a voted law is not touched by a config edit');
+    await fourth.stop();
+    const fifth = await boot();
+    assert.equal(fifth.launcher.logos.getLaw(founding[0]!)?.severity, GENESIS_CONFIG.laws.find((l) => l.id === founding[0])!.severity, 'undoing the edit does not bring the old amendment back');
+    await fifth.launcher.logos.amend(founding[0]!, { severity: 'major' });
+    await fifth.stop();
+    const sixth = await boot();
+    assert.equal(sixth.launcher.logos.getLaw(founding[0]!)?.severity, 'major', 'a change made after the edit is kept');
+    await sixth.stop();
+    console.log(`${TAG} laws: a config edit wins over earlier stored changes, and later changes are kept`);
 }
 
 async function main(): Promise<void> {
