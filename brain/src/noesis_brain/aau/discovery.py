@@ -57,10 +57,11 @@ async def discover_urls(
     return results[: config.max_urls_per_cycle]
 
 
-# The engines ddgs asks (2026-12-07, from a desktop Mac): Bing, Google and Yahoo answer with full links;
-# Brave and Yandex answer with relative "/go/v1/…" redirects no fetch can follow, and DuckDuckGo, Mojeek
-# and Startpage often with nothing. ddgs tries the next engine when one fails.
-_DDG_BACKENDS = "bing,google,yahoo,duckduckgo"
+# The engines ddgs asks (ddgs 9.16, 2026-12-07): its text engines are Yahoo, DuckDuckGo, Mojeek, Startpage,
+# Brave, Wikipedia and Grokipedia (Bing and Google are disabled upstream). Brave answers with relative
+# "/go/v1/…" redirects no fetch can follow, and Wikipedia is added by discover_urls itself. ddgs tries the
+# next engine when one fails. These engines are scraped without a key: one may throttle or answer nothing.
+_DDG_BACKENDS = "yahoo,duckduckgo,mojeek,startpage"
 
 
 def _web_links(hits: object) -> list[tuple[str, SourceKind]]:
