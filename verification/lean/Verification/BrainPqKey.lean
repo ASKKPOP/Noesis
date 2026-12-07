@@ -167,37 +167,58 @@ inductive Answer where
   | refused
 deriving DecidableEq
 
-def classifyPqBind (status : Nat) : Answer :=
+/-- `d` is "the Grid's answer names `did_required`" (the body's `error` is exactly that string). -/
+def classifyPqBind (status : Nat) (d : Bool) : Answer :=
   if status = 200 then .bound
-  else if status = 404 then .legacy
+  else if status = 404 ∨ (status = 401 ∧ d = true) then .legacy
   else if status = 429 ∨ (500 ≤ status ∧ status ≤ 599) then .wait
   else .refused
 
 /-- P-BRAINPQ-03: only a 200 makes the Brain sign with ML-DSA ... -/
-theorem bound_iff (s : Nat) : classifyPqBind s = .bound ↔ s = 200 := by
+theorem bound_iff (s : Nat) (d : Bool) : classifyPqBind s d = .bound ↔ s = 200 := by
   unfold classifyPqBind; split <;> (try split) <;> (try split) <;> simp_all <;> omega
 
-/-- ... only a 404 (a Grid before D-PQC-06) keeps it on Ed25519 ... -/
-theorem legacy_iff (s : Nat) : classifyPqBind s = .legacy ↔ s = 404 := by
-  unfold classifyPqBind; split <;> (try split) <;> (try split) <;> simp_all <;> omega
+/-- ... only a 404, or a 401 that says `did_required` (an old Grid's DID gate answering a route it
+    does not have; a Grid with the route never says it, the route being public), keeps it on
+    Ed25519 ... -/
+theorem legacy_iff (s : Nat) (d : Bool) :
+    classifyPqBind s d = .legacy ↔ s = 404 ∨ (s = 401 ∧ d = true) := by
+  unfold classifyPqBind
+  by_cases h2 : s = 200
+  · subst h2; simp
+  · by_cases h : s = 404 ∨ (s = 401 ∧ d = true)
+    · simp only [h2, h, if_false, if_true]
+    · simp only [h2, h, if_false]; split <;> simp_all
+
+/-- ... a 401 with any other answer is still refused ... -/
+theorem other_401_refused (d : Bool) (hd : d = false) : classifyPqBind 401 d = .refused := by
+  subst hd; simp [classifyPqBind]
 
 /-- ... it asks again exactly on 429 and 5xx (what time can fix) ... -/
-theorem wait_iff (s : Nat) : classifyPqBind s = .wait ↔ s = 429 ∨ (500 ≤ s ∧ s ≤ 599) := by
+theorem wait_iff (s : Nat) (d : Bool) :
+    classifyPqBind s d = .wait ↔ s = 429 ∨ (500 ≤ s ∧ s ≤ 599) := by
   unfold classifyPqBind
   by_cases h2 : s = 200
   · subst h2; simp
-  · by_cases h4 : s = 404
-    · subst h4; simp
-    · simp only [h2, h4, if_false]; split <;> simp_all
+  · by_cases h : s = 404 ∨ (s = 401 ∧ d = true)
+    · simp only [h2, h, if_false, if_true]
+      rcases h with h | ⟨h, hd⟩
+      · simp [h]
+      · simp [h, hd]
+    · simp only [h2, h, if_false]; split <;> simp_all
 
 /-- ... and every other answer stops it. -/
-theorem refused_iff (s : Nat) :
-    classifyPqBind s = .refused ↔ ¬ (s = 200 ∨ s = 404 ∨ s = 429 ∨ (500 ≤ s ∧ s ≤ 599)) := by
+theorem refused_iff (s : Nat) (d : Bool) :
+    classifyPqBind s d = .refused ↔
+      ¬ (s = 200 ∨ s = 404 ∨ (s = 401 ∧ d = true) ∨ s = 429 ∨ (500 ≤ s ∧ s ≤ 599)) := by
   unfold classifyPqBind
   by_cases h2 : s = 200
   · subst h2; simp
-  · by_cases h4 : s = 404
-    · subst h4; simp
-    · simp only [h2, h4, if_false]; split <;> simp_all
+  · by_cases h : s = 404 ∨ (s = 401 ∧ d = true)
+    · simp only [h2, h, if_false, if_true]
+      rcases h with h | ⟨h, hd⟩
+      · simp [h]
+      · simp [h, hd]
+    · simp only [h2, h, if_false]; split <;> simp_all
 
 end BrainPqKey
