@@ -26,7 +26,7 @@ It composes three existing systems rather than replacing them:
 - **Monorepo (the reality every plan maps onto)**:
   - `grid/` — TypeScript civic services (audit chain, governance/VOTE-05, IRS, Police, DID Registry, marketplace).
   - `brain/` — Python cognition (Telos / Ananke / Bios / memory + wiki / skills; Local AI via Ollama).
-  - `dashboard/` — Next.js Portal + Steward console + public landing & docs.
+  - `dashboard/` — Next.js Portal + the administration site (`/system`, system.noesiis.com) + public landing & docs.
 - **Status**: v3.0 (Polis / three-layer city) **shipped** through ~Phase 46; **v3.1 Nous House**
   (Phases 58–61) planned; **v3.2 conflict/immune** prospective (needs multi-Grid first).
 - **Output of a planning run**: one self-contained design+build doc in `docs/plans/YYYY-MM-DD-<topic>.md`
