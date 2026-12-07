@@ -160,6 +160,20 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 109 — 2026‑12‑06 · voted rates survive a restart; no hole in the audit chain (D‑LAW‑01 follow‑up)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (Polis constants, audit chain). Found after PR 397 had kept the laws.</p>
+  <ul>
+    <li><b>Voted constants</b> (upkeep and zone tax rates, important-job budget) were memory only; now kept in <code>grid_polis_constants</code> (migration 106) and put back at boot.</li>
+    <li><b>Audit hole</b>: <code>law.triggered</code> of a bill with no <code>id</code> had no actor, MySQL refused it, and the stored chain would fail verification after a restart. Seen on MySQL 8.0 (entry 32 missing). Now named by the proposal.</li>
+    <li><b>Duplicate work</b>: this session built its own law store at the same time as PR 397; that design was dropped, only these two fixes were added on top.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+                          Lean                       PBT (cases x seeds)   Mutation caught
+P-LAWKEEP-05    LawKeep.tla (set-only slot)   LawKeep.constants_kept     TS 10,000 x 10        PBT (override not kept)
+P-LAWSHAPE-03   LawShape.tla RecordedOnce     LawShape.record_named      TS 10,000 x 10        PBT, TLA+, Lean (unnamed record)
+TLC: LawKeep 3,047,219 generated / 1,247,629 distinct; LawShape 7,381; two clean runs. Lean: lake build clean twice, 850 headline theorems.
+Grid suite 5083 passed, 43 skipped. Real MySQL 8.0: migrations to v106 and check-governance-real-mysql OK. Invariant gates pass.
+Not verified: the TLA+ model has no separate variable for constants (same shape as a law that is only set). A failed write is only logged (as for laws). No live vote on production.</pre>
   <h2>Session 108 — 2026‑12‑06 · a law survives a Grid restart (D‑LAW‑01)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (zone law, voting). Operator: “Yes, fix it”.</p>
   <ul>
