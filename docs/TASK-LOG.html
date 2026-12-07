@@ -201,6 +201,45 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 113 — 2026‑12‑07 · the running Rust Brain sets the model’s window and compacts (D‑MIND‑15)</h2>
+  <p class="sub">Class A (behaviour over time: a tool loop and a chat history that grow and are compacted). Parent session: wire <code>compact.rs</code> into the running Brain.</p>
+  <ul>
+    <li><b>Window</b>: <code>NOUS_CONTEXT_TOKENS</code> (default 16,384; <code>0</code> = off; 1,024 … 1,048,576, anything else is the default and one start line, never a failed start). <code>Router::set_context</code> puts it on every tier: Ollama is sent <code>options.num_ctx</code> on every chat request (plain, with tools, the summary); Claude is sent nothing new and compacts to 200,000. Off, every request is byte for byte as before.</li>
+    <li><b>Budget</b>: the window less the system prompt as sent (home layer included), the tool specs, the pinned task or the prompt around the history, and the reply’s <code>max_tokens</code> (<code>compact::budget</code>, pure, never below 0).</li>
+    <li><b>Tool loop</b>: <code>run_tools_with</code> compacts its messages before each model turn; the task stays first and whole, the summary follows it (a deviation from spec §3, written into the spec). Ollama numbers each reply’s calls <code>call_1</code>… again, so <code>turns_of</code> makes ids unique by occurrence; on bare ids the cut could keep a result whose call was summarised (found by <code>CompactLoop.tla</code>).</li>
+    <li><b>Chat</b>: plain chat, tool chat and the no-tools fallback compact the history before the prompt is built; the older part becomes one line with no speaker (<code>Role::Earlier</code>).</li>
+    <li><b>Summary</b>: the Nous’s own model, temperature 0.3, <code>max_tokens</code> 3,072 or half the window if smaller (a 3,072-token reply does not fit a 1,024 or 2,048 window: found by the property test), request trimmed to the rest of the window; failure, blank or 120 s timeout drops the older turns behind the marker.</li>
+    <li><b>Binary run</b>: the release <code>noesis-brain</code> against a fake Ollama, window 8,192: every request carried <code>num_ctx</code> 8192; a six-call tool loop was compacted twice (task first, summary second); a 24-turn chat history became one summary line and the 3 newest turns; one summary request was trimmed to exactly its 5,120-token room. Window 0: 12 requests, none with <code>num_ctx</code>, no summary call. <code>NOUS_CONTEXT_TOKENS=abc</code>: one start line, 16,384 used.</li>
+    <li><b>Mistake on the way</b>: the first refactor of <code>Brain::chat</code> moved <code>with_home</code> off the <code>system_prompt: Some(…)</code> line and broke Session 112’s source check (P‑NOUSMD‑03); put back.</li>
+    <li><b>Left</b>: the helpers (D‑MIND‑14) have no running loop, so nothing of theirs is compacted; a reply to another person on the Grid carries no history; characters ÷ 4 undercounts Korean and code; one tool result larger than the window is kept whole; the Mac app does not set the variable, so every Rust Nous gets 16,384 on its next Brain start.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ CompactLoop.tla                        Lean CompactWired.lean                                       PBT (cases x seeds)  Mutation caught
+P-COMPACT-05    N/A (V-9.2, a pure reading)                 compact_05_window_in_range, compact_05_off_only_zero,        1,000 x 2            PBT (accept below 1,024; launch drops the window)
+                                                            compact_05_bad_is_default
+P-COMPACT-06    N/A (V-9.2, request bytes)                  compact_06_on_adds_only_num_ctx                              1,000 x 2            PBT (tools body drops num_ctx)
+P-COMPACT-07    N/A (V-9.2, arithmetic)                     compact_07_off_no_window, compact_07_budget_exact,           1,000 x 2            PBT (budget forgets max_tokens)
+                                                            compact_07_budget_floor
+P-COMPACT-08    TypeOK, TaskFirst, OneSummary,              compact_08_qualified_nodup, compact_08_task_first,           1,000 x 2            TLA+ (bare ids: NoOrphanResult), Lean (no occurrence count),
+                NoOrphanResult, AnsweredWhenAsked,          compact_08_kept_suffix                                                            PBT (bare ids; task not pinned)
+                KeptTwo, Ends
+P-COMPACT-09    N/A (V-9.2)                                 compact_09_kept_suffix, compact_09_one_summary_line_first,   1,000 x 2            PBT (summary as Role::Human; plain chat ignores the compacted history)
+                                                            compact_09_no_speaker
+P-COMPACT-10    N/A (V-9.2, sizes)                          compact_10_request_fits, compact_10_reply_and_room,          1,000 x 2            Lean (head-size hypothesis dropped), PBT (head size ignored; reply not capped)
+                                                            compact_10_reply_room
+TLC bounds: 4 model turns, 2 call ids a reply (numbered again each reply), any safe cut: 1,578 states generated, 1,164 distinct, depth 15, 2 clean runs;
+larger 6 turns x 3 ids: 1,959,558 generated, 1,189,460 distinct, depth 21, no error. Reachability check: a summary is reached.
+Lean: lake build clean twice from an empty build folder (run.sh); no sorry, admit or axiom; #print axioms lists only propext, Quot.sound, Classical.choice.
+PBT: tests/compact_wired_properties.rs (lib: 05, 07, 10) and server/tests/compact_wired_properties.rs (06, 08, 09, 10 on the real Brain and tool loop with a
+fake Ollama/Claude; a stateful loop sequence; windows 1,024 … 8,192 and off). Seeds 20261207 and 4242, 1,000 cases each, all green; seed 4242
+generated 2,818 loop compactions (2,244 with Ollama ids repeated, 2,134 with a failed summary), 568 compacted tool-loop runs, 514 compacted chats.
+Gates: brain-rs cargo test --workspace twice (95 suites, 255 passed, 0 failed, 1 ignored; 1,129 s), clippy -D warnings clean; differential tests with the
+release binary: test_local_http_properties.py 7 passed (NOUS_CONTEXT_TOKENS=0), the replay set (hooks_wired, llm_tools, local_mind, quiet_tick,
+tools_connector, tool_cycle) 18 passed, no fixture re-recorded; verification/run.sh twice (95 TLC specs, lake build 937 headline theorems);
+check-verification.mjs OK (506 properties); check-wiki.mjs clean.
+Not verified: a real Ollama model (the local install is broken; a fake served every request); a real Claude model; the Mac app; the token estimate
+against a real tokenizer; production (nothing pushed or deployed).</pre>
+
   <h2>Session 112 — 2026‑12‑07 · the running Rust Brain uses NOUS.md and skill files (D‑MIND‑12, D‑APP‑08)</h2>
   <p class="sub">Class A (behaviour over time: prompts and tool lists across a run of calls). Parent session: wire <code>home.rs</code> into the running Brain.</p>
   <ul>
