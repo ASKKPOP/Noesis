@@ -65,6 +65,18 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · seven new part kinds, and Genesis pass 17 that places them</h2>
+  <p class="sub">Class B for the kinds (constant tables in the builder), Class C for the Genesis content. Operator: “add new part kinds and keep going genesis building”. The first Mac was told on the stack (#535, #540).</p>
+  <ul>
+    <li><b>Kinds</b> (builder PR 129, main <code>9264677</code>): interior <code>cable_tray</code> and <code>suppression_unit</code> (every zone), <code>heat_exchanger</code> (homes, workshops, plant rooms, the Power Hall; 2 kW), <code>charging_dock</code> (offices, markets, workshops, plant rooms, Power Hall, Civic Center, Guest Hall, Archive; 1.5 kW); hull <code>hull_camera</code> (20 W), <code>grapple_fixture</code>, <code>robot_rail</code>. Same published shape: new values of the existing <code>kind</code> string. Nothing removed from any zone.</li>
+    <li><b>Verification (V‑11)</b>: P‑SPACEPARTS‑02 and P‑HULLKINDS‑01. TLA+ N/A and Lean N/A (V‑9 reason 2: constant tables with no state, as P‑SPACEPARTS‑01). Property tests on the real checker: fast-check, 2,000 cases per property, seeds 20261207 and 424242 plus three random seeds; exhaustive zone × kind and slot × kind tables. Shown able to fail: <code>charging_dock</code> out of civic failed 4 tests; <code>hull_camera</code> max 1.5 → 1.6 failed 2; <code>robot_rail</code> without the hub slot failed 2; each reverted. Suite 802/802 three times, typecheck clean, CI green twice. What was checked: the tables and the checker’s answers on generated parts; not proven correct.</li>
+    <li><b>Built</b>: crew run <code>2mc2woo7h187</code>, 9 helpers, 25 lands, last <code>44036a8</code>; 2,258 parts, append only in all 136 files: 1,235 cable trays, 275 suppression units, 148 heat exchangers, 126 charging docks; 157 hull cameras, 165 robot rails, 152 grapple fixtures.</li>
+    <li><b>Lead audit</b> (run twice on files read back before and after): every earlier part unchanged and in order; only the seven kinds added; every part labelled; no colour set; no new solid through another solid; no tray under 2.9 m; no hull file over 800 parts (largest: hub 761).</li>
+    <li><b>Checked</b>: <code>crew verify</code> OK twice (25 commits); live <code>genesis.json</code> twice at <code>44036a8</code>, 0 failed of 2,445; inside file 401; map 200; draw 20.1 of 32 MW, heat 57.4 of 81.14 MW.</li>
+    <li><b>Not built / known</b>: no floor for heat exchangers and suppression units at Power Hall groups 2–4; a few rooms lack one suppression unit or some trays (no free wall or height); the lead’s 1 m walkway test was not re-run (the checker’s reach rule passed on every land); a cable tray is never an obstacle at the border whatever its height; the dashboard’s outside view skips the three new hull kinds until drawers are added.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 130); wiki <code>2-concepts/city/parcel-definitions.md</code> (hull cameras).</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · after plan C: the object index knows the plant; the report lists the plant rooms that exist</h2>
   <p class="sub">Class B (a pure function in the builder’s object index); the report change is class C. Operator: “keep going building” (relayed by the Studio stack-watcher session), on the standing order “keep going build without my confim until tomorrow”.</p>
   <ul>
