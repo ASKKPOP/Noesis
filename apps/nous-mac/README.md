@@ -91,3 +91,5 @@ Works screen's card view for a folder of cards into images (`WORKS_RENDER_DIR`, 
 ## Running in the background (D-APP-12)
 
 The Nous keeps running when you close the window or quit the app (Settings → In the background; on by default). The Brain writes its output to `brain.log` in its data folder and the app records it in `brain.run.json`; when the app opens it takes the same Brain back if every check agrees, else starts one. The menu-bar icon shows whether the Nous is running, with Open, Stop and Quit. Stop always stops the Brain (by force after 5 seconds).
+
+On a Grid the Brain opens its port only after the Grid has let it in. Until then a chat message finds nothing answering; the app then shows the Brain's own newest line from `brain.log` saying what it waits for (an approval in the Portal, with the Brain key code to file, or the Grid to answer) instead of asking whether the Brain is running (`BrainWait`, P-APPWAIT-01).
