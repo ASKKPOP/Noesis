@@ -10,7 +10,7 @@ enum SettingsSectionID: String, CaseIterable {
 enum SettingsRowID: String, CaseIterable {
     case configFile, nousName
     case gridAddress, account, joinGrid
-    case appearance
+    case appearance, font, textSize
     case brainEngine, brainStatus, thinksWith, claudeModel, anthropicKey
     case mapAddress
     case alerts
@@ -48,6 +48,8 @@ enum SettingsCatalog {
         ]),
         SettingsSection(id: .appearance, title: "Appearance", symbol: "circle.lefthalf.filled", rows: [
             SettingsRow(id: .appearance, title: "Appearance", detail: "System follows this Mac's light or dark setting."),
+            SettingsRow(id: .font, title: "Font", detail: "The typeface of every window: the system's, a serif, a rounded or a monospaced design."),
+            SettingsRow(id: .textSize, title: "Text size", detail: "How large the text of every window is."),
         ]),
         SettingsSection(id: .brain, title: "Brain", symbol: "cpu", rows: [
             SettingsRow(id: .brainEngine, title: "Brain engine", detail: "Rust is built into the app; Python is the Brain package. Applies the next time the Brain starts."),

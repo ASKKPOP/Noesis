@@ -16,6 +16,7 @@ import json
 import sys
 from typing import Any, TextIO
 
+from noesis_brain.sandbox.executor import docker_reason
 from noesis_brain.tools.agentic import build_agentic_registry
 
 PROTOCOL = "2025-06-18"
@@ -72,8 +73,19 @@ async def serve(registry: Any, stdin: TextIO, stdout: TextIO) -> None:
             stdout.flush()
 
 
+# The one line the Rust Brain copies from this server's stderr into its log (P-TOOLNOTE-02).
+NOTE_PREFIX = "[noesis-tools] "
+
+
+def start_note(registry: Any) -> str:
+    """Whether run_code is offered, and why (P-TOOLNOTE-01)."""
+    return f"{NOTE_PREFIX}run_code {'on' if registry.has('run_code') else 'off'}: {docker_reason()}"
+
+
 def main() -> None:
-    asyncio.run(serve(build_agentic_registry(), sys.stdin, sys.stdout))
+    registry = build_agentic_registry()
+    print(start_note(registry), file=sys.stderr, flush=True)
+    asyncio.run(serve(registry, sys.stdin, sys.stdout))
 
 
 if __name__ == "__main__":

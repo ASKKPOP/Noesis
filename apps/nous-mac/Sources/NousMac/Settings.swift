@@ -43,6 +43,10 @@ struct AppSettings: Codable, Equatable {
     /// The Notification Center message and the email when the Brain or the local AI keeps failing.
     /// Off: neither is sent; the notices in the main window still show.
     var alerts = true
+    /// The typeface of every window: the system's, a serif, a rounded or a monospaced design.
+    var fontDesign: FontChoice = .system
+    /// How large the text of every window is.
+    var textSize: TextSize = .standard
 
     init() {}
 
@@ -73,6 +77,8 @@ struct AppSettings: Codable, Equatable {
             ?? (BrainLaunch.joinsGrid(self) ? .python : d.brainEngine)
         appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? d.appearance
         alerts = try c.decodeIfPresent(Bool.self, forKey: .alerts) ?? d.alerts
+        fontDesign = try c.decodeIfPresent(FontChoice.self, forKey: .fontDesign) ?? d.fontDesign
+        textSize = try c.decodeIfPresent(TextSize.self, forKey: .textSize) ?? d.textSize
     }
 
     /// Where this configuration's Nous keeps its memory, knowledge and Grid key, across restarts.
@@ -112,6 +118,32 @@ enum Appearance: String, Codable, CaseIterable, Identifiable {
         case .system: return "System"
         case .light: return "Light"
         case .dark: return "Dark"
+        }
+    }
+}
+
+enum FontChoice: String, Codable, CaseIterable, Identifiable {
+    case system, serif, rounded, monospaced
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .system: return "System"
+        case .serif: return "Serif"
+        case .rounded: return "Rounded"
+        case .monospaced: return "Monospaced"
+        }
+    }
+}
+
+enum TextSize: String, Codable, CaseIterable, Identifiable {
+    case small, standard, large, extraLarge
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .small: return "Small"
+        case .standard: return "Default"
+        case .large: return "Large"
+        case .extraLarge: return "Extra large"
         }
     }
 }

@@ -128,6 +128,20 @@ private struct SettingsRowView: View {
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
             }
+        case .font:
+            line {
+                Picker("", selection: $app.settings.fontDesign) {
+                    ForEach(FontChoice.allCases) { Text($0.label).tag($0) }
+                }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+            }
+        case .textSize:
+            line {
+                Picker("", selection: $app.settings.textSize) {
+                    ForEach(TextSize.allCases) { Text($0.label).tag($0) }
+                }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+            }
         case .brainEngine:
             line {
                 Picker("", selection: $app.settings.brainEngine) {
@@ -357,5 +371,38 @@ extension Appearance {
         case .light: return NSAppearance(named: .aqua)
         case .dark: return NSAppearance(named: .darkAqua)
         }
+    }
+}
+
+extension FontChoice {
+    var design: Font.Design {
+        switch self {
+        case .system: return .default
+        case .serif: return .serif
+        case .rounded: return .rounded
+        case .monospaced: return .monospaced
+        }
+    }
+}
+
+extension TextSize {
+    /// The Mac's own default is `.large`; the others step from it.
+    var dynamicTypeSize: DynamicTypeSize {
+        switch self {
+        case .small: return .medium
+        case .standard: return .large
+        case .large: return .xLarge
+        case .extraLarge: return .xxLarge
+        }
+    }
+}
+
+/// The owner's font and text size (Settings → Appearance), for a whole window.
+struct OwnerTypography: ViewModifier {
+    @EnvironmentObject private var app: AppModel
+    func body(content: Content) -> some View {
+        content
+            .fontDesign(app.settings.fontDesign.design)
+            .dynamicTypeSize(app.settings.textSize.dynamicTypeSize)
     }
 }
