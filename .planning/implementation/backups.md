@@ -28,7 +28,7 @@ flowchart LR
 
 1. `docker exec` into `noesis-mysql` and run `mysqldump --single-transaction --quick --routines --triggers` on the container's own `$MYSQL_DATABASE` as root. The password is read **inside** the container from its own `MYSQL_ROOT_PASSWORD` (passed as `MYSQL_PWD`); it is never on the host command line, in the crontab, or in the repo.
 2. gzip to a hidden `BACKUP_DIR/.noesis-<YYYYMMDD-HHMM>.sql.gz.partial`, check it with `gzip -t` and look for mysqldump's `-- Dump completed` trailer, then move it into place. A failed or cut-short dump is removed and nothing else is touched.
-3. Keep the newest `BACKUP_KEEP` (default 14) files matching `noesis-YYYYMMDD-HHMM.sql.gz`; any other file in the folder is never deleted.
+3. Keep the newest `BACKUP_KEEP` (default 14) of the script's own files, matched exactly as `noesis-YYYYMMDD-HHMM.sql.gz` (8 digits, dash, 4 digits). Any other file in the folder is never counted or deleted: the deploy safety dumps kept there by hand (`noesis-pre-*.sql.gz`, `noesis_grid-pre-*.sql.gz`, `pre-*.sql.gz`) stay until removed by hand (P-SITEOPS-08).
 4. Write `BACKUP_DIR/last-backup.json`: `{"at_ms", "file", "bytes", "ok", "kept", "retention"}`. Exit 1 on failure (`ok:false`).
 
 Knobs (env): `MYSQL_CONTAINER` (noesis-mysql), `BACKUP_DIR` (~/noesiis-backups), `BACKUP_KEEP` (14). Tests: `grid/test/ops/ops-scripts.property.test.ts` (fake `docker` on PATH, no real Docker).

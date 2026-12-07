@@ -18,8 +18,9 @@
 #   BACKUP_KEEP      dumps kept, newest first        (default: 14)
 #   DOCKER           the docker command              (default: docker)
 #
-# Only files named noesis-YYYYMMDD-HHMM.sql.gz are ever deleted; any other file in BACKUP_DIR (a
-# manual dump) is left alone.
+# P-SITEOPS-08: only files named exactly noesis-YYYYMMDD-HHMM.sql.gz (the script's own) are counted
+# and deleted; any other file in BACKUP_DIR (a hand-made dump such as noesis-pre-pqc-2026-12-06.sql.gz)
+# is never touched.
 set -euo pipefail
 
 BACKUP_NAME_RE='^noesis-[0-9]{8}-[0-9]{4}\.sql\.gz$'
@@ -27,8 +28,10 @@ BACKUP_NAME_RE='^noesis-[0-9]{8}-[0-9]{4}\.sql\.gz$'
 # The backups in $1, newest first (the name is the UTC time, so name order is time order).
 list_backups() {
     local dir=$1
+    # Only the script's own names, matched exactly (grep -E, not awk: mawk has no {n} intervals).
+    # A hand-made dump in the same folder (noesis-pre-*.sql.gz, noesis_grid-*.sql.gz) never matches.
     find "$dir" -maxdepth 1 -type f -name 'noesis-*.sql.gz' | sed 's#.*/##' \
-        | awk -v re="$BACKUP_NAME_RE" '$0 ~ re' | LC_ALL=C sort -r
+        | LC_ALL=C grep -E "$BACKUP_NAME_RE" | LC_ALL=C sort -r || true
 }
 
 # Keep the newest $2 backups in $1, delete the rest; prints how many are kept.

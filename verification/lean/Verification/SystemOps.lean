@@ -1,5 +1,5 @@
 /-
-  P-SITEOPS-01..07 — the admin site's operations pages (D-SITE-03).
+  P-SITEOPS-01..08 — the admin site's operations pages (D-SITE-03).
 
   * `record` is the snapshot parser's field reader (grid/src/operator-services/ops-status.ts,
     `record`): for each key the shape names, in the shape's order, read the object's own value for
@@ -176,6 +176,50 @@ theorem kept_newest (keep : Nat) (ns : List Nat) (h : ns.Pairwise (· > ·)) :
 theorem prune_twice (keep : Nat) (ns : List Nat) : kept keep (kept keep ns) = kept keep ns := by
   simp [kept, List.take_take]
 
+-- ── P-SITEOPS-08 · a file not of the script's own name is never deleted ────────────────────────────
+
+/-- The script's own name, exactly `noesis-YYYYMMDD-HHMM.sql.gz` (backup-mysql.sh `BACKUP_NAME_RE`). -/
+def ownName (s : List Char) : Bool :=
+  s.take 7 == "noesis-".toList && ((s.drop 7).take 8).all Char.isDigit && (s.drop 15).take 1 == ['-'] &&
+  ((s.drop 16).take 4).all Char.isDigit && s.drop 20 == ".sql.gz".toList && s.length == 27
+
+/-- One prune of a folder: the own files in the given newest-first order, all but the first `keep`
+    deleted; `order` only rearranges (every name it returns came from its input). -/
+def survivors {α : Type} [DecidableEq α] (own : α → Bool) (order : List α → List α) (keep : Nat)
+    (folder : List α) : List α :=
+  folder.filter (fun f => !own f || !(((order (folder.filter own)).drop keep).contains f))
+
+/-- P-SITEOPS-08: a file that is not the script's own survives every prune, whatever the order and `keep`. -/
+theorem foreign_survives {α : Type} [DecidableEq α] (own : α → Bool) (order : List α → List α) (keep : Nat)
+    (folder : List α) (f : α) (hf : f ∈ folder) (hown : own f = false) :
+    f ∈ survivors own order keep folder := by
+  simp [survivors, List.mem_filter, hf, hown]
+
+/-- P-SITEOPS-08: whatever a prune deletes is one of the script's own files. -/
+theorem deleted_are_own {α : Type} [DecidableEq α] (own : α → Bool) (order : List α → List α)
+    (keep : Nat) (folder : List α) (f : α)
+    (hf : f ∈ folder) (hgone : f ∉ survivors own order keep folder) : own f = true := by
+  cases h : own f with
+  | true => rfl
+  | false => exact absurd (foreign_survives own order keep folder f hf h) hgone
+
+/-- The hand-made safety dumps on the production host are not the script's own names. -/
+theorem prod_dumps_foreign :
+    ownName "noesis-pre-pqc-2026-12-06.sql.gz".toList = false ∧
+    ownName "noesis-pre-auditfix-2026-12-06.sql.gz".toList = false ∧
+    ownName "noesis_grid-pre-106-202612070752.sql.gz".toList = false ∧
+    ownName "pre-pqc-p3-2026-12-07.sql.gz".toList = false := by
+  decide
+
+/-- P-SITEOPS-08 on the production folder: those dumps survive any prune by the script's own name. -/
+theorem prod_dump_survives (order : List (List Char) → List (List Char)) (keep : Nat) (folder : List (List Char))
+    (hf : "noesis-pre-pqc-2026-12-06.sql.gz".toList ∈ folder) :
+    "noesis-pre-pqc-2026-12-06.sql.gz".toList ∈ survivors ownName order keep folder :=
+  foreign_survives ownName order keep folder _ hf prod_dumps_foreign.1
+
+/-- A nightly dump's name is the script's own. -/
+theorem nightly_is_own : ownName "noesis-20261207-0310.sql.gz".toList = true := by decide
+
 -- ── P-SITEOPS-06 · the reply box ────────────────────────────────────────────────────────────────
 
 inductive ReplyVerdict where
@@ -234,6 +278,11 @@ end SystemOps
 #print axioms SystemOps.record_keys
 #print axioms SystemOps.record_ignores
 #print axioms SystemOps.record_complete
+#print axioms SystemOps.foreign_survives
+#print axioms SystemOps.deleted_are_own
+#print axioms SystemOps.prod_dumps_foreign
+#print axioms SystemOps.nightly_is_own
+#print axioms SystemOps.prod_dump_survives
 #print axioms SystemOps.available_iff
 #print axioms SystemOps.missing_iff
 #print axioms SystemOps.served_only_to_operators

@@ -6,6 +6,9 @@
  *                newest min(n, 14) remain; no other file in the folder is touched; a second run
  *                deletes nothing; a failed dump writes ok:false and deletes nothing; the database
  *                password is never on the host's command line.
+ *   P-SITEOPS-08  a file in the backup folder whose name is not exactly the script's own
+ *                (noesis-YYYYMMDD-HHMM.sql.gz) is never deleted, counted or changed: hand-made dumps
+ *                such as noesis-pre-pqc-2026-12-06.sql.gz survive any number of runs.
  *   P-SITEOPS-05  the status snapshot is always JSON the Grid reads as available, whatever text the
  *                tools report: every text arrives as reported, cut to 200 characters, with its
  *                control characters dropped; no environment value of the run reaches it.
@@ -95,6 +98,69 @@ function fill(dir: string, names: string[]): void {
     mkdirSync(dir, { recursive: true });
     for (const n of names) writeFileSync(join(dir, n), n);
 }
+
+// ── P-SITEOPS-08 · a file not of the script's own name is never deleted ──────────────────────────
+
+/** The script's own name, written here independently of the script. */
+const OWN = /^noesis-[0-9]{8}-[0-9]{4}\.sql\.gz$/;
+/** Hand-made dumps that sit in prod's ~/noesiis-backups (deploy safety dumps). */
+const PROD_FOREIGN = [
+    'noesis-pre-pqc-2026-12-06.sql.gz', 'noesis-pre-auditfix-2026-12-06.sql.gz',
+    'noesis_grid-pre-106-202612070752.sql.gz', 'pre-pqc-p3-2026-12-07.sql.gz',
+];
+const nameChar = fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789-_.'.split(''));
+const fileName = (s: string) => s.length > 0 && s.length <= 120 && s !== '.' && s !== '..' && !s.includes('/');
+/** Any name that is not the script's own: anything, a noesis-*.sql.gz look-alike, or an own name one edit off. */
+const foreignArb = fc.oneof(
+    { arbitrary: fc.constantFrom(...PROD_FOREIGN), weight: 3 },
+    { arbitrary: fc.string({ unit: nameChar, minLength: 1, maxLength: 40 }), weight: 2 },
+    { arbitrary: fc.string({ unit: nameChar, maxLength: 30 }).map((m) => `noesis-${m}.sql.gz`), weight: 3 },
+    {
+        arbitrary: fc.tuple(stampArb, fc.nat(30), fc.constantFrom('drop', 'dup', 'swap'), nameChar).map(([n, i, op, c]) => {
+            const k = i % n.length;
+            return op === 'drop' ? n.slice(0, k) + n.slice(k + 1) : op === 'dup' ? n.slice(0, k) + c + n.slice(k) : n.slice(0, k) + c + n.slice(k + 1);
+        }),
+        weight: 3,
+    },
+).filter((n) => fileName(n) && !OWN.test(n));
+
+describe('P-SITEOPS-08 — a file not of the script\'s own name is never deleted', () => {
+    it('in a folder mixing own dumps and foreign files, every foreign file survives unchanged; only own ones are counted', () => {
+        const dir = join(root, 'foreign');
+        fc.assert(fc.property(
+            fc.uniqueArray(stampArb, { maxLength: 30 }),
+            fc.uniqueArray(foreignArb, { minLength: 1, maxLength: 8 }),
+            fc.integer({ min: 1, max: 20 }),
+            (own, foreign, keep) => {
+                fill(dir, [...own, ...foreign]);
+                const kept = sourced(BACKUP, 'prune_backups', [dir, String(keep)]).trim();
+                const left = new Set(readdirSync(dir));
+                for (const f of foreign) {
+                    expect(left.has(f), `${f} was deleted`).toBe(true);
+                    expect(readFileSync(join(dir, f), 'utf8')).toBe(f);
+                }
+                expect(kept).toBe(String(Math.min(own.length, keep)));
+                expect([...left].filter((n) => OWN.test(n)).sort()).toEqual([...own].sort().reverse().slice(0, keep).sort());
+            },
+        ), { seed: FC_SEED, numRuns: FC_RUNS });
+    }, 600_000);
+
+    it('prod\'s hand-made dumps survive 30 nightly runs at the default retention', () => {
+        const dir = join(root, 'foreign-prod');
+        fill(dir, PROD_FOREIGN);
+        writeFileSync(join(fake, 'dump.sql'), '-- MySQL dump\nCREATE TABLE t (id int);\n-- Dump completed on 2026-12-07  3:10:00\n');
+        rmSync(join(fake, 'dump-fail'), { force: true });
+        for (let night = 1; night <= 30; night++) {
+            // The script names its dump by the clock; earlier nights are planted as its own older files.
+            writeFileSync(join(dir, `noesis-2026${String(Math.ceil(night / 28)).padStart(2, '0')}${String(((night - 1) % 28) + 1).padStart(2, '0')}-0310.sql.gz`), 'old');
+            const r = spawnSync(BACKUP, [], { env: env({ BACKUP_DIR: dir }), encoding: 'utf8' });
+            expect(r.status, r.stderr).toBe(0);
+        }
+        const left = readdirSync(dir);
+        for (const f of PROD_FOREIGN) expect(left).toContain(f);
+        expect(left.filter((n) => OWN.test(n))).toHaveLength(14);
+    });
+});
 
 describe('P-SITEOPS-04 — backup retention keeps exactly the newest', () => {
     it('prune_backups keeps the newest min(n, keep), touches nothing else, and a second run changes nothing', () => {
