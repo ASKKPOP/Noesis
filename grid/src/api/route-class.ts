@@ -276,6 +276,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/operator/support/tickets/:id/replies': 'inside', // operator_only, D-SITE-03
     'POST /api/v1/operator/support/tickets/:id/close': 'inside', // operator_only, D-SITE-03
     'POST /api/v1/operator/support/tickets/:id/reopen': 'inside', // operator_only, D-SITE-03
+    'GET /api/v1/operator/ops/status': 'inside', // operator_only, D-SITE-03 (server status snapshot)
     'GET /api/v1/portal/inspector-key': 'outside', // public — the Portal's public inspector key
     'GET /api/v1/registry/keys': 'outside', // public — the registry's credential keys (D-PQC-02)
     'GET /api/v1/portal-manager/did-issuance': 'inside', // portal_session_required

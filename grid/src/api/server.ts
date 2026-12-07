@@ -66,6 +66,7 @@ import { registerAdminRestartRoute } from './admin/restart.js';
 import { registerAdminNotificationsRoute } from './admin/notifications.js';
 import { registerOperatorRoutes } from './operator/index.js';
 import { registerOperatorServiceRoutes } from './operator/operator-services.js';
+import { registerOpsStatusRoute } from './operator/ops-status.js';
 import { createOperatorServices } from '../operator-services/index.js';
 import { registerPortalRoutes } from './portal/index.js';
 import { registerCognitiveSnapshotRoute } from './operator/cognitive-snapshot.js';
@@ -993,6 +994,8 @@ export function buildServerWithHub(
     // D-SITE-03: the admin site's own services (whoami, notifications, sessions, preferences,
     // system settings, support). operator_only, under /api/v1/operator/.
     registerOperatorServiceRoutes(app, services);
+    // D-SITE-03: the server status snapshot (Releases, Server & backups pages); read-only.
+    registerOpsStatusRoute(app);
 
     // --- Phase 22: Portal auth routes (WEB3-01 to WEB3-06) ---
     registerPortalRoutes(app, services);
