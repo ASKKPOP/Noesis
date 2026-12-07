@@ -247,9 +247,9 @@ function checkAllowlistCount() {
   }
   const arrayBody = arrayMatch[1];
   const members = arrayBody.match(/^\s+'[a-z][a-z0-9_.]+'/gm) ?? [];
-  if (members.length !== 174) {
+  if (members.length !== 176) {
     failures.push(
-      `ALLOWLIST_MEMBERS count mismatch: expected 174 entries, found ${members.length}.\n` +
+      `ALLOWLIST_MEMBERS count mismatch: expected 176 entries, found ${members.length}.\n` +
       `  Phase 48b reached 86; the Economic Reality Loop / Organs / Loop-Wiring programs grew it\n` +
       `  to 120 (due.* / procurement.* / orbital.* / human.approval.*); W4 adds\n` +
       `  portal.account_endowed (121, D-MONEY-09); W-C3 adds orbital.object_upgraded (158);\n` +
@@ -263,10 +263,15 @@ function checkAllowlistCount() {
       `  D-POL-03 jury court adds court.jury_drawn + court.verdict (171-172).\n` +
       `  D-PQC-08 Brain key recovery adds portal.brain_pq_rebind_allowed (173).\n` +
       `  D-SEC-13 first Brain key adds portal.brain_first_key_allowed (174).\n` +
+      `  D-SITE-02 system users adds operator.system_operator_added/removed (175-176).\n` +
       `  Bump this literal + append below when extending.`,
     );
   }
 
+  // D-SITE-02: the two system-user events at positions 175-176.
+  for (const name of ['operator.system_operator_added', 'operator.system_operator_removed']) {
+    if (!text.includes(`'${name}'`)) failures.push(`ALLOWLIST_MEMBERS missing ${name} (D-SITE-02, positions 175-176).`);
+  }
   // D-SEC-13: portal.brain_first_key_allowed at position 174.
   if (!text.includes("'portal.brain_first_key_allowed'")) {
     failures.push('ALLOWLIST_MEMBERS missing portal.brain_first_key_allowed (D-SEC-13, position 174).');
