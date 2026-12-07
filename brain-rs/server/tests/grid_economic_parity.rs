@@ -8,6 +8,7 @@ mod stub;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Request, State};
@@ -52,6 +53,10 @@ struct World {
     model: BTreeMap<String, Vec<String>>,
     paid: Vec<(String, String)>,
     reads: Vec<String>,
+    /// The Brain under test, so a payment or bid can wait for a reflection of the same tick.
+    brain: Option<Arc<Brain>>,
+    /// Whether Python reflected on this tick.
+    reflects: bool,
 }
 
 impl World {
@@ -75,23 +80,43 @@ async fn grid(State(world): State<Arc<Mutex<World>>>, request: Request) -> Respo
     let (parts, body) = request.into_parts();
     let body = String::from_utf8(body.collect().await.unwrap().to_bytes().to_vec()).unwrap();
     assert!(parts.headers.get("authorization").is_some_and(|v| v.to_str().unwrap().starts_with("Bearer ")), "unsigned: {}", parts.uri);
-    let mut w = world.lock().unwrap();
-    let path = parts.uri.path();
-    match (parts.method.as_str(), path) {
-        ("GET", "/api/v1/grid/clock") => answer(200, format!("{{\"tick\": {}, \"epoch\": 0, \"tickRateMs\": 30000}}", w.clock)),
-        ("POST", "/api/v1/brain/actions") => answer(200, "{\"accepted\": 1}".into()),
-        ("POST", p) if p.ends_with("/pay") || p.ends_with("/bids") => {
-            w.paid.push((parts.uri.to_string(), body));
-            let (status, text) = w.answer.clone();
-            answer(status, text)
+    let mut hold = false;
+    let response = {
+        let mut w = world.lock().unwrap();
+        let path = parts.uri.path();
+        match (parts.method.as_str(), path) {
+            ("GET", "/api/v1/grid/clock") => answer(200, format!("{{\"tick\": {}, \"epoch\": 0, \"tickRateMs\": 30000}}", w.clock)),
+            ("POST", "/api/v1/brain/actions") => answer(200, "{\"accepted\": 1}".into()),
+            ("POST", p) if p.ends_with("/pay") || p.ends_with("/bids") => {
+                w.paid.push((parts.uri.to_string(), body));
+                let (status, text) = w.answer.clone();
+                hold = true;
+                answer(status, text)
+            }
+            ("GET", p) if w.feeds.contains_key(p) => {
+                w.reads.push(p.to_string());
+                let (status, text) = w.feeds[p].clone();
+                answer(status, text)
+            }
+            _ => answer(404, "not found".into()),
         }
-        ("GET", p) if w.feeds.contains_key(p) => {
-            w.reads.push(p.to_string());
-            let (status, text) = w.feeds[p].clone();
-            answer(status, text)
+    };
+    // Python's reflection of the same tick ends (and zeroes the refusal count) before the economic
+    // answer comes back; on threads the order is chance, so hold the answer until the reflection
+    // asked the model and finished. A missing reflection fails the asserts, never hangs.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while hold && std::time::Instant::now() < deadline {
+        let waiting = {
+            let w = world.lock().unwrap();
+            let reflecting = w.brain.as_ref().is_some_and(|b| b.reflection_inflight.load(Ordering::SeqCst));
+            reflecting || (w.reflects && !w.model.contains_key("reflection"))
+        };
+        if !waiting {
+            break;
         }
-        _ => answer(404, "not found".into()),
+        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
     }
+    response
 }
 
 fn kind(body: &str) -> &'static str {
@@ -188,6 +213,7 @@ async fn the_economic_life_on_a_grid_is_what_python_does() {
         let key = SigningKey::from_bytes(&seed.clone().try_into().unwrap());
         let tokens = Arc::new(TokenManager::new(&did, scenario["civic_did"].as_str().unwrap(), key));
         assert!(brain.grid.set(Arc::new(GridLink::new(&grid_url, tokens))).is_ok());
+        world.lock().unwrap().brain = Some(brain.clone());
         let ticks = scenario["ticks"].as_array().unwrap();
         let steps = scenario["steps"].as_array().unwrap();
         assert_eq!(ticks.len(), steps.len(), "{name}: every tick recorded");
@@ -203,6 +229,7 @@ async fn the_economic_life_on_a_grid_is_what_python_does() {
                 w.model.clear();
                 w.paid.clear();
                 w.reads.clear();
+                w.reflects = step["model"].get("reflection").is_some();
             }
             follow_once(&brain, &mut last, &|_| {}).await;
             brain.settle().await;
