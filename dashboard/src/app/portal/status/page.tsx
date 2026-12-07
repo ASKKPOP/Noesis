@@ -195,7 +195,7 @@ function serviceRows(map: SystemMap): { name: string; status: string; detail: st
     return [
         { name: 'Grid',            ...s.grid },
         { name: 'Portal',          ...s.portal },
-        { name: 'Steward Console', ...s.steward },
+        { name: 'Admin site',      ...s.admin },
         // brain_tokens registrations — not a live Brain connection.
         { name: 'Local AI (Brain) tokens', ...s.brain },
         { name: 'DID Registry',    ...i.registry },

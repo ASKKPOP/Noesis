@@ -19,7 +19,8 @@ import { describe, it, expect } from 'vitest';
 const loadRegistry = () => import('../../src/civic/parcel-registry.js');
 
 const OWNER = 'did:civic:noesis:alice';
-const PARCEL = 'genesis:residential:0013';
+// Land with no crew room (past the crew's three decks), so a reclaim leaves it empty (D-NH-16).
+const PARCEL = 'genesis:residential:0073';
 
 describe('Phase 59 HOUSE-2 — condition ladder advance/reset [Wave 4 un-skips]', () => {
     it('1 missed period: maintained → worn', async () => {
