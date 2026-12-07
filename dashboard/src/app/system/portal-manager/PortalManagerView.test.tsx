@@ -85,21 +85,21 @@ describe('PortalManagerView — data state', () => {
 });
 
 describe('PortalManagerView — gate / error states', () => {
-    it('renders the operator-authorization notice on unauthorized', () => {
+    it('renders the no-permission notice on unauthorized', () => {
         const { getByText } = render(<PortalManagerView data={null} error="unauthorized" />);
-        expect(getByText(/Operator authorization required/i)).toBeTruthy();
+        expect(getByText(/does not have permission/i)).toBeTruthy();
     });
 
     it('renders a db-unavailable notice on db_unavailable', () => {
         const { getByText } = render(<PortalManagerView data={null} error="db_unavailable" />);
-        expect(getByText(/store is currently unavailable/i)).toBeTruthy();
+        expect(getByText(/registration log is not available right now/i)).toBeTruthy();
     });
 
     it('renders a distinct console-disabled notice on console_disabled (NOT the unauthorized copy)', () => {
         const { getByText, queryByText } = render(<PortalManagerView data={null} error="console_disabled" />);
-        expect(getByText(/console is disabled in this environment/i)).toBeTruthy();
+        expect(getByText(/Portal Manager is turned off on this Grid/i)).toBeTruthy();
         // It must NOT show the operator-authorization (unauthorized) copy — distinct states.
-        expect(queryByText(/Operator authorization required/i)).toBeNull();
+        expect(queryByText(/does not have permission/i)).toBeNull();
     });
 
     it('renders a loading state', () => {
@@ -153,7 +153,7 @@ describe('PortalManagerView — DID issuance section', () => {
 
     it('renders the matching error copy on didError', () => {
         const { getByText } = render(<PortalManagerView data={DATA} didIssuance={null} didError="console_disabled" audit={AUDIT} />);
-        expect(getByText(/console is disabled in this environment/i)).toBeTruthy();
+        expect(getByText(/Portal Manager is turned off on this Grid/i)).toBeTruthy();
     });
 });
 
@@ -188,7 +188,7 @@ describe('PortalManagerView — audit chain section', () => {
 
     it('renders the matching error copy on auditError', () => {
         const { getByText } = render(<PortalManagerView data={DATA} didIssuance={DID} audit={null} auditError="unauthorized" />);
-        expect(getByText(/Operator authorization required/i)).toBeTruthy();
+        expect(getByText(/does not have permission/i)).toBeTruthy();
     });
 
     it('stays READ-ONLY with the new sections (no action controls)', () => {

@@ -273,9 +273,12 @@ fn text(said: Said) -> Option<String> {
     })
 }
 
+/// The Nous's event memories, oldest first: what a property cycle writes (`remember`). A reflection
+/// (its own cycle, every 20 ticks, here answered `{}` by the stand-in model) can land while a
+/// property cycle runs; it is not that cycle's note, so it is not counted.
 fn memories(dir: &Path) -> Vec<String> {
     let conn = Connection::open(dir.join("nous.db")).unwrap();
-    let mut stmt = conn.prepare("SELECT content FROM memories ORDER BY rowid").unwrap();
+    let mut stmt = conn.prepare("SELECT content FROM memories WHERE memory_type = 'event' ORDER BY rowid").unwrap();
     stmt.query_map([], |r| r.get::<_, String>(0)).unwrap().map(Result::unwrap).collect()
 }
 

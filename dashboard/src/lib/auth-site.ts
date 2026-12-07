@@ -24,12 +24,12 @@ export function authOptions(hostname: string): AuthOptions {
 }
 
 /**
- * Where to go after signing in. Only internal paths: /portal… anywhere, and /system or
- * /system/… on the system site. Anything else gets the site's own start page.
+ * Where to go after signing in. Only internal paths: /portal… anywhere, and /system, /system/…
+ * or /system?… on the system site. Anything else gets the site's own start page.
  */
 export function afterSignIn(next: string | null, hostname: string): string {
     const system = isSystemHost(hostname);
     if (next !== null && next.startsWith('/portal')) return next;
-    if (system && next !== null && (next === '/system' || next.startsWith('/system/'))) return next;
-    return system ? '/system/portal-manager' : '/portal';
+    if (system && next !== null && (next === '/system' || next.startsWith('/system/') || next.startsWith('/system?'))) return next;
+    return system ? '/system' : '/portal';
 }

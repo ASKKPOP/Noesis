@@ -806,6 +806,18 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     //   (grid/src/api/portal/system-operators.ts)
     'operator.system_operator_added',      // (175)
     'operator.system_operator_removed',    // (176)
+    // D-SITE-03: the admin site's own services — Allowlist 176 → 181. actorDid = the operator id;
+    // sole producer appendOperatorEvent (grid/src/api/operator/operator-services.ts). No body text,
+    // no setting value, no session id is carried.
+    // operator.session_revoked (177): closed 4-key {action:'revoke'|'revoke_others', count, operator_id, tier}
+    // operator.system_settings_changed (178): closed 4-key {action:'changed', keys, operator_id, tier}
+    // operator.support_replied (179): closed 5-key {action:'replied', operator_id, reply_id, ticket_id, tier}
+    // operator.support_closed (180) / operator.support_reopened (181): closed 4-key {action, operator_id, ticket_id, tier}
+    'operator.session_revoked',            // (177)
+    'operator.system_settings_changed',    // (178)
+    'operator.support_replied',            // (179)
+    'operator.support_closed',             // (180)
+    'operator.support_reopened',           // (181)
 ] as const;
 
 /**

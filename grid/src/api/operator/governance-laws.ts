@@ -32,7 +32,7 @@
  *   200 — success with audit emit
  */
 
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { Law } from '../../logos/types.js';
 import type { ApiError } from '../types.js';
@@ -55,6 +55,12 @@ function isLawShape(v: unknown): v is Law {
         && typeof x.ruleLogic === 'object'
         && typeof x.status === 'string'
         && typeof x.severity === 'string';
+}
+
+function notSaved(reply: FastifyReply, e: unknown): ApiError {
+    console.error('[logos] could not store the law change:', e instanceof Error ? e.message : e);
+    reply.code(503);
+    return { error: 'law_not_saved' };
 }
 
 export function registerGovernanceOperatorRoutes(
@@ -84,7 +90,8 @@ export function registerGovernanceOperatorRoutes(
                 reply.code(400);
                 return { error: 'invalid_law' } satisfies ApiError;
             }
-            services.logos.addLaw(body.law);
+            // Stored first (D-LAW-02): a law that cannot be stored is not added.
+            try { await services.logos.enact(body.law); } catch (e) { return notSaved(reply, e); }
             appendOperatorEvent(services.audit, 'operator.law_changed', resolvedOperatorId, {
                 tier: resolvedTier,
                 action: 'add',
@@ -119,10 +126,10 @@ export function registerGovernanceOperatorRoutes(
                 reply.code(400);
                 return { error: 'invalid_updates' } satisfies ApiError;
             }
-            const amended = services.logos.amendLaw(
-                req.params.id,
-                updates as Partial<Omit<Law, 'id'>>,
-            );
+            let amended: Law | undefined;
+            try {
+                amended = await services.logos.amend(req.params.id, updates as Partial<Omit<Law, 'id'>>);
+            } catch (e) { return notSaved(reply, e); }
             if (!amended) {
                 reply.code(404);
                 return { error: 'law_not_found' } satisfies ApiError;
@@ -155,7 +162,8 @@ export function registerGovernanceOperatorRoutes(
                 return { error: 'not_operator' } satisfies ApiError;
             }
 
-            const removed = services.logos.removeLaw(req.params.id);
+            let removed: boolean;
+            try { removed = await services.logos.repeal(req.params.id); } catch (e) { return notSaved(reply, e); }
             if (!removed) {
                 reply.code(404);
                 return { error: 'law_not_found' } satisfies ApiError;

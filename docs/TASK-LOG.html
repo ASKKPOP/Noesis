@@ -65,6 +65,49 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · Genesis pass 16: halls, plant rooms, spine and hub hull</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker; no Grid, Brain, dashboard or builder code). Operator: “keep going genesis building”. The first Mac was told on the stack (#511).</p>
+  <ul>
+    <li><b>Measured first</b> (run <code>xrhhlxaqbt8k</code>, nothing landed): every non-home room is at 36–63% floor use; the 10 halls had no marking layer; the spine and hub hull had none of the hull kinds the wings got on 2026‑12‑06.</li>
+    <li><b>Built</b>, run <code>sy7hc634nd60</code>, 6 helpers, 17 lands, last <code>f145bb7</code>, append only, 993 parts: the 10 halls got an entry plate, keep-clear boxes, walkway lines and row letters (234 floor markings), the Power Hall 15 guard rails and a keep-clear box at each of the 12 feeders, the commons workshop rails at its machines, the commons market a goods bay with 6 crates; five wing F plant rooms went from 36–39% to 43% floor use with spares rows, repair benches and 10 battery banks; the spine (278→445) and hub (522→718 of 800) hull got status lights at docks and hatches, edge lights and relief vents.</li>
+    <li><b>Lead audit</b> on the files read back: every earlier part unchanged and in order in all 17 files; every new part labelled; 1 m walkway test on the five plant rooms 0 unreached before and after; no new hull part across a dock, hatch, dish, thruster, mast, beacon or radiator (least gap 0.30 m). <code>crew verify</code> OK twice; published 0 failed of 2,343; live open file checked twice at <code>f145bb7</code>, inside file 401, <code>/grids/map</code> 200.</li>
+    <li><b>Not built, and why</b>: truss columns in the Power Hall (the power zone’s catalog does not allow them); edge lights that follow the hub’s hoops round (the kind is at most 0.6 m across, so they run along the axis as dashes); one status light per service hatch on the hub (it would pass the 800-part limit, so one per ring of four).</li>
+    <li>Builder queue: <code>docs/build-queue.md</code> (builder PR 125).</li>
+  <h2>studio — 2026‑12‑07 · walkways in the halls; every parcel named on both sides of its wing</h2>
+  <p class="sub">Class B — the walkway rule’s scope (halls). Operator, 2026‑12‑07: “keep going build without my confirm until tomorrow”.</p>
+  <ul>
+    <li><b>Hall walkways</b>: the walkway check, run on the halls, found 36 gallery seats in the Polis chamber (rows 0.4 m apart) and one seat in the Civic Center with no 0.6 m walkway. Lead-only run <code>x8vqads8hwsv</code>, Genesis <code>9e46afd</code>: the four gallery rows stand 1.2 m apart (64 seats moved along x only) and the Civic Center reading table with its six seats stands 0.45 m further from its screen. Nothing added or removed. Builder PR 123 (<code>712d4eb</code>) then holds every hall to <code>interior.reach</code>, base halls included.</li>
+    <li><b>Verification</b>: P‑REACH‑06 (a hall’s file gets exactly the rule’s answer for its own room). TLA+ N/A (V‑9.2). Lean: <code>verdict_kind_free</code>, <code>verdict_room</code>, <code>verdict_none_iff</code>, built clean twice, no sorry/admit/axiom. Generated-input test through the real checker: 1,000 cases × 2 seeds (20261207, 7), all 18 halls. Each leg broken once and caught. The running crewd refuses the old gallery layout (checked with a dry run).</li>
+    <li><b>Both sides</b>: lead-only run <code>jmngdilj7h9w</code>, Genesis <code>f59d288</code>: each parcel’s address plate, status light and edge lights mirrored onto its wing’s other long side, append only, +481 parts (115 plates, 115 status lights, 251 edge lights). Draw 19.62 of 32 MW. Live checked twice: 0 failed, 115 definitions, inside file 401.</li>
+    <li><b>Report</b>: step 3b was already closed on 2026‑12‑06; the status row said otherwise and is corrected.</li>
+    <li><b>Errors (studio)</b>: one crew run (<code>oueggsj7vzej</code>) ended with nothing landed because the land command carried a wrong argument and was chained with the run’s end. The answer “9 plant rooms” sent to the first Mac (#501) was too fast and was withdrawn (#507).</li>
+    <li><b>Not done</b>: plan C. Since D‑MAP‑03 wing F’s rooms are 4 × 107.5 m, 3 × 143.3 m and 2 × 215 m; the chosen plan (four 107.5 m modules, three decks each, beside a 170 m spine section) holds 12 equal rooms, not these nine. It waits for the operator’s choice and for the first Mac’s “392 live”. The published checker count still shows 115 walkway results until the next land (the halls’ ten are added then).</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑06 · hull kinds and published parcel definitions (build plan steps 4 and 9)</h2>
+  <p class="sub">Class B — pure logic (the hull-parcel rule and the public projection of a definition). Operator: “keep going, build step 9 and step 4 hull kinds”. Decision D‑V3‑52.</p>
+  <ul>
+    <li><b>Builder</b> (PR 120 <code>0b3f1dc</code>, fix PR 121 <code>ce1b9ff</code>): five hull kinds (address plate, status light, edge light, vent grille, control gyro), the field <code>parcel</code> on a hull part, the checker rule <code>detail.parcel</code>, and <code>definitions</code> in the open station file (a home publishes its hull look only).</li>
+    <li><b>Crew run</b> <code>x47zbmf98zet</code> (lead and six helpers, one per wing): 7 lands, Genesis <code>d9b09b3</code>, +705 parts: 115 address plates, 115 status lights, 220 vent grilles, 251 edge lights, 4 control gyros. Earlier parts unchanged. <code>crew verify</code> clean twice. Live, checked twice: 2,333 checks, 0 failed; 115 definitions (52 homes with the five public keys only, 63 others with charter); inside file 401; draw 19.61 of 32 MW.</li>
+    <li><b>Verification</b>: P‑HULLPARCEL‑01…04 and P‑PUBDEF‑01…03. TLA+ N/A (V‑9.2, pure functions). Lean: <code>HullParcel.lean</code>, <code>PublicDefs.lean</code>, built clean 3 times, no sorry/admit/axiom. Generated-input tests: 1,000 cases per property × 2 seeds on the real code. Each leg broken once on purpose and caught.</li>
+    <li><b>Viewer page</b>: <code>docs/grids/index.html</code> rebuilt by a three-way merge (hand edits kept); it now draws the five hull kinds, and also the seven interior kinds of pass 15 and the per-deck cut, which the live page had not drawn since pass 15 (studio’s miss). Reaches the site only with a guide deploy; none was made.</li>
+    <li><b>Wiki</b>: new page <code>wiki/2-concepts/city/parcel-definitions.md</code>; decision D‑V3‑52; links from the Grid page and the concepts index. Report status rows 4 and 9 updated (HTML and Markdown).</li>
+    <li><b>Errors (studio)</b>: the first publish sent no definitions, because the loader read the store’s files as objects while the store hands them over as JSON text; the test had the same wrong assumption. Fixed in PR 121 with a regression test. crewd was restarted twice without first checking for another session’s run.</li>
+    <li><b>Not done</b>: <code>frozen</code> at purchase (no sale signal from the Grid); the other step‑4 fields (pitch, phase, bundle, split, trim, chamfer; exterior block style, tier, parcel); the dashboard and the Rust view do not draw the new kinds (first Mac’s code); plates and edge lights are all on one side of each wing; published shell fields are still named <code>windowPitch</code> and <code>windowSplit</code>, which does not fit D‑V3‑50’s wording. The first Mac was told on the stack (#497) and did not answer before the publish.</li>
+  </ul>
+  <h2>first — 2026‑12‑06 · wiki tables were silently dropping text</h2>
+  <p class="sub">Class B (a parser added to <code>scripts/check-wiki.mjs</code>); the page fix itself is Class C.</p>
+  <ul>
+    <li><b>Fault</b>: D‑MIND‑10 to D‑MIND‑15 had three cells under a two-column header, so their status text never reached noesiis.com/wiki/1-design/decisions/. It is now inside the Decision cell. No other wiki page had the fault. D‑PQC‑03, counted first as a seventh, renders in full: its pipes are inside code spans.</li>
+    <li><b>Guard</b>: <code>check-wiki.mjs</code> now fails on such a row (<code>scripts/lib/wiki-tables.mjs</code>, a port of MkDocs’ row splitter; identical to it on 200,000 generated rows).</li>
+  </ul>
+  <pre>Class: B
+Property        TLA+            Lean (WikiTables.lean)   PBT (cases × seeds)             Mutation caught
+P-WIKITBL-01    N/A (V-9.2)     joined_split             1,000 × 2 and 10,000 × 1        PBT
+P-WIKITBL-02    N/A (V-9.2)     split_code               1,000 × 2 and 10,000 × 1        PBT, Lean
+P-WIKITBL-03    N/A (V-9.2)     overflows_iff            1,000 × 2 and 10,000 × 1        PBT
+Not verified: the Lean model takes backtick runs and escaped pipes as already tokenised; the tokenising is covered by the tests only.</pre>
+
   <h2>studio — 2026‑12‑06 · Genesis power budget measured (build plan step 8)</h2>
   <p class="sub">Class C — no logic changed (a measurement of the live model with the checker’s own energy functions; nothing landed). Operator: “keep going, build next step”.</p>
   <ul>
@@ -147,6 +190,97 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 112 — 2026‑12‑07 · the running Rust Brain uses NOUS.md and skill files (D‑MIND‑12, D‑APP‑08)</h2>
+  <p class="sub">Class A (behaviour over time: prompts and tool lists across a run of calls). Parent session: wire <code>home.rs</code> into the running Brain.</p>
+  <ul>
+    <li><b>Home</b>: <code>main.rs</code> reads <code>NOUS_HOME</code> once at start (<code>load_home</code>) and keeps it on the Brain; a change is read at the next Brain start.</li>
+    <li><b>Prompts</b>: one helper, <code>Brain::with_home</code>, adds the home layer last and once at every model call with a system prompt: chat, chat_without_tools, decision, economic, property, social, work_think, and once per tool loop in <code>run_tools_with</code> (chat stream turn, research cycle, work_act, use_grid). No prompt builder composes.</li>
+    <li><b>Exception</b>: the conversation cycle (a reply to a human on the Grid) gets no home layer, so another person cannot draw out the owner’s NOUS.md or skill list (P‑NOUSMD‑04).</li>
+    <li><b>Skill tool</b>: <code>WithSkill</code> offers <code>Skill</code> first in every tool loop when the home has a skill, in place of any other tool of that name; <code>GET /local/tools</code> lists it as kind <code>own</code>. A Skill read alone does not make use_grid remember “Used my Grid” (P‑SKILLFILE‑05; the P‑CYCLEGRID‑04 sentence now says so).</li>
+    <li><b>No home</b>: without <code>NOUS_HOME</code>, or with an empty home, every prompt and tool list is byte-identical to before (checked request by request).</li>
+    <li><b>Left</b>: economic, property and work_think are covered by the source check, not by a property test; the Mac app’s Skills screen does not say a change waits for the next Brain start; <code>CycleGrid.tla</code> does not model Skill.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ HomeWired.tla        Lean NousHomeWired.lean                                   PBT (cases x seeds)  Mutation caught
+P-NOUSMD-03     HomeOnceLast              nousmd_03_once, nousmd_03_last, nousmd_03_no_home,       1,000 x 2            TLA+ (decision hands use_grid a composed prompt), Lean (hypothesis dropped),
+                                          nousmd_03_twice_is_wrong                                                       PBT (same; source check)
+P-NOUSMD-04     NoHomeToStrangers         nousmd_04_conversation                                    1,000 x 2            TLA+, PBT (conversation composes; tick test and source check)
+P-SKILLFILE-02  OnlyByName                (P-SKILLFILE-02 theorems, NousHome.lean)                  1,000 x 2            TLA+ (a body enters on any Skill call)
+P-SKILLFILE-04  SkillOffered              skillfile_04_once, skillfile_04_first, skillfile_04_no_skill 1,000 x 2         TLA+ (no shadowing), PBT (no shadowing; /local/tools without WithSkill)
+P-SKILLFILE-05  SkillAloneIsNotGridUse    skillfile_05_skill_alone, skillfile_05_grid_call,         1,000 x 2            TLA+ (old rule), Lean (hypothesis dropped), PBT (old rule)
+                                          skillfile_05_no_home
+TLC bounds: 1 skill, 2 asked names, 3 turns per loop, 3 prompt parts, every home kind: 98,312 states generated, 49,968 distinct, depth 16, 2 clean runs.
+Lean: lake build clean twice from an empty build folder; no sorry, admit or axiom; #print axioms lists only propext, Quot.sound, Classical.choice.
+PBT: home_wired_properties.rs (decision + use_grid + research, a Grid tick, a stateful run of chats, a source check of every call site) on the real Brain
+with a fake model, the same steps run with and without a home; home_properties.rs and skills_properties.rs unchanged and green. Seeds 20261207 and 4242.</pre>
+
+  <h2>Session 111 — 2026‑12‑06 · connectors from chat (P-CHATCONN-01…03)</h2>
+  <p class="sub">Class A (behaviour over time: ask, confirm on the next turn, apply). Operator: build the connectors-from-chat PR, the last open gap of step 04 of the chat control plan (D-MIND-16 said "connectors are not changed from chat").</p>
+  <ul>
+    <li><b>Built</b>: two stream-only own tools in both Brains, <code>my_connector_add</code> and <code>my_connector_remove</code> (<code>brain/src/noesis_brain/tools/own.py</code>, <code>brain-rs/server/src/own_tools.rs</code>), after <code>my_settings_set</code> and shaped like it: the tool checks the input (name, one of package or command, args, secret <i>variable names</i> only, allow patterns), changes nothing, and asks the owner; the next stream turn whose text is exactly <code>Yes, change it</code> sends one <code>connector</code> event with no model call. One pending slot per Brain shared with settings. The Mac app (<code>ChatActions.swift</code> <code>ChatConnector.apply</code>, <code>AppModel.applyChatConnector</code>) writes <code>mcp.json</code> through the existing pure <code>Connectors</code> functions, opens the Add connector sheet prefilled when the connector needs secrets (nothing is written until the owner types the values), deletes only the removed connector's own secrets, says one line in the chat and restarts a running Brain. Spec: <code>docs/superpowers/specs/2026-12-06-connectors-from-chat-design.md</code>.</li>
+    <li><b>No secret value through chat</b> (P-CHATCONN-02): the tools take <code>[A-Z_][A-Z0-9_]{0,63}</code> names, each once; the question and the event carry those names and never a value.</li>
+    <li><b>Python first</b>: the fixture <code>brain/parity/fixtures/grid_chat.json</code> was re-recorded (new scenario <code>off_grid_stream_connector</code>; the two new tool specs appear in every stream tool list); Rust replays it byte for byte.</li>
+    <li><b>Mistakes on the way</b>: on both Brains the "accept a lowercase secret name" mutant was first unreached because every generated bad secret failed for another reason; the generators gained names that start like a valid one (<code>Ghp_abc123</code>, <code>_token</code>) and the mutant then fails on every seed. The Swift sheet split a prefilled arg that held a space; it now keeps the asked args exactly.</li>
+    <li><b>Merged with PR 406</b> (connector on/off from chat, another session, same day): <code>my_settings_set</code> keeps <code>connector_on</code> / <code>connector_off</code> and now points at <code>my_connector_add</code> / <code>my_connector_remove</code> for adding and removing; both go through the one <code>propose</code> slot; the fixture <code>grid_chat.json</code> was re-recorded from Python after the merge and every leg rerun (seed 31337).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ ChatConnector.tla                                   Lean ChatConnector.lean                                          PBT (cases x seeds)                      Mutation caught
+P-CHATCONN-01   OnlyOnStream, OnlyRightAfterAsking, OncePerQuestion,      shown_only_on_yes, once_per_question, unstreamed_does_nothing,   Python 1,000 x 3 (101, 202, 4242)        Python and Rust (accept a lowercase yes); TLA+ (Confirm applies an add with secrets at once)
+                AwaitingWasShown, FileChangesOnlyAfterShown               ask_replaces_pending                                             Rust 1,000 x 3 (1207001, 99887766, 4242)
+P-CHATCONN-02   NoValueInChat                                             validSecret_* (7), invalid_secret_refused,                       Python, Rust as above                    Python and Rust (accept a lowercase secret name); Lean (weakened validSecret)
+                                                                          event_secrets_are_validated
+P-CHATCONN-03   AddWithSecretsWaitsForTyping, RemoveKeepsShared,          add_listed_refused, add_with_secrets_waits,                      Swift 1,000 x 2 (CHATCTL_SEED 1, 2)      Swift (a removal deletes every referenced secret: 37 failures; an add with secrets returns .written)
+                RemoveDeletesOnlyOwn, TypeOK                              add_written_keeps_others, remove_unlisted_refused,
+                                                                          remove_keeps_shared, remove_deletes_only_own
+TLC bounds: 2 connector names, 2 secret names, 2 values, 7 turns, CHECK_DEADLOCK FALSE: 38,797,152 states generated, 7,178,504 distinct, depth 11, 2 clean runs. Lean: 17 headline theorems (21 with helpers), lake build clean twice, no sorry, standard axioms only.
+Property tests: Python 2 seeds by the worker + seed 4242 by me, Rust 2 seeds + 4242, Swift 2 seeds; every planned mutant caught on each leg. Parity: grid_chat.json re-recorded, Rust grid_chat_parity replay passed (byte-identical). Gates: check-verification.mjs OK (462 properties), check-wiki.mjs clean.
+Not verified: the installed app and the sheet's live behaviour (pure functions tested only); production. tool_start lines and the chat journal still repeat the model's raw input, so a value the model types is shown and journaled even though the tool refuses it. The TLA+ model abstracts the input checks (it takes any name and secret set the constants allow) and the Lean model does not run the real JSON parsing; only the property tests run the code.</pre>
+  <h2>Session 110 — 2026‑12‑06 · a voted rate survives a restart; no hole in the audit chain (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (tax, voting, audit chain). Two gaps left after Sessions 108–109.</p>
+  <ul>
+    <li><b>Rates</b>: the numbers a vote sets (upkeep rate, zone tax, important-job budget) were memory only. They are now stored first (migration 107); the vote stays open until then, and a restart keeps them.</li>
+    <li><b>Audit hole</b>: a passed bill with no id was recorded with no actor, which MySQL cannot store. It is now recorded under its proposal id.</li>
+    <li><b>Left</b>: no live vote was run on production; a later change of a default rate in the code does not override a voted value; the TLA+ model covers a constant as a set-only law id, not as its own variable.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean       PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-06    Synced, OnlySavedInForce,           constants_kept          10,000 x 10          PBT (applied before stored; tally does not store),
+                TalliedWasSaved                                                                  TLA+ and Lean (failed write applied)
+P-LAWSHAPE-03   LawShape (records named)            record_named            10,000 x 10          PBT, TLA+, Lean (unnamed record)
+Real MySQL 8.0: migrations to 107; a rate set by a real vote is in force after a restart and the audit chain verifies.</pre>
+
+  <h2>Session 109 — 2026‑12‑06 · a law that cannot be stored is not made; a config edit wins (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (zone law, voting). Operator: “fix” the two limits of Session 108.</p>
+  <ul>
+    <li><b>Failed writes</b>: every law change is written first and made only if that worked. A vote stays open until its law is stored; an operator change is refused with <code>law_not_saved</code>.</li>
+    <li><b>Config edits</b>: each row records the founding law it was made over (migration 106); an edit made later wins and the row is marked superseded, kept and logged.</li>
+    <li><b>Also</b>: a bill the table could never hold (id over 255 characters, half a surrogate pair, nesting past 64) is no longer a law, or its vote would stay open for ever.</li>
+    <li><b>Left</b>: a crash exactly between storing a passed law and closing its vote recounts the vote on the next boot; a config override is logged on the server, not in the audit chain.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean                  PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-01..03 Synced                              kept_after_any_changes             10,000 x 10          TLA+, PBT (changes not one at a time)
+P-LAWKEEP-04    OnlySavedInForce, TalliedWasSaved    unsaved_changes_nothing            10,000 x 10          TLA+ (failure applied, vote closed unsaved), PBT (applied before saved, vote closed unsaved)
+P-LAWKEEP-05    StaleNeverApplied, Synced            edit_wins, edit_wins_for_good      10,000 x 10          TLA+ (edit ignored, not marked), Lean (not marked), PBT (both)
+TLC bounds: 2 ids, 2 versions, 3 changes, 3 restarts, 2 config edits, 1 failed write: 567,989 states generated, 165,992 distinct, 2 clean runs.
+Real MySQL 8.0: migrations to 106; restarts, a refused unsaved law, a config edit and its undoing (check-governance-real-mysql).</pre>
+
+  <h2>Session 108 — 2026‑12‑06 · a law survives a Grid restart (D‑LAW‑01)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (zone law, voting). Operator: “Yes, fix it”.</p>
+  <ul>
+    <li><b>Cause</b>: the law engine was memory only. A restart or deploy returned to the config’s founding laws: laws passed by vote or added by an operator vanished, and repealed founding laws came back.</li>
+    <li><b>Fix</b>: table <code>grid_laws</code> (migration 105) and <code>logos/law-store.ts</code>; every boot reads it over the founding laws; the enactment is stored before <code>law.triggered</code>.</li>
+    <li><b>Limits</b>: a failed write is only logged; laws changed before this deploy are not recovered; a stored law shadows a later config edit of the same founding id.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla           Lean LawKeep.lean                               PBT (cases x seeds)   Mutation caught
+P-LAWKEEP-01    Synced, Whole              kept_after_any_changes, boot_twice              10,000 x 10           TLA+, Lean, PBT (amend / repeal not kept)
+P-LAWKEEP-02    Whole, Prefix              kept_after_any_changes, restart_gives_a_prefix  10,000 x 10           TLA+ (newest write first), PBT (writes out of order)
+P-LAWKEEP-03    RemovedStaysRemoved        removed_stays_removed                           10,000 x 10           TLA+ (removal reads as founding), PBT (boot ignores removals)
+P-LAWKEEP-04    Whole (ids not lost)       next_change_repairs                             fixed case            TLA+ (a failed law is never written again)
+TLC bounds: 2 ids, 2 versions, 5 changes, 2 restarts, 2 failed writes: 3,047,219 states generated, 1,247,629 distinct, 2 clean runs. Lean: lake build clean, no sorry, standard axioms.
+Real MySQL 8.0: full migration chain to 105; enacted, amended and repealed laws the same after two restarts (check-governance-real-mysql).</pre>
+
   <h2>Session 107 — 2026‑12‑06 · the offline action queue of a Rust Nous (P4 PR 9)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (events a Nous sends to its Grid). Operator: keep going through the approved Rust Grid ticks order; PR 9 is the last, optional piece.</p>
   <ul>

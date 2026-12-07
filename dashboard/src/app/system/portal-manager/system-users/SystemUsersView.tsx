@@ -2,7 +2,7 @@
 
 /**
  * The System users view (/system/portal-manager/system-users). Lists who may run the administration
- * site and with which permission. A super user (named in the Grid's .env, fixed) adds a system user
+ * site and with which permission. A super user (fixed in the Grid's settings) adds a system user
  * by the email of their noesiis.com account and removes the ones added here. Anyone else who opens
  * the page reads why they cannot manage users.
  */
@@ -11,15 +11,13 @@ import {
     addSystemOperator, listSystemOperators, refusalText, removeSystemOperator,
     type SystemOperator, type Tier,
 } from '@/lib/api/system-operators';
+import { Button, Card, DataTable, Notice as NoticeBox, PageHeader, StatusTag } from '@/components/system';
 import { createSystemUsersStore, type SystemUsersListing } from '@/lib/stores/system-users-store';
 
-const mono = 'var(--mono-portal)';
-const sans = 'var(--sans-portal)';
-const field: React.CSSProperties = { display: 'block', width: '100%', marginTop: 4, fontFamily: mono, fontSize: 13, padding: '6px 8px' };
-const label: React.CSSProperties = { fontFamily: sans, fontSize: 12, color: 'var(--muted)', display: 'block' };
-const cell: React.CSSProperties = { fontFamily: sans, fontSize: 13, color: 'var(--ink)', padding: '8px 10px', borderBottom: '1px solid var(--rule)', textAlign: 'left' };
-const head: React.CSSProperties = { ...cell, fontSize: 11, fontWeight: 600, color: 'var(--muted)' };
-const button: React.CSSProperties = { fontFamily: sans, fontSize: 13, fontWeight: 600, borderRadius: 6, padding: '6px 14px', cursor: 'pointer', minHeight: 32, border: '1px solid var(--bronze)', background: 'var(--bronze)', color: '#fff' };
+const fieldClass = 'mt-1 block w-full rounded-md border bg-white px-2.5 py-1.5 text-sm';
+const fieldStyle = { borderColor: 'var(--sys-border)', color: 'var(--sys-text)' };
+const labelClass = 'block text-xs font-medium';
+const labelStyle = { color: 'var(--sys-text-2)' };
 
 const TIER_NAMES: Record<Tier, string> = { 1: 'H1 Observer', 2: 'H2 Reviewer', 3: 'H3 Partner', 4: 'H4 Driver', 5: 'H5 Sovereign' };
 const TIERS: Tier[] = [1, 2, 3, 4, 5];
@@ -73,67 +71,54 @@ export default function SystemUsersView({
     }
 
     return (
-        <div style={{ padding: '36px 40px', maxWidth: 860 }}>
-            <div style={{ fontFamily: mono, fontSize: 9, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 8 }}>Portal Manager · System users</div>
-            <h1 style={{ fontFamily: 'var(--serif)', fontSize: 32, fontWeight: 600, color: 'var(--ink)', margin: '0 0 6px' }}>System users</h1>
-            <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)', margin: '0 0 28px', maxWidth: '64ch', lineHeight: 1.55 }}>
-                The people who may run this administration site, and what each may do. Super users are set in the Grid&apos;s
-                settings and cannot be removed here; a super user adds and removes everyone else.
-            </p>
-            {notice && (
-                <p role={notice.tone === 'bad' ? 'alert' : 'status'} style={{ fontFamily: sans, fontSize: 13, margin: '0 0 20px', padding: '10px 14px', borderRadius: 6, border: '1px solid var(--rule)', color: 'var(--ink)', wordBreak: 'break-all' }}>{notice.text}</p>
-            )}
+        <>
+            <PageHeader title="System users"
+                description="The people who may run this administration site, and what each may do. Super users are fixed in the Grid's settings and cannot be removed here; a super user adds and removes everyone else." />
+            {notice && <NoticeBox tone={notice.tone}>{notice.text}</NoticeBox>}
 
-            {listing.state === 'loading' && <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>Loading…</p>}
+            {listing.state === 'loading' && <p className="text-sm" style={{ color: 'var(--sys-muted)' }}>Loading…</p>}
             {listing.state === 'refused' && (
-                <p data-testid="list-refused" style={{ fontFamily: sans, fontSize: 13, color: 'var(--ink)', padding: '10px 14px', borderRadius: 6, border: '1px solid var(--rule)' }}>{listing.text}</p>
+                <Card><p data-testid="list-refused" className="text-sm" style={{ color: 'var(--sys-text)' }}>{listing.text}</p></Card>
             )}
             {listing.state === 'ready' && (
-                <table style={{ width: '100%', borderCollapse: 'collapse', background: 'var(--parchment)', border: '1px solid var(--rule)', borderRadius: 6 }}>
-                    <thead>
-                        <tr><th style={head}>Email</th><th style={head}>Permission</th><th style={head}>Source</th><th style={head}>Since</th><th style={head} aria-label="Actions" /></tr>
-                    </thead>
-                    <tbody>
-                        {listing.rows.map((row) => (
-                            <tr key={row.operator_id}>
-                                <td style={{ ...cell, fontFamily: mono }}>{row.email ?? '—'}</td>
-                                <td style={cell}>{TIER_NAMES[row.tier] ?? `H${row.tier}`}</td>
-                                <td style={cell}>{row.source === 'env' ? 'Super user (.env)' : 'Added'}</td>
-                                <td style={{ ...cell, fontFamily: mono }}>{since(row.added_at_ms)}</td>
-                                <td style={cell}>
-                                    {row.source === 'db' && (
-                                        <button type="button" onClick={() => void onRemove(row)}
-                                            style={{ ...button, background: 'transparent', color: 'var(--bronze)', padding: '3px 10px', minHeight: 26 }}>Remove</button>
-                                    )}
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+                <Card flush>
+                    <DataTable<SystemOperator> caption="System users" rows={listing.rows} rowKey={(r) => r.operator_id}
+                        columns={[
+                            { key: 'email', header: 'Email', mono: true, render: (r) => r.email ?? '—', sortValue: (r) => r.email },
+                            { key: 'tier', header: 'Permission', render: (r) => TIER_NAMES[r.tier] ?? `H${r.tier}`, sortValue: (r) => r.tier },
+                            { key: 'source', header: 'Source', render: (r) => r.source === 'env'
+                                ? <StatusTag tone="accent">Super user (fixed)</StatusTag> : <StatusTag tone="neutral">Added</StatusTag> },
+                            { key: 'since', header: 'Since', mono: true, render: (r) => since(r.added_at_ms), sortValue: (r) => r.added_at_ms },
+                            { key: 'actions', header: 'Actions', align: 'right', render: (r) => r.source === 'db'
+                                ? <Button variant="ghost" size="sm" onClick={() => void onRemove(r)}>Remove</Button> : null },
+                        ]} />
+                </Card>
             )}
 
-            <section style={{ marginTop: 36 }}>
-                <h2 style={{ fontFamily: 'var(--serif)', fontSize: 24, fontWeight: 600, color: 'var(--ink)', margin: '0 0 6px' }}>Add a system user</h2>
-                <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)', margin: '0 0 20px', maxWidth: '64ch', lineHeight: 1.55 }}>
-                    They need a noesiis.com account first; use the email they signed up with. Every change is recorded on the audit chain.
-                </p>
-                <form onSubmit={(e) => void submit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 14, background: 'var(--parchment)', border: '1px solid var(--rule)', borderRadius: 6, padding: '18px 20px' }}>
-                    <label style={label}>Email (their noesiis.com account)
-                        <input aria-label="System user: email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" style={field} />
-                    </label>
-                    <label style={label}>Permission
-                        <select aria-label="System user: permission" value={tier} onChange={(e) => setTier(Number(e.target.value) as Tier)} style={{ ...field, fontFamily: sans }}>
-                            {TIERS.map((t) => <option key={t} value={t}>{TIER_NAMES[t]}</option>)}
-                        </select>
-                    </label>
-                    <label style={label}>Note (who this is, and why they need access)
-                        <textarea aria-label="System user: note" value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)} style={{ ...field, fontFamily: sans }} />
-                    </label>
-                    <div>
-                        <button type="submit" disabled={!ready} style={button}>{busy ? 'Adding…' : 'Add system user'}</button>
-                    </div>
-                </form>
-            </section>
-        </div>
+            <div className="mt-8">
+                <Card title="Add a system user">
+                    <p className="mb-4 max-w-[64ch] text-sm leading-relaxed" style={{ color: 'var(--sys-text-2)' }}>
+                        They need a noesiis.com account first; use the email they signed up with. Every change is recorded on the audit chain.
+                    </p>
+                    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3.5">
+                        <label className={labelClass} style={labelStyle}>Email (their noesiis.com account)
+                            <input aria-label="System user: email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                                placeholder="name@example.com" className={fieldClass} style={fieldStyle} />
+                        </label>
+                        <label className={labelClass} style={labelStyle}>Permission
+                            <select aria-label="System user: permission" value={tier} onChange={(e) => setTier(Number(e.target.value) as Tier)}
+                                className={fieldClass} style={fieldStyle}>
+                                {TIERS.map((t) => <option key={t} value={t}>{TIER_NAMES[t]}</option>)}
+                            </select>
+                        </label>
+                        <label className={labelClass} style={labelStyle}>Note (who this is, and why they need access)
+                            <textarea aria-label="System user: note" value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)}
+                                className={fieldClass} style={fieldStyle} />
+                        </label>
+                        <div><Button type="submit" disabled={!ready}>{busy ? 'Adding…' : 'Add system user'}</Button></div>
+                    </form>
+                </Card>
+            </div>
+        </>
     );
 }

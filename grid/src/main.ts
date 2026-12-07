@@ -31,6 +31,7 @@ import { AuditReconcile } from './db/audit-reconcile.js';
 import { CivicDidStore, BusinessDidStore } from './civic-registry/index.js';
 import { BrainTokenStore } from './db/stores/brain-token-store.js';
 import { GovernanceStore } from './governance/store.js';
+import { LawStore } from './logos/law-store.js';
 import { PresenceStore } from './civic-presence/presence-store.js';
 import { MessageQueueStore } from './civic-presence/message-queue-store.js';
 import { PeerMessageRouter, registeredCivicDidOf } from './integration/peer-messages.js';
@@ -48,7 +49,7 @@ import { CatalogStore } from './civic/catalog-store.js';
 import { catalogEnvironment } from './civic/genesis-catalog.js';
 import { getEnvironment } from './registry/grid-environments.js';
 import { gridRecordFromConfig } from './registry/grid-record-from-config.js';
-import { deckParcels, gravityPrice, recordPolisOverride, genesisBaseParcels, genesisBaseParcelIds, GENESIS_BASE } from './civic/founding-law.js';
+import { deckParcels, gravityPrice, recordPolisOverride, subscribePolisOverrides, genesisBaseParcels, genesisBaseParcelIds, GENESIS_BASE } from './civic/founding-law.js';
 import { ProcurementStore } from './economy/procurement-store.js';
 import { randomUUID } from 'node:crypto';
 import { TREASURY_DID } from './api/routes/registry.js';
@@ -61,6 +62,8 @@ import { createMysqlSystemOperatorStore, type SystemOperatorStore } from './db/s
 import { mergeOperatorGrants, parseOperatorAllowlist, type OperatorGrant } from './api/preHandlers/operatorAuth.js';
 import type { FastifyInstance } from 'fastify';
 import type { SpawnNousDeps } from './api/operator/spawn-system-nous.js';
+import { createOperatorServices } from './operator-services/index.js';
+import { notify } from './operator-services/notifications.js';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -150,6 +153,20 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
 
     // Bootstrap infra (regions, connections, laws) — skip Nous for now
     launcher.bootstrap({ skipSeedNous: true });
+
+    // D-LAW-01: the laws changed since the founding laws are kept in MySQL: read them over the
+    // founding laws, then keep every later change. Before any request or tick can change a law.
+    if (dbConn) {
+        const lawStore = new LawStore(dbConn, config.genesisConfig.gridName, config.genesisConfig.laws);
+        const kept = await lawStore.load();
+        launcher.logos.restore(kept);
+        launcher.logos.subscribe((change) => lawStore.save(change));
+        const constants = await lawStore.loadConstants();
+        for (const [key, value] of constants) recordPolisOverride(key, value);
+        subscribePolisOverrides((key, value) => lawStore.saveConstant(key, value));
+        console.log(`[logos] voted Polis constants in force: ${constants.length}`);
+        console.log(`[logos] laws are kept in MySQL: ${kept.laws.length} set, ${kept.removed.length} removed since the founding laws`);
+    }
 
     // D-03: SpawnNousDeps — wraps launcher.spawnNous for spawn-system-nous route.
     const spawnNousDeps = {
@@ -594,6 +611,9 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         console.log(`[operators] super users and added system users: ${operatorAllowlist.size} (added: ${operatorAllowlist.size - [...operatorAllowlist.values()].filter((g) => g.source === 'env').length})`);
     }
 
+    // D-SITE-03: the admin site's notifications, settings, preferences and support tickets.
+    const operatorServices = createOperatorServices(dbConn?.getPool());
+
     // D-V3-48: the border. With a database its passes live in immigration_passes (opaque ids since
     // D-PQC-05: no key to load).
     const immigration = createImmigration({
@@ -680,6 +700,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         ...(businessDidStore ? { businessDidStore } : {}),
         ...(brainTokenStore ? { brainTokenStore } : {}),
         ...(systemOperatorStore && operatorAllowlist ? { systemOperatorStore, operatorAllowlist } : {}),
+        operatorServices,
         // Phase 58 HOUSE-1 (R-58-05 / D-58-07): civic-land registry + store attached to
         // GridServices so civic-parcels routes (Wave 3) can read/persist parcels.
         ...(parcels ? { parcels } : {}),
@@ -712,6 +733,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             launcher.start();
             await server.listen({ port: config.port, host: '0.0.0.0' });
             console.log(`[Grid] ${launcher.gridName} started on port ${config.port}`);
+            void notify({ gridName: launcher.gridName, operatorServices }, 'grid.started', { grid_name: launcher.gridName });
             // Shops are constructed by the launcher from GENESIS_SHOPS but REST wiring
             // lands in Plan 04-03; log the count so operators can confirm seed shops
             // registered (or were skipped for missing owners) on boot.

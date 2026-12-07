@@ -220,6 +220,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // Portal support — uses portal session auth internally
     'GET /api/v1/portal/support/tickets': 'public',
     'POST /api/v1/portal/support/tickets': 'public',
+    'GET /api/v1/portal/support/tickets/:id': 'public', // D-SITE-03: one's own ticket and its answers
 
     // Portal human profile — uses portal session auth internally
     'GET /api/v1/portal/human/me/progress': 'public',
@@ -319,6 +320,26 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /api/v1/portal-manager/system-operators': 'portal_session_required',
     'POST /api/v1/portal-manager/system-operators': 'portal_session_required',
     'DELETE /api/v1/portal-manager/system-operators/:operatorId': 'portal_session_required',
+    // D-SITE-03: the admin site's own services — any system user (the gate resolves the grant);
+    // the system-settings PUT is for a super user, checked in the handler.
+    'GET /api/v1/operator/whoami': 'operator_only',
+    'GET /api/v1/operator/notifications': 'operator_only',
+    'POST /api/v1/operator/notifications/:id/read': 'operator_only',
+    'POST /api/v1/operator/notifications/read-all': 'operator_only',
+    'GET /api/v1/operator/sessions': 'operator_only',
+    'POST /api/v1/operator/sessions/:id/revoke': 'operator_only',
+    'POST /api/v1/operator/sessions/revoke-others': 'operator_only',
+    'GET /api/v1/operator/me/preferences': 'operator_only',
+    'PUT /api/v1/operator/me/preferences': 'operator_only',
+    'GET /api/v1/operator/system-settings': 'operator_only',
+    'PUT /api/v1/operator/system-settings': 'operator_only',
+    'GET /api/v1/operator/support/tickets': 'operator_only',
+    'GET /api/v1/operator/support/tickets/:id': 'operator_only',
+    'POST /api/v1/operator/support/tickets/:id/replies': 'operator_only',
+    'POST /api/v1/operator/support/tickets/:id/close': 'operator_only',
+    'POST /api/v1/operator/support/tickets/:id/reopen': 'operator_only',
+    // D-SITE-03: the server status snapshot (read-only; any system user).
+    'GET /api/v1/operator/ops/status': 'operator_only',
     'GET /api/v1/portal/inspector-key': 'public',
     // D-PQC-02: anyone can read the registry's credential keys to check a VC.
     'GET /api/v1/registry/keys': 'public',
@@ -500,6 +521,22 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
 
     // Phase 41 — Grid Manager presence overview (Steward Console Section 4).
     'GET /api/v1/grid-manager/presence-overview': 'portal_session_required',
+    // D-SITE-03: Grid Manager oversight API — read-only, any system user (operator_only gate).
+    'GET /api/v1/grid-manager/overview': 'operator_only',
+    'GET /api/v1/grid-manager/nous': 'operator_only',
+    'GET /api/v1/grid-manager/nous/:did': 'operator_only',
+    'GET /api/v1/grid-manager/humans': 'operator_only',
+    'GET /api/v1/grid-manager/laws': 'operator_only',
+    'GET /api/v1/grid-manager/proposals': 'operator_only',
+    'GET /api/v1/grid-manager/bills': 'operator_only',
+    'GET /api/v1/grid-manager/economy': 'operator_only',
+    'GET /api/v1/grid-manager/justice': 'operator_only',
+    'GET /api/v1/grid-manager/works': 'operator_only',
+    'GET /api/v1/grid-manager/registry': 'operator_only',
+    'GET /api/v1/grid-manager/immigration': 'operator_only',
+    'GET /api/v1/grid-manager/brain-keys': 'operator_only',
+    'GET /api/v1/grid-manager/regions': 'operator_only',
+    'GET /api/v1/grid-manager/audit': 'operator_only',
 
     // Phase 42 P2P-01..03 — P2P signaling routes (5 entries)
     // Per D-42-03: TURN is FREE in v3.0; Civic-DID auth required to prevent anonymous relay abuse.

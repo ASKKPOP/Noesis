@@ -28,10 +28,18 @@ function isCondition(v: unknown): boolean {
     }
 }
 
+/** What the grid_laws table takes: no half of a surrogate pair, and not nested past MySQL's JSON limit. */
+function storable(v: unknown, depth = 0): boolean {
+    if (depth > 64) return false;
+    if (typeof v === 'string') return !/\p{Surrogate}/u.test(v);
+    if (typeof v !== 'object' || v === null) return true;
+    return Object.entries(v).every(([k, x]) => storable(k, depth + 1) && storable(x, depth + 1));
+}
+
 export function isLaw(v: unknown): v is Law {
-    if (!isRecord(v)) return false;
+    if (!isRecord(v) || !storable(v)) return false;
     const rule = v['ruleLogic'];
-    return typeof v['id'] === 'string' && v['id'] !== ''
+    return typeof v['id'] === 'string' && v['id'] !== '' && v['id'].length <= 255
         && ['title', 'description', 'severity', 'status'].every((k) => typeof v[k] === 'string')
         && isRecord(rule)
         && typeof rule['action'] === 'string'

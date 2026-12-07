@@ -52,6 +52,12 @@ The grid test suite runs against a **mock mysql2 Pool** — no real SQL parsing.
 
 `PersistentAuditChain` writes the audit chain to MySQL with a tick-cadenced reconcile loop (`audit-reconcile.ts`, `INSERT IGNORE` idempotency). World snapshots (`snapshotGrid`/`restoreGrid`) let the Grid restore Nous on reboot.
 
+**105 `grid_laws` (D-LAW-01)**: one row per law changed since the config's founding laws (`law` JSON, or `removed = 1`), ids compared byte for byte. Read once at boot by `logos/law-store.ts`.
+
+**106 `grid_laws_config_edits` (D-LAW-02)**: `founding_hash` (the config law a change was made over) and `superseded`. A Grid older than 106 ignores both, so it would apply superseded rows.
+
+**107 `grid_polis_constants` (D-LAW-02)**: the constants a vote sets (`amend_law`), one row per Grid and key, the value as text. Read once at boot by `logos/law-store.ts`.
+
 ## 🔗 Related
 
 [[grid]] · [[deploy]] · [[economy]] · [[audit-allowlist]]

@@ -100,6 +100,25 @@ enum Connectors {
         return out
     }
 
+    /// Whether an entry runs: no `disabled` key, or `false` (as the Brain reads it).
+    static func isOn(_ entry: Any?) -> Bool {
+        guard let value = (entry as? [String: Any])?["disabled"] else { return true }
+        guard let n = value as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else { return false }
+        return !n.boolValue
+    }
+
+    /// `mcp.json` with the connector `name` switched on or off (P-CONNSET-03): only that entry's
+    /// `disabled` changes. nil when the file has no such connector: nothing is ever added or removed.
+    static func switching(_ name: String, on: Bool, in doc: [String: Any]) -> [String: Any]? {
+        var s = servers(doc)
+        guard var entry = s[name] as? [String: Any] else { return nil }
+        if on { entry["disabled"] = nil } else { entry["disabled"] = true }
+        s[name] = entry
+        var out = doc
+        out["mcpServers"] = s
+        return out
+    }
+
     /// The secret names a server's `env` references (`${NOUS_SECRET_<NAME>}` and nothing else counts).
     static func referenced(in entry: Any?) -> [String] {
         guard let env = (entry as? [String: Any])?["env"] as? [String: Any] else { return [] }

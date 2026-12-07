@@ -356,7 +356,7 @@ impl Brain {
         let lesson_refs: Vec<&str> = lessons.iter().map(String::as_str).collect();
         let prompt = build_decision_prompt(&goal, task.as_ref().map(|t| t.description.as_str()), &lesson_refs, places.as_ref(), grid_tools.is_some());
         let options = Options {
-            system_prompt: Some(system.clone()),
+            system_prompt: Some(self.with_home(&system)),
             temperature: 0.7,
             max_tokens: 256,
             json_mode: true,

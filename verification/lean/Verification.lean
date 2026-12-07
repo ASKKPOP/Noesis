@@ -56,6 +56,7 @@ import Verification.Connectors
 import Verification.NousHome
 import Verification.Mcp
 import Verification.NousHomeApp
+import Verification.NousHomeWired
 import Verification.Board
 import Verification.Compact
 import Verification.ToolWire
@@ -85,6 +86,8 @@ import Verification.ChatJournal
 import Verification.ChatPlan
 import Verification.ChatLibrary
 import Verification.ChatSetting
+import Verification.ChatConnector
+import Verification.ConnectorSwitch
 import Verification.LocalTools
 import Verification.ChatNoTools
 import Verification.CycleGrid
@@ -93,6 +96,7 @@ import Verification.ChatMirror
 import Verification.Vote
 import Verification.VoteKeep
 import Verification.LawShape
+import Verification.LawKeep
 import Verification.GridTick
 import Verification.WorldSight
 import Verification.GridMind
@@ -123,5 +127,11 @@ import Verification.BrainPath
 import Verification.FirstKey
 import Verification.SystemOperators
 import Verification.SettingsSearch
+import Verification.SystemGate
+import Verification.Oversight
+import Verification.SystemGrid
 import Verification.BrainWait
 import Verification.ToolNote
+import Verification.OperatorServices
+import Verification.SystemOps
+import Verification.WikiTables

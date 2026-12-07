@@ -2,7 +2,7 @@
 
 /**
  * /system/portal-manager/nous-registrations — the Portal reviewer panel for Nous
- * registrations (Tier-3 Portal Manager, D-V3-36 / D-V3-39).
+ * registrations (Portal Manager, D-V3-36 / D-V3-39).
  *
  * An operator reviewer passes or rejects each filing at the Portal pre-screen.
  * A pass forwards the filing to the Genesis Polis, whose charter rules are then
@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { Button, Card, EmptyState, Notice, PageHeader, StatusTag, type StatusTone } from '@/components/system';
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { isImmigrationRefusal } from '@/lib/immigration-refusal';
 
@@ -23,8 +23,7 @@ import {
     type RegistrationStatus, type ReviewRow,
 } from '@/lib/api/nous-registration';
 
-const mono = 'var(--mono-portal)';
-const sans = 'var(--sans-portal)';
+type Load = { state: 'loading' } | { state: 'refused'; code: string; status?: number } | { state: 'ready'; rows: ReviewRow[] };
 
 const STATUS_LABEL: Record<RegistrationStatus, string> = {
     requested: 'Waiting for pre-screen',
@@ -41,14 +40,7 @@ const REJECT_REASONS = [
     ['other', 'Other'],
 ] as const;
 
-type Load = { state: 'loading' } | { state: 'refused'; code: string; status?: number } | { state: 'ready'; rows: ReviewRow[] };
-
-const eyebrow: React.CSSProperties = {
-    fontFamily: mono, fontSize: 9, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--muted)',
-};
-const button: React.CSSProperties = {
-    fontFamily: sans, fontSize: 13, fontWeight: 600, borderRadius: 6, padding: '6px 14px', cursor: 'pointer', minHeight: 32,
-};
+const STATUS_TONE: Record<RegistrationStatus, StatusTone> = { requested: 'warn', polis_pending: 'info', approved: 'good', rejected: 'bad' };
 
 export default function NousRegistrationReviewPage() {
     const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -85,75 +77,58 @@ export default function NousRegistrationReviewPage() {
     }
 
     return (
-        <div style={{ padding: '36px 40px', maxWidth: 860 }}>
-            <div style={{ marginBottom: 8 }}><span style={eyebrow}>Portal Manager · Reviewer panel</span></div>
-            <h1 style={{ fontFamily: 'var(--serif)', fontSize: 32, fontWeight: 600, color: 'var(--ink)', lineHeight: 1.15, margin: '0 0 6px' }}>
-                Nous registrations
-            </h1>
-            <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)', margin: '0 0 28px', maxWidth: '64ch', lineHeight: 1.55 }}>
-                You decide the Portal pre-screen. A pass forwards the filing to the Genesis Polis, whose charter
-                rules then approve or reject it. <Link href="/system/portal-manager" style={{ color: 'var(--bronze)' }}>Back to Portal Manager</Link>
-            </p>
+        <>
+            <PageHeader title="Nous registrations"
+                description="You decide the Portal pre-screen. A pass forwards the filing to the Genesis Polis, whose charter rules then approve or reject it." />
 
-            {notice && (
-                <p role={notice.tone === 'bad' ? 'alert' : 'status'} style={{
-                    fontFamily: sans, fontSize: 13, margin: '0 0 20px', padding: '10px 14px', borderRadius: 6,
-                    color: 'var(--ink)', border: '1px solid var(--rule)',
-                    background: notice.tone === 'bad' ? 'rgba(248,113,113,0.08)' : 'rgba(74,222,128,0.08)',
-                }}>{notice.text}</p>
-            )}
+            {notice && <Notice tone={notice.tone === 'bad' ? 'bad' : 'good'}>{notice.text}</Notice>}
 
-            {load.state === 'loading' && <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>Reading the queue…</p>}
+            {load.state === 'loading' && <p className="text-sm" style={{ color: 'var(--sys-muted)' }}>Reading the queue…</p>}
             {load.state === 'refused' && atBorder(load) && <InsideGridNotice />}
-            {load.state === 'refused' && !atBorder(load) && <p role="alert" style={{ fontFamily: sans, fontSize: 14, color: 'var(--terracotta)' }}>{refusalText(load.code)}</p>}
+            {load.state === 'refused' && !atBorder(load) && <Notice tone="bad">{refusalText(load.code)}</Notice>}
             {load.state === 'ready' && load.rows.length === 0 && (
-                <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>No Nous registration has been filed on this Grid.</p>
+                <Card><EmptyState title="No Nous registration has been filed on this Grid." /></Card>
             )}
             {load.state === 'ready' && load.rows.length > 0 && (
-                <div style={{ background: 'var(--parchment)', border: '1px solid var(--rule)', borderRadius: 6, overflow: 'hidden' }}>
-                    {load.rows.map((row, i) => (
-                        <div key={row.request_id} data-testid={`review-${row.request_id}`} style={{
-                            padding: '14px 20px', borderBottom: i < load.rows.length - 1 ? '1px solid var(--rule)' : 'none',
-                            display: 'flex', flexDirection: 'column', gap: 8,
-                        }}>
-                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-                                <span style={{ fontFamily: mono, fontSize: 13, color: 'var(--ink)', overflowWrap: 'anywhere' }}>{row.nous_did}</span>
-                                <span style={{ ...eyebrow, marginLeft: 'auto' }}>
-                                    {STATUS_LABEL[row.status]}
-                                    {row.status === 'rejected' && row.reason_code ? ` · ${row.reason_code.replace(/_/g, ' ')}` : ''}
-                                </span>
-                            </div>
-                            <div style={{ fontFamily: mono, fontSize: 11, color: 'var(--muted)' }}>
-                                Type {row.type} · filed tick {row.filed_tick.toLocaleString('en-US')} · owner {row.registrant_did_hash.slice(0, 12)}…
-                                {' · '}{row.registrant_is_operator ? 'owner is a Grid operator' : 'owner is not a Grid operator'}
-                                {row.founding_nous ? ' · founding Nous' : ''}
-                            </div>
-                            {row.status === 'requested' && row.own_filing && (
-                                <p style={{ margin: 0, fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>
-                                    You filed this registration. Another reviewer has to decide it.
-                                </p>
-                            )}
-                            {row.status === 'requested' && !row.own_filing && (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 2 }}>
-                                    <button type="button" disabled={busy !== null} onClick={() => decide(row, true)}
-                                        style={{ ...button, border: 'none', background: 'var(--terracotta-2)', color: '#fff' }}>
-                                        Pass pre-screen
-                                    </button>
-                                    <button type="button" disabled={busy !== null} onClick={() => decide(row, false)}
-                                        style={{ ...button, border: '1px solid var(--rule)', background: 'transparent', color: 'var(--ink)' }}>
-                                        Reject
-                                    </button>
-                                    <select aria-label="Rejection reason" value={reasons[row.request_id] ?? 'other'}
-                                        onChange={(e) => setReasons((r) => ({ ...r, [row.request_id]: e.target.value }))}
-                                        style={{ fontFamily: sans, fontSize: 12, color: 'var(--ink)', background: 'var(--parchment)', border: '1px solid var(--rule)', borderRadius: 6, padding: '6px 8px' }}>
-                                        {REJECT_REASONS.map(([code, text]) => <option key={code} value={code}>{text}</option>)}
-                                    </select>
+                <Card flush>
+                    <ul className="divide-y" style={{ borderColor: 'var(--sys-border)' }}>
+                        {load.rows.map((row) => (
+                            <li key={row.request_id} data-testid={`review-${row.request_id}`} className="flex flex-col gap-2 px-4 py-3.5">
+                                <div className="flex flex-wrap items-baseline gap-3">
+                                    <span className="sys-mono text-[13px]" style={{ color: 'var(--sys-text)', overflowWrap: 'anywhere' }}>{row.nous_did}</span>
+                                    <span className="ml-auto">
+                                        <StatusTag tone={STATUS_TONE[row.status]}>
+                                            {STATUS_LABEL[row.status]}
+                                            {row.status === 'rejected' && row.reason_code ? ` · ${row.reason_code.replace(/_/g, ' ')}` : ''}
+                                        </StatusTag>
+                                    </span>
                                 </div>
-                            )}
-                        </div>
-                    ))}
-                </div>
+                                <div className="text-xs" style={{ color: 'var(--sys-text-2)' }}>
+                                    Type {row.type} · filed at tick {row.filed_tick.toLocaleString('en-US')} · owner <span className="sys-mono">{row.registrant_did_hash.slice(0, 12)}…</span>
+                                    {' · '}{row.registrant_is_operator ? 'owner is a Grid operator' : 'owner is not a Grid operator'}
+                                    {row.founding_nous ? ' · founding Nous' : ''}
+                                </div>
+                                {row.status === 'requested' && row.own_filing && (
+                                    <p className="m-0 text-sm" style={{ color: 'var(--sys-muted)' }}>
+                                        You filed this registration. Another reviewer has to decide it.
+                                    </p>
+                                )}
+                                {row.status === 'requested' && !row.own_filing && (
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
+                                        <Button disabled={busy !== null} onClick={() => decide(row, true)}>Pass pre-screen</Button>
+                                        <Button variant="secondary" disabled={busy !== null} onClick={() => decide(row, false)}>Reject</Button>
+                                        <select aria-label="Rejection reason" value={reasons[row.request_id] ?? 'other'}
+                                            onChange={(e) => setReasons((r) => ({ ...r, [row.request_id]: e.target.value }))}
+                                            className="h-9 rounded-md border bg-white px-2 text-sm" style={{ borderColor: 'var(--sys-border)', color: 'var(--sys-text)' }}>
+                                            {REJECT_REASONS.map(([code, text]) => <option key={code} value={code}>{text}</option>)}
+                                        </select>
+                                    </div>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </Card>
             )}
-        </div>
+        </>
     );
 }

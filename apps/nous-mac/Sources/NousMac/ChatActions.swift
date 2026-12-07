@@ -92,6 +92,7 @@ enum ChatEvent: Equatable {
     case toolEnd(String, refused: Bool, output: String)
     case plan([PlanStep])
     case setting(String, value: String)
+    case connector(ChatConnector.Change)
     case ask(question: String, choices: [String])
     case stopped
     case reply(ChatReply)
@@ -107,6 +108,7 @@ enum ChatEvent: Equatable {
         case "tool_end": return .toolEnd(json["tool"].text, refused: json["error"] == .bool(true), output: json["output"].text)
         case "plan": return .plan(PlanStep.read(json["steps"]))
         case "setting": return .setting(json["setting"].text, value: json["value"].text)
+        case "connector": return ChatConnector.Change.read(json).map(ChatEvent.connector)
         case "ask":
             let choices = json["choices"].items.map(\.text).filter { !$0.isEmpty }
             return .ask(question: json["question"].text, choices: choices)
@@ -173,6 +175,59 @@ enum ChatSetting {
         default: return .failure(Refused(why: "This app cannot change “\(setting)” to “\(value)”."))
         }
         return .success(s)
+    }
+}
+
+/// A connector change the owner confirmed in chat (`my_connector_add` / `my_connector_remove`). Pure: the
+/// `mcp.json` and the change in; what to write, what the owner must still type, or why not, out. The app
+/// applies only a connector its own screen could save, and an add with secrets only once the owner has typed
+/// every value in the app's sheet (P-CHATCONN-03).
+enum ChatConnector {
+    /// The change as the Brain sent it. Secrets are variable names only; their values never pass through chat.
+    enum Change: Equatable {
+        case add(name: String, run: Connectors.Run, secrets: [String], allow: [String])
+        case remove(name: String)
+
+        /// The `connector` stream line; nil for an action this app does not know. A package, when given,
+        /// is what runs; else the command (blank when none was given, which `apply` refuses).
+        static func read(_ json: JSON) -> Change? {
+            let name = json["name"].text
+            switch json["action"].text {
+            case "add":
+                let run: Connectors.Run = json["package"].isNull
+                    ? .command(json["command"].text, args: json["args"].items.map(\.text))
+                    : .python(package: json["package"].text)
+                return .add(name: name, run: run, secrets: json["secrets"].items.map(\.text), allow: json["allow"].items.map(\.text))
+            case "remove": return .remove(name: name)
+            default: return nil
+            }
+        }
+    }
+
+    enum Outcome {
+        /// Write this `mcp.json` and delete these Keychain secrets.
+        case written(doc: [String: Any], deleteSecrets: [String])
+        /// A valid new connector with secrets: nothing is written until the owner types their values.
+        case needsSecrets(Connectors.Connector)
+    }
+
+    struct Refused: Error, Equatable { let why: String }
+
+    static func apply(_ doc: [String: Any], _ change: Change) -> Result<Outcome, Refused> {
+        let names = Connectors.list(doc).map(\.name)
+        switch change {
+        case .add(let name, let run, let secrets, let allow):
+            let c = Connectors.Connector(
+                name: name, run: run,
+                secrets: secrets.map { Connectors.Secret(variable: $0, name: Connectors.secretName(server: name, variable: $0)) },
+                allow: allow)
+            if let why = Connectors.problem(c, existing: names) { return .failure(Refused(why: why)) }
+            return .success(secrets.isEmpty ? .written(doc: Connectors.adding(c, to: doc), deleteSecrets: []) : .needsSecrets(c))
+        case .remove(let name):
+            guard names.contains(name) else { return .failure(Refused(why: "You have no connector named “\(name)”.")) }
+            return .success(.written(doc: Connectors.removing(name, from: doc),
+                                     deleteSecrets: Connectors.secretsToDelete(removing: name, from: doc)))
+        }
     }
 }
 

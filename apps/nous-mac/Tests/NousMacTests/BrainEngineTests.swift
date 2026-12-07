@@ -1,7 +1,7 @@
 import XCTest
 @testable import NousMac
 
-/// P-BRAINENG-01…03 on generated settings (a seeded generator; NOUS_TEST_SEED fixes it, the seed is
+/// P-BRAINENG-01, 02, 04, 05 on generated settings (a seeded generator; NOUS_TEST_SEED fixes it, the seed is
 /// printed), and the bundled Rust program started the way the app starts it.
 final class BrainEngineTests: XCTestCase {
     typealias Gen = BrainChoiceTests.Gen
@@ -17,7 +17,7 @@ final class BrainEngineTests: XCTestCase {
 
     static func randomSettings(_ g: inout Gen) -> AppSettings {
         var s = BrainChoiceTests.randomSettings(&g)
-        s.brainEngine = Bool.random(using: &g) ? .rust : .python
+        s.brainEngine = .rust
         s.brainDir = pick(["", "/Users/me/Noesis/brain", "/Applications/Brain/brain", "relative/brain"], &g)
         s.pythonPath = pick([".venv/bin/python", "/usr/bin/python3", "python"], &g)
         s.configPath = pick(["", "/Users/me/kai.yaml", "data/nous/sophia.yaml", "nous.yml", "/tmp/a b/c.yaml"], &g)
@@ -29,42 +29,9 @@ final class BrainEngineTests: XCTestCase {
         return s
     }
 
-    /// The Python launch as the app did it before the engine switch (BrainProcess.start, 2026-12-01), plus the
-    /// own-clock switch added since (D-MIND-10).
-    static func oldPython(_ s: AppSettings, secret: String, name: String, key: String?, base: [String: String],
-                          exists: (String) -> Bool) -> Result<BrainCommand, LaunchProblem> {
-        guard !s.brainDir.isEmpty else { return .failure(LaunchProblem(BrainLaunch.notInstalled)) }
-        guard exists(s.python) else { return .failure(LaunchProblem("Python was not found at \(s.python). Check Settings.")) }
-        guard !s.configPath.isEmpty else { return .failure(LaunchProblem("Choose a Nous configuration first.")) }
-        var env = base
-        env["BRAIN_HTTP_SECRET"] = secret
-        env["BRAIN_HTTP_PORT"] = String(s.httpPort)
-        env["BRAIN_HTTP_HOST"] = "127.0.0.1"
-        env["NOUS_CONFIG"] = s.configPath
-        env["NOUS_HOME"] = BrainEnv.home(configPath: s.configPath).path  // since D-MIND-11
-        env["PYTHONUNBUFFERED"] = "1"
-        env["BRAIN_DATA_DIR"] = s.brainDataDir.path
-        env["NOUS_NAME"] = name.lowercased()
-        // Since 2026-12-02 (D-MIND-10): a Nous not joining a Grid keeps its own clock.
-        if s.joinGrid, let grid = s.grid { env["GRID_URL"] = grid.absoluteString } else { env["BRAIN_OWN_CLOCK"] = "on" }
-        switch BrainEnv.llm(s, anthropicKey: key) {
-        case .failure(let why): return .failure(LaunchProblem(why.message))
-        case .success(let llm): env.merge(llm) { _, chosen in chosen }
-        }
-        env["PATH"] = BrainLaunch.toolPath(base["PATH"])  // since 2026-12-06 (P-BRAINPATH-01)
-        env.merge(s.environment) { _, extra in extra }
-        return .success(BrainCommand(executable: s.python, arguments: ["-m", "noesis_brain"], directory: s.brainDir, environment: env))
-    }
-
-    /// The entries both engines must agree on (P-BRAINENG-03).
-    static let shared = ["BRAIN_HTTP_SECRET", "BRAIN_HTTP_PORT", "BRAIN_HTTP_HOST", "BRAIN_DATA_DIR", "NOUS_NAME",
-                         "LLM_PROVIDER", "LLM_MODEL", "OLLAMA_HOST", "ANTHROPIC_API_KEY", "HOME", "GRID_URL"]
-
-    func testP_BRAINENG_01_02_03_theLaunchFollowsTheChoice() {
+    func testP_BRAINENG_01_02_theLaunchIsAlwaysTheRustBrain() {
         var g = Gen(state: Self.seed())
-        var started = [BrainEngine.python: 0, .rust: 0]
-        var onGrid = 0
-        var tools = 0
+        var started = 0, onGrid = 0, tools = 0, refusedNoProgram = 0
         for n in 0..<Self.cases {
             let s = Self.randomSettings(&g)
             let key: String? = Self.pick([nil, "", "sk-ant-abc"], &g)
@@ -75,91 +42,94 @@ final class BrainEngineTests: XCTestCase {
             let name = Self.pick(["Kai", "Sophia", "Ünï Nous", ""], &g)
             let got = BrainLaunch.command(s, secret: "secret-\(n)", nousName: name, anthropicKey: key,
                                           rustProgram: program, base: base, isExecutable: exists)
-            switch s.brainEngine {
-            case .python:
-                // P-BRAINENG-01: exactly as before, whatever the Rust program
-                let old = Self.oldPython(s, secret: "secret-\(n)", name: name, key: key, base: base, exists: exists)
-                XCTAssertEqual(got, old, "case \(n)")
-                if case .success = got { started[.python, default: 0] += 1 }
-            case .rust:
-                guard let p = program, exists(p) else {
-                    XCTAssertEqual(got, .failure(LaunchProblem(BrainLaunch.rustMissing)), "case \(n)")
-                    continue
-                }
-                switch got {
-                case .failure(let why):
-                    // only the configuration or the Claude key may still stop it — never Python or a Brain folder
-                    XCTAssertTrue(why.message == BrainLaunch.noConfig || why == LaunchProblem(BrainEnvError.noKey.message), "case \(n): \(why)")
-                    XCTAssertEqual(s.configPath.isEmpty, why.message == BrainLaunch.noConfig)
-                case .success(let c):
-                    started[.rust, default: 0] += 1
-                    XCTAssertEqual(c.executable, p)
-                    XCTAssertEqual(c.arguments, [])
-                    // P-BRAINENG-02 (since port piece P3a): on a Grid exactly when the Nous joins one
-                    XCTAssertEqual(c.environment["GRID_URL"] != nil && c.environment["GRID_URL"] != "", BrainLaunch.joinsGrid(s), "case \(n)")
-                    if BrainLaunch.joinsGrid(s) { onGrid += 1 }
-                    XCTAssertNil(c.environment["PYTHONUNBUFFERED"])
-                    XCTAssertEqual(c.environment["BRAIN_HTTP_HOST"], "127.0.0.1")
-                    // P-BRAINENG-01: its tools come from the installed Brain package when there is one
-                    if !s.brainDir.isEmpty && exists(s.python) {
-                        let doc = try? JSONSerialization.jsonObject(with: Data((c.environment["NOUS_TOOLS"] ?? "").utf8)) as? [String: Any]
-                        XCTAssertEqual(doc?["command"] as? String, s.python, "case \(n)")
-                        XCTAssertEqual(doc?["args"] as? [String], ["-m", "noesis_brain.connectors.tools_server"], "case \(n)")
-                        tools += 1
-                    } else {
-                        XCTAssertNil(c.environment["NOUS_TOOLS"], "case \(n): no installed Brain, no tools")
-                    }
-                    // P-BRAINENG-03: the same Nous as the Python engine would get
-                    var py = s
-                    py.brainEngine = .python
-                    py.brainDir = s.brainDir.isEmpty ? "/b" : s.brainDir
-                    if case .success(let pc) = BrainLaunch.command(py, secret: "secret-\(n)", nousName: name, anthropicKey: key,
-                                                                   rustProgram: program, base: base, isExecutable: { _ in true }) {
-                        for k in Self.shared { XCTAssertEqual(c.environment[k], pc.environment[k], "case \(n): \(k)") }
-                        // the same file: Python reads a relative path from its Brain folder
-                        let pythonReads = pc.environment["NOUS_CONFIG"]!.hasPrefix("/") || s.brainDir.isEmpty
-                            ? pc.environment["NOUS_CONFIG"]! : (py.brainDir as NSString).appendingPathComponent(pc.environment["NOUS_CONFIG"]!)
-                        if s.environment["NOUS_CONFIG"] == nil { XCTAssertEqual(c.environment["NOUS_CONFIG"], pythonReads, "case \(n)") }
-                    }
+            guard let p = program, exists(p) else {
+                XCTAssertEqual(got, .failure(LaunchProblem(BrainLaunch.rustMissing)), "case \(n)")
+                refusedNoProgram += 1
+                continue
+            }
+            switch got {
+            case .failure(let why):
+                // only the configuration or the Claude key may still stop it — never Python or a Brain folder
+                XCTAssertTrue(why.message == BrainLaunch.noConfig || why == LaunchProblem(BrainEnvError.noKey.message), "case \(n): \(why)")
+                XCTAssertEqual(s.configPath.isEmpty, why.message == BrainLaunch.noConfig)
+            case .success(let c):
+                started += 1
+                // P-BRAINENG-01: the program inside the app, never `python`
+                XCTAssertEqual(c.executable, p)
+                XCTAssertEqual(c.arguments, [])
+                XCTAssertFalse(c.executable.hasSuffix("python") || c.executable.contains("/.venv/"), "case \(n)")
+                XCTAssertNil(c.environment["PYTHONUNBUFFERED"])
+                // P-BRAINENG-02 (since port piece P3a): on a Grid exactly when the Nous joins one
+                XCTAssertEqual(c.environment["GRID_URL"] != nil && c.environment["GRID_URL"] != "", BrainLaunch.joinsGrid(s), "case \(n)")
+                if BrainLaunch.joinsGrid(s) { onGrid += 1 }
+                XCTAssertEqual(c.environment["BRAIN_HTTP_HOST"], "127.0.0.1")
+                // its research tools come from the installed Brain package when there is one; only they run Python
+                if !s.brainDir.isEmpty && exists(s.python) {
+                    let doc = try? JSONSerialization.jsonObject(with: Data((c.environment["NOUS_TOOLS"] ?? "").utf8)) as? [String: Any]
+                    XCTAssertEqual(doc?["command"] as? String, s.python, "case \(n)")
+                    XCTAssertEqual(doc?["args"] as? [String], ["-m", "noesis_brain.connectors.tools_server"], "case \(n)")
+                    tools += 1
+                } else {
+                    XCTAssertNil(c.environment["NOUS_TOOLS"], "case \(n): no installed Brain, no tools")
                 }
             }
-            // the Brain package is downloaded when there is none, for either engine (the Rust engine's tools)
+            // the Brain package is downloaded when there is none (the Rust engine's tools)
             XCTAssertEqual(BrainLaunch.needsPythonInstall(s), s.brainDir.isEmpty)
         }
         // the generator reaches every outcome
-        XCTAssertGreaterThan(started[.python]!, 50)
-        XCTAssertGreaterThan(started[.rust]!, 50)
+        XCTAssertGreaterThan(started, 50)
+        XCTAssertGreaterThan(refusedNoProgram, 50)
         XCTAssertGreaterThan(onGrid, 20)
         XCTAssertGreaterThan(tools, 20)
     }
 
-    /// P-BRAINENG-04: the Rust Brain is the default — for new settings, and for settings saved before the
-    /// engine switch existed, except a Nous that joins a Grid (only the Python Brain runs it); a saved
-    /// choice is kept.
-    func testP_BRAINENG_04_rustIsTheDefault() throws {
+    /// P-BRAINENG-05: the Python Brain never starts. Even if the engine were somehow `python`, whatever
+    /// the settings, the program, the Brain folder or what exists on disk, the answer is the same refusal.
+    func testP_BRAINENG_05_pythonNeverStarts() {
+        var g = Gen(state: Self.seed() &+ 7)
+        for n in 0..<Self.cases {
+            var s = Self.randomSettings(&g)
+            s.brainEngine = .python
+            let program: String? = Self.pick([nil, "/Applications/Nous.app/Contents/MacOS/noesis-brain"], &g)
+            let all = Bool.random(using: &g)
+            let got = BrainLaunch.command(s, secret: "s", nousName: "Kai", anthropicKey: "sk-ant-abc",
+                                          rustProgram: program, base: ["HOME": "/Users/me"], isExecutable: { _ in all })
+            XCTAssertEqual(got, .failure(LaunchProblem(BrainLaunch.pythonOff)), "case \(n)")
+        }
+    }
+
+    /// P-BRAINENG-04 (revised 2026-12-06): the Rust Brain is the only engine — whatever a saved file says
+    /// (no engine, "rust", "python"), whether or not the Nous joins a Grid, the settings come back on Rust.
+    func testP_BRAINENG_04_aSavedFileAlwaysLoadsOnRust() throws {
         XCTAssertEqual(AppSettings().brainEngine, .rust)
         for joins in [false, true] {
             for env in ["", "GRID_URL=https://g.example", "GRID_URL="] {
                 var raw: [String: Any] = ["brainDir": "/b", "configPath": "/c.yaml", "httpPort": 8090, "joinGrid": joins, "extraEnv": env]
-                let old = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: raw))
-                XCTAssertEqual(old.brainEngine, BrainLaunch.joinsGrid(old) ? .python : .rust, "joins \(joins), env \(env)")
+                let none = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: raw))
+                XCTAssertEqual(none.brainEngine, .rust, "joins \(joins), env \(env)")
                 for chosen in BrainEngine.allCases {
                     raw["brainEngine"] = chosen.rawValue
-                    let kept = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: raw))
-                    XCTAssertEqual(kept.brainEngine, chosen, "a saved choice is kept")
+                    let loaded = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: raw))
+                    XCTAssertEqual(loaded.brainEngine, .rust, "a saved \(chosen.rawValue) loads on Rust")
                 }
+                raw["brainEngine"] = "something-else"
+                XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: raw)).brainEngine, .rust)
             }
         }
     }
 
-    func testSettingsSavedBeforeTheSwitchKeepAGridNousOnPython() throws {
-        let old = #"{"brainDir":"/b","configPath":"/c.yaml","httpPort":8090,"joinGrid":true}"#
+    func testAGridNousSavedOnPythonLoadsAndLaunchesOnRust() throws {
+        let old = #"{"brainDir":"/b","configPath":"/c.yaml","httpPort":8090,"joinGrid":true,"gridURL":"https://api.noesiis.com","brainEngine":"python"}"#
         let s = try JSONDecoder().decode(AppSettings.self, from: Data(old.utf8))
-        XCTAssertEqual(s.brainEngine, .python)
-        var r = s
-        r.brainEngine = .rust
-        let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(r))
+        XCTAssertEqual(s.brainEngine, .rust)
+        let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
         XCTAssertEqual(back.brainEngine, .rust)
+        guard case .success(let c) = BrainLaunch.command(s, secret: "s", nousName: "Sophia", anthropicKey: nil,
+                                                          rustProgram: "/A/Nous.app/Contents/MacOS/noesis-brain",
+                                                          base: ["HOME": "/h"], isExecutable: { _ in true })
+        else { return XCTFail("a Grid Nous saved on Python must start on Rust") }
+        XCTAssertEqual(c.executable, "/A/Nous.app/Contents/MacOS/noesis-brain")
+        XCTAssertEqual(c.environment["GRID_URL"], "https://api.noesiis.com")
     }
 
     /// The Rust program the build makes, started with the app's own launch command: it answers the

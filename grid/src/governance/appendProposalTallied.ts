@@ -16,6 +16,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { isLaw } from '../logos/law-shape.js';
 import type { AuditChain } from '../audit/chain.js';
 import { payloadPrivacyCheck } from '../audit/broadcast-allowlist.js';
 import type { LogosEngine } from '../logos/engine.js';
@@ -30,7 +31,8 @@ import { appendLawTriggered } from './appendLawTriggered.js';
 import type { GovernanceStore } from './store.js';
 import { GovernanceError } from './errors.js';
 import type { NousRegistry } from '../registry/registry.js';
-import { onLawEnacted as ringExpansionOnLawEnacted, type RingExpansionDeps } from '../civic/ring-expansion.js';
+import { amendmentOf, onLawEnacted as ringExpansionOnLawEnacted, type RingExpansionDeps } from '../civic/ring-expansion.js';
+import { enactPolisOverride } from '../civic/founding-law.js';
 import { onPoliceLawEnacted, type PoliceLawDeps } from '../police/police-law.js';
 import type { ProcurementBridgeDeps } from './engine.js';
 import { ProcurementStore } from '../economy/procurement-store.js';
@@ -128,6 +130,17 @@ export async function appendProposalTallied(
         throw new Error(`proposal.tallied: privacy violation — path=${privacy.offendingPath}, keyword=${privacy.offendingKeyword}`);
     }
 
+    // A passed law is stored before the vote is closed (D-LAW-02): if it cannot be stored this call
+    // rejects, the proposal stays open and the next tick tallies it again.
+    let passed: { bill: Law } | undefined;
+    if (tally.outcome === 'passed') {
+        try { passed = { bill: JSON.parse(proposal.body_text) as Law }; } catch { passed = undefined; }
+        if (passed && isLaw(passed.bill)) await input.logos.enact(passed.bill);
+        // The same for a constant the bill amends (P-LAWKEEP-06).
+        const amendment = input.ringDeps && amendmentOf(proposal.body_text);
+        if (amendment) await enactPolisOverride(amendment.key, amendment.value);
+    }
+
     // 10. DB write: UPDATE proposal to tallied status
     await input.store.updateProposalTallied({
         proposal_id: input.proposal_id,
@@ -140,14 +153,12 @@ export async function appendProposalTallied(
 
     // 11. On outcome === 'passed': parse body_text as Law and trigger law.triggered
     if (tally.outcome === 'passed') {
-        let law: Law;
-        try {
-            law = JSON.parse(proposal.body_text) as Law;
-        } catch {
+        if (!passed) {
             throw new Error(`proposal.tallied: body_text is not valid JSON Law for proposal ${input.proposal_id}`);
         }
         await appendLawTriggered(audit, {
-            law,
+            law: passed.bill,
+            proposalId: input.proposal_id,
             enacted_by: 'collective',
             currentTick: input.currentTick,
             logos: input.logos,

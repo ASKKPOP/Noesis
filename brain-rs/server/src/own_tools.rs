@@ -24,9 +24,18 @@ pub const MEMORY_MAX: i64 = 20;
 pub const SEARCH_SCAN: i64 = 2000;
 /// The settings a chat may ask to change (the app applies them, after the owner's yes) and how each
 /// is said; the answer that confirms, and the other one.
-pub const SETTINGS: [(&str, &str); 3] = [("provider", "what I think with"), ("model", "my model"), ("join_grid", "joining the Grid")];
+pub const SETTINGS: [(&str, &str); 5] =
+    [("provider", "what I think with"), ("model", "my model"), ("join_grid", "joining the Grid"), ("connector_on", "a connector"), ("connector_off", "a connector")];
 pub const SETTING_YES: &str = "Yes, change it";
 pub const SETTING_NO: &str = "No";
+/// A connector a chat may ask to add: its secret variable names and its field lengths and counts
+/// (`CONNECTOR_NAME` is `noesis_brain::mcp::valid_name`).
+pub const CONNECTOR_PACKAGE_MAX: usize = 100;
+pub const CONNECTOR_COMMAND_MAX: usize = 200;
+pub const CONNECTOR_ARGS_MAX: usize = 20;
+pub const CONNECTOR_SECRETS_MAX: usize = 10;
+pub const CONNECTOR_ALLOW_MAX: usize = 20;
+pub const CONNECTOR_PATTERN_MAX: usize = 64;
 const SEARCH_TRIM: [char; 12] = ['.', ',', ';', ':', '!', '?', '"', '\'', '(', ')', '[', ']'];
 /// The skill library: its size, how many a list shows, and a skill's field lengths.
 pub const SKILLS_MAX: i64 = 100;
@@ -44,8 +53,17 @@ pub const STEP_STATES: [&str; 3] = ["todo", "doing", "done"];
 
 /// `ask(question, choices)`: shows the question (a stream turn only).
 pub type Ask = Arc<dyn Fn(String, Vec<String>) + Send + Sync>;
-/// `propose(setting, value, question)`: asks the owner about a setting change (a stream turn only).
-pub type Propose = Arc<dyn Fn(String, String, String) + Send + Sync>;
+/// A change a chat asks the owner about; the app applies it after their yes.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Change {
+    /// `my_settings_set`: the setting and its value.
+    Setting(String, String),
+    /// `my_connector_add` / `my_connector_remove`: the `connector` event without its `"type"`, in its
+    /// key order (`action, name, package, command, args, secrets, allow`, or `action, name`).
+    Connector(json::Object),
+}
+/// `propose(change, question)`: asks the owner about a change (a stream turn only).
+pub type Propose = Arc<dyn Fn(Change, String) + Send + Sync>;
 /// `plan(steps)`: shows the step list, `[{"text", "state"}]` (a stream turn only).
 pub type Plan = Arc<dyn Fn(Value) + Send + Sync>;
 
@@ -92,21 +110,132 @@ fn limit_of(raw: Option<&Value>) -> i64 {
     }
 }
 
-/// `configured_connectors`: the names in `NOUS_HOME/mcp.json` that have a command, sorted.
-pub fn configured_connectors(home: Option<&std::path::Path>) -> Vec<String> {
+/// `configured_connectors`: the names in `NOUS_HOME/mcp.json` that have a command, sorted, each with
+/// whether the owner switched it off.
+pub fn configured_connectors(home: Option<&std::path::Path>) -> Vec<(String, bool)> {
     let Some(text) = home.and_then(|h| std::fs::read_to_string(h.join("mcp.json")).ok()) else { return Vec::new() };
     let Some(Value::Object(top)) = json::parse(&text) else { return Vec::new() };
     let Some(Value::Object(servers)) = json::get(&top, "mcpServers") else { return Vec::new() };
-    let mut names: Vec<String> = servers
+    let mut names: Vec<(String, bool)> = servers
         .iter()
-        .filter(|(name, s)| {
-            noesis_brain::mcp::valid_name(name)
-                && matches!(s, Value::Object(o) if matches!(json::get(o, "command"), Some(Value::Str(c)) if !noesis_brain::pytext::strip(c).is_empty()))
+        .filter_map(|(name, s)| match s {
+            Value::Object(o) if noesis_brain::mcp::valid_name(name)
+                && matches!(json::get(o, "command"), Some(Value::Str(c)) if !noesis_brain::pytext::strip(c).is_empty()) =>
+            {
+                Some((name.clone(), !noesis_brain::mcp::switched_on(o)))
+            }
+            _ => None,
         })
-        .map(|(name, _)| name.clone())
         .collect();
     names.sort();
     names
+}
+
+/// `connector_names`: every key of `mcpServers` in `NOUS_HOME/mcp.json`, valid or not, sorted; none
+/// without the file, without `mcpServers` being an object, or on any read error.
+pub fn connector_names(home: Option<&std::path::Path>) -> Vec<String> {
+    let Some(text) = home.and_then(|h| std::fs::read_to_string(h.join("mcp.json")).ok()) else { return Vec::new() };
+    let Some(Value::Object(top)) = json::parse(&text) else { return Vec::new() };
+    let Some(Value::Object(servers)) = json::get(&top, "mcpServers") else { return Vec::new() };
+    let mut names: Vec<String> = servers.iter().map(|(name, _)| name.clone()).collect();
+    names.sort();
+    // a JSON object read twice keeps one key, as Python's dict does
+    names.dedup();
+    names
+}
+
+/// `SECRET_VARIABLE`: `[A-Z_][A-Z0-9_]{0,63}`.
+fn secret_variable(v: &str) -> bool {
+    let b = v.as_bytes();
+    (1..=64).contains(&b.len()) && (b[0].is_ascii_uppercase() || b[0] == b'_') && b.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'_')
+}
+
+/// Given: present and not `null`.
+fn given(raw: Option<&Value>) -> Option<&Value> {
+    raw.filter(|v| !matches!(v, Value::Null))
+}
+
+/// A list of at most `max` fields of at most `len` characters each, stripped, or `None`.
+fn fields(raw: &Value, max: usize, len: usize) -> Option<Vec<String>> {
+    match raw {
+        Value::List(items) if items.len() <= max => items.iter().map(|i| field(Some(i), len)).collect(),
+        _ => None,
+    }
+}
+
+/// `my_connector_add`'s checks, in the spec's order: the change (the event's fields) and the question.
+fn connector_add<'a>(get: impl Fn(&str) -> Option<&'a Value>, home: Option<&std::path::Path>) -> Result<(json::Object, String), String> {
+    let name = match get("name") {
+        Some(Value::Str(n)) if noesis_brain::mcp::valid_name(n) => n.clone(),
+        _ => return Err("name must be 1-32 lowercase letters, digits or dashes, starting with a letter or digit".into()),
+    };
+    if connector_names(home).contains(&name) {
+        return Err(format!("you already have a connector named {name}"));
+    }
+    let (package, command) = match (given(get("package")), given(get("command"))) {
+        (Some(p), None) => (Some(field(Some(p), CONNECTOR_PACKAGE_MAX).ok_or_else(|| format!("package must be a non-blank text of at most {CONNECTOR_PACKAGE_MAX} characters"))?), None),
+        (None, Some(c)) => (None, Some(field(Some(c), CONNECTOR_COMMAND_MAX).ok_or_else(|| format!("command must be a non-blank text of at most {CONNECTOR_COMMAND_MAX} characters"))?)),
+        _ => return Err("give a Python package or a command, not both".into()),
+    };
+    let args = match given(get("args")) {
+        None => Vec::new(),
+        Some(_) if package.is_some() => return Err("args go with a command".into()),
+        Some(a) => fields(a, CONNECTOR_ARGS_MAX, CONNECTOR_COMMAND_MAX).ok_or_else(|| format!("args must be at most {CONNECTOR_ARGS_MAX} texts of at most {CONNECTOR_COMMAND_MAX} characters"))?,
+    };
+    let secrets = match given(get("secrets")) {
+        None => Vec::new(),
+        Some(s) => {
+            let bad = || format!("secrets must be at most {CONNECTOR_SECRETS_MAX} different variable names: capitals, digits and _ only, starting with a capital or _");
+            let Value::List(items) = s else { return Err(bad()) };
+            if items.len() > CONNECTOR_SECRETS_MAX {
+                return Err(bad());
+            }
+            let mut names: Vec<String> = Vec::new();
+            for i in items {
+                match i {
+                    Value::Str(v) if secret_variable(v) && !names.contains(v) => names.push(v.clone()),
+                    _ => return Err(bad()),
+                }
+            }
+            names
+        }
+    };
+    let allow = match given(get("allow")) {
+        None => Vec::new(),
+        Some(a) => {
+            let bad = || format!("allow must be at most {CONNECTOR_ALLOW_MAX} different tool-name patterns of at most {CONNECTOR_PATTERN_MAX} characters");
+            let patterns = fields(a, CONNECTOR_ALLOW_MAX, CONNECTOR_PATTERN_MAX).ok_or_else(bad)?;
+            let mut unique = patterns.clone();
+            unique.sort();
+            unique.dedup();
+            if unique.len() != patterns.len() {
+                return Err(bad());
+            }
+            patterns
+        }
+    };
+    let run_said = match (&package, &command) {
+        (Some(p), _) => format!("Python package {p}"),
+        (None, c) => std::iter::once(format!("command {}", c.as_deref().unwrap_or_default())).chain(args.iter().cloned()).collect::<Vec<_>>().join(" "),
+    };
+    let secrets_said = match secrets.len() {
+        0 => String::new(),
+        1 => format!(" You type its secret in the app: {}.", secrets[0]),
+        _ => format!(" You type its secrets in the app: {}.", secrets.join(", ")),
+    };
+    let allow_said = if allow.is_empty() { String::new() } else { format!(" It may use only these tools: {}.", allow.join(", ")) };
+    let question = format!("Add the connector {name} ({run_said}) for me?{secrets_said}{allow_said} Your Brain restarts to apply it.");
+    let texts = |v: Vec<String>| Value::List(v.into_iter().map(Value::Str).collect());
+    let change = vec![
+        ("action".into(), Value::Str("add".into())),
+        ("name".into(), Value::Str(name)),
+        ("package".into(), package.map_or(Value::Null, Value::Str)),
+        ("command".into(), command.map_or(Value::Null, Value::Str)),
+        ("args".into(), texts(args)),
+        ("secrets".into(), texts(secrets)),
+        ("allow".into(), texts(allow)),
+    ];
+    Ok((change, question))
 }
 
 /// A non-blank string of at most `max` characters, stripped.
@@ -142,7 +271,7 @@ impl OwnTools {
 
     /// Whether `name` is one of these tools (`ask_owner` and `plan_set` only on a stream).
     pub fn has(&self, name: &str) -> bool {
-        Self::names().contains(&name) || (self.ask.is_some() && name == "ask_owner") || (self.plan.is_some() && name == "plan_set") || (self.propose.is_some() && name == "my_settings_set")
+        Self::names().contains(&name) || (self.ask.is_some() && name == "ask_owner") || (self.plan.is_some() && name == "plan_set") || (self.propose.is_some() && ["my_settings_set", "my_connector_add", "my_connector_remove"].contains(&name))
     }
 
     fn run(&self, name: &str, input: &Value) -> Result<String, String> {
@@ -343,7 +472,22 @@ impl OwnTools {
                 let Some((setting, said)) = get("setting").and_then(|v| match v {
                     Value::Str(s) => SETTINGS.iter().find(|(n, _)| n == s).copied(),
                     _ => None,
-                }) else { return Err("setting must be provider, model or join_grid".into()) };
+                }) else { return Err("setting must be provider, model, join_grid, connector_on or connector_off".into()) };
+                if let "connector_on" | "connector_off" = setting {
+                    // P-CONNSET-01: only a connector the owner set up, and only to the other state. The
+                    // Brain never writes mcp.json: the app does, after the owner's yes.
+                    let on = setting == "connector_on";
+                    let found = match get("value") {
+                        Some(Value::Str(v)) => self.brain.connectors_configured().into_iter().find(|(n, off)| n == v && *off == on),
+                        _ => None,
+                    };
+                    let Some((name, _)) = found else {
+                        return Err(format!("value must be a connector that is {} now (see my_connectors)", if on { "off" } else { "on" }));
+                    };
+                    let question = format!("Turn {} the connector {name}? Your Brain restarts to apply it.", if on { "on" } else { "off" });
+                    (self.propose.as_ref().expect("checked"))(Change::Setting(setting.into(), name), question);
+                    return Ok("Asked. Your human's answer comes in their next message; stop here.".into());
+                }
                 let allowed = match setting {
                     "provider" => Some(["ollama", "claude"]),
                     "join_grid" => Some(["on", "off"]),
@@ -356,7 +500,21 @@ impl OwnTools {
                     (None, _) => return Err("value must be a model name of at most 100 characters".into()),
                 };
                 let question = format!("Change {said} to {value}? Your Brain restarts to apply it.");
-                (self.propose.as_ref().expect("checked"))(setting.into(), value, question);
+                (self.propose.as_ref().expect("checked"))(Change::Setting(setting.into(), value), question);
+                Ok("Asked. Your human's answer comes in their next message; stop here.".into())
+            }
+            "my_connector_add" if self.propose.is_some() => {
+                let (change, question) = connector_add(get, self.brain.nous_home.get().map(|p| p.as_path()))?;
+                (self.propose.as_ref().expect("checked"))(Change::Connector(change), question);
+                Ok("Asked. Your human's answer comes in their next message; stop here.".into())
+            }
+            "my_connector_remove" if self.propose.is_some() => {
+                let name = match get("name") {
+                    Some(Value::Str(n)) if connector_names(self.brain.nous_home.get().map(|p| p.as_path())).contains(n) => n.clone(),
+                    _ => return Err("you have no connector with that name".into()),
+                };
+                let question = format!("Remove my connector {name}? Its secrets go with it. Your Brain restarts to apply it.");
+                (self.propose.as_ref().expect("checked"))(Change::Connector(vec![("action".into(), Value::Str("remove".into())), ("name".into(), Value::Str(name))]), question);
                 Ok("Asked. Your human's answer comes in their next message; stop here.".into())
             }
             other => Err(format!("unknown tool: {other}")),
@@ -474,7 +632,7 @@ impl ToolSet for OwnTools {
         }))
         .chain(self.propose.is_some().then(|| ToolSpec {
             name: "my_settings_set".into(),
-            description: "Ask your human to change one of your settings: provider (ollama or claude), model, or join_grid (on or off). Nothing changes unless they say yes.".into(),
+            description: "Ask your human to change one of your settings: provider (ollama or claude), model, join_grid (on or off), or connector_on / connector_off with the name of a connector my_connectors shows (to add or remove one, use my_connector_add / my_connector_remove). Nothing changes unless they say yes.".into(),
             input_schema: schema(
                 vec![
                     ("setting", obj(vec![("type", Value::Str("string".into())), ("enum", Value::List(SETTINGS.iter().map(|(n, _)| Value::Str((*n).into())).collect()))])),
@@ -483,6 +641,32 @@ impl ToolSet for OwnTools {
                 &["setting", "value"],
             ),
         }))
+        .chain(self.propose.is_some().then(|| {
+            let text = |max: usize| obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(max as i64))]);
+            let texts = |items: usize, max: usize| obj(vec![("type", Value::Str("array".into())), ("maxItems", Value::Int(items as i64)), ("items", text(max))]);
+            [
+                ToolSpec {
+                    name: "my_connector_add".into(),
+                    description: "Ask your human to add a connector to an outside service for you: a Python package run with the app's uv, or a command. Name the secrets it needs as variable names only; your human types their values in the app. Nothing changes unless they say yes.".into(),
+                    input_schema: schema(
+                        vec![
+                            ("name", text(32)),
+                            ("package", text(CONNECTOR_PACKAGE_MAX)),
+                            ("command", text(CONNECTOR_COMMAND_MAX)),
+                            ("args", texts(CONNECTOR_ARGS_MAX, CONNECTOR_COMMAND_MAX)),
+                            ("secrets", texts(CONNECTOR_SECRETS_MAX, CONNECTOR_PATTERN_MAX)),
+                            ("allow", texts(CONNECTOR_ALLOW_MAX, CONNECTOR_PATTERN_MAX)),
+                        ],
+                        &["name"],
+                    ),
+                },
+                ToolSpec {
+                    name: "my_connector_remove".into(),
+                    description: "Ask your human to remove one of your connectors (by its name from my_connectors). Its secrets go with it. Nothing changes unless they say yes.".into(),
+                    input_schema: schema(vec![("name", text(32))], &["name"]),
+                },
+            ]
+        }).into_iter().flatten())
         .collect()
     }
 
@@ -503,9 +687,10 @@ pub struct ChatTools {
 }
 
 impl ChatTools {
-    /// `own`, `connector`, or the Grid catalog's kind. An own tool shadows any other of its name.
+    /// `own`, `connector`, or the Grid catalog's kind. An own tool shadows any other of its name, and the
+    /// home's `Skill` tool (an own tool, D-MIND-12) shadows every other.
     pub fn kind(&self, name: &str) -> String {
-        if self.own.has(name) {
+        if self.own.brain.is_home_skill(name) || self.own.has(name) {
             "own".into()
         } else if self.connectors.is_some() && crate::connectors::Session::has(name) {
             "connector".into()

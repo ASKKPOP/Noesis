@@ -151,7 +151,7 @@ impl Brain {
             .map(Value::Str)
             .collect();
         let prompt = build_property_decision_prompt(&stage, &balance, interior.as_ref(), &lessons);
-        let options = Options { system_prompt: Some(system), temperature: 0.7, max_tokens: 256, json_mode: true, ..Options::default() };
+        let options = Options { system_prompt: Some(self.with_home(&system)), temperature: 0.7, max_tokens: 256, json_mode: true, ..Options::default() };
         let decision = parse_property_decision(&self.ask(&prompt, &options).await?)?;
         let action = match get(&decision, "action") {
             Some(Value::Str(a)) => a.clone(),
