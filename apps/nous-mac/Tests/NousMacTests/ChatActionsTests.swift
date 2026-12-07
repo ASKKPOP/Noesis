@@ -140,7 +140,7 @@ final class ChatActionsTests: XCTestCase {
         XCTAssertEqual(ChatActions.line(ChatAction(tool: "goal_add", kind: "own", refused: false)), "goal add — own")
     }
 
-    // MARK: P-CHATCTL-09 — the opened line, the step list, the recap (D-MIND-16)
+    // MARK: P-CHATCTL-09 — the opened line, the step list (D-MIND-16)
 
     /// JSON is read-only in the app, so the tests write it by hand.
     func serialize(_ j: JSON) -> String {
@@ -232,14 +232,6 @@ final class ChatActionsTests: XCTestCase {
         }
     }
 
-    func testP09RecapOnlyAfterToolWorkWithoutAQuestion() {
-        let a = [ChatAction(tool: "x", kind: "own", refused: false)]
-        XCTAssertTrue(ChatActions.isRecap(actions: a, choices: nil))
-        XCTAssertTrue(ChatActions.isRecap(actions: a, choices: []))
-        XCTAssertFalse(ChatActions.isRecap(actions: a, choices: ["yes"]))
-        XCTAssertFalse(ChatActions.isRecap(actions: [], choices: nil))
-        XCTAssertFalse(ChatActions.isRecap(actions: nil, choices: nil))
-    }
 
     func testSavedChatsWithoutDetailOrPlanStillLoad() throws {
         let old = #"[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","role":"nous","text":"hi","date":0,"actions":[{"tool":"a","kind":"read","refused":false}]}]"#

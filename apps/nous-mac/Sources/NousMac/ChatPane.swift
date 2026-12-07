@@ -165,15 +165,8 @@ private struct MessageRow: View {
                     ActionsLine(actions: actions)
                 }
                 if let plan = message.plan, !plan.isEmpty { PlanList(steps: plan) }
-                if ChatActions.isRecap(actions: message.actions, choices: message.choices) {
-                    // The end of a job: what is now true and what is left, as a small box.
-                    Text(message.text).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
-                        .padding(.horizontal, 12).padding(.vertical, 9)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.25)))
-                } else {
-                    Text(message.text).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
-                }
+                // A reply is plain text, after tool work too: no box (owner, 2026-12-06).
+                Text(message.text).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
                 if let choices = message.choices, !choices.isEmpty {
                     // D-MIND-16: the Nous asked; the first answer is its own pick.
                     FlowLayout(spacing: 8) {

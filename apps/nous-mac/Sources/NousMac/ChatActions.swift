@@ -75,13 +75,6 @@ enum ChatActions {
         }
     }
 
-    /// The end of a job: a reply that follows tool work (and is not a question with answers) reads
-    /// as a small recap box, not a plain line.
-    static func isRecap(actions: [ChatAction]?, choices: [String]?) -> Bool {
-        guard let actions, !actions.isEmpty else { return false }
-        return choices?.isEmpty ?? true
-    }
-
     static func symbol(_ a: ChatAction) -> String {
         if a.refused { return "xmark.octagon" }
         switch a.kind {
