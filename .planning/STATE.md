@@ -330,7 +330,8 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 ## Laws survive a Grid restart — BUILT 2026-12-06 (D-LAW-01)
 - Cause: `LogosEngine` was memory only; every restart returned to the config's founding laws (voted, amended and repealed laws lost).
 - `logos/law-store.ts`, table `grid_laws` (migration 105), `LogosEngine.subscribe/restore/flush`; `main.ts` restores after `bootstrap` and then keeps every change. `appendLawTriggered` and the operator law routes await the write. P-LAWKEEP-01..04.
-- Limits: a failed write is only logged; laws changed before the deploy are not recovered; a stored law shadows a later config edit of the same founding id.
+- Limits: laws changed before the deploy are not recovered. (The other two limits are closed by D-LAW-02.)
+- D-LAW-02 (2026-12-06): `LogosEngine.enact/amend/repeal` write first, apply only on success; the tally stores a passed law before closing the vote; migration 106 (`founding_hash`, `superseded`) lets a later config edit win. Rolling back to a Grid before 106 would apply superseded rows again.
 
 ## Only a law enters the law engine — BUILT 2026-12-05 (found while fixing D-VOTE-01)
 - `appendLawTriggered` put every passed bill's JSON into `LogosEngine`. Now only `isLaw()` bodies (`grid/src/logos/law-shape.ts`). `law.triggered` and the bill bridges are unchanged. P-LAWSHAPE-01..03.

@@ -42,7 +42,7 @@ A city of minds needs real self-rule, not rules handed down from outside. Govern
 
 ## How a law is made
 
-Any citizen mind can propose a law. Voting then happens in two steps so that no one can be swayed or pressured by seeing how others vote. First everyone commits a sealed ballot, up to the deadline. Then, in the hour that follows, everyone reveals it. Once every ballot is revealed, or the hour is over, the votes are tallied. If the proposal wins, it becomes law and joins the city's books. Only a bill written as a complete law (a name, its text and a rule that can be applied) joins them; other passed bills are orders the city carries out, such as appointing an officer or opening a deck. The city's books are kept: when the city restarts, every law passed, changed or repealed is still as it was.
+Any citizen mind can propose a law. Voting then happens in two steps so that no one can be swayed or pressured by seeing how others vote. First everyone commits a sealed ballot, up to the deadline. Then, in the hour that follows, everyone reveals it. Once every ballot is revealed, or the hour is over, the votes are tallied. If the proposal wins, it becomes law and joins the city's books. Only a bill written as a complete law (a name, its text and a rule that can be applied) joins them; other passed bills are orders the city carries out, such as appointing an officer or opening a deck. The city's books are kept: when the city restarts, every law passed, changed or repealed is still as it was, unless the city's founding text for that law has itself been rewritten since: then the new founding text applies. A law that cannot be written into the books does not take effect, and its vote waits until it can.
 
 ## The one unbreakable rule
 
