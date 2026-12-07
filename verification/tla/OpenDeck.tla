@@ -7,7 +7,7 @@
               enactment opens nothing. *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Rooms, Owners, Homes        \* Homes \subseteq Rooms: sold empty
+CONSTANTS Rooms, Owners              \* every room opens built (D-NH-16, since 2026-12-07)
 NONE == "none"
 
 VARIABLES land, owner, built, enacted
@@ -26,12 +26,12 @@ Init ==
     /\ built \in [Rooms -> BOOLEAN]
     /\ enacted = 0
 
-\* deckParcels: one parcel per room not yet land, unowned, built unless a home
+\* deckParcels: one parcel per room not yet land, unowned, built (homes too, since 2026-12-07)
 Enact ==
     /\ enacted < 2
     /\ land' = Rooms
     /\ owner' = owner
-    /\ built' = [r \in Rooms |-> IF r \in land THEN built[r] ELSE r \notin Homes]
+    /\ built' = [r \in Rooms |-> IF r \in land THEN built[r] ELSE TRUE]
     /\ enacted' = enacted + 1
 
 Buy(r, o) ==
@@ -49,7 +49,6 @@ Spec == Init /\ [][Next]_vars
 \* P-DECK-01
 AllOpenAfterLaw == enacted > 0 => land = Rooms
 OnlyRooms == land \subseteq Rooms
-\* P-DECK-02 (as opened): a home the law opened is empty
 \* P-DECK-03: an enactment keeps every existing parcel's owner and structure; a second adds no land
 EnactKeepsLand == [][Enact => \A r \in land : owner'[r] = owner[r] /\ built'[r] = built[r]]_vars
 SecondOpensNothing == [][(Enact /\ enacted > 0) => land' = land]_vars

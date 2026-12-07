@@ -46,12 +46,12 @@ describe.each(DECKS)('P-DECK-01: the law opens exactly the crew\'s deck-$deck ro
 });
 
 describe.each(DECKS)('P-DECK-02: each deck-$deck room opens as the crew built it, at its deck-1 room\'s terms', ({ deck, crew, opened }) => {
-    it('homes sold empty; fitted rooms built; ring, price, sector of the room below; no owner', () => {
+    it('every room built as the room below (homes too, since 2026-12-07: D-NH-16); ring, price, sector of the room below; no owner', () => {
         fc.assert(fc.property(fc.constantFrom(...crew.parcels), (room) => {
             const p = opened.find(q => q.id === registryParcelOf(room.id))!;
             const below = seed.find(q => q.id === d1Of(room.id))!;
-            if (room.offer === 'build_yourself') expect(p.structure).toBeNull();
-            else expect(p.structure?.type).toBe(foundingStructureOf(below.id)?.type ?? below.structure?.type);
+            if (room.zone === 'residential') { expect(room.offer).toBe('ready_built'); expect(p.structure?.type).toBe('home'); }
+            expect(p.structure?.type).toBe(foundingStructureOf(below.id)?.type ?? below.structure?.type);
             expect([p.ring, p.priceWei, p.sector, p.level]).toEqual([below.ring, below.priceWei, below.sector, deck - 1]);
             expect(p.ownerDid).toBeNull();
         }), opts);

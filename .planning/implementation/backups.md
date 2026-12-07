@@ -8,7 +8,7 @@ owners: [henry, claude]
 
 # MySQL backups (W-D1 Substrate Trust; D-SITE-03 ops scripts)
 
-> Nightly `mysqldump` of the Grid database from the `noesis-mysql` container, gzip'd to `~/noesiis-backups/noesis-YYYYMMDD-HHMM.sql.gz`, the newest 14 kept, and a one-line result (`last-backup.json`) that the server snapshot shows on system.noesiis.com → Server & backups. Script: `scripts/ops/backup-mysql.sh` (operator-installed cron, never run by CI or deploy tooling). The older `scripts/backup-mysql.sh` (password from the host environment, S3 copy) is superseded: remove its cron line when installing the new one; the file goes once no crontab calls it.
+> Nightly `mysqldump` of the Grid database from the `noesis-mysql` container, gzip'd to `~/noesiis-backups/noesis-YYYYMMDD-HHMM.sql.gz`, the newest 14 kept, and a one-line result (`last-backup.json`) that the server snapshot shows on system.noesiis.com → Server & backups. Script: `scripts/ops/backup-mysql.sh` (operator-installed cron, never run by CI or deploy tooling). The older `scripts/backup-mysql.sh` (password from the host environment, S3 copy) was deleted on 2026-12-07 (PR 415); no crontab called it.
 
 ## 🗺️ At a glance
 

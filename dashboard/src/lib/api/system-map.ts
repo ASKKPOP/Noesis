@@ -34,7 +34,7 @@ export interface PortalSurface {
     rejected: number;
     total: number;
 }
-export interface StewardSurface {
+export interface AdminSurface {
     status: 'up' | 'down';
     metric: string | null;
     headline: string;
@@ -88,7 +88,7 @@ export interface SystemMap {
     surfaces: {
         grid: GridSurface;
         portal: PortalSurface;
-        steward: StewardSurface;
+        admin: AdminSurface;
         brain: BrainSurface;
     };
     institutions: {

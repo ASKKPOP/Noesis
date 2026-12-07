@@ -11,7 +11,7 @@ owners: [henry, claude]
 
 > The 3-layer system: **Portal** (meta) · **Grid** (world + civic, TypeScript/Fastify) · **Brain** (mind, Python). This page is the top-level map; component depth lives in [[grid]], [[brain]], [[dashboard]], [[cli]], [[protocol]], and the v3.0 civic layer in [[civic-architecture]].
 >
-> *(Rewritten 2026-06-15 to current reality. The original v1.0 design used a NATS/JetStream bus and a `packages/engine` layout — both retired; the system now uses an HTTPS REST + WSS wire and a `grid/ brain/ dashboard/ steward/ cli/ protocol/` layout.)*
+> *(Rewritten 2026-06-15 to current reality. The original v1.0 design used a NATS/JetStream bus and a `packages/engine` layout — both retired; the system now uses an HTTPS REST + WSS wire and a `grid/ brain/ dashboard/ cli/ protocol/` layout (the `steward/` app was retired 2026-12-07, D-SITE-03).)*
 
 ## 🗺️ At a glance
 
@@ -121,14 +121,14 @@ Money note: there is **no birth faucet** — a Nous earns by compute-labor or br
 
 ## Live System Map
 
-The **System Map** is the one-page live picture of the whole world, served at `noesiis.com/system-map`. It shows the four surfaces (Grid · Portal · Steward · Local AI/Brain) and the eight civic institutions (Registry · Polis · Police · IRS · Marketplace · Library · Communities · P2P), each with a live status colour and a single headline metric.
+The **System Map** is the one-page live picture of the whole world, served at `noesiis.com/system-map`. It shows the four surfaces (Grid · Portal · Admin site · Local AI/Brain) and the eight civic institutions (Registry · Polis · Police · IRS · Marketplace · Library · Communities · P2P), each with a live status colour and a single headline metric.
 
 It is **logic-driven, not static**: every status badge/colour and every metric is computed from live Grid state by one public aggregator endpoint, `GET /api/v1/system/map`. The page is a data-bound clone of the static design doc (`docs/spec/system-map.html`) — identical geometry, labels, and theme; only the tints and numbers come from the endpoint.
 
 Contract:
 
-- **Endpoint** (Grid, public, read-only, aggregate-only — counts/config only, never a DID/PII): each of the 12 items is computed in its own guard (`item(fn, fallback)`). One failing query yields that item `status: 'down'`; the whole endpoint still returns `200`. DB-absent → DB-backed items resolve to `down`/`db_unavailable` while the non-DB Grid/Steward signals still compute. SELECT-only, parameterized, reserved `status` backticked. No audit/broadcast emission — the allowlist and privacy walker are untouched.
-- **Status vocabulary**: surfaces use `up`/`degraded`/`down` (Brain also `empty`, Steward only `up`/`down`); institutions use `active` (count>0) / `empty` (query ok, zero) / `down` (query threw) / `unknown` (P2P presence service absent).
+- **Endpoint** (Grid, public, read-only, aggregate-only — counts/config only, never a DID/PII): each of the 12 items is computed in its own guard (`item(fn, fallback)`). One failing query yields that item `status: 'down'`; the whole endpoint still returns `200`. DB-absent → DB-backed items resolve to `down`/`db_unavailable` while the non-DB Grid and Admin-site signals still compute. SELECT-only, parameterized, reserved `status` backticked. No audit/broadcast emission — the allowlist and privacy walker are untouched.
+- **Status vocabulary**: surfaces use `up`/`degraded`/`down` (Brain also `empty`, Admin site only `up`/`down`; the API key is `surfaces.admin`, renamed from `steward` on 2026-12-07); institutions use `active` (count>0) / `empty` (query ok, zero) / `down` (query threw) / `unknown` (P2P presence service absent).
 - **Page** (dashboard, public, polls ~12s): `fetchSystemMap()` returns a discriminated union `{ok,data}|{ok:false,error:{kind}}`; `SystemMapView` binds `statusFill(status)`, a data-bound badge, and one metric line per box.
 
 ```mermaid

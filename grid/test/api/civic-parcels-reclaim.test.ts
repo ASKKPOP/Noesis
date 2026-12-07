@@ -20,12 +20,12 @@ import type { ParcelStore } from '../../src/civic/parcel-store.js';
 import '../../src/api/preHandlers/types.js';
 
 const OWNER = 'did:civic:noesis:alice';
-const ADDR = 'genesis:residential:0013';
-const OTHER = 'genesis:residential:0014';
+const ADDR = 'genesis:residential:0073';
+const OTHER = 'genesis:residential:0074';
 
 function buildApp(ctx?: DIDContext): { app: FastifyInstance; registry: ParcelRegistry } {
     const registry = new ParcelRegistry('genesis');
-    registry.seedZone({ zoneId: 'residential', count: 15, priceWei: 400, ring: 3 }); // 0013–0015: Wing D (build-yourself)
+    registry.seedZone({ zoneId: 'residential', count: 75, priceWei: 400, ring: 3 }); // 0073–0075: no crew room (D-NH-16: every crew home is built)
     const services: Partial<GridServices> = {
         audit: new AuditChain(),
         gridName: 'genesis',
@@ -75,7 +75,7 @@ describe('reclaimed parcel — public routes keep answering', () => {
         const res = await app.inject({ method: 'GET', url: '/api/v1/civic/parcels' });
         expect(res.statusCode).toBe(200);
         const parcels = res.json().parcels as Array<{ id: string; structure: unknown; status: string }>;
-        expect(parcels).toHaveLength(15);
+        expect(parcels).toHaveLength(75);
         const reclaimed = parcels.find((p) => p.id === ADDR)! as unknown as Record<string, unknown>;
         expect(reclaimed.structure).toBeNull();
         expect(reclaimed.status).toBe('available');          // back in the pool, for sale again

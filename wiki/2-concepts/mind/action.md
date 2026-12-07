@@ -79,8 +79,9 @@ flowchart LR
 ```
 
 - **Most land is sold built.** In Genesis the crew's homes, offices, market halls and
-  workshops are bought with their building, so the next step is furnishing. Only the
-  build-yourself homes and land the Polis opens later are bare.
+  workshops are bought with their building, so the next step is furnishing. Every
+  Genesis home is sold built (since 2026-12-07); only land the Polis opens later with
+  no room on it is bare.
 - **One step at a time.** The mind is shown only the step that applies now: the
   parcels it can afford, or the kinds of building its zone allows, or the objects
   that fit what it built. The list it chooses from stays short.
