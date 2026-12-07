@@ -31,7 +31,8 @@ import { appendLawTriggered } from './appendLawTriggered.js';
 import type { GovernanceStore } from './store.js';
 import { GovernanceError } from './errors.js';
 import type { NousRegistry } from '../registry/registry.js';
-import { onLawEnacted as ringExpansionOnLawEnacted, type RingExpansionDeps } from '../civic/ring-expansion.js';
+import { amendmentOf, onLawEnacted as ringExpansionOnLawEnacted, type RingExpansionDeps } from '../civic/ring-expansion.js';
+import { enactPolisOverride } from '../civic/founding-law.js';
 import { onPoliceLawEnacted, type PoliceLawDeps } from '../police/police-law.js';
 import type { ProcurementBridgeDeps } from './engine.js';
 import { ProcurementStore } from '../economy/procurement-store.js';
@@ -135,6 +136,9 @@ export async function appendProposalTallied(
     if (tally.outcome === 'passed') {
         try { passed = { bill: JSON.parse(proposal.body_text) as Law }; } catch { passed = undefined; }
         if (passed && isLaw(passed.bill)) await input.logos.enact(passed.bill);
+        // The same for a constant the bill amends (P-LAWKEEP-06).
+        const amendment = input.ringDeps && amendmentOf(proposal.body_text);
+        if (amendment) await enactPolisOverride(amendment.key, amendment.value);
     }
 
     // 10. DB write: UPDATE proposal to tallied status
@@ -154,6 +158,7 @@ export async function appendProposalTallied(
         }
         await appendLawTriggered(audit, {
             law: passed.bill,
+            proposalId: input.proposal_id,
             enacted_by: 'collective',
             currentTick: input.currentTick,
             logos: input.logos,

@@ -24,7 +24,8 @@ pub const MEMORY_MAX: i64 = 20;
 pub const SEARCH_SCAN: i64 = 2000;
 /// The settings a chat may ask to change (the app applies them, after the owner's yes) and how each
 /// is said; the answer that confirms, and the other one.
-pub const SETTINGS: [(&str, &str); 3] = [("provider", "what I think with"), ("model", "my model"), ("join_grid", "joining the Grid")];
+pub const SETTINGS: [(&str, &str); 5] =
+    [("provider", "what I think with"), ("model", "my model"), ("join_grid", "joining the Grid"), ("connector_on", "a connector"), ("connector_off", "a connector")];
 pub const SETTING_YES: &str = "Yes, change it";
 pub const SETTING_NO: &str = "No";
 const SEARCH_TRIM: [char; 12] = ['.', ',', ';', ':', '!', '?', '"', '\'', '(', ')', '[', ']'];
@@ -92,18 +93,22 @@ fn limit_of(raw: Option<&Value>) -> i64 {
     }
 }
 
-/// `configured_connectors`: the names in `NOUS_HOME/mcp.json` that have a command, sorted.
-pub fn configured_connectors(home: Option<&std::path::Path>) -> Vec<String> {
+/// `configured_connectors`: the names in `NOUS_HOME/mcp.json` that have a command, sorted, each with
+/// whether the owner switched it off.
+pub fn configured_connectors(home: Option<&std::path::Path>) -> Vec<(String, bool)> {
     let Some(text) = home.and_then(|h| std::fs::read_to_string(h.join("mcp.json")).ok()) else { return Vec::new() };
     let Some(Value::Object(top)) = json::parse(&text) else { return Vec::new() };
     let Some(Value::Object(servers)) = json::get(&top, "mcpServers") else { return Vec::new() };
-    let mut names: Vec<String> = servers
+    let mut names: Vec<(String, bool)> = servers
         .iter()
-        .filter(|(name, s)| {
-            noesis_brain::mcp::valid_name(name)
-                && matches!(s, Value::Object(o) if matches!(json::get(o, "command"), Some(Value::Str(c)) if !noesis_brain::pytext::strip(c).is_empty()))
+        .filter_map(|(name, s)| match s {
+            Value::Object(o) if noesis_brain::mcp::valid_name(name)
+                && matches!(json::get(o, "command"), Some(Value::Str(c)) if !noesis_brain::pytext::strip(c).is_empty()) =>
+            {
+                Some((name.clone(), !noesis_brain::mcp::switched_on(o)))
+            }
+            _ => None,
         })
-        .map(|(name, _)| name.clone())
         .collect();
     names.sort();
     names
@@ -343,7 +348,22 @@ impl OwnTools {
                 let Some((setting, said)) = get("setting").and_then(|v| match v {
                     Value::Str(s) => SETTINGS.iter().find(|(n, _)| n == s).copied(),
                     _ => None,
-                }) else { return Err("setting must be provider, model or join_grid".into()) };
+                }) else { return Err("setting must be provider, model, join_grid, connector_on or connector_off".into()) };
+                if let "connector_on" | "connector_off" = setting {
+                    // P-CONNSET-01: only a connector the owner set up, and only to the other state. The
+                    // Brain never writes mcp.json: the app does, after the owner's yes.
+                    let on = setting == "connector_on";
+                    let found = match get("value") {
+                        Some(Value::Str(v)) => self.brain.connectors_configured().into_iter().find(|(n, off)| n == v && *off == on),
+                        _ => None,
+                    };
+                    let Some((name, _)) = found else {
+                        return Err(format!("value must be a connector that is {} now (see my_connectors)", if on { "off" } else { "on" }));
+                    };
+                    let question = format!("Turn {} the connector {name}? Your Brain restarts to apply it.", if on { "on" } else { "off" });
+                    (self.propose.as_ref().expect("checked"))(setting.into(), name, question);
+                    return Ok("Asked. Your human's answer comes in their next message; stop here.".into());
+                }
                 let allowed = match setting {
                     "provider" => Some(["ollama", "claude"]),
                     "join_grid" => Some(["on", "off"]),
@@ -474,7 +494,7 @@ impl ToolSet for OwnTools {
         }))
         .chain(self.propose.is_some().then(|| ToolSpec {
             name: "my_settings_set".into(),
-            description: "Ask your human to change one of your settings: provider (ollama or claude), model, or join_grid (on or off). Nothing changes unless they say yes.".into(),
+            description: "Ask your human to change one of your settings: provider (ollama or claude), model, join_grid (on or off), or connector_on / connector_off with the name of a connector my_connectors shows (adding or removing one is theirs to do in the app). Nothing changes unless they say yes.".into(),
             input_schema: schema(
                 vec![
                     ("setting", obj(vec![("type", Value::Str("string".into())), ("enum", Value::List(SETTINGS.iter().map(|(n, _)| Value::Str((*n).into())).collect()))])),

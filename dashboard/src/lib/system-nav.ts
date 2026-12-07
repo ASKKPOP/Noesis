@@ -4,9 +4,6 @@
  *
  * Pure data: an entry names its icon and its count badge by key; the dashboard's shell maps the
  * key to a lucide icon and the badge to a count from GET /api/v1/grid-manager/overview.
- *
- * This file is kept byte-identical in dashboard/src/lib and steward/src/lib
- * (scripts/check-system-nav-sync.mjs) until the steward app is retired; edit both together.
  */
 
 export type SystemIcon =

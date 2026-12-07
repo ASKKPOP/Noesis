@@ -1,15 +1,15 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Noēsis — PRODUCTION OVERLAY · HYBRID HOSTING.
 #   • api + traefik → their own SUBDOMAINS
-#   • guide / dashboard / steward → PATHS under the apex domain
+#   • guide / dashboard → PATHS under the apex domain
 # Use TOGETHER with the base compose:
 #
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build \
-#       traefik guide mysql grid dashboard steward   # (add coturn for P2P)
+#       traefik guide mysql grid dashboard   # (add coturn for P2P)
 #
 # DNS A-records → server public IP:
 #
-#   ${DOMAIN}            → guide (/) · dashboard (/dash) · steward (/console)
+#   ${DOMAIN}            → guide (/) · dashboard (/dash)
 #   api.${DOMAIN}        → Portal + Grid   (container: grid, :8080)   ← REQUIRED
 #   traefik.${DOMAIN}    → Traefik admin UI (basic-auth protected)
 #   coturn.${DOMAIN}     → coturn (DIRECT — not HTTP; turn:coturn.${DOMAIN}:3478/5349)
@@ -17,10 +17,10 @@
 # So only the apex paths and two subdomains. coturn keeps its own A-record but is
 # reached on its ports directly (TURN is not HTTP, can't be a Traefik route).
 #
-# CORS: the web UIs live at https://${DOMAIN}/dash|/console but call the Grid at
+# CORS: the web UI lives at https://${DOMAIN}/dash but calls the Grid at
 # https://api.${DOMAIN} — cross-origin — so GRID_CORS_ORIGINS=https://${DOMAIN}
-# is wired below. Dashboard/steward bundles are rebuilt with
-# NEXT_PUBLIC_GRID_ORIGIN=https://api.${DOMAIN} + NEXT_PUBLIC_BASE_PATH=/dash|/console
+# is wired below. The dashboard bundle is rebuilt with
+# NEXT_PUBLIC_GRID_ORIGIN=https://api.${DOMAIN} + NEXT_PUBLIC_BASE_PATH=/dash
 # (Next inlines these at BUILD time — you MUST `--build` after changing DOMAIN).
 #
 # Traefik fetches free Let's Encrypt TLS certs automatically (set ACME_EMAIL).
@@ -70,8 +70,8 @@ services:
     container_name: noesis-guide
     labels:
       traefik.enable: "true"
-      # Bare Host() matches every apex path; priority 1 means /dash /console
-      # (longer rules) win first.
+      # Bare Host() matches every apex path; priority 1 means /dash
+      # (a longer rule) wins first.
       traefik.http.routers.guide.rule: "Host(`${DOMAIN:-localhost}`)"
       traefik.http.routers.guide.priority: "1"
       traefik.http.routers.guide.entrypoints: "websecure"
@@ -123,22 +123,6 @@ services:
       traefik.http.routers.dashboard.entrypoints: "websecure"
       traefik.http.routers.dashboard.tls.certresolver: "le"
       traefik.http.services.dashboard.loadbalancer.server.port: "3001"
-
-  # ── Steward Console → ${DOMAIN}/console (Next basePath=/console) ─────────────
-  steward:
-    build:
-      args:
-        NEXT_PUBLIC_BASE_PATH: "/console"
-        NEXT_PUBLIC_GRID_ORIGIN: "https://api.${DOMAIN:-localhost}"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/console/api/health"]
-    labels:
-      traefik.enable: "true"
-      traefik.http.routers.steward.rule: "Host(`${DOMAIN:-localhost}`) && PathPrefix(`/console`)"
-      traefik.http.routers.steward.priority: "50"
-      traefik.http.routers.steward.entrypoints: "websecure"
-      traefik.http.routers.steward.tls.certresolver: "le"
-      traefik.http.services.steward.loadbalancer.server.port: "3002"
 
 volumes:
   letsencrypt:

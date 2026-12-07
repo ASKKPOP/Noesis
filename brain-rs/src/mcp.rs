@@ -68,11 +68,20 @@ fn strings(v: Option<&Value>) -> Option<Vec<String>> {
     }
 }
 
+/// An `mcp.json` entry is on unless it has a `disabled` other than `false`.
+pub fn switched_on(entry: &json::Object) -> bool {
+    matches!(json::get(entry, "disabled"), None | Some(Value::Bool(false)))
+}
+
 fn server(name: &str, raw: &Value, secret: &dyn Fn(&str) -> Option<String>) -> Option<Server> {
     if !valid_name(name) {
         return None;
     }
     let Value::Object(o) = raw else { return None };
+    // P-CONNSET-02: a connector the owner switched off never starts (only `false` or no key is on).
+    if !switched_on(o) {
+        return None;
+    }
     let command = match json::get(o, "command") {
         Some(Value::Str(s)) if !s.trim().is_empty() => s.clone(),
         _ => return None,

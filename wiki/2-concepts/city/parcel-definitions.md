@@ -26,11 +26,11 @@ flowchart LR
 
 ## What runs today
 
-*Checked on 2026-12-06 against the published Genesis file and the Grid Builder Crew's checker.*
+*Checked on 2026-12-07 against the published Genesis file (`f59d288`) and the Grid Builder Crew's checker.*
 
 - **Genesis has 115 parcels and 115 definitions**, one each: 52 homes and 63 others (offices, shops, workshops and plant rooms).
 - **The definitions are in the station's open file**, under `definitions`, sorted by parcel. They are sent only when there is exactly one valid definition for every parcel; otherwise none are sent.
-- **701 hull parts name their parcel**: 115 address plates, 115 status lights, 220 vent grilles and 251 edge lights. Four control gyros sit on the spine and belong to no parcel.
+- **1,182 hull parts name their parcel**: 230 address plates and 230 status lights (one of each on both long sides of the wing for every parcel), 502 edge lights and 220 vent grilles. Four control gyros sit on the spine and belong to no parcel.
 - **The checker holds the rule** `detail.parcel` on every landing: a part that names a parcel must lie on that parcel's own patch of hull.
 - **`frozen` is false on every definition.** The Grid Builder Crew does not yet learn when a parcel is bought, so nothing sets it.
 - **The Grid Station View page does not draw the new hull parts yet.** The parts are in the published file; the page that draws them is updated in the repository and shows them after the next deploy of the guide. The dashboard and the Rust view skip the kinds they do not know.
@@ -55,7 +55,7 @@ Each parcel owns a patch of its wing's hull: its section along the wing, and its
 
 | Part | What it is |
 |------|------------|
-| **Address plate** | a plate with the parcel's address; one per parcel on a face |
+| **Address plate** | a plate with the parcel's address; one per parcel on a face, so a parcel is named on both long sides of its wing |
 | **Status light** | a small dim cyan light beside the plate |
 | **Edge light** | a thin light strip along the parcel's edge |
 | **Vent grille** | a flat grille over the parcel's air path |

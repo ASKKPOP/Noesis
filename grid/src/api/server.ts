@@ -545,20 +545,18 @@ export function buildServerWithHub(
     // further down both send 429/401/403 directly from onRequest). Fastify runs
     // onRequest hooks in registration order and stops once a reply is sent — so
     // when CORS was registered AFTER those hooks, every rejected cross-origin
-    // request (steward:3002 / dashboard:3001 calling grid:8080) came back with
+    // request (dashboard:3001 calling grid:8080) came back with
     // no Access-Control-Allow-Origin header at all, and the browser reported a
     // CORS failure instead of surfacing the real 401/403/429 body to the caller.
     // Dashboard CORS (dev): Next.js dev server runs on :3001 per 03-VALIDATION.md.
     // :3000 is included because `next dev` falls back to :3000 when :3001 is taken.
-    // :3002 is the Steward Console.
-    // Production (subdomain hosting): the dashboard/steward live on different
-    // origins (dash./console.${DOMAIN}) so requests to api.${DOMAIN} are
+    // Production (subdomain hosting): the dashboard lives on other origins
+    // (${DOMAIN}, portal./system.${DOMAIN}) so requests to api.${DOMAIN} are
     // cross-origin. Add those HTTPS origins via GRID_CORS_ORIGINS (comma-
     // separated); the localhost defaults are always kept for dev.
     const corsOrigins = [
         'http://localhost:3001',
         'http://localhost:3000',
-        'http://localhost:3002',
         ...(process.env.GRID_CORS_ORIGINS ?? '')
             .split(',')
             .map((o) => o.trim())

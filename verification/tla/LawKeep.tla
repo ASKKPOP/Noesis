@@ -4,7 +4,9 @@
    written, `running` the founding laws this boot started from.
    A change is two steps: Save writes the row (it may fail: then nothing happens), Apply puts it in
    the engine. One change at a time. A vote closes only after its law is saved. A restart may come
-   between any two steps. A boot applies a row only if the founding law it was made over is still
+   between any two steps.
+   A voted Polis constant (P-LAWKEEP-06) is an id of this model that is only ever saved with a
+   version, never repealed, and whose founding value is never edited. A boot applies a row only if the founding law it was made over is still
    the one in the config; otherwise it marks the row superseded. *)
 EXTENDS Naturals
 

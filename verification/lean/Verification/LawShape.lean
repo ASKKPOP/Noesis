@@ -146,6 +146,20 @@ theorem recorded_once (bills : List Bill) : ∀ s, (bills.foldl enact s).records
       simp [List.foldl_cons, ih, enact]
       omega
 
+/-- The name a record is stored under: the bill's own id, else the proposal's. -/
+def recordName (own : Option String) (proposal : String) : String :=
+  match own with
+  | some id => if id = "" then proposal else id
+  | none => proposal
+
+/-- P-LAWSHAPE-03: every record is named, whatever the bill says of itself. -/
+theorem record_named (own : Option String) (proposal : String) (h : proposal ≠ "") :
+    recordName own proposal ≠ "" := by
+  unfold recordName
+  split
+  · split <;> assumption
+  · exact h
+
 end LawShape
 
 #print axioms LawShape.accepted_evaluates
@@ -153,3 +167,4 @@ end LawShape
 #print axioms LawShape.law_kept
 #print axioms LawShape.not_law_unchanged
 #print axioms LawShape.recorded_once
+#print axioms LawShape.record_named
