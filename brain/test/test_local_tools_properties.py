@@ -34,7 +34,8 @@ SETTINGS = settings(max_examples=CASES, deadline=None, suppress_health_check=lis
 print(f"[test_local_tools_properties] PBT_SEED={SEED} PBT_CASES={CASES}")
 
 OWN = ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list",
-       "memory_search", "my_skills", "my_skill_learn", "my_connectors", "ask_owner", "plan_set", "my_settings_set"]
+       "memory_search", "my_skills", "my_skill_learn", "my_connectors", "ask_owner", "plan_set", "my_settings_set",
+       "my_connector_add", "my_connector_remove"]
 _grid_name = st.one_of(st.sampled_from(["civic_account", "dues_pay", "act_speak", "cafe_x"]), st.sampled_from(OWN))
 _tool = st.tuples(_grid_name, st.sampled_from(["read", "act", "money"]), st.text(max_size=20))
 _catalog = st.lists(_tool, max_size=6, unique_by=lambda t: t[0])

@@ -89,19 +89,9 @@ struct ConnectorsPane: View {
     }
 
     private func save(_ c: Connectors.Connector, _ values: [String: String]) {
-        for s in c.secrets {
-            guard let v = values[s.variable], !v.isEmpty, Keychain.save(v, account: s.name, service: service) else {
-                problem = "Could not keep \(s.variable) in the Keychain; nothing was saved."
-                return
-            }
-        }
-        do {
-            let next = Connectors.adding(c, to: doc)
-            try Connectors.write(next, home: home)
-            doc = next
-            problem = nil
-        } catch {
-            problem = "Could not write mcp.json: \(error.localizedDescription)"
+        switch Connectors.save(c, values: values, to: doc, home: home, service: service) {
+        case .success(let next): doc = next; problem = nil
+        case .failure(let failed): problem = failed.why
         }
     }
 
@@ -119,23 +109,66 @@ struct ConnectorsPane: View {
     }
 }
 
+extension Connectors {
+    struct Unsaved: Error { let why: String }
+
+    /// Save a new connector, as the pane and a change confirmed in chat both do: every secret value into the
+    /// Keychain first, then `mcp.json` with `c` added to `doc`. The written file, or why it was not written.
+    static func save(_ c: Connector, values: [String: String], to doc: [String: Any], home: URL, service: String) -> Result<[String: Any], Unsaved> {
+        for s in c.secrets {
+            guard let v = values[s.variable], !v.isEmpty, Keychain.save(v, account: s.name, service: service) else {
+                return .failure(Unsaved(why: "Could not keep \(s.variable) in the Keychain; nothing was saved."))
+            }
+        }
+        do {
+            let next = adding(c, to: doc)
+            try write(next, home: home)
+            return .success(next)
+        } catch {
+            return .failure(Unsaved(why: "Could not write mcp.json: \(error.localizedDescription)"))
+        }
+    }
+}
+
 /// The form for one new connector: its name, what runs, its secrets and (optionally) which tools it may use.
-private struct AddConnectorSheet: View {
+/// Opened empty from the pane, or filled in from a change confirmed in chat with only the secret values left to type.
+struct AddConnectorSheet: View {
     let existing: [String]
     let onSave: (Connectors.Connector, [String: String]) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var python = true
-    @State private var package = ""
-    @State private var command = ""
-    @State private var args = ""
-    @State private var secrets: [(variable: String, value: String)] = []
-    @State private var allow = ""
+    @State private var name: String
+    @State private var python: Bool
+    @State private var package: String
+    @State private var command: String
+    @State private var args: String
+    @State private var secrets: [(variable: String, value: String)]
+    @State private var allow: String
+    /// The arguments chat asked for, kept exactly while the field still shows them (an argument may hold a space).
+    private let askedArgs: [String]
+
+    init(existing: [String], prefill c: Connectors.Connector? = nil, onSave: @escaping (Connectors.Connector, [String: String]) -> Void) {
+        self.existing = existing
+        self.onSave = onSave
+        var python = true, package = "", command = "", asked: [String] = []
+        switch c?.run {
+        case .python(let p)?: package = p
+        case .command(let cmd, let a)?: python = false; command = cmd; asked = a
+        case nil: break
+        }
+        askedArgs = asked
+        _name = State(initialValue: c?.name ?? "")
+        _python = State(initialValue: python)
+        _package = State(initialValue: package)
+        _command = State(initialValue: command)
+        _args = State(initialValue: asked.joined(separator: " "))
+        _secrets = State(initialValue: c?.secrets.map { (variable: $0.variable, value: "") } ?? [])
+        _allow = State(initialValue: c?.allow.joined(separator: ", ") ?? "")
+    }
 
     private var connector: Connectors.Connector {
         let run: Connectors.Run = python
             ? .python(package: package)
-            : .command(command, args: args.split(separator: " ").map(String.init))
+            : .command(command, args: args == askedArgs.joined(separator: " ") ? askedArgs : args.split(separator: " ").map(String.init))
         return Connectors.Connector(
             name: name,
             run: run,
