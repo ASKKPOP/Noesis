@@ -47,9 +47,12 @@ cast). Before, the issuer's metadata decided. Only the `alg` is checked here: th
 the token's signature. Gate `scripts/check-algorithm-sets.mjs`; property test
 `src/lib/ecosystem-algorithms.property.test.ts` (P-ALGSET-04).
 
-## Sibling app: Steward Console
+## The administration site (`/system`)
 
-The operator-facing **Steward Console** is a separate Next.js app (`steward/`), not the public dashboard. It surfaces H1–H5 agency tiers, sanctions, replay/export, and the per-Grid management views (Tier 1/2/3 management — [[civic-architecture]]). It authenticates by operator-DID; the public dashboard does not.
+The operator-facing admin pages live in this app under `/system/**` and are served on `system.<domain>`
+(D-SITE-01, D-SITE-03). The separate Steward Console app (`steward/`) was retired on 2026-12-07 (PR 403);
+its old `/console/*` addresses answer 301 to the matching `/system/grid` page. Build notes, the page map,
+the Grid routes behind each page and the operator runbook: [system-site.md](system-site.md).
 
 ## 🔗 Related
 
