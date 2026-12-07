@@ -76,11 +76,54 @@ pub fn choose(mut found: Vec<Agent>) -> Vec<Agent> {
 /// May this helper use `tool`? `*` and `?` patterns, whole name. Board tools only the lead may use are never
 /// given to a helper, whatever its list says.
 pub fn may_use(agent: &Agent, tool: &str) -> bool {
-    if tool == "assign" {
+    if tool == "assign" || tool == RUN_TOOL {
         return false;
     }
     match &agent.tools {
         None => true,
         Some(list) => list.iter().any(|p| crate::mcp::glob(p, tool)),
     }
+}
+
+/// The lead's tool that runs a helper (D-MIND-14 wiring). Never a helper's: a helper starts no helper.
+pub const RUN_TOOL: &str = "helper_run";
+
+/// What a tool of the lead's chat turn is, for what a helper may be given (P-HELPERS-01).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolClass {
+    /// A team-board tool any member may use (`team_board_read`, `team_board_post`, `subtask_*`, `land`).
+    Board,
+    /// `assign`: the lead's alone.
+    BoardLead,
+    /// `helper_run`: the lead's alone.
+    RunHelper,
+    /// The home's `Skill` tool (reads the owner's skill files).
+    Skill,
+    /// One of the Nous's own tools; only those in [`OWN_READS`] are a helper's.
+    Own,
+    /// A built-in research tool (web search, web fetch, run code in its sandbox).
+    Research,
+    /// A Grid tool of kind `read`: it changes nothing.
+    GridRead,
+    /// A Grid tool of kind `act`: it pays, buys, votes, posts, files … in the owner's Nous's name.
+    GridAct,
+    /// `ToolSearch` or a tool of the owner's connectors: what it does outside cannot be told from here.
+    Connector,
+    /// Anything else.
+    Unknown,
+}
+
+/// The own tools that only read: a helper may be given these, never one that changes the owner's goals, reminders,
+/// skills or settings, or asks the owner.
+pub const OWN_READS: [&str; 7] = ["my_state", "memory_recent", "goals_list", "reminders_list", "memory_search", "my_skills", "my_connectors"];
+
+/// May this helper be offered this tool of its lead's turn? Only tools that change nothing outside the team board
+/// (and the research sandbox), and only those its file lists (P-HELPERS-01).
+pub fn helper_may(agent: &Agent, class: ToolClass, tool: &str) -> bool {
+    let class_ok = match class {
+        ToolClass::Board | ToolClass::Skill | ToolClass::Research | ToolClass::GridRead => true,
+        ToolClass::Own => OWN_READS.contains(&tool),
+        ToolClass::BoardLead | ToolClass::RunHelper | ToolClass::GridAct | ToolClass::Connector | ToolClass::Unknown => false,
+    };
+    class_ok && may_use(agent, tool)
 }

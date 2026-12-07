@@ -138,6 +138,12 @@ async fn main() {
             eprintln!("[Brain:{name}] home: {md}, {} skill(s) from {}", found.skills.len(), home.display());
         }
         let _ = brain.home.set(found);
+        // The helpers (D-MIND-14), read once now: only with a valid agents/*.md; their board is board.jsonl.
+        if let Some(team) = noesis_brain_server::board::Team::open_with_helpers(home, launch.settings.data_dir.as_deref()) {
+            let names: Vec<String> = team.helpers().iter().map(|a| a.name.clone()).collect();
+            eprintln!("[Brain:{name}] helpers: {} (the owner's chat can run them; board of {} entries)", names.join(", "), team.board().entries().len());
+            let _ = brain.team.set(std::sync::Mutex::new(team));
+        }
         if brain.start_hooks(home) {
             eprintln!("[Brain:{name}] hooks loaded from {}", home.join("hooks.json").display());
         }

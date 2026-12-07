@@ -221,6 +221,36 @@ impl Board {
         Ok(b)
     }
 
+    /// A saved board under the team as it is now (P-HELPERS-07): the history is checked against everyone who wrote
+    /// it or was assigned work in it, so a helper the owner removed or renamed keeps its entries; new writes are
+    /// checked against `helpers` alone. A name in the history that is not a helper name refuses the whole board.
+    pub fn reload(helpers: Vec<String>, entries: &[Entry]) -> Result<Board, (u64, Refusal)> {
+        let mut members = helpers.clone();
+        for e in entries {
+            let named = [
+                match &e.by {
+                    Member::Helper(n) => Some(n),
+                    Member::Lead => None,
+                },
+                match &e.kind {
+                    Kind::Assign { helper } => Some(helper),
+                    _ => None,
+                },
+            ];
+            for n in named.into_iter().flatten() {
+                if !crate::agents::valid_name(n) {
+                    return Err((e.seq, "not a helper name"));
+                }
+                if !members.contains(n) {
+                    members.push(n.clone());
+                }
+            }
+        }
+        let mut board = Board::replay(members, entries)?;
+        board.helpers = helpers;
+        Ok(board)
+    }
+
     pub fn view(&self, area: Area) -> impl Iterator<Item = &Entry> {
         self.entries.iter().filter(move |e| e.kind.area() == area)
     }
@@ -240,17 +270,22 @@ impl Board {
             };
             format!("[{}] {} {}: {}", e.seq, e.by.label(), what, e.text)
         };
-        let mut lines: Vec<String> = self.entries.iter().map(line).collect();
-        let mut dropped = 0;
-        while !lines.is_empty() && lines.iter().map(|l| chars(l) + 1).sum::<usize>() > VIEW_MAX {
-            lines.remove(0);
-            dropped += 1;
+        let lines: Vec<String> = self.entries.iter().map(line).collect();
+        // The longest run of newest lines within VIEW_MAX, one pass from the newest (a long board stays linear).
+        let (mut total, mut keep) = (0, lines.len());
+        for (i, l) in lines.iter().enumerate().rev() {
+            let n = chars(l) + 1;
+            if total + n > VIEW_MAX {
+                break;
+            }
+            total += n;
+            keep = i;
         }
         let mut out = String::from("## Team board\n");
-        if dropped > 0 {
-            out += &format!("[… {dropped} older entries not shown]\n");
+        if keep > 0 {
+            out += &format!("[… {keep} older entries not shown]\n");
         }
-        out += &lines.join("\n");
+        out += &lines[keep..].join("\n");
         out
     }
 }

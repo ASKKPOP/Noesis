@@ -178,6 +178,12 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   sends. A Claude model is sent nothing new. With `NOUS_CONTEXT_TOKENS=0` both Brains send the same bytes;
   the differential tests launch the Rust Brain with it (`test_local_http_properties.py`), and the replay
   binary builds the Brain with no window.
+- **Helpers in the owner's chat** (D-MIND-14) run only in the Rust Brain, since 2026-12-07 (P-HELPERS-01…07). With
+  a home whose `agents/` holds a valid helper, a chat turn also offers the board's tools (`team_board_read`,
+  `team_board_post`, `subtask_*`, `land`, `assign`) and `helper_run` (also in `GET /local/tools`, kind `own`),
+  writes `BRAIN_DATA_DIR/board.jsonl`, sends each helper's own model requests, journals a helper's calls with
+  `who` = `helper:<name>` and adds a `"helper"` key to its actions and stream events; the Python Brain does
+  none of this. Without a valid helper both Brains send the same bytes and the board file is never touched.
 - **`LLM_PROVIDER=hermes`** stops the Rust Brain at start (that provider stays on Python);
   `ANTHROPIC_BASE_URL` set to an empty value is used as given by Python and refused by Rust.
 
@@ -189,7 +195,8 @@ Tick, ReminderFired, TaskCompleted and ChatReceived where Python fires them). Th
 tool callbacks wait for the tool cycle. NOUS.md and skill files (D-MIND-12)
 exist only in Rust (`brain-rs/src/skills.rs`, `server/src/home.rs`, wired into every prompt and tool loop
 since 2026-12-07, see Known differences); their spec is the contract, so there is no fixture. MCP connectors (D-MIND-13) and the team board (D-MIND-14) likewise exist only in
-Rust (`brain-rs/src/mcp.rs`, `server/src/mcp.rs`; `src/board.rs`, `src/agents.rs`, `server/src/board.rs`), and so does
+Rust (`brain-rs/src/mcp.rs`, `server/src/mcp.rs`; `src/board.rs`, `src/agents.rs`, `server/src/board.rs`,
+`server/src/helpers.rs`, the helpers wired into the chat since 2026-12-07, see Known differences), and so does
 compaction (D-MIND-15, `src/compact.rs`, `server/src/compact.rs`, wired into the tool loop and chat since
 2026-12-07, see Known differences).
 

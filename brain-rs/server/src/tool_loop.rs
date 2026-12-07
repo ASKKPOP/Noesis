@@ -41,6 +41,11 @@ pub const TOOL_SYSTEM: &str = "You are an autonomous Nous. Research and compute 
 pub trait ToolSet: Send + Sync {
     fn specs(&self) -> Vec<ToolSpec>;
     fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>>;
+    /// Whether a loop over these tools gets the home's `Skill` tool when the home has a skill (a helper whose
+    /// file does not list it does not, D-MIND-14).
+    fn skill(&self) -> bool {
+        true
+    }
 }
 
 /// `RunResult`, less the trace (it only feeds the Grid's audit, and a local Nous posts nothing).
@@ -93,7 +98,7 @@ fn o(entries: Vec<(&str, Value)>) -> Value {
 }
 
 /// `str(name)` of a tool name as the model gave it.
-fn name_text(v: &Value) -> String {
+pub(crate) fn name_text(v: &Value) -> String {
     match v {
         Value::Str(s) => s.clone(),
         other => py_repr(other),
@@ -347,7 +352,7 @@ pub struct WithSkill<'a> {
 
 impl<'a> WithSkill<'a> {
     pub fn new(brain: &'a Brain, tools: &'a dyn ToolSet) -> Self {
-        WithSkill { home: brain.home_skills(), tools }
+        WithSkill { home: brain.home_skills().filter(|_| tools.skill()), tools }
     }
 }
 
