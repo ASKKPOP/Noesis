@@ -701,9 +701,11 @@ impl ChatTools {
         self.research.as_ref().is_some_and(|r| r.specs().iter().any(|s| s.name == name))
     }
 
-    /// `own`, `connector`, `research`, or the Grid catalog's kind, in that order of precedence.
+    /// `own`, `connector`, `research`, or the Grid catalog's kind, in that order of precedence. An own
+    /// tool shadows any other of its name, and the home's `Skill` tool (an own tool, D-MIND-12) shadows
+    /// every other.
     pub fn kind(&self, name: &str) -> String {
-        if self.own.has(name) {
+        if self.own.brain.is_home_skill(name) || self.own.has(name) {
             "own".into()
         } else if self.connector_has(name) {
             "connector".into()

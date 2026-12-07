@@ -140,7 +140,7 @@ impl Brain {
         self.refresh_world_sight(link).await;
         let system = self.economic_system(&balance.to_string(), due.as_ref(), &open, &owed, &objects(grids)?);
         let prompt = build_economic_decision_prompt(&account, due.as_ref(), &open, &debts);
-        let options = Options { system_prompt: Some(system), temperature: 0.7, max_tokens: 256, json_mode: true, ..Options::default() };
+        let options = Options { system_prompt: Some(self.with_home(&system)), temperature: 0.7, max_tokens: 256, json_mode: true, ..Options::default() };
         let decision = parse_economic_decision(&self.ask(&prompt, &options).await?)?;
         let Some(act) = choose(&decision, due.as_ref(), &open, &balance, &debts).ok()? else {
             let reason = get(&decision, "reason").filter(|v| truthy(Some(v)));

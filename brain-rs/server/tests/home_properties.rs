@@ -100,5 +100,5 @@ fn sophia_home_loads_whole() {
     let prompt = skills::compose("FROZEN", &home);
     assert!(prompt.contains("- research-notes: Research one question"));
     assert!(!prompt.contains("# Weekly review"));
-    assert_eq!(skill_tool().0, "Skill");
+    assert_eq!(skill_tool().name, "Skill");
 }

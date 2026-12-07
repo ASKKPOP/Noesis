@@ -214,7 +214,7 @@ impl Brain {
 
     /// `_work_think`.
     async fn work_think(&self, prompt: &str) -> Option<Value> {
-        let options = Options { system_prompt: Some(self.work_system()), temperature: 0.4, max_tokens: 900, json_mode: true, ..Options::default() };
+        let options = Options { system_prompt: Some(self.with_home(&self.work_system())), temperature: 0.4, max_tokens: 900, json_mode: true, ..Options::default() };
         Some(self.llm.generate(prompt, &options).await.ok()?.text)
     }
 

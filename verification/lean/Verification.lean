@@ -56,6 +56,7 @@ import Verification.Connectors
 import Verification.NousHome
 import Verification.Mcp
 import Verification.NousHomeApp
+import Verification.NousHomeWired
 import Verification.Board
 import Verification.Compact
 import Verification.ToolWire
