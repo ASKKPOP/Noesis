@@ -174,3 +174,8 @@ body {
     color: rgba(200,192,184,0.90) !important;
     background: rgba(255,255,255,0.05);
 }
+
+/* Inside the Nous Mac app (D-EMBED-01) a page is content only: no footer either. */
+.portal-embedded footer {
+    display: none;
+}

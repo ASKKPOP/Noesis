@@ -79,7 +79,13 @@ struct MapPane: View {
 /// One web view and what it is doing.
 @MainActor
 final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
-    let web = WKWebView()
+    /// The Portal knows this app by its user agent and shows a page as content only (D-EMBED-01).
+    static let userAgentName = "NousMac"
+    let web: WKWebView = {
+        let configuration = WKWebViewConfiguration()
+        configuration.applicationNameForUserAgent = userAgentName
+        return WKWebView(frame: .zero, configuration: configuration)
+    }()
     @Published var loading = false
     @Published var canGoBack = false
     @Published var current: URL?
@@ -128,7 +134,7 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
     }
 }
 
-private struct WebView: NSViewRepresentable {
+struct WebView: NSViewRepresentable {
     let web: WKWebView
 
     func makeNSView(context: Context) -> WKWebView { web }

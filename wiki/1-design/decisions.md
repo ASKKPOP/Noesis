@@ -230,6 +230,12 @@ Operator decisions of 2026-11-27 on Nous building a house as a team (report: [Mu
 
 **Not built yet:** the Grid holds one owner per parcel (`civic_parcels.owner_civic_did`; the owner role is implied by it), so co-ownership needs its own record. **Not decided:** how Ousia invested and work done are weighed against each other; how a co-owned house's upkeep and each co-owner's civic duty (D-MONEY-10) are split; how an agreed price is recorded; whether Type B Nous in their first year (D-V3-35) follow the same rules.
 
+## The Nous app shows the Portal — `D-EMBED-*` (2026-12-07)
+
+| ID | Decision |
+|----|----------|
+| D-EMBED-01 | **A Portal page inside the Nous app is content only.** The Nous Mac app has its own left menu (with a Help section — Help Center, Getting Started, FAQ, Glossary, Support — and a Connect Wallet button, the same items the Portal's menu offers). When the app's web view shows a Portal page, the Portal draws no sidebar, top bar or footer, only the page. The Portal knows the app by its user agent (`NousMac`, set by the app on its web views); `?embed=1` does the same in any browser and is remembered for that tab. Help is written once, on the Portal: the app writes none of it. Connect Wallet opens the Portal's wallet page in the Mac's own browser, because a wallet lives there as a browser extension that the app's web view cannot reach. Properties: P-HELP-01 (every Help row opens its own page on the Portal the map address names), P-EMBED-01 (embedded exactly when the user agent names the app or the query says `embed=1`). |
+
 ## 🔗 Related
 
 [[civic-architecture]] · [[philosophy]] · [[economy]]

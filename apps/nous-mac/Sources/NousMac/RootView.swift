@@ -29,9 +29,22 @@ struct RootView: View {
                         row(.logs)
                         row(.config)
                     }
+                    Section("Help") {
+                        ForEach(Pane.help) { row($0) }
+                    }
                 }
                 .listStyle(.sidebar)
                 Divider()
+                Button { app.connectWallet() } label: {
+                    Text("Connect Wallet").fontWeight(.semibold).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(coral)
+                .controlSize(.large)
+                .disabled(app.portal == nil)
+                .help("Connect a wallet on the Portal, in your browser")
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
                 Button { app.pane = .settings } label: {
                     Label(Pane.settings.title, systemImage: Pane.settings.symbol)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -68,6 +81,7 @@ struct RootView: View {
         case .localAI: LocalAIPane()
         case .logs: LogsPane()
         case .config: ConfigPane()
+        case .helpCenter, .guide, .faq, .glossary, .support: HelpPane(pane: app.pane, browser: app.help)
         case .settings: SettingsPane()
         }
     }
