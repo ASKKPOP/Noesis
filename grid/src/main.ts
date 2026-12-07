@@ -57,6 +57,8 @@ import { createImmigration } from './immigration/service.js';
 import { CourtService } from './court/court-service.js';
 import { createPlacer } from './integration/first-act-place.js';
 import { PoliceStore } from './police/police-store.js';
+import { createMysqlSystemOperatorStore, type SystemOperatorStore } from './db/stores/system-operator-store.js';
+import { mergeOperatorGrants, parseOperatorAllowlist, type OperatorGrant } from './api/preHandlers/operatorAuth.js';
 import type { FastifyInstance } from 'fastify';
 import type { SpawnNousDeps } from './api/operator/spawn-system-nous.js';
 
@@ -581,6 +583,17 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         }
     }
 
+    // D-SITE-02: the operator allowlist is the .env super users plus the system users they added.
+    // The table is read once here; the system-operators routes keep the map and the table in step.
+    let systemOperatorStore: SystemOperatorStore | undefined;
+    let operatorAllowlist: Map<string, OperatorGrant> | undefined;
+    if (dbConn) {
+        systemOperatorStore = createMysqlSystemOperatorStore(dbConn.getPool());
+        const rows = await systemOperatorStore.list(config.genesisConfig.gridName);
+        operatorAllowlist = mergeOperatorGrants(parseOperatorAllowlist(process.env.GRID_OPERATOR_DIDS), rows);
+        console.log(`[operators] super users and added system users: ${operatorAllowlist.size} (added: ${operatorAllowlist.size - [...operatorAllowlist.values()].filter((g) => g.source === 'env').length})`);
+    }
+
     // D-V3-48: the border. With a database its passes live in immigration_passes (opaque ids since
     // D-PQC-05: no key to load).
     const immigration = createImmigration({
@@ -666,6 +679,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         ...(court ? { court } : {}),
         ...(businessDidStore ? { businessDidStore } : {}),
         ...(brainTokenStore ? { brainTokenStore } : {}),
+        ...(systemOperatorStore && operatorAllowlist ? { systemOperatorStore, operatorAllowlist } : {}),
         // Phase 58 HOUSE-1 (R-58-05 / D-58-07): civic-land registry + store attached to
         // GridServices so civic-parcels routes (Wave 3) can read/persist parcels.
         ...(parcels ? { parcels } : {}),

@@ -16,6 +16,21 @@ import { NOESIS_DID_WITH_COLONS_RE as DID_RE } from '../../util/id-patterns.js';
 export interface OperatorGrant {
     readonly operatorId: string;
     readonly tier: number;
+    /**
+     * D-SITE-02: 'env' — from GRID_OPERATOR_DIDS, a super user (fixed: never added over, never
+     * removed from the site); 'db' — a system user a super user added (table system_operators).
+     */
+    readonly source?: 'env' | 'db';
+}
+
+/** A system user a super user added (table system_operators, D-SITE-02). */
+export interface SystemOperatorRow {
+    readonly did: string;
+    readonly operatorId: string;
+    readonly tier: number;
+    readonly email: string | null;
+    readonly addedByOperatorId: string;
+    readonly addedAtMs: number;
 }
 
 /** Parse GRID_OPERATOR_DIDS into a DID→grant map. Never throws. */
@@ -36,7 +51,23 @@ export function parseOperatorAllowlist(raw: string | undefined): Map<string, Ope
             if (!Number.isInteger(n) || n < 1 || n > 5) continue;
             tier = n;
         }
-        out.set(did, { operatorId, tier });
+        out.set(did, { operatorId, tier, source: 'env' });
+    }
+    return out;
+}
+
+/**
+ * P-SYSOPS-05: the allowlist a Grid serves — every env grant unchanged, plus one 'db' grant per
+ * stored row whose DID is not an env DID. Env always wins. Pure, deterministic, idempotent.
+ */
+export function mergeOperatorGrants(
+    env: ReadonlyMap<string, OperatorGrant>,
+    rows: readonly SystemOperatorRow[],
+): Map<string, OperatorGrant> {
+    const out = new Map(env);
+    for (const r of rows) {
+        if (env.has(r.did)) continue;
+        out.set(r.did, { operatorId: r.operatorId, tier: r.tier, source: 'db' });
     }
     return out;
 }

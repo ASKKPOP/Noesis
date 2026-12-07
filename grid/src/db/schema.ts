@@ -2260,4 +2260,24 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS brain_first_key_allowances`,
     },
+    {
+        // D-SITE-02: the system users a super user (a GRID_OPERATOR_DIDS entry) added on
+        // system.noesiis.com. Folded into the operator allowlist at boot; a .env DID always wins.
+        version: 101,
+        name: 'system_operators',
+        up: `
+            CREATE TABLE IF NOT EXISTS system_operators (
+                grid_name             VARCHAR(63)  NOT NULL,
+                did                   VARCHAR(255) NOT NULL,
+                operator_id           VARCHAR(64)  NOT NULL,
+                tier                  TINYINT      NOT NULL,
+                email                 VARCHAR(255) NULL,
+                added_by_operator_id  VARCHAR(64)  NOT NULL,
+                added_at_ms           BIGINT       NOT NULL,
+                PRIMARY KEY (grid_name, did),
+                UNIQUE KEY uq_system_operator_id (grid_name, operator_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS system_operators`,
+    },
 ];
