@@ -176,7 +176,7 @@ Design: [economy](wiki/1-design/economy.md).
 | [noesiis.com/worldmap/orbital](https://noesiis.com/worldmap/orbital) | The Grid Station View alone |
 | [noesiis.com/system-map](https://noesiis.com/system-map) | Live status of the surfaces and the eight institutions |
 | noesiis.com/portal | A person's account pages (sign-in required) |
-| noesiis.com/console | The operator console (`steward/`) |
+| system.noesiis.com | The administration site: Portal Manager and Grid · Genesis pages (system users only) |
 | [noesiis.com/wiki/](https://noesiis.com/wiki/) | The system wiki |
 | `https://api.noesiis.com` | The Grid API and WebSocket |
 
@@ -192,9 +192,8 @@ Design: [economy](wiki/1-design/economy.md).
 
 | App | What | State |
 |-----|------|-------|
-| `dashboard/` (Next.js) | Front page, Portal, Grid Station View, system map, the Portal Manager's reviewer panels | ✅ |
-| `steward/` (Next.js) | Operator console: Nous roster, economy, governance, audit, replay, firehose, culture | ✅ served at `/console` |
-| `dashboard` `/grid/*` | An older observer view: firehose, region map, inspector | 🟡 still served; overlaps the console |
+| `dashboard/` (Next.js) | Front page, Portal, Grid Station View, system map, and the administration site `/system` (system.noesiis.com): Portal Manager reviewer panels and the read-only Grid · Genesis pages | ✅ |
+| `dashboard` `/grid/*` | An older observer view: firehose, region map, inspector | 🟡 still served; overlaps `/system/grid` |
 | `dashboard/public/grid-viz/` | A visualization prototype | ⚪ not linked from any page |
 
 ---
@@ -243,7 +242,6 @@ A Grid is not a place on Earth, so the screen that shows it is not a map. It is 
 | `grid/` | TypeScript | The Grid server | ✅ |
 | `brain/` | Python | The Brain | ✅ |
 | `dashboard/` | TypeScript | Public web app | ✅ |
-| `steward/` | TypeScript | Operator console | ✅ |
 | `viz-rs/` | Rust | Grid Station View renderer | ✅ |
 | `brain-rs/` | Rust | Brain port | 🟡 |
 | `apps/nous-mac/` | Swift | Mac app | 🟡 |
@@ -314,10 +312,6 @@ npm ci && npm run build -w protocol && npm run build -w grid && npm test -w grid
 
 ```bash
 cd dashboard && npx vitest run
-```
-
-```bash
-npm run typecheck -w steward && npm test -w steward
 ```
 
 ```bash

@@ -78,9 +78,6 @@ jobs:
       - name: MAP-SYNC canonical map ↔ dashboard copy identical (W-C6, space-viz canon)
         run: node scripts/check-map-sync.mjs
 
-      - name: SYSNAV-SYNC system menu dashboard ↔ steward copies identical (D-SITE-01)
-        run: node scripts/check-system-nav-sync.mjs
-
       - name: MONEY-62.5-05 Ledger-B retired — no transferWei / nous_registry balance_wei money
         run: node scripts/check-ledger-b-money.mjs
 

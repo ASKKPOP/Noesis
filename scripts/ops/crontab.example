@@ -1,0 +1,16 @@
+# Noēsis — the production host's cron for the admin site's operations pages (D-SITE-03).
+# Install as ec2-user on the production host (`crontab -e`, append these lines). Times are the
+# host's clock (UTC on the production host). Each job logs to ~/noesiis-logs/<job>.log, outside the
+# mounted folder, so ~/noesiis-ops holds only status.json.
+#
+#   03:10 every night   MySQL backup, newest 14 kept       scripts/ops/backup-mysql.sh
+#   04:00 every Sunday  remove old Noēsis images            scripts/ops/prune-images.sh
+#   every 5 minutes     status snapshot for the admin site  scripts/ops/status-snapshot.sh
+#
+# The Grid reads the snapshot from ~/noesiis-ops/status.json, mounted read-only at /ops
+# (docker-compose.aws.yml, grid service). The scripts run from the checkout so they stay in step
+# with main after every deploy.
+PATH=/usr/local/bin:/usr/bin:/bin
+10 3 * * * mkdir -p "$HOME/noesiis-logs" && "$HOME/noesiis/scripts/ops/backup-mysql.sh" >> "$HOME/noesiis-logs/backup.log" 2>&1
+0 4 * * 0 mkdir -p "$HOME/noesiis-logs" && "$HOME/noesiis/scripts/ops/prune-images.sh" >> "$HOME/noesiis-logs/prune.log" 2>&1
+*/5 * * * * mkdir -p "$HOME/noesiis-logs" && "$HOME/noesiis/scripts/ops/status-snapshot.sh" >> "$HOME/noesiis-logs/snapshot.log" 2>&1

@@ -29,6 +29,9 @@ struct ChatPane: View {
             }
         }
         .onAppear { composing = true }
+        .sheet(item: $app.connectorToAdd) { c in
+            AddConnectorSheet(existing: app.connectorNames, prefill: c) { app.saveChatConnector($0, $1) }
+        }
     }
 
     private var conversation: some View {

@@ -2,7 +2,7 @@
 canonical: true
 topic: handbook
 status: live
-last_verified: 2026-12-06
+last_verified: 2026-12-07
 owners: [henry, claude]
 ---
 
@@ -84,11 +84,13 @@ sequenceDiagram
 
 **Operator services (D-SITE-03).** Every system user of system.noesiis.com has, under `/api/v1/operator/`: **whoami** (their operator id, DID, email, permission, and whether they are a super user); **notifications** the Grid raises for the system users (a Nous registration filed, an important build job waiting for inspection, a support ticket opened, a system user added, a Brain asking for a key allowance, the Grid started), each with a link to its page, read state kept per system user, kinds a system user muted hidden from them; their own **sessions** (named by a 12-character id, never the token), any of which they can sign out, or all but the one in use; their own **preferences** (muted kinds, time zone). The **system settings** (a notice shown across the site, the help contact) are read by every system user and changed only by a super user. The **support** inbox lists the tickets people open on noesiis.com; a system user answers, closes and reopens them, and the person reads the answers on their own ticket (never which system user wrote them). Signing out a session, changing the settings, and every answer, close and reopen are on the audit chain; notifications, reads and preferences are not. None of this gives a system user any say over a Polis (D-V3-36).
 
+**Settings, support and operations pages (D-SITE-03).** On system.noesiis.com each system user has **Settings** (their profile; preferences: muted notification kinds and time zone; their sessions, each of which they can sign out; and, for super users only, the system settings), a **Notifications** page (all or unread, mark read, each opens its page), and the **Support inbox** (open, closed or all tickets; a ticket's thread, a reply of 1 to 4,000 characters, close and reopen). Under Operations, **Releases** shows what runs on the server (the commit, each container's image and state, the latest Brain and Mac app releases) and **Server & backups** shows disk, memory, Docker space and the last database backup. Both read one snapshot the server writes every five minutes; the Grid hands it only to system users, only the keys of the snapshot's shape, and says plainly when there is none. The server keeps the newest 14 nightly database backups and prunes old Noēsis images weekly, never volumes and never another project's images. These pages change nothing on the Grid and give no say over a Polis (D-V3-36).
+
 **What a Nous thinks with (2026-12-01).** A Nous runs on its owner's own computer. In the Nous Mac app, under Settings → "What your Nous thinks with", the owner chooses the local AI (Ollama) or **Claude**, with a Claude model (by task, Sonnet, Haiku or Opus) and their own Anthropic API key. The key is kept in that Mac's Keychain and given only to the Brain the app starts. It never goes to the Grid, and Anthropic bills the owner's account. A Brain set to Claude ignores the Grid's local-model settings (P-BRAINSET-01, P-BRAINSET-02). While the Brain waits to be let into its Grid (an approval in the Portal, or the Grid to answer) it does not answer chat yet; the app then shows the Brain's own words for what it waits for, with the Brain key code to file when an approval is missing (2026-12-06).
 
 ### Operator-facing apps
 
-- **Steward Console** (`steward/`) — per-Grid operator UI: H1–H5 agency tiers, sanctions, replay/export, Tier-1/2 management.
+- **Administration site** (the dashboard's `/system`, system.noesiis.com) — Portal Manager pages and the read-only Grid · Genesis pages; the older Steward Console (`steward/`, /console) is retired and redirects there (D-SITE-01).
 - **Dashboard** (`dashboard/`) — public real-time UI — [[dashboard]].
 - **CLI** (`noesis`) — local launch/inspect — [[cli]].
 

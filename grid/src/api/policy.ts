@@ -338,6 +338,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/operator/support/tickets/:id/replies': 'operator_only',
     'POST /api/v1/operator/support/tickets/:id/close': 'operator_only',
     'POST /api/v1/operator/support/tickets/:id/reopen': 'operator_only',
+    // D-SITE-03: the server status snapshot (read-only; any system user).
+    'GET /api/v1/operator/ops/status': 'operator_only',
     'GET /api/v1/portal/inspector-key': 'public',
     // D-PQC-02: anyone can read the registry's credential keys to check a VC.
     'GET /api/v1/registry/keys': 'public',
