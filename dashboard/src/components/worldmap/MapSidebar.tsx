@@ -224,7 +224,12 @@ export default function MapSidebar({ store, border, snap, grid, gridOrigin }: { 
             {ok && !map.grid && <p style={S.meta}>The 3D view is starting…</p>}
             {outside.picked && bevyOn && (
                 <p style={S.meta} role="status">
-                    {outside.picked}: {rooms.includes(outside.picked) ? 'opening its room…' : 'no room built here yet.'}
+                    {outside.picked}:{' '}
+                    {rooms.includes(outside.picked)
+                        ? 'opening its room…'
+                        : !passed
+                        ? 'what is inside is shown past the border.' // the inside (and so what is built) is not shown before it
+                        : 'no room built here yet.'}
                 </p>
             )}
             {outside.renderer === 'three' && (

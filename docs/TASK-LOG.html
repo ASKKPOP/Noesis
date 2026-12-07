@@ -65,6 +65,26 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · seven station-system part kinds, and Genesis pass 22 that places them</h2>
+  <p class="sub">Class B for the kinds (constant tables in the builder), Class C for the Genesis content. Operator: “add new part kinds and keep going genesis building”. The first Mac was told on the stack (#568, #575, #576).</p>
+  <ul>
+    <li><b>Kinds</b> (builder PR 135, main <code>95a354c</code>; written by a helper agent from my brief, reviewed by me): interior <code>power_panel</code> (0 W), <code>network_switch</code> (300 W), <code>air_monitor</code> (10 W) in every zone; <code>data_vault</code> (500 W) in offices, markets, plant rooms, the Civic Center, the Archive and the Treasury; hull <code>star_tracker</code> (10 W), <code>laser_link</code> (200 W), <code>power_coupling</code> (0 W) on every slot, no light. No zone lost a kind; the required and shell lists are unchanged. Same published shape: new values of <code>kind</code> only.</li>
+    <li><b>Verification (V‑11)</b>: P‑SPACEPARTS‑03 and P‑HULLKINDS‑02.
+      <table><tr><th>Leg</th><th>What was checked</th></tr>
+      <tr><td>TLA+</td><td>N/A — V‑9 reason 2: constant tables with no state (as P‑SPACEPARTS‑02)</td></tr>
+      <tr><td>Lean</td><td>N/A — the same reason</td></tr>
+      <tr><td>Property tests</td><td>fast-check on the real checker, 2,000 cases per property per seed, seeds 20261207, 424242, 178276902, 65590815, 166923997 (helper) and 20261207, 99887766 (my own re-run, 20 of 20 tests each); exhaustive zone × kind and slot × kind tables</td></tr>
+      <tr><td>Shown able to fail</td><td><code>data_vault</code> added to residential: 5 tests failed; <code>laser_link</code> max 2 → 2.1 m: 2; <code>star_tracker</code> given a light: 3; <code>air_monitor</code> made a border obstacle: 1. Each reverted.</td></tr>
+      <tr><td>Whole suite</td><td>839 of 839, three full runs (helper’s report); CI green on the PR</td></tr></table>
+      The tests run the checker’s code; nothing here is a proof.</li>
+    <li><b>Built</b>: crew run <code>hzwtr0wo6zaj</code>, 8 lands, last <code>ba3bda2</code>; 471 parts, append only in 130 files. Rooms, on the entry door’s wall: 126 power panels, 120 network switches, 128 air monitors, 49 data vaults. Hull: 40 power couplings (the spine’s 28 berths, the hub’s 12 freight and service craft berths), 4 star trackers by the control gyros, 4 laser links. Placed by a script on the files read from the run; the checker’s dry run decided (21 homes failed the walkway rule on the first try and were re-placed).</li>
+    <li><b>Lead audit</b> (once, on the files read back): every earlier part unchanged and in order; only the seven kinds added; every part labelled; no colour set; no new solid through another solid; hull files spine 577, hub 792 (limit 800).</li>
+    <li><b>Checked</b>: checker dry run passed on all 130 files; <code>crew verify</code> OK twice (8 commits); live <code>genesis.json</code> twice at <code>ba3bda2</code>, 0 failed of 2,481; inside file 401; draw 20.25 of 32 MW, heat 57.85 of 84.02 MW.</li>
+    <li><b>Not built / known</b>: no network switch in seven wing D deck‑1 homes and the Immigration Center, no power panel in D‑05‑d1 and D‑09‑d1 (no free wall a walkway reaches in the lobby); no data vault in the Civic Center, the Archive and the Treasury; no power coupling at the hub’s 14 taxi berths (the file limit); the 1 m walkway test was not run; the audit ran once, not twice; the dashboard’s outside view skips the three hull kinds.</li>
+    <li><b>Helper’s slips</b>: it linked the builder’s <code>.env</code> into its scratch worktree to run the database tests, against the brief (it reports it never opened the file; the link is gone); it reverted one file too broadly during a break test, restored it and redid every break.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 136); wiki <code>2-concepts/city/parcel-definitions.md</code>; the crew’s 3D page <code>docs/grids/index.html</code> regenerated.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · Genesis passes 20 and 21: the Court and the Treasury halls</h2>
   <p class="sub">Class C — no logic changed (Genesis content only, landed through the crew’s checker). Operator: “keep going genesis building”. The first Mac was told on the stack (#561–#564). Before that, the same session answered the first Mac’s three points on <code>plant:&lt;n&gt;</code> (#539).</p>
   <ul>
@@ -75,6 +95,67 @@
     <li><b>Checked</b>: checker dry run twice before each land; <code>crew verify</code> OK twice per run; live <code>genesis.json</code> twice at each commit, 0 failed of 2,479; inside file 401; draw 20.18 of 32 MW.</li>
     <li><b>Not done</b>: the lead’s 1 m walkway test was not run on the two halls (the checker’s 0.6 m reach rule passed); 30 older Treasury seats keep an empty label; no helper was used (one file per pass).</li>
     <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 133, stacked on PR 131); wiki <code>2-concepts/city/grid.md</code> (the Court line).</li>
+  <h2>studio — 2026‑12‑07 · the 3D station view: the rest of the exterior design (hull skins, plating, trim, armour facade)</h2>
+  <p class="sub">Class C (drawing: textures, shapes, colours; no rule or state changes). Operator: “port the rest of the design too”. Same PR as the two entries below (PR 429).</p>
+  <ul>
+    <li><b>What was left</b>: the four parts of the crew viewer’s exterior (<code>packages/crewd/src/result/scene.js</code>) that the previous entry listed as not ported.</li>
+    <li><b>Change</b> (<code>viz-rs/src/crew.rs</code>, <code>viz-rs/src/crew_forms.rs</code>):
+      <ul>
+        <li><b>Hull skins</b>: each wing’s own skin colour, from <code>SKIN</code>.</li>
+        <li><b>Deck plating</b>: <code>deckTexture</code>, with plates, rivets, a walkway stripe, recessed channels, slat vents, hex hardpoints and conduit channels. It is tiled in metres: 24 m tiles of 3 m plates, along the arc and across the width.</li>
+        <li><b>Trim tubes</b>: radius 1.4 m along the four long corners of each wing.</li>
+        <li><b>Collar lips</b>: a trim torus at each end of every spoke ring and docking collar.</li>
+        <li><b>Armour facade</b>: the viewer draws this in its crust shader (<code>CRUST_FS_COLOR</code>). Here it is built from two parts:
+          <ul>
+            <li>seam tiles in metres (1.5 m columns, 2.25 m and 3.75 m staggered seams, a 1.5 m top grid);</li>
+            <li>real parts for what glows: a recessed vent grille per side face, with slats every 0.15 m that glow by the block’s <code>lit</code>, and the cool edge strip under the top cut.</li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+    <li><b>Differences from the viewer</b>:
+      <ul>
+        <li>The block’s seam stagger shifts both horizontal seam pitches. The viewer shifts only the 2.25 m one.</li>
+        <li>The grille is a thin part on the face, not paint.</li>
+        <li>Trim and lips are always drawn. In the viewer they appear only in High quality.</li>
+        <li>No custom shader was used: Bevy 0.20 would need a WESL shader that could not be run on this Mac.</li>
+      </ul>
+    </li>
+    <li><b>Checked</b>: class C needs no V‑11 legs, but these checks were run anyway.
+      <ul>
+        <li>proptest on the facade, 1,000 cases × seeds 20261207 and 4242. Every facade part stays on its body, at most 0.02 m proud. No slat glows on a cold block, and a lit grille has slats. The seam tiles repeat without a break.</li>
+        <li>Shown able to fail three times: a strip 0.06 m proud, a 3.7 m seam pitch, and slats on a cold block. Each was caught and reverted.</li>
+        <li>Full <code>cargo test</code> twice (35 + 4 + 4 + 17 + 6).</li>
+        <li>Textures dumped and looked at.</li>
+        <li>Rendered locally in WebGL2 with the live Genesis data, with no console errors. The bundle was the release WASM bound with <code>wasm-bindgen</code> 0.2.130; the Docker build ran out of memory on this Mac.
+          <ul>
+            <li>Seen: wing E’s gunmetal chamfered halls with fan discs and small cyan vent glows, the trim tubes, the collar lips, and wings A and C in their forms.</li>
+            <li>Not made out at that distance: the 0.12 m edge strip.</li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · the 3D station view follows the station design: no box crust, no windows</h2>
+  <p class="sub">Class C (drawing: shapes, textures, colours; no rule or state changes). Operator: “remove the box crust and window texture too”, then “just follow our design”. Same PR as the entry below (PR 429).</p>
+  <ul>
+    <li><b>Cause</b>: the Bevy outside view (<code>viz-rs/src/crew.rs</code>) still drew each wing’s exterior blocks as plain boxes (2,291 on Genesis <code>2cd4a80</code>) and the wing sides with a lit window texture. The crew viewer (<code>packages/crewd/src/result/scene.js</code>) had already been redrawn to D‑V3‑50 and <code>docs/EXTERIOR.md</code>.</li>
+    <li><b>Change</b>: ported the crew viewer’s exterior. Wing sides: an armour band (24 px panel columns, a conduit tray, a work-light strip with cyan pips over built parcels, a red marker pip), no windows. Each exterior block: a dark chamfered standoff mount (0.55 m), then the wing’s module form (new <code>viz-rs/src/crew_forms.rs</code>, a port of <code>blockForm</code>): hab pods (A), faceted pods (B), cargo containers (C), banded cylinders (D), armoured hall with vents and a fan (E), tanks with fins (F). Wing E, and any block with no form, gets a chamfered armour body. <code>window_row</code> is drawn as the viewer’s thermal louvre (dark frame, four slats glowing <code>#5fd4e6</code>) in both ports. Parity fixture re-recorded.</li>
+    <li><b>Checked</b> (class C needs no V‑11 legs; these checks were run anyway): proptest on <code>crew_forms</code>, 1,000 cases × seeds 20261207, 4242 (every part stays inside its block; a chamfered box stays in its size and every face with area points outward). Shown able to fail: block length × 1.3 (a part leaves the block) and one triangle turned inward; both caught, then reverted. Full <code>cargo test</code> twice (33 + 4 + 4 + 17 + 6), TS = Rust parity 17/17 twice, dashboard crew tests 17/17 × FC_SEED 20261207, 4242, WASM release build clean twice.</li>
+    <li><b>Not ported in this step</b>: hull skins, deck textures, trim tubes and the facade. They were ported next, in the entry above.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · the 3D station view draws all 20 hull part kinds</h2>
+  <p class="sub">Class B (pure drawing code). Operator, on a screenshot of a bare wing: “The surface is still bare … Is it still under construction?”, then “Yes, fix it here”. The first Mac was told on the stack (#554).</p>
+  <ul>
+    <li><b>Cause</b>: the Bevy outside view (<code>viz-rs/src/crew_detail.rs</code>, ported from <code>dashboard/src/components/worldmap/crew-detail.ts</code>) knew 12 of the crew’s 20 hull kinds and skipped the rest: 2,044 of 4,983 parts on Genesis <code>2cd4a80</code> (659 edge lights, 396 status lights, 260 vent grilles, 230 address plates, 174 hull cameras, 165 robot rails, 152 grapple fixtures, 4 gyro housings). The “High quality” button only drives the crew’s room viewer, not this view.</li>
+    <li><b>Change</b>: drawers for the 8 kinds in both ports, shapes as the crew viewer’s <code>scene.js</code> draws them; edge lights and robot rails follow the wing’s curve as long parts; an address plate’s marks are FNV‑1a over its label (else its parcel), as the viewer computes them. Parity fixture re-recorded (the generator now makes all 20 kinds and labels).</li>
+    <li><b>Verification (V‑11)</b>: P‑CREWDETAIL‑02. TLA+ N/A (V‑9.2, pure function). Lean <code>crew_kinds_drawn</code>, <code>every_kind_has_pieces</code>, <code>read_part_drawn</code>: <code>lake build</code> clean twice, no sorry/admit/axiom. Property tests on the real code: fast-check 1,000 cases × seeds 1, 11, 22; proptest 1,000 cases × seeds 20261207, 4242. TS = Rust parity 17/17 twice. Shown able to fail: robot_rail out of the Lean list (decide failed); edge_light without its light strip (TS: 1 piece, want 2); address_plate without marks (Rust: 2 pieces, want 4); each reverted. The models are checked, the code is tested: not proven correct.</li>
+    <li><b>Not changed in this step</b>: the wings’ box crust and the lit window texture. The operator then ordered them removed (next entry).</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>; <code>verification/PROPERTIES.md</code>. Live after the first Mac deploys the dashboard.</li>
   <h2>studio — 2026‑12‑07 · Genesis pass 18: a 1 m walkway in ten rooms, a camera at every hub berth</h2>
   <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going genesis building”. The first Mac was told on the stack (#552); this session signs “studio (B)” there since #550, because two Studio sessions shared one name.</p>
   <ul>
