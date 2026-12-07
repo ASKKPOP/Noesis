@@ -1048,3 +1048,8 @@ D-V3-53; properties P-PLANT-01..04, P-UPG-04. Consulted genesis-space-definition
 2026-12-07 (studio) After plan C: builder PR 128, the object index knows the plant modules and tells a parcel with
 no zone as a closed shell (P-METAPLANT-01, 02). Report genesis-space-definitions: table of the twelve plant rooms
 that exist. Hull parts on the plant modules wait for the operator (new area name plant:<n>). No research page changed.
+
+2026-12-07 (studio) Hull parts on the plant modules (operator: "Yes, build them"). Builder PR 132: area plant:<n>,
+plantPartFrame, detail rules on a module, P-PLANTHULL-01..04 (Lean PlantHull.lean; TLA+ N/A V-9.2). Genesis d55f56a:
+308 parts, 77 per module. D-V3-53 point 5. docs/grids/index.html regenerated (it left out 799 hull parts).
+Consulted genesis-space-definitions; no research page changed.
