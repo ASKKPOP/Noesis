@@ -8,6 +8,7 @@ struct NousMacApp: App {
     var body: some Scene {
         WindowGroup("Nous", id: "main") {
             RootView()
+                .modifier(OwnerTypography())
                 .environmentObject(app)
                 .environmentObject(app.viewer)
                 .environmentObject(app.brain)
@@ -40,6 +41,7 @@ struct NousMacApp: App {
         // Its own window, like the Claude desktop app's; ⌘, and the app menu's Settings… open it.
         Settings {
             SettingsWindow()
+                .modifier(OwnerTypography())
                 .environmentObject(app)
                 .environmentObject(app.viewer)
                 .environmentObject(app.brain)
