@@ -274,6 +274,26 @@
    ]
   },
   {
+   "status": 200,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "bound",
+    null
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "bound",
+    null
+   ]
+  },
+  {
    "status": 201,
    "body": {},
    "outcome": [
@@ -364,6 +384,26 @@
    "outcome": [
     "refused",
     "http_201 None"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "refused",
+    "http_201 did_required"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "refused",
+    "http_201 did_required_x"
    ]
   },
   {
@@ -460,6 +500,26 @@
    ]
   },
   {
+   "status": 400,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "refused",
+    "http_400 did_required"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "refused",
+    "http_400 did_required_x"
+   ]
+  },
+  {
    "status": 401,
    "body": {},
    "outcome": [
@@ -550,6 +610,26 @@
    "outcome": [
     "refused",
     "http_401 None"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "legacy",
+    null
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "refused",
+    "http_401 did_required_x"
    ]
   },
   {
@@ -646,6 +726,26 @@
    ]
   },
   {
+   "status": 403,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "refused",
+    "http_403 did_required"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "refused",
+    "http_403 did_required_x"
+   ]
+  },
+  {
    "status": 404,
    "body": {},
    "outcome": [
@@ -732,6 +832,26 @@
    "status": 404,
    "body": {
     "ok": true
+   },
+   "outcome": [
+    "legacy",
+    null
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "legacy",
+    null
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "error": "did_required_x"
    },
    "outcome": [
     "legacy",
@@ -832,6 +952,26 @@
    ]
   },
   {
+   "status": 409,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "refused",
+    "http_409 did_required"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "refused",
+    "http_409 did_required_x"
+   ]
+  },
+  {
    "status": 429,
    "body": {},
    "outcome": [
@@ -925,6 +1065,26 @@
    ]
   },
   {
+   "status": 429,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
    "status": 500,
    "body": {},
    "outcome": [
@@ -1018,6 +1178,26 @@
    ]
   },
   {
+   "status": 500,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
    "status": 503,
    "body": {},
    "outcome": [
@@ -1111,6 +1291,26 @@
    ]
   },
   {
+   "status": 503,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
    "status": 599,
    "body": {},
    "outcome": [
@@ -1197,6 +1397,26 @@
    "status": 599,
    "body": {
     "ok": true
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "error": "did_required_x"
    },
    "outcome": [
     "wait",
@@ -1294,6 +1514,26 @@
    "outcome": [
     "refused",
     "http_600 None"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "error": "did_required"
+   },
+   "outcome": [
+    "refused",
+    "http_600 did_required"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "error": "did_required_x"
+   },
+   "outcome": [
+    "refused",
+    "http_600 did_required_x"
    ]
   }
  ]

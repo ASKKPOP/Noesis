@@ -116,12 +116,18 @@ def test_classify_table() -> None:
     assert c(409, {"error": "pq_key_already_bound"}) == ("refused", "http_409 pq_key_already_bound")
     assert c(403, {"error": "brain_revoked"}) == ("refused", "http_403 brain_revoked")
     assert c(401, {}) == ("refused", "http_401 None")
+    # an old Grid meets the unknown route with its DID gate: 401 did_required means "no such route"
+    assert c(401, {"error": "did_required"}) == ("legacy", None)
+    assert c(401, {"error": "did_required_x"}) == ("refused", "http_401 did_required_x")
+    assert c(403, {"error": "did_required"}) == ("refused", "http_403 did_required")
+    assert c(401, {"error": ["did_required"]}) == ("refused", "http_401 ['did_required']")
 
 
 def test_bind_outcomes() -> None:
     key, pq_key = SigningKey.generate(), suite.pq_key_from_seed(os.urandom(32))
     assert _run_bind(key, pq_key, [(200, {"ok": True})])[0] is True
     assert _run_bind(key, pq_key, [(404, {})])[0] is False
+    assert _run_bind(key, pq_key, [(401, {"error": "did_required"})])[0] is False
     assert _run_bind(key, pq_key, [(503, {}), (0, {}), (429, {}), (200, {})])[0] is True
     err, sent = _run_bind(key, pq_key, [(409, {"error": "pq_key_already_bound"})])
     assert isinstance(err, enrollment.EnrollmentError) and "pq_key_already_bound" in str(err)
@@ -143,16 +149,18 @@ def test_token_manager_signs_with_the_pq_key_once_bound() -> None:
 json_values = st.recursive(st.none() | st.booleans() | st.integers() | st.text(max_size=8),
                            lambda c: st.lists(c, max_size=3) | st.dictionaries(st.text(max_size=5), c, max_size=3),
                            max_leaves=6)
-bodies = st.dictionaries(st.sampled_from(["error", "ok", "x"]), json_values, max_size=3)
+bodies = st.dictionaries(st.sampled_from(["error", "ok", "x"]),
+                         st.one_of(json_values, st.sampled_from(["did_required", "did_required_x"])), max_size=3)
 
 
 @seed(SEED)
 @SETTINGS
 @given(st.integers(min_value=100, max_value=699), bodies)
 def test_p_brainpq_03_an_answer_is_read_one_way(status: int, body: dict[str, Any]) -> None:
-    """Only 200 binds; only 404 keeps Ed25519; 429 and 5xx wait; everything else is refused."""
+    """Only 200 binds; only 404 and 401 did_required keep Ed25519; 429 and 5xx wait; everything else is refused."""
     outcome, detail = enrollment.classify_pq_bind(status, body)
-    want = ("bound" if status == 200 else "legacy" if status == 404
+    no_route = status == 404 or (status == 401 and body.get("error") == "did_required")
+    want = ("bound" if status == 200 else "legacy" if no_route
             else "wait" if status == 429 or 500 <= status <= 599 else "refused")
     assert outcome == want
     assert (detail is None) == (outcome in ("bound", "legacy"))

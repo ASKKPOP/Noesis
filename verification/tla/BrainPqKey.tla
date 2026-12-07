@@ -11,7 +11,8 @@
 
    The Brain's side (enrollment.bind_pq_key, grid.rs bind_pq_key): it signs tokens with Ed25519
    (mode "ed") until its own bind is answered 200, then only with ML-DSA (mode "pq"); a refusal
-   stops it (mode "stopped", exit 78). A busy Grid is a stutter here; 404 and the answer table are
+   stops it (mode "stopped", exit 78). A busy Grid is a stutter here; 404, 401 "did_required" (a Grid before
+   D-PQC-06 answers an unknown route with its DID gate) and the answer table are
    the Lean model and the property tests.
 
    Able to fail: Downgrade = TRUE (the Ed25519 key still opens tokens once a key is bound) breaks
