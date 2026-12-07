@@ -5,3 +5,6 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 138157ea5f364d742c3f2039dfeeba8ad31a52f91e00eec458e1e01a73c2c8e4 # shrinks to w = "A", l = 0.2, wd = 0.2, h = 0.2, hs = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+cc e4a66dcc73235a7bd62ee7332770449cfbee3cef7d4eaff8bdc074f86bee0786 # shrinks to l = 0.2, wd = 5.855308770203772, h = 2.796777598406022, rad = 0.0, lit = 0.0
+cc 4f2ce9a0d26e5d5911c25ef839fa92bc1be705d1fa960adebede0fc85f81128d # shrinks to a = 9.965323150133267, y = -30.227035484851832, k = -3
+cc 8093a52c249d3267d1db1fe7fb990c16410081397161d53250aafb875c21cca9 # shrinks to l = 0.2, wd = 3.667207338988986, h = 3.557453786958062, rad = 0.0, lit = 0.0
