@@ -33,7 +33,7 @@ const NAMES: [&str; 22] = [
     "Skill", "my_state", "goals_list", "goal_add", "goal_drop", "reminder_set", "my_skill_learn", "ask_owner", "plan_set",
     "my_settings_set", "web_search", "civic_account", "dues_pay", "mcp__slack__send",
 ];
-const PATTERNS: [&str; 12] = ["*", "team_board_*", "subtask_*", "land", "Skill", "my_*", "goal*", "web_*", "civic_*", "dues_pay", "mcp__*", "helper_run"];
+const PATTERNS: [&str; 14] = ["*", "board_*", "board_post", "team_board_*", "subtask_*", "land", "Skill", "my_*", "goal*", "web_*", "civic_*", "dues_pay", "mcp__*", "helper_run"];
 const CLASSES: [ToolClass; 10] = [
     ToolClass::Board, ToolClass::BoardLead, ToolClass::RunHelper, ToolClass::Skill, ToolClass::Own, ToolClass::Research,
     ToolClass::GridRead, ToolClass::GridAct, ToolClass::Connector, ToolClass::Unknown,
@@ -52,7 +52,24 @@ fn matches(p: &[char], s: &[char]) -> bool {
 
 fn listed(tools: &Option<Vec<String>>, name: &str) -> bool {
     let s: Vec<char> = name.chars().collect();
-    tools.as_ref().is_none_or(|l| l.iter().any(|p| matches(&p.chars().collect::<Vec<_>>(), &s)))
+    // a team board tool is also listed under its old name (`board_read` / `board_post`)
+    let old: Option<Vec<char>> = name.strip_prefix("team_").filter(|o| o.starts_with("board_")).map(|o| o.chars().collect());
+    tools.as_ref().is_none_or(|l| {
+        l.iter().map(|p| p.chars().collect::<Vec<_>>()).any(|p| matches(&p, &s) || old.as_ref().is_some_and(|o| matches(&p, o)))
+    })
+}
+
+/// Regression: helper files written before the board tools were renamed keep reading and posting on the board.
+#[test]
+fn p_helpers_01_old_board_names_still_grant_the_board() {
+    let listing = |l: &[&str]| Agent { name: "h".into(), description: "d".into(), tools: Some(l.iter().map(|s| s.to_string()).collect()), prompt: "p".into() };
+    let old = listing(&["web_fetch", "board_*", "subtask_*", "land"]);
+    for name in ["team_board_read", "team_board_post"] {
+        assert!(helper_may(&old, ToolClass::Board, name), "{name}");
+    }
+    assert!(helper_may(&listing(&["board_read"]), ToolClass::Board, "team_board_read"));
+    assert!(!helper_may(&listing(&["board_read"]), ToolClass::Board, "team_board_post"));
+    assert!(!helper_may(&old, ToolClass::GridAct, "board_post"), "the Grid's board_post stays refused");
 }
 
 /// The rule, written out: classes that change nothing outside the board; own tools that read; never the lead's.

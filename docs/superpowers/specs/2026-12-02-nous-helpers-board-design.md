@@ -117,3 +117,8 @@ The lead and its helpers now run in the Rust Brain (`brain-rs/server/src/helpers
   (not measured; roughly 30 calls); with a local model the calls run one after another in the turn, so a message
   with helpers takes several times longer. `/local/chat` (not streamed) must finish within the Mac app's 300 s;
   the stream resets that wait at every event.
+
+**Old board names.** The team board's read and post tools were `board_read` / `board_post` until this wiring renamed
+them `team_board_read` / `team_board_post` (the Grid catalog has its own `board_post`). Helper files already on an
+owner's machine list the old names, so `agents::may_use` grants a `team_board_*` tool to a file that lists its old
+name. This never grants the Grid's `board_post`, which is a Grid act.

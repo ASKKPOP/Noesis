@@ -74,14 +74,18 @@ pub fn choose(mut found: Vec<Agent>) -> Vec<Agent> {
 }
 
 /// May this helper use `tool`? `*` and `?` patterns, whole name. Board tools only the lead may use are never
-/// given to a helper, whatever its list says.
+/// given to a helper, whatever its list says. The team board's read and post were `board_read` / `board_post`
+/// before they were renamed `team_board_*`; a file still listing the old names keeps them.
 pub fn may_use(agent: &Agent, tool: &str) -> bool {
     if tool == "assign" || tool == RUN_TOOL {
         return false;
     }
     match &agent.tools {
         None => true,
-        Some(list) => list.iter().any(|p| crate::mcp::glob(p, tool)),
+        Some(list) => {
+            let old = tool.strip_prefix("team_").filter(|old| old.starts_with("board_"));
+            list.iter().any(|p| crate::mcp::glob(p, tool) || old.is_some_and(|old| crate::mcp::glob(p, old)))
+        }
     }
 }
 
