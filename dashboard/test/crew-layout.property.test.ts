@@ -1,6 +1,6 @@
 /**
  * Property tests for the crew-model layout of the Bevy outside view (crew-layout.ts), generated
- * inputs only. P-CREWLAYOUT-01, 02, 04 — verification/PROPERTIES.md (TypeScript = Rust is the parity fixture,
+ * inputs only. P-CREWLAYOUT-01, 02, 04, 05 — verification/PROPERTIES.md (TypeScript = Rust is the parity fixture,
  * test/crew-layout-parity.test.ts + viz-rs/tests/parity.rs mod crew; not a registered property).
  * Seed: FC_SEED, else random; printed on every run. Cases: PBT_RUNS, else 1000.
  */
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { cellBounds, layoutCrew, parseCrewModel, wingCoords, wingPoint, type CrewLayout, type ParcelCell } from '@/components/worldmap/crew-layout';
+import { cellBounds, layoutCrew, parseCrewModel, PLANT_HULL, plantPoint, wingCoords, wingPoint, type CrewLayout, type ParcelCell, type V3 } from '@/components/worldmap/crew-layout';
 import { crewModelArb, crewModelArbWith } from './crew-model-arb';
 
 const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
@@ -36,7 +36,7 @@ describe('crew layout properties', () => {
         fc.assert(
             fc.property(crewModelArb, fc.array(fc.tuple(frac, frac, frac), { minLength: 1, maxLength: 4 }), (model, picks) => {
                 const l = layoutOf(model);
-                for (const c of l.parcels) {
+                for (const c of l.parcels.filter((x) => x.module === null)) { // a plant room: P-CREWLAYOUT-05
                     const w = l.wings.find((x) => x.id === c.wing)!;
                     // in the wing's own coordinates: along it, between floor hull and inner hull
                     expect(c.u0).toBeGreaterThanOrEqual(-1 - EPS);
@@ -83,16 +83,19 @@ describe('crew layout properties', () => {
                 for (const p of (model as { parcels: { address: { wing: string; section: number; deck: number } }[] }).parcels) {
                     const w = wings.get(p.address.wing);
                     if (w && p.address.section >= 1 && p.address.section <= w.n && p.address.deck >= 1 && p.address.deck <= w.decks) placeable.add(`${w.id}|${p.address.section}|${p.address.deck}`);
+                    // a plant room: its module and deck exist (and no wing is called P)
+                    const pl = l.plant;
+                    if (!w && pl && p.address.wing === 'P' && pl.modules.some((m) => m.section === p.address.section) && p.address.deck >= 1 && p.address.deck <= pl.decks) placeable.add(`P|${p.address.section}|${p.address.deck}`);
                 }
                 expect(addr).toEqual(placeable);
-                for (const a of l.parcels) {
+                for (const a of l.parcels.filter((x) => x.module === null)) {
                     // a point inside a lies in a's box and in no other cell of the wing
                     const { w, p } = inside(l, a, t);
                     const back = wingCoords(w, p);
                     const inBox = (c: ParcelCell) => back.u > c.u0 + EPS && back.u < c.u1 - EPS && back.r > c.rLo + EPS && back.r < c.rHi - EPS;
                     expect(inBox(a)).toBe(true);
                     for (const b of l.parcels) {
-                        if (b === a || b.wing !== a.wing) continue;
+                        if (b === a || b.wing !== a.wing || b.module !== null) continue;
                         const apart = a.u1 <= b.u0 + EPS || b.u1 <= a.u0 + EPS || a.rHi <= b.rLo + EPS || b.rHi <= a.rLo + EPS;
                         expect(apart).toBe(true);
                         expect(inBox(b)).toBe(false);
@@ -167,6 +170,93 @@ describe('crew layout properties', () => {
                     if (c.id === unz.parcels[i].id) { expect(c.zone).toBeNull(); expect(c.color).toBe(0x8a98ac); }
                     else expect(c).toEqual(a.parcels[k]);
                 });
+            }),
+            opts,
+        );
+    });
+
+    // P-CREWLAYOUT-05: the plant modules (crew plan C).
+    /** A point in a plant module's own coordinates: x along the spine, r along its normal, t along its width. */
+    const plantCoords = (ang: number, q: V3) => ({ x: q[0], r: q[1] * Math.cos(ang) + q[2] * Math.sin(ang), t: -q[1] * Math.sin(ang) + q[2] * Math.cos(ang) });
+    it('P-CREWLAYOUT-05: every plant room lies inside its module box, between its deck floors; rooms of a module do not overlap; the box clears the spine axis', () => {
+        fc.assert(
+            fc.property(crewModelArb, fc.array(fc.tuple(frac, frac, frac), { minLength: 1, maxLength: 4 }), (model, picks) => {
+                const l = layoutOf(model);
+                const pl = l.plant;
+                const rooms = l.parcels.filter((c) => c.module !== null);
+                if (!pl) { expect(rooms).toEqual([]); return; }
+                expect(pl.rIn).toBeGreaterThan(0);
+                expect(pl.rOut - pl.rIn).toBeCloseTo(pl.decks * pl.deckHeight + 2 * PLANT_HULL, 9);
+                for (const c of rooms) {
+                    const m = pl.modules[c.module!];
+                    expect(m.section).toBe(c.section);
+                    expect([c.u0, c.u1]).toEqual([pl.x0, pl.x1]);
+                    expect(c.rLo).toBeCloseTo(pl.floorRadius - c.deck * pl.deckHeight, 9);
+                    expect(c.rHi).toBeCloseTo(pl.floorRadius - (c.deck - 1) * pl.deckHeight, 9);
+                    expect(c.rLo).toBeGreaterThan(pl.rIn);
+                    expect(c.rHi).toBeLessThan(pl.rOut);
+                    // in 3D: every corner and every generated inside point maps back inside the room, so inside the box
+                    const pts = [...c.corners, ...picks.map(([a, b, k]) => plantPoint(m.angle, c.u0 + (c.u1 - c.u0) * a, c.rLo + (c.rHi - c.rLo) * b, (k - 0.5) * 2 * pl.halfWidth))];
+                    for (const q of pts) {
+                        const back = plantCoords(m.angle, q);
+                        expect(back.x).toBeGreaterThanOrEqual(pl.x0 - EPS);
+                        expect(back.x).toBeLessThanOrEqual(pl.x1 + EPS);
+                        expect(back.r).toBeGreaterThanOrEqual(c.rLo - EPS * (1 + Math.abs(c.rLo)));
+                        expect(back.r).toBeLessThanOrEqual(c.rHi + EPS * (1 + Math.abs(c.rHi)));
+                        expect(Math.abs(back.t)).toBeLessThanOrEqual(pl.halfWidth + EPS * (1 + pl.halfWidth));
+                        // clear of the spine axis
+                        expect(Math.hypot(q[1], q[2])).toBeGreaterThanOrEqual(pl.rIn - EPS);
+                    }
+                    for (const o of rooms) if (o !== c && o.module === c.module) expect(o.rHi <= c.rLo + EPS || c.rHi <= o.rLo + EPS).toBe(true);
+                }
+                // the box: centred between its faces, an orthonormal right-handed basis along x, out, across
+                for (const m of pl.modules) {
+                    const [e1, e2, e3] = m.basis;
+                    const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+                    expect(Math.abs(dot(e1, e2)) + Math.abs(dot(e2, e3)) + Math.abs(dot(e1, e3))).toBeLessThan(1e-12);
+                    expect(e1[0] * (e2[1] * e3[2] - e2[2] * e3[1]) - e1[1] * (e2[0] * e3[2] - e2[2] * e3[0]) + e1[2] * (e2[0] * e3[1] - e2[1] * e3[0])).toBeCloseTo(1, 12);
+                    expect(plantCoords(m.angle, m.center).r).toBeCloseTo((pl.rIn + pl.rOut) / 2, 9);
+                }
+                // a link runs from the spine's surface to its module's inner face, on the module
+                for (const k of pl.links) {
+                    const m = pl.modules.find((q) => q.section === k.section)!;
+                    expect(Math.hypot(k.p0[1], k.p0[2])).toBeCloseTo(l.spine.r, 9);
+                    expect(plantCoords(m.angle, k.p1).r).toBeCloseTo(pl.rIn, 9);
+                    expect(k.p0[0]).toBe(k.p1[0]);
+                    expect(k.p1[0]).toBeGreaterThanOrEqual(pl.x0 - EPS);
+                    expect(k.p1[0]).toBeLessThanOrEqual(pl.x1 + EPS);
+                }
+            }),
+            opts,
+        );
+    });
+
+    const plantBreakers: [string, (p: Record<string, unknown>) => void][] = [
+        ['no modules', (p) => { p.modules = []; }],
+        ['a module section twice', (p) => { const ms = p.modules as unknown[]; ms.push(ms[0]); }],
+        ['decks that reach the spine axis', (p) => { p.deckHeight = p.floorRadius; }],
+        ['a link off the module', (p) => { p.links = [(p.length as number) * 0.6]; p.linkWidth = 2; }],
+        ['a non-number width', (p) => { p.width = 'wide'; }],
+        ['links with no width', (p) => { p.links = [0]; p.linkWidth = 0; }],
+        ['not an object', (p) => { for (const k of Object.keys(p)) delete p[k]; }],
+    ];
+    it('P-CREWLAYOUT-05: a malformed plant drops only the plant: the model is kept, every wing room and part as without a plant', () => {
+        fc.assert(
+            fc.property(crewModelArbWith(1), fc.constantFrom(...plantBreakers), (model, [, brk]) => {
+                const m = model as Record<string, unknown>;
+                const plant = { xc: 0, floorRadius: 40, length: 50, width: 20, decks: 3, deckHeight: 4, modules: [{ section: 1, angleDeg: 0 }, { section: 2, angleDeg: 180 }], links: [-10, 10], linkWidth: 3 };
+                const none = JSON.parse(JSON.stringify({ ...m, plant: undefined }));
+                const good = JSON.parse(JSON.stringify({ ...m, plant }));
+                expect(parseCrewModel({ model: good })!.plant).not.toBeNull();
+                const bad = JSON.parse(JSON.stringify(good));
+                brk(bad.plant);
+                const pm = parseCrewModel({ model: bad });
+                expect(pm).not.toBeNull();
+                expect(pm!.plant).toBeNull();
+                const a = layoutCrew(parseCrewModel({ model: none })!), b = layoutCrew(pm!);
+                expect(b.plant).toBeNull();
+                expect(b.parcels).toEqual(a.parcels);
+                expect(b.details.instances.length).toBe(a.details.instances.length);
             }),
             opts,
         );

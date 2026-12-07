@@ -71,7 +71,15 @@ describe('crew detail properties', () => {
                     expect(Math.abs(dot(e1, e2)) + Math.abs(dot(e2, e3)) + Math.abs(dot(e1, e3))).toBeLessThan(1e-9);
                     const det = e1[0] * (e2[1] * e3[2] - e2[2] * e3[1]) - e1[1] * (e2[0] * e3[2] - e2[2] * e3[0]) + e1[2] * (e2[0] * e3[1] - e2[1] * e3[0]);
                     expect(det).toBeGreaterThan(1 - 1e-9);
-                    if (slot !== 'side') expect(Math.abs(Math.hypot(at[1], at[2]) - r)).toBeLessThan(1e-6 * (1 + r)); // on its face / the axis tube
+                    const pm = /^plant:/.test(area) ? l.plant!.modules.find((q) => `plant:${q.section}` === area.replace(/^plant:0+(?=\d)/, 'plant:')) : undefined;
+                    if (/^plant:/.test(area)) {
+                        // a plant module is flat: on its face, the distance along its normal is the face's; on a side, along its width
+                        expect(pm).toBeDefined();
+                        const n = [0, Math.cos(pm!.angle), Math.sin(pm!.angle)], t = [0, -Math.sin(pm!.angle), Math.cos(pm!.angle)];
+                        if (slot !== 'side') expect(Math.abs(dot(n, at) - r)).toBeLessThan(1e-6 * (1 + r));
+                        else expect(Math.abs(Math.abs(dot(t, at)) - l.plant!.halfWidth)).toBeLessThan(1e-6 * (1 + l.plant!.halfWidth));
+                        // (along it a part may run past the module's ends, as on a wing: a part longer than its face)
+                    } else if (slot !== 'side') expect(Math.abs(Math.hypot(at[1], at[2]) - r)).toBeLessThan(1e-6 * (1 + r)); // on its face / the axis tube
                     if (slot === 'inner' || slot === 'outer') {
                         // e3 points out of the face: away from the spine axis on the outer face, toward it on the inner
                         const out = dot(e3, [0, at[1], at[2]]);
@@ -80,9 +88,12 @@ describe('crew detail properties', () => {
                     if (area.startsWith('wing:')) expect(wings.has(area.slice(5))).toBe(true);
                 }
                 // counted once: built + skipped = the parts of files the viewer reads (a file for a wing it lacks is not read)
-                const read = m.details.filter((d) => !/^wing:./.test(d.area) || wings.has(d.area.slice(5))).reduce((n, d) => n + d.parts.length, 0);
+                // (nor a file for a plant module it lacks: plant:<n>, n its module's section)
+                const plantN = (a: string) => /^plant:(\d{1,6})$/.exec(a);
+                const hasModule = (a: string) => !!l.plant && l.plant.modules.some((q) => q.section === Number(plantN(a)![1]));
+                const read = m.details.filter((d) => (!/^wing:./.test(d.area) || wings.has(d.area.slice(5))) && (!plantN(d.area) || hasModule(d.area))).reduce((n, d) => n + d.parts.length, 0);
                 expect(l.details.built + l.details.skipped).toBe(read);
-                expect(l.details.skipped).toBe(m.details.filter((d) => d.area !== 'spine' && d.area !== 'hub' && !/^wing:./.test(d.area)).reduce((n, d) => n + d.parts.length, 0));
+                expect(l.details.skipped).toBe(m.details.filter((d) => d.area !== 'spine' && d.area !== 'hub' && !/^wing:./.test(d.area) && !plantN(d.area)).reduce((n, d) => n + d.parts.length, 0));
             }),
             opts,
         );

@@ -9,7 +9,12 @@
  * viz-rs/fixtures/crew-parity.json (recorded from this file by test/crew-layout-parity.test.ts)
  * holds them together within 1e-6. Change one → re-record → change the other in the same PR.
  *
- * Properties P-CREWLAYOUT-01, 02, 04 (verification/PROPERTIES.md); TypeScript = Rust is the parity fixture.
+ * The plant modules (`model.plant`, crew plan C) are straight boxes beside the spine, one per module,
+ * turned by its angle about the spine axis; their rooms are parcels of wing `P` (section = module,
+ * deck 1..decks). A plant point at x along the spine, r out from the axis and `across` along the
+ * module's width is `plantPoint(a, x, r, across)` (scene.js `moduleBox`, builder plant.ts).
+ *
+ * Properties P-CREWLAYOUT-01, 02, 04, 05 (verification/PROPERTIES.md); TypeScript = Rust is the parity fixture.
  */
 
 import { layoutDetails, parseDetails, type DetailFile, type DetailLayout } from './crew-detail';
@@ -26,6 +31,12 @@ export const MAX_PARCELS = 5000;
 export const MAX_SPOKES = 1000;
 export const MAX_SECTIONS = 50;
 export const MAX_BLOCKS = 20000;
+export const MAX_PLANT_MODULES = 16;
+export const MAX_PLANT_LINKS = 16;
+/** The `address.wing` of a plant module's rooms (builder plant.ts PLANT_WING): no wing file has it. */
+export const PLANT_WING = 'P';
+/** The plant hull outside the decks, each side (builder plant.ts PLANT_HULL). */
+export const PLANT_HULL = 2;
 /** Every coordinate and length must be within this (metres). */
 export const MAX_ABS = 1e6;
 
@@ -53,6 +64,14 @@ export type CrewWing = {
 export type CrewSpoke = { id: string; wing: string; from: { x: number; radius: number; angleDeg: number }; to: { x: number; radius: number; angleDeg: number }; width: number; /** Docking collar length at each end (0: none). */ collarLength: number; /** An elevator car runs in it. */ elevator: boolean };
 /** `zone` null: a room the Polis has not zoned (crew plan C: wing F's empty shells). */
 export type CrewParcel = { id: string; wing: string; section: number; deck: number; zone: string | null; built: boolean };
+/** The plant modules (crew `structure/plant.json`): straight boxes `length` along the spine at `xc`, `width` wide, the floor of deck 1 at `floorRadius` from the axis. */
+export type CrewPlant = {
+    xc: number; floorRadius: number; length: number; width: number; decks: number; deckHeight: number;
+    modules: { section: number; angleDeg: number }[];
+    /** Each link's x offset from xc: a strut from the spine to the module's inner face. */
+    links: number[];
+    linkWidth: number;
+};
 export type CrewBlock = { u: number; across: number; face: 'inner' | 'outer'; L: number; W: number; H: number; lit: number };
 export type CrewModel = {
     grid: string;
@@ -63,6 +82,8 @@ export type CrewModel = {
     spokes: CrewSpoke[];
     parcels: CrewParcel[];
     exteriors: { wing: string; blocks: CrewBlock[] }[];
+    /** The plant modules, or null (none published, or malformed: then only the plant is not drawn). */
+    plant: CrewPlant | null;
     /** The structure detail, as the viewer reads it (crew-detail.ts). */
     details: DetailFile[];
 };
@@ -75,6 +96,29 @@ const int = (v: unknown, lo: number, hi: number): v is number => typeof v === 'n
 function point(v: unknown): { x: number; radius: number; angleDeg: number } | null {
     if (!isObj(v) || !num(v.x) || !num(v.radius) || v.radius < 0 || !num(v.angleDeg)) return null;
     return { x: v.x, radius: v.radius, angleDeg: v.angleDeg };
+}
+
+/**
+ * The plant modules, or null when the value is malformed: a module box must clear the spine axis
+ * (decks and hull inside the floor radius), module sections are unique, links lie on the module.
+ */
+export function parsePlant(v: unknown): CrewPlant | null {
+    if (!isObj(v) || !num(v.xc) || !pos(v.floorRadius) || !pos(v.length) || !pos(v.width) || !int(v.decks, 1, 10) || !pos(v.deckHeight)) return null;
+    if (v.deckHeight * v.decks + PLANT_HULL >= v.floorRadius) return null;
+    if (!Array.isArray(v.modules) || v.modules.length < 1 || v.modules.length > MAX_PLANT_MODULES) return null;
+    const modules: CrewPlant['modules'] = [];
+    const seen = new Set<number>();
+    for (const m of v.modules) {
+        if (!isObj(m) || !int(m.section, 1, 100000) || seen.has(m.section) || !num(m.angleDeg)) return null;
+        seen.add(m.section);
+        modules.push({ section: m.section, angleDeg: m.angleDeg });
+    }
+    const links = v.links === undefined ? [] : v.links;
+    if (!Array.isArray(links) || links.length > MAX_PLANT_LINKS) return null;
+    for (const l of links) if (!num(l) || Math.abs(l) > v.length / 2) return null;
+    const linkWidth = v.linkWidth === undefined ? 0 : v.linkWidth;
+    if (!num(linkWidth) || linkWidth < 0 || (links.length > 0 && linkWidth <= 0)) return null;
+    return { xc: v.xc, floorRadius: v.floorRadius, length: v.length, width: v.width, decks: v.decks, deckHeight: v.deckHeight, modules, links: [...links], linkWidth };
 }
 
 /**
@@ -174,7 +218,8 @@ export function parseCrewModel(x: unknown): CrewModel | null {
     }
     const details = parseDetails(m.details);
     if (!details) return null;
-    return { grid: g.id, rotationMinutes, sections, hub, wings, spokes, parcels, exteriors, details };
+    const plant = m.plant === undefined ? null : parsePlant(m.plant);
+    return { grid: g.id, rotationMinutes, sections, hub, wings, spokes, parcels, exteriors, plant, details };
 }
 
 // ── the layout ──────────────────────────────────────────────────────────────
@@ -188,11 +233,34 @@ export type WingLayout = {
 };
 export type ParcelCell = {
     id: string; wing: string; section: number; deck: number; zone: string | null; color: number; built: boolean;
-    /** The cell in the wing's own coordinates: u along the wing, r from the spine axis. Across it spans the wing's width. */
+    /** null: a wing room. A number: a plant room, in `plant.modules[module]`. */
+    module: number | null;
+    /**
+     * A wing room in the wing's own coordinates: u along the wing, r from the spine axis; across it spans
+     * the wing's width. A plant room: u0/u1 are its x along the spine, r out from the axis along the
+     * module's normal; across it spans the module's width.
+     */
     u0: number; u1: number; rLo: number; rHi: number;
     center: V3;
     /** (u0|u1) × (rLo|rHi) × (−W/2|+W/2), in that bit order. */
     corners: V3[];
+};
+/** One plant module: a box beside the spine, turned by `angle` (rad) about it. */
+export type PlantModuleLayout = {
+    section: number; angle: number;
+    center: V3;
+    /** Columns: along the spine (+x), out from the axis, across (the module's width). */
+    basis: [V3, V3, V3];
+    /** Length, thickness (rOut − rIn), width. */
+    size: V3;
+};
+export type PlantLayout = {
+    xc: number; x0: number; x1: number; rIn: number; rOut: number; halfWidth: number;
+    floorRadius: number; deckHeight: number; decks: number;
+    modules: PlantModuleLayout[];
+    /** The x of each stiffening band around every module (scene.js: max(2, round(length / 18)) + 1 bands). */
+    bands: number[];
+    links: { section: number; p0: V3; p1: V3; width: number }[];
 };
 export type BlockLayout = {
     wing: string;
@@ -217,6 +285,7 @@ export type CrewLayout = {
     spokes: { id: string; wing: string; p0: V3; p1: V3; width: number; collar: number; elevator: boolean; /** Its place in the model's list (the viewer's car phase). */ index: number }[];
     parcels: ParcelCell[];
     blocks: BlockLayout[];
+    plant: PlantLayout | null;
     details: DetailLayout;
 };
 
@@ -261,6 +330,29 @@ export function cellBounds(a: { R: number; deck: number; n: number }, section: n
     return { u0: -1 + (2 * (section - 1)) / a.n, u1: -1 + (2 * section) / a.n, rLo: a.R - deck * a.deck, rHi: a.R - (deck - 1) * a.deck };
 }
 
+/** A point of plant module angle `a`: x along the spine, r out from the axis along the module's normal, `across` along its width. */
+export const plantPoint = (a: number, x: number, r: number, across: number): V3 => [x, r * Math.cos(a) - across * Math.sin(a), r * Math.sin(a) + across * Math.cos(a)];
+
+/** P-CREWLAYOUT-05: the plant modules' boxes, bands and links. `spineR`: the spine's radius (the links' foot). */
+export function plantLayout(p: CrewPlant, spineR: number): PlantLayout {
+    const x0 = p.xc - p.length / 2, x1 = p.xc + p.length / 2;
+    const rIn = p.floorRadius - p.decks * p.deckHeight - PLANT_HULL, rOut = p.floorRadius + PLANT_HULL;
+    const nb = Math.max(2, Math.round(p.length / 18));
+    const bands: number[] = [];
+    for (let i = 0; i <= nb; i++) bands.push(x0 + 0.6 + ((p.length - 1.2) * i) / nb);
+    const modules: PlantModuleLayout[] = [];
+    const links: PlantLayout['links'] = [];
+    for (const m of p.modules) {
+        const a = m.angleDeg * DEG;
+        modules.push({
+            section: m.section, angle: a, center: plantPoint(a, p.xc, (rIn + rOut) / 2, 0),
+            basis: [[1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]], size: [p.length, rOut - rIn, p.width],
+        });
+        for (const l of p.links) links.push({ section: m.section, p0: radial(spineR, a, p.xc + l), p1: radial(rIn, a, p.xc + l), width: p.linkWidth });
+    }
+    return { xc: p.xc, x0, x1, rIn, rOut, halfWidth: p.width / 2, floorRadius: p.floorRadius, deckHeight: p.deckHeight, decks: p.decks, modules, bands, links };
+}
+
 const minOf = (xs: number[], d: number): number => (xs.length ? Math.min(...xs) : d);
 const maxOf = (xs: number[], d: number): number => (xs.length ? Math.max(...xs) : d);
 
@@ -279,11 +371,29 @@ export function layoutCrew(m: CrewModel): CrewLayout {
     const xs = [h.x0, h.x1, ...m.sections.flatMap((s) => [s.x0, s.x1]), ...wings.flatMap((a) => [a.x - Math.abs(a.tw) - a.W / 2, a.x + Math.abs(a.tw) + a.W / 2])];
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     const rs = hubR / 19;
+    const spineR = Math.max(1.5, hubR * 0.34);
+    const plant = m.plant ? plantLayout(m.plant, spineR) : null;
 
     const parcels: ParcelCell[] = [];
     const taken = new Set<string>();
     for (const p of m.parcels) {
         const a = byId.get(p.wing);
+        if (!a && plant && p.wing === PLANT_WING) {
+            const k = plant.modules.findIndex((q) => q.section === p.section);
+            if (k < 0 || p.deck < 1 || p.deck > plant.decks) continue; // no such module or deck: not drawn
+            const at = `${PLANT_WING}|${p.section}|${p.deck}`;
+            if (taken.has(at)) continue;
+            taken.add(at);
+            const ang = plant.modules[k].angle;
+            const rLo = plant.floorRadius - p.deck * plant.deckHeight, rHi = plant.floorRadius - (p.deck - 1) * plant.deckHeight, hw = plant.halfWidth;
+            const corners: V3[] = [];
+            for (let q = 0; q < 8; q++) corners.push(plantPoint(ang, q & 1 ? plant.x1 : plant.x0, q & 2 ? rHi : rLo, q & 4 ? hw : -hw));
+            parcels.push({
+                id: p.id, wing: PLANT_WING, section: p.section, deck: p.deck, zone: p.zone, color: zoneColor(p.zone), built: p.built, module: k,
+                u0: plant.x0, u1: plant.x1, rLo, rHi, center: plantPoint(ang, plant.xc, (rLo + rHi) / 2, 0), corners,
+            });
+            continue;
+        }
         if (!a || p.section < 1 || p.section > a.n || p.deck < 1 || p.deck > a.decks) continue; // no place in its wing: not drawn
         const at = `${a.id}|${p.section}|${p.deck}`;
         if (taken.has(at)) continue; // a second parcel at one address: only the first is drawn
@@ -292,7 +402,7 @@ export function layoutCrew(m: CrewModel): CrewLayout {
         const corners: V3[] = [];
         for (let k = 0; k < 8; k++) corners.push(wingPoint(a, k & 1 ? b.u1 : b.u0, k & 2 ? b.rHi : b.rLo, k & 4 ? a.W / 2 : -a.W / 2));
         parcels.push({
-            id: p.id, wing: a.id, section: p.section, deck: p.deck, zone: p.zone, color: zoneColor(p.zone), built: p.built,
+            id: p.id, wing: a.id, section: p.section, deck: p.deck, zone: p.zone, color: zoneColor(p.zone), built: p.built, module: null,
             ...b, center: wingPoint(a, (b.u0 + b.u1) / 2, (b.rLo + b.rHi) / 2, 0), corners,
         });
     }
@@ -326,10 +436,10 @@ export function layoutCrew(m: CrewModel): CrewLayout {
 
     const out: CrewLayout = {
         grid: m.grid, rotationMinutes: m.rotationMinutes, rs, x0, x1, xm: (x0 + x1) / 2, ext: Math.max(rmax, (x1 - x0) / 2, 40),
-        spine: { x0, x1, r: Math.max(1.5, hubR * 0.34) },
+        spine: { x0, x1, r: spineR },
         sections: m.sections.map((s) => ({ ...s })),
         hub: { x0: h.x0, x1: h.x1, r: hubR, genX: h.gravityGeneratorX, genR: hubR * 1.42 },
-        wings, spokes, parcels, blocks, details: { instances: [], built: 0, skipped: 0, frames: [] },
+        wings, spokes, parcels, blocks, plant, details: { instances: [], built: 0, skipped: 0, frames: [] },
     };
     out.details = layoutDetails(out, m.details, new Map(m.wings.map((w) => [w.id, w.length])));
     return out;

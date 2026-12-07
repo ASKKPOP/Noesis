@@ -2,9 +2,10 @@
 //! `dashboard/src/components/worldmap/crew-detail.ts` (itself the crew viewer's scene.js
 //! "structure detail"): every part built in its own surface frame from shared primitives.
 //! The layout is one definition: `tests/parity.rs` (mod crew) replays the TypeScript's answers.
+//! A plant module's parts (area `plant:<n>`) are placed like a wing face's on a straight box ([`plant_frame`]).
 //! Pure (no Bevy). Property P-CREWDETAIL-01 (verification/PROPERTIES.md) is about the TS parse.
 
-use crate::crew_layout::{radial, CrewLayout, WingLayout, DEG, V3};
+use crate::crew_layout::{plant_point, radial, CrewLayout, PlantLayout, PlantModuleLayout, WingLayout, DEG, V3};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -314,6 +315,37 @@ pub fn wing_frame(a: &WingLayout, u: f64, face: &str, across: f64, sign: f64) ->
     let f = if face == "inner" { -1.0 } else { 1.0 };
     basis(t, [0.0, f * ang.cos(), f * ang.sin()], radial(if f < 0.0 { a.r_in } else { a.r_out }, ang, w_x(a, u) + across))
 }
+/// A plant module's surface frame (crew-detail.ts `plantFrame`): e1 along the spine, e3 out of the face.
+pub fn plant_frame(p: &PlantLayout, m: &PlantModuleLayout, u: f64, face: &str, across: f64, sign: f64) -> M4 {
+    let (a, x) = (m.angle, p.xc + u * (p.x1 - p.x0) / 2.0);
+    if face == "side" {
+        return basis(XAX, [0.0, -sign * a.sin(), sign * a.cos()], plant_point(a, x, (p.r_in + p.r_out) / 2.0 + across, sign * p.half_width));
+    }
+    let f = if face == "inner" { -1.0 } else { 1.0 };
+    basis(XAX, [0.0, f * a.cos(), f * a.sin()], plant_point(a, x, if f < 0.0 { p.r_in } else { p.r_out }, across))
+}
+
+/// The face a wing or plant part stands on.
+enum Surface<'a> {
+    Wing(&'a WingLayout),
+    Plant(&'a PlantLayout, &'a PlantModuleLayout),
+}
+impl Surface<'_> {
+    fn frame(&self, u: f64, face: &str, across: f64, sign: f64) -> M4 {
+        match self {
+            Surface::Wing(a) => wing_frame(a, u, face, across, sign),
+            Surface::Plant(p, m) => plant_frame(p, m, u, face, across, sign),
+        }
+    }
+    /// (width, r_in, r_out)
+    fn box_(&self) -> (f64, f64, f64) {
+        match self {
+            Surface::Wing(a) => (a.w, a.r_in, a.r_out),
+            Surface::Plant(p, _) => (2.0 * p.half_width, p.r_in, p.r_out),
+        }
+    }
+}
+
 pub fn axis_frame(r: f64, ang_deg: f64, x: f64) -> M4 {
     let ang = ang_deg * DEG;
     basis(XAX, [0.0, ang.cos(), ang.sin()], radial(r, ang, x))
@@ -335,21 +367,32 @@ pub fn layout_details(l: &CrewLayout, details: &[DetailFile], lengths: &HashMap<
         if wing_id.is_some() && a.is_none() {
             continue;
         }
+        // plant:<n>, n 1..6 digits (the TypeScript's /^plant:(\d{1,6})$/): module section n
+        let plant_n = d.area.strip_prefix("plant:").filter(|s| (1..=6).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())).map(|s| s.parse::<u32>().unwrap());
+        let module = plant_n.and_then(|n| l.plant.as_ref().and_then(|p| p.modules.iter().find(|m| m.section == n).map(|m| (p, m))));
+        if plant_n.is_some() && module.is_none() {
+            continue;
+        }
+        let surf = match (a, module) {
+            (Some(a), _) => Some((Surface::Wing(a), lengths.get(&a.id).copied().unwrap_or(a.r * a.span) / 2.0)),
+            (None, Some((p, m))) => Some((Surface::Plant(p, m), (p.x1 - p.x0) / 2.0)),
+            _ => None,
+        };
         for p in &d.parts {
             if !KINDS.contains(&p.kind.as_str()) {
                 continue; // the TS parse never passes one
             }
             let size = [0, 1, 2].map(|i| (if p.size[i].is_finite() { p.size[i] } else { 0.0 }).clamp(0.05, 200.0));
             let mut o = Out(&mut inst);
-            if let Some(a) = a {
-                let half = lengths.get(&a.id).copied().unwrap_or(a.r * a.span) / 2.0;
+            if let Some((sf, half)) = &surf {
+                let (half, (w, r_in, r_out)) = (*half, sf.box_());
                 let u = p.u.clamp(-1.0, 1.0);
                 if p.kind == "hull_rib" {
-                    let (t, so, depth) = (size[0], size[2], a.r_out - a.r_in);
-                    build_kind(&mut o, &wing_frame(a, u, "inner", 0.0, 1.0), p, [t, a.w + 2.0 * so, so], p.lit, 0);
-                    build_kind(&mut o, &wing_frame(a, u, "outer", 0.0, 1.0), p, [t, a.w + 2.0 * so, so], p.lit, 0);
+                    let (t, so, depth) = (size[0], size[2], r_out - r_in);
+                    build_kind(&mut o, &sf.frame(u, "inner", 0.0, 1.0), p, [t, w + 2.0 * so, so], p.lit, 0);
+                    build_kind(&mut o, &sf.frame(u, "outer", 0.0, 1.0), p, [t, w + 2.0 * so, so], p.lit, 0);
                     for s in [-1.0, 1.0] {
-                        build_kind(&mut o, &wing_frame(a, u, "side", 0.0, s), p, [t, depth, so], p.lit, 0);
+                        build_kind(&mut o, &sf.frame(u, "side", 0.0, s), p, [t, depth, so], p.lit, 0);
                     }
                     built += 1;
                     continue;
@@ -363,7 +406,7 @@ pub fn layout_details(l: &CrewLayout, details: &[DetailFile], lengths: &HashMap<
                 let seg = size[0] / n as f64;
                 for k in 0..n {
                     let uk = (u * half - size[0] / 2.0 + (k as f64 + 0.5) * seg) / half;
-                    build_kind(&mut o, &wing_frame(a, uk, face, p.across, p.sign), p, [seg, size[1], size[2]], p.lit, k);
+                    build_kind(&mut o, &sf.frame(uk, face, p.across, p.sign), p, [seg, size[1], size[2]], p.lit, k);
                 }
                 built += 1;
             } else if d.area == "spine" || d.area == "hub" {
