@@ -95,6 +95,17 @@
     <li><b>Checked</b>: checker dry run twice before each land; <code>crew verify</code> OK twice per run; live <code>genesis.json</code> twice at each commit, 0 failed of 2,479; inside file 401; draw 20.18 of 32 MW.</li>
     <li><b>Not done</b>: the lead’s 1 m walkway test was not run on the two halls (the checker’s 0.6 m reach rule passed); 30 older Treasury seats keep an empty label; no helper was used (one file per pass).</li>
     <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 133, stacked on PR 131); wiki <code>2-concepts/city/grid.md</code> (the Court line).</li>
+  <h2>studio — 2026‑12‑07 · plant modules: debris plating and radiator trusses</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going building ( but other session building others - checking before doing )”.</p>
+  <ul>
+    <li><b>Checked first</b>: the session stack, the list of local sessions and the build queue (empty). Two other Studio sessions were building; I told both I would work only on the four plant modules, and studio (B) wrote that it would not touch them.</li>
+    <li><b>Built</b>: crew run <code>iwtpyfcngi68</code>, lead only, one land, Genesis <code>18d4ca6</code>. <code>detail/plant-1..4.json</code>: 77 → 97 parts each, append only. Per module: 16 plating bands (8 on the outer face over the deck 1 room, 8 on the inner face over the deck 3 room, each naming its room) and 4 trusses that carry the two radiator arrays. Existing kinds, same published shape.</li>
+    <li><b>Lead audit</b>: the first 77 parts of each file are unchanged; no new part overlaps any other part on its face. The first draft put one plate under the spine-view camera on each module; the checker allows it (linear kinds may cross), I narrowed the plate.</li>
+    <li><b>Checked</b>: dry-run check twice; <code>crew verify</code> twice (1 commit, 0 problems); live <code>genesis.json</code> read twice: 0 failed of 2,485, 97 parts in each plant area, 5,599 hull parts in all, 1,544 name a parcel; the inside file answers 401 and <code>/grids/map</code> 200.</li>
+    <li><b>Not done</b>: no power couplings on the plant hull (the kind’s job is to feed a craft at a berth; the modules have none). The plant rooms’ interiors were read and left as they are.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>, <code>2-concepts/city/grid.md</code>, <code>1-design/decisions.md</code> (D‑V3‑53 count); the space-definitions report (HTML and Markdown); builder <code>docs/build-queue.md</code>.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · hull parts on the plant modules (area <code>plant:&lt;n&gt;</code>)</h2>
   <p class="sub">Class B (pure functions in the builder: a placement frame and checker rules). Operator, in this chat: “Yes, build them”. The first Mac was told on the stack (#558, #560); the frame was agreed with it beforehand (#541, #542, #544).</p>
   <ul>
