@@ -235,6 +235,37 @@ mod crew {
         assert_eq!((l.wings.len(), l.spokes.len(), l.parcels.len(), l.blocks.len()), (6, 12, 52, 2291));
     }
 
+    /// Crew plan C: a room the Polis has not zoned comes as `"zone": null` (the TypeScript keeps it, crew-layout.ts
+    /// P-CREWLAYOUT-04). Rust takes the same model: the room is drawn grey where it was, every other cell is unchanged.
+    #[test]
+    fn an_unzoned_room_is_drawn_grey_and_moves_nothing() {
+        let f = fixture();
+        let base_model: CrewModel = serde_json::from_value(f["genesis"]["model"].clone()).unwrap();
+        let base = layout_crew(&base_model);
+        let mut raw = f["genesis"]["model"].clone();
+        let mut unzoned = std::collections::HashSet::new();
+        for (i, p) in raw["parcels"].as_array_mut().unwrap().iter_mut().enumerate() {
+            if i % 2 == 0 {
+                unzoned.insert(p["id"].as_str().unwrap().to_string());
+                p["zone"] = Value::Null;
+            }
+        }
+        let m: CrewModel = serde_json::from_value(raw).expect("a null zone deserializes");
+        let l = layout_crew(&m);
+        assert_eq!(l.parcels.len(), base.parcels.len());
+        assert!(unzoned.len() > 20);
+        for (c, b) in l.parcels.iter().zip(&base.parcels) {
+            assert_eq!(c.id, b.id);
+            assert_eq!((c.wing, c.section, c.deck, c.built), (b.wing, b.section, b.deck, b.built), "{}", c.id);
+            assert_eq!((c.u0, c.u1, c.r_lo, c.r_hi, c.center, c.corners), (b.u0, b.u1, b.r_lo, b.r_hi, b.center, b.corners), "{} geometry", c.id);
+            if unzoned.contains(&c.id) {
+                assert_eq!((c.zone.as_deref(), c.color), (None, 0x8a98ac), "{} unzoned", c.id);
+            } else {
+                assert_eq!((&c.zone, c.color), (&b.zone, b.color), "{} zoned", c.id);
+            }
+        }
+    }
+
     #[test]
     fn generated_models_match_typescript() {
         let f = fixture();
