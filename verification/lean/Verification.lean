@@ -126,3 +126,4 @@ import Verification.SettingsSearch
 import Verification.BrainWait
 import Verification.ToolNote
 import Verification.OperatorServices
+import Verification.WikiTables
