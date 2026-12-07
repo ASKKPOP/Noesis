@@ -111,6 +111,8 @@ impl Brain {
                 Ok(None) => continue,
                 Err(Unreadable) => return,
             };
+            // No home layer here (D-MIND-12, P-NOUSMD-04): the reply goes to another person on the Grid, who must
+            // not be able to draw out the owner's NOUS.md or skill list.
             let options =
                 Options { system_prompt: Some(system.clone()), temperature: 0.7, max_tokens: 1024, think: Some(true), ..Options::default() };
             // A model that fails ends the cycle, the other thread included.

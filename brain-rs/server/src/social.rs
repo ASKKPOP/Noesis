@@ -107,7 +107,7 @@ impl Brain {
         }
         let offered: Vec<&str> = peers.iter().map(String::as_str).collect();
         let prompt = build_social_prompt(&offered, &[], &open, &groups);
-        let options = Options { system_prompt: Some(self.work_system()), temperature: 0.8, max_tokens: 300, json_mode: true, ..Options::default() };
+        let options = Options { system_prompt: Some(self.with_home(&self.work_system())), temperature: 0.8, max_tokens: 300, json_mode: true, ..Options::default() };
         let decision = parse_social_decision(&self.ask(&prompt, &options).await?)?;
         let said = |key: &str| match get(&decision, key) {
             Some(Value::Str(s)) => Some(s.as_str()),

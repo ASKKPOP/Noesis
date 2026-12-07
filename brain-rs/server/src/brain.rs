@@ -12,6 +12,7 @@ use noesis_brain::json::{self, Object, Value};
 use noesis_brain::psyche::Dimension;
 use noesis_brain::pyint::{parse_float, parse_int};
 use noesis_brain::pytext::{py_str, strip, truthy};
+use noesis_brain::skills::{self, Home, SKILL_TOOL};
 use noesis_brain::system_prompt::{build_system_prompt, SystemPromptInput};
 use noesis_brain::telos::TelosManager;
 use noesis_brain::thymos::{Emotion, ThymosTracker};
@@ -276,6 +277,8 @@ pub struct Brain {
     pub data_dir: Option<PathBuf>,
     /// `NOUS_HOME`, for `my_connectors`; unset, no connector is configured.
     pub nous_home: std::sync::OnceLock<PathBuf>,
+    /// What `NOUS_HOME` held at start (D-MIND-12): NOUS.md and the skill files (`home.rs`); unset, no home.
+    pub home: std::sync::OnceLock<Home>,
     /// The owner's connectors, started from `NOUS_HOME/mcp.json` (`connectors.rs`); none, none run.
     pub connectors: std::sync::OnceLock<std::sync::Arc<crate::connectors::Connectors>>,
     /// Without a data folder, memories live here until the Brain stops (`:memory:`).
@@ -371,10 +374,29 @@ impl Brain {
             db,
             data_dir: settings.data_dir.clone(),
             nous_home: Default::default(),
+            home: Default::default(),
             connectors: Default::default(),
             scratch,
             llm,
         })
+    }
+
+    /// A system prompt as it leaves for the model (D-MIND-12): the call's own prompt and notes, then the home
+    /// layer (NOUS.md, the skill list) once, last; unchanged without a home (P-NOUSMD-01/03). Called only where
+    /// the prompt leaves, never by a prompt builder, and never for a reply to another person on the Grid
+    /// (`conversation.rs`, P-NOUSMD-04).
+    pub fn with_home(&self, system: &str) -> String {
+        self.home.get().map_or_else(|| system.to_string(), |home| skills::compose(system, home))
+    }
+
+    /// The home, when it has a skill: every tool loop then offers the `Skill` tool (P-SKILLFILE-04).
+    pub fn home_skills(&self) -> Option<&Home> {
+        self.home.get().filter(|home| !home.skills.is_empty())
+    }
+
+    /// Whether a call by this name is the home's `Skill` tool, which shadows any other tool of its name.
+    pub fn is_home_skill(&self, name: &str) -> bool {
+        name == SKILL_TOOL && self.home_skills().is_some()
     }
 
     pub fn lock_thymos(&self) -> MutexGuard<'_, ThymosTracker> {
@@ -433,7 +455,7 @@ impl Brain {
         };
         let prompt = chat::prompt(&self.nous.psyche.name, &request.history, &request.text);
         let options = Options {
-            system_prompt: Some(system),
+            system_prompt: Some(self.with_home(&system)),
             temperature: CHAT_TEMPERATURE,
             max_tokens: CHAT_MAX_TOKENS,
             think: Some(true),
@@ -479,7 +501,8 @@ impl Brain {
         };
         let connectors = self.connectors.get().map(|c| c.session());
         let tools = crate::own_tools::ChatTools { own, grid: self.chat_grid_tools(&tick).await, connectors };
-        let list = tools
+        // as the tool loop offers them: the home's `Skill` first when it has a skill (P-SKILLFILE-04)
+        let list = crate::tool_loop::WithSkill::new(self, &tools)
             .specs()
             .into_iter()
             .map(|s| {
@@ -731,7 +754,7 @@ impl Brain {
     async fn chat_without_tools(&self, request: &ChatRequest, system: String) -> (ChatAnswer, Vec<Value>) {
         let prompt = chat::prompt(&self.nous.psyche.name, &request.history, &request.text);
         let options = Options {
-            system_prompt: Some(system),
+            system_prompt: Some(self.with_home(&system)),
             temperature: CHAT_TEMPERATURE,
             max_tokens: CHAT_MAX_TOKENS,
             think: Some(true),
