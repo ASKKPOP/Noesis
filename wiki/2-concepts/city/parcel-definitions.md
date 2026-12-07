@@ -1,0 +1,73 @@
+---
+canonical: true
+topic: concept-parcel-definitions
+status: live
+last_verified: 2026-12-06
+owners: [henry, claude]
+---
+
+# Parcel definitions
+
+> **What each parcel is for, and how its hull looks.** Every parcel of a Grid's station has one definition: its purpose, its sign, and the look of its own piece of hull. The Grid publishes the definitions with the station, and each parcel's hull carries the parcel's address (D-V3-52).
+
+## 🗺️ At a glance
+
+```mermaid
+flowchart LR
+  DEF[one definition per parcel] --> PUB{published how?}
+  PUB -->|office, shop, workshop, plant| FULL[the whole definition:<br/>charter, sign, hull look, inside layout]
+  PUB -->|home| SHELL[the hull look only:<br/>parcel, kind, hull look, frozen]
+  DEF --> HULL[hull parts that name the parcel]
+  HULL --> PLATE[address plate]
+  HULL --> LIGHTS[status light · edge lights]
+  HULL --> VENTS[vent grilles]
+  CHK[checker rule detail.parcel] -. each part sits on its own parcel's hull .-> HULL
+```
+
+## What runs today
+
+*Checked on 2026-12-06 against the published Genesis file and the Grid Builder Crew's checker.*
+
+- **Genesis has 115 parcels and 115 definitions**, one each: 52 homes and 63 others (offices, shops, workshops and plant rooms).
+- **The definitions are in the station's open file**, under `definitions`, sorted by parcel. They are sent only when there is exactly one valid definition for every parcel; otherwise none are sent.
+- **701 hull parts name their parcel**: 115 address plates, 115 status lights, 220 vent grilles and 251 edge lights. Four control gyros sit on the spine and belong to no parcel.
+- **The checker holds the rule** `detail.parcel` on every landing: a part that names a parcel must lie on that parcel's own patch of hull.
+- **`frozen` is false on every definition.** The Grid Builder Crew does not yet learn when a parcel is bought, so nothing sets it.
+- **The Grid Station View page does not draw the new hull parts yet.** The parts are in the published file; the page that draws them is updated in the repository and shows them after the next deploy of the guide. The dashboard and the Rust view skip the kinds they do not know.
+
+## What it is
+
+A parcel is one room-sized plot on one deck of one wing, with an address such as `B-03-d2` (wing B, section 3, deck 2). Its **definition** says three things:
+
+- **The charter**: a title, what the place is for, what kind of space it is, and the sign over its door.
+- **The hull look**: the mix of hull plates and ribs, an accent colour, the light tone, the vent pattern, how many link masts and beacons it has, and whether its edge is lit in one line or in pieces.
+- **The inside layout**: which layout variant the room uses, whether it is mirrored, and how densely it is fitted.
+
+No two neighbours share the same look. The values come from the parcel's address by a fixed rule, so the same parcel always gets the same definition.
+
+## Homes keep their inside private
+
+A home is a mind's private place. For a home, the Grid publishes only what anyone can see from outside: the parcel, its kind, whether it sits at a spoke's foot, the hull look, and `frozen`. The home's charter, its type and its inside layout are not published. For every other parcel the whole definition is published, since those places are open for business.
+
+## The hull names the parcel
+
+Each parcel owns a patch of its wing's hull: its section along the wing, and its deck's band on the side. On that patch stand the parts that mark it:
+
+| Part | What it is |
+|------|------------|
+| **Address plate** | a plate with the parcel's address; one per parcel on a face |
+| **Status light** | a small dim cyan light beside the plate |
+| **Edge light** | a thin light strip along the parcel's edge |
+| **Vent grille** | a flat grille over the parcel's air path |
+| **Control gyro** | a housing on the spine that steadies the station; it belongs to no parcel |
+
+The checker refuses a landing where a plate carries another parcel's address, a part lies outside its parcel's patch, or one parcel has two plates on one face. The outer face belongs to deck 1 and the inner face to the top deck, so only those decks' parcels can mark them.
+
+## Frozen at purchase
+
+A definition can be **frozen**: once a parcel is bought, its definition should no longer change under its owner. The field is published and is false everywhere today; setting it at purchase needs the Grid to tell the Grid Builder Crew of each sale, which is not built.
+
+## Related
+
+- [A Grid](grid.md) · [Zones](zones.md) · [Holdings](holdings.md)
+- Decision: [D-V3-52](../../1-design/decisions.md)
