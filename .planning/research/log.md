@@ -1026,3 +1026,10 @@ Run ekx1o1zc396j, nothing landed. Draw 19.58 of 32 MW (61%), heat 55.94 of 81.14
 12 MW, hub feeder the heaviest at 72%. Steps 5 to 8 of the build plan are done; step 9 and step 4's hull kinds wait
 for the first Mac's ok. No research page changed.
 
+
+## 2026-12-06 — studio — hull kinds and published parcel definitions (build plan steps 4 and 9)
+
+Builder PRs 120 and 121; crew run x47zbmf98zet, Genesis d9b09b3: +705 hull parts (115 address plates, 115 status
+lights, 220 vent grilles, 251 edge lights, 4 control gyros); checker rule detail.parcel; the open file now carries 115
+definitions (homes: hull look only). Decision D-V3-52; wiki page 2-concepts/city/parcel-definitions.md. Not done:
+frozen at purchase, the other step-4 fields, the readers on the first Mac's side. No research page changed.

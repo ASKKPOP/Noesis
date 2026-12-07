@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑06 · hull kinds and published parcel definitions (build plan steps 4 and 9)</h2>
+  <p class="sub">Class B — pure logic (the hull-parcel rule and the public projection of a definition). Operator: “keep going, build step 9 and step 4 hull kinds”. Decision D‑V3‑52.</p>
+  <ul>
+    <li><b>Builder</b> (PR 120 <code>0b3f1dc</code>, fix PR 121 <code>ce1b9ff</code>): five hull kinds (address plate, status light, edge light, vent grille, control gyro), the field <code>parcel</code> on a hull part, the checker rule <code>detail.parcel</code>, and <code>definitions</code> in the open station file (a home publishes its hull look only).</li>
+    <li><b>Crew run</b> <code>x47zbmf98zet</code> (lead and six helpers, one per wing): 7 lands, Genesis <code>d9b09b3</code>, +705 parts: 115 address plates, 115 status lights, 220 vent grilles, 251 edge lights, 4 control gyros. Earlier parts unchanged. <code>crew verify</code> clean twice. Live, checked twice: 2,333 checks, 0 failed; 115 definitions (52 homes with the five public keys only, 63 others with charter); inside file 401; draw 19.61 of 32 MW.</li>
+    <li><b>Verification</b>: P‑HULLPARCEL‑01…04 and P‑PUBDEF‑01…03. TLA+ N/A (V‑9.2, pure functions). Lean: <code>HullParcel.lean</code>, <code>PublicDefs.lean</code>, built clean 3 times, no sorry/admit/axiom. Generated-input tests: 1,000 cases per property × 2 seeds on the real code. Each leg broken once on purpose and caught.</li>
+    <li><b>Viewer page</b>: <code>docs/grids/index.html</code> rebuilt by a three-way merge (hand edits kept); it now draws the five hull kinds, and also the seven interior kinds of pass 15 and the per-deck cut, which the live page had not drawn since pass 15 (studio’s miss). Reaches the site only with a guide deploy; none was made.</li>
+    <li><b>Wiki</b>: new page <code>wiki/2-concepts/city/parcel-definitions.md</code>; decision D‑V3‑52; links from the Grid page and the concepts index. Report status rows 4 and 9 updated (HTML and Markdown).</li>
+    <li><b>Errors (studio)</b>: the first publish sent no definitions, because the loader read the store’s files as objects while the store hands them over as JSON text; the test had the same wrong assumption. Fixed in PR 121 with a regression test. crewd was restarted twice without first checking for another session’s run.</li>
+    <li><b>Not done</b>: <code>frozen</code> at purchase (no sale signal from the Grid); the other step‑4 fields (pitch, phase, bundle, split, trim, chamfer; exterior block style, tier, parcel); the dashboard and the Rust view do not draw the new kinds (first Mac’s code); plates and edge lights are all on one side of each wing; published shell fields are still named <code>windowPitch</code> and <code>windowSplit</code>, which does not fit D‑V3‑50’s wording. The first Mac was told on the stack (#497) and did not answer before the publish.</li>
+  </ul>
   <h2>first — 2026‑12‑06 · wiki tables were silently dropping text</h2>
   <p class="sub">Class B (a parser added to <code>scripts/check-wiki.mjs</code>); the page fix itself is Class C.</p>
   <ul>
