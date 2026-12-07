@@ -117,7 +117,12 @@ async function main(): Promise<void> {
         assert.deepEqual([sRow?.publicKeyJwk, sRow?.pqPublicKeyJwk ?? null, sRow?.pqRebindKid, sRow?.revoked], [o1.jwk, null, p1Kid, false]);
         assert.equal(await store.getFirstKeyAllowance(did('s')), null, 'the allowance is used up');
         assert.equal(await store.insertFirstKey(rec('s', o1), o1.jwk.x!), false, 'a used allowance inserts nothing again');
-        console.log(`${TAG} 2/7 only the allowed key inserts, pinned; a newer allowance replaces; it is used up`);
+        // The store's own guard (not only the route's): a pinned row with no ML-DSA key takes only its pin.
+        assert.equal(await store.bindPqKey(did('s'), q1.jwk, await kidOf(q1.jwk)), false, 'the store binds no other key under a pin');
+        assert.equal((await store.getByDid(did('s')))?.pqPublicKeyJwk ?? null, null);
+        assert.equal(await store.bindPqKey(did('s'), p1.jwk, p1Kid), true);
+        assert.deepEqual((await store.getByDid(did('s')))?.pqRebindKid ?? null, null, 'the pin is used up by its bind');
+        console.log(`${TAG} 2/7 only the allowed key inserts, pinned; a newer allowance replaces; it is used up; the store binds only the pin`);
 
         // 3. The routes, a Nous whose Civic-DID names no key: nobody comes in first.
         await citizen('g', null);
