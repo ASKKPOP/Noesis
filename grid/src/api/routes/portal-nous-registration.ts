@@ -38,6 +38,7 @@ import { NOUS_REJECT_REASONS, type NousRejectReason } from '../../portal-workflo
 import { reviewNousRegistration } from '../../civic-registry/nous-charter-review.js';
 import { NOUS_OR_SYSTEM_DID_WITH_COLONS_RE as NOUS_DID_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
 import { parseBrainKeyCode } from '../civic-oath-pq.js';
+import { notify } from '../../operator-services/notifications.js';
 
 const FOUNDING_NOUS_RE = /^did:noesis:(sophia|hermes|themis)$/i;
 const VALID_STATUS: readonly NousRegStatus[] = ['requested', 'polis_pending', 'approved', 'rejected'];
@@ -107,6 +108,7 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
 
             try {
                 const r = await store.request({ type: 'A', registrantDid: humanDid, nousDid, targetGrid: grid, tick: tick(), brainKeyX: keyCode.x, brainPqKid: keyCode.pqKid });
+                void notify(services, 'nous_registration.filed', { request_id: r.requestId, nous_type: 'A', nous_did: nousDid });
                 return reply.code(201).send({ status: 'requested', request_id: r.requestId });
             } catch (err) {
                 // The request id is derived from (registrant, Nous, tick): a re-filing in the

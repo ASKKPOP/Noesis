@@ -99,6 +99,7 @@ describe('route classes (B3)', () => {
             'PATCH /api/v1/portal/auth/me', 'GET /api/v1/portal/me/overview', 'GET /api/v1/portal/human/me/progress',
             'GET /api/v1/portal/human/me/nous', 'GET /portal/api/v1/notifications', 'POST /portal/api/v1/notifications/:id/read',
             'GET /api/v1/portal/support/tickets', 'POST /api/v1/portal/support/tickets',
+            'GET /api/v1/portal/support/tickets/:id', // D-SITE-03: one's own ticket and its answers
             'POST /api/v1/portal/civic/apply', 'GET /api/v1/portal/civic/application',
             'GET /api/v1/portal/traffic',
             // Operator 2026-12-01: the crew inspects build jobs from outside, signed.
