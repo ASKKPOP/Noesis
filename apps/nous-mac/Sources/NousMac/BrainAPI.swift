@@ -87,6 +87,8 @@ struct ChatReply: Equatable {
 
 struct BrainAPIError: LocalizedError {
     let message: String
+    /// Nothing answered on the Brain's port at all (not a late or refused answer).
+    var notAnswering = false
     var errorDescription: String? { message }
 }
 
@@ -113,7 +115,7 @@ struct BrainAPI {
         } catch let error as URLError where error.code == .timedOut {
             throw BrainAPIError(message: "The Brain took too long to answer.")
         } catch {
-            throw BrainAPIError(message: "The Brain is not answering on port \(port). Is it running?")
+            throw BrainAPIError(message: "The Brain is not answering on port \(port). Is it running?", notAnswering: true)
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
@@ -152,7 +154,7 @@ struct BrainAPI {
         do {
             (bytes, response) = try await URLSession.shared.bytes(for: request)
         } catch {
-            throw BrainAPIError(message: "The Brain is not answering on port \(port). Is it running?")
+            throw BrainAPIError(message: "The Brain is not answering on port \(port). Is it running?", notAnswering: true)
         }
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
         case 200: break

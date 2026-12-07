@@ -123,5 +123,6 @@ import Verification.BrainPath
 import Verification.FirstKey
 import Verification.SystemOperators
 import Verification.SettingsSearch
+import Verification.BrainWait
 import Verification.ToolNote
 import Verification.OperatorServices
