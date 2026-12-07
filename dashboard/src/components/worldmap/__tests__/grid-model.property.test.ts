@@ -196,6 +196,34 @@ describe('P-GRIDMAP-04: data that is not a well-formed published Grid is refused
             opts,
         );
     });
+    // Crew plan C: a room the Polis has not zoned is published with zone null and no offer. It is a
+    // well-formed room, not a malformed one: the Grid is kept and the room keeps its null zone.
+    it('a room with zone null (offer absent or null) is kept with no zone; an empty or non-string zone still refuses', () => {
+        fc.assert(
+            fc.property(published, fc.nat(), fc.constantFrom('absent', 'null'), fc.constantFrom('', 0, false, [], {}), (raw, pick, offer, badZone) => {
+                fc.pre(raw.model.parcels.length > 0);
+                const x = structuredClone(raw) as any;
+                const i = pick % x.model.parcels.length;
+                x.model.parcels[i].zone = null;
+                if (offer === 'null') x.model.parcels[i].offer = null; else delete x.model.parcels[i].offer;
+                const d = parseGridData(x);
+                expect(d).not.toBeNull();
+                expect(d!.model.parcels).toHaveLength(x.model.parcels.length);
+                expect(d!.model.parcels[i].zone).toBeNull();
+                expect(d!.model.parcels[i].offer).toBeUndefined();
+                // every other parcel is unchanged by its neighbour having no zone
+                const base = parseGridData(raw)!;
+                d!.model.parcels.forEach((p, k) => { if (k !== i) expect(p).toEqual(base.model.parcels[k]); });
+                const y = structuredClone(x);
+                y.model.parcels[i].zone = badZone;
+                expect(parseGridData(y)).toBeNull();
+                const z = structuredClone(x);
+                delete z.model.parcels[i].zone; // absent is still malformed: the crew writes null on purpose
+                expect(parseGridData(z)).toBeNull();
+            }),
+            opts,
+        );
+    });
 });
 
 describe('P-GRIDMAP-05: a room shows "for sale" only when the registry lists its parcel available, not civic, at a positive price', () => {

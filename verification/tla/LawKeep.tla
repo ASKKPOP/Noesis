@@ -1,104 +1,112 @@
 ------------------------------ MODULE LawKeep ------------------------------
-(* Laws that survive a Grid restart (P-LAWKEEP-01..04). Each id is a law with a version, or absent.
-   `mem` is the law engine; `table` is the grid_laws table (a law, a removal mark, or no row);
-   `pending` is the writes the store has not yet done (they are done one at a time, in order).
-   A write may fail (it is then logged and dropped); `lost` holds the ids whose last change is therefore
-   not stored. A restart keeps the table, loses the pending writes, and boots from the founding laws with the
-   table read over them. A voted Polis constant (P-LAWKEEP-05) is the same shape: an id that is only ever
-   set, kept by the same ordered writes, over its founding value. `hist` lists every state of the engine since the last boot. *)
-EXTENDS Naturals, Sequences
+(* Laws that survive a Grid restart (P-LAWKEEP-01..05). Each id has a law (a version) or none.
+   `mem` is the law engine, `table` the grid_laws table, `disk` the founding laws in the config as
+   written, `running` the founding laws this boot started from.
+   A change is two steps: Save writes the row (it may fail: then nothing happens), Apply puts it in
+   the engine. One change at a time. A vote closes only after its law is saved. A restart may come
+   between any two steps.
+   A voted Polis constant (P-LAWKEEP-06) is an id of this model that is only ever saved with a
+   version, never repealed, and whose founding value is never edited. A boot applies a row only if the founding law it was made over is still
+   the one in the config; otherwise it marks the row superseded. *)
+EXTENDS Naturals
 
-CONSTANTS Ids, Versions, MaxChanges, MaxBoots, MaxFails
+CONSTANTS Ids, Versions, MaxChanges, MaxBoots, MaxEdits, MaxFails, VoteId, VoteVersion
 
-\* Numbers (TLC cannot compare a string with a number): versions are 0..2, these are not versions.
-Unset == 101
-Removed == 102
-Absent == 100
-Founding == 0     \* the version every founding law starts from
+Absent == 100                         \* a number: TLC cannot compare a string with a number
+Founding == {0, 3, Absent}            \* the founding law of an id: as shipped, edited, or none
+Laws == Versions \cup Founding
+NoRow == [state |-> "none", v |-> Absent, over |-> Absent]
+Rows == [state : {"stands", "superseded"}, v : Laws, over : Founding] \cup {NoRow}
+Idle == [busy |-> FALSE, id |-> VoteId, v |-> Absent]
 
-Changes == [kind : {"set"}, id : Ids, v : Versions] \cup [kind : {"remove"}, id : Ids]
+VARIABLES mem, table, disk, running, inflight, vote, saved, stale, changes, boots, edits, fails
+vars == <<mem, table, disk, running, inflight, vote, saved, stale, changes, boots, edits, fails>>
 
-VARIABLES mem, table, pending, hist, changes, boots, lost, fails
-vars == <<mem, table, pending, hist, changes, boots, lost, fails>>
-
-Boot(t) == [i \in Ids |->
-    IF t[i] = Removed THEN Absent
-    ELSE IF t[i] = Unset THEN Founding
-    ELSE t[i]]
-
-ApplyMem(m, c) == IF c.kind = "set" THEN [m EXCEPT ![c.id] = c.v] ELSE [m EXCEPT ![c.id] = Absent]
-ApplyTable(t, c) == IF c.kind = "set" THEN [t EXCEPT ![c.id] = c.v] ELSE [t EXCEPT ![c.id] = Removed]
-
-RECURSIVE ApplyAll(_, _)
-ApplyAll(t, s) == IF s = <<>> THEN t ELSE ApplyAll(ApplyTable(t, Head(s)), Tail(s))
+Stands(t, cfg, i) == t[i].state = "stands" /\ t[i].over = cfg[i]
+Boot(t, cfg) == [i \in Ids |-> IF Stands(t, cfg, i) THEN t[i].v ELSE cfg[i]]
+Marked(t, cfg) == [i \in Ids |->
+    IF t[i].state = "stands" /\ t[i].over # cfg[i] THEN [t[i] EXCEPT !.state = "superseded"] ELSE t[i]]
 
 Init ==
-    /\ table = [i \in Ids |-> Unset]
-    /\ mem = Boot(table)
-    /\ pending = <<>>
-    /\ hist = <<mem>>
-    /\ changes = 0
-    /\ boots = 0
-    /\ lost = {}
-    /\ fails = 0
+    /\ disk = [i \in Ids |-> 0]
+    /\ running = disk
+    /\ table = [i \in Ids |-> NoRow]
+    /\ mem = running
+    /\ inflight = Idle
+    /\ vote = "open"
+    /\ saved = {}
+    /\ stale = {}
+    /\ changes = 0 /\ boots = 0 /\ edits = 0 /\ fails = 0
 
-\* A change to the engine hands one write to the store.
-Change(c) ==
+\* v = Absent is a repeal.
+Save(i, v) ==
+    /\ ~inflight.busy
     /\ changes < MaxChanges
-    /\ mem' = ApplyMem(mem, c)
-    /\ pending' = Append(pending, c)
-    /\ hist' = Append(hist, mem')
+    /\ table' = [table EXCEPT ![i] = [state |-> "stands", v |-> v, over |-> running[i]]]
+    /\ inflight' = [busy |-> TRUE, id |-> i, v |-> v]
+    /\ saved' = saved \cup {<<i, v>>}
+    /\ stale' = stale \ {i}
     /\ changes' = changes + 1
-    /\ lost' = lost \ {c.id}
-    /\ UNCHANGED <<table, boots, fails>>
+    /\ UNCHANGED <<mem, disk, running, vote, boots, edits, fails>>
 
-\* The store does the oldest write.
-Write ==
-    /\ pending # <<>>
-    /\ table' = ApplyTable(table, Head(pending))
-    /\ pending' = Tail(pending)
-    /\ UNCHANGED <<mem, hist, changes, boots, lost, fails>>
-
-\* P-LAWKEEP-04: the oldest write fails. Its law is not stored, unless a later write of it is queued.
+\* The write fails: nothing changes (P-LAWKEEP-04).
 Fail ==
-    /\ pending # <<>>
+    /\ ~inflight.busy
     /\ fails < MaxFails
-    /\ lost' = IF \E k \in 2..Len(pending) : pending[k].id = Head(pending).id
-               THEN lost ELSE lost \cup {Head(pending).id}
-    /\ pending' = Tail(pending)
     /\ fails' = fails + 1
-    /\ UNCHANGED <<mem, table, hist, changes, boots>>
+    /\ UNCHANGED <<mem, table, disk, running, inflight, vote, saved, stale, changes, boots, edits>>
 
-\* The Grid stops (writes not yet done are lost) and starts again.
+Apply ==
+    /\ inflight.busy
+    /\ mem' = [mem EXCEPT ![inflight.id] = inflight.v]
+    /\ inflight' = Idle
+    /\ UNCHANGED <<table, disk, running, vote, saved, stale, changes, boots, edits, fails>>
+
+\* The tally closes the vote only once its law is saved and in the engine.
+Tally ==
+    /\ vote = "open"
+    /\ ~inflight.busy
+    /\ mem[VoteId] = VoteVersion
+    /\ vote' = "tallied"
+    /\ UNCHANGED <<mem, table, disk, running, inflight, saved, stale, changes, boots, edits, fails>>
+
+Edit(i, f) ==
+    /\ edits < MaxEdits
+    /\ disk' = [disk EXCEPT ![i] = f]
+    /\ edits' = edits + 1
+    /\ UNCHANGED <<mem, table, running, inflight, vote, saved, stale, changes, boots, fails>>
+
 Restart ==
     /\ boots < MaxBoots
-    /\ mem' = Boot(table)
-    /\ pending' = <<>>
-    /\ hist' = <<mem'>>
+    /\ running' = disk
+    /\ mem' = Boot(table, disk)
+    /\ table' = Marked(table, disk)
+    /\ stale' = stale \cup {i \in Ids : table[i].state = "stands" /\ table[i].over # disk[i]}
+    /\ inflight' = Idle
     /\ boots' = boots + 1
-    /\ lost' = {}
-    /\ UNCHANGED <<table, changes, fails>>
+    /\ UNCHANGED <<disk, vote, saved, changes, edits, fails>>
 
-Next == (\E c \in Changes : Change(c)) \/ Write \/ Fail \/ Restart
+Next ==
+    \/ \E i \in Ids, v \in Versions \cup {Absent} : Save(i, v)
+    \/ \E i \in Ids, f \in Founding : Edit(i, f)
+    \/ Fail \/ Apply \/ Tally \/ Restart
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
-    /\ mem \in [Ids -> Versions \cup {Founding, Absent}]
-    /\ table \in [Ids -> Versions \cup {Unset, Removed}]
-    /\ pending \in Seq(Changes)
-    /\ hist \in Seq([Ids -> Versions \cup {Founding, Absent}])
+    /\ mem \in [Ids -> Laws]
+    /\ table \in [Ids -> Rows]
+    /\ disk \in [Ids -> Founding] /\ running \in [Ids -> Founding]
 
-\* P-LAWKEEP-01, P-LAWKEEP-02: the engine is what the table gives once every pending write is done
-\* (P-LAWKEEP-04: for every law none of whose last writes failed, so a later change repairs it).
-Whole == \A i \in Ids \ lost : mem[i] = Boot(ApplyAll(table, pending))[i]
+\* P-LAWKEEP-01, P-LAWKEEP-02, P-LAWKEEP-03: between changes the engine is what a boot with the same
+\* config would give: every change made, repeals included, and nothing else.
+Synced == ~inflight.busy => mem = Boot(table, running)
 
-\* P-LAWKEEP-01: once the writes are done, a restart changes nothing.
-Synced == pending = <<>> /\ lost = {} => Boot(table) = mem
+\* P-LAWKEEP-04: a law in force that is not the founding one was saved.
+OnlySavedInForce == \A i \in Ids : mem[i] # running[i] => <<i, mem[i]>> \in saved
 
-\* A restart before the writes are done gives a state the engine really had since the last boot
-\* (never a mixture, never a removed founding law brought back out of order).
-Prefix == fails = 0 => \E k \in 1..Len(hist) : hist[k] = Boot(table)
+\* P-LAWKEEP-04: a vote is closed only if its law was saved.
+TalliedWasSaved == vote = "tallied" => <<VoteId, VoteVersion>> \in saved
 
-\* P-LAWKEEP-03: a removed law is not in the engine, whatever the founding laws are.
-RemovedStaysRemoved == \A i \in Ids : table[i] = Removed /\ pending = <<>> /\ i \notin lost => mem[i] = Absent
+\* P-LAWKEEP-05: once a boot found the founding law edited, the earlier change never comes back.
+StaleNeverApplied == \A i \in stale : ~inflight.busy => mem[i] = running[i]
 =============================================================================

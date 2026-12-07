@@ -160,20 +160,36 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
-  <h2>Session 109 — 2026‑12‑06 · voted rates survive a restart; no hole in the audit chain (D‑LAW‑01 follow‑up)</h2>
-  <p class="sub">Class A (behaviour over time), correctness-critical (Polis constants, audit chain). Found after PR 397 had kept the laws.</p>
+  <h2>Session 110 — 2026‑12‑06 · a voted rate survives a restart; no hole in the audit chain (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (tax, voting, audit chain). Two gaps left after Sessions 108–109.</p>
   <ul>
-    <li><b>Voted constants</b> (upkeep and zone tax rates, important-job budget) were memory only; now kept in <code>grid_polis_constants</code> (migration 106) and put back at boot.</li>
-    <li><b>Audit hole</b>: <code>law.triggered</code> of a bill with no <code>id</code> had no actor, MySQL refused it, and the stored chain would fail verification after a restart. Seen on MySQL 8.0 (entry 32 missing). Now named by the proposal.</li>
-    <li><b>Duplicate work</b>: this session built its own law store at the same time as PR 397; that design was dropped, only these two fixes were added on top.</li>
+    <li><b>Rates</b>: the numbers a vote sets (upkeep rate, zone tax, important-job budget) were memory only. They are now stored first (migration 107); the vote stays open until then, and a restart keeps them.</li>
+    <li><b>Audit hole</b>: a passed bill with no id was recorded with no actor, which MySQL cannot store. It is now recorded under its proposal id.</li>
+    <li><b>Left</b>: no live vote was run on production; a later change of a default rate in the code does not override a voted value; the TLA+ model covers a constant as a set-only law id, not as its own variable.</li>
   </ul>
 <pre>Class: A
-Property        TLA+                          Lean                       PBT (cases x seeds)   Mutation caught
-P-LAWKEEP-05    LawKeep.tla (set-only slot)   LawKeep.constants_kept     TS 10,000 x 10        PBT (override not kept)
-P-LAWSHAPE-03   LawShape.tla RecordedOnce     LawShape.record_named      TS 10,000 x 10        PBT, TLA+, Lean (unnamed record)
-TLC: LawKeep 3,047,219 generated / 1,247,629 distinct; LawShape 7,381; two clean runs. Lean: lake build clean twice, 850 headline theorems.
-Grid suite 5083 passed, 43 skipped. Real MySQL 8.0: migrations to v106 and check-governance-real-mysql OK. Invariant gates pass.
-Not verified: the TLA+ model has no separate variable for constants (same shape as a law that is only set). A failed write is only logged (as for laws). No live vote on production.</pre>
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean       PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-06    Synced, OnlySavedInForce,           constants_kept          10,000 x 10          PBT (applied before stored; tally does not store),
+                TalliedWasSaved                                                                  TLA+ and Lean (failed write applied)
+P-LAWSHAPE-03   LawShape (records named)            record_named            10,000 x 10          PBT, TLA+, Lean (unnamed record)
+Real MySQL 8.0: migrations to 107; a rate set by a real vote is in force after a restart and the audit chain verifies.</pre>
+
+  <h2>Session 109 — 2026‑12‑06 · a law that cannot be stored is not made; a config edit wins (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (zone law, voting). Operator: “fix” the two limits of Session 108.</p>
+  <ul>
+    <li><b>Failed writes</b>: every law change is written first and made only if that worked. A vote stays open until its law is stored; an operator change is refused with <code>law_not_saved</code>.</li>
+    <li><b>Config edits</b>: each row records the founding law it was made over (migration 106); an edit made later wins and the row is marked superseded, kept and logged.</li>
+    <li><b>Also</b>: a bill the table could never hold (id over 255 characters, half a surrogate pair, nesting past 64) is no longer a law, or its vote would stay open for ever.</li>
+    <li><b>Left</b>: a crash exactly between storing a passed law and closing its vote recounts the vote on the next boot; a config override is logged on the server, not in the audit chain.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean                  PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-01..03 Synced                              kept_after_any_changes             10,000 x 10          TLA+, PBT (changes not one at a time)
+P-LAWKEEP-04    OnlySavedInForce, TalliedWasSaved    unsaved_changes_nothing            10,000 x 10          TLA+ (failure applied, vote closed unsaved), PBT (applied before saved, vote closed unsaved)
+P-LAWKEEP-05    StaleNeverApplied, Synced            edit_wins, edit_wins_for_good      10,000 x 10          TLA+ (edit ignored, not marked), Lean (not marked), PBT (both)
+TLC bounds: 2 ids, 2 versions, 3 changes, 3 restarts, 2 config edits, 1 failed write: 567,989 states generated, 165,992 distinct, 2 clean runs.
+Real MySQL 8.0: migrations to 106; restarts, a refused unsaved law, a config edit and its undoing (check-governance-real-mysql).</pre>
+
   <h2>Session 108 — 2026‑12‑06 · a law survives a Grid restart (D‑LAW‑01)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (zone law, voting). Operator: “Yes, fix it”.</p>
   <ul>

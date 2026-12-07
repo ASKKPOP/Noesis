@@ -301,11 +301,17 @@ export const UPKEEP_RATE_BPS = 200;
  * downstream reads go through getUpkeepRateBps() / getZoneTaxBps(zoneId), never the raw constant.
  */
 const polisOverrides = new Map<string, number>();
-let keepOverride: ((key: string, value: number) => void) | undefined;
+let saveOverride: ((key: string, value: number) => Promise<void>) | undefined;
 
-/** Keep every later override (D-LAW-01, P-LAWKEEP-05). Subscribe after the kept ones are recorded. */
-export function subscribePolisOverrides(keep: (key: string, value: number) => void): void {
-    keepOverride = keep;
+/** Store every later `enactPolisOverride` with `save` (D-LAW-02, P-LAWKEEP-06). */
+export function subscribePolisOverrides(save: (key: string, value: number) => Promise<void>): void {
+    saveOverride = save;
+}
+
+/** Off-list keys and non-whole or negative values are no amendment. */
+function amendable(key: string, value: number): boolean {
+    return Number.isInteger(value) && value >= 0 &&
+        (key === 'UPKEEP_RATE_BPS' || key === 'IMPORTANT_JOB_BUDGET_WEI' || /^ZONE_TAX_BPS\.[a-z][a-z0-9_]{1,30}$/.test(key));
 }
 
 /**
@@ -314,11 +320,17 @@ export function subscribePolisOverrides(keep: (key: string, value: number) => vo
  * ignored so a malformed bill can never patch an unintended value.
  */
 export function recordPolisOverride(key: string, value: number): void {
-    if (!Number.isInteger(value) || value < 0) return;
-    if (key === 'UPKEEP_RATE_BPS' || key === 'IMPORTANT_JOB_BUDGET_WEI' || /^ZONE_TAX_BPS\.[a-z][a-z0-9_]{1,30}$/.test(key)) {
-        polisOverrides.set(key, value);
-        keepOverride?.(key, value);
-    }
+    if (amendable(key, value)) polisOverrides.set(key, value);
+}
+
+/**
+ * As `recordPolisOverride`, stored first (D-LAW-02): it takes effect only once `save` has resolved,
+ * and rejects if the value cannot be stored. A voted amendment to a running Grid uses this.
+ */
+export async function enactPolisOverride(key: string, value: number): Promise<void> {
+    if (!amendable(key, value)) return;
+    await saveOverride?.(key, value);
+    polisOverrides.set(key, value);
 }
 
 /**
@@ -334,7 +346,7 @@ export function getImportantJobBudgetWei(): bigint | null {
 /** Test/replay isolation helper — clears all Polis overrides (production never calls this). */
 export function _resetPolisOverrides(): void {
     polisOverrides.clear();
-    keepOverride = undefined;
+    saveOverride = undefined;
 }
 
 /** Read-through: the Polis override of UPKEEP_RATE_BPS if amended, else the constant default. */

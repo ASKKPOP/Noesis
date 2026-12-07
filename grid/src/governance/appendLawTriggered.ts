@@ -60,10 +60,10 @@ export async function appendLawTriggered(
 ): Promise<void> {
     // 1. Add law to LogosEngine BEFORE audit.append (DB-write-first pattern). Only a law: other
     //    bills (police, decks, procurement) pass through here and the Grid applies them itself.
-    if (isLaw(input.law)) input.logos.addLaw(input.law);
-    else console.warn('[governance] an enacted bill is not a law; not added to the law engine');
-    // The law is kept (D-LAW-01) before the audit says it was enacted. A failed write is logged, never thrown.
-    await input.logos.flush?.();
+    //    The law is stored (D-LAW-02) before the audit says it was enacted; a failed write rejects here.
+    //    The tally has already stored it, before it closed the vote: then it is in the engine as is.
+    if (!isLaw(input.law)) console.warn('[governance] an enacted bill is not a law; not added to the law engine');
+    else if (input.logos.getLaw(input.law.id) !== input.law) await input.logos.enact(input.law);
 
     // 2. Build closed payload. The record always names something: an entry with no actor cannot be
     //    stored, which leaves a hole in the chain that reads as tampering after a restart.

@@ -39,7 +39,8 @@ export const ZONE_COLOR: Record<string, number> = {
     manufacture: 0x9a5a44,
     infrastructure: 0x8a98ac,
 };
-export const zoneColor = (zone: string): number => (Object.prototype.hasOwnProperty.call(ZONE_COLOR, zone) ? ZONE_COLOR[zone] : 0x8a98ac);
+/** A zone's colour; an unzoned room (null) and any unknown zone are the commons grey. */
+export const zoneColor = (zone: string | null): number => (zone !== null && Object.prototype.hasOwnProperty.call(ZONE_COLOR, zone) ? ZONE_COLOR[zone] : 0x8a98ac);
 
 // ── the model, normalised ───────────────────────────────────────────────────
 
@@ -50,7 +51,8 @@ export type CrewWing = {
     length: number;
 };
 export type CrewSpoke = { id: string; wing: string; from: { x: number; radius: number; angleDeg: number }; to: { x: number; radius: number; angleDeg: number }; width: number; /** Docking collar length at each end (0: none). */ collarLength: number; /** An elevator car runs in it. */ elevator: boolean };
-export type CrewParcel = { id: string; wing: string; section: number; deck: number; zone: string; built: boolean };
+/** `zone` null: a room the Polis has not zoned (crew plan C: wing F's empty shells). */
+export type CrewParcel = { id: string; wing: string; section: number; deck: number; zone: string | null; built: boolean };
 export type CrewBlock = { u: number; across: number; face: 'inner' | 'outer'; L: number; W: number; H: number; lit: number };
 export type CrewModel = {
     grid: string;
@@ -146,7 +148,7 @@ export function parseCrewModel(x: unknown): CrewModel | null {
         if (!isObj(p) || typeof p.id !== 'string' || !ID.test(p.id) || seen.has(p.id)) return null;
         const a = p.address;
         if (!isObj(a) || typeof a.wing !== 'string' || !ID.test(a.wing) || !int(a.section, 0, 100000) || !int(a.deck, 0, 100000)) return null;
-        if (typeof p.zone !== 'string' || !ID.test(p.zone)) return null;
+        if (p.zone !== null && (typeof p.zone !== 'string' || !ID.test(p.zone))) return null;
         seen.add(p.id);
         parcels.push({ id: p.id, wing: a.wing, section: a.section, deck: a.deck, zone: p.zone, built: interiors.has(p.id) || p.state === 'starter_built' });
     }
@@ -185,7 +187,7 @@ export type WingLayout = {
     shell: [V3, V3, V3, V3][];
 };
 export type ParcelCell = {
-    id: string; wing: string; section: number; deck: number; zone: string; color: number; built: boolean;
+    id: string; wing: string; section: number; deck: number; zone: string | null; color: number; built: boolean;
     /** The cell in the wing's own coordinates: u along the wing, r from the spine axis. Across it spans the wing's width. */
     u0: number; u1: number; rLo: number; rHi: number;
     center: V3;

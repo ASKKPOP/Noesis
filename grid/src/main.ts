@@ -157,13 +157,13 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     // D-LAW-01: the laws changed since the founding laws are kept in MySQL: read them over the
     // founding laws, then keep every later change. Before any request or tick can change a law.
     if (dbConn) {
-        const lawStore = new LawStore(dbConn, config.genesisConfig.gridName);
+        const lawStore = new LawStore(dbConn, config.genesisConfig.gridName, config.genesisConfig.laws);
         const kept = await lawStore.load();
         launcher.logos.restore(kept);
-        launcher.logos.subscribe((change) => lawStore.keep(change));
+        launcher.logos.subscribe((change) => lawStore.save(change));
         const constants = await lawStore.loadConstants();
         for (const [key, value] of constants) recordPolisOverride(key, value);
-        subscribePolisOverrides((key, value) => void lawStore.keepConstant(key, value));
+        subscribePolisOverrides((key, value) => lawStore.saveConstant(key, value));
         console.log(`[logos] voted Polis constants in force: ${constants.length}`);
         console.log(`[logos] laws are kept in MySQL: ${kept.laws.length} set, ${kept.removed.length} removed since the founding laws`);
     }

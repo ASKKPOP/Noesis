@@ -86,6 +86,14 @@ function parseBody(billBody: unknown): EnactedBillBody | null {
     return null;
 }
 
+/** The constant an enacted bill amends, or null if the bill is not an amendment. */
+export function amendmentOf(billBody: unknown): { key: string; value: number } | null {
+    const body = parseBody(billBody);
+    if (!body || (body.action !== 'amend_law' && body.action !== 'amend_constant')) return null;
+    const { key, value } = body;
+    return typeof key === 'string' && typeof value === 'number' ? { key, value } : null;
+}
+
 /**
  * The template hook the governance dispatch fire-and-forgets at the EXISTING
  * `gov.law_enacted` dispatch. Fires only on the template's own body shapes; otherwise no-op.
@@ -113,13 +121,11 @@ export function onLawEnacted(billBody: unknown, deps: RingExpansionDeps): void {
         return;
     }
 
-    if (body.action === 'amend_law' || body.action === 'amend_constant') {
-        const key = body.key;
-        const value = body.value;
-        if (typeof key !== 'string' || typeof value !== 'number') return;
+    const amendment = amendmentOf(body);
+    if (amendment) {
         // Record the Polis override; the founding-law read-through indirection picks it up.
         // Constants remain the default fallback (single patch point preserved).
-        deps.amendConstant?.(key, value);
+        deps.amendConstant?.(amendment.key, amendment.value);
         return;
     }
 

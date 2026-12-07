@@ -2375,9 +2375,22 @@ export const MIGRATIONS: Migration[] = [
         down: `DROP TABLE IF EXISTS grid_laws`,
     },
     {
-        // D-LAW-01: the Polis constants set by vote survive a restart too. The value is the number
-        // as text, so it reads back exactly as it was set.
+        // D-LAW-02: which founding law a stored change was made over (SHA-256 of the config's law,
+        // NULL: no founding law had that id), so a later edit of the config wins; such a row is
+        // marked superseded and kept.
         version: 106,
+        name: 'grid_laws_config_edits',
+        up: `
+            ALTER TABLE grid_laws
+                ADD COLUMN founding_hash CHAR(64) NULL,
+                ADD COLUMN superseded TINYINT(1) NOT NULL DEFAULT 0
+        `,
+        down: `ALTER TABLE grid_laws DROP COLUMN founding_hash, DROP COLUMN superseded`,
+    },
+    {
+        // D-LAW-02: the Polis constants set by vote survive a restart too. The value is the number
+        // as text, so it reads back exactly as it was set.
+        version: 107,
         name: 'grid_polis_constants',
         up: `
             CREATE TABLE IF NOT EXISTS grid_polis_constants (
