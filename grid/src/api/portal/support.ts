@@ -4,11 +4,14 @@
  * Phase 30 HELP-02: GET /api/v1/portal/human/me/progress
  * Phase 30 HELP-05: POST /api/v1/portal/support/tickets
  *                   GET  /api/v1/portal/support/tickets
+ * D-SITE-03:        GET  /api/v1/portal/support/tickets/:id (one's own ticket and its answers)
  */
 
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
+import { sessionHumanDid } from './check-frozen.js';
+import { notify } from '../../operator-services/notifications.js';
 
 export function registerSupportRoutes(
     app: FastifyInstance,
@@ -23,11 +26,11 @@ export function registerSupportRoutes(
      *
      * Response: { onboarded: boolean, hasNous: boolean, hasChatted: boolean, hasTipped: boolean }
      *
-     * Auth: JWT cookie required. Returns 401 if not authenticated.
+     * Auth: a verified Portal session (D-SITE-03; it read a field nothing set). Returns 401 if not signed in.
      * Allowlist: NO audit event emitted (user-service action, D-15).
      */
     app.get('/api/v1/portal/human/me/progress', async (request, reply) => {
-        const humanDid = (request as any).session?.humanDid as string | undefined;
+        const humanDid = await sessionHumanDid(request);
         if (!humanDid) {
             return reply.status(401).send({ error: 'Unauthorized' });
         }
@@ -75,7 +78,10 @@ export function registerSupportRoutes(
         return reply.send({ onboarded, hasNous, hasChatted, hasTipped });
     });
 
-    // Ticket routes added in Phase 30 Plan 05
+    // Ticket routes added in Phase 30 Plan 05. D-SITE-03: the person is read from their verified
+    // Portal session (these routes used to read `request.session.humanDid`, which nothing sets, so
+    // every call answered 401), tickets go through the shared support store, opening one raises a
+    // notification for the system users, and a person can read one ticket with its answers.
 
     const VALID_SUBJECTS = new Set([
         'Bug Report',
@@ -88,7 +94,7 @@ export function registerSupportRoutes(
     /**
      * POST /api/v1/portal/support/tickets
      *
-     * Creates a support ticket for the authenticated human.
+     * Creates a support ticket for the signed-in person.
      * Body: { subject: string, message: string, attachment_url?: string }
      * Returns: { id: string, status: 'open' }
      *
@@ -97,14 +103,15 @@ export function registerSupportRoutes(
      * - message must be 1-1000 characters
      * - attachment_url: ignored in v1 (D-14: file upload deferred)
      *
-     * No audit event emitted (allowlist stays at 53 — D-15).
+     * No audit event emitted (D-15); the system users are notified (support.ticket_opened).
      */
     app.post('/api/v1/portal/support/tickets', async (request, reply) => {
-        const humanDid = (request as any).session?.humanDid as string | undefined;
+        const humanDid = await sessionHumanDid(request);
         if (!humanDid) {
             return reply.status(401).send({ error: 'Unauthorized' });
         }
-        if (!services.humanPool) {
+        const store = services.operatorServices?.support;
+        if (!store) {
             return reply.status(503).send({ error: 'Service unavailable' });
         }
 
@@ -122,11 +129,8 @@ export function registerSupportRoutes(
         }
 
         const id = randomUUID();
-        await services.humanPool.query(
-            `INSERT INTO support_tickets (id, human_did, subject, message, attachment_url, status)
-             VALUES (?, ?, ?, ?, NULL, 'open')`,
-            [id, humanDid, subject, message],
-        );
+        await store.create({ id, humanDid, subject, message, nowMs: Date.now() });
+        void notify(services, 'support.ticket_opened', { ticket_id: id, subject });
 
         return reply.status(201).send({ id, status: 'open' });
     });
@@ -134,27 +138,50 @@ export function registerSupportRoutes(
     /**
      * GET /api/v1/portal/support/tickets
      *
-     * Returns the authenticated human's own support tickets (last 20, newest first).
-     * Returns: { tickets: Array<{ id, subject, status, created_at }> }
+     * Returns the signed-in person's own support tickets (last 20, newest first).
+     * Returns: { tickets: Array<{ id, subject, status, created_at, created_at_ms, reply_count, last_activity_ms }> }
      */
     app.get('/api/v1/portal/support/tickets', async (request, reply) => {
-        const humanDid = (request as any).session?.humanDid as string | undefined;
+        const humanDid = await sessionHumanDid(request);
         if (!humanDid) {
             return reply.status(401).send({ error: 'Unauthorized' });
         }
-        if (!services.humanPool) {
+        const store = services.operatorServices?.support;
+        if (!store) {
             return reply.send({ tickets: [] });
         }
+        const rows = await store.listForPerson(humanDid, 20);
+        return reply.send({
+            tickets: rows.map((t) => ({
+                id: t.id, subject: t.subject, status: t.status, created_at: new Date(t.created_at_ms).toISOString(),
+                created_at_ms: t.created_at_ms, reply_count: t.reply_count, last_activity_ms: t.last_activity_ms,
+            })),
+        });
+    });
 
-        const [rows] = await services.humanPool.query(
-            `SELECT id, subject, status, created_at
-             FROM support_tickets
-             WHERE human_did = ?
-             ORDER BY created_at DESC
-             LIMIT 20`,
-            [humanDid],
-        ) as [Array<{ id: string; subject: string; status: string; created_at: string }>, unknown];
-
-        return reply.send({ tickets: rows });
+    /**
+     * GET /api/v1/portal/support/tickets/:id (D-SITE-03, P-SUPPORT-03)
+     *
+     * One of the signed-in person's own tickets with its answers, oldest first. Another person's
+     * ticket answers 404, as an unknown one. Which system user answered is not shown.
+     */
+    app.get<{ Params: { id: string } }>('/api/v1/portal/support/tickets/:id', async (request, reply) => {
+        const humanDid = await sessionHumanDid(request);
+        if (!humanDid) {
+            return reply.status(401).send({ error: 'Unauthorized' });
+        }
+        const store = services.operatorServices?.support;
+        if (!store) {
+            return reply.status(503).send({ error: 'Service unavailable' });
+        }
+        const t = await store.get(request.params.id);
+        if (!t || t.ticket.human_did !== humanDid) {
+            return reply.status(404).send({ error: 'ticket_not_found' });
+        }
+        const { id, subject, message, status, created_at_ms, last_activity_ms } = t.ticket;
+        return reply.send({
+            ticket: { id, subject, message, status, created_at_ms, last_activity_ms },
+            replies: t.replies.map((r) => ({ id: r.id, author: r.author, body: r.body, created_at_ms: r.created_at_ms })),
+        });
     });
 }

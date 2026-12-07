@@ -31,6 +31,7 @@ function recordingBackend(): SessionBackend {
         get: (h) => { seenKeys.push(h); return b.get(h); },
         delete: (h) => { seenKeys.push(h); return b.delete(h); },
         prune: (n) => b.prune(n),
+        listByDid: (d, n) => b.listByDid(d, n),
     };
 }
 

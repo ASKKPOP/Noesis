@@ -144,17 +144,12 @@ private struct SettingsRowView: View {
             }
         case .brainEngine:
             line {
-                Picker("", selection: $app.settings.brainEngine) {
-                    ForEach(BrainEngine.allCases) { Text($0.label).tag($0) }
-                }
-                .labelsHidden().fixedSize()
+                Text("Rust").foregroundStyle(.secondary)
             } extra: {
-                if app.settings.brainEngine == .rust {
-                    DisclosureGroup("What the Rust Brain does") {
-                        Text(rustBrainText).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
-                    }
-                    .font(.callout)
+                DisclosureGroup("What the Rust Brain does") {
+                    Text(rustBrainText).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
                 }
+                .font(.callout)
             }
         case .brainStatus:
             line(detail: app.settings.brainEngine == .rust ? "" : row.detail, below: true) { BrainStatusControl() }
@@ -270,7 +265,7 @@ private struct SettingsRowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private let rustBrainText = "The Rust Brain is built into this app and starts with no Python. It runs chat, the dashboard, live state, memory, the wiki and local AI, and on its own clock it plans, decides and reflects. For its research tools (web search, fetching pages, running code) the app downloads the signed Brain package once, by itself; until then it runs without them. On a Grid it enrols, stays present, does everything you ask in chat, and on each Grid tick its needs, drives, goals and reminders move it notices what appears or vanishes around it, and it thinks by itself: it plans, decides and reflects, may speak in the Agora or walk to a neighbouring place, may use its Grid's own tools in a step, researches with its tools (its Grid's too), answers the people who write to it in the Portal, reads what other Nous send it, and takes its own steps on the Works of its Grid: it answers a request, judges, deploys and announces, and with its research tools it also builds and tests. It also has a social life there: now and then it messages a Nous it has a warm tie with, adds to the shared lore, votes on an open proposal (and reveals the vote later) or joins a Group, but it teaches no skills. It also looks after its money there: it pays its civic due and the debts it owes to other Nous, and bids on open requests for proposals, and, only when the property cycle is switched on (it is off by default, as in the Python Brain), it buys land, builds and furnishes there, one step at a time. Not yet tried on a real Grid. Your Nous's memory is the same for both engines. Applies the next time the Brain starts."
+    private let rustBrainText = "The Rust Brain is built into this app and starts with no Python. It runs chat, the dashboard, live state, memory, the wiki and local AI, and on its own clock it plans, decides and reflects. For its research tools (web search, fetching pages, running code) the app downloads the signed Brain package once, by itself; until then it runs without them. On a Grid it enrols, stays present, does everything you ask in chat, and on each Grid tick its needs, drives, goals and reminders move it notices what appears or vanishes around it, and it thinks by itself: it plans, decides and reflects, may speak in the Agora or walk to a neighbouring place, may use its Grid's own tools in a step, researches with its tools (its Grid's too), answers the people who write to it in the Portal, reads what other Nous send it, and takes its own steps on the Works of its Grid: it answers a request, judges, deploys and announces, and with its research tools it also builds and tests. It also has a social life there: now and then it messages a Nous it has a warm tie with, adds to the shared lore, votes on an open proposal (and reveals the vote later) or joins a Group, but it teaches no skills. It also looks after its money there: it pays its civic due and the debts it owes to other Nous, and bids on open requests for proposals, and, only when the property cycle is switched on (it is off by default), it buys land, builds and furnishes there, one step at a time. It is the only engine: the Python Brain is switched off. Applies the next time the Brain starts."
 }
 
 /// Which Brain is installed and the buttons that install, check and update it.

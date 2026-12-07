@@ -220,6 +220,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // Portal support — uses portal session auth internally
     'GET /api/v1/portal/support/tickets': 'public',
     'POST /api/v1/portal/support/tickets': 'public',
+    'GET /api/v1/portal/support/tickets/:id': 'public', // D-SITE-03: one's own ticket and its answers
 
     // Portal human profile — uses portal session auth internally
     'GET /api/v1/portal/human/me/progress': 'public',
@@ -319,6 +320,24 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /api/v1/portal-manager/system-operators': 'portal_session_required',
     'POST /api/v1/portal-manager/system-operators': 'portal_session_required',
     'DELETE /api/v1/portal-manager/system-operators/:operatorId': 'portal_session_required',
+    // D-SITE-03: the admin site's own services — any system user (the gate resolves the grant);
+    // the system-settings PUT is for a super user, checked in the handler.
+    'GET /api/v1/operator/whoami': 'operator_only',
+    'GET /api/v1/operator/notifications': 'operator_only',
+    'POST /api/v1/operator/notifications/:id/read': 'operator_only',
+    'POST /api/v1/operator/notifications/read-all': 'operator_only',
+    'GET /api/v1/operator/sessions': 'operator_only',
+    'POST /api/v1/operator/sessions/:id/revoke': 'operator_only',
+    'POST /api/v1/operator/sessions/revoke-others': 'operator_only',
+    'GET /api/v1/operator/me/preferences': 'operator_only',
+    'PUT /api/v1/operator/me/preferences': 'operator_only',
+    'GET /api/v1/operator/system-settings': 'operator_only',
+    'PUT /api/v1/operator/system-settings': 'operator_only',
+    'GET /api/v1/operator/support/tickets': 'operator_only',
+    'GET /api/v1/operator/support/tickets/:id': 'operator_only',
+    'POST /api/v1/operator/support/tickets/:id/replies': 'operator_only',
+    'POST /api/v1/operator/support/tickets/:id/close': 'operator_only',
+    'POST /api/v1/operator/support/tickets/:id/reopen': 'operator_only',
     'GET /api/v1/portal/inspector-key': 'public',
     // D-PQC-02: anyone can read the registry's credential keys to check a VC.
     'GET /api/v1/registry/keys': 'public',

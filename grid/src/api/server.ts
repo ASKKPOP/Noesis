@@ -65,6 +65,8 @@ import { registerAdminConfigRoutes } from './admin/config.js';
 import { registerAdminRestartRoute } from './admin/restart.js';
 import { registerAdminNotificationsRoute } from './admin/notifications.js';
 import { registerOperatorRoutes } from './operator/index.js';
+import { registerOperatorServiceRoutes } from './operator/operator-services.js';
+import { createOperatorServices } from '../operator-services/index.js';
 import { registerPortalRoutes } from './portal/index.js';
 import { registerCognitiveSnapshotRoute } from './operator/cognitive-snapshot.js';
 import { tombstoneCheck, TombstonedDidError } from '../registry/tombstone-check.js';
@@ -470,6 +472,12 @@ export interface GridServices {
     immigration?: import('../immigration/service.js').Immigration;
     /** D-MONEY-12: the Portal's server-held inspector key; absent → loaded from GRID_PORTAL_INSPECTOR_KEY_PATH. Tests inject one. */
     portalInspector?: import('../civic/portal-inspector-key.js').PortalInspector;
+    /**
+     * D-SITE-03: the admin site's notifications, system settings, preferences and support tickets.
+     * When absent, buildServerWithHub builds them on `pool` (MySQL) or in memory. Producers raise
+     * notifications through it (operator-services/notifications.ts `notify`).
+     */
+    operatorServices?: import('../operator-services/index.js').OperatorServices;
 }
 
 export interface WsHubOverrides {
@@ -494,6 +502,8 @@ export function buildServerWithHub(
     const operatorAllowlist =
         services.operatorAllowlist ?? parseOperatorAllowlist(process.env.GRID_OPERATOR_DIDS);
     services.operatorAllowlist = operatorAllowlist;
+    // D-SITE-03: built once; routes and notification producers read it from services.
+    services.operatorServices ??= createOperatorServices(services.pool);
 
     // D-V3-48: the border. Built once; tryDid reads its passes on every request.
     const immigration = services.immigration ?? createImmigration({
@@ -986,6 +996,9 @@ export function buildServerWithHub(
     // appendOperatorEvent — enforces tier-required + payload-privacy at the
     // single producer boundary.
     registerOperatorRoutes(app, services);
+    // D-SITE-03: the admin site's own services (whoami, notifications, sessions, preferences,
+    // system settings, support). operator_only, under /api/v1/operator/.
+    registerOperatorServiceRoutes(app, services);
 
     // --- Phase 22: Portal auth routes (WEB3-01 to WEB3-06) ---
     registerPortalRoutes(app, services);
