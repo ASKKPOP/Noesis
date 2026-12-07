@@ -30,8 +30,54 @@ theorem parts_kept (cap : Nat) (valid : α → Bool) (xs : List α) (y : α) (hy
 theorem parts_in_order (cap : Nat) (valid : α → Bool) (xs : List α) : List.Sublist (parseParts cap valid xs) xs :=
   (List.filter_sublist _).trans (List.take_sublist cap xs)
 
+/-! P-CREWDETAIL-02: every kind the crew publishes is drawn. Model: the kinds as a finite type, the view's
+list of kinds it draws (`DETAIL_KINDS` in crew-detail.ts = `KINDS` in crew_detail.rs), and the fewest pieces
+each kind's builder draws whatever its sizes (counted from the builders; the property tests on the code check
+that every generated part reaches its minimum: dashboard/test/crew-detail.property.test.ts,
+viz-rs/src/crew_detail.rs `props`). -/
+
+/-- The 20 hull part kinds the crew publishes (builder packages/model/src/detail.ts, 2026-12-07). -/
+inductive Kind
+  | hull_rib | plating_band | window_row | antenna | sensor_dish | radiator_fin | docking_port | thruster
+  | truss | beacon | conduit | hatch | vent_grille | edge_light | status_light | gyro_housing
+  | address_plate | hull_camera | grapple_fixture | robot_rail
+  deriving DecidableEq, Repr
+
+open Kind in
+/-- Every kind the crew publishes. -/
+def crewKinds : List Kind :=
+  [hull_rib, plating_band, window_row, antenna, sensor_dish, radiator_fin, docking_port, thruster, truss, beacon,
+   conduit, hatch, vent_grille, edge_light, status_light, gyro_housing, address_plate, hull_camera,
+   grapple_fixture, robot_rail]
+
+open Kind in
+/-- The kinds the station view draws. -/
+def drawnKinds : List Kind :=
+  [hull_rib, plating_band, window_row, antenna, sensor_dish, radiator_fin, docking_port, thruster, truss, beacon,
+   conduit, hatch, vent_grille, edge_light, status_light, gyro_housing, address_plate, hull_camera,
+   grapple_fixture, robot_rail]
+
+/-- The fewest pieces a kind's builder draws, whatever its sizes. -/
+def minPieces : Kind → Nat
+  | .hull_rib => 2 | .plating_band => 1 | .window_row => 2 | .antenna => 6 | .sensor_dish => 5
+  | .radiator_fin => 3 | .docking_port => 5 | .thruster => 5 | .truss => 9 | .beacon => 2
+  | .conduit => 3 | .hatch => 6 | .vent_grille => 6 | .edge_light => 2 | .status_light => 2
+  | .gyro_housing => 7 | .address_plate => 4 | .hull_camera => 4 | .grapple_fixture => 7 | .robot_rail => 4
+
+/-- P-CREWDETAIL-02: the view draws every kind the crew publishes. -/
+theorem crew_kinds_drawn : ∀ k ∈ crewKinds, k ∈ drawnKinds := by decide
+
+/-- P-CREWDETAIL-02: no kind is drawn with nothing. -/
+theorem every_kind_has_pieces (k : Kind) : 0 < minPieces k := by cases k <;> decide
+
+/-- P-CREWDETAIL-02: a part the view reads (its kind is drawn) is drawn with at least one piece. -/
+theorem read_part_drawn (k : Kind) (_h : k ∈ crewKinds) : 1 ≤ minPieces k := every_kind_has_pieces k
+
 end CrewDetail
 
+#print axioms CrewDetail.crew_kinds_drawn
+#print axioms CrewDetail.every_kind_has_pieces
+#print axioms CrewDetail.read_part_drawn
 #print axioms CrewDetail.parts_capped
 #print axioms CrewDetail.parts_valid
 #print axioms CrewDetail.parts_kept

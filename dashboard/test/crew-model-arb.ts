@@ -81,7 +81,7 @@ export const crewModelArbWith = (minWings: number) => fc
                         area: fc.constantFrom(...wings.map((w) => `wing:${w.id}`), 'spine', 'hub', 'wing:nowhere', 'deck', 'plant:1', 'plant:2', 'plant:3', 'plant:01', 'plant:9', 'plant:+1', 'plant:'),
                         parts: fc.array(
                             fc.record({
-                                kind: fc.constantFrom('hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'unknown_kind'),
+                                kind: fc.constantFrom('hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail', 'unknown_kind'),
                                 size: fc.oneof({ weight: 6, arbitrary: fc.tuple(d(-1, 60), d(-1, 50), d(-1, 35)) }, { weight: 1, arbitrary: fc.tuple(d(0, 5), d(0, 5)) }, { weight: 1, arbitrary: fc.tuple(d(150, 400), d(0, 300), d(0.05, 1)) }),
                                 lit: fc.option(d(-0.5, 1.5), { nil: undefined }),
                                 u: fc.option(d(-1.3, 1.3), { nil: undefined }),
@@ -90,6 +90,8 @@ export const crewModelArbWith = (minWings: number) => fc
                                 sign: fc.option(fc.constantFrom(-1, 1), { nil: undefined }),
                                 x: fc.option(d(-300, 300), { nil: undefined }),
                                 angle: fc.option(d(-400, 400), { nil: undefined }),
+                                label: fc.option(fc.oneof(fc.string({ maxLength: 24 }), fc.constant('Plate A-03-d1'), fc.constant('Ünïcödé · 区画')), { nil: undefined }),
+                                parcel: fc.option(fc.constantFrom('A-01-d1', 'P-02-d3', ''), { nil: undefined }),
                             }, { requiredKeys: ['kind', 'size'] }),
                             { maxLength: 8 },
                         ),
