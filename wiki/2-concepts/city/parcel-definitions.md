@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-parcel-definitions
 status: live
-last_verified: 2026-12-06
+last_verified: 2026-12-07
 owners: [henry, claude]
 ---
 
@@ -14,7 +14,9 @@ owners: [henry, claude]
 
 ```mermaid
 flowchart LR
-  DEF[one definition per parcel] --> PUB{published how?}
+  P[parcel] -->|has a zone| DEF[one definition]
+  P -->|no zone: closed shell| NONE[no definition]
+  DEF --> PUB{published how?}
   PUB -->|office, shop, workshop, plant| FULL[the whole definition:<br/>charter, sign, hull look, inside layout]
   PUB -->|home| SHELL[the hull look only:<br/>parcel, kind, hull look, frozen]
   DEF --> HULL[hull parts that name the parcel]
@@ -26,11 +28,11 @@ flowchart LR
 
 ## What runs today
 
-*Checked on 2026-12-07 against the published Genesis file (`f59d288`) and the Grid Builder Crew's checker.*
+*Checked on 2026-12-07 against the published Genesis file (`8452f4c`) and the Grid Builder Crew's checker.*
 
-- **Genesis has 115 parcels and 115 definitions**, one each: 52 homes and 63 others (offices, shops, workshops and plant rooms).
-- **The definitions are in the station's open file**, under `definitions`, sorted by parcel. They are sent only when there is exactly one valid definition for every parcel; otherwise none are sent.
-- **1,182 hull parts name their parcel**: 230 address plates and 230 status lights (one of each on both long sides of the wing for every parcel), 502 edge lights and 220 vent grilles. Four control gyros sit on the spine and belong to no parcel.
+- **Genesis has 127 parcels and 118 definitions**: one for each of the 118 parcels that has a zone, 52 homes and 66 others (offices, shops, workshops and the 12 plant rooms in the plant modules). The nine closed rooms of wing F have no zone and so no definition (D-V3-53).
+- **The definitions are in the station's open file**, under `definitions`, sorted by parcel. They are sent only when there is exactly one valid definition for every parcel that has a zone; otherwise none are sent.
+- **1,182 hull parts name their parcel**: 230 address plates and 230 status lights (one of each on both long sides of the wing for every parcel), 502 edge lights and 220 vent grilles. Four control gyros sit on the spine and belong to no parcel. The 12 plant rooms in the plant modules have no hull parts of their own yet; 109 of the 1,182 still name one of wing F's nine closed rooms.
 - **The checker holds the rule** `detail.parcel` on every landing: a part that names a parcel must lie on that parcel's own patch of hull.
 - **`frozen` is false on every definition.** The Grid Builder Crew does not yet learn when a parcel is bought, so nothing sets it.
 - **The Grid Station View page does not draw the new hull parts yet.** The parts are in the published file; the page that draws them is updated in the repository and shows them after the next deploy of the guide. The dashboard and the Rust view skip the kinds they do not know.

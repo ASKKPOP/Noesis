@@ -708,6 +708,11 @@ const WINGS = (MODEL.wings || []).map(w => ({
   tw: Number(w.twist) || 0, parcels: [], // tw: offset along the spine at u = +1 (u = -1 gets -tw): the wing winds helically
 }));
 const WING_BY = new Map(WINGS.map(a => [a.id, a]));
+// the plant modules (structure/plant.json): straight modules beside a spine section, one room per deck, each room in
+// its own frame from the model (plantRoom), as a hall's is. Their parcels have no wing: PLANT_AT stands in for one.
+const PLANT = MODEL.plant || null, PLANT_ROOM = new Map((PLANT ? PLANT.rooms : []).map(r => [r.id, r]));
+const PLANT_AT = PLANT ? { plant: true, name: 'Plant modules · beside the ' + String(PLANT.section).replace(/_/g, ' '), nAt: Array(PLANT.decks).fill(PLANT.modules.length), n: PLANT.modules.length, open: PLANT.decks, decks: PLANT.decks, sidePlus: { visible: true } } : null;
+const roomFrame = p => p.hall ? p.frame : PLANT_ROOM.has(p.id) ? PLANT_ROOM.get(p.id).frame : null;
 PARCELS.forEach(p => { const a = WING_BY.get(p.address.wing); if (a) a.parcels.push(p); });
 WINGS.forEach(a => { a.rIn = a.R - a.deck * a.decks - 2; a.rOut = a.R + 2; a.name = 'Wing ' + a.id + ' · ' + a.zone; a.color = ZONE_COLOR[a.zone] || '#8a98ac'; });
 const parcelAt = (a, section, deck) => a.parcels.find(p => p.address.section === section && p.address.deck === deck);
@@ -979,6 +984,21 @@ SECTIONS.forEach((s, si) => {
   const n0 = station.children.length;
   try { sectionBody(s, si); } finally { tagNew(station, n0, { type: 'section', s }); }
 });
+// the plant modules: a plain hull box each, banded, joined to the spine by struts; no opening of any kind in the hull
+if (PLANT) PLANT.modules.forEach(m => {
+  const n0 = station.children.length, a = m.angleDeg * DEG, rOut = PLANT.floorRadius + 2, rIn = PLANT.floorRadius - PLANT.decks * PLANT.deckHeight - 2, th = rOut - rIn, rot = new T.Euler(a, 0, 0);
+  const box = (L, t, w, mat, x, r) => { const b = put(new T.Mesh(new T.BoxGeometry(L, t, w), mat), radial(r, a, x), rot); b.castShadow = b.receiveShadow = true; return b; };
+  box(PLANT.length, th, PLANT.width, M.hull, PLANT.xc, (rIn + rOut) / 2);
+  const nb = Math.max(2, Math.round(PLANT.length / 18));
+  for (let i = 0; i <= nb; i++) box(1.2, th + 0.8, PLANT.width + 0.8, M.hullDark, PLANT.xc - PLANT.length / 2 + 0.6 + (PLANT.length - 1.2) * i / nb, (rIn + rOut) / 2);
+  PLANT.links.forEach(l => rod(radial(Math.max(1.5, HUB.radius * 0.34), a, PLANT.xc + l), radial(rIn, a, PLANT.xc + l), PLANT.linkWidth / 2, M.truss));
+  tagNew(station, n0, { type: 'plant', m });
+});
+// the parcel of a plant module under a point of the station (null when the deck there has none)
+function parcelOnPlant(m, pt) {
+  const a = m.angleDeg * DEG, r = pt.y * Math.cos(a) + pt.z * Math.sin(a), deck = Math.max(1, Math.min(PLANT.decks, Math.floor((PLANT.floorRadius - r) / PLANT.deckHeight) + 1));
+  return PARCELS.find(p => p.address.wing === 'P' && p.address.section === m.section && p.address.deck === deck) || null;
+}
 function sectionBody(s, si) {
   const xm = (s.x0 + s.x1) / 2, len = s.x1 - s.x0, name = String(s.name).replace(/_/g, ' ');
   if (s.name === 'hub') return; // drawn from structure/hub.json
@@ -2263,14 +2283,14 @@ const HALL_WING = { sidePlus: { visible: true } }; // a hall is in no wing: noth
 const frameMatrix = f => new T.Matrix4().makeBasis(new T.Vector3(...f.x), new T.Vector3(...f.up), new T.Vector3(...f.z)).setPosition(new T.Vector3(...f.origin));
 function buildRoom(p) {
   if (ROOMS.has(p.id)) return ROOMS.get(p.id);
-  const a = p.hall ? HALL_WING : WING_BY.get(p.address.wing); if (!a) return null;
+  const a = roomFrame(p) ? HALL_WING : WING_BY.get(p.address.wing); if (!a) return null;
   const L = p.volume.length, Wd = p.volume.width, H = p.volume.height, doc = INTERIORS.get(p.id), items = doc ? doc.items : [];
   const g = new T.Group(); g.matrixAutoUpdate = false; g.visible = false; station.add(g);
   try { return fillRoom(p, a, g, L, Wd, H, doc, items); }
   catch (e) { station.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); throw e; } // no half-built room stays behind
 }
 function fillRoom(p, a, g, L, Wd, H, doc, items) {
-  g.matrix.copy(p.hall ? frameMatrix(p.frame) : parcelFrame(a, p));
+  const fr = roomFrame(p); g.matrix.copy(fr ? frameMatrix(fr) : parcelFrame(a, p));
   const ctx = { lights: [], seed: 0 }, room = { p, a, g, doc, lights: ctx.lights, env: null };
   // the planner's shell: floor, ceiling, walls between parcels; an empty shell is closed on all sides with one door
   const floor = mesh(new T.BoxGeometry(L, 0.1, Wd), new T.MeshStandardMaterial({ map: LAB.floorTex, roughness: 0.12, metalness: 0.4 }), g, 0, -0.05, 0);
@@ -2290,7 +2310,7 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
     mesh(new T.BoxGeometry(0.32, 0.32, Wd - 0.4), LAB.white, g, x, H - 0.28, 0);
   }
   // a hall (no round room inside) is closed on its fourth side too; so is a hub or spine hall, round room or not
-  if (doc && (p.hall || !items.some(it => it.kind === 'round_wall'))) mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
+  if (doc && (fr || !items.some(it => it.kind === 'round_wall'))) mesh(new T.BoxGeometry(L, H, 0.15), LAB.wall(L / 1.5), g, 0, H / 2, Wd / 2 + 0.075);
   // a hall's centre light: a white disc in three glowing rings under the ceiling
   if (doc && !items.some(it => it.kind === 'round_wall') && p.offer !== 'build_yourself') { // not in a build-yourself home: only its reception is built
     const c = new T.Group(); c.position.set(0, H - 0.45, 0); g.add(c);
@@ -2492,7 +2512,7 @@ function describe(info) {
   if (!info) return null;
   if (info.type === 'parcel') {
     const p = info.p, a = info.a, v = p.volume || {};
-    const rows = [['Wing', a.name], ['Section', p.address.section + ' of ' + a.nAt[Math.max(0, Math.min(a.nAt.length - 1, p.address.deck - 1))]], ['Deck', p.address.deck + ' (' + a.open + ' of ' + a.decks + ' open)'], ['Zone', words(p.zone)],
+    const rows = [[a.plant ? 'Where' : 'Wing', a.name], [a.plant ? 'Module' : 'Section', p.address.section + ' of ' + a.nAt[Math.max(0, Math.min(a.nAt.length - 1, p.address.deck - 1))]], ['Deck', p.address.deck + ' (' + a.open + ' of ' + a.decks + ' open)'], ['Zone', p.zone ? words(p.zone) : 'none: a closed shell, not for use'],
       ['Offer', p.offer ? words(p.offer).replace('ready built', 'ready-built').replace('build yourself', 'build-yourself') : '—'], ['Size', fmt(v.length) + ' × ' + fmt(v.width) + ' × ' + fmt(v.height) + ' m'], ['State', words(p.state)]];
     return { title: 'Parcel ' + p.id, rows: rows.concat(interiorRows(p.id)), enter: parcelPick(p) };
   }
@@ -2581,6 +2601,7 @@ function pickAt(clientX, clientY) {
   if (!hit) return null;
   const tag = hit.object.userData.pick, local = station.worldToLocal(hit.point.clone());
   if (tag.type === 'wing') { const w2 = parcelOnWing(tag.a, local); return { info: w2.parcel ? { type: 'parcel', a: tag.a, p: w2.parcel } : { type: 'wingspace', a: tag.a, section: w2.section, deck: w2.deck, n: w2.n }, at: local }; }
+  if (tag.type === 'plant') { const pp = parcelOnPlant(tag.m, local); return { info: pp ? { type: 'parcel', a: PLANT_AT, p: pp } : { type: 'section', s: SECTIONS.find(x => x.name === PLANT.section) || SECTIONS[0] }, at: local }; }
   return { info: tag, at: local };
 }
 function selectAt(clientX, clientY) {
@@ -2605,7 +2626,7 @@ btnGroup('gCam', camItems.map(([k, t]) => ({ t, on: () => cam === k, go: () => {
   .concat(CHAMBER ? [{ t: 'Chamber ' + CHAMBER.id, on: () => cam === 'chamber', go: () => { if (enter(CHAMBER)) { cam = 'chamber'; pick.value = String(PICKS.indexOf(CHAMBER)); } else { cam = 'overview'; pick.value = ''; setPreset('overview'); } } }] : []));
 {
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = PICKS.length ? 'Look inside a parcel…' : 'No parcel has an interior yet'; pick.appendChild(o0);
-  PICKS.forEach((p, i) => { const o = document.createElement('option'); o.value = String(i); const d = INTERIORS.get(p.id); o.textContent = (p.hall ? p.name + ' · ' + p.where : p.id + ' · ' + (p.offer ? p.offer.replace('_', '-') : p.zone)) + ' · ' + (d ? d.items.length + ' items' : 'empty shell'); pick.appendChild(o); });
+  PICKS.forEach((p, i) => { const o = document.createElement('option'); o.value = String(i); const d = INTERIORS.get(p.id); o.textContent = (p.hall ? p.name + ' · ' + p.where : p.id + ' · ' + (p.offer ? p.offer.replace('_', '-') : p.zone || 'shell')) + ' · ' + (d ? d.items.length + ' items' : 'empty shell'); pick.appendChild(o); });
   pick.onchange = () => { const p = PICKS[Number(pick.value)]; if (pick.value === '' || !p) { cam = 'overview'; setPreset('overview'); } else if (enter(p)) cam = p === CHAMBER ? 'chamber' : 'parcel'; else { cam = 'overview'; pick.value = ''; setPreset('overview'); } groups.forEach(s => s()); };
 }
 btnGroup('gView', [{ t: 'Labels', on: () => S.labels, go: () => { S.labels = !S.labels; labelBox.hidden = !S.labels || !!inside; } },
@@ -2685,7 +2706,7 @@ function frame(now) {
   if (inside) {
     const p = inside.p, d = inside.doc;
     if (p.hall) setHud('<b>' + esc(p.name) + '</b> · ' + esc(p.what) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json · ' + sky + ' · drag to look around');
-    else setHud('<b>Parcel ' + esc(p.id) + '</b> · wing ' + esc(p.address.wing) + ', section ' + esc(p.address.section) + ', deck ' + esc(p.address.deck) + ' · ' + esc(p.offer ? p.offer.replace('_', '-') : p.zone) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + (d ? esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json' : 'empty shell: nothing built yet') + ' · ' + sky + ' · drag to look around');
+    else setHud('<b>Parcel ' + esc(p.id) + '</b> · wing ' + esc(p.address.wing) + ', section ' + esc(p.address.section) + ', deck ' + esc(p.address.deck) + ' · ' + esc(p.offer ? p.offer.replace('_', '-') : p.zone || 'shell') + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + (d ? esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json' : 'empty shell: nothing built yet') + ' · ' + sky + ' · drag to look around');
   } else if (craftPick) {
     const c = craftText(craftPick);
     setHud('<b>' + esc(c.name) + '</b> · ' + esc(c.what) + ' · owner: <b>' + esc(c.owner) + '</b> · built by ' + esc(c.builder) + ' · ' + esc(c.purpose) + ' · home berth: ' + esc(c.berth) + ' · click elsewhere to close');
