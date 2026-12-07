@@ -95,6 +95,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-CREWLAYOUT-01 | Every parcel cell of the crew-built Grid's Bevy view lies inside its wing's shell: between the wing's ends, strictly between its inner and outer hull, within its width. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
 | P-CREWLAYOUT-02 | Parcel cells do not overlap: two cells of one wing are apart along it or across its decks; each address holds at most one cell, and every parcel with a place in its wing is drawn (the first at its address). | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
 | P-CREWLAYOUT-04 | A published crew model with any malformed field, a wing or parcel id twice, or a wing whose decks do not fit above the spine is refused whole: Bevy gets nothing partial (structure detail is read as the crew viewer reads it: a malformed detail part is dropped, P-CREWDETAIL-01; `details` that is not a list of files refuses the model). A parcel with `zone: null` (a room not zoned yet, crew plan C, 2026-12-06) is kept and drawn in the commons grey, and moves no other cell; an absent, empty or non-string zone still refuses the model. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
+| P-CREWLAYOUT-05 | The plant modules of the crew-built Grid (`model.plant`, crew plan C): every room of wing P whose module and deck exist is one cell, lying strictly inside its module's box between its deck floors; rooms of one module do not overlap; the box clears the spine axis; each link runs from the spine's surface to its module's inner face. A click on a module picks the room of the deck it lands on: the decks' pick ranges tile the box from its outer face (deck 1) to its inner face (the top deck). A malformed plant is dropped alone: the model is kept and every wing room and part is as without a plant. (Lean: `plant_room_in_box`, `plant_rooms_apart`, `plant_picks_tile`; picking also by the Rust proptests in viz-rs/tests/parity.rs mod crew.) | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewLayout.lean | dashboard/test/crew-layout.property.test.ts |
 | P-CREWDETAIL-01 | The structure detail of a file is its first 800 parts, and of those exactly the well-formed ones (a known kind, three sizes), in the file's order; reading it never fails on a malformed part. | N/A (V-9.2) pure function, no state between calls | verification/lean/Verification/CrewDetail.lean | dashboard/test/crew-detail.property.test.ts |
 | P-CREWVIEW-01 | One renderer draws the outside of the crew-built Grid at a time: Bevy exactly while one live mount whose crew view has been built and drawn is in the page, shown only with no room open, and the viewer's render loop told to pause exactly then; the crew viewer (three.js) takes over for good after a real Bevy failure, and only then — a mount that was superseded or whose box left the page is not one. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
 | P-CREWVIEW-02 | The page asks the viewer to open a room only after a click on that parcel in a showing Bevy, and only a room the viewer listed as enterable; a click on a listed room does ask for it; a room opening ends that pick. | verification/tla/CrewView.tla | verification/lean/Verification/CrewView.lean | dashboard/test/crew-view.property.test.ts |
@@ -579,8 +580,9 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     property tests only.
 - **P-CREWLAYOUT-\*, P-CREWVIEW-\*** (the crew-built Grid in Bevy, `dashboard/src/components/worldmap/crew-layout.ts`,
   `crew-view.ts`, `lib/stores/grid-station-store.ts`, `viz-rs/src/crew_layout.rs`; D-V3-45/46):
-  - Lean models a cell in the wing's own coordinates (u scaled by the section count, whole-number lengths); the
-    map into 3D (`radial`, the twist) is checked only by the property tests, which map generated points back
+  - Lean models a cell in the wing's own coordinates (u scaled by the section count, whole-number lengths), and a
+    plant room in its module's (r along the module's normal, whole-number lengths); the map into 3D (`radial`, the
+    twist, a module's turn about the spine) is checked only by the property tests, which map generated points back
     from 3D. Two different wings are not checked for overlap: that is the crew's model, not the layout.
   - **TypeScript = Rust is not a registered property.** The layout math (`radial`, the twist, the cell corners) needs
     trigonometry, which this Lean project (core only, no Mathlib) cannot state, so no Lean leg exists for it: it is
@@ -593,9 +595,10 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
     registered property: it needs trigonometry the Lean project cannot state.
   - What Bevy draws (meshes, light, colour) is not checked. Picking is checked by proptests and the headless smoke
     test (`viz-rs/tests/parity.rs` mod crew, `tests/scene_smoke.rs`): a side click picks its parcel; hull, hub, spine,
-    spokes and blocks in front pick nothing; the world ray goes through the turning root's inverse. Bevy's own
+    spokes and blocks in front pick nothing; a click on a plant module picks the room of the deck it lands on; the world
+    ray goes through the turning root's inverse. Bevy's own
     `viewport_to_world` is not exercised (no render target headless). Not a registered property (Rust only), on the
-    published Genesis only.
+    published Genesis and the Genesis with its plant (2026-12-07) only.
   - The camera preset is presentation, not a registered property: the stateful store test checks the live Bevy view
     always shows the preset last chosen (told on mount when chosen before), as a check without its own TLA+/Lean.
   - TLA+ bounds for `CrewView`: 2 parcels (every subset as the enterable list), 3 boxes handed over in a page,
