@@ -30,7 +30,8 @@ SKILL_DESCRIPTION_MAX = 200
 SKILL_INSTRUCTIONS_MAX = 1000
 #: The settings a chat may ask to change (the app applies them, after the owner's yes), how each is
 #: said, the answer that confirms, and the other one.
-SETTINGS = {"provider": "what I think with", "model": "my model", "join_grid": "joining the Grid"}
+SETTINGS = {"provider": "what I think with", "model": "my model", "join_grid": "joining the Grid",
+            "connector_on": "a connector", "connector_off": "a connector"}
 SETTING_YES = "Yes, change it"
 SETTING_NO = "No"
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}")
@@ -67,14 +68,15 @@ def _limit(raw: Any) -> int:
     return max(1, min(raw, MEMORY_MAX)) if isinstance(raw, int) and not isinstance(raw, bool) else 10
 
 
-def configured_connectors(home: str | Path | None) -> list[str]:
-    """The names in ``NOUS_HOME/mcp.json`` that have a command, sorted; none without the file."""
+def configured_connectors(home: str | Path | None) -> list[tuple[str, bool]]:
+    """The names in ``NOUS_HOME/mcp.json`` that have a command, sorted, each with whether the owner
+    switched it off (any ``disabled`` other than ``false``); none without the file."""
     if not home:
         return []
     try:
         servers = json.loads((Path(home) / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]
         return sorted(
-            name for name, s in servers.items()
+            (name, s.get("disabled", False) is not False) for name, s in servers.items()
             if CONNECTOR_NAME.fullmatch(name) and isinstance(s, dict)
             and isinstance(s.get("command"), str) and s["command"].strip())
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -187,7 +189,8 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
 
     def my_connectors(_: dict[str, Any]) -> str:
         # this Brain starts none of the owner's connectors (the Rust Brain does), so none is running
-        return _out([{"name": n, "running": False} for n in configured_connectors(handler._nous_home)])
+        return _out([{"name": n, "running": False, **({"off": True} if off else {})}
+                     for n, off in configured_connectors(handler._nous_home)])
 
     def ask_owner(inp: dict[str, Any]) -> str:
         question = inp.get("question")
@@ -214,7 +217,14 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
     def my_settings_set(inp: dict[str, Any]) -> str:
         setting, value = inp.get("setting"), inp.get("value")
         if not isinstance(setting, str) or setting not in SETTINGS:
-            raise ValueError("setting must be provider, model or join_grid")
+            raise ValueError("setting must be provider, model, join_grid, connector_on or connector_off")
+        if setting in ("connector_on", "connector_off"):
+            # P-CONNSET-01: only a connector the owner set up, and only to the other state.
+            on = setting == "connector_on"
+            if (value, on) not in configured_connectors(handler._nous_home):
+                raise ValueError(f"value must be a connector that is {'off' if on else 'on'} now (see my_connectors)")
+            propose(setting, value, f"Turn {'on' if on else 'off'} the connector {value}? Your Brain restarts to apply it.")
+            return "Asked. Your human's answer comes in their next message; stop here."
         allowed = {"provider": ("ollama", "claude"), "join_grid": ("on", "off")}.get(setting)
         if allowed is not None:
             if value not in allowed:
@@ -272,8 +282,10 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
     if propose is not None:
         reg.register(ToolSpec(
             "my_settings_set",
-            "Ask your human to change one of your settings: provider (ollama or claude), model, or "
-            "join_grid (on or off). Nothing changes unless they say yes.",
+            "Ask your human to change one of your settings: provider (ollama or claude), model, "
+            "join_grid (on or off), or connector_on / connector_off with the name of a connector "
+            "my_connectors shows (adding or removing one is theirs to do in the app). Nothing changes "
+            "unless they say yes.",
             _schema({"setting": {"type": "string", "enum": list(SETTINGS)}, "value": {"type": "string", "maxLength": 100}},
                     ["setting", "value"]),
         ), my_settings_set)

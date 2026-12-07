@@ -498,15 +498,25 @@ impl Brain {
         Value::Object(answer)
     }
 
-    /// `[{"name", "running"}]` of the configured connectors, as `my_connectors` and `/local/tools` say it.
+    /// The connectors of `NOUS_HOME/mcp.json`, each with whether it is switched off.
+    pub fn connectors_configured(&self) -> Vec<(String, bool)> {
+        crate::own_tools::configured_connectors(self.nous_home.get().map(|p| p.as_path()))
+    }
+
+    /// `[{"name", "running"}]` of the configured connectors, as `my_connectors` and `/local/tools` say it;
+    /// one the owner switched off also has `"off": true`.
     pub fn connector_status(&self) -> Value {
         let started = self.connectors.get();
         Value::List(
-            crate::own_tools::configured_connectors(self.nous_home.get().map(|p| p.as_path()))
+            self.connectors_configured()
                 .into_iter()
-                .map(|name| {
+                .map(|(name, off)| {
                     let up = started.is_some_and(|c| c.running(&name));
-                    Value::Object(vec![("name".into(), Value::Str(name)), ("running".into(), Value::Bool(up))])
+                    let mut row = vec![("name".to_string(), Value::Str(name)), ("running".to_string(), Value::Bool(up))];
+                    if off {
+                        row.push(("off".to_string(), Value::Bool(true)));
+                    }
+                    Value::Object(row)
                 })
                 .collect(),
         )
@@ -584,7 +594,11 @@ impl Brain {
                 // the owner's own words confirm it; no model call, the app applies it
                 let said = crate::own_tools::SETTINGS.iter().find(|(n, _)| *n == setting).map_or(setting.as_str(), |(_, s)| s);
                 emit(Value::Object(vec![("type".into(), Value::Str("setting".into())), ("setting".into(), Value::Str(setting.clone())), ("value".into(), Value::Str(value.clone()))]));
-                let reply = format!("I asked the app to change {said} to {value}.");
+                let reply = match setting.as_str() {
+                    "connector_on" => format!("I asked the app to turn on the connector {value}."),
+                    "connector_off" => format!("I asked the app to turn off the connector {value}."),
+                    _ => format!("I asked the app to change {said} to {value}."),
+                };
                 let content = chat::memory_content(&request.text, &reply);
                 if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
                     return (ChatAnswer::Crash, Vec::new());
