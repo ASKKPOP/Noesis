@@ -180,24 +180,56 @@ jobs:
           NOESIS_BRAIN_RS_REPLAY_BIN: ${{ github.workspace }}/brain-rs/target/release/noesis-brain-replay
         run: uv run --frozen pytest -q ${{ matrix.tests }}
 
+  # The Rust Brain's tests run in four jobs at once. As one job they took 20 to 50 minutes, depending
+  # on the runner, and passed its 35 minute limit (2026-12-07). This job: the library (with `pq`, which
+  # the server turns on), the server's unit and doc tests, and clippy. brain-rs-server: server/tests.
   brain-rs:
     name: brain-rs (cargo test, parity fixtures)
     runs-on: ubuntu-latest
-    # The property suites run ~1,000 generated cases each; the job passed 15 minutes on 2026-12-05.
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Rust toolchain
         run: rustc --version && cargo --version
 
-      - name: Brain-rs tests
+      - name: Brain-rs library tests
         working-directory: brain-rs
-        run: cargo test --locked
+        run: cargo test --locked -p noesis-brain --features pq
+
+      - name: Brain-rs server unit and doc tests
+        working-directory: brain-rs
+        run: |
+          cargo test --locked -p noesis-brain-server --lib --bins
+          cargo test --locked -p noesis-brain-server --doc
 
       - name: Brain-rs lint (clippy, warnings are errors)
         working-directory: brain-rs
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  # Every file in brain-rs/server/tests, dealt out in turn over the shards, so a new file is picked up
+  # with no edit here. To add a shard, add its number to the list.
+  brain-rs-server:
+    name: brain-rs server tests (shard ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: rustc --version && cargo --version
+
+      - name: Brain-rs server tests
+        working-directory: brain-rs
+        run: |
+          tests=$(ls server/tests/*.rs | LC_ALL=C sort | awk -v shard=${{ matrix.shard }} -v of=${{ strategy.job-total }} \
+            'NR % of == shard { sub(".*/", ""); sub("[.]rs$", ""); printf "--test %s ", $0 }')
+          test -n "$tests"
+          cargo test --locked -p noesis-brain-server $tests
 
   viz-rs:
     name: viz-rs (Bevy world map — cargo test + WASM build)
