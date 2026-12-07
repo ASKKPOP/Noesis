@@ -160,6 +160,22 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 109 — 2026‑12‑06 · a law that cannot be stored is not made; a config edit wins (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (zone law, voting). Operator: “fix” the two limits of Session 108.</p>
+  <ul>
+    <li><b>Failed writes</b>: every law change is written first and made only if that worked. A vote stays open until its law is stored; an operator change is refused with <code>law_not_saved</code>.</li>
+    <li><b>Config edits</b>: each row records the founding law it was made over (migration 106); an edit made later wins and the row is marked superseded, kept and logged.</li>
+    <li><b>Also</b>: a bill the table could never hold (id over 255 characters, half a surrogate pair, nesting past 64) is no longer a law, or its vote would stay open for ever.</li>
+    <li><b>Left</b>: a crash exactly between storing a passed law and closing its vote recounts the vote on the next boot; a config override is logged on the server, not in the audit chain.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean                  PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-01..03 Synced                              kept_after_any_changes             10,000 x 10          TLA+, PBT (changes not one at a time)
+P-LAWKEEP-04    OnlySavedInForce, TalliedWasSaved    unsaved_changes_nothing            10,000 x 10          TLA+ (failure applied, vote closed unsaved), PBT (applied before saved, vote closed unsaved)
+P-LAWKEEP-05    StaleNeverApplied, Synced            edit_wins, edit_wins_for_good      10,000 x 10          TLA+ (edit ignored, not marked), Lean (not marked), PBT (both)
+TLC bounds: 2 ids, 2 versions, 3 changes, 3 restarts, 2 config edits, 1 failed write: 567,989 states generated, 165,992 distinct, 2 clean runs.
+Real MySQL 8.0: migrations to 106; restarts, a refused unsaved law, a config edit and its undoing (check-governance-real-mysql).</pre>
+
   <h2>Session 108 — 2026‑12‑06 · a law survives a Grid restart (D‑LAW‑01)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (zone law, voting). Operator: “Yes, fix it”.</p>
   <ul>
