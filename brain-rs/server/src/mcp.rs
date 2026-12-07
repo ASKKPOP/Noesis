@@ -132,11 +132,16 @@ async fn connect(server: &Server, home: &Path, uv: Option<&str>, start: Duration
     }
     let mut child = cmd.spawn().map_err(|e| format!("could not start {prog}: {e}"))?;
     let (stdin, stdout, stderr) = (child.stdin.take().unwrap(), child.stdout.take().unwrap(), child.stderr.take().unwrap());
+    let name = server.name.clone();
     tokio::spawn(async move {
-        // stderr is drained and dropped (a full pipe would block the server)
+        // stderr is drained (a full pipe would block the server) and dropped, but for the built-in tools
+        // connector's own note on why run_code is on or off (P-TOOLNOTE-02)
         let mut r = BufReader::new(stderr);
         let mut sink = Vec::new();
         while r.read_until(b'\n', &mut sink).await.map(|n| n > 0).unwrap_or(false) {
+            if let Some(note) = mcp::stderr_note(&name, &String::from_utf8_lossy(&sink)) {
+                eprintln!("[Brain] {note}");
+            }
             sink.clear();
         }
     });

@@ -46,17 +46,6 @@ export const SYSTEM_NAV: readonly { section: string; items: readonly SystemNavIt
             { label: 'World map', href: '/console/map', icon: 'console', app: 'steward' },
         ],
     },
-    {
-        section: 'LOCAL ADMIN',
-        items: [
-            { label: 'Overview', href: '/console/admin', icon: 'console', app: 'steward' },
-            { label: 'Setup & config', href: '/console/admin/setup', icon: 'console', app: 'steward' },
-            { label: 'Monitoring', href: '/console/admin/audit', icon: 'console', app: 'steward' },
-            { label: 'Nous chat', href: '/console/admin/chat', icon: 'console', app: 'steward' },
-            { label: 'Skills & APIs', href: '/console/admin/skills', icon: 'console', app: 'steward' },
-            { label: 'Local AI', href: '/console/system/local-ai', icon: 'console', app: 'steward' },
-        ],
-    },
 ];
 
 /** The hrefs of the entries one app serves: the only entries that app may light. */
