@@ -78,6 +78,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var workingWords: [String] = WorkingWords.all
     @Published private(set) var workingSince = Date()
     @Published var startProblem: String?
+    /// A connector the owner confirmed in chat that needs secret values: Chat opens the Add connector sheet
+    /// filled in with it, and nothing is written until the owner types the values and clicks Add.
+    @Published var connectorToAdd: Connectors.Connector?
     /// Why the Brain is not up right now while it is meant to be, and what the app is doing about it.
     @Published private(set) var brainNotice: String?
     /// Set while the local model server does not answer.
@@ -421,6 +424,7 @@ final class AppModel: ObservableObject {
                     switch event {
                     case .plan(let steps): self.livePlan = PlanStep.shown(steps)
                     case .setting(let setting, let value): turn.setting = (setting, value)
+                    case .connector(let change): turn.connector = change
                     case .ask(_, let offered): turn.choices = offered.isEmpty ? nil : offered
                     case .stopped: turn.stopped = true
                     case .reply(let reply):
@@ -451,6 +455,7 @@ final class AppModel: ObservableObject {
             waitingForReply = false
             stopping = false
             if let change = turn.setting { applyChatSetting(change.0, change.1) }
+            if let change = turn.connector { applyChatConnector(change) }
             saveMessages()
         }
     }
@@ -467,10 +472,56 @@ final class AppModel: ObservableObject {
         case .success(let changed):
             guard changed != settings else { return }
             settings = changed
-            if brain.isRunning {
-                brain.stop()
-                startProblem = launchBrain()
+            restartRunningBrain()
+        }
+    }
+
+    private func restartRunningBrain() {
+        guard brain.isRunning else { return }
+        brain.stop()
+        startProblem = launchBrain()
+    }
+
+    /// Where this Nous's `mcp.json` lives, and its Keychain service (as the Connectors pane has them).
+    private var connectorHome: URL { BrainEnv.home(configPath: BrainLaunch.configFile(settings)) }
+    private var connectorService: String { Connectors.keychainService(nous: nousName) }
+
+    /// The connector names `mcp.json` lists now.
+    var connectorNames: [String] { Connectors.list(Connectors.read(home: connectorHome)).map(\.name) }
+
+    /// Apply a connector change the owner confirmed in chat (P-CHATCONN-03); connectors are read at Brain start.
+    private func applyChatConnector(_ change: ChatConnector.Change) {
+        let doc = Connectors.read(home: connectorHome)
+        switch ChatConnector.apply(doc, change) {
+        case .failure(let refused):
+            messages.append(ChatMessage(role: .problem, text: refused.why))
+        case .success(.needsSecrets(let c)):
+            connectorToAdd = c
+        case .success(.written(let next, let gone)):
+            do {
+                try Connectors.write(next, home: connectorHome)
+            } catch {
+                messages.append(ChatMessage(role: .problem, text: "Could not write mcp.json: \(error.localizedDescription)"))
+                return
             }
+            for s in gone { Keychain.delete(account: s, service: connectorService) }
+            switch change {
+            case .add(let name, _, _, _): messages.append(ChatMessage(role: .nous, text: "Added the connector \(name)."))
+            case .remove(let name): messages.append(ChatMessage(role: .nous, text: "Removed the connector \(name)."))
+            }
+            restartRunningBrain()
+        }
+    }
+
+    /// The owner finished the Add connector sheet opened from chat: save as the pane does, then restart.
+    func saveChatConnector(_ c: Connectors.Connector, _ values: [String: String]) {
+        switch Connectors.save(c, values: values, to: Connectors.read(home: connectorHome), home: connectorHome, service: connectorService) {
+        case .failure(let failed):
+            messages.append(ChatMessage(role: .problem, text: failed.why))
+        case .success:
+            messages.append(ChatMessage(role: .nous, text: "Added the connector \(c.name)."))
+            saveMessages()
+            restartRunningBrain()
         }
     }
 
@@ -510,6 +561,7 @@ final class AppModel: ObservableObject {
 private final class TurnState {
     var choices: [String]?
     var setting: (String, String)?
+    var connector: ChatConnector.Change?
     var stopped = false
     var answered = false
 }

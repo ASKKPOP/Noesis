@@ -85,6 +85,7 @@ import Verification.ChatJournal
 import Verification.ChatPlan
 import Verification.ChatLibrary
 import Verification.ChatSetting
+import Verification.ChatConnector
 import Verification.ConnectorSwitch
 import Verification.LocalTools
 import Verification.ChatNoTools
@@ -132,4 +133,5 @@ import Verification.BrainWait
 import Verification.ToolNote
 import Verification.ChatResearch
 import Verification.OperatorServices
+import Verification.SystemOps
 import Verification.WikiTables

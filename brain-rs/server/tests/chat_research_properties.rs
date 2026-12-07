@@ -38,10 +38,12 @@ fn runner(name: &str) -> TestRunner {
     TestRunner::new_with_rng(Config { cases, failure_persistence: None, ..Config::default() }, TestRng::from_seed(RngAlgorithm::ChaCha, &bytes))
 }
 
-const OWN: [&str; 14] = ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list",
-    "memory_search", "my_skills", "my_skill_learn", "my_connectors", "ask_owner", "plan_set", "my_settings_set"];
+const OWN: [&str; 16] = ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list",
+    "memory_search", "my_skills", "my_skill_learn", "my_connectors", "ask_owner", "plan_set", "my_settings_set", "my_connector_add",
+    "my_connector_remove"];
 /// Tools that need input or end the turn: not routing cases.
-const NOT_PICKED: [&str; 6] = ["ask_owner", "plan_set", "my_settings_set", "goal_drop", "goal_add", "reminder_set"];
+const NOT_PICKED: [&str; 8] =
+    ["ask_owner", "plan_set", "my_settings_set", "my_connector_add", "my_connector_remove", "goal_drop", "goal_add", "reminder_set"];
 const RESEARCH_NAMES: [&str; 6] = ["web_search", "web_fetch", "run_code", "goals_list", "dues_pay", "cafe_x"];
 const GRID_NAMES: [&str; 5] = ["civic_account", "dues_pay", "cafe_x", "web_search", "goals_list"];
 

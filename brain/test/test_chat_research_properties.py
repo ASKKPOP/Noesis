@@ -98,7 +98,7 @@ def test_p_chatresearch_01_offered_routed_labelled(on_grid: bool, catalog: list[
     grid_names = [n for n, _ in catalog] if usable else []
     want = expected(OWN, research, grid_names)
     pick = want[pick_at % len(want)] if pick_at < 30 else None
-    if pick in ("ask_owner", "plan_set", "my_settings_set", "goal_drop", "goal_add", "reminder_set"):
+    if pick in ("ask_owner", "plan_set", "my_settings_set", "my_connector_add", "my_connector_remove", "goal_drop", "goal_add", "reminder_set"):
         pick = None  # tools that need input or end the turn: not routing cases
     model = _Model(pick)
     h.llm = model
