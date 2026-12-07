@@ -1040,3 +1040,7 @@ Builder PR 123: halls held to interior.reach (P-REACH-06); the Polis chamber gal
 re-spaced first (run x8vqads8hwsv, Genesis 9e46afd). Run jmngdilj7h9w, Genesis f59d288: address plates, status lights
 and edge lights mirrored onto each wing's other side (+481). Plan C waits: wing F's nine rooms no longer fit the
 four-module plan as chosen. No research page changed.
+
+2026-12-07 (studio) Plan C built: Genesis plant rooms moved from wing F into four plant modules beside the power
+plant (12 rooms P-01-d1..P-04-d3), wing F's nine parcels closed (zone null). Builder PRs 126, 127; Genesis 8452f4c;
+D-V3-53; properties P-PLANT-01..04, P-UPG-04. Consulted genesis-space-definitions; no research page changed.

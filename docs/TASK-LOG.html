@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · plan C: the plant rooms beside the power plant, wing F closed</h2>
+  <p class="sub">Class A (the move and the upgrade happen over time) and B (the room geometry and the re-laying). Operator, 2026‑12‑04: “Move to the centre”, “12 rooms”; relayed 2026‑12‑07: “tell studio to land plan C now”. Told the first Mac on the stack (#519, #529). Decision D‑V3‑53.</p>
+  <ul>
+    <li><b>Release A</b> (builder PR 126): <code>structure/plant.json</code>, four plant modules at the quarter turns beside the power plant, 12 parcels <code>P-01-d1</code>…<code>P-04-d3</code>; checker rule <code>structure.plant</code>; a parcel may have no zone (a closed shell: no room file, no open room, no definition). Skeleton upgrade, Genesis <code>502d5f7</code>.</li>
+    <li><b>The move</b>: run <code>s5ked4kfyca5</code>, Genesis <code>72accd4</code>: wing F’s nine rooms re-laid into the 12 plant rooms, 3,223 parts in, 3,255 out (32 long runs cut at a room end), none lost, invented or changed in total length (audit on the files read back); 27 parts added; the nine wing F room files deleted; the Power Hall feeds the modules with two feeders (13 in all, 19.68 of 32 MW). Run <code>q9i7vxgyl1im</code>, Genesis <code>14b008c</code>: three signs fixed.</li>
+    <li><b>Release B</b> (builder PR 127): wing F’s nine parcels closed by a skeleton upgrade, Genesis <code>8452f4c</code>; live checked twice: 127 parcels, 0 failed of 2,433, 118 definitions published again.</li>
+    <li><b>Checked</b> (models are models; only the tests run the code): P‑PLANT‑01…04 — TLA+ PlantMove 462,352 states, depth 14, with liveness; Lean <code>Plant.lean</code> 17 theorems; fast-check 10,000 cases × 10 seeds (1,000 for P‑PLANT‑04). P‑UPG‑04 — TLA+ ZoneClose 110,025 states and ZoneCloseLive; Lean <code>ZoneClose.lean</code> 6 theorems; fast-check 10,000 cases × 10 seeds. Each leg broken once and caught. Builder suite 786 passed, twice.</li>
+    <li><b>Not done</b>: wing F’s 109 hull parts that name a parcel still stand; the modules have no hull parts; the object meta index does not know the plant; the first Mac’s readers of the new rooms and the guide deploy are the first Mac’s (Noesis PR 393).</li>
+    <li><b>My errors</b>: I wrote a temporary test file into the builder’s main checkout (removed); the first move cut a crosswise pipe and split parts from their machine (fixed before any land); three published signs were wrong after the move (fixed by a second land); the first three CI runs of PR 126 failed on a 5 s test limit.</li>
+    <li>Wiki: <code>wiki/1-design/decisions.md</code> (D‑V3‑53), <code>wiki/2-concepts/city/grid.md</code>, <code>parcel-definitions.md</code>; report <code>docs/reports/genesis-space-definitions-2026-12-03</code>; viewer and map page copies in <code>docs/grids/</code>.</li>
+  </ul>
   <h2>studio — 2026‑12‑07 · Genesis pass 16: halls, plant rooms, spine and hub hull</h2>
   <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker; no Grid, Brain, dashboard or builder code). Operator: “keep going genesis building”. The first Mac was told on the stack (#511).</p>
   <ul>

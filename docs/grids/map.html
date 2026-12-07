@@ -268,7 +268,16 @@ function guideLayout(model) {
     if (theta < 0) theta += 360;
     return { w: w, id: w.id, zone: guideStr(w.zone), theta: theta, x0: start, x1: Math.max(start + L, res.end), L: L, W: W, placed: res.placed, i: i };
   });
-  var orphanList = parcels.filter(function (p) { return !wingById[(p.address || {}).wing]; });
+  // the plant modules (model.plant): one strip, a module per section, a deck per row; its rooms have no wing file
+  var plant = model.plant && typeof model.plant === 'object' && guideArr(model.plant.modules).length ? model.plant : null;
+  var plantList = plant ? parcels.filter(function (p) { return (p.address || {}).wing === 'P' && !wingById.P; }) : [];
+  if (plantList.length) {
+    var pn = guideArr(plant.modules).length, pLen = guidePos(plant.length, 100), pL = pn * pLen, pStart = guideNum(plant.xc, 0) - pL / 2;
+    var pw = { id: 'P', zone: 'infrastructure', decks: guideNum(plant.decks, 0), decksOpen: guideNum(plant.decks, 0), sections: pn, xc: guideNum(plant.xc, 0) };
+    var pres = place(plantList, pStart, pL, pn, null);
+    strips.push({ w: pw, id: 'P', zone: 'infrastructure', theta: 0, x0: pStart, x1: Math.max(pStart + pL, pres.end), L: pL, W: guidePos(plant.width, 20), placed: pres.placed, i: strips.length, plant: true });
+  }
+  var orphanList = parcels.filter(function (p) { return !wingById[(p.address || {}).wing] && plantList.indexOf(p) < 0; });
   if (orphanList.length) {
     var oStart = isFinite(sx0) ? sx0 : 0;
     var res = place(orphanList, oStart, 0, 0, null);
@@ -312,7 +321,7 @@ function guideLayout(model) {
     deckRows.sort(function (a, b) { return a.y - b.y; });
     s.placed.forEach(function (q) {
       var p = q.p, id = guideStr(p.id) || ((s.id || 'room') + '-' + q.deck), v = p.volume || {};
-      var zone = guideStr(p.zone) || s.zone || 'other', home = zone === 'residential';
+      var zone = p.zone === null ? 'closed' : guideStr(p.zone) || s.zone || 'other', home = zone === 'residential'; // zone null: a closed shell, not for use
       var c = home ? null : contents[id]; // a home is its Nous's: never its sign or contents, whatever the file holds
       rooms.push({
         id: unique(id), kind: 'parcel', home: home, name: (c && c.sign) || id, zone: zone,
@@ -324,7 +333,7 @@ function guideLayout(model) {
     });
     var spokes = w ? guideArr(model.spokes).filter(function (k) { return k && k.wing === w.id && isFinite(k.u); })
       .map(function (k) { return { id: guideStr(k.id), x: guideNum(w.xc, 0) + Math.max(-1, Math.min(1, k.u)) * s.L / 2, elevator: k.elevator === true }; }) : [];
-    wingsOut.push({ id: s.id, zone: s.zone, other: !!s.other, x: s.x0, y: s.y, w: s.x1 - s.x0, h: s.H, side: s.side, spokes: spokes, deckRows: deckRows,
+    wingsOut.push({ id: s.id, zone: s.zone, other: !!s.other, plant: !!s.plant, x: s.x0, y: s.y, w: s.x1 - s.x0, h: s.H, side: s.side, spokes: spokes, deckRows: deckRows,
       sections: w ? Math.max(0, Math.floor(guideNum(w.sections, 0))) : 0,
       deckPlan: w ? guideArr(w.deckPlan).filter(function (x) { return x && guideNum(x.deck, 0) > 0 && guideNum(x.sections, 0) > 0; }).map(function (x) { return { deck: Math.floor(guideNum(x.deck, 0)), sections: Math.floor(guideNum(x.sections, 0)), length: guidePos(x.length, 0) }; }) : [],
       decks: w ? Math.max(0, Math.floor(guideNum(w.decks, 0))) : 0, decksOpen: w ? Math.max(0, Math.floor(guideNum(w.decksOpen, 0))) : 0 });
@@ -510,13 +519,13 @@ function guideSearch(rooms, q) {
         sv('rect', { x: w.x, y: d.y, width: w.w, height: d.h, rx: 1.5, fill: 'var(--band)', opacity: 0.6 }, gBase);
         label(gBase, w.x - 6, d.y + d.h / 2, 'Floor ' + d.deck, 10, 'dl', 90);
       });
-      var name = w.other ? 'Rooms outside any wing' : 'Wing ' + w.id + ' · ' + pretty(w.zone) + (w.decks ? ' · ' + w.decks + ' floors' : '');
+      var name = w.other ? 'Rooms outside any wing' : w.plant ? 'Plant modules · ' + pretty(w.zone) + (w.decks ? ' · ' + w.decks + ' floors' : '') : 'Wing ' + w.id + ' · ' + pretty(w.zone) + (w.decks ? ' · ' + w.decks + ' floors' : '');
       var ly = w.side === 'top' ? w.y - 10 : w.y + w.h + 18;
       label(gBase, w.x, ly, name, 13, 'wl', w.w * 0.7).setAttribute('text-anchor', 'start');
       if (!w.other) { // toward the hub: the arrow points at the spine band
         var ax = w.x + w.w - 70, dir = w.side === 'top' ? 1 : -1, ay = w.side === 'top' ? w.y + w.h + 22 : w.y - 22;
         sv('path', { d: 'M' + (ax - 6) + ' ' + (ay - 6 * dir) + 'L' + (ax + 6) + ' ' + (ay - 6 * dir) + 'L' + ax + ' ' + (ay + 7 * dir) + 'Z', class: 'arrow' }, gBase);
-        label(gBase, ax + 12, ay + 3, 'toward hub', 9, 'wl', 80).setAttribute('text-anchor', 'start');
+        label(gBase, ax + 12, ay + 3, w.plant ? 'toward spine' : 'toward hub', 9, 'wl', 80).setAttribute('text-anchor', 'start');
         // the spoke runs on through the stack; an elevator stops at every deck
         w.spokes.forEach(function (p) {
           sv('line', { x1: p.x, x2: p.x, y1: farY, y2: nearY, stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3', opacity: 0.5, 'vector-effect': 'non-scaling-stroke' }, gOver);
