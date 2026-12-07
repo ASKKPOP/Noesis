@@ -2,7 +2,7 @@
  "source": "https://noesiis.com/grids/data/genesis.json",
  "commit": "c63378a2fc569e027925b75635486247ec24c795",
  "plan_c_commit": "8452f4cbe2b3b8c95287dd85a8d25e272bafc618",
- "derived": "Wings P and F exactly as published at plan_c_commit (crew plan C landed 2026-12-07, studio #529): plant rooms P-01..P-04 (zone infrastructure), wing F's rooms kept as shells with zone null and no offer. Every other room as published at commit. Since then the crew publishes every home ready_built and, from D-MAP-03, fewer rooms on decks 2 and 3; the Grid still sells Wing D build-yourself and opens 52 rooms per deck. That gap is open (operator's call), not part of plan C.",
+ "derived": "Wings P and F exactly as published at plan_c_commit (crew plan C landed 2026-12-07, studio #529): plant rooms P-01..P-04 (zone infrastructure), wing F's rooms kept as shells with zone null and no offer. Every other room as published at commit. Every home (Wings A and D) has offer ready_built, as published at plan_c_commit (the crew sells every Genesis home built, D-NH-16; the Grid follows since 2026-12-07). Still open (operator's call): from D-MAP-03 the crew draws fewer rooms on decks 2 and 3, while the Grid opens 52 rooms per deck; the other rooms here keep the older numbering.",
  "parcels": [
   {
    "id": "A-01-d1",
@@ -160,73 +160,73 @@
    "id": "D-01-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-02-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-03-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-04-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-05-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-06-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-07-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-08-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-09-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-10-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-11-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "D-12-d1",
    "wing": "D",
    "zone": "residential",
-   "offer": "build_yourself"
+   "offer": "ready_built"
   },
   {
    "id": "E-01-d1",
