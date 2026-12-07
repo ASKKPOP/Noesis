@@ -12,6 +12,7 @@ import type { GridServices } from '../server.js';
 import { NousRegistrationStore } from '../../portal-workflows/nous-registration-store.js';
 import { NOUS_REJECT_REASONS, type NousRejectReason } from '../../portal-workflows/nous-registration-types.js';
 import { NOESIS_OR_CIVIC_DID_RE as DID_RE } from '../../util/id-patterns.js';
+import { notify } from '../../operator-services/notifications.js';
 
 export function registerPortalNousApprovalRoutes(app: FastifyInstance, services: GridServices): void {
     const grid = services.gridName ?? 'genesis';
@@ -33,6 +34,7 @@ export function registerPortalNousApprovalRoutes(app: FastifyInstance, services:
             if (typeof req.body?.civic_oath_signature !== 'string' || req.body.civic_oath_signature.length === 0) return reply.code(400).send({ error: 'missing_oath' });
             const targetGrid = typeof req.body?.target_grid_id === 'string' && req.body.target_grid_id.trim() ? req.body.target_grid_id.trim() : grid;
             const r = await new NousRegistrationStore(pool, audit).request({ type, registrantDid: registrant, nousDid, targetGrid, tick: tick() });
+            void notify(services, 'nous_registration.filed', { request_id: r.requestId, nous_type: type, nous_did: nousDid });
             return reply.code(201).send({ status: 'requested', request_id: r.requestId });
         },
     );

@@ -10,6 +10,9 @@
  *   P-SESSION-01  a token is accepted only if this Grid created it and it has not expired or been revoked.
  *   P-SESSION-02  the claims returned are exactly the claims stored when it was created.
  *   P-SESSION-03  revoking a token (sign-out) ends it at once; other sessions are untouched.
+ *
+ * A signed-in person may also list and end their own sessions by id hash (D-SITE-03, P-SESS-01..03):
+ * `listSessionsOf` and `revokeSessionHash` below; the decisions live in operator-services/sessions.ts.
  */
 
 import { createHash, randomBytes } from 'node:crypto';
@@ -25,12 +28,17 @@ export const SESSION_TTL_S = 24 * 60 * 60;
 
 interface Row { claims: SessionClaims; expiresAtMs: number }
 
+/** One stored session: the SHA-256 of its token, what it carries and when it ends. */
+export interface StoredSession extends Row { idHash: string }
+
 /** Where sessions live: MySQL on a Grid with a database, memory otherwise (tests, local runs). */
 export interface SessionBackend {
     put(idHash: string, row: Row): Promise<void>;
     get(idHash: string): Promise<Row | null>;
     delete(idHash: string): Promise<void>;
     prune(nowMs: number): Promise<void>;
+    /** The sessions whose claims name `did` and that end after `nowMs` (D-SITE-03). */
+    listByDid(did: string, nowMs: number): Promise<StoredSession[]>;
 }
 
 export function memoryBackend(): SessionBackend {
@@ -40,6 +48,10 @@ export function memoryBackend(): SessionBackend {
         async get(h) { const r = rows.get(h); return r ? { claims: structuredClone(r.claims), expiresAtMs: r.expiresAtMs } : null; },
         async delete(h) { rows.delete(h); },
         async prune(now) { for (const [h, r] of rows) if (r.expiresAtMs <= now) rows.delete(h); },
+        async listByDid(did, now) {
+            return [...rows].filter(([, r]) => r.claims['did'] === did && r.expiresAtMs > now)
+                .map(([idHash, r]) => ({ idHash, claims: structuredClone(r.claims), expiresAtMs: r.expiresAtMs }));
+        },
     };
 }
 
@@ -64,6 +76,19 @@ export function mysqlBackend(pool: Pool): SessionBackend {
         },
         async delete(h) { await pool.query('DELETE FROM portal_sessions WHERE id_hash = ?', [h]); },
         async prune(now) { await pool.query('DELETE FROM portal_sessions WHERE expires_at_ms <= ? LIMIT 500', [now]); },
+        async listByDid(did, now) {
+            // Live rows are few (pruned as they end); the DID is read out of the stored claims.
+            const [rows] = (await pool.query(
+                `SELECT id_hash, claims, expires_at_ms FROM portal_sessions
+                 WHERE expires_at_ms > ? AND JSON_UNQUOTE(JSON_EXTRACT(claims, '$.did')) = ?`,
+                [now, did],
+            )) as [Array<{ id_hash: string; claims: unknown; expires_at_ms: number | string }>, unknown];
+            return rows.map((r) => ({
+                idHash: r.id_hash,
+                claims: (typeof r.claims === 'string' ? JSON.parse(r.claims) : r.claims) as SessionClaims,
+                expiresAtMs: Number(r.expires_at_ms),
+            }));
+        },
     };
 }
 
@@ -113,4 +138,19 @@ export async function readSession(token: unknown): Promise<{ payload: SessionCla
 export async function revokeSession(token: unknown): Promise<void> {
     if (typeof token !== 'string' || !TOKEN_RE.test(token)) return;
     await backend.delete(hashOf(token));
+}
+
+/** The id hash of a well-formed token, else null (the request's own session, D-SITE-03). */
+export function sessionIdHashOf(token: unknown): string | null {
+    return typeof token === 'string' && TOKEN_RE.test(token) ? hashOf(token) : null;
+}
+
+/** The live sessions of `did` (P-SESS-01). */
+export async function listSessionsOf(did: string): Promise<StoredSession[]> {
+    return backend.listByDid(did, clock());
+}
+
+/** End the session with this id hash (P-SESS-02). */
+export async function revokeSessionHash(idHash: string): Promise<void> {
+    await backend.delete(idHash);
 }

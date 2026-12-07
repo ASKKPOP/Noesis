@@ -30,6 +30,7 @@ import { ROUTE_DID_POLICY } from '../../src/api/policy.js';
 import { didDerivedEd25519X } from '../../src/api/routes/brain-token.js';
 import { startSession } from '../../src/api/portal/auth.js';
 import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/index.js';
+import { createOperatorServices } from '../../src/operator-services/index.js';
 import type { CivicDidRecord } from '../../src/civic-registry/index.js';
 
 const GRID_NAME = 'genesis';
@@ -170,6 +171,35 @@ function buildTestApp(opts: {
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
+
+describe('D-SITE-03 P-NOTIF-04 — a refused first Brain key tells the system users (brain_key.requested)', () => {
+    it('one notification per Brain per day, however often it is refused', async () => {
+        const operatorServices = createOperatorServices();
+        const app = buildServer({
+            clock: new WorldClock({ tickRateMs: 100_000 }), space: new SpatialMap(), logos: new LogosEngine(), audit: new AuditChain(),
+            gridName: GRID_NAME, registry: new NousRegistry(),
+            brainTokenStore: makeMockBrainTokenStore() as unknown as import('../../src/db/stores/brain-token-store.js').BrainTokenStore,
+            civicDidStore: makeMockCivicStore(undefined), operatorServices,
+        });
+        await app.ready();
+        try {
+            const now = Math.floor(Date.now() / 1000);
+            const { publicKeyJwk, signCanonical } = generateBrainKeyPair();
+            const payload = { brain_did: BRAIN_DID, civic_did: CIVIC_DID, public_key_jwk: publicKeyJwk, issued_at: now, expires_at: now + 86400, signature: signCanonical(BRAIN_DID, CIVIC_DID, publicKeyJwk, now, now + 86400) };
+            for (let i = 0; i < 3; i++) {
+                const res = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', payload });
+                expect(res.json()).toMatchObject({ error: 'brain_key_not_allowed' });
+            }
+            await new Promise((r) => setImmediate(r));
+            const list = await operatorServices.notifications.list(GRID_NAME, 'op:any', { limit: 50, unreadOnly: false, muted: new Set() });
+            expect(list.items.map((n) => n.kind)).toEqual(['brain_key.requested']);
+            expect(list.items[0]!.body).toContain(BRAIN_DID);
+        } finally {
+            await app.close();
+        }
+    });
+});
+
 
 describe('POST /api/v1/brain/token/register — happy path', () => {
     let app: FastifyInstance;

@@ -2280,4 +2280,81 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS system_operators`,
     },
+    {
+        // D-SITE-03: notifications for the system users of system.noesiis.com. recipient NULL: every
+        // system user. dedupe_key: at most one notification per key and Grid (NULL: no limit). Read
+        // state is one row per (notification, operator), never a flag on the notification.
+        version: 102,
+        name: 'system_notifications',
+        up: `
+            CREATE TABLE IF NOT EXISTS system_notifications (
+                id                     CHAR(36)     NOT NULL,
+                grid_name              VARCHAR(63)  NOT NULL,
+                kind                   VARCHAR(64)  NOT NULL,
+                title                  VARCHAR(160) NOT NULL,
+                body                   VARCHAR(600) NOT NULL,
+                link                   VARCHAR(255) NULL,
+                recipient_operator_id  VARCHAR(64)  NULL,
+                dedupe_key             VARCHAR(255) NULL,
+                created_at_ms          BIGINT       NOT NULL,
+                PRIMARY KEY (id),
+                UNIQUE KEY uq_system_notification_dedupe (grid_name, dedupe_key),
+                KEY idx_system_notifications_grid (grid_name, created_at_ms)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+            CREATE TABLE IF NOT EXISTS system_notification_reads (
+                notification_id  CHAR(36)    NOT NULL,
+                operator_id      VARCHAR(64) NOT NULL,
+                read_at_ms       BIGINT      NOT NULL,
+                PRIMARY KEY (notification_id, operator_id),
+                KEY idx_system_notification_reads_operator (operator_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: `DROP TABLE IF EXISTS system_notification_reads; DROP TABLE IF EXISTS system_notifications`,
+    },
+    {
+        // D-SITE-03: answers to support tickets, and when a ticket last changed (a reply, a close,
+        // a reopen; NULL: never since it was opened).
+        version: 103,
+        name: 'support_ticket_replies',
+        up: `
+            ALTER TABLE support_tickets ADD COLUMN updated_at_ms BIGINT NULL AFTER created_at;
+            CREATE TABLE IF NOT EXISTS support_ticket_replies (
+                seq            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                id             CHAR(36)        NOT NULL,
+                ticket_id      CHAR(36)        NOT NULL,
+                author         ENUM('operator','user') NOT NULL,
+                author_id      VARCHAR(255)    NOT NULL,
+                body           TEXT            NOT NULL,
+                created_at_ms  BIGINT          NOT NULL,
+                PRIMARY KEY (seq),
+                UNIQUE KEY uq_support_ticket_reply_id (id),
+                KEY idx_support_ticket_replies_ticket (ticket_id, created_at_ms)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS support_ticket_replies; ALTER TABLE support_tickets DROP COLUMN updated_at_ms`,
+    },
+    {
+        // D-SITE-03: the admin site's system settings (one JSON row per Grid, keys from the registry
+        // in operator-services/settings.ts) and each system user's own preferences.
+        version: 104,
+        name: 'system_settings_and_preferences',
+        up: `
+            CREATE TABLE IF NOT EXISTS system_settings (
+                grid_name      VARCHAR(63) NOT NULL,
+                settings       JSON        NOT NULL,
+                updated_at_ms  BIGINT      NOT NULL,
+                updated_by     VARCHAR(64) NOT NULL,
+                PRIMARY KEY (grid_name)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            CREATE TABLE IF NOT EXISTS operator_preferences (
+                grid_name      VARCHAR(63) NOT NULL,
+                operator_id    VARCHAR(64) NOT NULL,
+                muted_kinds    JSON        NOT NULL,
+                timezone       VARCHAR(64) NOT NULL,
+                updated_at_ms  BIGINT      NOT NULL,
+                PRIMARY KEY (grid_name, operator_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS operator_preferences; DROP TABLE IF EXISTS system_settings`,
+    },
 ];

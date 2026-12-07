@@ -31,6 +31,7 @@ import { setOwner, countActiveByOperator } from '../../operator/data/operator-br
 import { getQuotaLimit } from '../../operator/data/operator-quota-store.js';
 import { NOUS_OR_SYSTEM_DID_RE as BRAIN_DID_RE, CIVIC_DID_RE } from '../../util/id-patterns.js';
 import { admitVerified, type RefusalReason } from '../../immigration/border.js';
+import { notify } from '../../operator-services/notifications.js';
 
 function currentTick(services: GridServices): number {
     return services.clock?.state?.tick ?? 0;
@@ -225,7 +226,11 @@ export async function registerBrainTokenRoutes(
                     allowance: enrolled === null && !rowExists ? await store.getFirstKeyAllowance(brain_did) : null,
                     x: jwk['x'],
                 });
-                if (firstKey.kind === 'refuse') return reply.code(firstKey.status).send({ error: firstKey.error });
+                if (firstKey.kind === 'refuse') {
+                    // D-SITE-03: tell the administrators a Brain waits for an allowance (once a day per Nous).
+                    if (firstKey.error === 'brain_key_not_allowed') void notify(services, 'brain_key.requested', { brain_did, reason: 'first_key' }, { dedupeKey: `brain_key.first_key:${brain_did}:${new Date().toISOString().slice(0, 10)}` });
+                    return reply.code(firstKey.status).send({ error: firstKey.error });
+                }
                 // D-PQC-07: issued on the hybrid oath — the token row starts with that ML-DSA key bound.
                 issuedPq = civicRecord.existencePqPublicKeyJwk ?? null;
             }
@@ -332,7 +337,11 @@ export async function registerBrainTokenRoutes(
                 pub: pq_public_key_jwk.pub as string,
                 kid,
             });
-            if (verdict.kind === 'refuse') return reply.code(verdict.status).send({ error: verdict.error });
+            if (verdict.kind === 'refuse') {
+                // D-SITE-03: both signatures held and a key is bound: the Brain lost its key and asks for a rebind.
+                if (verdict.error === 'pq_key_already_bound') void notify(services, 'brain_key.requested', { brain_did, reason: 'pq_rebind' }, { dedupeKey: `brain_key.pq_rebind:${brain_did}:${new Date().toISOString().slice(0, 10)}` });
+                return reply.code(verdict.status).send({ error: verdict.error });
+            }
             if (verdict.kind === 'bind' && !(await store.bindPqKey(brain_did, pq_public_key_jwk, kid))) {
                 // Lost a race with another binding (or a revoke): answer by what is stored now.
                 const now = await store.getByDid(brain_did);
