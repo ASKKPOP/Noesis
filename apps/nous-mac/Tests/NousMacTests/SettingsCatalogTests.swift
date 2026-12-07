@@ -136,6 +136,26 @@ final class SettingsCatalogTests: XCTestCase {
         }
     }
 
+    /// Settings saved before Appearance and Notifications existed keep everything else and get the
+    /// defaults (system look, alerts on); a choice made is read back.
+    func testAppearanceAndAlertsAreSaved() throws {
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"httpPort": 9001, "keepNousRunningAfterQuit": false}"#.utf8))
+        XCTAssertEqual(old.appearance, .system)
+        XCTAssertTrue(old.alerts)
+        XCTAssertEqual(old.httpPort, 9001)
+        XCTAssertFalse(old.keepNousRunningAfterQuit)
+        var s = AppSettings()
+        s.appearance = .dark
+        s.alerts = false
+        let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(back, s)
+        XCTAssertEqual(back.appearance, .dark)
+        XCTAssertFalse(back.alerts)
+        XCTAssertNil(Appearance.system.nsAppearance)
+        XCTAssertEqual(Appearance.dark.nsAppearance?.name, .darkAqua)
+        XCTAssertEqual(Appearance.light.nsAppearance?.name, .aqua)
+    }
+
     func testExamples() {
         let all = SettingsCatalog.sections
         XCTAssertEqual(SettingsCatalog.search("", in: all), all)
