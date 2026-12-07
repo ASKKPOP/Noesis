@@ -183,8 +183,10 @@ jobs:
   brain-rs:
     name: brain-rs (cargo test, parity fixtures)
     runs-on: ubuntu-latest
-    # The property suites run ~1,000 generated cases each; the job passed 15 minutes on 2026-12-05.
-    timeout-minutes: 35
+    # The property suites run ~1,000 generated cases each, one test program after another: unoptimised,
+    # they took 30 minutes on 2026-12-07 and the job was cancelled at its 35-minute limit. They are built
+    # optimised (debug assertions and overflow checks stay on); the limit leaves room for slow runners.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -193,6 +195,8 @@ jobs:
 
       - name: Brain-rs tests
         working-directory: brain-rs
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: '2'
         run: cargo test --locked
 
       - name: Brain-rs lint (clippy, warnings are errors)
