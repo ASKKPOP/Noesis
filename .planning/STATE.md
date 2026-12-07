@@ -321,6 +321,12 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   - **Open follow-ups (tracked):** authenticated Brain-key rotation path (D-SEC-05); fixing the exact Police fine amount/duration at conviction time so `fine` regains monetary teeth (D-SEC-07). Both are latent-until-write-back-milestone (brain_tokens + civic_did_registry currently EMPTY in prod).
   - **DEPLOYED to prod 2026-07-10** (commit `a9dfa1f5`, `./deploy.sh grid` with `NOESIS_DEPLOY_KEY=~/.ssh/sierrabiolab-aws.pem` — the deploy.sh default key path is wrong). Prod fast-forwarded `a4d8bf9→a9dfa1f` (also carried the already-merged D-SEC-04 governance fix `fe9942c8` + PR #11 registry census). +0 migrations (code-only rebuild). Verified: `noesis-grid` container healthy, internal `/health` 200, public `https://api.noesiis.com/health` → 200 `{"status":"ok"}`, `https://noesiis.com` 200. The whole `x-operator-tier` header-trust class + the 3 QA-round auth findings are now closed in production.
 
+## One administration menu; system users managed on the site — BUILT 2026-12-06 (D-SITE-01, D-SITE-02)
+- Operator: "system management need one sight, do not make overcomplicate things"; "required system user add or delete with permission (do not fixed system management user)"; "stored system operator auth in .env, that is super user".
+- One menu: `system-nav.ts` is the whole site's menu in the dashboard and the steward (byte-identical, `scripts/check-system-nav-sync.mjs` in rig-invariants, P-SYSNAV-04).
+- System users: `GRID_OPERATOR_DIDS` entries are the fixed super users (grant source 'env'); a super user adds a person by noesiis.com email with a tier H1–H5 and removes added ones (`/api/v1/portal-manager/system-operators`, table `system_operators` migration 101, merged into the allowlist at boot). Audit `operator.system_operator_added/_removed` (allowlist 174 → 176). P-SYSOPS-01..05.
+- Not deployed. Needs `GRID_PORTAL_MANAGER_ENABLED=true` (as the other Portal Manager routes).
+
 ## Only a law enters the law engine — BUILT 2026-12-05 (found while fixing D-VOTE-01)
 - `appendLawTriggered` put every passed bill's JSON into `LogosEngine`. Now only `isLaw()` bodies (`grid/src/logos/law-shape.ts`). `law.triggered` and the bill bridges are unchanged. P-LAWSHAPE-01..03.
 - Open (owner decision): a bill that is not a law still records `law.triggered` with no `law_id` and the hash of an empty object, so the audit entry does not say what was enacted.

@@ -8,6 +8,7 @@ struct NousMacApp: App {
     var body: some Scene {
         WindowGroup("Nous", id: "main") {
             RootView()
+                .modifier(OwnerTypography())
                 .environmentObject(app)
                 .environmentObject(app.viewer)
                 .environmentObject(app.brain)
@@ -20,6 +21,7 @@ struct NousMacApp: App {
                 .frame(minWidth: 1040, minHeight: 660)
                 .tint(coral)
                 .onAppear {
+                    app.applyAppearance()
                     NSApp.setActivationPolicy(.regular)
                     NSApp.activate(ignoringOtherApps: true)
                     // A configuration path may be given on the command line.
@@ -35,6 +37,18 @@ struct NousMacApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Choose Nous Configuration…") { app.chooseConfigFile() }.keyboardShortcut("o")
             }
+        }
+        // Its own window, like the Claude desktop app's; ⌘, and the app menu's Settings… open it.
+        Settings {
+            SettingsWindow()
+                .modifier(OwnerTypography())
+                .environmentObject(app)
+                .environmentObject(app.viewer)
+                .environmentObject(app.brain)
+                .environmentObject(app.account)
+                .environmentObject(app.localAI)
+                .environmentObject(app.installer)
+                .tint(coral)
         }
         // Shows that the Nous is still running when its window is closed (D-APP-12).
         MenuBarExtra {

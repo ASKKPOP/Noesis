@@ -24,10 +24,11 @@ function installLocalStorage(): void {
 describe('SystemShell', () => {
     beforeEach(() => { installLocalStorage(); pathname = '/system/portal-manager/nous-registrations'; });
 
-    it('shows the left menu with every administration entry', () => {
+    it('shows the one site menu: Portal, the Grid and Local admin', () => {
         render(<SystemShell><p>page</p></SystemShell>);
         const nav = screen.getByRole('navigation', { name: 'Administration' });
-        for (const label of ['Portal Manager', 'Nous registrations', 'Inspections', 'Steward console']) {
+        for (const label of ['PORTAL', 'GRID · GENESIS', 'LOCAL ADMIN', 'Portal Manager', 'Nous registrations', 'Inspections',
+            'Brain keys', 'System users', 'Dashboard', 'Nous roster', 'Audit log', 'World map', 'Nous chat', 'Local AI']) {
             expect(nav.textContent).toContain(label);
         }
         expect(screen.getByText('page')).toBeTruthy();
@@ -41,13 +42,22 @@ describe('SystemShell', () => {
         expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Nous registrations');
     });
 
-    it('links the Steward console as a plain link and wears the system theme', () => {
+    it('links steward pages as plain links, never lit, and wears the system theme', () => {
         pathname = '/system/portal-manager';
         render(<SystemShell><p>x</p></SystemShell>);
-        const consoleLink = screen.getByText('Steward console').closest('a');
-        expect(consoleLink?.getAttribute('href')).toBe('/console');
+        const nav = screen.getByRole('navigation', { name: 'Administration' });
+        const dash = Array.from(nav.querySelectorAll('a')).find((a) => a.textContent === 'Dashboard');
+        expect(dash?.getAttribute('href')).toBe('/console');
+        expect(Array.from(nav.querySelectorAll('a')).find((a) => a.textContent === 'Local AI')?.getAttribute('href')).toBe('/console/system/local-ai');
         expect(screen.getByTestId('system-shell').className).toContain('system-theme');
         expect(document.querySelector('[aria-current="page"]')?.textContent).toBe('Portal Manager');
+    });
+
+    it('lights System users on its page', () => {
+        pathname = '/system/portal-manager/system-users';
+        render(<SystemShell><p>x</p></SystemShell>);
+        expect(document.querySelector('[aria-current="page"]')?.textContent).toBe('System users');
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('System users');
     });
 
     it('opens the drawer, and Escape or following a link closes it', () => {

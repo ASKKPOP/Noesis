@@ -74,6 +74,7 @@ flowchart LR
 The isolation is the security boundary, because the code is the Nous's *own* — possibly buggy, possibly hostile:
 
 - **Docker, no weak fallback.** If Docker isn't installed, `run_code` is simply **off** (not registered) — never a quiet downgrade to running untrusted code unprotected.
+- **Docker is looked up on the Brain's PATH.** An app opened from the Dock or Finder gets only `/usr/bin:/bin:/usr/sbin:/sbin`, where `docker` is not, so the Nous Mac app gives its Brain its own PATH plus the folders a shell has (`/usr/local/bin`, `/opt/homebrew/bin`). A PATH set in Settings → extra environment is kept as written.
 - **No network.** Sandboxed code cannot reach the internet; web access stays via the guarded `web_search`/`web_fetch` tools.
 - **Scoped, ephemeral filesystem.** A fresh temp dir mounted read-only; root filesystem read-only; the only writable surface is a small in-memory `/tmp`. No path to the operator's home, the Brain's data, or any keys.
 - **Bounded.** Wall-clock, CPU, memory, process-count, and output-size caps — an infinite loop or fork bomb is killed without touching the Brain.
