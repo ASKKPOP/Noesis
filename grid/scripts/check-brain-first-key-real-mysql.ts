@@ -8,8 +8,8 @@
  * show: the brain_first_key_allowances table's shape; a newer allowance replaces an unused one;
  * `insertFirstKey` inserts only for the key the allowance names, pins its thumbprint and uses it up,
  * in one statement; through the routes another key is refused before and after the allowance, the
- * owner's key comes in pinned, no Ed25519 token opens and only the pinned ML-DSA key binds (even with
- * the Ed25519 half forged); a Civic-DID with a key and a Brain with a row are answered as before; of
+ * owner's key comes in pinned, no Ed25519 token opens, only the pinned ML-DSA key binds (even with
+ * the Ed25519 half forged) and no ML-KEM key binds before it (register-kem); a Civic-DID with a key and a Brain with a row are answered as before; of
  * racing first registrations exactly one row is written, and only by the allowed key; a second pool
  * (a restarted Grid) reads the allowance. It removes the rows it wrote when it ends.
  *
@@ -27,9 +27,10 @@ import { tryDid } from '../src/api/preHandlers/tryDid.js';
 import { kidOf } from '../src/crypto/suite.js';
 import { registerBrainTokenRoutes } from '../src/api/routes/brain-token.js';
 import { registerBrainFirstKeyRoutes } from '../src/api/portal/brain-first-key.js';
+import { registerBrainKemRoutes } from '../src/api/routes/brain-kem.js';
 import type { GridServices } from '../src/api/server.js';
 import type { DIDContext } from '../src/api/types.js';
-import { edKey, pqKey, brainJwt, pqBindBody, type TestKey } from '../test/helpers/brain-pq.js';
+import { edKey, pqKey, kemKey, brainJwt, pqBindBody, kemBindBody, type TestKey } from '../test/helpers/brain-pq.js';
 
 const TAG = '[check-brain-first-key-real-mysql]';
 const GRID = 'firstkeycheck';
@@ -60,6 +61,7 @@ async function main(): Promise<void> {
         operatorAllowlist: new Map([[ADMIN, { operatorId: 'op:dddddddd-dddd-4ddd-8ddd-dddddddddddd', tier: 5 }]]),
     } as unknown as GridServices;
     await registerBrainTokenRoutes(app, services);
+    await registerBrainKemRoutes(app, services);
     registerBrainFirstKeyRoutes(app, services);
     await app.ready();
 
@@ -82,6 +84,8 @@ async function main(): Promise<void> {
     });
     const bind = (n: string, ed: TestKey, pq: TestKey, edSigner?: TestKey) =>
         app.inject({ method: 'POST', url: '/api/v1/brain/token/register-pq', payload: pqBindBody(did(n), ed, pq, now(), { edSigner }), remoteAddress: `10.9.1.${++ip}` });
+    const bindKem = (n: string, ed: TestKey, kem: Record<string, string>, pqSigner: TestKey | null = null) =>
+        app.inject({ method: 'POST', url: '/api/v1/brain/token/register-kem', payload: kemBindBody(did(n), ed, kem, now(), { pqSigner }), remoteAddress: `10.9.2.${++ip}` });
     const asBrain = async (s: BrainTokenStore, n: string, k: TestKey, o: { kid?: string | null } = {}) =>
         (await tryDid({ headers: { authorization: `Bearer ${await brainJwt(k, { iss: did(n), sub: civic(n), iat: now(), exp: now() + 3600, scope: 'brain_wire' }, o)}` }, cookies: {} } as never,
             { brainTokenStore: s }))?.did ?? null;
@@ -135,6 +139,12 @@ async function main(): Promise<void> {
         assert.equal((await register('g', o1)).statusCode, 200);
         assert.equal((await store.getByDid(did('g')))?.pqRebindKid, p1Kid);
         assert.equal(await asBrain(store, 'g', o1, { kid: null }), null, 'no Ed25519 token under the pin');
+        // ... and no ML-KEM key before the pinned ML-DSA key is bound (a forged Ed25519 signature alone).
+        const kemA = kemKey(randomBytes(64)).jwk, kemO = kemKey(randomBytes(64)).jwk;
+        const earlyKem = await bindKem('g', o1, kemA);
+        assert.equal(earlyKem.statusCode, 409, earlyKem.body);
+        assert.deepEqual(earlyKem.json(), { error: 'pq_key_not_bound' });
+        assert.equal((await store.getByDid(did('g')))?.kemPublicKeyJwk ?? null, null);
         const forged = await bind('g', o1, q1);
         assert.equal(forged.statusCode, 409, forged.body);
         assert.deepEqual(forged.json(), { error: 'pq_key_not_allowed' });
@@ -144,7 +154,10 @@ async function main(): Promise<void> {
         assert.equal(await asBrain(store, 'g', p1), civic('g'), 'the pinned key opens once bound');
         assert.equal(await asBrain(store, 'g', o1, { kid: null }), null, 'Ed25519 never opens');
         assert.equal(await asBrain(store, 'g', q1), null);
-        console.log(`${TAG} 4/7 the owner's key comes in pinned; only the pinned ML-DSA key binds and opens`);
+        assert.equal((await bindKem('g', o1, kemA, q1)).statusCode, 401, 'after the bind a KEM key needs the bound ML-DSA key');
+        assert.equal((await bindKem('g', o1, kemO, p1)).statusCode, 200);
+        assert.deepEqual((await store.getByDid(did('g')))?.kemPublicKeyJwk, kemO);
+        console.log(`${TAG} 4/7 the owner's key comes in pinned; only the pinned ML-DSA key binds and opens; then the owner's ML-KEM key`);
 
         // 5. As before: a Civic-DID with a key takes that key alone; a Brain with a row is unchanged; a
         // key-only code pins nothing (its Ed25519 tokens open, as before D-PQC-06).

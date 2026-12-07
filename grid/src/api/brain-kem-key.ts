@@ -8,6 +8,10 @@
  * unreadable to hybrid senders until an administrator path like D-PQC-08 exists — open item).
  * A KEM key cannot sign, so there is no proof of possession: a Brain that binds a key it does not
  * hold only makes mail to itself unreadable to itself; nobody else's mail changes.
+ * D-SEC-13 (P-FIRSTKEY-03): a row whose first key came in with a pinned ML-DSA thumbprint
+ * (`pqRebindKid` with no ML-DSA key bound yet) binds no KEM key until that ML-DSA key is bound —
+ * 409 `pq_key_not_bound` — so whoever breaks Ed25519 cannot fix the KEM key of such a Nous first.
+ * The Brains bind the ML-DSA key before the KEM key, so an honest Brain never meets this answer.
  *
  * `whisperRelayVerdict` / `p2pRelayVerdict` (P-KEMPQ-04): no downgrade at the relay. To a Brain with
  * a bound KEM key the Grid relays only a hybrid blob (whisper envelope version 2 with the `NWv2`
@@ -33,6 +37,8 @@ export function decideKemBind(i: {
         readonly revoked: boolean;
         readonly pqPublicKeyJwk?: Record<string, unknown> | null;
         readonly kemPublicKeyJwk?: Record<string, unknown> | null;
+        /** D-SEC-13: with no ML-DSA key bound, the pinned thumbprint (D-PQC-08's allowance otherwise). */
+        readonly pqRebindKid?: string | null;
     } | null;
     readonly nowS: number;
     readonly issuedAt: number;
@@ -51,6 +57,7 @@ export function decideKemBind(i: {
     if (!i.edOk) return { kind: 'refuse', status: 401, error: 'invalid_signature' };
     const pqBound = i.rec.pqPublicKeyJwk !== undefined && i.rec.pqPublicKeyJwk !== null;
     if (pqBound && !i.pqOk) return { kind: 'refuse', status: 401, error: 'invalid_signature_pq' };
+    if (!pqBound && typeof i.rec.pqRebindKid === 'string') return { kind: 'refuse', status: 409, error: 'pq_key_not_bound' };
     const bound = i.rec.kemPublicKeyJwk;
     if (bound !== undefined && bound !== null) {
         return bound['pub'] === i.pub ? { kind: 'same' } : { kind: 'refuse', status: 409, error: 'kem_key_already_bound' };

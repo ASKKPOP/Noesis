@@ -1,4 +1,5 @@
 import Verification.BrainPqKey
+import Verification.HybridKem
 
 /-!
 The first Brain key of a Nous whose Civic-DID names none (D-SEC-13, 2026-12-06): P-FIRSTKEY-01,
@@ -8,6 +9,7 @@ The first Brain key of a Nous whose Civic-DID names none (D-SEC-13, 2026-12-06):
   grid/src/api/routes/brain-token.ts  `decideFirstRegistration`
   grid/src/db/stores/brain-token-store.ts  `allowFirstKey`, `insertFirstKey`, `bindPqKey`
   grid/src/api/brain-bearer-key.ts  `brainBearerKeyring`, `decidePqBind` (BrainPqKey)
+  grid/src/api/brain-kem-key.ts  `decideKemBind`'s pin step (the rest is HybridKem's)
 
 `decideAllow` is the code's decision for a tier-5 administrator (the ladder before it is the
 route's; the audit entry after it is the property tests'). `decideRegistration` is the register
@@ -199,6 +201,70 @@ theorem pinned_then_only_pin (readable : Key → Bool) (r r' : Rec Key) (p : Key
   | ed => simp [no_downgrade readable r' p h2.1] at ht
   | pq k => rw [(Option.some.inj ((pq_only_bound readable r' k ht).1.symm.trans h2.1))]
 
+section Kem
+
+variable {Kem : Type} [DecidableEq Kem]
+
+/-- register-kem's `decideKemBind` with D-SEC-13's step: once the request passes the signature
+    checks, a row whose pin still waits for its ML-DSA key binds no ML-KEM key (409
+    `pq_key_not_bound`); otherwise P3's verdict (HybridKem). `pin` is the row's `pq_rebind_kid`.
+    In the code the step sits after the ML-DSA signature check and before the bound-key check, so
+    every refusal before it is P3's and every answer after it becomes 409 — what this states. -/
+def decideKemFirst (pin : Option Key) (r : HybridKem.Rec Key Kem) (nowS issuedAt : Int) (edOk pqOk : Bool)
+    (pub : Kem) : HybridKem.Verdict :=
+  match HybridKem.decideKemBind (some r) nowS issuedAt edOk pqOk pub with
+  | .refuse s => .refuse s
+  | v => if r.pq.isNone && pin.isSome then .refuse 409 else v
+
+omit [DecidableEq X] [DecidableEq Key] in
+/-- P-FIRSTKEY-03: while the pin waits for its ML-DSA key, no ML-KEM key binds (nor is confirmed). -/
+theorem pin_blocks_kem (pin : Option Key) (p : Key) (hp : pin = some p) (r : HybridKem.Rec Key Kem)
+    (hn : r.pq = none) (nowS issuedAt : Int) (edOk pqOk : Bool) (pub : Kem) :
+    ∃ s, decideKemFirst pin r nowS issuedAt edOk pqOk pub = .refuse s := by
+  unfold decideKemFirst
+  cases h : HybridKem.decideKemBind (some r) nowS issuedAt edOk pqOk pub with
+  | refuse s => exact ⟨s, rfl⟩
+  | bind => exact ⟨409, by simp [hn, hp]⟩
+  | same => exact ⟨409, by simp [hn, hp]⟩
+
+omit [DecidableEq X] [DecidableEq Key] in
+/-- P-FIRSTKEY-03: so on a pinned row a KEM key binds only once an ML-DSA key is bound, and only
+    with a valid ML-DSA signature (by `pin_binds_only_pinned`, the owner's pinned key). -/
+theorem pinned_kem_needs_pq (pin : Option Key) (p : Key) (hp : pin = some p) (r : HybridKem.Rec Key Kem)
+    (nowS issuedAt : Int) (edOk pqOk : Bool) (pub : Kem)
+    (h : decideKemFirst pin r nowS issuedAt edOk pqOk pub = .bind ∨ decideKemFirst pin r nowS issuedAt edOk pqOk pub = .same) :
+    r.pq.isSome = true ∧ pqOk = true ∧ edOk = true := by
+  cases hq : r.pq with
+  | none =>
+    obtain ⟨s, hs⟩ := pin_blocks_kem pin p hp r hq nowS issuedAt edOk pqOk pub
+    rw [hs] at h; simp at h
+  | some k =>
+    have hb : HybridKem.decideKemBind (some r) nowS issuedAt edOk pqOk pub = .bind ∨
+        HybridKem.decideKemBind (some r) nowS issuedAt edOk pqOk pub = .same := by
+      unfold decideKemFirst at h
+      cases hv : HybridKem.decideKemBind (some r) nowS issuedAt edOk pqOk pub with
+      | refuse s => rw [hv] at h; simp at h
+      | bind => exact Or.inl rfl
+      | same => exact Or.inr rfl
+    obtain ⟨he, _, r0, hr0, _, hpq⟩ := HybridKem.bind_needs_everything (some r) nowS issuedAt edOk pqOk pub hb
+    cases hr0
+    exact ⟨by simp [hq], hpq (by simp [hq]), he⟩
+
+omit [DecidableEq X] [DecidableEq Key] in
+/-- Every other row is answered exactly as P3 answers it: no pin, or an ML-DSA key bound (which
+    includes a D-PQC-08 allowance on a bound key). -/
+theorem kem_unpinned_unchanged (pin : Option Key) (r : HybridKem.Rec Key Kem) (h : pin = none ∨ r.pq.isSome = true)
+    (nowS issuedAt : Int) (edOk pqOk : Bool) (pub : Kem) :
+    decideKemFirst pin r nowS issuedAt edOk pqOk pub = HybridKem.decideKemBind (some r) nowS issuedAt edOk pqOk pub := by
+  unfold decideKemFirst
+  have hg : (r.pq.isNone && pin.isSome) = false := by
+    rcases h with h | h
+    · simp [h]
+    · cases hq : r.pq <;> simp_all
+  cases HybridKem.decideKemBind (some r) nowS issuedAt edOk pqOk pub <;> simp [hg]
+
+end Kem
+
 /-- The owner can always come in: an administrator allows the owner's full key code for an active
     Civic-DID with no Brain key and no row; the Brain's registration with that key is `allowed` and
     inserts the pinned row; its bind of the pinned key is `bind` and opens its tokens. -/
@@ -227,3 +293,6 @@ end FirstKey
 #print axioms FirstKey.pin_binds_only_pinned
 #print axioms FirstKey.pinned_then_only_pin
 #print axioms FirstKey.recovery
+#print axioms FirstKey.pin_blocks_kem
+#print axioms FirstKey.pinned_kem_needs_pq
+#print axioms FirstKey.kem_unpinned_unchanged

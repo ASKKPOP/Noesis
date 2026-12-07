@@ -1,7 +1,7 @@
 /**
  * D-SEC-13 — the first Brain key of a Nous whose Civic-DID names none, on the real code (the
- * register and register-pq routes, the allow-first-key route through Fastify, tryDid, the audit
- * chain) against an independent model:
+ * register, register-pq and register-kem routes, the allow-first-key route through Fastify, tryDid,
+ * the audit chain) against an independent model:
  *
  *   P-FIRSTKEY-01  only a tier-5 Portal administrator allows a first key, only with a key code whose
  *                  key is not computable from the DID, for a Nous with an active Civic-DID that names
@@ -11,8 +11,9 @@
  *                  possession shown by the signature, and uses the allowance up; any other key is
  *                  refused and writes nothing. A Civic-DID with a key, and a Brain with a row, are
  *                  answered as before.
- *   P-FIRSTKEY-03  a key code with an ML-DSA thumbprint pins it: no Ed25519 token opens and only that
- *                  ML-DSA key binds, so from then on every accepted token is the owner's even after
+ *   P-FIRSTKEY-03  a key code with an ML-DSA thumbprint pins it: no Ed25519 token opens, only that
+ *                  ML-DSA key binds and no ML-KEM key binds before it (register-kem, D-PQC-09), so
+ *                  from then on every accepted token and the bound KEM key are the owner's even after
  *                  Ed25519 falls; without a quantum break every accepted token is the owner's.
  *
  * FC_SEED repeats a run (printed either way); FC_RUNS sets the cases (default 1000).
@@ -27,11 +28,13 @@ import { registerBrainTokenRoutes, decideFirstRegistration, didDerivedEd25519X }
 import { registerBrainFirstKeyRoutes, decideFirstKeyAllow } from '../../src/api/portal/brain-first-key.js';
 import { appendPortalBrainFirstKeyAllowed } from '../../src/audit/append-portal-brain-first-key-allowed.js';
 import { brainBearerKeyring } from '../../src/api/brain-bearer-key.js';
+import { decideKemBind } from '../../src/api/brain-kem-key.js';
+import { registerBrainKemRoutes } from '../../src/api/routes/brain-kem.js';
 import { tryDid } from '../../src/api/preHandlers/tryDid.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/types.js';
 import type { CivicDidRecord } from '../../src/civic-registry/types.js';
-import { edKey, pqKey, brainJwt, pqBindBody, memoryBrainStore, type TestKey } from '../helpers/brain-pq.js';
+import { edKey, pqKey, kemKey, brainJwt, pqBindBody, kemBindBody, memoryBrainStore, type TestKey } from '../helpers/brain-pq.js';
 
 const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
 const RUNS = process.env.FC_RUNS ? Number(process.env.FC_RUNS) : 1000;
@@ -52,6 +55,10 @@ const PQ: Record<'P1' | 'P2' | 'Q1', TestKey> = { P1: pqKey(randomBytes(32)), P2
 type EdName = keyof typeof ED;
 type PqName = keyof typeof PQ;
 let KID: Record<PqName, string> = { P1: '', P2: '', Q1: '' };
+// ML-KEM-768 keys: the owner's K1, K2 and the attacker's KA (a KEM key cannot sign; who binds it is
+// decided by the Ed25519 and ML-DSA signatures on the request).
+const KEM = { K1: kemKey(randomBytes(64)).jwk, K2: kemKey(randomBytes(64)).jwk, KA: kemKey(randomBytes(64)).jwk };
+type KemName = keyof typeof KEM;
 const isOwnerEd = (k: EdName) => k !== 'A1';
 
 /** The register body, signed by `signer` (the key's holder, or a forger once Ed25519 has fallen). */
@@ -115,6 +122,29 @@ describe('P-FIRSTKEY-03 — a pinned first key opens no token before it binds', 
     });
 });
 
+describe('P-FIRSTKEY-03 — register-kem binds no ML-KEM key while a pin waits', () => {
+    it('decideKemBind: a pinned row with no ML-DSA key → 409 pq_key_not_bound once the signatures pass; every other row exactly as before', () => {
+        fc.assert(fc.property(
+            fc.option(fc.record({
+                revoked: fc.boolean(),
+                pqBound: fc.boolean(),
+                pin: fc.option(fc.constantFrom('k1', 'k2'), { nil: null }),
+                kem: fc.option(fc.constantFrom('m1', 'm2'), { nil: null }),
+            }), { nil: null }),
+            fc.integer({ min: -400, max: 400 }), fc.boolean(), fc.boolean(), fc.constantFrom('m1', 'm2'),
+            (r, skew, edOk, pqOk, pub) => {
+                const base = { nowS: 1_000_000, issuedAt: 1_000_000 + skew, edOk, pqOk, pub };
+                const rec = r && { revoked: r.revoked, pqPublicKeyJwk: r.pqBound ? PQ.P1.jwk : null, kemPublicKeyJwk: r.kem && { pub: r.kem } };
+                const v = decideKemBind({ ...base, rec: rec && { ...rec, pqRebindKid: r!.pin } });
+                const before = decideKemBind({ ...base, rec }); // the verdict with no pin (P-KEMPQ-03)
+                const waits = r !== null && !r.pqBound && r.pin !== null;
+                if (waits && !(before.kind === 'refuse' && before.status !== 409)) {
+                    expect(v).toEqual({ kind: 'refuse', status: 409, error: 'pq_key_not_bound' });
+                } else expect(v).toEqual(before);
+            }), opts);
+    });
+});
+
 describe('P-FIRSTKEY-01 — the audit entry is closed and checked', () => {
     it('appends exactly the six fields, pq_kid a thumbprint or null, and refuses anything else', () => {
         const audit = new AuditChain();
@@ -159,6 +189,7 @@ beforeAll(async () => {
         operatorAllowlist: new Map([[ADMIN, { operatorId: ADMIN_OP, tier: 5 }], [LOW, { operatorId: 'op:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', tier: 3 }]]),
     } as unknown as GridServices;
     await registerBrainTokenRoutes(app, services);
+    await registerBrainKemRoutes(app, services);
     registerBrainFirstKeyRoutes(app, services);
     await app.ready();
 });
@@ -187,6 +218,7 @@ type Op =
     | { t: 'bind'; pq: PqName; by: 'owner' | 'attacker' }
     | { t: 'tokenEd'; by: 'owner' | 'attacker' }
     | { t: 'tokenPq'; signer: PqName }
+    | { t: 'kem'; kem: KemName; by: 'owner' | 'attacker' }
     | { t: 'break' } | { t: 'revoke' };
 
 const codeArb: fc.Arbitrary<Code> = fc.oneof(
@@ -199,6 +231,7 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
     { weight: 4, arbitrary: fc.record({ t: fc.constant('bind' as const), pq: fc.constantFrom('P1' as const, 'P2' as const, 'Q1' as const), by: fc.constantFrom('owner' as const, 'attacker' as const) }) },
     { weight: 3, arbitrary: fc.record({ t: fc.constant('tokenEd' as const), by: fc.constantFrom('owner' as const, 'attacker' as const) }) },
     { weight: 3, arbitrary: fc.record({ t: fc.constant('tokenPq' as const), signer: fc.constantFrom('P1' as const, 'P2' as const, 'Q1' as const) }) },
+    { weight: 3, arbitrary: fc.record({ t: fc.constant('kem' as const), kem: fc.constantFrom('K1' as const, 'K2' as const, 'KA' as const), by: fc.constantFrom('owner' as const, 'attacker' as const) }) },
     { weight: 1, arbitrary: fc.constant({ t: 'break' } as Op) },
     { weight: 1, arbitrary: fc.constant({ t: 'revoke' } as Op) },
 );
@@ -215,7 +248,7 @@ describe('P-FIRSTKEY-02 / -03 — any sequence of allowances, registrations, bin
             audit = new AuditChain();
             civic = civicRecord(null);
             // The model.
-            type Row = { ed: EdName; pq: PqName | null; pin: PqName | null; revoked: boolean; pinnedAtStart: boolean };
+            type Row = { ed: EdName; pq: PqName | null; pin: PqName | null; kem: KemName | null; revoked: boolean; pinnedAtStart: boolean };
             const s = { allowance: null as { ed: 'O1' | 'O2'; pq: PqName | null } | null, row: null as Row | null, quantum: false, allows: 0, everAllowed: new Set<EdName>() };
 
             for (const op of ops) {
@@ -251,7 +284,7 @@ describe('P-FIRSTKEY-02 / -03 — any sequence of allowances, registrations, bin
                     if (want === 403) expect(r.json()).toMatchObject({ error: 'brain_key_not_allowed' });
                     if (want === 200 && s.row === null) {
                         const pin = s.allowance!.pq;
-                        s.row = { ed: op.key, pq: null, pin, revoked: false, pinnedAtStart: pin !== null };
+                        s.row = { ed: op.key, pq: null, pin, kem: null, revoked: false, pinnedAtStart: pin !== null };
                         s.allowance = null;
                     }
                 } else if (op.t === 'bind') {
@@ -293,6 +326,27 @@ describe('P-FIRSTKEY-02 / -03 — any sequence of allowances, registrations, bin
                     expect(ok).toBe(r !== null && !r.revoked && r.pq === op.signer);
                     // P-FIRSTKEY-03: under a pin every accepted ML-DSA token is the owner's, Ed25519 broken or not.
                     if (ok && r!.pinnedAtStart) expect(op.signer).not.toBe('Q1');
+                } else if (op.t === 'kem') {
+                    // register-kem: the Ed25519 signature as for a bind; the ML-DSA one by the bound
+                    // key's holder (the owner for its own keys, the attacker for Q1), when one is bound.
+                    if (op.by === 'owner' && op.kem === 'KA') continue; // the owner sends only its own KEM keys
+                    const row = s.row;
+                    const rowEd = row?.ed ?? 'O1';
+                    const edOk = op.by === 'owner' ? isOwnerEd(rowEd) : (rowEd === 'A1' || s.quantum);
+                    const pqHeld = row !== null && row.pq !== null && (op.by === 'owner' ? row.pq !== 'Q1' : row.pq === 'Q1');
+                    const pqSigner = row !== null && row.pq !== null ? (pqHeld ? PQ[row.pq] : (op.by === 'owner' ? PQ.P2 : PQ.Q1)) : null;
+                    const r = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register-kem', payload: kemBindBody(DID, edOk ? ED[rowEd] : (op.by === 'owner' ? ED.O1 : ED.A1), KEM[op.kem], now(), { pqSigner }), remoteAddress: addr() });
+                    let want: number;
+                    if (row === null || row.revoked) want = 403;
+                    else if (!edOk) want = 401;
+                    else if (row.pq !== null && !pqHeld) want = 401;
+                    else if (row.pq === null && row.pin !== null) want = 409;
+                    else if (row.kem !== null) want = row.kem === op.kem ? 200 : 409;
+                    else want = 200;
+                    expect(r.statusCode).toBe(want);
+                    // P-FIRSTKEY-03: the pin itself refuses.
+                    if (want === 409) expect(r.json()).toMatchObject({ error: row!.pq === null && row!.pin !== null ? 'pq_key_not_bound' : 'kem_key_already_bound' });
+                    if (want === 200 && row !== null && row.kem === null) row.kem = op.kem;
                 } else if (op.t === 'break') {
                     s.quantum = true;
                 } else {
@@ -307,6 +361,7 @@ describe('P-FIRSTKEY-02 / -03 — any sequence of allowances, registrations, bin
                     expect(row!.publicKeyJwk).toEqual(ED[s.row.ed].jwk);
                     expect(row!.pqPublicKeyJwk ?? null).toEqual(s.row.pq === null ? null : PQ[s.row.pq].jwk);
                     expect(row!.pqRebindKid ?? null).toBe(s.row.pin === null ? null : KID[s.row.pin]);
+                    expect(row!.kemPublicKeyJwk ?? null).toEqual(s.row.kem === null ? null : KEM[s.row.kem]);
                     expect(row!.revoked).toBe(s.row.revoked);
                     // P-FIRSTKEY-02: the row's key is one the administrator allowed, never the attacker's.
                     expect(s.everAllowed.has(s.row.ed)).toBe(true);
@@ -315,6 +370,8 @@ describe('P-FIRSTKEY-02 / -03 — any sequence of allowances, registrations, bin
                     if (!s.quantum && s.row.pq !== null) expect(s.row.pq).not.toBe('Q1');
                     // P-FIRSTKEY-03: a pinned row binds only the owner's key, whoever breaks Ed25519.
                     if (s.row.pinnedAtStart && s.row.pq !== null) expect(s.row.pq).not.toBe('Q1');
+                    // ... and the ML-KEM key it binds is the owner's; without a quantum break, always.
+                    if ((s.row.pinnedAtStart || !s.quantum) && s.row.kem !== null) expect(s.row.kem).not.toBe('KA');
                 }
                 const a = store.allowances.get(DID) ?? null;
                 expect(a).toEqual(s.allowance === null ? null : { x: ED[s.allowance.ed].jwk.x, pqKid: s.allowance.pq === null ? null : KID[s.allowance.pq] });
