@@ -38,6 +38,11 @@ struct AppSettings: Codable, Equatable {
     /// Which Brain runs the Nous: the Rust Brain built into the app (the default since 2026-12-02,
     /// operator: "make Rust the default engine"), or the Python Brain.
     var brainEngine: BrainEngine = .rust
+    /// Light, dark, or as this Mac is set.
+    var appearance: Appearance = .system
+    /// The Notification Center message and the email when the Brain or the local AI keeps failing.
+    /// Off: neither is sent; the notices in the main window still show.
+    var alerts = true
 
     init() {}
 
@@ -66,6 +71,8 @@ struct AppSettings: Codable, Equatable {
         // keeps the Python Brain it ran on (the Rust Brain does not yet do all the Python Brain does by itself on a Grid).
         brainEngine = try c.decodeIfPresent(BrainEngine.self, forKey: .brainEngine)
             ?? (BrainLaunch.joinsGrid(self) ? .python : d.brainEngine)
+        appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? d.appearance
+        alerts = try c.decodeIfPresent(Bool.self, forKey: .alerts) ?? d.alerts
     }
 
     /// Where this configuration's Nous keeps its memory, knowledge and Grid key, across restarts.
@@ -94,6 +101,18 @@ struct AppSettings: Codable, Equatable {
             }
         }
         return env
+    }
+}
+
+enum Appearance: String, Codable, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .system: return "System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
     }
 }
 
