@@ -1,222 +1,62 @@
 /**
- * Tests for fetchRegistrations — Portal Manager v1 reviewer-queue client.
- *
- * Mirrors operator.ts error discipline: non-2xx maps to a discriminated-union
- * error exposing only `kind`. Asserts the URL is built from NEXT_PUBLIC_GRID_ORIGIN
- * and the operator headers are sent.
+ * The Portal overview's client: three read-only Portal Manager routes, through systemFetch.
+ * A refusal maps to a `kind` only; raw error text never reaches the page.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchRegistrations, fetchDidIssuance, fetchAuditChain } from './portal-manager';
 
-function jsonResp(body: unknown, status = 200): Response {
-    return {
-        ok: status >= 200 && status < 300,
-        status,
-        json: async () => body,
-    } as unknown as Response;
-}
+const goSignIn = vi.fn();
+vi.mock('../system-redirect', () => ({ goSignIn: () => goSignIn() }));
 
-const OP = { tier: 5, operatorId: 'op:12345678-1234-4234-8234-1234567890ab' };
+import { fetchAuditChain, fetchDidIssuance, fetchRegistrations } from './portal-manager';
 
-const FIXTURE = {
-    grid_name: 'genesis',
-    applications: [],
-    counts: { pending: 1, approved: 2, rejected: 0, total: 3 },
-    activity: { registrations_total: 3, civic_dids_issued: 2 },
-};
+const resp = (body: unknown, status = 200): Response =>
+    ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response;
 
-describe('fetchRegistrations', () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
-        vi.unstubAllGlobals();
-    });
+const REG = { grid_name: 'genesis', applications: [], counts: { pending: 1, approved: 2, rejected: 0, total: 3 }, activity: { registrations_total: 3, civic_dids_issued: 2 } };
+const DID = { grid_name: 'genesis', issued: [], counts: { active: 2, revoked: 1, total: 3, nous_active: 7 } };
+const AUDIT = { integrity: { in_memory_length: 4, persisted_max_id: 4, divergence: 0, divergence_threshold: 10, healthy: true }, recent: [] };
 
-    it('returns ok=true with parsed data on 200', async () => {
-        const fetchMock = vi.fn(async () => jsonResp(FIXTURE, 200));
-        vi.stubGlobal('fetch', fetchMock);
-        const res = await fetchRegistrations(OP);
-        expect(res.ok).toBe(true);
-        if (res.ok) expect(res.data.counts.total).toBe(3);
-    });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); goSignIn.mockReset(); });
 
-    it('builds the URL from NEXT_PUBLIC_GRID_ORIGIN and sends operator headers', async () => {
+const CASES = [
+    ['registrations', () => fetchRegistrations(), REG],
+    ['did-issuance', () => fetchDidIssuance(), DID],
+    ['audit-chain', () => fetchAuditChain(), AUDIT],
+] as const;
+
+describe.each(CASES)('%s', (path, call, body) => {
+    it('reads the route with the session cookie and no operator header', async () => {
         vi.stubEnv('NEXT_PUBLIC_GRID_ORIGIN', 'http://grid.test');
-        const fetchMock = vi.fn(async () => jsonResp(FIXTURE, 200));
-        vi.stubGlobal('fetch', fetchMock);
-        await fetchRegistrations(OP);
-        const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-        expect(url).toBe('http://grid.test/api/v1/portal-manager/registrations');
-        const headers = init.headers as Record<string, string>;
-        expect(headers['x-operator-tier']).toBe('5');
-        expect(headers['x-operator-id']).toBe(OP.operatorId);
-    });
-
-    it('sends credentials: include so the Portal session cookie reaches the Grid cross-origin', async () => {
-        const fetchMock = vi.fn(async () => jsonResp(FIXTURE, 200));
-        vi.stubGlobal('fetch', fetchMock);
-        await fetchRegistrations(OP);
-        const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+        const f = vi.fn(async () => resp(body));
+        vi.stubGlobal('fetch', f);
+        expect(await call()).toEqual({ ok: true, data: body });
+        const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+        expect(url).toBe(`http://grid.test/api/v1/portal-manager/${path}`);
         expect(init.credentials).toBe('include');
+        expect(JSON.stringify(init.headers)).not.toMatch(/x-operator/i);
     });
 
-    it('appends ?status= when a status filter is given', async () => {
-        const fetchMock = vi.fn(async () => jsonResp(FIXTURE, 200));
-        vi.stubGlobal('fetch', fetchMock);
-        await fetchRegistrations(OP, 'pending');
-        const [url] = fetchMock.mock.calls[0] as unknown as [string];
-        expect(url).toContain('?status=pending');
-    });
-
-    it('maps 401/403/400 to unauthorized', async () => {
-        for (const code of [401, 403, 400]) {
-            const fetchMock = vi.fn(async () => jsonResp({ error: 'x' }, code));
-            vi.stubGlobal('fetch', fetchMock);
-            const res = await fetchRegistrations(OP);
-            expect(res.ok).toBe(false);
-            if (!res.ok) expect(res.error.kind).toBe('unauthorized');
+    it('maps 400 and 403 to unauthorized; 401 also goes to sign in', async () => {
+        for (const status of [400, 403, 401]) {
+            vi.stubGlobal('fetch', vi.fn(async () => resp({ error: 'x' }, status)));
+            expect(await call()).toEqual({ ok: false, error: { kind: 'unauthorized' } });
         }
+        expect(goSignIn).toHaveBeenCalledOnce();
     });
 
-    it('maps 503 { error: db_unavailable } to db_unavailable', async () => {
-        const fetchMock = vi.fn(async () => jsonResp({ error: 'db_unavailable' }, 503));
-        vi.stubGlobal('fetch', fetchMock);
-        const res = await fetchRegistrations(OP);
-        expect(res.ok).toBe(false);
-        if (!res.ok) expect(res.error.kind).toBe('db_unavailable');
-    });
-
-    it('maps 503 { error: portal_manager_disabled } to console_disabled (distinct from db_unavailable)', async () => {
-        const fetchMock = vi.fn(async () => jsonResp({ error: 'portal_manager_disabled' }, 503));
-        vi.stubGlobal('fetch', fetchMock);
-        const res = await fetchRegistrations(OP);
-        expect(res.ok).toBe(false);
-        if (!res.ok) expect(res.error.kind).toBe('console_disabled');
-    });
-
-    it('maps a fetch rejection to network and exposes only `kind`', async () => {
-        const fetchMock = vi.fn(async () => { throw new Error('boom'); });
-        vi.stubGlobal('fetch', fetchMock);
-        const res = await fetchRegistrations(OP);
-        expect(res.ok).toBe(false);
-        if (!res.ok) {
-            expect(res.error.kind).toBe('network');
-            expect(Object.keys(res.error)).toEqual(['kind']);
-        }
-    });
-
-    it('re-throws AbortError', async () => {
-        const fetchMock = vi.fn(async () => {
-            const e = new Error('aborted');
-            e.name = 'AbortError';
-            throw e;
-        });
-        vi.stubGlobal('fetch', fetchMock);
-        await expect(fetchRegistrations(OP)).rejects.toThrow('aborted');
+    it('splits 503 by the Grid code, and maps no answer to network', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => resp({ error: 'portal_manager_disabled' }, 503)));
+        expect(await call()).toEqual({ ok: false, error: { kind: 'console_disabled' } });
+        vi.stubGlobal('fetch', vi.fn(async () => resp({ error: 'db_unavailable' }, 503)));
+        expect(await call()).toEqual({ ok: false, error: { kind: 'db_unavailable' } });
+        vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('boom'); }));
+        expect(await call()).toEqual({ ok: false, error: { kind: 'network' } });
     });
 });
 
-const DID_FIXTURE = {
-    grid_name: 'genesis',
-    issued: [{ civic_did: 'did:civic:noesis:human:c1', status: 'active', issued_at_tick: 10, kind: 'civic' }],
-    counts: { active: 2, revoked: 1, total: 3, nous_active: 7 },
-};
-
-const AUDIT_FIXTURE = {
-    integrity: { in_memory_length: 4, persisted_max_id: 4, divergence: 0, divergence_threshold: 10, healthy: true },
-    recent: [{ event_type: 'portal.registration_submitted', tick: 1 }],
-};
-
-describe('fetchDidIssuance', () => {
-    afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-
-    it('returns ok=true and maps body→data on 200', async () => {
-        const fetchMock = vi.fn(async () => jsonResp(DID_FIXTURE, 200));
-        vi.stubGlobal('fetch', fetchMock);
-        const res = await fetchDidIssuance(OP);
-        expect(res.ok).toBe(true);
-        if (res.ok) expect(res.data.counts.nous_active).toBe(7);
-    });
-
-    it('hits /did-issuance with credentials:include + operator headers', async () => {
-        vi.stubEnv('NEXT_PUBLIC_GRID_ORIGIN', 'http://grid.test');
-        const fetchMock = vi.fn(async () => jsonResp(DID_FIXTURE, 200));
-        vi.stubGlobal('fetch', fetchMock);
-        await fetchDidIssuance(OP);
-        const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-        expect(url).toBe('http://grid.test/api/v1/portal-manager/did-issuance');
-        expect(init.credentials).toBe('include');
-        const headers = init.headers as Record<string, string>;
-        expect(headers['x-operator-tier']).toBe('5');
-        expect(headers['x-operator-id']).toBe(OP.operatorId);
-    });
-
-    it('maps 401/403/400 to unauthorized', async () => {
-        for (const code of [401, 403, 400]) {
-            const fetchMock = vi.fn(async () => jsonResp({ error: 'x' }, code));
-            vi.stubGlobal('fetch', fetchMock);
-            const res = await fetchDidIssuance(OP);
-            expect(res.ok).toBe(false);
-            if (!res.ok) expect(res.error.kind).toBe('unauthorized');
-        }
-    });
-
-    it('maps 503 portal_manager_disabled→console_disabled, else db_unavailable', async () => {
-        vi.stubGlobal('fetch', vi.fn(async () => jsonResp({ error: 'portal_manager_disabled' }, 503)));
-        let res = await fetchDidIssuance(OP);
-        if (!res.ok) expect(res.error.kind).toBe('console_disabled');
-        vi.stubGlobal('fetch', vi.fn(async () => jsonResp({ error: 'db_unavailable' }, 503)));
-        res = await fetchDidIssuance(OP);
-        if (!res.ok) expect(res.error.kind).toBe('db_unavailable');
-    });
-
-    it('maps a fetch rejection to network', async () => {
-        vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('boom'); }));
-        const res = await fetchDidIssuance(OP);
-        expect(res.ok).toBe(false);
-        if (!res.ok) expect(res.error.kind).toBe('network');
-    });
-});
-
-describe('fetchAuditChain', () => {
-    afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-
-    it('returns ok=true and maps body→data on 200', async () => {
-        const fetchMock = vi.fn(async () => jsonResp(AUDIT_FIXTURE, 200));
-        vi.stubGlobal('fetch', fetchMock);
-        const res = await fetchAuditChain(OP);
-        expect(res.ok).toBe(true);
-        if (res.ok) {
-            expect(res.data.integrity.healthy).toBe(true);
-            expect(res.data.recent[0].event_type).toBe('portal.registration_submitted');
-        }
-    });
-
-    it('hits /audit-chain with credentials:include + operator headers', async () => {
-        vi.stubEnv('NEXT_PUBLIC_GRID_ORIGIN', 'http://grid.test');
-        const fetchMock = vi.fn(async () => jsonResp(AUDIT_FIXTURE, 200));
-        vi.stubGlobal('fetch', fetchMock);
-        await fetchAuditChain(OP);
-        const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-        expect(url).toBe('http://grid.test/api/v1/portal-manager/audit-chain');
-        expect(init.credentials).toBe('include');
-        const headers = init.headers as Record<string, string>;
-        expect(headers['x-operator-tier']).toBe('5');
-        expect(headers['x-operator-id']).toBe(OP.operatorId);
-    });
-
-    it('maps 401/403 to unauthorized and 503 disabled→console_disabled', async () => {
-        vi.stubGlobal('fetch', vi.fn(async () => jsonResp({ error: 'x' }, 403)));
-        let res = await fetchAuditChain(OP);
-        if (!res.ok) expect(res.error.kind).toBe('unauthorized');
-        vi.stubGlobal('fetch', vi.fn(async () => jsonResp({ error: 'portal_manager_disabled' }, 503)));
-        res = await fetchAuditChain(OP);
-        if (!res.ok) expect(res.error.kind).toBe('console_disabled');
-    });
-
-    it('maps a fetch rejection to network', async () => {
-        vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('boom'); }));
-        const res = await fetchAuditChain(OP);
-        expect(res.ok).toBe(false);
-        if (!res.ok) expect(res.error.kind).toBe('network');
-    });
+it('fetchRegistrations adds ?status= for a filter', async () => {
+    const f = vi.fn(async () => resp(REG));
+    vi.stubGlobal('fetch', f);
+    await fetchRegistrations('pending');
+    expect((f.mock.calls[0] as unknown as [string])[0]).toMatch(/registrations\?status=pending$/);
 });

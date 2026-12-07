@@ -1,21 +1,11 @@
 /**
- * Portal Manager v1 — dashboard API client for the Tier-3 reviewer-queue
- * READ endpoint on the Grid.
+ * Portal overview — the dashboard's client for the Portal Manager's read-only routes on the Grid:
+ * GET /api/v1/portal-manager/{registrations,did-issuance,audit-chain}.
  *
- * GET {NEXT_PUBLIC_GRID_ORIGIN}/api/v1/portal-manager/registrations[?status=]
- *
- * AUTH: the real boundary is the server-trusted Portal session cookie — this
- * client sends `credentials: 'include'` so the cross-origin httpOnly portal-session
- * cookie reaches api.${DOMAIN} (same pattern as portal/auth + siwe-auth). The route
- * is additionally gated behind GRID_PORTAL_MANAGER_ENABLED on the Grid (503
- * portal_manager_disabled when off; a dedicated flag, decoupled from the admin .env
- * routes). The x-operator-tier / x-operator-id headers remain only as a secondary
- * intent signal — they are NO LONGER the boundary. Non-2xx maps to a
- * discriminated-union error exposing only `kind` (mirrors operator.ts) — raw error
- * text never leaks to callers.
+ * Through systemFetch: the Portal session cookie identifies the operator (no operator header; a
+ * 401 goes to sign-in). A refusal maps to a `kind` only — raw error text never reaches the page.
  */
-
-const GRID_ORIGIN = (): string => process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
+import { systemFetch } from '../system-api';
 
 export type RegistrationStatus = 'pending' | 'approved' | 'rejected';
 
@@ -55,6 +45,7 @@ export interface DidIssuanceResponse {
 /** A recent audit event — PII-free projection ({ event_type, tick } only). */
 export interface AuditChainEvent {
     event_type: string;
+    /** The event's number on the audit chain (the Grid sends its id under this name). */
     tick: number;
 }
 
@@ -70,10 +61,10 @@ export interface AuditChainResponse {
 }
 
 export type PortalManagerErrorKind =
-    | 'unauthorized'      // 401 portal_session_required/tier_missing / 403 operator_scope_required/tier_too_low / 400 invalid_operator_id
-    | 'console_disabled'  // 503 { error: 'portal_manager_disabled' } — GRID_PORTAL_MANAGER_ENABLED off in this environment
-    | 'db_unavailable'    // 503 { error: 'db_unavailable' } — registration store unavailable
-    | 'network';          // fetch rejection or any other non-2xx
+    | 'unauthorized'      // 400 / 401 / 403: this account may not read it
+    | 'console_disabled'  // 503 { error: 'portal_manager_disabled' }: the Portal Manager is off on this Grid
+    | 'db_unavailable'    // 503 { error: 'db_unavailable' }: the registration store is down
+    | 'network';          // no answer, or any other refusal
 
 export interface PortalManagerFetchError {
     readonly kind: PortalManagerErrorKind;
@@ -83,112 +74,30 @@ export type PortalManagerResult<T> =
     | { ok: true; data: T }
     | { ok: false; error: PortalManagerFetchError };
 
-const STATUS_TO_KIND: Record<number, PortalManagerErrorKind> = {
-    400: 'unauthorized',
-    401: 'unauthorized',
-    403: 'unauthorized',
-    // 503 is disambiguated by body.error (portal_manager_disabled vs db_unavailable) below.
-    503: 'db_unavailable',
-};
-
-export interface OperatorHeaders {
-    tier: number | string;
-    operatorId: string;
+/** One refusal → its kind. 503 is split by the Grid's code (the console flag vs the store). */
+function kindOf(status: number, error: string): PortalManagerErrorKind {
+    if (status === 400 || status === 401 || status === 403) return 'unauthorized';
+    if (status === 503) return error === 'portal_manager_disabled' ? 'console_disabled' : 'db_unavailable';
+    return 'network';
 }
 
-/**
- * fetchRegistrations — GET the reviewer queue with operator headers.
- * `status` optionally filters to one status group (counts stay grid-wide).
- */
-export async function fetchRegistrations(
-    op: OperatorHeaders,
-    status?: RegistrationStatus,
-    signal?: AbortSignal,
-): Promise<PortalManagerResult<RegistrationsResponse>> {
+async function read<T>(path: string, signal?: AbortSignal): Promise<PortalManagerResult<T>> {
+    const r = await systemFetch<T>(path, { signal });
+    return r.ok ? { ok: true, data: r.data } : { ok: false, error: { kind: kindOf(r.status, r.error) } };
+}
+
+/** The registration log; `status` filters the list to one group (counts stay grid-wide). */
+export function fetchRegistrations(status?: RegistrationStatus, signal?: AbortSignal): Promise<PortalManagerResult<RegistrationsResponse>> {
     const qs = status ? `?status=${encodeURIComponent(status)}` : '';
-    let resp: Response;
-    try {
-        resp = await fetch(`${GRID_ORIGIN()}/api/v1/portal-manager/registrations${qs}`, {
-            method: 'GET',
-            signal,
-            // The real auth is the server-trusted Portal session cookie — send it
-            // cross-origin (api.${DOMAIN}). The headers below are a secondary signal.
-            credentials: 'include',
-            headers: {
-                accept: 'application/json',
-                'x-operator-tier': String(op.tier),
-                'x-operator-id': op.operatorId,
-            },
-        });
-    } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') throw err;
-        return { ok: false, error: { kind: 'network' } };
-    }
-
-    if (!resp.ok) {
-        // Disambiguate 503: portal_manager_disabled (console gated off) vs db_unavailable.
-        if (resp.status === 503) {
-            let code: string | undefined;
-            try { code = ((await resp.json()) as { error?: string }).error; } catch { /* keep undefined */ }
-            return { ok: false, error: { kind: code === 'portal_manager_disabled' ? 'console_disabled' : 'db_unavailable' } };
-        }
-        return { ok: false, error: { kind: STATUS_TO_KIND[resp.status] ?? 'network' } };
-    }
-
-    return { ok: true, data: (await resp.json()) as RegistrationsResponse };
+    return read<RegistrationsResponse>(`/api/v1/portal-manager/registrations${qs}`, signal);
 }
 
-/**
- * Shared GET helper for the two additional Tier-3 monitoring surfaces — the SAME
- * discriminated-union + credentials:'include' + 503 disambiguation as
- * fetchRegistrations, reusing STATUS_TO_KIND + PortalManagerErrorKind.
- */
-async function fetchPortalManager<T>(
-    path: string,
-    op: OperatorHeaders,
-    signal?: AbortSignal,
-): Promise<PortalManagerResult<T>> {
-    let resp: Response;
-    try {
-        resp = await fetch(`${GRID_ORIGIN()}${path}`, {
-            method: 'GET',
-            signal,
-            credentials: 'include',
-            headers: {
-                accept: 'application/json',
-                'x-operator-tier': String(op.tier),
-                'x-operator-id': op.operatorId,
-            },
-        });
-    } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') throw err;
-        return { ok: false, error: { kind: 'network' } };
-    }
-
-    if (!resp.ok) {
-        if (resp.status === 503) {
-            let code: string | undefined;
-            try { code = ((await resp.json()) as { error?: string }).error; } catch { /* keep undefined */ }
-            return { ok: false, error: { kind: code === 'portal_manager_disabled' ? 'console_disabled' : 'db_unavailable' } };
-        }
-        return { ok: false, error: { kind: STATUS_TO_KIND[resp.status] ?? 'network' } };
-    }
-
-    return { ok: true, data: (await resp.json()) as T };
+/** The recently issued Civic-DIDs and their counts. */
+export function fetchDidIssuance(signal?: AbortSignal): Promise<PortalManagerResult<DidIssuanceResponse>> {
+    return read<DidIssuanceResponse>('/api/v1/portal-manager/did-issuance', signal);
 }
 
-/** fetchDidIssuance — GET the recently-issued Civic-DID tracker + counts. */
-export function fetchDidIssuance(
-    op: OperatorHeaders,
-    signal?: AbortSignal,
-): Promise<PortalManagerResult<DidIssuanceResponse>> {
-    return fetchPortalManager<DidIssuanceResponse>('/api/v1/portal-manager/did-issuance', op, signal);
-}
-
-/** fetchAuditChain — GET the recent audit events + chain integrity. */
-export function fetchAuditChain(
-    op: OperatorHeaders,
-    signal?: AbortSignal,
-): Promise<PortalManagerResult<AuditChainResponse>> {
-    return fetchPortalManager<AuditChainResponse>('/api/v1/portal-manager/audit-chain', op, signal);
+/** The latest civic audit events and the chain's integrity. */
+export function fetchAuditChain(signal?: AbortSignal): Promise<PortalManagerResult<AuditChainResponse>> {
+    return read<AuditChainResponse>('/api/v1/portal-manager/audit-chain', signal);
 }
