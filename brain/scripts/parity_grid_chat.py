@@ -226,6 +226,40 @@ SCENARIOS: list[dict[str, Any]] = [
      "requests": [_stream({"text": "Use the bigger model."}), _stream({"text": "Yes, change it"}),
                   _stream({"text": "Join the Grid."}), _stream({"text": "yes, change it"}), _stream({"text": "Yes, change it"}),
                   _stream({"text": "Use Claude."}), _chat({"text": "Yes, change it"}), _stream({"text": "Yes, change it"})]},
+    # a connector change: an add with a package, two secrets and an allow list (asked, then confirmed
+    # by the owner's words); an add with a command and args (asked, then answered otherwise); every
+    # refusal once; a removal of an unlisted name, then of a listed one (asked, confirmed). Nothing is
+    # offered without a screen.
+    {"name": "off_grid_stream_connector", "tick": 2, "off_grid": True,
+     "mcp_json": '{"mcpServers": {"github": {"command": "uvx", "args": ["mcp-server-github"]}, "web-search": {"command": "uvx"}}}',
+     "script": {
+        "GET /api/tags": [TAGS],
+        "POST /api/chat": [
+            _calls(("my_connector_add", {"name": "Slack!", "package": "mcp-server-slack"}),
+                   ("my_connector_add", {"name": "github", "package": "mcp-server-github"}),
+                   ("my_connector_add", {"name": "slack", "package": "mcp-server-slack", "command": "slack-mcp"}),
+                   ("my_connector_add", {"name": "slack"}),
+                   ("my_connector_add", {"name": "slack", "package": "  "}),
+                   ("my_connector_add", {"name": "slack", "command": "x" * 201}),
+                   ("my_connector_add", {"name": "slack", "package": "mcp-server-slack", "args": ["--stdio"]}),
+                   ("my_connector_add", {"name": "slack", "command": "slack-mcp", "args": ["--stdio", " "]}),
+                   ("my_connector_add", {"name": "slack", "package": "mcp-server-slack", "secrets": ["ghp_abc"]}),
+                   ("my_connector_add", {"name": "slack", "package": "mcp-server-slack", "secrets": ["SLACK_TOKEN", "SLACK_TOKEN"]}),
+                   ("my_connector_add", {"name": "slack", "package": "mcp-server-slack", "allow": ["read_*"] * 21}),
+                   ("my_connector_add", {"name": "slack", "package": "mcp-server-slack", "allow": [" "]}),
+                   ("my_connector_add", {"name": "slack", "package": " mcp-server-slack ",
+                                         "secrets": ["SLACK_BOT_TOKEN", "SLACK_TEAM_ID"], "allow": [" read_* ", "post_message"]}),
+                   ("goals_list", {})),
+            _calls(("my_connector_add", {"name": "local-files", "command": " /usr/local/bin/files-mcp ",
+                                         "args": [" --stdio ", "--root", "/Users/kai"]})),
+            _say("All right, nothing changes."),
+            _calls(("my_connector_remove", {"name": "slack"}), ("my_connector_remove", {"name": "web-search"})),
+            _calls(("my_connector_add", {"name": "slack", "package": "mcp-server-slack"})),
+            _say("Plainly: no screen, no question.")]},
+     "requests": [_stream({"text": "Connect me to Slack."}), _stream({"text": "Yes, change it"}),
+                  _stream({"text": "Add my files tool."}), _stream({"text": "No"}),
+                  _stream({"text": "Remove Slack and web search."}), _stream({"text": "Yes, change it"}),
+                  _chat({"text": "Add Slack."})]},
     # the list of tools: on a Grid (a shadowed name once, the catalog read once), with a catalog
     # that cannot be read, off a Grid, and only for the secret and GET
     {"name": "tools_list_grid", "tick": 5, "script": {"GET /api/v1/brain/catalog": [CAT]},

@@ -149,8 +149,10 @@ class BrainHandler:
         self.memory = memory
         self.did = did
         self._journal_dir = journal_dir
-        # a setting change my_settings_set asked about; the next chat message answers it
+        # a setting or connector change a chat asked about (at most one of the two); the next chat
+        # message answers it. A connector change is its event without "type".
         self._pending_setting: tuple[str, str] | None = None
+        self._pending_connector: dict[str, Any] | None = None
         self._nous_home = nous_home
         # v3.3 Mind — aisthesis: in-world perception (input edge). Self-constructs
         # when not injected so every call site keeps working (additive, D-10).
@@ -639,12 +641,17 @@ class BrainHandler:
         asked: list[str] = []
         from noesis_brain.tools.own import SETTING_NO, SETTING_YES, SETTINGS, build_own_tools
         pending, self._pending_setting = self._pending_setting, None
-        if pending is not None and on_event is not None and text == SETTING_YES:
+        connector, self._pending_connector = self._pending_connector, None
+        if (pending is not None or connector is not None) and on_event is not None and text == SETTING_YES:
             # the owner's own words confirm it; no model call, the app applies it
-            setting, value = pending
             self._last_chat_actions = []
-            on_event({"type": "setting", "setting": setting, "value": value})
-            reply_text = f"I asked the app to change {SETTINGS[setting]} to {value}."
+            if connector is not None:
+                on_event({"type": "connector", **connector})
+                reply_text = f"I asked the app to {connector['action']} the connector {connector['name']}."
+            else:
+                setting, value = pending
+                on_event({"type": "setting", "setting": setting, "value": value})
+                reply_text = f"I asked the app to change {SETTINGS[setting]} to {value}."
             if self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
                     content=f"My human told me: \"{text}\" — I answered: \"{reply_text}\"",
@@ -678,8 +685,11 @@ class BrainHandler:
             def plan(steps: list[dict[str, str]]) -> None:
                 on_event({"type": "plan", "steps": steps})
 
-            def propose(setting: str, value: str, question: str) -> None:
-                self._pending_setting = (setting, value)
+            def propose(change: dict[str, Any], question: str) -> None:
+                # one pending change: a new ask replaces the other kind's
+                kind, rest = change["type"], {k: v for k, v in change.items() if k != "type"}
+                self._pending_setting = (rest["setting"], rest["value"]) if kind == "setting" else None
+                self._pending_connector = rest if kind == "connector" else None
                 ask(question, [SETTING_YES, SETTING_NO])
 
             streamed = on_event is not None

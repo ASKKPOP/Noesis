@@ -85,6 +85,7 @@ import Verification.ChatJournal
 import Verification.ChatPlan
 import Verification.ChatLibrary
 import Verification.ChatSetting
+import Verification.ChatConnector
 import Verification.LocalTools
 import Verification.ChatNoTools
 import Verification.CycleGrid

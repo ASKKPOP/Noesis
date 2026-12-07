@@ -319,6 +319,9 @@ pub struct Brain {
     pub chat_stop: AtomicBool,
     /// A setting change `my_settings_set` asked about; the next chat message answers it.
     pub pending_setting: Mutex<Option<(String, String)>>,
+    /// A connector change `my_connector_add` / `my_connector_remove` asked about (the `connector`
+    /// event without its `"type"`). At most one of the two pending slots is set.
+    pub pending_connector: Mutex<Option<Object>>,
     /// The last chat acts, newest last (`_chat_action_log`), for `GET /local/grid`.
     pub chat_action_log: Mutex<Vec<Value>>,
     /// D-MIND-16 / port piece P3: the Grid this Nous lives in (token, HTTP, the Grid's tick), or none.
@@ -362,6 +365,7 @@ impl Brain {
             grid: std::sync::OnceLock::new(),
             chat_stop: AtomicBool::new(false),
             pending_setting: Default::default(),
+            pending_connector: Default::default(),
             chat_action_log: Mutex::new(Vec::new()),
             nous,
             did: settings.did.clone(),
@@ -475,7 +479,7 @@ impl Brain {
             tick: tick.clone(),
             ask: Some(Arc::new(|_, _| {}) as crate::own_tools::Ask),
             plan: Some(Arc::new(|_| {}) as crate::own_tools::Plan),
-            propose: Some(Arc::new(|_, _, _| {}) as crate::own_tools::Propose),
+            propose: Some(Arc::new(|_, _| {}) as crate::own_tools::Propose),
         };
         let connectors = self.connectors.get().map(|c| c.session());
         let tools = crate::own_tools::ChatTools { own, grid: self.chat_grid_tools(&tick).await, connectors };
@@ -578,13 +582,27 @@ impl Brain {
     /// the turn; it is the reply), and `request_chat_stop` ends the turn before its next tool.
     pub async fn chat_turn_with(self: &Arc<Self>, request: &ChatRequest, events: Option<Arc<dyn Fn(Value) + Send + Sync>>) -> (ChatAnswer, Vec<Value>) {
         self.chat_stop.store(false, std::sync::atomic::Ordering::SeqCst);
-        let pending = lock(&self.pending_setting).take();
-        if let (Some((setting, value)), Some(emit)) = (pending, &events) {
+        let setting = lock(&self.pending_setting).take().map(|(s, v)| crate::own_tools::Change::Setting(s, v));
+        let connector = lock(&self.pending_connector).take().map(crate::own_tools::Change::Connector);
+        if let (Some(change), Some(emit)) = (connector.or(setting), &events) {
             if request.text == crate::own_tools::SETTING_YES {
                 // the owner's own words confirm it; no model call, the app applies it
-                let said = crate::own_tools::SETTINGS.iter().find(|(n, _)| *n == setting).map_or(setting.as_str(), |(_, s)| s);
-                emit(Value::Object(vec![("type".into(), Value::Str("setting".into())), ("setting".into(), Value::Str(setting.clone())), ("value".into(), Value::Str(value.clone()))]));
-                let reply = format!("I asked the app to change {said} to {value}.");
+                let (event, reply) = match change {
+                    crate::own_tools::Change::Setting(setting, value) => {
+                        let said = crate::own_tools::SETTINGS.iter().find(|(n, _)| *n == setting).map_or(setting.as_str(), |(_, s)| s);
+                        let reply = format!("I asked the app to change {said} to {value}.");
+                        (vec![("type".into(), Value::Str("setting".into())), ("setting".into(), Value::Str(setting)), ("value".into(), Value::Str(value))], reply)
+                    }
+                    crate::own_tools::Change::Connector(fields) => {
+                        let field = |k: &str| match json::get(&fields, k) {
+                            Some(Value::Str(v)) => v.clone(),
+                            _ => String::new(),
+                        };
+                        let reply = format!("I asked the app to {} the connector {}.", field("action"), field("name"));
+                        (std::iter::once(("type".into(), Value::Str("connector".into()))).chain(fields).collect(), reply)
+                    }
+                };
+                emit(Value::Object(event));
                 let content = chat::memory_content(&request.text, &reply);
                 if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
                     return (ChatAnswer::Crash, Vec::new());
@@ -636,8 +654,14 @@ impl Brain {
         let streamed = events.is_some();
         let propose: Option<crate::own_tools::Propose> = ask.clone().map(|ask| {
             let brain = self.clone();
-            Arc::new(move |setting: String, value: String, question: String| {
-                *lock(&brain.pending_setting) = Some((setting, value));
+            Arc::new(move |change: crate::own_tools::Change, question: String| {
+                // one pending slot: asking about one kind of change drops the other
+                let (mut setting, mut connector) = (lock(&brain.pending_setting), lock(&brain.pending_connector));
+                (*setting, *connector) = match change {
+                    crate::own_tools::Change::Setting(s, v) => (Some((s, v)), None),
+                    crate::own_tools::Change::Connector(c) => (None, Some(c)),
+                };
+                drop((setting, connector));
                 ask(question, vec![crate::own_tools::SETTING_YES.to_string(), crate::own_tools::SETTING_NO.to_string()]);
             }) as crate::own_tools::Propose
         });

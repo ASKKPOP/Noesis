@@ -36,6 +36,15 @@ SETTING_NO = "No"
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}")
 #: A connector's name in NOUS_HOME/mcp.json.
 CONNECTOR_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
+#: A connector a chat may ask to add: the name of a secret it needs (never its value), and its
+#: field lengths and list sizes.
+SECRET_VARIABLE = re.compile(r"[A-Z_][A-Z0-9_]{0,63}")
+CONNECTOR_PACKAGE_MAX = 100
+CONNECTOR_COMMAND_MAX = 200
+CONNECTOR_ARGS_MAX = 20
+CONNECTOR_SECRETS_MAX = 10
+CONNECTOR_ALLOW_MAX = 20
+CONNECTOR_PATTERN_MAX = 64
 
 
 def _out(v: Any) -> str:
@@ -81,13 +90,87 @@ def configured_connectors(home: str | Path | None) -> list[str]:
         return []
 
 
+def connector_names(home: str | Path | None) -> list[str]:
+    """Every name under ``mcpServers`` in ``NOUS_HOME/mcp.json``, valid or not, sorted; none without
+    the file, without ``mcpServers`` being an object, or on any read error."""
+    if not home:
+        return []
+    try:
+        servers = json.loads((Path(home) / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return sorted(servers) if isinstance(servers, dict) else []
+
+
+def _field(raw: Any, most: int) -> str | None:
+    """``raw`` stripped when it is a non-blank text of at most ``most`` characters, else None."""
+    return raw.strip() if isinstance(raw, str) and raw.strip() and len(raw) <= most else None
+
+
+def connector_change(inp: dict[str, Any], home: str | Path | None) -> dict[str, Any]:
+    """The connector a chat asks to add, checked in the spec's order; ValueError names the first fault."""
+    name = inp.get("name")
+    if not isinstance(name, str) or not CONNECTOR_NAME.fullmatch(name):
+        raise ValueError("name must be 1-32 lowercase letters, digits or dashes, starting with a letter or digit")
+    if name in connector_names(home):
+        raise ValueError(f"you already have a connector named {name}")
+    package, command, args = inp.get("package"), inp.get("command"), inp.get("args")
+    if (package is None) == (command is None):
+        raise ValueError("give a Python package or a command, not both")
+    if package is not None:
+        package = _field(package, CONNECTOR_PACKAGE_MAX)
+        if package is None:
+            raise ValueError(f"package must be a non-blank text of at most {CONNECTOR_PACKAGE_MAX} characters")
+        if args is not None:
+            raise ValueError("args go with a command")
+        args = []
+    else:
+        command = _field(command, CONNECTOR_COMMAND_MAX)
+        if command is None:
+            raise ValueError(f"command must be a non-blank text of at most {CONNECTOR_COMMAND_MAX} characters")
+        kept = [_field(a, CONNECTOR_COMMAND_MAX) for a in args] if isinstance(args, list) else [] if args is None else None
+        if kept is None or len(kept) > CONNECTOR_ARGS_MAX or None in kept:
+            raise ValueError(f"args must be at most {CONNECTOR_ARGS_MAX} texts of at most {CONNECTOR_COMMAND_MAX} characters")
+        args = kept
+    secrets = inp.get("secrets")
+    secrets = [] if secrets is None else secrets
+    if (not isinstance(secrets, list) or len(secrets) > CONNECTOR_SECRETS_MAX
+            or not all(isinstance(v, str) and SECRET_VARIABLE.fullmatch(v) for v in secrets)
+            or len(set(secrets)) != len(secrets)):
+        raise ValueError(f"secrets must be at most {CONNECTOR_SECRETS_MAX} different variable names: "
+                         "capitals, digits and _ only, starting with a capital or _")
+    allow = inp.get("allow")
+    allow = [] if allow is None else [_field(a, CONNECTOR_PATTERN_MAX) for a in allow] if isinstance(allow, list) else None
+    if allow is None or len(allow) > CONNECTOR_ALLOW_MAX or None in allow or len(set(allow)) != len(allow):
+        raise ValueError(f"allow must be at most {CONNECTOR_ALLOW_MAX} different tool-name patterns "
+                         f"of at most {CONNECTOR_PATTERN_MAX} characters")
+    return {"action": "add", "name": name, "package": package, "command": command,
+            "args": args, "secrets": list(secrets), "allow": allow}
+
+
+def connector_question(change: dict[str, Any]) -> str:
+    """What the owner is asked about a connector change."""
+    name = change["name"]
+    if change["action"] == "remove":
+        return f"Remove my connector {name}? Its secrets go with it. Your Brain restarts to apply it."
+    run = (f"Python package {change['package']}" if change["package"] is not None
+           else " ".join(["command", change["command"], *change["args"]]))
+    secrets, allow = change["secrets"], change["allow"]
+    secrets_said = (f" You type its secret{'s' if len(secrets) > 1 else ''} in the app: {', '.join(secrets)}."
+                    if secrets else "")
+    allow_said = f" It may use only these tools: {', '.join(allow)}." if allow else ""
+    return f"Add the connector {name} ({run}) for me?{secrets_said}{allow_said} Your Brain restarts to apply it."
+
+
 def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: Any = None) -> ToolRegistry:
     """The own-resource tools of one BrainHandler. With ``ask`` (a chat stream), also
     ``ask_owner``: ``ask(question, choices)`` shows the question with its choices and the turn
     ends; the owner's answer comes as their next message. With ``plan`` (a chat stream), also
     ``plan_set``: ``plan(steps)`` shows the step list, ``[{"text", "state"}]``. With ``propose``
-    (a chat stream), also ``my_settings_set``: ``propose(setting, value, question)`` asks the owner;
-    nothing changes unless their next message confirms."""
+    (a chat stream), also ``my_settings_set``, ``my_connector_add`` and ``my_connector_remove``:
+    ``propose(change, question)`` asks the owner, ``change`` being the event their yes would send
+    (``{"type": "setting", ...}`` or ``{"type": "connector", ...}``); nothing changes unless their
+    next message confirms."""
     reg = ToolRegistry()
 
     def my_state(_: dict[str, Any]) -> str:
@@ -221,7 +304,21 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
                 raise ValueError(f"value for {setting} must be {allowed[0]} or {allowed[1]}")
         elif not isinstance(value, str) or not MODEL_NAME.fullmatch(value):
             raise ValueError("value must be a model name of at most 100 characters")
-        propose(setting, value, f"Change {SETTINGS[setting]} to {value}? Your Brain restarts to apply it.")
+        propose({"type": "setting", "setting": setting, "value": value},
+                f"Change {SETTINGS[setting]} to {value}? Your Brain restarts to apply it.")
+        return "Asked. Your human's answer comes in their next message; stop here."
+
+    def my_connector_add(inp: dict[str, Any]) -> str:
+        change = connector_change(inp, handler._nous_home)
+        propose({"type": "connector", **change}, connector_question(change))
+        return "Asked. Your human's answer comes in their next message; stop here."
+
+    def my_connector_remove(inp: dict[str, Any]) -> str:
+        name = inp.get("name")
+        if not isinstance(name, str) or name not in connector_names(handler._nous_home):
+            raise ValueError("you have no connector with that name")
+        change = {"action": "remove", "name": name}
+        propose({"type": "connector", **change}, connector_question(change))
         return "Asked. Your human's answer comes in their next message; stop here."
 
     none = _schema({}, [])
@@ -277,4 +374,26 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
             _schema({"setting": {"type": "string", "enum": list(SETTINGS)}, "value": {"type": "string", "maxLength": 100}},
                     ["setting", "value"]),
         ), my_settings_set)
+        reg.register(ToolSpec(
+            "my_connector_add",
+            "Ask your human to add a connector to an outside service for you: a Python package run with "
+            "the app's uv, or a command. Name the secrets it needs as variable names only; your human types "
+            "their values in the app. Nothing changes unless they say yes.",
+            _schema({"name": {"type": "string", "maxLength": 32},
+                     "package": {"type": "string", "maxLength": CONNECTOR_PACKAGE_MAX},
+                     "command": {"type": "string", "maxLength": CONNECTOR_COMMAND_MAX},
+                     "args": {"type": "array", "maxItems": CONNECTOR_ARGS_MAX,
+                              "items": {"type": "string", "maxLength": CONNECTOR_COMMAND_MAX}},
+                     "secrets": {"type": "array", "maxItems": CONNECTOR_SECRETS_MAX,
+                                 "items": {"type": "string", "maxLength": 64}},
+                     "allow": {"type": "array", "maxItems": CONNECTOR_ALLOW_MAX,
+                               "items": {"type": "string", "maxLength": CONNECTOR_PATTERN_MAX}}},
+                    ["name"]),
+        ), my_connector_add)
+        reg.register(ToolSpec(
+            "my_connector_remove",
+            "Ask your human to remove one of your connectors (by its name from my_connectors). "
+            "Its secrets go with it. Nothing changes unless they say yes.",
+            _schema({"name": {"type": "string", "maxLength": 32}}, ["name"]),
+        ), my_connector_remove)
     return reg
