@@ -457,6 +457,10 @@ final class AppModel: ObservableObject {
 
     /// Apply a change the owner confirmed in chat, and restart a running Brain on it.
     private func applyChatSetting(_ setting: String, _ value: String) {
+        if setting == "connector_on" || setting == "connector_off" {
+            switchConnector(value, on: setting == "connector_on")
+            return
+        }
         switch ChatSetting.apply(settings, setting, value, hasAnthropicKey: AnthropicKey.read() != nil) {
         case .failure(let refused):
             messages.append(ChatMessage(role: .problem, text: refused.why))
@@ -467,6 +471,23 @@ final class AppModel: ObservableObject {
                 brain.stop()
                 startProblem = launchBrain()
             }
+        }
+    }
+
+    /// A connector the owner confirmed in chat: the app writes `mcp.json` and restarts a running Brain.
+    private func switchConnector(_ name: String, on: Bool) {
+        let home = BrainEnv.home(configPath: BrainLaunch.configFile(settings))
+        guard let doc = Connectors.switching(name, on: on, in: Connectors.read(home: home)) else {
+            messages.append(ChatMessage(role: .problem, text: "There is no connector named “\(name)”."))
+            return
+        }
+        do { try Connectors.write(doc, home: home) } catch {
+            messages.append(ChatMessage(role: .problem, text: "Could not save the connectors: \(error.localizedDescription)"))
+            return
+        }
+        if brain.isRunning {
+            brain.stop()
+            startProblem = launchBrain()
         }
     }
 
