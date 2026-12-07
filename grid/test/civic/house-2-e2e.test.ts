@@ -49,8 +49,8 @@ const NOUS_B = 'did:civic:noesis:bob';     // visitor
 const NOUS_C = 'did:civic:noesis:carol';   // funded owner whose upkeep is collected
 
 /** Ring-3 residential parcels from the Genesis Core seed — gravityPrice(3) === 400. */
-const HOME_A = 'genesis:residential:0013'; // Nous A's home (furnish → decay → reclaim)
-const HOME_C = 'genesis:residential:0014'; // Nous C's home (funded upkeep collected)
+const HOME_A = 'genesis:residential:0073'; // Nous A's home (furnish → decay → reclaim)
+const HOME_C = 'genesis:residential:0074'; // Nous C's home (funded upkeep collected)
 /** A Polis Commons parcel — ring 1 infrastructure, pre-built open venue, owner NULL. */
 const COMMONS = 'genesis:infrastructure:0001';
 
@@ -81,6 +81,11 @@ function buildGenesisApp(): E2EApp {
     // Seed the WHOLE Genesis Core (53 parcels) into a real registry.
     const parcelRegistry = new ParcelRegistry('genesis');
     for (const p of buildGenesisCoreParcels('genesis')) parcelRegistry.upsert(p);
+    // Since 2026-12-07 every Genesis Core home is sold built (D-NH-16): the land an owner builds on is land
+    // a Polis opens later. Two such parcels past the crew's three decks, at the price of the homes they replace.
+    for (const [from, id] of [['genesis:residential:0013', HOME_A], ['genesis:residential:0014', HOME_C]] as const) {
+        parcelRegistry.upsert({ ...structuredClone(parcelRegistry.get(from)!), id, structure: null });
+    }
 
     // Phase 62.6-02: BOTH land purchase AND upkeep now run on the unified in-DB ledger
     // (nous_accounts → civic_treasury). The accts pool backs the buy, the build-material

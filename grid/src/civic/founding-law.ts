@@ -56,15 +56,16 @@ export interface FoundingStructure {
 
 /**
  * D-V3-46 (operator decision 2026-11-29, "Registry = crew rooms"): what the Grid Builder Crew
- * built in each wing of Genesis. Wing D is sold empty — its owner builds (null). No new
- * StructureType: offices are `venue` (fits business land), the Government Core hall is `venue`.
+ * built in each wing of Genesis. No new StructureType: offices are `venue` (fits business land),
+ * the Government Core hall is `venue`. Wing D was sold empty until 2026-12-07; the operator then
+ * chose "the Grid sells them built", matching the crew, which draws every home ready-built.
  */
 export const CREW_WING_STRUCTURE: Readonly<Record<string, FoundingStructure | null>> = Object.freeze({
     hub: { type: 'venue', visibility: 'open' },     // the Government Core hall (civic)
     A: { type: 'home', visibility: 'private' },     // ready-built homes; the owner opens one
     B: { type: 'venue', visibility: 'open' },       // offices
     C: { type: 'shop', visibility: 'open' },        // market halls
-    D: null,                                        // build-yourself homes
+    D: { type: 'home', visibility: 'private' },     // ready-built homes (operator 2026-12-07; was build-yourself)
     E: { type: 'workshop', visibility: 'open' },    // workshops
     P: { type: 'venue', visibility: 'open' },       // plant modules round the power plant section (civic; crew plan C)
 });
@@ -79,7 +80,8 @@ export const CREW_WING_STRUCTURE: Readonly<Record<string, FoundingStructure | nu
  *
  * D-V3-46 (2026-11-29): on Genesis every parcel the Grid Builder Crew built is seeded built
  * (`crewBuilt`): the hub hall, offices, market halls, workshops and the ready-built homes of
- * Wing A. Only residential 0013–0024 (Wing D) is empty land an owner builds on.
+ * Wings A and D (Wing D since 2026-12-07). No deck-1 parcel is empty land an owner builds on;
+ * an owner builds on land a Polis law opens later.
  *
  * This is the SINGLE patch point Phase 60 Polis ring-expansion bills edit.
  */
@@ -94,11 +96,11 @@ export const GENESIS_CORE_SEED_PLAN: readonly SeedPlanEntry[] = [
     { ring: 2, zoneId: 'shopping', count: 8, crewBuilt: CREW_WING_STRUCTURE.C! },
     { ring: 2, zoneId: 'manufacture', count: 8, crewBuilt: CREW_WING_STRUCTURE.E! },
     // Ring 3 — residential homes (purchasable @ gravityPrice(3) = 400). One zone, two bands:
-    // 0001–0012 ready-built (Wing A), 0013–0024 empty for the owner to build (Wing D).
+    // 0001–0012 Wing A, 0013–0024 Wing D, both ready-built (Wing D since 2026-12-07).
     // Parcels are numbered and spread around the ring per ZONE, so the split keeps every id,
     // sector, ring, price and order (P-CREWBUILT-04).
     { ring: 3, zoneId: 'residential', count: 12, crewBuilt: CREW_WING_STRUCTURE.A! },
-    { ring: 3, zoneId: 'residential', count: 12 },
+    { ring: 3, zoneId: 'residential', count: 12, crewBuilt: CREW_WING_STRUCTURE.D! },
 ];
 
 /* ───────────────────── Crew-built parcels (D-V3-46, 2026-11-28) ─────────────────────
@@ -114,7 +116,7 @@ export const GENESIS_CORE_SEED_PLAN: readonly SeedPlanEntry[] = [
  *   shopping 0001–0008            → C-01-d1 … C-08-d1
  *   manufacture 0001–0008         → E-01-d1 … E-08-d1
  *   residential 0001–0012         → A-01-d1 … A-12-d1 (sold ready-built)
- *   residential 0013–0024         → D-01-d1 … D-12-d1 (sold empty: build it yourself)
+ *   residential 0013–0024         → D-01-d1 … D-12-d1 (sold ready-built since 2026-12-07)
  * Land a Polis law opens later (seq past the table) has no crew-built parcel yet: null.
  */
 const wing = (w: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${w}-${String(i + 1).padStart(2, '0')}-d1`);
@@ -163,7 +165,7 @@ export function deckOf(room: string): number {
 
 /**
  * What the crew built on a registry parcel (D-V3-46, 2026-11-29): the founding structure of a
- * crew-built Genesis parcel, or null — Wing D (build it yourself), another Grid, land a Polis
+ * crew-built Genesis parcel, or null — a home above deck 1, another Grid, land a Polis
  * opened later, or any other id. Derived from GENESIS_CREW_PARCELS (the room) and
  * CREW_WING_STRUCTURE (what its wing is), never from a second list.
  */
@@ -171,8 +173,8 @@ export function crewBuiltStructureOf(parcelId: string): FoundingStructure | null
     const room = crewParcelOf(parcelId);
     if (room === null) return null;
     const wing = room === 'hub' ? 'hub' : room.slice(0, 1);
-    // Above deck 1 every home is sold empty (the crew built only its reception lobby): Wings A and D.
-    if (deckOf(room) > 1 && (wing === 'A' || wing === 'D')) return null;
+    // Every deck repeats its deck-1 rooms: homes above deck 1 are built too (D-NH-16, since
+    // 2026-12-07; they were sold empty before, when the crew built only a reception lobby).
     if (!Object.hasOwn(CREW_WING_STRUCTURE, wing)) return null;
     const s = CREW_WING_STRUCTURE[wing];
     return s ? { type: s.type, visibility: s.visibility } : null;
@@ -212,8 +214,8 @@ export function registryParcelOf(crewParcel: string): string | null {
 /**
  * The land a Genesis Polis law opens for deck `deck` (`{action:'open_deck', deck}`): one parcel per
  * crew room of that deck, each copying its deck-1 room's ring, price and sector, one level up, with the
- * crew's structure where the crew fitted the room out (offices, market halls, workshops, plant rooms)
- * and none for homes (sold empty). Parcels already in `existing` are left out (enacting twice opens
+ * crew's structure where the crew fitted the room out (homes, offices, market halls, workshops, plant
+ * rooms; homes since 2026-12-07, D-NH-16). Parcels already in `existing` are left out (enacting twice opens
  * nothing new). Returns [] for deck 1, a deck the crew has not opened, or another Grid.
  */
 export function deckParcels(gridName: string, deck: number, existing: ReadonlyMap<string, Parcel>): Parcel[] {

@@ -43,7 +43,7 @@ const NOUS_B = 'did:civic:noesis:bob';     // visitor
 const HUMAN_CIVIC_DID = 'did:civic:noesis:human:carol';
 
 /** A ring-3 residential parcel from the Genesis Core seed — gravityPrice(3) === 400. */
-const RING3_PARCEL = 'genesis:residential:0013'; // Wing D: the build-yourself homes (D-V3-46)
+const RING3_PARCEL = 'genesis:residential:0073'; // land with no crew room: every crew home is built (D-NH-16)
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -65,6 +65,9 @@ function buildGenesisApp(): E2EApp {
     // Seed the WHOLE Genesis Core (53 parcels) into a real registry.
     const parcelRegistry = new ParcelRegistry('genesis');
     for (const p of buildGenesisCoreParcels('genesis')) parcelRegistry.upsert(p);
+    // Since 2026-12-07 every Genesis Core home is sold built (D-NH-16): the land an owner builds on is land
+    // a Polis opens later. One such parcel past the crew's three decks, at the price of the home it replaces.
+    parcelRegistry.upsert({ ...structuredClone(parcelRegistry.get('genesis:residential:0013')!), id: RING3_PARCEL, structure: null });
 
     // Phase 62.5-02: land is bought from the unified in-DB ledger (nous_accounts →
     // civic_treasury). The stateful fake pool tracks the buyer's ledger balance AND, via
