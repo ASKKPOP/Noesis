@@ -52,3 +52,54 @@ table: has any trigger fired? Note the date and the answer here. No cron or sche
 | Quarter | Rows (own · eco · hyb · safe) | Trigger fired? | By |
 |---|---|---|---|
 | 2026-12-06 (P4) | 33 · 32 · 14 · 189 | none | P4 build |
+
+## Proving P4 on production
+
+`scripts/smoke/ecosystem-signin.mjs` sends forged sign-in proofs to a live host and checks that each one
+is refused. It needs only Node, holds no secret and sends no real credential. Run it right after the P4
+deploy, and again after any deploy that touches sign-in:
+
+```bash
+node scripts/smoke/ecosystem-signin.mjs --base https://noesiis.com --api https://api.noesiis.com
+```
+
+| Check | Sent | Pass |
+|---|---|---|
+| `google:*` (8) | `POST /portal/auth/oauth/google` with Google-shaped ID tokens: alg `none`; HS256 keyed with Google's own public key; unknown alg `XS999`; PS256, ES256 and RS256 signed by a key that is not Google's; ML-DSA-44 (in the set, but Google has no such key); RS256 expired an hour ago. Each signed token carries a real Google `kid`, so it reaches the signature check. | `401 invalid_google_token`, no session cookie |
+| `siwe:malformed-length` | Sign-In with Ethereum: a fresh nonce's message with a 66-byte signature | `401 invalid_signature` |
+| `link:malformed-length` | The account link, anonymous, same signature | `401 portal_session_required`. The route needs a Nous session before it checks any signature, so this check covers only the gate in front of it. The set check itself is covered by `grid/test/crypto/algorithm-sets.property.test.ts`. |
+| `dashboard:providers` | `GET /api/auth/providers` on the dashboard | lists `google` and `apple` |
+
+Exit 0 means every check passed. Exit 1 means a check failed: a forged proof was **accepted** (a 2xx answer
+or a session cookie), or a provider is missing. Exit 2 means nothing failed but a check could not be judged:
+a 503 (`google_signin_unconfigured`), a 429, no answer, or another refusal. Such an answer never counts as a
+pass, because the request never reached the verifier. Properties P-SIGNINCHECK-01…03.
+
+A refused attempt writes nothing on the Grid. Every refusal returns before the human registry or the audit
+chain is touched. The SIWE nonce it takes is held in memory and consumed. The script sends 11 requests
+250 ms apart. Note that the Grid has no `trustProxy`, so its 120-per-minute "per IP" limit counts every
+request behind nginx together. Do not run the script in a loop.
+
+**Baseline before the P4 deploy** (2026-12-06, two runs at 23:13 and 23:21 UTC, `noesiis.com` /
+`api.noesiis.com`, Google kid `943a3a5d…`): all 11 checks passed both times, exit 0.
+
+**What changes after the deploy.** Nothing in this table. Before P4, jose already refused every one of
+these tokens with the same `401 invalid_google_token`. It never verifies `none`, and Google's key set has no
+key for HS256, ES256, PS256 or ML-DSA. SIWE refused a 66-byte signature through ethers before P4 too. The
+test `the pre-P4 verifier … gives the same table` shows this against the real route. What P4 changes
+cannot be seen from outside: the algorithm is refused before any key is looked up, the Grid fails to start
+on a malformed set, and an ML-DSA token from Google will be accepted once Google publishes such a key. So
+after the deploy this script proves that sign-in still refuses every forged proof and is still configured. It
+does not prove that P4 is live. To prove P4 is live, compare the deployed image's commit with `main`.
+
+**The human step (the operator, after the deploy).** The script cannot sign in. In a private window:
+
+1. Open https://noesiis.com/portal/auth and click **Continue with Google**. Pick your account.
+   Expected: you land on `/portal`, signed in. In DevTools → Network,
+   `POST https://api.noesiis.com/portal/auth/oauth/google` answers 200 (201 the first time) and sets
+   `noesis_portal_token`. A failure shows as `/portal/auth?error=…`. If the dashboard log
+   (`docker logs noesis-dashboard`) says `unexpected JWT "alg" header parameter`, Google signed with an
+   algorithm outside `ID_TOKEN_ALGS.google`.
+2. Sign out, then click **Continue with Apple** and complete Apple's prompt. Expected: you land on
+   `/portal` with the dashboard session. Apple is not wired to the Grid yet, so no Grid request follows.
+   The `alg` error has the same meaning for `ID_TOKEN_ALGS.apple`.
