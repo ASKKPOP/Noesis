@@ -685,7 +685,7 @@ else {
     if (!EMBED) try { GridGuide.mount(document.querySelector('.view'), data, { fetch: window.fetch.bind(window) }); } catch (e) { console.error('guide', e); } // guide.js: the top-left guide bar
     watch(grid, data.commit); // before the scene: a page without WebGL still tells you about new lands
     window.GRID_MODEL = data.model;
-    window.GRID_KINDS = {"detail":{"hull_rib":"Structural hoop round a wing or spine section that carries the hull loads between bulkheads.","plating_band":"Raised strip of armour plating that shields the hull from debris and micrometeoroids.","window_row":"Row of windows that lets the decks behind it see out; lit when the decks are in use.","antenna":"Communications mast for radio links to craft, Earth and the other Grids.","sensor_dish":"Dish antenna for high-gain links and tracking craft and debris.","radiator_fin":"Array of heat radiator panels that sheds the waste heat of the plant into space.","docking_port":"Berth for craft: a collar that seals to a craft's hatch, with a guide light.","thruster":"Attitude thruster quad that holds the station's orientation and orbit.","truss":"Lattice beam that carries equipment and ties structure together.","beacon":"Navigation light that marks the hull's extent for craft (blinks).","conduit":"Pipe and cable run along the hull carrying coolant, power and data between sections.","hatch":"Service hatch for crews and robots to reach the hull and what is mounted on it.","vent_grille":"Relief vent: a grille of hexagonal cells that lets purge gas and pressure out of the hull space behind it.","edge_light":"Light strip along a hull edge that shows craft and service robots where the hull ends.","status_light":"Small lamp that shows the state of the hatch or equipment beside it.","gyro_housing":"Housing of a control-moment gyroscope, which turns the station without spending propellant.","address_plate":"Plate that carries a parcel's address on the hull, so craft and service robots find the parcel from outside."},"drawW":{"corridor_panel":0,"wall_rib":0,"window":0,"door":60,"seat":0,"light_ring":120,"light":40,"display_sheet":150,"round_wall":0,"compute_column":40000,"column_platform":0,"console_table":400,"reception_desk":200,"work_desk":300,"meeting_table":100,"partition":0,"counter":200,"shelf":0,"kiosk":500,"fabricator":25000,"workbench":800,"storage_rack":0,"robot_arm":4000,"server_rack":12000,"battery_bank":0,"life_support_unit":15000,"pipe_run":0,"assembly_seat":30,"speaker_dais":300,"vote_display":1000,"records_archive":500,"power_core":0,"turbine_generator":0,"switchgear":0,"control_console":1500,"library_stack":200,"service_desk":300,"police_desk":400,"info_wall":1200,"search_terminal":400,"passport_booth":600,"entry_gate":300,"floor_marking":0,"guard_rail":0,"cargo_crate":0,"gantry_crane":8000,"fan_housing":3000,"conveyor":1500,"truss_column":0},"detailDrawW":{"hull_rib":0,"plating_band":0,"window_row":0,"antenna":400,"sensor_dish":1500,"radiator_fin":0,"docking_port":2000,"thruster":500,"truss":0,"beacon":100,"conduit":0,"hatch":0,"vent_grille":0,"edge_light":60,"status_light":5,"gyro_housing":3000,"address_plate":0}};
+    window.GRID_KINDS = {"detail":{"hull_rib":"Structural hoop round a wing or spine section that carries the hull loads between bulkheads.","plating_band":"Raised strip of armour plating that shields the hull from debris and micrometeoroids.","window_row":"Row of windows that lets the decks behind it see out; lit when the decks are in use.","antenna":"Communications mast for radio links to craft, Earth and the other Grids.","sensor_dish":"Dish antenna for high-gain links and tracking craft and debris.","radiator_fin":"Array of heat radiator panels that sheds the waste heat of the plant into space.","docking_port":"Berth for craft: a collar that seals to a craft's hatch, with a guide light.","thruster":"Attitude thruster quad that holds the station's orientation and orbit.","truss":"Lattice beam that carries equipment and ties structure together.","beacon":"Navigation light that marks the hull's extent for craft (blinks).","conduit":"Pipe and cable run along the hull carrying coolant, power and data between sections.","hatch":"Service hatch for crews and robots to reach the hull and what is mounted on it.","vent_grille":"Relief vent: a grille of hexagonal cells that lets purge gas and pressure out of the hull space behind it.","edge_light":"Light strip along a hull edge that shows craft and service robots where the hull ends.","status_light":"Small lamp that shows the state of the hatch or equipment beside it.","gyro_housing":"Housing of a control-moment gyroscope, which turns the station without spending propellant.","address_plate":"Plate that carries a parcel's address on the hull, so craft and service robots find the parcel from outside.","hull_camera":"Camera pod that watches the hull and gives the rooms behind it their view outside.","grapple_fixture":"Fixture that a craft's or a service robot's arm holds on to while it works on the hull.","robot_rail":"Rail along the hull that service robots travel and anchor on."},"drawW":{"corridor_panel":0,"wall_rib":0,"window":0,"door":60,"seat":0,"light_ring":120,"light":40,"display_sheet":150,"round_wall":0,"compute_column":40000,"column_platform":0,"console_table":400,"reception_desk":200,"work_desk":300,"meeting_table":100,"partition":0,"counter":200,"shelf":0,"kiosk":500,"fabricator":25000,"workbench":800,"storage_rack":0,"robot_arm":4000,"server_rack":12000,"battery_bank":0,"life_support_unit":15000,"pipe_run":0,"assembly_seat":30,"speaker_dais":300,"vote_display":1000,"records_archive":500,"power_core":0,"turbine_generator":0,"switchgear":0,"control_console":1500,"library_stack":200,"service_desk":300,"police_desk":400,"info_wall":1200,"search_terminal":400,"passport_booth":600,"entry_gate":300,"floor_marking":0,"guard_rail":0,"cargo_crate":0,"gantry_crane":8000,"fan_housing":3000,"conveyor":1500,"truss_column":0,"cable_tray":0,"suppression_unit":0,"heat_exchanger":2000,"charging_dock":1500},"detailDrawW":{"hull_rib":0,"plating_band":0,"window_row":0,"antenna":400,"sensor_dish":1500,"radiator_fin":0,"docking_port":2000,"thruster":500,"truss":0,"beacon":100,"conduit":0,"hatch":0,"vent_grille":0,"edge_light":60,"status_light":5,"gyro_housing":3000,"address_plate":0,"hull_camera":20,"grapple_fixture":0,"robot_rail":0}};
     try {
       (function(){
 // ===================== Grid result — 3D view built from the landed model (three.js r160, MIT) =====================
@@ -1491,6 +1491,28 @@ const DETAIL = (() => {
       for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
       for (let i = 0; i < n; i++) if ((h >>> (i % 32)) & 1 || i === 0 || i === n - 1) box(F, 'nozzle', [-(a - 0.4) / 2 + (i + 0.5) * w, 0, c * 1.01], [w * 0.6, (b - 0.4) * (i === 0 || i === n - 1 ? 1 : 0.6), c * 0.06]);
     },
+    // hull service kinds (operator, 2026-12-07)
+    hull_camera(F, p, [a, b, c]) { // a dark base, a post, a pod housing and a lens barrel looking along the hull
+      const lr = Math.min(0.15 * Math.min(a, b), 0.2 * c);
+      box(F, 'dark', [0, 0, c * 0.075], [a, b, c * 0.15]);
+      cyl(F, 'cyl', 'frame', [0, 0, c * 0.3], 'out', 0.12 * Math.min(a, b), c * 0.3);
+      box(F, 'plate', [-a * 0.1, 0, c * 0.7], [a * 0.7, b * 0.6, c * 0.4]);
+      cyl(F, 'cyl', 'nozzle', [a * 0.375, 0, c * 0.7], 'along', lr, a * 0.25);
+    },
+    grapple_fixture(F, p, [a, b, c]) { // a base plate, four guide cams round a shaft, and the knob the arm's end closes on
+      const s = Math.min(a, b);
+      box(F, 'frame', [0, 0, c * 0.1], [a, b, c * 0.2]);
+      for (const e of [-1, 1]) { box(F, 'plate', [e * a * 0.3, 0, c * 0.3], [a * 0.12, b * 0.5, c * 0.2]); box(F, 'plate', [0, e * b * 0.3, c * 0.3], [a * 0.5, b * 0.12, c * 0.2]); }
+      cyl(F, 'cyl', 'dark', [0, 0, c * 0.55], 'out', s * 0.08, c * 0.7);
+      cyl(F, 'cyl', 'dark', [0, 0, c * 0.95], 'out', s * 0.14, c * 0.1);
+    },
+    robot_rail(F, p, [a, b, c]) { // a steel rail on dark standoff clamps every ≈2 m, with dark anchor sockets set in its top every ≈3 m
+      const n = Math.max(1, Math.round(a / 2)), m = Math.max(1, Math.round(a / 3));
+      for (let i = 0; i < n; i++) box(F, 'dark', [-a / 2 + (i + 0.5) * a / n, 0, c * 0.125], [Math.min(0.2, a / 4), b, c * 0.25]);
+      box(F, 'frame', [0, 0, c * 0.5], [a, b * 0.3, c * 0.5]);
+      box(F, 'frame', [0, 0, c * 0.86], [a, b, c * 0.22]);
+      for (let i = 0; i < m; i++) box(F, 'nozzle', [-a / 2 + (i + 0.5) * a / m, 0, c * 0.97], [Math.min(0.15, a / 4), b * 0.5, c * 0.06]);
+    },
   };
   // --- frames ---
   const basis = (e1, e3, at) => { const e2 = new T.Vector3().crossVectors(e3, e1).normalize(), e1o = new T.Vector3().crossVectors(e2, e3).normalize(); return new T.Matrix4().makeBasis(e1o, e2, e3).setPosition(at); };
@@ -1503,9 +1525,20 @@ const DETAIL = (() => {
     const f = face === 'inner' ? -1 : 1;
     return basis(t, rh.multiplyScalar(f), radial(f < 0 ? a.rIn : a.rOut, ang, wX(a, u) + across));
   };
+  // a plant module's face (model: plantPartFrame). rh is the module's radial, w = (0, −sin a, cos a) the direction of its
+  // width; inner: at rIn, out toward the spine; outer: at rOut, out away from it; a side: at sign × width / 2 along w,
+  // `across` from the side's middle toward the outer face. u is the place along the module, across in metres.
+  const PLANT_M = new Map((PLANT ? PLANT.modules : []).map(m => [m.section, m]));
+  const PLANT_RIN = PLANT ? PLANT.floorRadius - PLANT.decks * PLANT.deckHeight - 2 : 0, PLANT_ROUT = PLANT ? PLANT.floorRadius + 2 : 0;
+  const plantFrame = (m, u, face, across, sign) => {
+    const ang = m.angleDeg * DEG, rh = new T.Vector3(0, Math.cos(ang), Math.sin(ang)), w = new T.Vector3(0, -Math.sin(ang), Math.cos(ang)), x = PLANT.xc + u * PLANT.length / 2;
+    if (face === 'side') return basis(XAX, w.clone().multiplyScalar(sign), radial((PLANT_RIN + PLANT_ROUT) / 2 + across, ang, x).addScaledVector(w, sign * PLANT.width / 2));
+    const f = face === 'inner' ? -1 : 1;
+    return basis(XAX, rh.multiplyScalar(f), radial(f < 0 ? PLANT_RIN : PLANT_ROUT, ang, x).addScaledVector(w, across));
+  };
   const axisFrame = (r, angDeg, x) => { const ang = angDeg * DEG; return basis(XAX, new T.Vector3(0, Math.cos(ang), Math.sin(ang)), radial(r, ang, x)); };
   const SPINE_R = Math.max(1.5, HUB.radius * 0.34), HUB_XC = (HUB.x0 + HUB.x1) / 2;
-  const SEGMENTED = new Set(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light']); // long parts follow the wing's curve
+  const SEGMENTED = new Set(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light', 'robot_rail']); // long parts follow the wing's curve
   const WRAPPED = new Set(['plating_band', 'radiator_fin']); // wide parts follow the spine's and hub's round
   let built = 0, skipped = 0;
   const part = (fn) => { try { fn(); built++; } catch (e) { skipped++; console.warn('detail part skipped: ' + (e && e.message)); } };
@@ -1513,6 +1546,8 @@ const DETAIL = (() => {
     const parts = Array.isArray(d.parts) ? d.parts.slice(0, 800) : [];
     const wingId = /^wing:(.+)$/.exec(d.area || ''), a = wingId ? WING_BY.get(wingId[1]) : null;
     if (wingId && !a) continue;
+    const plantNo = /^plant:([1-9][0-9]*)$/.exec(d.area || ''), pm = plantNo ? PLANT_M.get(Number(plantNo[1])) : null;
+    if (plantNo && !pm) continue;
     for (const p of parts) { curPick = { type: 'detail', area: d.area, a, p }; part(() => {
       const build = Object.hasOwn(B, p.kind) ? B[p.kind] : null; if (!build) throw new Error('unknown kind ' + p.kind);
       const size = (p.size || []).slice(0, 3).map(v => Math.max(0.05, Math.min(200, Number(v) || 0))); if (size.length < 3) throw new Error('bad size');
@@ -1529,6 +1564,16 @@ const DETAIL = (() => {
         const face = p.face === 'inner' || p.face === 'side' ? p.face : 'outer';
         const n = SEGMENTED.has(p.kind) ? Math.max(1, Math.ceil(size[0] / 6)) : 1, seg = size[0] / n;
         for (let k = 0; k < n; k++) { const uk = (u * half - size[0] / 2 + (k + 0.5) * seg) / half; build(wingFrame(a, uk, face, across, sign), p, [seg, size[1], size[2]], lit, k); }
+      } else if (pm) { // a straight box: a part is one piece, at its place on the module's face
+        const u = Number(p.u) || 0, across = Number(p.across) || 0, sign = p.sign < 0 ? -1 : 1;
+        if (p.kind === 'hull_rib') { // a hoop of four bars round the module at u
+          const t = size[0], so = size[2], depth = PLANT_ROUT - PLANT_RIN;
+          build(plantFrame(pm, u, 'inner', 0, 1), p, [t, PLANT.width + 2 * so, so]);
+          build(plantFrame(pm, u, 'outer', 0, 1), p, [t, PLANT.width + 2 * so, so]);
+          for (const s of [-1, 1]) build(plantFrame(pm, u, 'side', 0, s), p, [t, depth, so]);
+          return;
+        }
+        build(plantFrame(pm, u, p.face === 'inner' || p.face === 'side' ? p.face : 'outer', across, sign), p, size, lit, 0);
       } else if (d.area === 'spine' || d.area === 'hub') {
         const r = d.area === 'hub' ? HUB.radius : SPINE_R, x = (Number(p.x) || 0) + (d.area === 'hub' ? HUB_XC : 0);
         if (p.kind === 'hull_rib') { // a hoop round the axis: 24 bars
@@ -2212,6 +2257,51 @@ const BUILD = {
       }
     }
   },
+  // ---- station services (operator, 2026-12-07). Fronts face −z; turn with rotY. ----
+  cable_tray(k, it, [sx, sy, sz]) { // overhead (the box runs from the tray up to its hangers' top): a steel ladder tray along its longer horizontal side, rungs every ≈0.6 m, three black cable bundles in it, a pair of hanger rods every ≈1.5 m
+    const along = sx >= sz, L = along ? sx : sz, W = along ? sz : sx, g = new T.Group(); if (!along) g.rotation.y = Math.PI / 2; k.add(g);
+    const th = Math.min(0.1, sy * 0.4), fw = Math.min(0.03, W / 8), iw = W - 2 * fw, m = tint(LAB.steel, it.color);
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(L, th, fw), m, g, 0, -sy / 2 + th / 2, e * (W - fw) / 2);        // the side rails
+    const nr = Math.max(2, Math.round(L / 0.6) + 1);
+    for (let i = 0; i < nr; i++) mesh(new T.BoxGeometry(0.03, 0.02, iw), m, g, -L / 2 + 0.015 + (L - 0.03) * i / (nr - 1), -sy / 2 + 0.01, 0); // the rungs
+    for (const e of [-1, 0, 1]) mesh(new T.BoxGeometry(L, th * 0.5, iw * 0.25), LAB.black, g, 0, -sy / 2 + 0.02 + th * 0.25, e * iw * 0.3); // the cable bundles
+    const hh = sy - th, nh = Math.max(2, Math.round(L / 1.5) + 1);
+    for (let i = 0; i < nh; i++) for (const e of [-1, 1]) mesh(new T.CylinderGeometry(0.008, 0.008, hh, 6), LAB.steel, g, -L / 2 + 0.03 + (L - 0.06) * i / (nh - 1), sy / 2 - hh / 2, e * (W - fw) / 2); // the hanger rods
+  },
+  suppression_unit(k, it, [sx, sy, sz]) { // a row of white gas bottles on a black plinth, each with a steel valve head; a steel manifold along their tops, a steel strap behind them, a black release valve on the manifold's −z side
+    const n = Math.max(1, Math.round(sx / 0.35)), w = sx / n, r = Math.min(w, sz) * 0.4, pb = Math.min(0.05, sy / 10), vh = Math.min(0.12, sy * 0.1), mr = Math.min(0.04, r * 0.4), bh = sy - pb - vh - 2 * mr;
+    mesh(new T.BoxGeometry(sx, pb, sz), LAB.black, k, 0, -sy / 2 + pb / 2, 0);                                        // the plinth
+    for (let i = 0; i < n; i++) {
+      const x = -sx / 2 + (i + 0.5) * w;
+      mesh(new T.CylinderGeometry(r, r, bh, 24), tint(LAB.white, it.color), k, x, -sy / 2 + pb + bh / 2, 0);           // a bottle
+      mesh(new T.CylinderGeometry(r * 0.35, r * 0.35, vh, 12), LAB.steel, k, x, -sy / 2 + pb + bh + vh / 2, 0);        // its valve head
+    }
+    const my = sy / 2 - mr, vw = Math.min(0.15, sx * 0.3);
+    const pipe = mesh(new T.CylinderGeometry(mr, mr, sx * 0.96, 12), LAB.steel, k, 0, my, 0); pipe.rotation.z = Math.PI / 2; // the manifold
+    mesh(new T.BoxGeometry(sx, Math.min(0.06, bh * 0.1), 0.02), LAB.steel, k, 0, -sy / 2 + pb + bh * 0.6, Math.min(sz / 2 - 0.01, r + 0.01)); // the strap
+    mesh(new T.BoxGeometry(vw, Math.min(0.08, sy * 0.06), 0.04), LAB.black, k, sx / 2 - vw / 2 - 0.02, my, -Math.min(sz / 2 - 0.02, mr + 0.02)); // the release valve
+  },
+  heat_exchanger(k, it, [sx, sy, sz]) { // a white cabinet on a black plinth; on its −z face a black well holding a stack of steel plates and a cyan readout above it; two steel loop pipes (in and out) on top
+    const pb = Math.min(0.08, sy / 12), hc = Math.min(0.25, sy * 0.12), hy = sy - pb - hc, d = Math.min(0.06, sz * 0.1), cy = -sy / 2 + pb + hy / 2, fz = -sz / 2 + d;
+    mesh(new T.BoxGeometry(sx, pb, sz), LAB.black, k, 0, -sy / 2 + pb / 2, 0);                                        // the plinth
+    mesh(new T.BoxGeometry(sx, hy, sz - d), LAB.white, k, 0, cy, d / 2);                                               // the cabinet
+    const ww = sx * 0.8, wh = hy * 0.6, wy = cy - hy * 0.1;
+    mesh(new T.BoxGeometry(ww, wh, d * 0.5), LAB.black, k, 0, wy, fz - d * 0.25);                                      // the well
+    const n = Math.max(4, Math.round(ww / 0.1));
+    for (let i = 0; i < n; i++) mesh(new T.BoxGeometry(0.01, wh * 0.94, d * 0.8), LAB.steel, k, -ww / 2 + (i + 0.5) * ww / n, wy, fz - d * 0.4); // the plate stack
+    mesh(new T.BoxGeometry(ww * 0.5, 0.03, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, cy + hy * 0.3, fz - 0.007); // the readout
+    const pr = Math.min(0.08, sx * 0.08, sz * 0.2);
+    for (const e of [-1, 1]) mesh(new T.CylinderGeometry(pr, pr, hc, 16), LAB.steel, k, e * sx * 0.25, sy / 2 - hc / 2, d / 2); // the loop pipes
+  },
+  charging_dock(k, it, [sx, sy, sz]) { // a black floor plate with two steel guide rails; at its +z end a white tower with two steel contact arms reaching −z and a cyan status light on its −z face
+    const pt = Math.min(0.05, sy / 10), td = Math.min(0.3, sz * 0.3), tw = sx * 0.6, tz = sz / 2 - td / 2, rh = Math.min(0.04, sy / 20);
+    mesh(new T.BoxGeometry(sx, pt, sz), LAB.black, k, 0, -sy / 2 + pt / 2, 0);                                        // the floor plate
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(Math.min(0.06, sx / 10), rh, sz - td), LAB.steel, k, e * sx * 0.35, -sy / 2 + pt + rh / 2, -td / 2); // the guide rails
+    mesh(new T.BoxGeometry(tw, sy - pt, td), LAB.white, k, 0, pt / 2, tz);                                             // the tower
+    const ay = -sy / 2 + pt + (sy - pt) * 0.3, al = Math.min(0.3, (sz - td) * 0.4);
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(0.04, 0.04, al), LAB.steel, k, e * tw * 0.3, ay, tz - td / 2 - al / 2); // the contact arms
+    mesh(new T.BoxGeometry(tw * 0.5, 0.03, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, -sy / 2 + pt + (sy - pt) * 0.8, tz - td / 2 - 0.007); // the status light
+  },
   light(k, it, [sx, sy, sz], ctx) { // a light fitting; the first few also light the room
     // a brass-rimmed fitting with a warm glowing pane (deco interiors, operator 2026-11-28)
     mesh(new T.BoxGeometry(sx * 1.12, sy * 0.6, sz * 1.12), LAB.brass, k, 0, sy * 0.25, 0);
@@ -2526,8 +2616,8 @@ function describe(info) {
       ['Over', 'section ' + under.section + (under.parcel ? ' · parcel ' + under.parcel.id : '')], ['File', 'exterior/' + a.id + '.json, block ' + (info.i + 1)]] };
   }
   if (info.type === 'detail') {
-    const p = info.p, s = p.size || [], where = info.a ? info.a.name + ' · ' + (p.face || 'outer') + (p.face === 'side' ? (p.sign < 0 ? ' (−x)' : ' (+x)') : '') : (info.area === 'hub' ? 'hub' : 'spine');
-    const at = info.a ? 'u ' + fmt(p.u, 3) + ', across ' + fmt(p.across) + ' m' : 'x ' + fmt(p.x) + ' m, angle ' + fmt(p.angle || 0) + '°';
+    const p = info.p, s = p.size || [], pn = /^plant:([1-9][0-9]*)$/.exec(info.area || ''), where = info.a ? info.a.name + ' · ' + (p.face || 'outer') + (p.face === 'side' ? (p.sign < 0 ? ' (−x)' : ' (+x)') : '') : pn ? 'plant module ' + pn[1] + ' · ' + (p.kind === 'hull_rib' ? 'round it' : (p.face || 'outer') + (p.face === 'side' ? (p.sign < 0 ? ' (−)' : ' (+)') : '')) : (info.area === 'hub' ? 'hub' : 'spine');
+    const at = info.a || pn ? 'u ' + fmt(p.u, 3) + ', across ' + fmt(p.across) + ' m' : 'x ' + fmt(p.x) + ' m, angle ' + fmt(p.angle || 0) + '°';
     const rows = [['Kind', words(p.kind)], ['What it does', (KINDS.detail || {})[p.kind] || '—'], ['Label', p.label || '—'], ['Size', s.map(x => fmt(x)).join(' × ') + ' m'], ['Where', where], ['Position', at]];
     if (p.lit != null) rows.push(['Lit', fmt(p.lit, 2)]);
     const w = (KINDS.detailDrawW || {})[p.kind]; if (w) rows.push(['Electric draw', watts(w)]);
