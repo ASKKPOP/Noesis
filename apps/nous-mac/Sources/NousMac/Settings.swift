@@ -35,8 +35,8 @@ struct AppSettings: Codable, Equatable {
     /// The Brain release this app installed by itself (`brain-vX.Y.Z`); empty when the Brain
     /// directory is your own folder instead.
     var managedBrainVersion = ""
-    /// Which Brain runs the Nous: the Rust Brain built into the app (the default since 2026-12-02,
-    /// operator: "make Rust the default engine"), or the Python Brain.
+    /// Which Brain runs the Nous: always the Rust Brain built into the app (the default since 2026-12-02;
+    /// the Python Brain was switched off 2026-12-06). Loading settings sets it; nothing in the app lets the owner change it.
     var brainEngine: BrainEngine = .rust
     /// Light, dark, or as this Mac is set.
     var appearance: Appearance = .system
@@ -71,10 +71,9 @@ struct AppSettings: Codable, Equatable {
         keepBrainRunning = try c.decodeIfPresent(Bool.self, forKey: .keepBrainRunning) ?? d.keepBrainRunning
         keepNousRunningAfterQuit = try c.decodeIfPresent(Bool.self, forKey: .keepNousRunningAfterQuit) ?? d.keepNousRunningAfterQuit
         managedBrainVersion = try c.decodeIfPresent(String.self, forKey: .managedBrainVersion) ?? d.managedBrainVersion
-        // Saved before the engine switch existed: the default, except for a Nous that joins a Grid, which
-        // keeps the Python Brain it ran on (the Rust Brain does not yet do all the Python Brain does by itself on a Grid).
-        brainEngine = try c.decodeIfPresent(BrainEngine.self, forKey: .brainEngine)
-            ?? (BrainLaunch.joinsGrid(self) ? .python : d.brainEngine)
+        // The Python Brain is switched off (operator 2026-12-06): whatever an older file saved ("python"
+        // included, which still loads), a Nous runs on the Rust Brain.
+        brainEngine = .rust
         appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? d.appearance
         alerts = try c.decodeIfPresent(Bool.self, forKey: .alerts) ?? d.alerts
         fontDesign = try c.decodeIfPresent(FontChoice.self, forKey: .fontDesign) ?? d.fontDesign

@@ -8,6 +8,9 @@
    P-BRAINENG-02 (revised 2026-12-04, port piece P3a, operator "Rust Brain joins Grid"): the Rust
      Brain never runs without the program; a Brain that starts is on the Grid exactly when the Nous
      joins one; a refused start is shown and retried, never started.
+   P-BRAINENG-05 (2026-12-06, operator "only use Rust brain"): the Python Brain never runs. The engine
+     setting may still read "python" (a file saved earlier, or edited by hand); such a start is
+     refused and shown, never started.
    Liveness: while the Brain is meant to run and the settings allow it, it ends up running. *)
 EXTENDS Naturals
 
@@ -21,7 +24,7 @@ vars == <<engine, joins, keep, running, runEngine, runJoins, problem, events, Ha
 Engines == {"python", "rust"}
 
 \* BrainLaunch.command: may this start go ahead?
-Allowed(e, j) == e = "python" \/ (e = "rust" /\ HasRustProgram)
+Allowed(e, j) == e = "rust" /\ HasRustProgram
 
 Init == /\ engine \in Engines /\ joins \in BOOLEAN /\ keep = FALSE /\ running = FALSE
         /\ runEngine = "python" /\ runJoins = FALSE /\ problem = FALSE /\ events = 0
@@ -60,6 +63,8 @@ TypeOK == engine \in Engines /\ joins \in BOOLEAN /\ keep \in BOOLEAN /\ running
 \* P-BRAINENG-02: never the Rust Brain without the program; on the Grid exactly when the Nous joins one
 \* (runJoins is set from the setting at each start; see Launch).
 RustNeedsProgram == running /\ runEngine = "rust" => HasRustProgram
+\* P-BRAINENG-05: whatever the engine setting reads, nothing but the Rust Brain ever runs.
+NoPython == running => runEngine = "rust"
 \* A refused start is shown and nothing runs.
 RefusalShown == problem => ~running
 

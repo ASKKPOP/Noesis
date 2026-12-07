@@ -1,5 +1,7 @@
 /-
-The Nous Mac app choosing its Brain (port piece P1 step 3, D-V3-42). P-BRAINENG-01…03.
+The Nous Mac app choosing its Brain (port piece P1 step 3, D-V3-42). P-BRAINENG-01…05.
+The Python Brain is switched off (operator 2026-12-06, "only use Rust brain"): the Rust Brain is the only
+engine the app ever starts.
 
   apps/nous-mac/Sources/NousMac/BrainLaunch.swift  `BrainLaunch.command`, `configFile`,
                                                    `needsPythonInstall`
@@ -30,7 +32,6 @@ structure Shared where
   deriving DecidableEq, Repr
 
 inductive Outcome where
-  | python (dir : String) (config : String) (shared : Shared)
   | rust (program : String) (config : String) (shared : Shared) (onGrid : Bool)
   | refused (why : String)
   deriving DecidableEq, Repr
@@ -42,18 +43,13 @@ def configFile (s : Settings) : String :=
 /-- `BrainLaunch.command`, in its order of checks. -/
 def command (s : Settings) (program : Option String) (sh : Shared) : Outcome :=
   match s.engine with
-  | .python =>
-    if s.brainDir = "" then .refused "not installed"
-    else if !s.pythonOk then .refused "no python"
-    else if s.config = "" then .refused "no config"
-    else .python s.brainDir s.config sh
+  | .python => .refused "python is off"
   | .rust =>
     match program with
       | none => .refused "no program"
       | some p => if s.config = "" then .refused "no config" else .rust p (configFile s) sh s.joinsGrid
 
-/-- The app installs the Brain package when it has none, for either engine: the Python engine runs it,
-the Rust engine runs its tools from it (operator 2026-12-02, "Automatic"; P4L step 5c). -/
+/-- The app installs the Brain package when it has none: the Rust engine runs its tools from it (operator 2026-12-02, "Automatic"; P4L step 5c). -/
 def needsPythonInstall (s : Settings) : Bool := s.brainDir == ""
 
 /-- `NOUS_TOOLS` for the Rust engine: the installed package's Python, or none. -/
@@ -65,30 +61,41 @@ when the Nous joins one. -/
 theorem rust_on_a_grid_iff_joins (s : Settings) (p : Option String) (sh : Shared) (q c : String) (x : Shared) (g : Bool)
     (h : command s p sh = .rust q c x g) : g = s.joinsGrid := by
   unfold command at h
-  revert h
-  cases s.engine <;> simp
-  · repeat' split
-    all_goals simp
+  cases hE : s.engine <;> simp only [hE] at h
+  · simp at h
   · cases p with
-    | none => simp
+    | none => simp at h
     | some p' =>
-      simp only
-      split
-      · simp
-      · intro h; simp at h; exact h.2.2.2.symm
+      simp only at h
+      split at h
+      · simp at h
+      · simp at h; exact h.2.2.2.symm
 
 /-- P-BRAINENG-02: nor without the program inside the app. -/
 theorem rust_needs_the_program (s : Settings) (sh : Shared) : ∀ q c x g, command s none sh ≠ .rust q c x g := by
   intro q c x g
   unfold command
   cases s.engine <;> simp
-  repeat' split
-  all_goals simp
 
-/-- P-BRAINENG-01: the Python engine does not depend on the Rust program (it starts as before). -/
-theorem python_ignores_the_program (s : Settings) (p q : Option String) (sh : Shared) (h : s.engine = .python) :
-    command s p sh = command s q sh := by
+/-- P-BRAINENG-05: the Python engine never starts, whatever the program, the Brain folder or the
+configuration. -/
+theorem python_never_starts (s : Settings) (p : Option String) (sh : Shared) (h : s.engine = .python) :
+    command s p sh = .refused "python is off" := by
   simp [command, h]
+
+/-- P-BRAINENG-05: so every start is the Rust program the app carries, and nothing else. -/
+theorem only_the_rust_program_starts (s : Settings) (p : Option String) (sh : Shared) (q c : String) (x : Shared) (g : Bool)
+    (h : command s p sh = .rust q c x g) : p = some q ∧ s.engine = .rust := by
+  unfold command at h
+  cases hE : s.engine <;> simp only [hE] at h
+  · simp at h
+  · cases p with
+    | none => simp at h
+    | some p' =>
+      simp only at h
+      split at h
+      · simp at h
+      · simp at h; exact ⟨by simp [h.1], rfl⟩
 
 /-- P-BRAINENG-01: the Rust engine needs no Brain folder and no Python. -/
 theorem rust_needs_no_python (s : Settings) (p : String) (sh : Shared)
@@ -100,8 +107,7 @@ theorem rust_needs_no_python (s : Settings) (p : String) (sh : Shared)
 theorem install_when_missing (s : Settings) : needsPythonInstall s = true ↔ s.brainDir = "" := by
   simp [needsPythonInstall]
 
-/-- P-BRAINENG-01: the Rust engine gets tools only from an installed package, and the Python engine
-never gets them this way. -/
+/-- P-BRAINENG-01: the Rust engine gets tools only from an installed package. -/
 theorem tools_only_from_an_installed_brain (s : Settings) (c : String) (h : toolsCommand s = some c) :
     s.engine = .rust ∧ s.brainDir ≠ "" ∧ s.pythonOk = true := by
   unfold toolsCommand at h
@@ -109,41 +115,40 @@ theorem tools_only_from_an_installed_brain (s : Settings) (c : String) (h : tool
   · rename_i hc; simp at hc; exact ⟨hc.1.1, hc.1.2, hc.2⟩
   · simp at h
 
-/-- P-BRAINENG-03: when both engines start, they are given the same Nous and the same file
-(a relative path, which Python reads from its Brain folder, is resolved against that folder). -/
-theorem same_nous_both_engines (s : Settings) (p : String) (sh : Shared)
-    (hp : s.brainDir ≠ "") (hc : s.config ≠ "") (hpy : s.pythonOk = true) :
-    command { s with engine := .python } (some p) sh = .python s.brainDir s.config sh ∧
-    command { s with engine := .rust } (some p) sh = .rust p (configFile s) sh s.joinsGrid ∧
-    configFile s = (if s.config.startsWith "/" then s.config else s.brainDir ++ "/" ++ s.config) := by
-  refine ⟨by simp [command, hp, hpy, hc], by simp [command, hc, configFile], ?_⟩
-  unfold configFile
-  by_cases hs : s.config.startsWith "/" <;> simp [hs, hp]
+/-- P-BRAINENG-03: the configuration file the Brain is given: a relative path is read from the Brain
+folder, an absolute one (or a missing Brain folder) as it is. -/
+theorem config_is_resolved_against_the_brain_folder (s : Settings) (p : String) (sh : Shared)
+    (hc : s.config ≠ "") (h1 : s.engine = .rust) :
+    command s (some p) sh = .rust p (configFile s) sh s.joinsGrid ∧
+    configFile s = (if s.config.startsWith "/" || s.brainDir = "" then s.config else s.brainDir ++ "/" ++ s.config) := by
+  exact ⟨by simp [command, h1, hc], rfl⟩
 
 #print axioms rust_on_a_grid_iff_joins
 #print axioms rust_needs_the_program
-#print axioms python_ignores_the_program
+#print axioms python_never_starts
+#print axioms only_the_rust_program_starts
 #print axioms rust_needs_no_python
-/-! ### P-BRAINENG-04 — the default engine (operator 2026-12-02: "make Rust the default engine") -/
+/-! ### P-BRAINENG-04 — the engine of a settings file (operator 2026-12-02: "make Rust the default engine";
+2026-12-06: "only use Rust brain") -/
 
-/-- The engine of settings that name none (new, or saved before the switch existed): Rust, except for a
-Nous that joins a Grid, which only the Python Brain runs; a saved choice is kept. -/
-def engineOf (saved : Option Engine) (joins : Bool) : Engine :=
-  match saved with
-  | some e => e
-  | none => if joins then .python else .rust
+/-- The engine of settings loaded from a file: Rust, whatever the file saved and whether or not the Nous
+joins a Grid. -/
+def engineOf (_saved : Option Engine) (_joins : Bool) : Engine := .rust
 
 theorem rust_is_the_default : engineOf none false = .rust := rfl
 
-theorem a_grid_nous_stays_on_python : engineOf none true = .python := rfl
+theorem a_grid_nous_runs_on_rust : engineOf none true = .rust := rfl
 
-theorem a_choice_is_kept (e : Engine) (j : Bool) : engineOf (some e) j = e := rfl
+theorem a_saved_python_loads_on_rust (j : Bool) : engineOf (some .python) j = .rust := rfl
+
+theorem rust_is_the_only_engine (e : Option Engine) (j : Bool) : engineOf e j = .rust := rfl
 
 #print axioms rust_is_the_default
-#print axioms a_grid_nous_stays_on_python
-#print axioms a_choice_is_kept
+#print axioms a_grid_nous_runs_on_rust
+#print axioms a_saved_python_loads_on_rust
+#print axioms rust_is_the_only_engine
 #print axioms install_when_missing
 #print axioms tools_only_from_an_installed_brain
-#print axioms same_nous_both_engines
+#print axioms config_is_resolved_against_the_brain_folder
 
 end BrainEngine
