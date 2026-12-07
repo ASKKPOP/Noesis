@@ -2,7 +2,7 @@
 canonical: true
 topic: wiki-protocol
 status: live
-last_verified: 2026-06-14
+last_verified: 2026-12-06
 owners: [henry, claude]
 ---
 
@@ -55,8 +55,9 @@ flowchart TD
 | 2 | Every `live`/`draft` page has an `## At a glance` Mermaid diagram | D-WIKI-05 |
 | 3 | At most **one** `canonical: true` page per `topic` | D-WIKI-04 |
 | 4 | A `superseded` page is a stub with a `moved_to:` pointer, no body | D-WIKI-03 |
+| 5 | No table row has more cells than its header (the built page drops the extra ones) | D-WIKI-04 |
 
-> The gate runs `scripts/wiki.sh check`. It is **advisory** during migration (`ENFORCED=false`) and flips to **blocking** at migration Step 6.
+> The gate runs `scripts/wiki.sh check`. Rules 1–4 are **advisory** during migration (`ENFORCED=false`) and flip to **blocking** at migration Step 6; rule 5 is already **blocking**.
 
 ## Front-matter schema
 

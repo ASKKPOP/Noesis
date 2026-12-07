@@ -31,6 +31,7 @@ import { AuditReconcile } from './db/audit-reconcile.js';
 import { CivicDidStore, BusinessDidStore } from './civic-registry/index.js';
 import { BrainTokenStore } from './db/stores/brain-token-store.js';
 import { GovernanceStore } from './governance/store.js';
+import { LawStore } from './logos/law-store.js';
 import { PresenceStore } from './civic-presence/presence-store.js';
 import { MessageQueueStore } from './civic-presence/message-queue-store.js';
 import { PeerMessageRouter, registeredCivicDidOf } from './integration/peer-messages.js';
@@ -152,6 +153,16 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
 
     // Bootstrap infra (regions, connections, laws) — skip Nous for now
     launcher.bootstrap({ skipSeedNous: true });
+
+    // D-LAW-01: the laws changed since the founding laws are kept in MySQL: read them over the
+    // founding laws, then keep every later change. Before any request or tick can change a law.
+    if (dbConn) {
+        const lawStore = new LawStore(dbConn, config.genesisConfig.gridName);
+        const kept = await lawStore.load();
+        launcher.logos.restore(kept);
+        launcher.logos.subscribe((change) => lawStore.keep(change));
+        console.log(`[logos] laws are kept in MySQL: ${kept.laws.length} set, ${kept.removed.length} removed since the founding laws`);
+    }
 
     // D-03: SpawnNousDeps — wraps launcher.spawnNous for spawn-system-nous route.
     const spawnNousDeps = {
