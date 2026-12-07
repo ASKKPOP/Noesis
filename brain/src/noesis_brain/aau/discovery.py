@@ -57,20 +57,47 @@ async def discover_urls(
     return results[: config.max_urls_per_cycle]
 
 
+# The engines ddgs asks (ddgs 9.16, 2026-12-07): its text engines are Yahoo, DuckDuckGo, Mojeek, Startpage,
+# Brave, Wikipedia and Grokipedia (Bing and Google are disabled upstream). Brave answers with relative
+# "/go/v1/…" redirects no fetch can follow, and Wikipedia is added by discover_urls itself. ddgs tries the
+# next engine when one fails. These engines are scraped without a key: one may throttle or answer nothing.
+_DDG_BACKENDS = "yahoo,duckduckgo,mojeek,startpage"
+
+
+def _web_links(hits: object) -> list[tuple[str, SourceKind]]:
+    """P-WEBSEARCH-01: the hits' links a fetch can follow (absolute http/https URLs with a host), in the
+    engines' order; anything else an engine sends (a relative link, another scheme, no link) is dropped."""
+    if not isinstance(hits, list):
+        return []
+    links: list[tuple[str, SourceKind]] = []
+    for hit in hits:
+        href = hit.get("href") if isinstance(hit, dict) else None
+        if not isinstance(href, str):
+            continue
+        try:
+            parts = urllib.parse.urlsplit(href)
+        except ValueError:
+            continue
+        if parts.scheme in ("http", "https") and parts.hostname:
+            links.append((href, SourceKind.WEB))
+    return links
+
+
 async def _ddg_search(
     query: str, config: "AAUConfig"
 ) -> list[tuple[str, SourceKind]]:
-    """DuckDuckGo text search via ddgs (no API key)."""
+    """Web text search via ddgs (no API key): DuckDuckGo and the other engines in _DDG_BACKENDS."""
     try:
         from ddgs import DDGS
     except ImportError:
-        logger.debug("ddgs not installed; skipping DuckDuckGo search")
+        # A shipped Brain always has ddgs (a dependency); without it web_search finds no web pages.
+        logger.warning("ddgs not installed; web_search has no web results")
         return []
 
     def _sync_search() -> list[tuple[str, SourceKind]]:
         with DDGS() as ddg:
-            hits = list(ddg.text(query, max_results=config.max_urls_per_cycle * 2))
-        return [(h["href"], SourceKind.WEB) for h in hits]
+            hits = list(ddg.text(query, max_results=config.max_urls_per_cycle * 2, backend=_DDG_BACKENDS))
+        return _web_links(hits)
 
     try:
         results = await asyncio.to_thread(_sync_search)
