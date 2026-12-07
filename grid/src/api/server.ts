@@ -111,6 +111,7 @@ import { registerCivicConversationInboxRoutes } from './routes/civic-conversatio
 import { registerPoliceRoutes } from './routes/police.js';
 import { registerCourtRoutes } from './routes/court.js';
 import { registerGridManagerPresenceRoute } from './routes/grid-manager-presence.js';
+import { registerGridManagerOversightRoutes } from './grid-manager/oversight.js';
 import { registerP2pRoutes } from './routes/p2p.js';
 import { registerForkNousRoute } from './operator/fork-nous.js';
 import { registerCivicParcelRoutes } from './routes/civic-parcels.js';
@@ -950,6 +951,11 @@ export function buildServerWithHub(
     // --- Phase 41 SLEEP-02: Grid Manager presence overview (Steward Console Section 4) ---
     // GET /api/v1/grid-manager/presence-overview — portal_session_required (D-V3-36 Tier-2).
     void registerGridManagerPresenceRoute(app, services);
+
+    // --- D-SITE-03: Grid Manager oversight API (read-only, operator_only, any system user) ---
+    // GET /api/v1/grid-manager/{overview,nous,nous/:did,humans,laws,proposals,bills,economy,justice,
+    // works,registry,immigration,brain-keys,regions,audit}. grid/src/api/grid-manager/oversight.ts.
+    registerGridManagerOversightRoutes(app, services, { startedAtMs: startedAt });
 
     // --- Phase 42 P2P-01..05: P2P signaling routes ---
     // Five endpoints: POST /p2p/announce, GET /p2p/peers/:did, POST /p2p/signal/:did,

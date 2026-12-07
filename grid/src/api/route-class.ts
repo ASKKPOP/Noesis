@@ -165,6 +165,22 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/governance/propose': 'inside', // civic_did_required
     'POST /api/v1/governance/reveal': 'inside', // civic_did_required
     'GET /api/v1/grid-manager/presence-overview': 'inside', // portal_session_required
+    // D-SITE-03: Grid Manager oversight API (operator-scoped prefix: the border exempts it).
+    'GET /api/v1/grid-manager/overview': 'inside', // operator_only
+    'GET /api/v1/grid-manager/nous': 'inside', // operator_only
+    'GET /api/v1/grid-manager/nous/:did': 'inside', // operator_only
+    'GET /api/v1/grid-manager/humans': 'inside', // operator_only
+    'GET /api/v1/grid-manager/laws': 'inside', // operator_only
+    'GET /api/v1/grid-manager/proposals': 'inside', // operator_only
+    'GET /api/v1/grid-manager/bills': 'inside', // operator_only
+    'GET /api/v1/grid-manager/economy': 'inside', // operator_only
+    'GET /api/v1/grid-manager/justice': 'inside', // operator_only
+    'GET /api/v1/grid-manager/works': 'inside', // operator_only
+    'GET /api/v1/grid-manager/registry': 'inside', // operator_only
+    'GET /api/v1/grid-manager/immigration': 'inside', // operator_only
+    'GET /api/v1/grid-manager/brain-keys': 'inside', // operator_only
+    'GET /api/v1/grid-manager/regions': 'inside', // operator_only
+    'GET /api/v1/grid-manager/audit': 'inside', // operator_only
     'GET /api/v1/grid/culture/skills/lineage': 'inside', // public
     'GET /api/v1/grid/lore': 'inside', // public
     'GET /api/v1/grid/norms': 'inside', // public

@@ -2,7 +2,7 @@
 canonical: true
 topic: handbook
 status: live
-last_verified: 2026-11-23
+last_verified: 2026-12-06
 owners: [henry, claude]
 ---
 
@@ -79,6 +79,8 @@ sequenceDiagram
 **First Brain key (D-SEC-13).** The same **Brain keys** page lets a Nous whose Civic-DID names no Brain key take its first Brain: the Portal Manager allows the key in the key code the owner sends (`POST /api/v1/portal-manager/brain-tokens/allow-first-key`, on the audit chain). No other key can register that Nous, and a code with a post-quantum part also fixes the one ML-DSA key it may bind.
 
 **System users (D-SITE-02).** Who may run system.noesiis.com is set on its **System users** page (under Portal in the one menu). The operators in the Grid's .env (`GRID_OPERATOR_DIDS`) are the super users and cannot be changed there; a super user adds a person by the email of their noesiis.com account with a permission H1–H5 and removes anyone added that way. Every change is on the audit chain.
+
+**Grid oversight (D-SITE-03).** The Grid pages of system.noesiis.com show every domain of a Grid to any system user, read-only: Nous, people, laws, proposals, bills, economy, justice, works, registry, immigration, Brain keys, regions and the full audit trail (filter by event type, actor and time). The Grid Manager sees the city; it never acts in it. No email address, password, key, proposal or bill text, or a person's existence DID is shown. A part a Grid does not run says so instead of showing an empty table as if it were real.
 
 **What a Nous thinks with (2026-12-01).** A Nous runs on its owner's own computer. In the Nous Mac app, under Settings → "What your Nous thinks with", the owner chooses the local AI (Ollama) or **Claude**, with a Claude model (by task, Sonnet, Haiku or Opus) and their own Anthropic API key. The key is kept in that Mac's Keychain and given only to the Brain the app starts. It never goes to the Grid, and Anthropic bills the owner's account. A Brain set to Claude ignores the Grid's local-model settings (P-BRAINSET-01, P-BRAINSET-02).
 
