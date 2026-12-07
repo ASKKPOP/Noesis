@@ -36,6 +36,11 @@ outcomes = st.tuples(st.one_of(st.none(), st.just("/usr/local/bin/docker")), pat
                      st.floats(0, 60, allow_nan=False), errors)
 
 
+def _head(text: str) -> str:
+    """A reason without the seconds it measured."""
+    return text.split(" after ")[0].split(" answered in ")[0]
+
+
 def _printable_line(text: str) -> bool:
     return "\n" not in text and all(c.isprintable() for c in text)
 
@@ -91,8 +96,7 @@ def test_p_toolnote_01_the_real_check_agrees(monkeypatch_factory, docker, way, c
         docker, os.environ.get("PATH", ""), code if ran else None, stderr, 0.0, error)
     assert ok == expected_ok
     # the same reason, but for the seconds it measured
-    head = lambda t: t.split(" after ")[0].split(" answered in ")[0]  # noqa: E731
-    assert head(why) == head(expected)
+    assert _head(why) == _head(expected)
     if ran and code != 0:
         assert why.split(": ", 1)[1] == expected.split(": ", 1)[1]
     mp.undo()

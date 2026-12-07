@@ -72,7 +72,7 @@ def docker_available() -> bool:
                 returncode, stderr = proc.returncode, proc.stderr or b""
             except subprocess.TimeoutExpired:
                 error = "timeout"
-            except Exception as e:  # noqa: BLE001 - any failure means no Docker; the reason says which
+            except Exception as e:  # any failure means no Docker; the reason says which
                 error = f"{type(e).__name__}: {e}"
         _docker_available, _docker_reason = describe_docker_check(
             docker, path, returncode, stderr, time.monotonic() - started, error
