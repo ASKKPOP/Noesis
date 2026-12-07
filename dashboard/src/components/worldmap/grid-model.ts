@@ -16,7 +16,8 @@ export const MAX_PARCELS = 5000;
 export type GridParcel = {
     id: string;
     address: { wing: string; section: number; deck: number };
-    zone: string;
+    /** null: a room with no zone, not land until the Polis zones it (crew plan C, D-V3-40). */
+    zone: string | null;
     offer?: 'ready_built' | 'build_yourself';
 };
 export type GridWing = { id: string; zone: string };
@@ -56,8 +57,9 @@ export function parseGridData(x: unknown): GridData | null {
         if (!isObj(p) || typeof p.id !== 'string' || !PARCEL_ID.test(p.id) || seen.has(p.id)) return null;
         const a = p.address;
         if (!isObj(a) || typeof a.wing !== 'string' || !isNat(a.section) || !isNat(a.deck)) return null;
-        if (typeof p.zone !== 'string' || !p.zone) return null;
-        if (p.offer !== undefined && p.offer !== 'ready_built' && p.offer !== 'build_yourself') return null;
+        // zone null: an unzoned room (no zone, no offer) — kept, never a reason to refuse the Grid
+        if (p.zone !== null && (typeof p.zone !== 'string' || !p.zone)) return null;
+        if (p.offer !== undefined && p.offer !== null && p.offer !== 'ready_built' && p.offer !== 'build_yourself') return null;
         seen.add(p.id);
         parcels.push({ id: p.id, address: { wing: a.wing, section: a.section, deck: a.deck }, zone: p.zone, ...(p.offer ? { offer: p.offer } : {}) });
     }

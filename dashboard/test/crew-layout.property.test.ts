@@ -130,6 +130,9 @@ describe('crew layout properties', () => {
         ['a spoke end at infinity', (m) => { (m.spokes as Record<string, unknown>[]).push({ id: 'X', wing: 'A', from: { x: 0, radius: 1, angleDeg: 0 }, to: { x: Infinity, radius: 1, angleDeg: 0 }, width: 1 }); }],
         ['a hub that ends before it starts', (m) => { m.hub = { radius: 5, x0: 10, x1: -10, gravityGeneratorX: 0 }; }],
         ['too many wings', (m) => { const ws = m.wings as Record<string, unknown>[]; for (let i = 0; i < 101; i++) ws.push({ ...ws[0], id: `w${i}` }); }],
+        ['a parcel with an empty zone', (m) => { (m.parcels as Record<string, unknown>[])[0].zone = ''; }],
+        ['a parcel with no zone field', (m) => { delete (m.parcels as Record<string, unknown>[])[0].zone; }],
+        ['a parcel with a numeric zone', (m) => { (m.parcels as Record<string, unknown>[])[0].zone = 7; }],
     ];
     it('P-CREWLAYOUT-04: any malformed field refuses the whole model', () => {
         fc.assert(
@@ -144,6 +147,29 @@ describe('crew layout properties', () => {
             opts,
         );
         fc.assert(fc.property(fc.anything(), (x) => { const m = parseCrewModel(x); expect(m === null || typeof m.grid === 'string').toBe(true); }), opts);
+    });
+
+    it('P-CREWLAYOUT-04: a parcel with zone null (a room not yet zoned, crew plan C) is kept, drawn grey, and changes no other cell', () => {
+        fc.assert(
+            fc.property(crewModelArbWith(1), fc.nat(), (model, pick) => {
+                const good = JSON.parse(JSON.stringify(model)) as Record<string, unknown> & { wings: { id: string }[]; parcels: Record<string, unknown>[] };
+                if (!good.parcels.length) good.parcels.push({ id: 'P-1', address: { wing: good.wings[0].id, section: 1, deck: 1 }, zone: 'x' });
+                const i = pick % good.parcels.length;
+                const base = parseCrewModel({ model: good })!;
+                const unz = JSON.parse(JSON.stringify(good)) as typeof good;
+                unz.parcels[i].zone = null;
+                const m = parseCrewModel({ model: unz });
+                expect(m).not.toBeNull();
+                expect(m!.parcels[i].zone).toBeNull();
+                const a = layoutCrew(base), b = layoutCrew(m!);
+                expect(b.parcels.map((c) => c.id)).toEqual(a.parcels.map((c) => c.id));
+                b.parcels.forEach((c, k) => {
+                    if (c.id === unz.parcels[i].id) { expect(c.zone).toBeNull(); expect(c.color).toBe(0x8a98ac); }
+                    else expect(c).toEqual(a.parcels[k]);
+                });
+            }),
+            opts,
+        );
     });
 
     it('lays out the published Genesis inside its shells too (regression on the real data)', () => {

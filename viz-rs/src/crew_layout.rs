@@ -95,7 +95,8 @@ pub struct CrewParcel {
     pub wing: String,
     pub section: u32,
     pub deck: u32,
-    pub zone: String,
+    /// None: a room the Polis has not zoned (crew plan C).
+    pub zone: Option<String>,
     pub built: bool,
 }
 
@@ -160,7 +161,7 @@ pub struct ParcelCell {
     pub wing: usize,
     pub section: u32,
     pub deck: u32,
-    pub zone: String,
+    pub zone: Option<String>,
     pub color: u32,
     pub built: bool,
     pub u0: f64,
@@ -353,7 +354,7 @@ pub fn layout_crew(m: &CrewModel) -> CrewLayout {
             section: p.section,
             deck: p.deck,
             zone: p.zone.clone(),
-            color: zone_color(&p.zone),
+            color: zone_color(p.zone.as_deref().unwrap_or("")),
             built: p.built,
             u0,
             u1,
