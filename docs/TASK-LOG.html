@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · Genesis pass 16: halls, plant rooms, spine and hub hull</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker; no Grid, Brain, dashboard or builder code). Operator: “keep going genesis building”. The first Mac was told on the stack (#511).</p>
+  <ul>
+    <li><b>Measured first</b> (run <code>xrhhlxaqbt8k</code>, nothing landed): every non-home room is at 36–63% floor use; the 10 halls had no marking layer; the spine and hub hull had none of the hull kinds the wings got on 2026‑12‑06.</li>
+    <li><b>Built</b>, run <code>sy7hc634nd60</code>, 6 helpers, 17 lands, last <code>f145bb7</code>, append only, 993 parts: the 10 halls got an entry plate, keep-clear boxes, walkway lines and row letters (234 floor markings), the Power Hall 15 guard rails and a keep-clear box at each of the 12 feeders, the commons workshop rails at its machines, the commons market a goods bay with 6 crates; five wing F plant rooms went from 36–39% to 43% floor use with spares rows, repair benches and 10 battery banks; the spine (278→445) and hub (522→718 of 800) hull got status lights at docks and hatches, edge lights and relief vents.</li>
+    <li><b>Lead audit</b> on the files read back: every earlier part unchanged and in order in all 17 files; every new part labelled; 1 m walkway test on the five plant rooms 0 unreached before and after; no new hull part across a dock, hatch, dish, thruster, mast, beacon or radiator (least gap 0.30 m). <code>crew verify</code> OK twice; published 0 failed of 2,343; live open file checked twice at <code>f145bb7</code>, inside file 401, <code>/grids/map</code> 200.</li>
+    <li><b>Not built, and why</b>: truss columns in the Power Hall (the power zone’s catalog does not allow them); edge lights that follow the hub’s hoops round (the kind is at most 0.6 m across, so they run along the axis as dashes); one status light per service hatch on the hub (it would pass the 800-part limit, so one per ring of four).</li>
+    <li>Builder queue: <code>docs/build-queue.md</code> (builder PR 125).</li>
+  </ul>
+
   <h2>studio — 2026‑12‑06 · hull kinds and published parcel definitions (build plan steps 4 and 9)</h2>
   <p class="sub">Class B — pure logic (the hull-parcel rule and the public projection of a definition). Operator: “keep going, build step 9 and step 4 hull kinds”. Decision D‑V3‑52.</p>
   <ul>
