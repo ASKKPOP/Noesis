@@ -60,6 +60,8 @@ export async function appendLawTriggered(
     //    bills (police, decks, procurement) pass through here and the Grid applies them itself.
     if (isLaw(input.law)) input.logos.addLaw(input.law);
     else console.warn('[governance] an enacted bill is not a law; not added to the law engine');
+    // The law is kept (D-LAW-01) before the audit says it was enacted. A failed write is logged, never thrown.
+    await input.logos.flush?.();
 
     // 2. Build closed payload
     const law_hash = computeLawHash(input.law);

@@ -22,6 +22,8 @@ import { computeCommitHash } from '../src/governance/commit-reveal.js';
 import { Reviewer } from '../src/review/Reviewer.js';
 import { createGridApp, type GridApp } from '../src/main.js';
 import { GENESIS_CONFIG } from '../src/genesis/presets.js';
+import { appendLawTriggered } from '../src/governance/appendLawTriggered.js';
+import type { Law } from '../src/logos/types.js';
 
 const TAG = '[check-governance-real-mysql]';
 const NONCE = 'ab'.repeat(16);
@@ -144,12 +146,52 @@ async function restartChecks(db: DatabaseConnection): Promise<void> {
     await stop(third);
 }
 
+/** D-LAW-01 / P-LAWKEEP: a law enacted, amended or repealed is the same law after the Grid stops and starts. */
+async function lawChecks(db: DatabaseConnection): Promise<void> {
+    const gridName = `laws_${Date.now().toString(36)}`;
+    const boot = () => {
+        Reviewer.resetForTesting();
+        return createGridApp({ genesisConfig: { ...GENESIS_CONFIG, gridName }, port: 0, db: dbConfig });
+    };
+    const voted: Law = {
+        id: 'Library-Hours', title: 'Open late "🌍"', description: 'The library opens until 22:00.', severity: 'info', status: 'active',
+        ruleLogic: { condition: { type: 'true' }, action: 'warn', sanction_on_violation: 'none' },
+    } as Law;
+
+    const first = await boot();
+    const founding = first.launcher.logos.activeLaws().map((l) => l.id);
+    assert.ok(founding.length >= 2, 'the Grid has founding laws');
+    await appendLawTriggered(first.launcher.audit, { law: voted, enacted_by: 'collective', currentTick: 1, logos: first.launcher.logos });
+    first.launcher.logos.amendLaw(founding[0]!, { severity: 'major' });
+    first.launcher.logos.removeLaw(founding[1]!);
+    await first.launcher.logos.flush();
+    await first.stop();
+
+    const second = await boot();
+    assert.deepEqual(second.launcher.logos.getLaw('Library-Hours'), voted, 'the law passed by vote is back, byte for byte');
+    assert.equal(second.launcher.logos.getLaw('library-hours'), undefined, 'ids are compared byte for byte');
+    assert.equal(second.launcher.logos.getLaw(founding[0]!)?.severity, 'major', 'the amendment is kept');
+    assert.equal(second.launcher.logos.getLaw(founding[1]!), undefined, 'a repealed founding law is not brought back by the config');
+    // enact it again after the restart: the row is updated, not duplicated
+    second.launcher.logos.addLaw({ ...voted, title: 'Open later' });
+    await second.launcher.logos.flush();
+    await second.stop();
+    const [row] = await db.query<{ n: number }>('SELECT COUNT(*) AS n FROM grid_laws WHERE grid_name = ?', [gridName]);
+    assert.equal(Number(row!.n), 3, 'one row per law changed: voted, amended, repealed');
+
+    const third = await boot();
+    assert.equal(third.launcher.logos.getLaw('Library-Hours')?.title, 'Open later');
+    await third.stop();
+    console.log(`${TAG} laws: enacted, amended and repealed laws are the same after two restarts`);
+}
+
 async function main(): Promise<void> {
     process.env['GRID_KEYS_DIR'] ??= join(mkdtempSync(join(tmpdir(), 'votekeep-keys-')), 'keys');
     const db = new DatabaseConnection(dbConfig);
     try {
         await storeChecks(db);
         await restartChecks(db);
+        await lawChecks(db);
         console.log(`${TAG} OK`);
     } finally {
         await db.close();

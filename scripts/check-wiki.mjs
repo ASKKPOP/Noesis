@@ -15,17 +15,20 @@
  *   3. At most one `canonical: true` page per `topic` (front-matter key).
  *   4. A `status: superseded` page is a stub: it must carry a `supersedes`/
  *      `moved_to` pointer and hold no substantive body (< 400 non-link chars).
+ *   5. No table row has more cells than its header: MkDocs drops the extra
+ *      cells silently. Always fails, whatever ENFORCED says.
  *
  * ENFORCED is false until Step 6 of the migration (gate stays advisory while
  * docs are being moved in). Flip ENFORCED = true to make violations fail CI.
  *
  * Exit codes:
- *   0 — clean (or ENFORCED=false: warnings only).
- *   1 — violations found and ENFORCED=true.
+ *   0 — clean (or ENFORCED=false: rules 1–4 are warnings only).
+ *   1 — a rule 5 violation, or violations found and ENFORCED=true.
  */
 
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { findOverflowRows } from './lib/wiki-tables.mjs';
 
 const ENFORCED = false; // ← flip to true at migration Step 6
 
@@ -63,12 +66,17 @@ if (!existsSync(WIKI)) {
 
 const files = walk(WIKI);
 const violations = [];
+const droppedCells = [];
 const canonicalByTopic = new Map();
 
 for (const file of files) {
     const rel = relative(ROOT, file);
     const src = readFileSync(file, 'utf8');
     const { fm, body } = parseFrontMatter(src);
+
+    for (const { line, columns, cells } of findOverflowRows(src)) {
+        droppedCells.push(`${rel}:${line}: row has ${cells} cells under a ${columns}-column header`);
+    }
 
     if (!fm || !fm.status) {
         violations.push(`${rel}: missing front-matter \`status:\``);
@@ -99,6 +107,12 @@ for (const file of files) {
 
 console.log(`check-wiki: scanned ${files.length} wiki page(s), ${canonicalByTopic.size} canonical topic(s).`);
 
+if (droppedCells.length) {
+    console.error(`\n❌ check-wiki: FAIL — ${droppedCells.length} table row(s) lose text on the built page:`);
+    for (const d of droppedCells) console.error(`  • ${d}`);
+    process.exitCode = 1;
+}
+
 if (violations.length) {
     console.log(`\n${violations.length} issue(s):`);
     for (const v of violations) console.log(`  • ${v}`);
@@ -107,8 +121,7 @@ if (violations.length) {
         process.exit(1);
     }
     console.log('\n⚠️  check-wiki: advisory only (ENFORCED=false). Fix before Step 6.');
-    process.exit(0);
+    process.exit();
 }
 
-console.log('✅ check-wiki: clean.');
-process.exit(0);
+if (!droppedCells.length) console.log('✅ check-wiki: clean.');

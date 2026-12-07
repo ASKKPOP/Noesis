@@ -521,6 +521,22 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
 
     // Phase 41 — Grid Manager presence overview (Steward Console Section 4).
     'GET /api/v1/grid-manager/presence-overview': 'portal_session_required',
+    // D-SITE-03: Grid Manager oversight API — read-only, any system user (operator_only gate).
+    'GET /api/v1/grid-manager/overview': 'operator_only',
+    'GET /api/v1/grid-manager/nous': 'operator_only',
+    'GET /api/v1/grid-manager/nous/:did': 'operator_only',
+    'GET /api/v1/grid-manager/humans': 'operator_only',
+    'GET /api/v1/grid-manager/laws': 'operator_only',
+    'GET /api/v1/grid-manager/proposals': 'operator_only',
+    'GET /api/v1/grid-manager/bills': 'operator_only',
+    'GET /api/v1/grid-manager/economy': 'operator_only',
+    'GET /api/v1/grid-manager/justice': 'operator_only',
+    'GET /api/v1/grid-manager/works': 'operator_only',
+    'GET /api/v1/grid-manager/registry': 'operator_only',
+    'GET /api/v1/grid-manager/immigration': 'operator_only',
+    'GET /api/v1/grid-manager/brain-keys': 'operator_only',
+    'GET /api/v1/grid-manager/regions': 'operator_only',
+    'GET /api/v1/grid-manager/audit': 'operator_only',
 
     // Phase 42 P2P-01..03 — P2P signaling routes (5 entries)
     // Per D-42-03: TURN is FREE in v3.0; Civic-DID auth required to prevent anonymous relay abuse.
