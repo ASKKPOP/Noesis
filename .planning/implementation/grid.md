@@ -88,6 +88,10 @@ quarterly inventory: [pqc-ecosystem-watch.md](pqc-ecosystem-watch.md).
   providers; PyJWT) and `scripts/pqc-inventory.mjs --check` (baseline
   `.planning/implementation/pqc-inventory.tsv`; rerun `--write` after a reviewed change). Both in
   `rig-invariants.yml`. Properties P-ALGSET-01…04.
+- **On production:** `node scripts/smoke/ecosystem-signin.mjs --base https://noesiis.com --api https://api.noesiis.com`
+  after a deploy that touches sign-in: forged Google tokens, SIWE and account-link signatures must be refused
+  (P-SIGNINCHECK-01…03). How to read it, and the human Google / Apple checklist:
+  [pqc-ecosystem-watch.md](pqc-ecosystem-watch.md#proving-p4-on-production).
 
 ## Module map (`grid/src/`)
 
