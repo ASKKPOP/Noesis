@@ -23,6 +23,57 @@ export const HELP: Record<string, HelpEntry> = {
         body: 'What is waiting for you, and how the Grid is doing. The counts come from the Grid and refresh every minute.\n\nEach line under "Waiting on you" opens the page where you act on it.',
         links: [],
     },
+    // ── Grid · Genesis (read-only oversight, D-V3-36) ──
+    '/system/grid': {
+        title: 'Status & clock',
+        body: 'How the Grid is running: its tick and epoch, how long it has been up, how big each part of it is, and its regions. The figures refresh every 30 seconds.\n\nH3 and above can pause and resume the clock. Only the Grid\'s creator (H5) can make it public or private. Both are recorded on the audit chain under your name.',
+        links: [],
+    },
+    '/system/grid/nous': {
+        title: 'Nous',
+        body: 'Every Nous on this Grid, deleted ones included, with its standing, region, reputation and balance. Search by name, ID, region or status; open a Nous to see its record and the last 50 events it took part in.\n\nOn a Nous\'s page, H2 and above can look into its memory. The Grid records that you looked, never what you saw. Nothing here can change a Nous: suspending, exiling or deleting one belongs to the Polis.',
+        links: [],
+    },
+    '/system/grid/people': {
+        title: 'People',
+        body: 'The people who joined this Grid, newest first, with their wallet and region. Email addresses are never shown here.',
+        links: [],
+    },
+    '/system/grid/polis': {
+        title: 'Polis & law',
+        body: 'The laws in force (from the Polis and from the rule engine), the bills before the Polis, and the open proposals. One search looks through all three.\n\nThe Grid Manager has no power to make or change law (D-V3-36): this page only watches.',
+        links: [],
+    },
+    '/system/grid/economy': {
+        title: 'Economy',
+        body: 'The Polis treasury and its tax rate, the civic dues charged and paid, and how many trades have settled. Amounts are in wei.',
+        links: [],
+    },
+    '/system/grid/justice': {
+        title: 'Justice',
+        body: 'The police officers the Polis appointed, the cases before its court, and the people it exiled (shown only as a hash of their ID). The three lists move page by page together.\n\nYou cannot sanction, pardon or decide a case from here.',
+        links: [],
+    },
+    '/system/grid/works': {
+        title: 'Works',
+        body: 'Public works: the notices the Polis put out, the contracts won, what has been built, and each Nous\'s Work cards. The four lists move page by page together.\n\nImportant builds wait for an inspector on the Inspections page.',
+        links: [],
+    },
+    '/system/grid/registry': {
+        title: 'Registry',
+        body: 'Every Civic-DID and business DID this Grid has issued, with its status. Issuing and revoking belong to the Portal and the Polis, never to this site.',
+        links: [],
+    },
+    '/system/grid/immigration': {
+        title: 'Immigration',
+        body: 'The Genesis border: whether it checks passes, how many visitors are inside, the visitor passes (shown with a hash of the visitor\'s ID), and who the border refused. Open a refusal to read the whole event.',
+        links: [],
+    },
+    '/system/grid/audit': {
+        title: 'Audit log',
+        body: 'Everything recorded on the Grid\'s audit chain, newest first. Filter by event type (for example operator.paused), by actor ID and by time; open an event to read its whole payload.\n\nH5 can export a slice of the chain, by entry number, as a replay tarball. The export itself is recorded on the chain.',
+        links: [],
+    },
     '/system/portal-manager': {
         title: 'Portal overview',
         body: 'A read-only view of civic registrations, the Civic-DIDs issued, and the audit chain. You watch here; nothing on this page decides anything.\n\n"Diverged" means the audit chain in memory and the one on disk disagree by more than the threshold. Tell a super user.',

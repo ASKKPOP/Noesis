@@ -49,7 +49,7 @@ import { CatalogStore } from './civic/catalog-store.js';
 import { catalogEnvironment } from './civic/genesis-catalog.js';
 import { getEnvironment } from './registry/grid-environments.js';
 import { gridRecordFromConfig } from './registry/grid-record-from-config.js';
-import { deckParcels, gravityPrice, recordPolisOverride, genesisBaseParcels, genesisBaseParcelIds, GENESIS_BASE } from './civic/founding-law.js';
+import { deckParcels, gravityPrice, recordPolisOverride, subscribePolisOverrides, genesisBaseParcels, genesisBaseParcelIds, GENESIS_BASE } from './civic/founding-law.js';
 import { ProcurementStore } from './economy/procurement-store.js';
 import { randomUUID } from 'node:crypto';
 import { TREASURY_DID } from './api/routes/registry.js';
@@ -161,6 +161,10 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         const kept = await lawStore.load();
         launcher.logos.restore(kept);
         launcher.logos.subscribe((change) => lawStore.save(change));
+        const constants = await lawStore.loadConstants();
+        for (const [key, value] of constants) recordPolisOverride(key, value);
+        subscribePolisOverrides((key, value) => lawStore.saveConstant(key, value));
+        console.log(`[logos] voted Polis constants in force: ${constants.length}`);
         console.log(`[logos] laws are kept in MySQL: ${kept.laws.length} set, ${kept.removed.length} removed since the founding laws`);
     }
 

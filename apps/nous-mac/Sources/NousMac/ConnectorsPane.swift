@@ -55,6 +55,10 @@ struct ConnectorsPane: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(c.name).font(.headline)
+                if !Connectors.isOn(Connectors.servers(doc)[c.name]) {
+                    Label("Off — ask \(app.nousName) in chat to turn it on", systemImage: "pause.circle")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Text(describe(c.run)).font(.caption).foregroundStyle(.secondary)
                 ForEach(c.secrets, id: \.name) { s in
                     let present = Keychain.read(account: s.name, service: service) != nil

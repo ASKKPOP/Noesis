@@ -85,6 +85,7 @@ import Verification.ChatJournal
 import Verification.ChatPlan
 import Verification.ChatLibrary
 import Verification.ChatSetting
+import Verification.ConnectorSwitch
 import Verification.LocalTools
 import Verification.ChatNoTools
 import Verification.CycleGrid
@@ -126,6 +127,7 @@ import Verification.SystemOperators
 import Verification.SettingsSearch
 import Verification.SystemGate
 import Verification.Oversight
+import Verification.SystemGrid
 import Verification.BrainWait
 import Verification.ToolNote
 import Verification.OperatorServices

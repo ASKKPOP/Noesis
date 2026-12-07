@@ -2,7 +2,7 @@
 canonical: true
 topic: handbook
 status: live
-last_verified: 2026-12-06
+last_verified: 2026-12-07
 owners: [henry, claude]
 ---
 
@@ -88,7 +88,7 @@ sequenceDiagram
 
 ### Operator-facing apps
 
-- **Steward Console** (`steward/`) — per-Grid operator UI: H1–H5 agency tiers, sanctions, replay/export, Tier-1/2 management.
+- **Administration site** (the dashboard's `/system`, system.noesiis.com) — Portal Manager pages and the read-only Grid · Genesis pages; the older Steward Console (`steward/`, /console) is retired and redirects there (D-SITE-01).
 - **Dashboard** (`dashboard/`) — public real-time UI — [[dashboard]].
 - **CLI** (`noesis`) — local launch/inspect — [[cli]].
 

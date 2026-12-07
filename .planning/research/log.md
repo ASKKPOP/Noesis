@@ -1033,3 +1033,10 @@ Builder PRs 120 and 121; crew run x47zbmf98zet, Genesis d9b09b3: +705 hull parts
 lights, 220 vent grilles, 251 edge lights, 4 control gyros); checker rule detail.parcel; the open file now carries 115
 definitions (homes: hull look only). Decision D-V3-52; wiki page 2-concepts/city/parcel-definitions.md. Not done:
 frozen at purchase, the other step-4 fields, the readers on the first Mac's side. No research page changed.
+
+## 2026-12-07 — studio — walkways in the halls; plates on both sides
+
+Builder PR 123: halls held to interior.reach (P-REACH-06); the Polis chamber gallery and a Civic Center table
+re-spaced first (run x8vqads8hwsv, Genesis 9e46afd). Run jmngdilj7h9w, Genesis f59d288: address plates, status lights
+and edge lights mirrored onto each wing's other side (+481). Plan C waits: wing F's nine rooms no longer fit the
+four-module plan as chosen. No research page changed.

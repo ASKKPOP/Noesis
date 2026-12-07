@@ -203,38 +203,6 @@ services:
       start_period: 30s
     restart: unless-stopped
 
-  # ── Steward Console (operator admin, Next.js 15 standalone) ─────────────────
-  steward:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.steward
-      args:
-        NEXT_PUBLIC_GRID_ORIGIN: ${NEXT_PUBLIC_GRID_ORIGIN:-http://localhost:8080}
-    container_name: noesis-steward
-    depends_on:
-      grid:
-        condition: service_healthy
-    ports:
-      - "${STEWARD_PORT:-3002}:3002"
-    environment:
-      NEXT_PUBLIC_GRID_ORIGIN: ${NEXT_PUBLIC_GRID_ORIGIN:-http://localhost:8080}
-      # SECURITY 2026-07-09: server-held operator Portal credentials. The operator
-      # proxy signs in to the Grid with these to obtain a session cookie (retires the
-      # spoofable x-operator-* header). The account's DID must be in GRID_OPERATOR_DIDS.
-      STEWARD_OPERATOR_EMAIL: ${STEWARD_OPERATOR_EMAIL:-}
-      STEWARD_OPERATOR_PASSWORD: ${STEWARD_OPERATOR_PASSWORD:-}
-      NODE_ENV: production
-      HOSTNAME: 0.0.0.0
-      PORT: 3002
-      BRAIN_HTTP_SECRET: ${BRAIN_HTTP_SECRET}
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/api/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    restart: unless-stopped
-
   # ── coturn STUN/TURN (Phase 42 P2P-03 / D-42-03) ────────────────────────────
   # TURN is FREE in v3.0 per D-42-03. Civic-DID auth (HMAC-SHA1 short-lived
   # credentials via GET /api/v1/p2p/turn-credentials) gates abuse, not billing.

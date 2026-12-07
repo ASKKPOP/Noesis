@@ -116,7 +116,7 @@ function callText(text, start) {
 }
 
 let verifiers = 0;
-for (const dir of ['grid/src', 'dashboard/src', 'steward/src', 'cli/src', 'protocol/src']) {
+for (const dir of ['grid/src', 'dashboard/src', 'cli/src', 'protocol/src']) {
     for (const abs of walk(join(ROOT, dir))) {
         if (!/\.(ts|tsx|mts|js|mjs)$/.test(abs) || TEST.test(abs)) continue;
         const r = rel(abs);
@@ -156,7 +156,7 @@ for (const dir of ['grid/src', 'dashboard/src', 'steward/src', 'cli/src', 'proto
 }
 
 // 4. Dashboard Auth.js providers.
-const providerDirs = ['dashboard/src', 'steward/src'];
+const providerDirs = ['dashboard/src'];
 for (const dir of providerDirs) {
     for (const abs of walk(join(ROOT, dir))) {
         if (!/\.(ts|tsx)$/.test(abs) || TEST.test(abs)) continue;

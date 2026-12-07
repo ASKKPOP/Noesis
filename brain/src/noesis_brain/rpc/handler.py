@@ -644,7 +644,9 @@ class BrainHandler:
             setting, value = pending
             self._last_chat_actions = []
             on_event({"type": "setting", "setting": setting, "value": value})
-            reply_text = f"I asked the app to change {SETTINGS[setting]} to {value}."
+            reply_text = (f"I asked the app to turn {setting.removeprefix('connector_')} the connector {value}."
+                          if setting.startswith("connector_") else
+                          f"I asked the app to change {SETTINGS[setting]} to {value}.")
             if self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
                     content=f"My human told me: \"{text}\" — I answered: \"{reply_text}\"",

@@ -1,5 +1,5 @@
 /-! Laws that survive a Grid restart (P-LAWKEEP-01, P-LAWKEEP-02, P-LAWKEEP-03, P-LAWKEEP-04,
-P-LAWKEEP-05), for every sequence of changes, nothing bounded.
+P-LAWKEEP-05, P-LAWKEEP-06), for every sequence of changes, nothing bounded.
 
 Mirrors `grid/src/logos/law-store.ts` (`save`, `load`) and `LogosEngine.enact` / `amend` / `repeal` /
 `restore` (`grid/src/logos/engine.ts`). A law is `some version`, no law is `none`. A change is made
@@ -81,6 +81,13 @@ theorem mark_keeps_boot (cfg : Cfg) (t : Table) : boot cfg (mark cfg t) = boot c
   | some r =>
     by_cases h : r.over = cfg j <;> simp [boot, mark, hr, h]
 
+/-- P-LAWKEEP-06: a voted constant is a slot that is only ever set (`saveConstant`), so whichever
+writes fail, a boot gives each constant the value in force. -/
+theorem constants_kept (defaults : Cfg) (sets : List (Nat × Nat × Bool)) :
+    boot defaults ((sets.map fun s => ⟨s.1, some s.2.1, s.2.2⟩ : List Change).foldl (tableStep defaults) (fun _ => none))
+      = (sets.map fun s => ⟨s.1, some s.2.1, s.2.2⟩ : List Change).foldl memStep defaults :=
+  kept_after_any_changes defaults _
+
 end LawKeep
 
 #print axioms LawKeep.kept_after_any_changes
@@ -88,3 +95,4 @@ end LawKeep
 #print axioms LawKeep.edit_wins
 #print axioms LawKeep.edit_wins_for_good
 #print axioms LawKeep.mark_keeps_boot
+#print axioms LawKeep.constants_kept

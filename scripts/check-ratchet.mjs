@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_PATH = join(ROOT, 'scripts', 'ratchet-baseline.json');
 
-const TS_ROOTS = ['grid/src', 'dashboard/src', 'protocol/src', 'steward/src'];
+const TS_ROOTS = ['grid/src', 'dashboard/src', 'protocol/src'];
 const TS_EXT = /\.(ts|tsx)$/;
 const TEST_PATH = /(\.test\.|\.spec\.|__tests__\/|\/test\/|\.d\.ts$)/;
 
@@ -35,7 +35,7 @@ const RULES = [
     },
     {
         id: 'react-use-effect',
-        roots: ['dashboard/src', 'steward/src'],
+        roots: ['dashboard/src'],
         ext: TS_EXT,
         pattern: /\buseEffect\s*\(/,
         fix:
@@ -63,7 +63,7 @@ const RULES = [
     },
     {
         id: 'ui-timer',
-        roots: ['dashboard/src', 'steward/src'],
+        roots: ['dashboard/src'],
         ext: TS_EXT,
         pattern: /\b(?:setTimeout|requestAnimationFrame|requestIdleCallback)\s*\(/,
         fix:
