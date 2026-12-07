@@ -8,29 +8,82 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
 import shutil
 import subprocess
+import time
 
 from noesis_brain.sandbox.types import SandboxConfig, SandboxResult
 
 _docker_available: bool | None = None
+_docker_reason: str = ""
+DOCKER_INFO_TIMEOUT_S = 5
+REASON_DETAIL_MAX = 200
+
+
+def describe_docker_check(
+    docker: str | None,
+    path: str,
+    returncode: int | None,
+    stderr: bytes,
+    seconds: float,
+    error: str | None,
+) -> tuple[bool, str]:
+    """Whether Docker is usable and why, from how the check went (P-TOOLNOTE-01).
+
+    ``docker`` is where the CLI was found on ``path`` (None: not found); ``error`` is "timeout" when
+    ``docker info`` ran past its limit, another text when it could not run, else None.
+    """
+    if docker is None:
+        shown = "".join(c for c in path if c.isprintable())[:REASON_DETAIL_MAX]
+        return False, f"docker is not on PATH ({shown or 'empty'})"
+    if error == "timeout":
+        return False, f"docker info took longer than {DOCKER_INFO_TIMEOUT_S} s"
+    if error is not None:
+        return False, f"docker info could not run: {_one_line(error)}"
+    if returncode != 0:
+        first = _one_line(stderr.decode("utf-8", "replace"))
+        return False, f"docker info exited {returncode} after {seconds:.2f} s: {first or '(no message)'}"
+    return True, f"docker info answered in {seconds:.2f} s"
+
+
+def _one_line(text: str) -> str:
+    """The first non-empty line, printable characters only, at most REASON_DETAIL_MAX of them."""
+    for line in text.splitlines():
+        line = "".join(c for c in line if c.isprintable()).strip()
+        if line:
+            return line[:REASON_DETAIL_MAX]
+    return ""
 
 
 def docker_available() -> bool:
     """True only if the docker CLI exists AND the daemon answers (cached)."""
-    global _docker_available
+    global _docker_available, _docker_reason
     if _docker_available is None:
-        if shutil.which("docker") is None:
-            _docker_available = False
-        else:
+        path = os.environ.get("PATH", "")
+        docker = shutil.which("docker")
+        returncode, stderr, error = None, b"", None
+        started = time.monotonic()
+        if docker is not None:
             try:
                 proc = subprocess.run(
-                    ["docker", "info"], capture_output=True, timeout=5, check=False
+                    ["docker", "info"], capture_output=True, timeout=DOCKER_INFO_TIMEOUT_S, check=False
                 )
-                _docker_available = proc.returncode == 0
-            except Exception:
-                _docker_available = False
+                returncode, stderr = proc.returncode, proc.stderr or b""
+            except subprocess.TimeoutExpired:
+                error = "timeout"
+            except Exception as e:  # noqa: BLE001 - any failure means no Docker; the reason says which
+                error = f"{type(e).__name__}: {e}"
+        _docker_available, _docker_reason = describe_docker_check(
+            docker, path, returncode, stderr, time.monotonic() - started, error
+        )
     return _docker_available
+
+
+def docker_reason() -> str:
+    """Why Docker is or is not usable, from the same (cached) check as ``docker_available``."""
+    docker_available()
+    return _docker_reason
 
 
 def build_docker_argv(config: SandboxConfig) -> list[str]:
