@@ -1,6 +1,6 @@
 /**
  * D-SITE-03: GET /api/v1/operator/ops/status — the server status snapshot for the admin site's
- * Releases and Server & backups pages (P-SITEOPS-01..03). operator_only: any system user (tier ≥ 1).
+ * Releases and Server & backups pages (P-SITEOPS-01..03). operator_only (every system user, tier ≥ 1).
  *
  * The host's cron writes status.json (scripts/ops/status-snapshot.sh) into a folder mounted
  * read-only into this container; OPS_STATUS_FILE names it (default /ops/status.json). The route
