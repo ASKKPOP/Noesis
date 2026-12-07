@@ -327,6 +327,11 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 - System users: `GRID_OPERATOR_DIDS` entries are the fixed super users (grant source 'env'); a super user adds a person by noesiis.com email with a tier H1–H5 and removes added ones (`/api/v1/portal-manager/system-operators`, table `system_operators` migration 101, merged into the allowlist at boot). Audit `operator.system_operator_added/_removed` (allowlist 174 → 176). P-SYSOPS-01..05.
 - Not deployed. Needs `GRID_PORTAL_MANAGER_ENABLED=true` (as the other Portal Manager routes).
 
+## Laws survive a Grid restart — BUILT 2026-12-06 (D-LAW-01)
+- Cause: `LogosEngine` was memory only; every restart returned to the config's founding laws (voted, amended and repealed laws lost).
+- `logos/law-store.ts`, table `grid_laws` (migration 105), `LogosEngine.subscribe/restore/flush`; `main.ts` restores after `bootstrap` and then keeps every change. `appendLawTriggered` and the operator law routes await the write. P-LAWKEEP-01..04.
+- Limits: a failed write is only logged; laws changed before the deploy are not recovered; a stored law shadows a later config edit of the same founding id.
+
 ## Only a law enters the law engine — BUILT 2026-12-05 (found while fixing D-VOTE-01)
 - `appendLawTriggered` put every passed bill's JSON into `LogosEngine`. Now only `isLaw()` bodies (`grid/src/logos/law-shape.ts`). `law.triggered` and the bill bridges are unchanged. P-LAWSHAPE-01..03.
 - Open (owner decision): a bill that is not a law still records `law.triggered` with no `law_id` and the hash of an empty object, so the audit entry does not say what was enacted.

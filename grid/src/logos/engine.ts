@@ -5,6 +5,7 @@
  * and determines whether an action is allowed, denied, or warned.
  */
 
+import type { LawChange, KeptLaws } from './law-store.js';
 import type {
     Law, ActionContext, EvaluationResult, RuleCondition,
     CompareCondition, LogicalCondition, NotCondition, ContextCondition,
@@ -12,13 +13,41 @@ import type {
 
 export class LogosEngine {
     private readonly laws: Map<string, Law> = new Map();
+    private keeper: ((change: LawChange) => Promise<void>) | undefined;
+    private writes: Promise<void> = Promise.resolve();
+
+    /**
+     * Keep every later change (P-LAWKEEP-01): `keep` is told the law as it now is, or the id removed,
+     * after the change is made. Its writes run in order; `flush()` waits for them.
+     */
+    subscribe(keep: (change: LawChange) => Promise<void>): void {
+        this.keeper = keep;
+    }
+
+    /** Resolves when every change made so far has been handed to the keeper and finished. Never rejects. */
+    flush(): Promise<void> {
+        return this.writes;
+    }
+
+    /** Boot only: set what was kept (a kept law wins over the founding one) and drop what was removed. Not kept again. */
+    restore(kept: KeptLaws): void {
+        for (const id of kept.removed) this.laws.delete(id);
+        for (const law of kept.laws) this.laws.set(law.id, law);
+    }
+
+    private changed(change: LawChange): void {
+        if (this.keeper) this.writes = this.keeper(change);
+    }
 
     addLaw(law: Law): void {
         this.laws.set(law.id, law);
+        this.changed({ kind: 'set', law });
     }
 
     removeLaw(id: string): boolean {
-        return this.laws.delete(id);
+        const removed = this.laws.delete(id);
+        if (removed) this.changed({ kind: 'remove', id });
+        return removed;
     }
 
     /**
@@ -32,6 +61,7 @@ export class LogosEngine {
         if (!existing) return undefined;
         const amended: Law = { ...existing, ...updates, id };
         this.laws.set(id, amended);
+        this.changed({ kind: 'set', law: amended });
         return amended;
     }
 
