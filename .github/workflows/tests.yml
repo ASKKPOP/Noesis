@@ -207,6 +207,9 @@ jobs:
 
       - name: Brain-rs tests
         working-directory: brain-rs
+        # Built optimised for speed; debug assertions and overflow checks stay on.
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: '2'
         run: cargo test --locked --workspace ${{ matrix.targets }}
 
       - name: Brain-rs doc tests
