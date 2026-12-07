@@ -73,9 +73,10 @@ struct ChatReply: Equatable {
         self.actions = actions
     }
 
-    /// Read defensively: a missing or odd `actions` field is no actions.
-    init(_ json: JSON) {
-        text = json["reply"].text
+    /// Read defensively: a missing or odd `actions` field is no actions. `/local/chat` puts the text
+    /// under `reply`; the stream's reply event puts it under `text`.
+    init(_ json: JSON, textKey: String = "reply") {
+        text = json[textKey].text
         actions = json["actions"].items.compactMap { a in
             let tool = a["tool"].text
             guard !tool.isEmpty else { return nil }
