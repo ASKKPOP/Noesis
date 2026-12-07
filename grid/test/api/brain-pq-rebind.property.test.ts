@@ -89,7 +89,8 @@ describe('P-PQREBIND-02 — decidePqBind replaces a bound key only with the allo
                 });
                 const good = !revoked && edOk && pqOk;
                 if (!good) expect(v.kind).toBe('refuse');
-                else if (bound === null) expect(v.kind).toBe('bind');
+                // D-SEC-13 (P-FIRSTKEY-03): with no key bound, a pinned first key admits only itself.
+                else if (bound === null) expect(v.kind).toBe(allowed === null || allowed === sent ? 'bind' : 'refuse');
                 else if (bound === sent) expect(v.kind).toBe('same');
                 else expect(v.kind).toBe(allowed === sent ? 'bind' : 'refuse');
             }), opts);

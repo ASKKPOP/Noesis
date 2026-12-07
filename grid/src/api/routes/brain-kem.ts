@@ -7,7 +7,7 @@
  *   over JSON.stringify({purpose: 'noesis-brain-kem-key-v1', brain_did, kem_public_key_jwk, issued_at}).
  *   200 bound (or the same key again) · 400 invalid_request · 401 stale_registration /
  *   invalid_signature / invalid_signature_pq · 403 brain_not_registered / brain_revoked ·
- *   409 kem_key_already_bound · 503 no store. No audit event (as register-pq): a log line.
+ *   409 kem_key_already_bound / pq_key_not_bound (D-SEC-13: a pin waits for its ML-DSA key) · 503 no store. No audit event (as register-pq): a log line.
  *
  * GET /api/v1/brain/keys/:did — the key directory (inside, public policy): a Brain's Ed25519 key
  *   and its ML-KEM-768 key, by its Nous DID or by its Civic-DID. A sender takes a peer's KEM key

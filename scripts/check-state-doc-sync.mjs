@@ -247,9 +247,9 @@ function checkAllowlistCount() {
   }
   const arrayBody = arrayMatch[1];
   const members = arrayBody.match(/^\s+'[a-z][a-z0-9_.]+'/gm) ?? [];
-  if (members.length !== 173) {
+  if (members.length !== 174) {
     failures.push(
-      `ALLOWLIST_MEMBERS count mismatch: expected 173 entries, found ${members.length}.\n` +
+      `ALLOWLIST_MEMBERS count mismatch: expected 174 entries, found ${members.length}.\n` +
       `  Phase 48b reached 86; the Economic Reality Loop / Organs / Loop-Wiring programs grew it\n` +
       `  to 120 (due.* / procurement.* / orbital.* / human.approval.*); W4 adds\n` +
       `  portal.account_endowed (121, D-MONEY-09); W-C3 adds orbital.object_upgraded (158);\n` +
@@ -262,10 +262,15 @@ function checkAllowlistCount() {
       `  D-POL-01 Police officers adds police.officer_appointed + police.officer_removed (169-170).\n` +
       `  D-POL-03 jury court adds court.jury_drawn + court.verdict (171-172).\n` +
       `  D-PQC-08 Brain key recovery adds portal.brain_pq_rebind_allowed (173).\n` +
+      `  D-SEC-13 first Brain key adds portal.brain_first_key_allowed (174).\n` +
       `  Bump this literal + append below when extending.`,
     );
   }
 
+  // D-SEC-13: portal.brain_first_key_allowed at position 174.
+  if (!text.includes("'portal.brain_first_key_allowed'")) {
+    failures.push('ALLOWLIST_MEMBERS missing portal.brain_first_key_allowed (D-SEC-13, position 174).');
+  }
   // D-PQC-08: portal.brain_pq_rebind_allowed at position 173.
   if (!text.includes("'portal.brain_pq_rebind_allowed'")) {
     failures.push('ALLOWLIST_MEMBERS missing portal.brain_pq_rebind_allowed (D-PQC-08, position 173).');

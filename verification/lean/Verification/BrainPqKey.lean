@@ -9,11 +9,13 @@ A Brain's ML-DSA-44 bearer-token key (D-PQC-06, 2026-12-05): P-BRAINPQ-01, -02, 
 `decidePqBind` is the code's (the signature checks arrive as `edOk`, `pqOk`; keys are compared by
 their `pub`). `accepts` is how `tryDid` takes a Brain's bearer token: the keyring is the bound
 ML-DSA key if any (and only if the Grid can read it), else the Ed25519 key; a revoked Brain opens
-nothing. `bindPq` is the store's `UPDATE … WHERE revoked = 0 AND (pq_public_key_jwk IS NULL OR
-pq_rebind_kid = ?)`. D-PQC-08 added `rebind`, the one key a tier-5 administrator allowed to replace the
-bound one (keys stand for their thumbprints: a kid names one key); with no allowance pending the
-rules are D-PQC-06's exactly (`bind_once`, `store_binds_once`). The allowance itself is
-BrainPqRebind.lean.
+nothing. `bindPq` is the store's `UPDATE … WHERE revoked = 0 AND (pq_rebind_kid = ? OR
+(pq_public_key_jwk IS NULL AND pq_rebind_kid IS NULL))`. D-PQC-08 added `rebind`, the one key a tier-5
+administrator allowed to replace the bound one (keys stand for their thumbprints: a kid names one
+key); with no allowance pending the rules are D-PQC-06's exactly (`bind_once`, `store_binds_once`).
+The allowance itself is BrainPqRebind.lean. D-SEC-13: on a row with no key yet, `rebind` is the pin
+of a first key allowed with a key code — no Ed25519 token opens and only that key binds
+(FirstKey.lean).
 Interleavings and an adversary who breaks Ed25519 are the TLA+ spec verification/tla/BrainPqKey.tla;
 the property tests run the real code.
 -/
@@ -25,7 +27,8 @@ variable {Key : Type} [DecidableEq Key]
 structure Rec (Key : Type) where
   revoked : Bool
   pq : Option Key
-  /-- D-PQC-08: the key an administrator allowed to replace `pq` (`pq_rebind_kid`). -/
+  /-- D-PQC-08: the key an administrator allowed to replace `pq` (`pq_rebind_kid`); with no `pq`
+      yet, D-SEC-13's pin: the one key that may bind first. -/
   rebind : Option Key := none
 
 inductive Verdict where
@@ -38,7 +41,8 @@ deriving DecidableEq
 def skew : Nat := 300
 
 /-- `decidePqBind`, in its order: fresh, known, live, Ed25519 signature, ML-DSA signature, then
-    bind once (the same key again is `same`; another key only if the allowance names it, else 409). -/
+    bind once (the same key again is `same`; another key only if the allowance names it, else 409);
+    with no key bound, a pin admits only its key (D-SEC-13, else 409). -/
 def decidePqBind (rec : Option (Rec Key)) (nowS issuedAt : Int) (edOk pqOk : Bool) (pub : Key) : Verdict :=
   if skew < (nowS - issuedAt).natAbs then .refuse 401
   else match rec with
@@ -49,21 +53,22 @@ def decidePqBind (rec : Option (Rec Key)) (nowS issuedAt : Int) (edOk pqOk : Boo
       else if !pqOk then .refuse 401
       else match r.pq with
         | some b => if b = pub then .same else if r.rebind = some pub then .bind else .refuse 409
-        | none => .bind
+        | none => if r.rebind = none ∨ r.rebind = some pub then .bind else .refuse 409
 
-/-- The store's `bindPqKey`: only a live row with no key yet, or whose allowance names `k`, takes
-    it; the allowance is used up. -/
+/-- The store's `bindPqKey`: only a live row whose allowance (or pin) names `k`, or with no key and
+    no pin yet, takes it; the allowance is used up. -/
 def bindPq (r : Rec Key) (k : Key) : Option (Rec Key) :=
-  if r.revoked = false ∧ (r.pq = none ∨ r.rebind = some k) then some { r with pq := some k, rebind := none } else none
+  if r.revoked = false ∧ (r.rebind = some k ∨ (r.pq = none ∧ r.rebind = none)) then some { r with pq := some k, rebind := none } else none
 
 /-- A bearer token: Ed25519 (a valid signature by the Brain's Ed25519 key) or ML-DSA by key `k`. -/
 inductive Token (Key : Type) where
   | ed
   | pq (k : Key)
 
-/-- `brainBearerKeyring` + `tryDid`: the bound ML-DSA key if any (readable), else Ed25519. -/
+/-- `brainBearerKeyring` + `tryDid`: the bound ML-DSA key if any (readable), else none while a pin
+    waits (D-SEC-13), else Ed25519. -/
 def accepts (readable : Key → Bool) (r : Rec Key) : Token Key → Bool
-  | .ed => !r.revoked && r.pq.isNone
+  | .ed => !r.revoked && r.pq.isNone && r.rebind.isNone
   | .pq k => !r.revoked && decide (r.pq = some k) && readable k
 
 /-- P-BRAINPQ-01: once a key is bound, no Ed25519 token is accepted. -/
@@ -87,10 +92,11 @@ theorem unreadable_refuses_all (readable : Key → Bool) (r : Rec Key) (b : Key)
     · subst hk; simp [accepts, hu]
     · simp [accepts, hb, Ne.symm hk]
 
-/-- Before binding, the Brain's Ed25519 tokens work (a Grid of D-PQC-06 breaks no Brain). -/
-theorem ed_until_bound (readable : Key → Bool) (r : Rec Key) (hn : r.pq = none) (hl : r.revoked = false) :
-    accepts readable r .ed = true := by
-  simp [accepts, hn, hl]
+/-- Before binding, the Brain's Ed25519 tokens work (a Grid of D-PQC-06 breaks no Brain), unless
+    its first key was allowed with a key code (D-SEC-13: then none until that key binds). -/
+theorem ed_until_bound (readable : Key → Bool) (r : Rec Key) (hn : r.pq = none) (hp : r.rebind = none)
+    (hl : r.revoked = false) : accepts readable r .ed = true := by
+  simp [accepts, hn, hp, hl]
 
 /-- A revoked Brain opens nothing and binds nothing. -/
 theorem revoked_refused (readable : Key → Bool) (r : Rec Key) (hr : r.revoked = true) (t : Token Key)
@@ -134,11 +140,12 @@ theorem bind_once (r : Rec Key) (b : Key) (hb : r.pq = some b) (hn : r.rebind = 
       · simp [hp]
 
 /-- P-BRAINPQ-02, the store: a revoked row takes no key, and a row with a key takes one only when
-    the allowance names it (D-PQC-08); with no allowance pending, a row with a key takes none. -/
+    the allowance names it (D-PQC-08); with no allowance pending, a row with a key takes none; a
+    pinned row takes only its pin (D-SEC-13). -/
 theorem store_binds_once (r : Rec Key) (k : Key) (h : (bindPq r k).isSome) :
-    (r.pq = none ∨ r.rebind = some k) ∧ r.revoked = false := by
+    (r.rebind = some k ∨ (r.pq = none ∧ r.rebind = none)) ∧ r.revoked = false := by
   unfold bindPq at h
-  by_cases hc : r.revoked = false ∧ (r.pq = none ∨ r.rebind = some k)
+  by_cases hc : r.revoked = false ∧ (r.rebind = some k ∨ (r.pq = none ∧ r.rebind = none))
   · exact ⟨hc.2, hc.1⟩
   · simp [hc] at h
 
@@ -147,7 +154,7 @@ theorem store_binds_once (r : Rec Key) (k : Key) (h : (bindPq r k).isSome) :
 theorem store_binds_that_key (r r' : Rec Key) (k : Key) (h : bindPq r k = some r') :
     r'.pq = some k ∧ r'.revoked = r.revoked ∧ r'.rebind = none := by
   unfold bindPq at h
-  by_cases hc : r.revoked = false ∧ (r.pq = none ∨ r.rebind = some k)
+  by_cases hc : r.revoked = false ∧ (r.rebind = some k ∨ (r.pq = none ∧ r.rebind = none))
   · rw [if_pos hc, Option.some.injEq] at h
     subst h; exact ⟨rfl, rfl, rfl⟩
   · simp [hc] at h

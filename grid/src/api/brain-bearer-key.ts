@@ -17,9 +17,14 @@ export function brainBearerAlg(alg: unknown): boolean {
     return roleAcceptsAlg('brain', alg) || roleAcceptsAlg('brain-token', alg);
 }
 
-/** The keyring a Brain's bearer token must verify under, or null (refuse). */
-export async function brainBearerKeyring(rec: Pick<BrainTokenRecord, 'publicKeyJwk' | 'pqPublicKeyJwk'>): Promise<Omit<Keyring, 'signer'> | null> {
+/**
+ * The keyring a Brain's bearer token must verify under, or null (refuse). D-SEC-13 (P-FIRSTKEY-03):
+ * a Brain whose first key was allowed with a key code has its ML-DSA thumbprint pinned before that
+ * key binds; until it binds, no token opens (never its Ed25519 tokens).
+ */
+export async function brainBearerKeyring(rec: Pick<BrainTokenRecord, 'publicKeyJwk' | 'pqPublicKeyJwk' | 'pqRebindKid'>): Promise<Omit<Keyring, 'signer'> | null> {
     if (rec.pqPublicKeyJwk !== undefined && rec.pqPublicKeyJwk !== null) return publicKeyring('brain-token', rec.pqPublicKeyJwk);
+    if (typeof rec.pqRebindKid === 'string') return null;
     return publicKeyring('brain', rec.publicKeyJwk);
 }
 
@@ -39,7 +44,8 @@ export type PqBindVerdict =
  * signed the request (`edOk`) and the new key signed the same text (`pqOk`, possession). A key
  * already bound is replaced only by the one key a tier-5 Portal administrator allowed (D-PQC-08,
  * P-PQREBIND-02: `kid`, the new key's thumbprint, equals the allowance); the same key again is
- * `same` (idempotent), any other is refused.
+ * `same` (idempotent), any other is refused. With no key bound yet, a pinned thumbprint (D-SEC-13,
+ * P-FIRSTKEY-03: the first key was allowed with a key code) admits only that key.
  */
 export function decidePqBind(i: {
     readonly rec: {
@@ -70,5 +76,7 @@ export function decidePqBind(i: {
             ? { kind: 'bind' }
             : { kind: 'refuse', status: 409, error: 'pq_key_already_bound' };
     }
+    const pinned = i.rec.pqRebindKid;
+    if (typeof pinned === 'string' && pinned !== i.kid) return { kind: 'refuse', status: 409, error: 'pq_key_not_allowed' };
     return { kind: 'bind' };
 }
