@@ -65,6 +65,18 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · Genesis pass 18: a 1 m walkway in ten rooms, a camera at every hub berth</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going genesis building”. The first Mac was told on the stack (#552); this session signs “studio (B)” there since #550, because two Studio sessions shared one name.</p>
+  <ul>
+    <li><b>Measured</b>: the lead’s 1 m walkway test (the checker’s rule is 0.6 m) on all 128 rooms, before and after pass 17: 225 parts without a 1 m way in 12 rooms, all older than pass 17; pass 17 added one (a suppression unit behind the Immigration gates).</li>
+    <li><b>Built</b>: crew run <code>n5y33rcnthaz</code>, 4 helpers, 5 lands, last <code>1fe87a1</code>. Ten rooms brought to 0 by moving 198 parts at most 0.5 m (position only): office B‑05‑d2 96 → 0, markets C‑05‑d1 24, C‑02‑d1 18, C‑08‑d1 8, C‑04‑d1 6, C‑01‑d1 3, offices B‑01‑d1, B‑02‑d1, B‑06‑d1 2 each, Civic Center 4. Hub hull 761 → 778: a hull camera at each of the 26 docking ports.</li>
+    <li><b>Lead audit</b> (twice, on files read back): only positions changed; no new solid through another; walkway test 0 in the ten rooms; hub append only. One stale tray label in C‑01‑d1 corrected by the lead.</li>
+    <li><b>Checked</b>: <code>crew verify</code> OK twice (5 commits, 0 problems); live <code>genesis.json</code> twice at <code>1fe87a1</code>, 0 failed of 2,435; inside file 401; map 200.</li>
+    <li><b>Left</b>: the hub chamber’s 54 tiered assembly seats and 6 parts behind the Immigration gates still fail the 1 m test by design of the test (it does not walk through a gate or between tiers). The new ways are exactly 1.0 m wide.</li>
+    <li><b>Pass 19</b>, run <code>yicphuaep9ma</code>, 2 helpers, 4 lands, last <code>0a9d2fc</code>: 45 cable trays appended in 18 rooms over the rows pass 17 left out (five market halls +31, two workshops +3, 11 desks in wing A homes); one workshop row skipped (fans and display sheets fill the height). Lead audit twice; <code>crew verify</code> OK twice; live twice, 0 failed of 2,435.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 131). No wiki page states room walkways, so the wiki is unchanged.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · seven new part kinds, and Genesis pass 17 that places them</h2>
   <p class="sub">Class B for the kinds (constant tables in the builder), Class C for the Genesis content. Operator: “add new part kinds and keep going genesis building”. The first Mac was told on the stack (#535, #540).</p>
   <ul>
