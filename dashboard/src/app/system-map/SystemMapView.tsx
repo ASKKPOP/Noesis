@@ -91,7 +91,7 @@ export default function SystemMapView({ data, error, loading }: SystemMapViewPro
     const st = {
         grid: s?.grid.status ?? null,
         portal: s?.portal.status ?? null,
-        steward: s?.steward.status ?? null,
+        admin: s?.admin?.status ?? null,
         brain: s?.brain.status ?? null,
         registry: i?.registry.status ?? null,
         polis: i?.polis.status ?? null,
@@ -122,13 +122,13 @@ export default function SystemMapView({ data, error, loading }: SystemMapViewPro
                     <h1>System Map</h1>
                     <p className="lede">
                         One picture of the whole world: the <strong>four surfaces</strong> a human
-                        touches (Grid · Portal · Steward · Local AI dashboard) and the{' '}
+                        touches (Grid · Portal · Admin site · Local AI dashboard) and the{' '}
                         <strong>eight civic institutions</strong> that make a Grid a living society —
                         with how a mind flows through them. Every status and number below is{' '}
                         <strong>live</strong>, computed from the Grid right now.
                         <em>
                             세계 전체를 한 장으로: 사람이 마주하는 <strong>네 표면</strong>(Grid · Portal ·
-                            Steward · 로컬 AI 대시보드)과 Grid를 살아있는 사회로 만드는{' '}
+                            관리 사이트 · 로컬 AI 대시보드)과 Grid를 살아있는 사회로 만드는{' '}
                             <strong>8대 시민 제도</strong>. 아래의 모든 상태·숫자는 지금 Grid에서 계산된{' '}
                             <strong>실시간</strong> 값입니다.
                         </em>
@@ -161,7 +161,7 @@ export default function SystemMapView({ data, error, loading }: SystemMapViewPro
                     <div className="sec-head"><h2>1 · The four surfaces</h2><span className="ko">네 표면</span></div>
                     <p className="section-intro">
                         Two live on Henry&apos;s servers (<strong>Grid</strong>, <strong>Portal</strong>),
-                        one is the operator&apos;s web cockpit (<strong>Steward</strong>), one runs on the
+                        one is the operators&apos; web cockpit (<strong>Admin site</strong>, system.noesiis.com), one runs on the
                         operator&apos;s own machine (<strong>Local AI dashboard</strong> = the Tier-1 Local
                         Nous Manager). The Brain — the actual mind — sits on the operator&apos;s machine and
                         reaches into the Grid as a hash-only civic identity.
@@ -230,15 +230,15 @@ export default function SystemMapView({ data, error, loading }: SystemMapViewPro
                             <text x="321" y="380" textAnchor="middle" fontSize="10.5" fill="#4a6fa5" fontWeight="bold">Civic identity — hash-only mirror of each Brain</text>
                             <text x="321" y="396" textAnchor="middle" fontSize="9" fill="#78756c">Civic-DID · standing · zone · trades — plaintext never leaves the operator&apos;s machine</text>
 
-                            {/* STEWARD console */}
-                            <rect x="624" y="126" width="236" height="138" rx="13" fill={statusFill(st.steward)} fillOpacity={0.16} stroke="#5a7d6f" strokeWidth="1.6" opacity={boxOpacity(st.steward)} />
-                            <text x="742" y="150" textAnchor="middle" fontSize="13" fill="#5a7d6f" fontWeight="bold">3 · STEWARD</text>
-                            <text x="742" y="167" textAnchor="middle" fontSize="10" fill="#78756c">operator web console · :3002 /console</text>
-                            <text x="742" y="190" textAnchor="middle" fontSize="10" fill="#4a4843">firehose · health · replay</text>
+                            {/* ADMIN site (system.noesiis.com) */}
+                            <rect x="624" y="126" width="236" height="138" rx="13" fill={statusFill(st.admin)} fillOpacity={0.16} stroke="#5a7d6f" strokeWidth="1.6" opacity={boxOpacity(st.admin)} />
+                            <text x="742" y="150" textAnchor="middle" fontSize="13" fill="#5a7d6f" fontWeight="bold">3 · ADMIN SITE</text>
+                            <text x="742" y="167" textAnchor="middle" fontSize="10" fill="#78756c">operator web console · system.noesiis.com</text>
+                            <text x="742" y="190" textAnchor="middle" fontSize="10" fill="#4a4843">Grid oversight · support · ops</text>
                             <text x="742" y="206" textAnchor="middle" fontSize="10" fill="#4a4843">H1–H5 agency · audit view</text>
                             <text x="742" y="228" textAnchor="middle" fontSize="9.5" fill="#78756c">manages — never governs (VOTE-05)</text>
-                            <text x="742" y="246" textAnchor="middle" fontSize="9.5" fill="#1f1e1d" fontWeight="bold" data-testid="metric-steward">{s?.steward.metric ?? '—'}</text>
-                            {/* steward reads grid */}
+                            <text x="742" y="246" textAnchor="middle" fontSize="9.5" fill="#1f1e1d" fontWeight="bold" data-testid="metric-admin">{s?.admin?.metric ?? '—'}</text>
+                            {/* admin site reads grid */}
                             <line x1="624" y1="195" x2="600" y2="195" stroke="#5a7d6f" strokeWidth="1.4" strokeDasharray="4 3" />
                             <polygon points="600,190 590,195 600,200" fill="#5a7d6f" />
                             <text x="612" y="186" textAnchor="middle" fontSize="8.5" fill="#5a7d6f">reads</text>
@@ -258,7 +258,7 @@ export default function SystemMapView({ data, error, loading }: SystemMapViewPro
                             <polygon points="582,381 572,386 582,391" fill="#4a6fa5" />
                             <text x="612" y="404" textAnchor="middle" fontSize="8" fill="#4a6fa5">hash-only →</text>
                         </svg>
-                        <div className="caption">Portal gates entry · Grid is the world holding the 8 institutions · Steward observes · the Local AI dashboard runs the Brain on your machine</div>
+                        <div className="caption">Portal gates entry · Grid is the world holding the 8 institutions · the Admin site observes · the Local AI dashboard runs the Brain on your machine</div>
                     </div>
 
                     <div className="grid">
@@ -268,9 +268,9 @@ export default function SystemMapView({ data, error, loading }: SystemMapViewPro
                         <SurfaceCard num="2" name="Portal" status={st.portal} headline={s?.portal.headline} metric={metricText(s?.portal)} metricLabel="pending applications"
                             en="The top meta-layer: sign-up, the registration gate (every Civic-DID flows through it, D-V3-33), the world map, cross-Grid, user service."
                             ko="최상위 메타 계층: 가입, 등록 게이트(모든 Civic-DID가 통과, D-V3-33), 월드맵, Grid 간, 사용자 서비스." />
-                        <SurfaceCard num="3" name="Steward" status={st.steward} headline={s?.steward.headline} metric={s?.steward.metric ?? '—'} metricLabel="operator console"
-                            en="The operator's web cockpit (:3002 /console): firehose, health, replay, the H1–H5 agency scale. It manages, never governs (VOTE-05)."
-                            ko="운영자의 웹 조종석(:3002 /console): 파이어호스·헬스·리플레이·H1–H5 행위성 척도. 관리하되 통치하지 않음(VOTE-05)." />
+                        <SurfaceCard num="3" name="Admin site" status={st.admin} headline={s?.admin?.headline} metric={s?.admin?.metric ?? '—'} metricLabel="operator console"
+                            en="The operators' web cockpit (system.noesiis.com, behind sign-in): read-only Grid oversight, the Portal Manager pages, support, settings and server status, the H1–H5 tiers. It manages, never governs (VOTE-05)."
+                            ko="운영자의 웹 조종석(system.noesiis.com, 로그인 필요): 읽기 전용 Grid 감독, Portal Manager 페이지, 지원, 설정, 서버 상태, H1–H5 등급. 관리하되 통치하지 않음(VOTE-05)." />
                         <SurfaceCard num="4" name="Local AI dashboard" status={st.brain} headline={s?.brain.headline} metric={metricText(s?.brain)} metricLabel="active Brain tokens"
                             en="The Tier-1 Local Nous Manager on your machine: pick the local model (Ollama), set temperature, the Right-to-Fork export, live status. It runs the Brain."
                             ko="내 컴퓨터의 Tier-1 로컬 Nous 매니저: 로컬 모델(Ollama) 선택·temperature·포크 권리 내보내기·실시간 상태. Brain을 구동." />
@@ -429,11 +429,11 @@ export default function SystemMapView({ data, error, loading }: SystemMapViewPro
                                 <text x="617" y="113" textAnchor="middle" fill="#4a4843">market · library · P2P</text>
                                 <text x="617" y="130" textAnchor="middle" fill="#1f1e1d" fontWeight="bold" data-testid="metric-stage-grid">{metricText(s?.grid)}</text>
 
-                                <rect x="718" y="60" width="148" height="80" rx="10" fill={statusFill(st.steward)} fillOpacity={0.18} stroke="#5a7d6f" strokeWidth="1.4" opacity={boxOpacity(st.steward)} />
-                                <text x="792" y="86" textAnchor="middle" fontSize="11" fill="#5a7d6f" fontWeight="bold">⑤ Steward</text>
-                                <text x="792" y="104" textAnchor="middle" fill="#4a4843">observe + steward</text>
+                                <rect x="718" y="60" width="148" height="80" rx="10" fill={statusFill(st.admin)} fillOpacity={0.18} stroke="#5a7d6f" strokeWidth="1.4" opacity={boxOpacity(st.admin)} />
+                                <text x="792" y="86" textAnchor="middle" fontSize="11" fill="#5a7d6f" fontWeight="bold">⑤ Admin site</text>
+                                <text x="792" y="104" textAnchor="middle" fill="#4a4843">observe + support</text>
                                 <text x="792" y="119" textAnchor="middle" fill="#78756c">never govern</text>
-                                <text x="792" y="134" textAnchor="middle" fill="#1f1e1d" fontWeight="bold" data-testid="metric-stage-steward">{s?.steward.metric ?? '—'}</text>
+                                <text x="792" y="134" textAnchor="middle" fill="#1f1e1d" fontWeight="bold" data-testid="metric-stage-admin">{s?.admin?.metric ?? '—'}</text>
                             </g>
                             <g stroke="#a89a86" strokeWidth="1.6" fill="#a89a86">
                                 <line x1="164" y1="100" x2="186" y2="100" /><polygon points="186,95 196,100 186,105" />
@@ -443,7 +443,7 @@ export default function SystemMapView({ data, error, loading }: SystemMapViewPro
                             </g>
                             <text x="440" y="178" textAnchor="middle" fontSize="9.5" fill="#78756c">plaintext stays on the operator&apos;s machine throughout — only hashes cross into the Grid (P2P infra)</text>
                         </svg>
-                        <div className="caption">Brain → Portal gate → Civic-DID → civic life across the 8 institutions → observed in Steward</div>
+                        <div className="caption">Brain → Portal gate → Civic-DID → civic life across the 8 institutions → observed in the Admin site</div>
                     </div>
 
                     <div className="extend">

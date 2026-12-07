@@ -2,7 +2,7 @@
  * System Map aggregator — GET /api/v1/system/map (public, read-only, aggregate-only).
  *
  * One picture of the whole world, computed from LIVE Grid state: the four surfaces
- * (Grid · Portal · Steward · Local AI/Brain) and the eight civic institutions
+ * (Grid · Portal · Admin site · Local AI/Brain) and the eight civic institutions
  * (Registry · Polis · Police · IRS · Marketplace · Library · Communities · P2P).
  * Backs the live dashboard page at noesiis.com/system-map. Every status + metric
  * is derived from a guarded read — NOTHING is hardcoded.
@@ -21,7 +21,7 @@
  * wrapper. One failing query yields that item's 'down' fallback and never rejects the
  * handler — so the endpoint is always 200 and partial. DB-backed items throw
  * 'db_unavailable' when services.pool is falsy, so they fall to their 'down' fallback
- * (still 200) while the non-DB items (grid clock/firehose/audit, steward derivation)
+ * (still 200) while the non-DB items (grid clock/firehose/audit, admin-site derivation)
  * keep computing.
  *
  * SQL DISCIPLINE: every query is a parameterized SELECT (grid_name bound as `?`),
@@ -188,11 +188,13 @@ export function registerSystemMapRoute(app: FastifyInstance, services: GridServi
             { status: 'down' as SurfaceStatus, metric: null, headline: 'db_unavailable', total: 0, unowned: 0, active: 0 },
         );
 
-        // ── SURFACE: Steward ───────────────────────────────────────────────────
-        // Pure client app — reads the Grid. Honest derivation from grid.status.
-        const stewardSurface = {
+        // ── SURFACE: Admin site ────────────────────────────────────────────────
+        // system.noesiis.com (the dashboard's /system pages, D-SITE-03) replaced the
+        // retired Steward console. Pure client app — reads the Grid. Honest derivation
+        // from grid.status.
+        const adminSurface = {
             status: (gridSurface.status !== 'down' ? 'up' : 'down') as 'up' | 'down',
-            metric: gridSurface.status !== 'down' ? ('operator console' as string) : null,
+            metric: gridSurface.status !== 'down' ? ('system.noesiis.com' as string) : null,
             headline: gridSurface.status !== 'down' ? 'reads the Grid' : 'Grid unreachable',
         };
 
@@ -402,7 +404,7 @@ export function registerSystemMapRoute(app: FastifyInstance, services: GridServi
             surfaces: {
                 grid: gridSurface,
                 portal: portalSurface,
-                steward: stewardSurface,
+                admin: adminSurface,
                 brain: brainSurface,
             },
             institutions: {

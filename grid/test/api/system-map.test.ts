@@ -8,7 +8,7 @@
  *   (c) zero-row mock → 'empty' (proves the status is computed, not a literal);
  *   (d) ONE throwing table guards that item to 'down' while the other 11 still compute
  *       and the response is still 200 (per-item isolation guard);
- *   (e) pool absent → DB-backed items 'down'/'db_unavailable' but grid/steward still compute, 200;
+ *   (e) pool absent → DB-backed items 'down'/'db_unavailable' but grid/admin still compute, 200;
  *   (f) SQL discipline: every query is SELECT-only, grid_name is a bound param (not
  *       interpolated), and `status` is backticked where used;
  *   (g) no DID / PII anywhere in the payload — counts + config only.
@@ -122,7 +122,7 @@ describe('GET /api/v1/system/map — shape + always 200', () => {
         const body = res.json();
         expect(body.grid_name).toBe('genesis');
         expect(typeof body.tick).toBe('number');
-        for (const k of ['grid', 'portal', 'steward', 'brain']) {
+        for (const k of ['grid', 'portal', 'admin', 'brain']) {
             expect(body.surfaces[k]).toBeDefined();
             expect(body.surfaces[k].status).toBeTruthy();
         }
@@ -150,7 +150,7 @@ describe('GET /api/v1/system/map — computed status (not constant)', () => {
         expect(body.surfaces.portal.approved).toBe(5);
         expect(body.surfaces.portal.rejected).toBe(1);
         expect(body.surfaces.portal.total).toBe(8);
-        expect(body.surfaces.steward.status).toBe('up');
+        expect(body.surfaces.admin.status).toBe('up');
 
         expect(body.institutions.registry.status).toBe('active');
         expect(body.institutions.polis.status).toBe('active');
@@ -235,8 +235,8 @@ describe('GET /api/v1/system/map — computed status (not constant)', () => {
         const body = (await app.inject({ method: 'GET', url: '/api/v1/system/map' })).json();
         expect(body.surfaces.grid.status).toBe('degraded');
         expect(body.surfaces.grid.chain_valid).toBe(false);
-        // steward derives from grid: not 'down' (grid is degraded, still reachable).
-        expect(body.surfaces.steward.status).toBe('up');
+        // the admin site derives from grid: not 'down' (grid is degraded, still reachable).
+        expect(body.surfaces.admin.status).toBe('up');
         await app.close();
     });
 
@@ -279,14 +279,14 @@ describe('GET /api/v1/system/map — per-item guard isolation', () => {
 });
 
 describe('GET /api/v1/system/map — db absent', () => {
-    it('pool absent → DB-backed items down/db_unavailable, grid + steward still computed, 200', async () => {
+    it('pool absent → DB-backed items down/db_unavailable, grid + admin still computed, 200', async () => {
         const app = buildApp(); // no pool, no presenceService
         await app.ready();
         const res = await app.inject({ method: 'GET', url: '/api/v1/system/map' });
         expect(res.statusCode).toBe(200);
         const body = res.json();
         expect(body.surfaces.grid.status).toBe('up'); // non-DB signal still works
-        expect(body.surfaces.steward.status).toBe('up');
+        expect(body.surfaces.admin.status).toBe('up');
         expect(body.surfaces.portal.status).toBe('down');
         expect(body.surfaces.portal.headline).toBe('db_unavailable');
         expect(body.surfaces.brain.status).toBe('down');

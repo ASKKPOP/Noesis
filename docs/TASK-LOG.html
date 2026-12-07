@@ -65,6 +65,14 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · after plan C: the object index knows the plant; the report lists the plant rooms that exist</h2>
+  <p class="sub">Class B (a pure function in the builder’s object index); the report change is class C. Operator: “keep going building” (relayed by the Studio stack-watcher session), on the standing order “keep going build without my confim until tomorrow”.</p>
+  <ul>
+    <li><b>Object index</b> (builder PR 128, main <code>996c9d8</code>): the plant is one object and each module one (<code>structure/plant</code>, <code>structure/plant#module-1</code>…<code>4</code>). A parcel with no zone was described as “null zone” since Genesis <code>8452f4c</code>; it now reads “closed shell (no zone)”. A plant module’s parcel names its module. Genesis reindexed: 34,207 objects, 5 new, 21 changed; searched twice.</li>
+    <li><b>Checked</b>: P‑METAPLANT‑01, 02 — Lean <code>MetaPlant.lean</code> (6 theorems, 2 clean builds, 1 break caught); fast-check 1,000 plants and 200 closings per seed, 10 seeds, 3 code breaks caught; TLA+ N/A (a pure function, no behaviour over time: V‑9 reason 2). Builder suite 788 passed, twice. Lean models the ids and the choice of words, not the text.</li>
+    <li><b>Report</b> <code>docs/reports/genesis-space-definitions-2026-12-03</code> (MD + HTML): a table of the twelve plant rooms that exist, read from the published definitions, and a note that the texts below show the plant in wing F as proposed.</li>
+    <li><b>Not done</b>: hull parts on the plant modules. They need a new hull area name (<code>plant:&lt;n&gt;</code>) in the published file; the first Mac’s readers skip an unknown area, and the first Mac has put the question to the operator (stack #533, #536). Wing F’s 109 hull parts that name a closed parcel stay: the parcels still exist and nobody decided to remove them.</li>
+  </ul>
   <h2>studio — 2026‑12‑07 · plan C: the plant rooms beside the power plant, wing F closed</h2>
   <p class="sub">Class A (the move and the upgrade happen over time) and B (the room geometry and the re-laying). Operator, 2026‑12‑04: “Move to the centre”, “12 rooms”; relayed 2026‑12‑07: “tell studio to land plan C now”. Told the first Mac on the stack (#519, #529). Decision D‑V3‑53.</p>
   <ul>
