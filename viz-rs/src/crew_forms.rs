@@ -196,6 +196,101 @@ pub fn chamfer_box_tris(pos: V3, basis: [V3; 3], size: V3, rad: f64, out: &mut V
     }
 }
 
+// ── the armour facade (scene.js CRUST_FS_COLOR) ──────────────────────────────
+// The viewer draws a crust block's face in its shader, in metres. Here the same face is a seam texture tiled in
+// metres (`side_seam`, `top_seam`, sampled at `facade_uv`) plus real parts for what glows (`facade_parts`).
+
+/// The side seam tile (m): 3 m across (two 1.5 m panel columns) by 11.25 m high (both seam pitches repeat).
+pub const SIDE_TILE: [f64; 2] = [3.0, 11.25];
+/// The top seam tile (m): a 1.5 m grid.
+pub const TOP_TILE: f64 = 1.5;
+/// The recessed grille's dark (linear), the slats' heat glow and the edge strip's cool light (linear, as the
+/// shader adds them).
+const GRILLE_LIN: V3 = [0.07, 0.08, 0.10];
+const SLAT_LIN: V3 = [0.37, 0.83, 0.90];
+const STRIP_LIN: V3 = [0.43, 0.85, 1.0];
+
+fn smoothstep(a: f64, b: f64, x: f64) -> f64 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+/// scene.js `cLine`: 1 on a line every `period`, fading to 0 at `w` either side.
+pub fn c_line(x: f64, period: f64, w: f64) -> f64 {
+    let f = ((x / period + 0.5).rem_euclid(1.0) - 0.5).abs() * period;
+    1.0 - smoothstep(0.0, w, f)
+}
+/// How much a side face darkens at (across, height) in metres, 0 to 0.32: vertical seams every 1.5 m, and
+/// horizontal seams at two staggered pitches (2.25 m on every other column, 3.75 m on all) so no band reads as
+/// a storey. The block's stagger is added to the height by `facade_uv`.
+pub fn side_seam(across: f64, hgt: f64) -> f64 {
+    let sv = c_line(across, 1.5, 0.035);
+    let odd = ((across / 1.5).floor() * 0.5).rem_euclid(1.0) >= 0.5;
+    let sh = if odd { c_line(hgt, 2.25, 0.03) } else { 0.0 }.max(c_line(hgt + 1.1, 3.75, 0.03));
+    0.32 * sv.max(sh)
+}
+/// How much a top face darkens at (x, z) in metres, 0 to 0.22: a 1.5 m grid.
+pub fn top_seam(x: f64, z: f64) -> f64 {
+    0.22 * c_line(x, 1.5, 0.03).max(c_line(z, 1.5, 0.03))
+}
+/// Where a point `p` of a crust box of `size` (block frame, centred) on a face with normal `n` samples the seam
+/// tiles: (true, side uv) or (false, top uv), in tiles. A face whose normal is mostly out of the hull (or into
+/// it) reads the top grid; any other reads the side tile at (across, height + the block's stagger 0.37 m x seed).
+pub fn facade_uv(p: V3, n: V3, size: V3, seed: f64) -> (bool, [f64; 2]) {
+    if n[1].abs() >= 0.72 {
+        return (false, [p[0] / TOP_TILE, p[2] / TOP_TILE]);
+    }
+    let across = if n[0].abs() > n[2].abs() { p[2] } else { p[0] };
+    let hgt = p[1] + 0.5 * size[1];
+    (true, [across / SIDE_TILE[0], hgt / SIDE_TILE[1] + (0.37 * seed / SIDE_TILE[1]).rem_euclid(1.0)])
+}
+
+fn srgb(c: V3) -> V3 {
+    c.map(|x| if x <= 0.0031308 { 12.92 * x } else { 1.055 * x.powf(1.0 / 2.4) - 0.055 })
+}
+
+/// What glows on an armour body L x H x W with 45° cuts of `rad` (block frame: x along, y from the body's foot,
+/// z across), as the viewer's shader draws it on every side face: a recessed vent grille (when H >= 2 m)
+/// whose slats every 0.15 m glow with the block's `lit` (waste heat of the work behind it, not windows), and a
+/// thin cool edge strip just under the top cut. Parts stand at most 0.02 m proud of a face.
+pub fn facade_parts(l: f64, h: f64, w: f64, rad: f64, lit: f64) -> Vec<FormPart> {
+    let mut out = Vec::new();
+    let rr = rad.min(0.45 * l.min(h).min(w)).max(0.0);
+    let lit = if lit.is_finite() { lit.clamp(0.0, 1.0) } else { 0.0 };
+    for (on_z, sg) in [(true, 1.0), (true, -1.0), (false, 1.0), (false, -1.0)] {
+        let (face_w, half) = if on_z { (l, w / 2.0) } else { (w, l / 2.0) };
+        // (across, height, depth out of the face) -> the block frame, and sizes likewise
+        let put = |a: f64, y: f64, d: f64| -> V3 { if on_z { [a, y, sg * (half + d)] } else { [sg * (half + d), y, a] } };
+        let size = |sa: f64, sy: f64, sd: f64| -> V3 { if on_z { [sa, sy, sd] } else { [sd, sy, sa] } };
+        if h >= 2.0 {
+            let gw = 2.4f64.min(0.45 * face_w).min(face_w - 2.0 * rr);
+            let (gh, gy) = (1.2f64.min(0.3 * h), 0.55 * h);
+            if gw > 0.1 {
+                out.push(FormPart { prim: FormPrim::Box, c: put(0.0, gy, -0.01), s: size(gw, gh, 0.04), col: srgb(GRILLE_LIN), glow: false });
+                if lit > 0.02 {
+                    let (lo, hi) = (gy - gh / 2.0, gy + gh / 2.0);
+                    let col = srgb(SLAT_LIN.map(|x| x * 0.9 * lit));
+                    let mut k = (lo / 0.15 - 0.5).ceil();
+                    while (k + 0.5) * 0.15 <= hi {
+                        let y = (k + 0.5) * 0.15;
+                        if y - 0.03 >= lo && y + 0.03 <= hi {
+                            out.push(FormPart { prim: FormPrim::Box, c: put(0.0, y, 0.0), s: size(gw * 0.98, 0.06, 0.04), col, glow: true });
+                        }
+                        k += 1.0;
+                    }
+                }
+            }
+        }
+        // the edge strip: 0.12 to 0.24 m under the top, on the cut where the cut is that deep
+        let len = face_w - 2.0 * rr - 0.02;
+        if h >= 0.6 && len > 0.1 {
+            let outer = (rr - 0.25).max(-0.01);
+            let inner = (rr - 0.07).max(0.03);
+            out.push(FormPart { prim: FormPrim::Box, c: put(0.0, h - 0.18, -(outer + inner) / 2.0), s: size(len, 0.12, inner - outer), col: srgb(STRIP_LIN.map(|x| x * 0.55)), glow: true });
+        }
+    }
+    out
+}
+
 /// Every module part stays inside its block's volume, for any block size and any hash. PROPTEST_CASES sets
 /// the case count (default 1000); CREWFORM_SEED the seed (printed). Not a registered property: the forms are
 /// drawing (class C); this checks the stated bound of scene.js `blockForm`.
@@ -228,6 +323,34 @@ mod props {
                 prop_assert!(p.c[1] - p.s[1] / 2.0 >= -EPS && p.c[1] + p.s[1] / 2.0 <= h + EPS, "{w}: part {:?} leaves the block's height", p);
                 prop_assert!(p.s.iter().all(|x| *x >= 0.0 && x.is_finite()), "{w}: part {:?} has a bad size", p);
             }
+        }
+
+        #[test]
+        fn the_facade_stays_on_its_body(l in 0.2f64..40.0, wd in 0.2f64..20.0, h in 0.2f64..16.0, rad in 0.0f64..1.0, lit in -0.5f64..1.5) {
+            const PROUD: f64 = 0.02 + 1e-9;
+            let parts = facade_parts(l, h, wd, rad, lit);
+            for p in &parts {
+                for (i, lim) in [(0usize, l / 2.0), (2, wd / 2.0)] {
+                    prop_assert!(p.c[i].abs() + p.s[i] / 2.0 <= lim + PROUD, "part {:?} stands off the body along axis {i}", p);
+                }
+                prop_assert!(p.c[1] - p.s[1] / 2.0 >= -1e-9 && p.c[1] + p.s[1] / 2.0 <= h + 1e-9, "part {:?} leaves the body's height", p);
+                prop_assert!(p.s.iter().all(|x| *x > 0.0 && x.is_finite()) && p.col.iter().all(|x| (0.0..=1.0).contains(x)), "part {:?} is bad", p);
+            }
+            // the slats glow only with heat: none on a cold block, and a grille always has a slat when lit
+            let slats = parts.iter().filter(|p| p.glow && p.s[1] < 0.1).count();
+            let grilles = parts.iter().filter(|p| !p.glow).count();
+            if lit <= 0.02 { prop_assert_eq!(slats, 0); }
+            if lit > 0.02 { prop_assert!(slats >= grilles, "{slats} slats for {grilles} grilles"); }
+            if h < 2.0 { prop_assert_eq!(grilles, 0); }
+        }
+
+        #[test]
+        fn the_seam_tiles_repeat_without_a_break(a in -60.0f64..60.0, y in -40.0f64..40.0, k in -4i32..4) {
+            let k = k as f64;
+            prop_assert!((side_seam(a + k * SIDE_TILE[0], y) - side_seam(a, y)).abs() < 1e-6);
+            prop_assert!((side_seam(a, y + k * SIDE_TILE[1]) - side_seam(a, y)).abs() < 1e-6);
+            prop_assert!((top_seam(a + k * TOP_TILE, y + k * TOP_TILE) - top_seam(a, y)).abs() < 1e-6);
+            prop_assert!((0.0..=0.32).contains(&side_seam(a, y)) && (0.0..=0.22).contains(&top_seam(a, y)));
         }
 
         #[test]

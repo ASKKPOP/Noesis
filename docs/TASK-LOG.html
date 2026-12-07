@@ -65,13 +65,56 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · the 3D station view: the rest of the exterior design (hull skins, plating, trim, armour facade)</h2>
+  <p class="sub">Class C (drawing: textures, shapes, colours; no rule or state changes). Operator: “port the rest of the design too”. Same PR as the two entries below (PR 429).</p>
+  <ul>
+    <li><b>What was left</b>: the four parts of the crew viewer’s exterior (<code>packages/crewd/src/result/scene.js</code>) that the previous entry listed as not ported.</li>
+    <li><b>Change</b> (<code>viz-rs/src/crew.rs</code>, <code>viz-rs/src/crew_forms.rs</code>):
+      <ul>
+        <li><b>Hull skins</b>: each wing’s own skin colour, from <code>SKIN</code>.</li>
+        <li><b>Deck plating</b>: <code>deckTexture</code>, with plates, rivets, a walkway stripe, recessed channels, slat vents, hex hardpoints and conduit channels. It is tiled in metres: 24 m tiles of 3 m plates, along the arc and across the width.</li>
+        <li><b>Trim tubes</b>: radius 1.4 m along the four long corners of each wing.</li>
+        <li><b>Collar lips</b>: a trim torus at each end of every spoke ring and docking collar.</li>
+        <li><b>Armour facade</b>: the viewer draws this in its crust shader (<code>CRUST_FS_COLOR</code>). Here it is built from two parts:
+          <ul>
+            <li>seam tiles in metres (1.5 m columns, 2.25 m and 3.75 m staggered seams, a 1.5 m top grid);</li>
+            <li>real parts for what glows: a recessed vent grille per side face, with slats every 0.15 m that glow by the block’s <code>lit</code>, and the cool edge strip under the top cut.</li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+    <li><b>Differences from the viewer</b>:
+      <ul>
+        <li>The block’s seam stagger shifts both horizontal seam pitches. The viewer shifts only the 2.25 m one.</li>
+        <li>The grille is a thin part on the face, not paint.</li>
+        <li>Trim and lips are always drawn. In the viewer they appear only in High quality.</li>
+        <li>No custom shader was used: Bevy 0.20 would need a WESL shader that could not be run on this Mac.</li>
+      </ul>
+    </li>
+    <li><b>Checked</b>: class C needs no V‑11 legs, but these checks were run anyway.
+      <ul>
+        <li>proptest on the facade, 1,000 cases × seeds 20261207 and 4242. Every facade part stays on its body, at most 0.02 m proud. No slat glows on a cold block, and a lit grille has slats. The seam tiles repeat without a break.</li>
+        <li>Shown able to fail three times: a strip 0.06 m proud, a 3.7 m seam pitch, and slats on a cold block. Each was caught and reverted.</li>
+        <li>Full <code>cargo test</code> twice (35 + 4 + 4 + 17 + 6).</li>
+        <li>Textures dumped and looked at.</li>
+        <li>Rendered locally in WebGL2 with the live Genesis data, with no console errors. The bundle was the release WASM bound with <code>wasm-bindgen</code> 0.2.130; the Docker build ran out of memory on this Mac.
+          <ul>
+            <li>Seen: wing E’s gunmetal chamfered halls with fan discs and small cyan vent glows, the trim tubes, the collar lips, and wings A and C in their forms.</li>
+            <li>Not made out at that distance: the 0.12 m edge strip.</li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · the 3D station view follows the station design: no box crust, no windows</h2>
   <p class="sub">Class C (drawing: shapes, textures, colours; no rule or state changes). Operator: “remove the box crust and window texture too”, then “just follow our design”. Same PR as the entry below (PR 429).</p>
   <ul>
     <li><b>Cause</b>: the Bevy outside view (<code>viz-rs/src/crew.rs</code>) still drew each wing’s exterior blocks as plain boxes (2,291 on Genesis <code>2cd4a80</code>) and the wing sides with a lit window texture. The crew viewer (<code>packages/crewd/src/result/scene.js</code>) had already been redrawn to D‑V3‑50 and <code>docs/EXTERIOR.md</code>.</li>
     <li><b>Change</b>: ported the crew viewer’s exterior. Wing sides: an armour band (24 px panel columns, a conduit tray, a work-light strip with cyan pips over built parcels, a red marker pip), no windows. Each exterior block: a dark chamfered standoff mount (0.55 m), then the wing’s module form (new <code>viz-rs/src/crew_forms.rs</code>, a port of <code>blockForm</code>): hab pods (A), faceted pods (B), cargo containers (C), banded cylinders (D), armoured hall with vents and a fan (E), tanks with fins (F). Wing E, and any block with no form, gets a chamfered armour body. <code>window_row</code> is drawn as the viewer’s thermal louvre (dark frame, four slats glowing <code>#5fd4e6</code>) in both ports. Parity fixture re-recorded.</li>
     <li><b>Checked</b> (class C needs no V‑11 legs; these checks were run anyway): proptest on <code>crew_forms</code>, 1,000 cases × seeds 20261207, 4242 (every part stays inside its block; a chamfered box stays in its size and every face with area points outward). Shown able to fail: block length × 1.3 (a part leaves the block) and one triangle turned inward; both caught, then reverted. Full <code>cargo test</code> twice (33 + 4 + 4 + 17 + 6), TS = Rust parity 17/17 twice, dashboard crew tests 17/17 × FC_SEED 20261207, 4242, WASM release build clean twice.</li>
-    <li><b>Not ported yet</b>: the viewer’s per-wing hull skin colours, deck textures in metres, trim tubes, and the crust facade shader (panel seams, vent glow). Not seen in a browser yet: it shows live only after the first Mac deploys the dashboard.</li>
+    <li><b>Not ported in this step</b>: hull skins, deck textures, trim tubes and the facade. They were ported next, in the entry above.</li>
     <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>.</li>
   </ul>
 
