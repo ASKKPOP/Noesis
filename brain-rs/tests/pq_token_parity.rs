@@ -126,8 +126,8 @@ fn answers_are_read_as_python_reads_them() {
     }
 }
 
-/// P-BRAINPQ-03 (Rust side), on generated answers: only 200 binds, only 404 keeps Ed25519, 429 and
-/// 5xx wait, everything else is refused — and a refusal names the status and the Grid's error.
+/// P-BRAINPQ-03 (Rust side), on generated answers: only 200 binds, only 404 and 401 `did_required`
+/// keep Ed25519, 429 and 5xx wait, everything else is refused — and a refusal names the status and the Grid's error.
 /// Seed: `PBT_SEED` repeats a run (printed either way). Cases: `PBT_CASES` (default 1000). Each
 /// case also signs and verifies a bearer token from a generated seed.
 #[test]
@@ -143,7 +143,7 @@ fn p_brainpq_03_answers_and_tokens_on_generated_inputs() {
     bytes[..8].copy_from_slice(&seed.to_le_bytes());
     let config = Config { cases, failure_persistence: None, max_shrink_iters: 1000, ..Config::default() };
     let mut runner = TestRunner::new_with_rng(config, TestRng::from_seed(RngAlgorithm::ChaCha, &bytes));
-    let strategy = (100i64..700, proptest::option::of("[a-z_]{0,12}"), proptest::array::uniform32(any::<u8>()), 0i64..(1 << 40));
+    let strategy = (100i64..700, proptest::option::of(prop_oneof![3 => "[a-z_]{0,12}", 1 => Just("did_required".to_string()), 1 => Just("did_required_x".to_string())]), proptest::array::uniform32(any::<u8>()), 0i64..(1 << 40));
     runner
         .run(&strategy, |(status, error, pq_seed, now)| {
             let body: json::Object = match &error {
@@ -151,9 +151,10 @@ fn p_brainpq_03_answers_and_tokens_on_generated_inputs() {
                 None => vec![],
             };
             let got = enroll::classify_pq_bind(status, &body);
+            let no_route = status == 404 || (status == 401 && error.as_deref() == Some("did_required"));
             let want = match status {
                 200 => PqBind::Bound,
-                404 => PqBind::Legacy,
+                _ if no_route => PqBind::Legacy,
                 429 | 500..=599 => PqBind::Wait(format!("grid_busy_http_{status}")),
                 _ => PqBind::Refused(format!("http_{status} {}", error.as_deref().unwrap_or("None"))),
             };

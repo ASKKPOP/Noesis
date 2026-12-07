@@ -20,7 +20,7 @@ network round-trip.
 D-PQC-06: the Brain also holds an ML-DSA-44 bearer-token key (`brain-token-pq.key`, a 32-byte
 seed, mode 0600) and binds it once with `bind_pq_key`, a request signed by both keys. Bound, its
 bearer tokens are signed with ML-DSA-44 and the Grid refuses its Ed25519 tokens. A Grid that has
-no such route (404, deployed before D-PQC-06) keeps the Brain on Ed25519 tokens.
+no such route (404, or the 401 `did_required` an old Grid gives an unknown route; deployed before D-PQC-06) keeps the Brain on Ed25519 tokens.
 
 D-PQC-07: the sponsor files the Brain's **key code** — its Ed25519 public key, a dot, and its
 ML-DSA-44 key's RFC 7638 thumbprint (`public_key_code`; also written to `brain-key-code` for the
@@ -313,14 +313,17 @@ def classify_pq_bind(status: int, body: dict[str, Any]) -> tuple[str, str | None
     """What a Grid answer to register-pq means (P-BRAINPQ-03).
 
     ("bound", None)     — 200: sign bearer tokens with the ML-DSA-44 key;
-    ("legacy", None)    — 404: a Grid without the route (before D-PQC-06): keep Ed25519 tokens;
+    ("legacy", None)    — 404, or 401 `did_required`: a Grid without the route (before D-PQC-06;
+                          one that answers an unknown route with its DID gate's 401): keep Ed25519
+                          tokens. A Grid that has the route never says `did_required` here (the
+                          route is public), so this cannot hide a refusal;
     ("wait", reason)    — rate-limited or a server-side failure: ask again;
     ("refused", reason) — anything else (another key already bound, a revoked Brain): waiting
                           will not fix it, and Ed25519 tokens would be refused too.
     """
     if status == 200:
         return "bound", None
-    if status == 404:
+    if status == 404 or (status == 401 and body.get("error") == "did_required"):
         return "legacy", None
     if status == 429 or 500 <= status <= 599:
         return "wait", f"grid_busy_http_{status}"

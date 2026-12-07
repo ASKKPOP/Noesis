@@ -185,7 +185,8 @@ pub const PQ_BIND_PURPOSE: &str = "noesis-brain-pq-key-v1";
 pub enum PqBind {
     /// 200: sign bearer tokens with the ML-DSA-44 key.
     Bound,
-    /// 404: a Grid without the route (before D-PQC-06): keep Ed25519 tokens.
+    /// 404, or 401 `did_required`: a Grid without the route (before D-PQC-06; an unknown route meets
+    /// its DID gate): keep Ed25519 tokens. A Grid with the route never says `did_required` here.
     Legacy,
     /// Rate-limited or a server-side failure: ask again.
     Wait(String),
@@ -197,7 +198,7 @@ pub fn classify_pq_bind(status: i64, body: &Object) -> PqBind {
     if status == 200 {
         return PqBind::Bound;
     }
-    if status == 404 {
+    if status == 404 || (status == 401 && matches!(json::get(body, "error"), Some(Value::Str(e)) if e == "did_required")) {
         return PqBind::Legacy;
     }
     if status == 429 || (500..=599).contains(&status) {
