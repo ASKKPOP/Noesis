@@ -1012,3 +1012,10 @@ Crew run 9ikiqx3i4tlg, append only: 1,266 parts with the seven kinds of builder 
 plate at every door; live at dd6f0cc. The lead's walkway test (1 m, 0.1 m grid, origin at the room) is a script, not
 yet a checker rule (build plan step 7). Steps 4 (hull kinds), 9 (publishing definitions) and plan C wait for the first
 Mac's ok. No research page changed.
+
+## [2026-12-06] build | Checker rule interior.reach (build plan step 7)
+
+Builder PR 117 (merged 4160b21): in a parcel room every part on the floor has a walkway from the entry door; a 0.6 m
+passage is always found, under 0.45 m never counts; halls not covered. P-REACH-01..05 in TLA+ (Reach.tla), Lean
+(Reach.lean) and fast-check. All 115 Genesis parcel rooms pass at f8e7d21; no room changed (a crew fix ordered against
+a too strict first version was put back). No research page changed.
