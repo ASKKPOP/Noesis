@@ -119,5 +119,6 @@ import Verification.CredentialReissue
 import Verification.SigninCheck
 import Verification.AuditChainVersions
 import Verification.ChatWords
+import Verification.BrainPath
 import Verification.FirstKey
 import Verification.SettingsSearch

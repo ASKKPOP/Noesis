@@ -95,6 +95,9 @@ enum BrainLaunch {
         case .failure(let why): return .failure(LaunchProblem(why.message))
         case .success(let llm): env.merge(llm) { _, chosen in chosen }
         }
+        // The folders a shell has on its PATH, which an app opened from the Dock or Finder lacks: without
+        // them the Brain's tools find no `docker` and offer no run_code (P-BRAINPATH-01…03).
+        env["PATH"] = toolPath(base["PATH"])
         env.merge(s.environment) { _, extra in extra }
         // The Rust Brain's research tools (P4L step 5c; operator 2026-12-02: "Automatic"): the installed
         // Brain package's own tools, served by its `noesis-tools` connector. Without an installed Brain
@@ -103,6 +106,16 @@ enum BrainLaunch {
             env["NOUS_TOOLS"] = tools
         }
         return .success(BrainCommand(executable: executable, arguments: arguments, directory: directory, environment: env))
+    }
+
+    /// Where a Mac keeps the programs a Brain's tools run (`docker` among them): /etc/paths, which only a
+    /// shell reads, and Homebrew. An app launched from the Dock or Finder gets only /usr/bin:/bin:/usr/sbin:/sbin.
+    static let toolFolders = ["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+
+    /// The Brain's PATH: the app's own folders first, in their order, then each tool folder it lacks.
+    static func toolPath(_ inherited: String?) -> String {
+        let own = (inherited ?? "").split(separator: ":").map(String.init)
+        return (own + toolFolders.filter { !own.contains($0) }).joined(separator: ":")
     }
 
     /// The Rust Brain built into this app, beside the app's own program; when the app runs
