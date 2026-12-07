@@ -8,7 +8,7 @@
  * key or another, expired, without kid), and revocation. Every answer must agree with the model.
  * FC_SEED repeats a run (printed either way); FC_RUNS sets the cases (default 1000).
  */
-import { describe, expect, it, beforeAll, afterAll } from 'vitest';
+import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import * as fc from 'fast-check';
 import type { FastifyInstance } from 'fastify';
@@ -76,10 +76,19 @@ describe('P-BRAINPQ-01 / P-BRAINPQ-02 — binding and bearer tokens agree with t
             for (const c of cmds) {
                 if (c.k === 'bind') {
                     const did = c.stranger ? 'did:noesis:nous:stranger' : DID;
-                    const body = pqBindBody(did, ED[0]!, PQ[c.pq]!, now() + c.skew,
-                        { edSigner: ED[c.edSigner]!, ...(c.pqSigner >= 0 ? { pqSigner: PQ[c.pqSigner]! } : {}) });
-                    // One address per request: the server's per-address rate limit is not what is under test.
-                    const r = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register-pq', payload: body, remoteAddress: `10.${(++ip >> 16) & 255}.${(ip >> 8) & 255}.${ip & 255}` });
+                    // Hold the clock for this one request (as brain-kem.property.test.ts does): a second boundary
+                    // between `now()` here and the route's own clock would turn a skew of exactly -300 s into
+                    // 301 s and flake the model.
+                    vi.useFakeTimers({ toFake: ['Date'] });
+                    let r;
+                    try {
+                        const body = pqBindBody(did, ED[0]!, PQ[c.pq]!, now() + c.skew,
+                            { edSigner: ED[c.edSigner]!, ...(c.pqSigner >= 0 ? { pqSigner: PQ[c.pqSigner]! } : {}) });
+                        // One address per request: the server's per-address rate limit is not what is under test.
+                        r = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register-pq', payload: body, remoteAddress: `10.${(++ip >> 16) & 255}.${(ip >> 8) & 255}.${ip & 255}` });
+                    } finally {
+                        vi.useRealTimers();
+                    }
                     const fresh = Math.abs(c.skew) <= PQ_BIND_SKEW_S;
                     const pqOk = c.pqSigner < 0 || c.pqSigner === c.pq;
                     const ok = fresh && !c.stranger && !revoked && c.edSigner === 0 && pqOk && (bound === null || bound === c.pq);

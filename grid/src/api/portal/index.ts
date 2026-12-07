@@ -21,6 +21,7 @@ import { registerPortalManagerRoutes } from './portal-manager.js';
 import { registerPortalInspectionRoutes } from './inspections.js';
 import { registerBrainPqRebindRoutes } from './brain-pq-rebind.js';
 import { registerBrainFirstKeyRoutes } from './brain-first-key.js';
+import { registerSystemOperatorRoutes } from './system-operators.js';
 
 export function registerPortalRoutes(
     app: FastifyInstance,
@@ -46,6 +47,8 @@ export function registerPortalRoutes(
     registerPortalInspectionRoutes(app, services);
     registerBrainPqRebindRoutes(app, services);
     registerBrainFirstKeyRoutes(app, services);
+    // D-SITE-02: a super user (GRID_OPERATOR_DIDS) adds and removes the site's system users.
+    registerSystemOperatorRoutes(app, services);
     // Phase 28: human-spawned Nous routes (SPAWN-01..06).
     // Deps are constructed inline; audit/tick/gridName are optional (skipped when humanPool absent).
     void registerSpawnRoutes(app, {

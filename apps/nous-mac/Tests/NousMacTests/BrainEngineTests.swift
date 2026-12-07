@@ -51,6 +51,7 @@ final class BrainEngineTests: XCTestCase {
         case .failure(let why): return .failure(LaunchProblem(why.message))
         case .success(let llm): env.merge(llm) { _, chosen in chosen }
         }
+        env["PATH"] = BrainLaunch.toolPath(base["PATH"])  // since 2026-12-06 (P-BRAINPATH-01)
         env.merge(s.environment) { _, extra in extra }
         return .success(BrainCommand(executable: s.python, arguments: ["-m", "noesis_brain"], directory: s.brainDir, environment: env))
     }

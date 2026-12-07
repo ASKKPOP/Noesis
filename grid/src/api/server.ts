@@ -456,6 +456,12 @@ export interface GridServices {
      */
     operatorAllowlist?: Map<string, import('./preHandlers/operatorAuth.js').OperatorGrant>;
     /**
+     * D-SITE-02: the system users a super user added (table system_operators). main.ts folds its
+     * rows into operatorAllowlist at boot; the system-operators routes write both. Absent (no
+     * database): the list shows the super users only and adding or removing answers 503.
+     */
+    systemOperatorStore?: import('../db/stores/system-operator-store.js').SystemOperatorStore;
+    /**
      * D-V3-48 — the border (Genesis Immigration Center): passes, challenges, the Portal standing
      * lookup and the gate mode. When absent, buildServerWithHub builds one from `pool` (passes in
      * immigration_passes) or in memory. Tests inject one.

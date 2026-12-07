@@ -315,6 +315,10 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/portal-manager/brain-tokens/allow-pq-rebind': 'portal_session_required',
     // D-SEC-13: the Portal administrator (tier 5) allows the first Brain key of a Nous whose Civic-DID names none.
     'POST /api/v1/portal-manager/brain-tokens/allow-first-key': 'portal_session_required',
+    // D-SITE-02: a super user (a GRID_OPERATOR_DIDS entry, tier 5) lists, adds and removes system users.
+    'GET /api/v1/portal-manager/system-operators': 'portal_session_required',
+    'POST /api/v1/portal-manager/system-operators': 'portal_session_required',
+    'DELETE /api/v1/portal-manager/system-operators/:operatorId': 'portal_session_required',
     'GET /api/v1/portal/inspector-key': 'public',
     // D-PQC-02: anyone can read the registry's credential keys to check a VC.
     'GET /api/v1/registry/keys': 'public',
