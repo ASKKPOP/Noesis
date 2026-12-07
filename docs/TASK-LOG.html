@@ -171,6 +171,20 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 110 — 2026‑12‑06 · a voted rate survives a restart; no hole in the audit chain (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (tax, voting, audit chain). Two gaps left after Sessions 108–109.</p>
+  <ul>
+    <li><b>Rates</b>: the numbers a vote sets (upkeep rate, zone tax, important-job budget) were memory only. They are now stored first (migration 107); the vote stays open until then, and a restart keeps them.</li>
+    <li><b>Audit hole</b>: a passed bill with no id was recorded with no actor, which MySQL cannot store. It is now recorded under its proposal id.</li>
+    <li><b>Left</b>: no live vote was run on production; a later change of a default rate in the code does not override a voted value; the TLA+ model covers a constant as a set-only law id, not as its own variable.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean       PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-06    Synced, OnlySavedInForce,           constants_kept          10,000 x 10          PBT (applied before stored; tally does not store),
+                TalliedWasSaved                                                                  TLA+ and Lean (failed write applied)
+P-LAWSHAPE-03   LawShape (records named)            record_named            10,000 x 10          PBT, TLA+, Lean (unnamed record)
+Real MySQL 8.0: migrations to 107; a rate set by a real vote is in force after a restart and the audit chain verifies.</pre>
+
   <h2>Session 109 — 2026‑12‑06 · a law that cannot be stored is not made; a config edit wins (D‑LAW‑02)</h2>
   <p class="sub">Class A, correctness-critical (zone law, voting). Operator: “fix” the two limits of Session 108.</p>
   <ul>

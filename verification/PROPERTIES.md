@@ -409,12 +409,13 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-VOTEKEEP-04 | A database write that fails closes nothing: the proposal stays open and a later sweep tallies it. | verification/tla/VoteKeep.tla | verification/lean/Verification/VoteKeep.lean | grid/test/governance/vote-keep.property.test.ts |
 | P-LAWSHAPE-01 | Only a well-formed law is ever in the law engine, so evaluating the laws never throws, whatever bills pass. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
 | P-LAWSHAPE-02 | A well-formed law that passes is in the engine exactly as passed; a later law with its id replaces it. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
-| P-LAWSHAPE-03 | A passed bill that is not a law leaves the engine as it was, and is recorded and handed on as before. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
+| P-LAWSHAPE-03 | A passed bill that is not a law leaves the engine as it was, and is recorded (named by its own id, else by the proposal) and handed on as before. | verification/tla/LawShape.tla | verification/lean/Verification/LawShape.lean | grid/test/governance/law-shape.property.test.ts |
 | P-LAWKEEP-01 | With the config unchanged, a restart changes no law. | verification/tla/LawKeep.tla | verification/lean/Verification/LawKeep.lean | grid/test/logos/law-keep.property.test.ts |
 | P-LAWKEEP-02 | The laws after a restart are what the changes (add, amend, repeal) made them, in their order. | verification/tla/LawKeep.tla | verification/lean/Verification/LawKeep.lean | grid/test/logos/law-keep.property.test.ts |
 | P-LAWKEEP-03 | A repealed law, founding ones included, is not brought back; only well-formed laws are stored. | verification/tla/LawKeep.tla | verification/lean/Verification/LawKeep.lean | grid/test/logos/law-keep.property.test.ts |
 | P-LAWKEEP-04 | A change that cannot be stored is not made: it is refused, and a vote stays open until its law is stored. | verification/tla/LawKeep.tla | verification/lean/Verification/LawKeep.lean | grid/test/logos/law-keep.property.test.ts |
 | P-LAWKEEP-05 | A founding law edited in the config after a stored change wins, for good; a change made after the edit is kept. | verification/tla/LawKeep.tla | verification/lean/Verification/LawKeep.lean | grid/test/logos/law-keep.property.test.ts |
+| P-LAWKEEP-06 | A Polis constant set by vote takes effect only once stored (a vote stays open until then) and is in force after a restart. | verification/tla/LawKeep.tla | verification/lean/Verification/LawKeep.lean | grid/test/logos/law-keep.property.test.ts |
 
 ## Stated limits
 

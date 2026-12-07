@@ -33,6 +33,8 @@ export interface AppendLawTriggeredInput {
     enacted_by: 'collective' | 'operator';
     currentTick: number;
     logos: LogosEngine;
+    /** Names the record of a bill with no id of its own (a tax change, a deck, a procurement). */
+    proposalId: string;
 }
 
 /**
@@ -63,12 +65,14 @@ export async function appendLawTriggered(
     if (!isLaw(input.law)) console.warn('[governance] an enacted bill is not a law; not added to the law engine');
     else if (input.logos.getLaw(input.law.id) !== input.law) await input.logos.enact(input.law);
 
-    // 2. Build closed payload
+    // 2. Build closed payload. The record always names something: an entry with no actor cannot be
+    //    stored, which leaves a hole in the chain that reads as tampering after a restart.
+    const lawId = typeof input.law.id === 'string' && input.law.id !== '' ? input.law.id : input.proposalId;
     const law_hash = computeLawHash(input.law);
     const payload: LawTriggeredPayload = {
         enacted_by: input.enacted_by,
         law_hash,
-        law_id: input.law.id,
+        law_id: lawId,
         triggered_at_tick: input.currentTick,
     };
 
@@ -94,5 +98,5 @@ export async function appendLawTriggered(
     }
 
     // 6. Audit append (sole producer line)
-    audit.append('law.triggered', input.law.id, payload as unknown as Record<string, unknown>);
+    audit.append('law.triggered', lawId, payload as unknown as Record<string, unknown>);
 }

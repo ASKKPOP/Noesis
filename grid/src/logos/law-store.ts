@@ -10,7 +10,10 @@
  * If a later boot finds another founding law under that id, the config was edited after the change:
  * the edit wins and the row is marked `superseded` for good (kept, never applied again).
  *
- * `save` rejects when the row cannot be written; the engine then does not make the change.
+ * The Polis constants a vote sets (tax and upkeep rates, the important-job budget) are kept in
+ * `grid_polis_constants` (P-LAWKEEP-06).
+ *
+ * `save` and `saveConstant` reject when the row cannot be written; the change is then not made.
  *
  * No Date.now, no Math.random.
  */
@@ -68,6 +71,21 @@ export class LawStore {
             else console.error(`[logos] stored law ${row.law_id} is not a law; skipped`);
         }
         return { laws, removed };
+    }
+
+    /** The constants the table holds, each with its last value. */
+    async loadConstants(): Promise<Array<[string, number]>> {
+        const rows = await this.db.query<{ const_key: string; const_value: string }>(
+            'SELECT const_key, const_value FROM grid_polis_constants WHERE grid_name = ?', [this.gridName]);
+        return rows.map((r) => [r.const_key, Number(r.const_value)]);
+    }
+
+    async saveConstant(key: string, value: number): Promise<void> {
+        await this.db.execute(
+            'INSERT INTO grid_polis_constants (grid_name, const_key, const_value) VALUES (?, ?, ?) ' +
+            'ON DUPLICATE KEY UPDATE const_value = VALUES(const_value)',
+            [this.gridName, key, String(value)],
+        );
     }
 
     async save(change: LawChange): Promise<void> {
