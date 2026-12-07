@@ -205,7 +205,7 @@ describe('P-SITEOPS-05 — the status snapshot', () => {
     beforeAll(() => {
         repo = join(root, 'checkout');
         mkdirSync(repo);
-        const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.test', GIT_COMMITTER_DATE: '1765000000 +0000', GIT_AUTHOR_DATE: '1765000000 +0000' } });
+        const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 'ops-test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 'ops-test', GIT_COMMITTER_DATE: '1765000000 +0000', GIT_AUTHOR_DATE: '1765000000 +0000' } });
         git('init', '-q', '-b', 'main');
         git('commit', '-q', '--allow-empty', '-m', 'fix(grid): a "quoted" \\ subject');
     });

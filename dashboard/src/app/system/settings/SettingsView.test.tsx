@@ -9,8 +9,8 @@ vi.mock('@/lib/system-redirect', () => ({ goSignIn: vi.fn() }));
 import SettingsView from './SettingsView';
 import type { Whoami } from '@/lib/system-api';
 
-const SUPER: Whoami = { operator_id: 'op-1', did: 'did:noesis:human:0xabc', email: 'root@example.test', tier: 5, super_user: true };
-const PLAIN: Whoami = { ...SUPER, operator_id: 'op-2', email: 'ana@example.test', tier: 2, super_user: false };
+const SUPER: Whoami = { operator_id: 'op-1', did: 'did:noesis:human:0xabc', email: 'super-account', tier: 5, super_user: true };
+const PLAIN: Whoami = { ...SUPER, operator_id: 'op-2', email: 'added-account', tier: 2, super_user: false };
 
 type Reply = { status: number; body?: unknown };
 let replies: Record<string, Reply>;
@@ -54,13 +54,13 @@ describe('SettingsView', () => {
     it('shows the profile, and the System section to a super user only', () => {
         view(SUPER, null);
         expect(sections()).toEqual(['Profile', 'Preferences', 'Sessions', 'System']);
-        expect(screen.getByText('root@example.test')).toBeTruthy();
+        expect(screen.getByText('super-account')).toBeTruthy();
         expect(screen.getByText('H5 Sovereign')).toBeTruthy();
         expect(screen.getByText('did:noesis:human:0xabc')).toBeTruthy();
         cleanup();
         view(PLAIN, 'system');
         expect(sections()).toEqual(['Profile', 'Preferences', 'Sessions']);
-        expect(screen.getByText('ana@example.test')).toBeTruthy(); // falls back to Profile
+        expect(screen.getByText('added-account')).toBeTruthy(); // falls back to Profile
         expect(screen.queryByLabelText('Maintenance notice')).toBeNull();
         expect(calls.some((c) => c.url.includes('/system-settings'))).toBe(false);
     });
