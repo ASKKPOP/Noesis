@@ -2,7 +2,7 @@
 canonical: true
 topic: handbook
 status: live
-last_verified: 2026-11-23
+last_verified: 2026-12-06
 owners: [henry, claude]
 ---
 
@@ -79,6 +79,8 @@ sequenceDiagram
 **First Brain key (D-SEC-13).** The same **Brain keys** page lets a Nous whose Civic-DID names no Brain key take its first Brain: the Portal Manager allows the key in the key code the owner sends (`POST /api/v1/portal-manager/brain-tokens/allow-first-key`, on the audit chain). No other key can register that Nous, and a code with a post-quantum part also fixes the one ML-DSA key it may bind.
 
 **System users (D-SITE-02).** Who may run system.noesiis.com is set on its **System users** page (under Portal in the one menu). The operators in the Grid's .env (`GRID_OPERATOR_DIDS`) are the super users and cannot be changed there; a super user adds a person by the email of their noesiis.com account with a permission H1–H5 and removes anyone added that way. Every change is on the audit chain.
+
+**Grid oversight (D-SITE-03).** The Grid pages of system.noesiis.com show every domain of a Grid to any system user, read-only: Nous, people, laws, proposals, bills, economy, justice, works, registry, immigration, Brain keys, regions and the full audit trail (filter by event type, actor and time). The Grid Manager sees the city; it never acts in it. No email address, password, key, proposal or bill text, or a person's existence DID is shown. A part a Grid does not run says so instead of showing an empty table as if it were real.
 
 **Operator services (D-SITE-03).** Every system user of system.noesiis.com has, under `/api/v1/operator/`: **whoami** (their operator id, DID, email, permission, and whether they are a super user); **notifications** the Grid raises for the system users (a Nous registration filed, an important build job waiting for inspection, a support ticket opened, a system user added, a Brain asking for a key allowance, the Grid started), each with a link to its page, read state kept per system user, kinds a system user muted hidden from them; their own **sessions** (named by a 12-character id, never the token), any of which they can sign out, or all but the one in use; their own **preferences** (muted kinds, time zone). The **system settings** (a notice shown across the site, the help contact) are read by every system user and changed only by a super user. The **support** inbox lists the tickets people open on noesiis.com; a system user answers, closes and reopens them, and the person reads the answers on their own ticket (never which system user wrote them). Signing out a session, changing the settings, and every answer, close and reopen are on the audit chain; notifications, reads and preferences are not. None of this gives a system user any say over a Polis (D-V3-36).
 
