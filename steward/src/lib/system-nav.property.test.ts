@@ -55,7 +55,9 @@ describe('P-SYSNAV-03 nothing lit when nothing matches', () => {
         expect(systemPageTitle('/system/portal-manager/inspections')).toBe('Inspections');
         expect(systemPageTitle('/system/other')).toBe('System');
         expect(systemPageTitle('/console/nous')).toBe('System');
-        expect(activeHref('/console/system/local-ai', appHrefs('steward'))).toBe('/console/system/local-ai');
+        // The Local Admin pages are no longer listed (operator 2026-12-06): under /console/system they light Grid system.
+        expect(activeHref('/console/system/local-ai', appHrefs('steward'))).toBe('/console/system');
+        expect(activeHref('/console/admin/setup', appHrefs('steward'))).toBe('/console');
         expect(activeHref('/console/nous/did:x', appHrefs('steward'))).toBe('/console/nous');
         expect(activeHref('/console/nous', appHrefs('dashboard'))).toBeNull();
     });
