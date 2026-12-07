@@ -18,9 +18,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeHarness, FC_RUNS, FC_SEED, OPS, type Acc, type Harness } from '../helpers/operator-services-app.js';
-import {
-    answerFor, OPS_LIST_MAX, OPS_STATUS_MAX_BYTES, OPS_TEXT_MAX, parseOpsSnapshot, type OpsSnapshot,
-} from '../../src/operator-services/ops-status.js';
+import { answerFor, parseOpsSnapshot, type OpsSnapshot } from '../../src/operator-services/ops-status.js';
+
+/** The limits as the spec states them, written here rather than imported, so a changed limit fails. */
+const OPS_TEXT_MAX = 300;
+const OPS_LIST_MAX = 100;
+const OPS_STATUS_MAX_BYTES = 256 * 1024;
 
 console.log(`[ops status properties] seed=${FC_SEED} runs=${FC_RUNS}`);
 const opts = { seed: FC_SEED, numRuns: FC_RUNS };
@@ -157,6 +160,11 @@ describe('P-SITEOPS-03 — what the route answers for the file', () => {
                 snapshotArb.map((s) => JSON.stringify({ ...s, version: 2 })),
                 snapshotArb.map((s) => JSON.stringify(withoutKey('generated_at_ms')(s as unknown as Record<string, unknown>))),
                 snapshotArb.map((s) => JSON.stringify(s) + ' '.repeat(OPS_STATUS_MAX_BYTES)),
+                // the edge: padded to exactly the limit (served) or one byte past it (refused)
+                fc.tuple(snapshotArb, fc.constantFrom(0, 1)).map(([s, over]) => {
+                    const json = JSON.stringify(s);
+                    return json + ' '.repeat(OPS_STATUS_MAX_BYTES + over - Buffer.byteLength(json));
+                }),
             ),
             (text) => {
                 const a = answerFor(text);

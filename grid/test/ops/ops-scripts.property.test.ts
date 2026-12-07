@@ -256,7 +256,7 @@ describe('P-SITEOPS-05 — the status snapshot', () => {
             const goodGh = c.gh !== undefined && c.gh.startsWith('{');
             expect(s.releases).toEqual(goodGh ? JSON.parse(c.gh!) : null);
             expect(Object.prototype.hasOwnProperty.call(JSON.parse(text), 'releases')).toBe(goodGh);
-        }), { seed: FC_SEED, numRuns: Math.max(50, Math.floor(FC_RUNS / 10)) });
+        }), { seed: FC_SEED, numRuns: FC_RUNS });
     }, 600_000);
 
     it('without docker, git or gh the snapshot is still written, with those sections empty', () => {
