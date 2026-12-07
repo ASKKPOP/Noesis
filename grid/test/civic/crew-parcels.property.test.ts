@@ -71,12 +71,13 @@ describe('P-CREWPARCEL-02: a parcel is a room of its own zone', () => {
             opts,
         );
     });
-    it('homes 0001-0012 are the ready-built Wing A, 0013-0024 the build-yourself Wing D', () => {
+    it('homes 0001-0012 are Wing A, 0013-0024 Wing D, all ready-built (Wing D since 2026-12-07, D-NH-16)', () => {
         const offer = new Map(crew.parcels.map(p => [p.id, p.offer]));
         fc.assert(
             fc.property(fc.integer({ min: 1, max: 24 }), n => {
                 const c = crewParcelOf(`genesis:residential:${String(n).padStart(4, '0')}`)!;
-                expect(offer.get(c)).toBe(n <= 12 ? 'ready_built' : 'build_yourself');
+                expect(c.startsWith(n <= 12 ? 'A-' : 'D-')).toBe(true);
+                expect(offer.get(c)).toBe('ready_built');
             }),
             opts,
         );

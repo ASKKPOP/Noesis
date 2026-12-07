@@ -57,10 +57,10 @@ describe('Genesis Core seed plan — exactly 53 parcels (D-58-03 / R-58-02)', ()
         expect(sum('manufacture')).toBe(8);
     });
 
-    it('ring 3 residential ×24 (purchasable homes): 12 ready-built (Wing A) + 12 build-yourself (Wing D)', () => {
+    it('ring 3 residential ×24 (purchasable homes): 12 ready-built (Wing A) + 12 ready-built (Wing D, since 2026-12-07)', () => {
         const bands = GENESIS_CORE_SEED_PLAN.filter(p => p.ring === 3 && p.zoneId === 'residential');
         expect(bands.reduce((s, p) => s + p.count, 0)).toBe(24);
-        expect(bands.map(b => [b.count, b.crewBuilt?.type ?? null])).toEqual([[12, 'home'], [12, null]]);
+        expect(bands.map(b => [b.count, b.crewBuilt?.type ?? null])).toEqual([[12, 'home'], [12, 'home']]);
     });
 
     it('distribution sums to 1 + 4 + 24 + 24 = 53', () => {

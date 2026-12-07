@@ -7,7 +7,7 @@
  * asserts what only the database can show: the guarded UPDATE sets exactly the unowned, unbuilt
  * crew parcels; an owned one and an owner-built one are left alone; a second boot writes nothing;
  * a parcel bought in the database after memory was read is not touched; a reclaimed or given crew
- * room returns as the crew built it; Wing D stays empty.
+ * room returns as the crew built it. Since 2026-12-07 Wing D is built too (D-NH-16): nothing stays empty.
  *
  * The reconcile acts on `genesis:` parcels only, so this gate needs a database with no Genesis
  * parcels yet (the CI gate database). It removes the rows it wrote when it ends.
@@ -57,26 +57,26 @@ async function main(): Promise<void> {
         await pool.query(`UPDATE civic_parcels SET structure_name = 'Mine', structure_type = 'home', visibility = 'open', built_at_tick = 2 WHERE parcel_id = ?`, [HOME]);
         console.log(`${TAG} 1/6 Genesis seeded by the old plan (53 parcels, 4 built), one office and one home owned`);
 
-        // 2. The boot: hydrate, reconcile. 53 − 4 floors − 12 Wing D − the 2 owned = 35.
+        // 2. The boot: hydrate, reconcile. 53 − 4 floors − the 2 owned = 47 (Wing D's 12 homes too, D-NH-16).
         const reg = new ParcelRegistry(G);
         assert.equal(await store.seedGenesisCore(reg), 0, 'seeding a seeded Grid inserts nothing');
         await store.hydrate(reg);
         const res = await store.reconcileCrewBuilt(reg);
-        assert.deepEqual(res, { set: 35, ownedUnbuilt: [OFFICE] });
-        console.log(`${TAG} 2/6 reconcile set 35 rooms; left alone: ${res.ownedUnbuilt.join(', ')} (owned, no structure)`);
+        assert.deepEqual(res, { set: 47, ownedUnbuilt: [OFFICE] });
+        console.log(`${TAG} 2/6 reconcile set 47 rooms; left alone: ${res.ownedUnbuilt.join(', ')} (owned, no structure)`);
 
-        // 3. What a restart loads: founding rooms on every unowned crew parcel; the owned two unchanged; Wing D empty.
+        // 3. What a restart loads: founding rooms on every unowned crew parcel; the owned two unchanged; no parcel empty.
         const back = new ParcelRegistry(G);
         await store.hydrate(back);
         for (const p of back.list()) {
             if (p.id === OFFICE) assert.equal(p.structure, null);
             else if (p.id === HOME) assert.equal(p.structure?.name, 'Mine');
-            else if (crewBuiltStructureOf(p.id) === null) assert.equal(p.structure, null, `${p.id} stays empty`);
+            else if (crewBuiltStructureOf(p.id) === null) assert.fail(`${p.id} has no crew room (every Genesis Core parcel has one since 2026-12-07)`);
             else if (p.zoneId !== 'infrastructure') assert.deepEqual(plain(p.structure), plain(foundingStructureOf(p.id)), `${p.id} is its crew room`);
         }
         const view = (r: ParcelRegistry) => plain(r.list().map((p) => [p.id, p.ownerDid, p.structure]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
         assert.deepEqual(view(back), view(reg), 'memory = database');
-        console.log(`${TAG} 3/6 a restart loads the same registry; Wing D (12) is empty`);
+        console.log(`${TAG} 3/6 a restart loads the same registry; Wing D (12) is built`);
 
         // 4. A second boot writes nothing.
         const again = new ParcelRegistry(G);
