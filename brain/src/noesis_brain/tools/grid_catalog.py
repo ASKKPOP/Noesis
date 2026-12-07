@@ -173,6 +173,33 @@ class GridTools:
         return read_answer(status, text, self._refusals)
 
 
+class Stacked:
+    """Several local registries as one: a name belongs to the first that has it, and is offered once,
+    in that order. Chat stacks the Nous's own tools over the built-in research tools (owner 2026-12-06)."""
+
+    def __init__(self, *registries: Any) -> None:
+        self._registries = [r for r in registries if r is not None]
+
+    def specs(self) -> list[ToolSpec]:
+        seen: set[str] = set()
+        out: list[ToolSpec] = []
+        for r in self._registries:
+            for s in r.specs():
+                if s.name not in seen:
+                    seen.add(s.name)
+                    out.append(s)
+        return out
+
+    def has(self, name: str) -> bool:
+        return any(r.has(name) for r in self._registries)
+
+    async def execute(self, name: str, tool_input: dict[str, Any]) -> str:
+        for r in self._registries:
+            if r.has(name):
+                return await r.execute(name, tool_input)
+        raise KeyError(f"unknown tool: {name!r}")
+
+
 class ToolSets:
     """Local tools (a ToolRegistry) and the Grid's tools, as one registry for ToolRunner.
 

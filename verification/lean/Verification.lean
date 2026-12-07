@@ -125,3 +125,4 @@ import Verification.SystemOperators
 import Verification.SettingsSearch
 import Verification.BrainWait
 import Verification.ToolNote
+import Verification.ChatResearch

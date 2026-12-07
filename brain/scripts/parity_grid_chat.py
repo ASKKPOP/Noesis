@@ -250,6 +250,52 @@ SCENARIOS: list[dict[str, Any]] = [
 ]
 
 
+#: The built-in research tools, stood in (owner 2026-12-06): two of their own, one an own tool shadows
+#: and one that shadows a Grid tool. An answer starting "!" fails.
+RESEARCH = {
+    "tools": [
+        {"name": "web_search", "description": "Search the web. Returns titles and links.",
+         "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
+        {"name": "goals_list", "description": "A research tool an own tool shadows.", "input_schema": {"type": "object", "properties": {}}},
+        {"name": "dues_pay", "description": "A research tool that shadows a Grid tool.", "input_schema": {"type": "object", "properties": {}}},
+        {"name": "web_fetch", "description": "Fetch a page as text.",
+         "input_schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}},
+    ],
+    "answers": {"web_search": "1. Vega — Wikipedia {input}", "goals_list": "never asked", "dues_pay": "research dues {input}",
+                "web_fetch": "!timed out"},
+}
+
+
+def _research(spec: dict[str, Any]) -> Any:
+    from noesis_brain.llm.types import ToolSpec
+    from noesis_brain.tools.registry import ToolRegistry
+    reg = ToolRegistry()
+    for t in spec["tools"]:
+        answer = spec["answers"][t["name"]]
+
+        def handler(tool_input: dict[str, Any], answer: str = answer) -> str:
+            if answer.startswith("!"):
+                raise RuntimeError(answer[1:])
+            return answer.replace("{input}", repr(tool_input))
+
+        reg.register(ToolSpec(**t), handler)
+    return reg
+
+
+SCENARIOS += [
+    {"name": "research_on_grid", "tick": 9, "research": RESEARCH, "script": {
+        "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
+        "POST /api/chat": [_calls(("web_search", {"query": "Vega"}), ("dues_pay", {"dueId": "due-1"}), ("goals_list", {}), content="Looking."),
+                           _calls(("web_fetch", {"url": "https://example.org/vega"})),
+                           _say("Vega is in Lyra; the page would not load.")]},
+     "requests": [_tools(), _stream({"text": "Look up Vega for me."}), _grid()]},
+    {"name": "research_off_grid", "tick": 2, "off_grid": True, "research": RESEARCH, "script": {
+        "GET /api/tags": [TAGS],
+        "POST /api/chat": [_calls(("web_search", {"query": "Lyra"})), _say("Lyra is a constellation.")]},
+     "requests": [_tools(), _chat({"text": "What is Lyra?"})]},
+]
+
+
 async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
     stub = Stub(spec["script"])
     url = await stub.start()
@@ -263,6 +309,8 @@ async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
             with patch("noesis_brain.wire.client.validate_grid_url", lambda u: None):
                 handler._grid_wire_client = GridWireClient(grid_url=url, token_manager=tokens, brain_did=handler.did)
         handler._last_tick_seen = spec["tick"]
+        if "research" in spec:
+            handler._tool_registry = _research(spec["research"])
         if "mcp_json" in spec:
             home = Path(tmp) / "home"
             home.mkdir()
@@ -294,7 +342,7 @@ async def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
         r["response"] = _mask(r["response"], url)
     return {"name": spec["name"], "yaml": KAI, "nous_name": "kai", "did": handler.did, "civic_did": CIVIC, "tick": spec["tick"],
             "off_grid": bool(spec.get("off_grid")),
-            "mcp_json": spec.get("mcp_json"),
+            "mcp_json": spec.get("mcp_json"), "research": spec.get("research"),
             "env": {"OLLAMA_HOST": STUB}, "script": spec["script"], "requests": responses, "sent": sent,
             "memories": memories, "goals": goals, "reminders": reminders, "journal": journal}
 

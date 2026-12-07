@@ -478,7 +478,7 @@ impl Brain {
             propose: Some(Arc::new(|_, _, _| {}) as crate::own_tools::Propose),
         };
         let connectors = self.connectors.get().map(|c| c.session());
-        let tools = crate::own_tools::ChatTools { own, grid: self.chat_grid_tools(&tick).await, connectors };
+        let tools = crate::own_tools::ChatTools { own, research: self.tools.get().cloned(), grid: self.chat_grid_tools(&tick).await, connectors };
         let list = tools
             .specs()
             .into_iter()
@@ -644,11 +644,13 @@ impl Brain {
         let connectors = self.connectors.get().map(|c| c.session());
         let sent = grid.as_ref().map(|g| g.sent.clone()).unwrap_or_default();
         let to_grid: Mutex<(usize, Vec<Value>)> = Mutex::new((0, Vec::new())); // requests seen, tool_used actions
-        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan, propose }, grid, connectors };
+        let research = self.tools.get().cloned();
+        let has_research = research.is_some();
+        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan, propose }, research, grid, connectors };
         let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text, on_grid);
         let plain_system = system.clone();
         let system = if on_grid { format!("{system}{}", chat::tools_note(&self.grid_name)) } else { format!("{system}{}", chat::OWN_TOOLS_NOTE) };
-        let system = format!("{system}{}{}", chat::RECAP_NOTE, if streamed { chat::PLAN_NOTE } else { "" });
+        let system = format!("{system}{}{}{}", if has_research { chat::RESEARCH_NOTE } else { "" }, chat::RECAP_NOTE, if streamed { chat::PLAN_NOTE } else { "" });
         let system = format!("{system}{}", self.connectors.get().map(|c| c.section()).unwrap_or_default());
         let (stop_brain, stop_asked) = (self.clone(), asked.clone());
         let should_stop = move || stop_brain.chat_stop.load(std::sync::atomic::Ordering::SeqCst) || !lock(&stop_asked).is_empty();

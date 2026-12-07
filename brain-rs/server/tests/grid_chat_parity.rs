@@ -17,9 +17,12 @@ use noesis_brain_server::env::llm_settings;
 use noesis_brain_server::grid::{GridLink, TokenManager};
 use noesis_brain_server::http::{router, App};
 use noesis_brain_server::journal::JOURNAL_FILE;
+use noesis_brain_server::llm::ToolSpec;
+use noesis_brain_server::tool_loop::{FixedTools, ToolSet};
+use noesis_brain::json::Value;
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
-use stub::{mask_now, Stub};
+use stub::{from_json, mask_now, Stub};
 use tower::ServiceExt;
 
 fn fixture() -> J {
@@ -73,6 +76,19 @@ async fn chat_on_a_grid_is_python_s() {
         };
         assert_eq!(settings.did, scenario["did"].as_str().unwrap());
         let brain = Arc::new(Brain::open(&settings).unwrap());
+        if scenario["research"].is_object() {
+            // The built-in research tools, stood in as the Python recording did (owner 2026-12-06).
+            let research = &scenario["research"];
+            let specs: Vec<ToolSpec> = research["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|t| ToolSpec { name: t["name"].as_str().unwrap().into(), description: t["description"].as_str().unwrap().into(), input_schema: from_json(&t["input_schema"]) })
+                .collect();
+            let Value::Object(answers) = from_json(&research["answers"]) else { panic!("answers") };
+            let tools: Arc<dyn ToolSet> = Arc::new(FixedTools { specs, answers });
+            assert!(brain.tools.set(tools).is_ok());
+        }
         if let Some(mcp) = scenario["mcp_json"].as_str() {
             let home = tmp.path().join("home");
             std::fs::create_dir_all(&home).unwrap();

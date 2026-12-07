@@ -217,7 +217,7 @@ struct GridLifeSection: View {
                                 HStack(spacing: 6) {
                                     Text(a["tool"].text).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
                                     Spacer(minLength: 4)
-                                    Badge(text: a["kind"].text == "own" ? "own" : "grid " + a["kind"].text, tint: a["kind"].text == "own" ? .purple : .teal)
+                                    Badge(text: GridLifeText.kindBadge(a["kind"].text), tint: GridLifeText.isGridKind(a["kind"].text) ? .teal : .purple)
                                     if a["refused"] == .bool(true) { Badge(text: "refused", tint: .red) }
                                 }
                             }

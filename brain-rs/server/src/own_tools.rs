@@ -492,23 +492,39 @@ impl ToolSet for OwnTools {
     }
 }
 
-/// `ToolSets(own, grid)`: own tools first, then the Grid's (a Grid tool an own tool shares a name
-/// with is not offered). Off a Grid, or when its catalog cannot be read, `grid` is `None` and chat
-/// has the own tools only (owner 2026-12-04).
+/// `ToolSets(own + research, grid)`: own tools first, then the built-in research tools (web search,
+/// fetch, run code; owner 2026-12-06), then the Grid's, then the owner's connectors. A name is
+/// offered once: own before connector before research before Grid. Off a Grid, or when its catalog
+/// cannot be read, `grid` is `None` (owner 2026-12-04); without the research tools, `research` is.
 pub struct ChatTools {
     pub own: OwnTools,
+    /// The built-in research tools (`NOUS_TOOLS`), or none.
+    pub research: Option<std::sync::Arc<dyn ToolSet>>,
     pub grid: Option<crate::grid_tools::GridTools>,
     /// The owner's connectors in this turn, or none.
     pub connectors: Option<crate::connectors::Session>,
 }
 
+/// The kind `/local/tools` and a chat turn's actions give a built-in research tool.
+pub const RESEARCH_KIND: &str = "research";
+
 impl ChatTools {
-    /// `own`, `connector`, or the Grid catalog's kind. An own tool shadows any other of its name.
+    fn connector_has(&self, name: &str) -> bool {
+        self.connectors.is_some() && crate::connectors::Session::has(name)
+    }
+
+    fn research_has(&self, name: &str) -> bool {
+        self.research.as_ref().is_some_and(|r| r.specs().iter().any(|s| s.name == name))
+    }
+
+    /// `own`, `connector`, `research`, or the Grid catalog's kind, in that order of precedence.
     pub fn kind(&self, name: &str) -> String {
         if self.own.has(name) {
             "own".into()
-        } else if self.connectors.is_some() && crate::connectors::Session::has(name) {
+        } else if self.connector_has(name) {
             "connector".into()
+        } else if self.research_has(name) {
+            RESEARCH_KIND.into()
         } else {
             self.grid.as_ref().and_then(|g| g.kind(name)).unwrap_or_default()
         }
@@ -518,23 +534,39 @@ impl ChatTools {
 impl ToolSet for ChatTools {
     fn specs(&self) -> Vec<ToolSpec> {
         let own = self.own.specs();
-        let names: Vec<String> = own.iter().map(|s| s.name.clone()).collect();
-        // `ToolSets`: a Grid tool an own tool shares a name with is not offered.
+        let mut taken: Vec<String> = own.iter().map(|s| s.name.clone()).collect();
+        let research: Vec<ToolSpec> = self
+            .research
+            .as_ref()
+            .map(|r| r.specs())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|s| !taken.contains(&s.name) && !self.connector_has(&s.name))
+            .collect();
+        taken.extend(research.iter().map(|s| s.name.clone()));
+        // A Grid tool by the name of an own, research or connector tool is not offered.
         let grid = self.grid.as_ref().map(|g| g.specs()).unwrap_or_default();
-        // A Grid tool by a connector's name is not offered either. What a search finds comes last.
-        let connectors = self.connectors.as_ref().map(|c| c.specs());
-        let taken = |name: &str| names.iter().any(|n| n == name) || (connectors.is_some() && crate::connectors::Session::has(name));
-        let grid: Vec<ToolSpec> = grid.into_iter().filter(|s| !taken(&s.name)).collect();
-        own.into_iter().chain(grid).chain(connectors.into_iter().flatten()).collect()
+        let grid: Vec<ToolSpec> = grid.into_iter().filter(|s| !taken.contains(&s.name) && !self.connector_has(&s.name)).collect();
+        // What a search finds comes last.
+        let connectors = self.connectors.as_ref().map(|c| c.specs()).unwrap_or_default();
+        own.into_iter().chain(research).chain(grid).chain(connectors).collect()
     }
 
     fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
-        match &self.connectors {
-            Some(c) if !self.own.has(&name) && crate::connectors::Session::has(&name) => return c.execute(name, input),
-            _ => {}
+        if self.own.has(&name) {
+            return self.own.execute(name, input);
+        }
+        if let Some(c) = &self.connectors {
+            if crate::connectors::Session::has(&name) {
+                return c.execute(name, input);
+            }
+        }
+        if let Some(r) = &self.research {
+            if self.research_has(&name) {
+                return r.execute(name, input);
+            }
         }
         match &self.grid {
-            _ if self.own.has(&name) => self.own.execute(name, input),
             Some(grid) => grid.execute(name, input),
             // The tool loop offers only `specs()`, so an unknown name never gets here.
             None => Box::pin(async move { Err(format!("unknown tool: '{name}'")) }),

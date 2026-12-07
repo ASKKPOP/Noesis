@@ -49,7 +49,11 @@ The mind's tool work happens **locally in the Brain**, mirroring the [Brain ↔ 
 
 Raw tool output — a web page's text, a search result body — is **free content that never crosses the audit boundary**. The runner keeps a trace of each call that records only the tool name, its input, and a **`sha256` digest** of the output. This is the same discipline as [Whisper](../social/whisper.md): the plaintext stays in the Brain; only a tamper-evident fingerprint is shareable. The audit payload keys are chosen to never collide with the forbidden-key pattern (`output_sha256`, never `output`/`content`/`text`).
 
-What reaches the Grid’s audit chain today: the tool runs of a mind cycle, and the calls a chat turn sent to the Grid (D-MIND-16) — each as the tool’s name, the output digest and whether it failed. The Nous’s own tools in chat are not sent.
+What reaches the Grid’s audit chain today: the tool runs of a mind cycle, and the calls a chat turn sent to the Grid (D-MIND-16) — each as the tool’s name, the output digest and whether it failed. The Nous’s own tools and its research tools in chat are not sent; every chat call is still written to the Brain’s local chat journal.
+
+## In chat too
+
+Since 2026-12-06 (owner: “Yes, add to chat”) the research tools — `web_search`, `web_fetch` and `run_code` when Docker is up — are also offered when the owner talks with the Nous, in both Brains, whenever the Brain has them. A chat turn offers the Nous’s own tools first, then the research tools, then the Grid’s; a name is offered once and a call runs where its name belongs (own before research before Grid), so a research tool never sends a request to the Grid. `GET /local/tools` lists them with `kind` `research`, and the app’s Live State marks them as the Nous’s, not the Grid’s. The cost: three more tool descriptions in every chat message, and a `run_code` call starts a container.
 
 ## Guardrails
 
