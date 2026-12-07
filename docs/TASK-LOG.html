@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑06 · Genesis pass 15: structure and work layer (build plan steps 5–6)</h2>
+  <p class="sub">Class C (Genesis model content landed through the builder’s checker; no Grid, Brain, dashboard or builder logic changed). Operator: “build genesis left all build without my confirm by crew with crew build plan”. The first Mac was told on the stack (#476).</p>
+  <ul>
+    <li><b>Plan</b>: the build plan in <code>docs/reports/genesis-space-definitions-2026-12-03</code>. Steps 5–6 use the seven part kinds merged in builder PR 112. Survey before the run: the 63 upper-deck rooms already carried them, the 52 deck‑1 rooms had none, and no room had its parcel plate.</li>
+    <li><b>Built</b>: crew run <code>9ikiqx3i4tlg</code>, 6 helpers (one per wing), 22 lands, last <code>dd6f0cc</code>, append only: 1,266 parts in the 115 parcel rooms (602 floor markings, 398 guard rails, 151 crates, 66 truss columns, 30 fans, 14 conveyors, 5 gantry cranes). Every room has one “Plate &lt;parcel id&gt;” at its door; homes get markings only, outside the chamber; offices bay letters and lanes; deck‑1 market halls a loading bay; deck‑1 workshops rails, a goods bay, a conveyor, fans and a crane where a 10 × 6 m floor is clear; deck‑1 plant rooms rails, fans, spares and truss columns.</li>
+    <li><b>Lead audit, fixed in the run</b>: 145 unlabelled parts in wing E; a bay letter painted under a platform (B‑06‑d2); robot arms closed in by their rails (E‑06‑d1) and a rack and crates cut off (E‑02‑d1); 19 new rails in three plant rooms where no 1 m walkway reaches (removed).</li>
+    <li><b>Checked</b>: every earlier part unchanged and in order in all 125 interior files, twice; 1 m walkway test from the entry door (0.1 m grid) with no earlier solid part losing its walkway and every new one reached, twice; <code>crew verify</code> OK twice (22 commits, 0 problems); live <code>genesis.json</code> twice at <code>dd6f0cc</code>, 115 parcels, 0 failed of 2,214, inside file 401, <code>/grids/map</code> 200. Draw 19.58 of 32 MW; heat 55.94 of 81.14 MW; reserve 47.2 h.</li>
+    <li><b>Errors of mine</b>: the first run (<code>g664erzwyqk2</code>) landed nothing because I set its tool-call cap to 400 as if per helper (it is for the whole run); my first walkway test took its grid origin from the items and flagged C‑02‑d1 wrongly, shown by the helper and corrected.</li>
+    <li><b>Not done</b>: build plan step 7 (the walkway test as a checker rule; today it is the lead’s script); step 4’s hull kinds and fields, step 9 (publishing the definitions) and plan C (wing F’s plant to the centre) change the published shape and wait for the first Mac’s ok (#387, #476). The report’s “Build plan” status line is not yet updated. Builder queue: builder PR 116.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑06 · Genesis upper decks rebuilt after the per-deck floor plan</h2>
   <p class="sub">Class C (Genesis model content landed through the builder’s checker; no Grid, Brain, dashboard or builder logic changed). Operator: “what status Genesis build?”, then “Yes, ask and build”. The first Mac was told on the stack (#461); its hold (#437) was until the per-deck plan was posted, which is merged (builder PR 113).</p>
   <ul>

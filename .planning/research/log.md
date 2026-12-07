@@ -1005,3 +1005,10 @@ designs in `genesis-space-definitions/` now draw doors (open way in, shut see-th
 rule and `K.door`), the Immigration Center has its entry_gates, and the Power Hall text says 120 MW heat / 42 MW
 electric. Each type's power figure now comes from its largest built room (builder PR 111). Refused parts (59 of 61
 designs, 81 distinct parts) are held for discussion. No research page changed.
+
+## [2026-12-06] build | Genesis pass 15: structure and work layer (build plan steps 5-6)
+
+Crew run 9ikiqx3i4tlg, append only: 1,266 parts with the seven kinds of builder PR 112 in the 115 parcel rooms, a parcel
+plate at every door; live at dd6f0cc. The lead's walkway test (1 m, 0.1 m grid, origin at the room) is a script, not
+yet a checker rule (build plan step 7). Steps 4 (hull kinds), 9 (publishing definitions) and plan C wait for the first
+Mac's ok. No research page changed.
