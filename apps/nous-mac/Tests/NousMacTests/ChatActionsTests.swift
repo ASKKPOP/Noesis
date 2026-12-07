@@ -105,6 +105,27 @@ final class ChatActionsTests: XCTestCase {
         }
     }
 
+    /// P-CHATCTL-07, the stream's reply: the text Chat shows is the event's `text` (both Brains write
+    /// `{"type": "reply", "text": …}`), and its actions are read as `/local/chat`'s are. Before
+    /// 2026-12-06 the stream's reply was read by `/local/chat`'s key, so every streamed answer
+    /// showed as "(no reply)".
+    func testP07StreamReplyShowsItsText() {
+        print("[P-CHATCTL-07 stream reply] seed=\(seed) runs=\(runs)")
+        var g = Gen(state: seed)
+        for _ in 0..<runs {
+            let actions: [JSON] = (0..<g.int(6)).map { _ in action(&g) }
+            var event: [String: JSON] = ["type": .string("reply")]
+            if g.int(6) > 0 { event["text"] = g.int(5) == 0 ? scalar(&g) : .string(g.pick(["Hello! I'm Sophia.", "", "é漢 ✓", "quote \" and slash \\"])) }
+            if g.int(4) > 0 { event["actions"] = g.int(5) == 0 ? scalar(&g) : .array(actions) }
+            if g.int(5) == 0 { event["reply"] = .string("not the stream's key") }
+            let json = JSON.object(event)
+            guard case .reply(let reply)? = ChatEvent.parse(serialize(json)) else { XCTFail("a reply event was not read"); continue }
+            XCTAssertEqual(reply.text, json["text"].text)
+            XCTAssertEqual(reply.actions, ChatReply(json).actions)
+        }
+        XCTAssertEqual(ChatEvent.parse(#"{"type": "reply", "text": "Hello! I'm Sophia."}"#), .reply(ChatReply(text: "Hello! I'm Sophia.")))
+    }
+
     func testStreamLines() {
         XCTAssertEqual(ChatEvent.parse(#"{"type": "done"}"#), .done)
         XCTAssertEqual(ChatEvent.parse(#"{"type": "ask", "question": "Q?", "choices": ["a", "b"]}"#), .ask(question: "Q?", choices: ["a", "b"]))

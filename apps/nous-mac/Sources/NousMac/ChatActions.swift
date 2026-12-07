@@ -118,7 +118,7 @@ enum ChatEvent: Equatable {
             let choices = json["choices"].items.map(\.text).filter { !$0.isEmpty }
             return .ask(question: json["question"].text, choices: choices)
         case "stopped": return .stopped
-        case "reply": return .reply(ChatReply(json))
+        case "reply": return .reply(ChatReply(json, textKey: "text"))
         case "error": return .error(json["text"].text)
         case "done": return .done
         default: return nil
