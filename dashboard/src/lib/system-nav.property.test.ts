@@ -1,11 +1,12 @@
 /**
  * P-SYSNAV-01..03 (verification/PROPERTIES.md): the system site's left menu lights exactly one
  * matching entry, the most specific one, and none when nothing matches. Generated inputs, seed
- * printed (FC_SEED).
+ * printed (FC_SEED). Kept byte-identical in dashboard/src/lib and steward/src/lib
+ * (scripts/check-system-nav-sync.mjs).
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { SYSTEM_NAV, activeHref, navMatches, systemPageTitle } from './system-nav';
+import { SYSTEM_NAV, activeHref, appHrefs, navMatches, systemPageTitle } from './system-nav';
 
 const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
 const RUNS = 10_000;
@@ -53,5 +54,9 @@ describe('P-SYSNAV-03 nothing lit when nothing matches', () => {
         expect(activeHref('/system-map', realHrefs)).toBeNull();
         expect(systemPageTitle('/system/portal-manager/inspections')).toBe('Inspections');
         expect(systemPageTitle('/system/other')).toBe('System');
+        expect(systemPageTitle('/console/nous')).toBe('System');
+        expect(activeHref('/console/system/local-ai', appHrefs('steward'))).toBe('/console/system/local-ai');
+        expect(activeHref('/console/nous/did:x', appHrefs('steward'))).toBe('/console/nous');
+        expect(activeHref('/console/nous', appHrefs('dashboard'))).toBeNull();
     });
 });
