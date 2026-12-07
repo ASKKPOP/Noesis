@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · walkways in the halls; every parcel named on both sides of its wing</h2>
+  <p class="sub">Class B — the walkway rule’s scope (halls). Operator, 2026‑12‑07: “keep going build without my confirm until tomorrow”.</p>
+  <ul>
+    <li><b>Hall walkways</b>: the walkway check, run on the halls, found 36 gallery seats in the Polis chamber (rows 0.4 m apart) and one seat in the Civic Center with no 0.6 m walkway. Lead-only run <code>x8vqads8hwsv</code>, Genesis <code>9e46afd</code>: the four gallery rows stand 1.2 m apart (64 seats moved along x only) and the Civic Center reading table with its six seats stands 0.45 m further from its screen. Nothing added or removed. Builder PR 123 (<code>712d4eb</code>) then holds every hall to <code>interior.reach</code>, base halls included.</li>
+    <li><b>Verification</b>: P‑REACH‑06 (a hall’s file gets exactly the rule’s answer for its own room). TLA+ N/A (V‑9.2). Lean: <code>verdict_kind_free</code>, <code>verdict_room</code>, <code>verdict_none_iff</code>, built clean twice, no sorry/admit/axiom. Generated-input test through the real checker: 1,000 cases × 2 seeds (20261207, 7), all 18 halls. Each leg broken once and caught. The running crewd refuses the old gallery layout (checked with a dry run).</li>
+    <li><b>Both sides</b>: lead-only run <code>jmngdilj7h9w</code>, Genesis <code>f59d288</code>: each parcel’s address plate, status light and edge lights mirrored onto its wing’s other long side, append only, +481 parts (115 plates, 115 status lights, 251 edge lights). Draw 19.62 of 32 MW. Live checked twice: 0 failed, 115 definitions, inside file 401.</li>
+    <li><b>Report</b>: step 3b was already closed on 2026‑12‑06; the status row said otherwise and is corrected.</li>
+    <li><b>Errors (studio)</b>: one crew run (<code>oueggsj7vzej</code>) ended with nothing landed because the land command carried a wrong argument and was chained with the run’s end. The answer “9 plant rooms” sent to the first Mac (#501) was too fast and was withdrawn (#507).</li>
+    <li><b>Not done</b>: plan C. Since D‑MAP‑03 wing F’s rooms are 4 × 107.5 m, 3 × 143.3 m and 2 × 215 m; the chosen plan (four 107.5 m modules, three decks each, beside a 170 m spine section) holds 12 equal rooms, not these nine. It waits for the operator’s choice and for the first Mac’s “392 live”. The published checker count still shows 115 walkway results until the next land (the halls’ ten are added then).</li>
+  </ul>
+
   <h2>studio — 2026‑12‑06 · hull kinds and published parcel definitions (build plan steps 4 and 9)</h2>
   <p class="sub">Class B — pure logic (the hull-parcel rule and the public projection of a definition). Operator: “keep going, build step 9 and step 4 hull kinds”. Decision D‑V3‑52.</p>
   <ul>
