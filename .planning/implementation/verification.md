@@ -35,7 +35,16 @@ The toolchain was bootstrapped on 2026-11-23. **Six areas are verified under the
 `grid/src/integration/peer-messages.ts`, `brain/src/noesis_brain/peer_inbox.py`), the Work Card (`P-WORK-01…09`,
 `grid/src/work/work-logic.ts`, `grid/src/work/work-service.ts`; and a Nous's part in it, `P-NOUSWORK-01…03`,
 `brain/src/noesis_brain/work_logic.py`, `work_cycle.py`; 2026-11-25) and whom a Brain trusts to teach it
-a skill (`P-SKILLTRUST-01…03`, `brain/src/noesis_brain/social_logic.py`). Everything else written before
+a skill (`P-SKILLTRUST-01…03`, `brain/src/noesis_brain/social_logic.py`); since 2026-12-02 also the Rust Brain's
+read routes for the Mac app (`P-LOCALRS-01…06`, `brain-rs/server/`) and its chat, local-AI routes and model
+clients (`P-LOCALCHAT-01…06`, `brain-rs/server/src/{chat,llm}.rs`), the app's engine switch (`P-BRAINENG-01…03`) and
+its own clock and quiet tick (`P-QUIETTICK-01…05`, `brain-rs/server/src/{clock,tick}.rs`) and its mind off the Grid
+(`P-LOCALMIND-01…05`, `brain-rs/server/src/mind.rs`), its hooks wired in (`P-HOOKWIRE-01…05`,
+`brain-rs/server/src/brain_hooks.rs`) its tool-use calls (`P-TOOLWIRE-01…04`, `brain-rs/server/src/llm.rs`) its tool cycle
+(`P-TOOLLOOP-01…04`, `brain-rs/server/src/tool_loop.rs`) and its tools' connector (`P-TOOLCONN-01…03`);
+since 2026-12-05 also the Rust Brain acting on Grid ticks (`P-GRIDTICK-01…04`, `brain-rs/server/src/{grid,tick}.rs`), perceiving its surroundings there (`P-SIGHT-01…04`,
+`brain-rs/src/aisthesis.rs`) and thinking there (`P-GRIDMIND-01…04`, `brain-rs/server/src/{mind,tool_loop}.rs`).
+Everything else written before
 2026-11-23 is unverified.
 
 | Piece | Where |

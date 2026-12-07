@@ -35,7 +35,7 @@ export default function GridIdentity({ gridName }: { gridName: string }): React.
             style={{
                 position: 'fixed', zIndex: 10, top: 128, left: 22, width: 300, padding: '11px 13px', borderRadius: 10,
                 background: 'rgba(2,6,16,.82)', border: '1px solid rgba(0,212,255,.22)', backdropFilter: 'blur(14px)',
-                fontFamily: "'JetBrains Mono', ui-monospace, monospace", color: '#f5f0ea', fontSize: 11, lineHeight: 1.6,
+                fontFamily: "'DM Sans', 'Inter Tight', sans-serif", color: '#f5f0ea', fontSize: 11, lineHeight: 1.6,
             }}
         >
             <div style={{ color: '#3fa6bd', letterSpacing: '.04em', marginBottom: 6 }}>WHAT {gridName.toUpperCase()} IS RIGHT NOW</div>

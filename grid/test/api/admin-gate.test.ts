@@ -4,13 +4,12 @@
  * x-operator-tier/-id headers. Admin routes stay behind GRID_ADMIN_ENABLED.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import type { OperatorGrant } from '../../src/api/preHandlers/operatorAuth.js';
 
 const OPERATOR_DID = 'did:noesis:human:0xoperator';
@@ -30,9 +29,7 @@ function buildApp() {
 }
 
 async function cookie(did: string): Promise<string> {
-  const { privateKey } = await keyPairPromise;
-  return new SignJWT({ did, grid_name: 'genesis' })
-    .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+  return startSession({ did, grid_name: 'genesis' }, 3600);
 }
 
 describe('admin/* server-trusted gate (GRID_ADMIN_ENABLED=true)', () => {

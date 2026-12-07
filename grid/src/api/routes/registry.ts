@@ -6,7 +6,10 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { randomUUID, createHash } from 'node:crypto';
-import { compactVerify, importJWK, type JWK } from 'jose';
+import type { JWK } from 'jose';
+import { publicKeyring, verifyCompactWith, isRoleJwk, publicJwks, verifyDetached, kidOf } from '../../crypto/suite.js';
+import { decideCivicOath, oathV2Message } from '../civic-oath-pq.js';
+import { gridKeyring } from '../../crypto/grid-keys.js';
 import type { GridServices } from '../server.js';
 
 import { buildCivicDidVc, buildBusinessDidVc } from '../../civic-registry/vc-builder.js';
@@ -65,9 +68,10 @@ export async function registerRegistryRoutes(
             // CR-01 fix: assert the JWS payload bytes equal the oath text — compactVerify
             // alone only proves key ownership, not that the specific oath was signed.
             try {
-                // A Brain signs with its Ed25519 key (OKP → EdDSA); other callers use ES256.
-                const key = await importJWK(jwk as JWK, (jwk as JWK).kty === 'OKP' ? 'EdDSA' : 'ES256');
-                const { payload: signedBytes } = await compactVerify(sig, key);
+                // A Brain signs with its own key; older callers use an ES256 key (role `oath`, D-PQC-02).
+                const held = await publicKeyring('oath', jwk as Record<string, unknown>);
+                if (!held) return reply.code(401).send({ error: 'invalid_signature' });
+                const signedBytes = await verifyCompactWith(held, sig);
                 const oathBytes = new TextEncoder().encode(oath);
                 if (signedBytes.length !== oathBytes.length ||
                     !signedBytes.every((b, i) => b === oathBytes[i])) {
@@ -90,19 +94,47 @@ export async function registerRegistryRoutes(
             // production; DB-less/crypto-only test contexts exercise the signing
             // path without the pipeline. The direct route is now the *issuance
             // step that follows approval*, not standalone self-service.)
+            // D-PQC-07: the hybrid oath, when sent — both the Brain's Ed25519 key and its ML-DSA-44
+            // token key sign the same text, which names this Nous and that ML-DSA key.
+            let pqJwk: { kty: unknown; alg: unknown; pub: unknown } | null = null;
+            let hybrid: { pqKid: string; edOk: boolean; pqOk: boolean } | null = null;
+            const sentPq = body['pq_public_key_jwk'];
+            if (sentPq !== undefined && sentPq !== null) {
+                const oathSig = body['oath_signature'];
+                const oathSigPq = body['oath_signature_pq'];
+                if (typeof sentPq !== 'object' || typeof oathSig !== 'string' || typeof oathSigPq !== 'string') {
+                    return reply.code(400).send({ error: 'invalid_hybrid_oath' });
+                }
+                const s = sentPq as Record<string, unknown>;
+                // Only these three members are signed and stored, in this order.
+                pqJwk = { kty: s['kty'], alg: s['alg'], pub: s['pub'] };
+                if (!isRoleJwk('brain-token', pqJwk) || Object.keys(s).length !== 3) {
+                    return reply.code(400).send({ error: 'invalid_hybrid_oath' });
+                }
+                const message = oathV2Message(existenceDid, oath, pqJwk);
+                hybrid = {
+                    pqKid: await kidOf(pqJwk as JWK),
+                    edOk: verifyDetached('brain', jwk as Record<string, unknown>, message, oathSig),
+                    pqOk: verifyDetached('brain-token', pqJwk, message, oathSigPq),
+                };
+            }
+
+            // D-V3-39: an approval filed with a Brain key is redeemable ONLY by that key — the
+            // signature above proves the caller holds it. D-PQC-07: one filed with a key code is
+            // redeemable only with that ML-DSA key too (P-OATHPQ-02).
+            let approval: { x: string | null; pqKid: string | null } | undefined;
             if (services.pool) {
                 const { NousRegistrationStore } = await import('../../portal-workflows/nous-registration-store.js');
-                const boundKey = await new NousRegistrationStore(services.pool, services.audit)
-                    .approvedBrainKey(services.gridName, existenceDid);
-                if (boundKey === undefined) {
-                    return reply.code(403).send({ error: 'portal_approval_required' });
-                }
-                // D-V3-39: an approval filed with a Brain key is redeemable ONLY by that
-                // key — the signature above proves the caller holds it.
-                if (boundKey !== null && ((jwk as JWK).kty !== 'OKP' || (jwk as JWK).x !== boundKey)) {
-                    return reply.code(403).send({ error: 'brain_key_not_enrolled' });
-                }
+                approval = await new NousRegistrationStore(services.pool, services.audit)
+                    .approvedBrainKeys(services.gridName, existenceDid);
             }
+            const verdict = decideCivicOath({
+                gated: services.pool !== undefined && services.pool !== null,
+                approval,
+                x: (jwk as JWK).kty === 'OKP' && typeof (jwk as JWK).x === 'string' ? (jwk as JWK).x! : null,
+                hybrid,
+            });
+            if (verdict.kind === 'refuse') return reply.code(verdict.status).send({ error: verdict.error });
 
             // Phase 42 D-42-05 — extract optional P2P public key JWK (T-42-02-04 mitigation).
             // When present and shaped as OKP/Ed25519, store for P2P SDP encryption.
@@ -118,8 +150,8 @@ export async function registerRegistryRoutes(
                 }
                 const k = p2pJwkRaw as Record<string, unknown>;
                 if (k.kty === 'OKP') {
-                    // OKP key present — validate it has the required Ed25519 fields
-                    if (k.crv !== 'Ed25519' || typeof k.x !== 'string' || k.x.length === 0) {
+                    // OKP key present — it must be a Brain key of a known suite with an `x`
+                    if (!isRoleJwk('brain', k)) {
                         return reply.code(400).send({ error: 'invalid_existence_public_key_jwk' });
                     }
                     existencePublicKeyJwk = p2pJwkRaw as object;
@@ -140,6 +172,7 @@ export async function registerRegistryRoutes(
                     status: 'active',
                     issuedAtTick,
                     existencePublicKeyJwk,
+                    existencePqPublicKeyJwk: verdict.pq ? pqJwk as Record<string, unknown> : null,
                 });
             } catch (err) {
                 const code = (err as { code?: string }).code;
@@ -190,6 +223,12 @@ export async function registerRegistryRoutes(
             return reply.code(201).send({ civic_did: civicDid, credential });
         },
     );
+
+    // D-PQC-02: GET /api/v1/registry/keys — the public keys that sign credentials (JWKS), so a
+    // VC's proof can be checked by its `kid` after the suite changes.
+    app.get('/api/v1/registry/keys', async (_req, reply) => {
+        return reply.send(publicJwks(await gridKeyring('credential')));
+    });
 
     // [REG-02 + REG-05] GET /api/v1/registry/civic-did/:did
     // Public — no auth required. Cache-Control: max-age=60.

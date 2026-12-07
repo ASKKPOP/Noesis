@@ -54,6 +54,8 @@ export interface GenesisLauncherDeps {
      * shared mutable state object.
      */
     auditReconcile?: AuditReconcile;
+    /** The MySQL vote tables (main.ts, when a database is configured); in memory otherwise. */
+    governanceStore?: GovernanceStore;
 }
 
 /**
@@ -180,13 +182,8 @@ export class GenesisLauncher {
     /**
      * Phase 12 Wave 3 — GovernanceEngine and its backing store.
      *
-     * Uses an in-memory store by default (no MySQL required for unit tests or
-     * early boot). Production wiring with MySQL-backed GovernanceStore is deferred
-     * to a later phase when governance_proposals / governance_ballots tables are
-     * migrated and a real GovernanceDb adapter is injected (analogous to
-     * attachRelationshipStorage). Until then the in-memory store provides full
-     * proposal/ballot lifecycle support — entries are not persisted across restarts,
-     * which is acceptable per D-12-03 (pessimistic quorum absorbs unrevealed ballots).
+     * main.ts injects the MySQL-backed store, so open votes survive a restart
+     * (P-VOTEKEEP-01); without a database (unit tests) the store is in memory.
      */
     readonly governance: GovernanceEngine;
     readonly governanceStore: GovernanceStore;
@@ -261,11 +258,9 @@ export class GenesisLauncher {
         this.normStorage = null;
 
         // Phase 12 Wave 3 — GovernanceEngine wiring (D-12-03).
-        // In-memory store: no MySQL required. Production injection deferred to a later
-        // phase once governance_proposals/governance_ballots migrations ship.
         // The engine is constructed here (AFTER audit + registry + logos are set) so
         // it is available by the time bootstrap() wires the clock.onTick callback.
-        this.governanceStore = createInMemoryStore(config.gridName);
+        this.governanceStore = deps?.governanceStore ?? createInMemoryStore(config.gridName);
         this.governance = new GovernanceEngine(this.audit, this.governanceStore, this.registry, this.logos);
         // Phase 20 LORE-03 (D-20-03): Construct LoreQuotaTracker at Grid startup so
         // NousRunner can receive loreDeps: { quotaTracker: this.loreQuotaTracker } and
@@ -404,6 +399,12 @@ export class GenesisLauncher {
      * scanner then rides the EXISTING clock.onTick block (no new subscription).
      * Idempotent on the same deps; throws on a second call with different deps.
      */
+    /** D-POL-03: the jury court, swept every 5 ticks from the existing tick callback. */
+    private _court: { sweep(): Promise<void> } | undefined;
+    attachCourt(court: { sweep(): Promise<void> }): void {
+        this._court = court;
+    }
+
     attachUpkeepScanner(deps: UpkeepScannerDeps): void {
         if (this._upkeepScannerDeps !== undefined) {
             if (this._upkeepScannerDeps === deps) return;
@@ -525,8 +526,8 @@ export class GenesisLauncher {
             // Phase 12 Wave 3 — D-12-03: scan for proposals at deadline AFTER the tick
             // audit entry so proposal.tallied lands after the tick event in the chain.
             // Fire-and-forget (analogous to relationship snapshot scheduling) — the clock
-            // is never blocked on async I/O. Missed tallies are non-recoverable in v2.2
-            // (in-memory store) but acceptable per D-12-03 pessimistic-quorum contract.
+            // is never blocked on async I/O. A tally that cannot run (database down) leaves the
+            // proposal open for a later tick (P-VOTEKEEP-04).
             void this.governance.onTickClosed(event.tick);
 
             // Phase 59 HOUSE-2 (D-59-06 / R-H-03): upkeep scanner rides THIS existing
@@ -536,6 +537,12 @@ export class GenesisLauncher {
             // main.ts has late-wired the parcel-backed deps via attachUpkeepScanner.
             if (this._upkeepScannerDeps !== undefined) {
                 void onUpkeepTick(event.tick, this._upkeepScannerDeps);
+            }
+
+            // D-POL-03: draw waiting juries and decide closed cases. Fire-and-forget like the
+            // upkeep scanner above (sweep() never throws); every 5 ticks (2.5 min at 30 s ticks).
+            if (this._court !== undefined && event.tick > 0 && event.tick % 5 === 0) {
+                void this._court.sweep();
             }
 
             // D-9-03: Snapshot every N ticks (default 100). Fire-and-forget per OQ-2 —

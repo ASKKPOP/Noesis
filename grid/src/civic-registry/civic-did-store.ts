@@ -9,6 +9,7 @@
 
 import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { CivicDidRecord, CivicDidStatus } from './types.js';
+import type { CredentialRow, ReissueRegistry } from './reissue.js';
 
 interface CivicDidRow extends RowDataPacket {
     grid_name: string;
@@ -26,6 +27,8 @@ interface CivicDidRow extends RowDataPacket {
     frozen?: 0 | 1;
     // Phase 42 P2P-01..05 — existence public key JWK for SDP encryption (migration v32)
     existence_public_key_jwk?: string | object | null;
+    // D-PQC-07 — the ML-DSA-44 key issued with (migration v97)
+    existence_pq_public_key_jwk?: string | object | null;
 }
 
 function rowToRecord(row: CivicDidRow): CivicDidRecord {
@@ -37,6 +40,10 @@ function rowToRecord(row: CivicDidRow): CivicDidRecord {
         ? (typeof row.existence_public_key_jwk === 'string'
             ? JSON.parse(row.existence_public_key_jwk)
             : row.existence_public_key_jwk)
+        : null;
+    const pq = row.existence_pq_public_key_jwk;
+    const existencePqPublicKeyJwk = pq
+        ? (typeof pq === 'string' ? JSON.parse(pq) : pq) as Record<string, unknown>
         : null;
     return {
         gridName: row.grid_name,
@@ -53,18 +60,19 @@ function rowToRecord(row: CivicDidRow): CivicDidRecord {
         awayGraceExpiresAt: row.away_grace_expires_at ?? null,
         frozen: row.frozen === 1,
         existencePublicKeyJwk,
+        existencePqPublicKeyJwk,
     };
 }
 
-export class CivicDidStore {
+export class CivicDidStore implements ReissueRegistry {
     constructor(private readonly pool: Pool) {}
 
     async insert(record: CivicDidRecord): Promise<void> {
         await this.pool.query(
             `INSERT INTO civic_did_registry
                 (grid_name, civic_did, existence_did, credential_json, status, issued_at_tick,
-                 existence_public_key_jwk)
-             VALUES (?, ?, ?, ?, 'active', ?, ?)`,
+                 existence_public_key_jwk, existence_pq_public_key_jwk)
+             VALUES (?, ?, ?, ?, 'active', ?, ?, ?)`,
             [
                 record.gridName,
                 record.civicDid,
@@ -72,6 +80,7 @@ export class CivicDidStore {
                 JSON.stringify(record.credentialJson),
                 record.issuedAtTick,
                 record.existencePublicKeyJwk ? JSON.stringify(record.existencePublicKeyJwk) : null,
+                record.existencePqPublicKeyJwk ? JSON.stringify(record.existencePqPublicKeyJwk) : null,
             ],
         );
     }
@@ -141,6 +150,35 @@ export class CivicDidStore {
              SET status='revoked', revoked_at_tick = ?, court_conviction_ref = ?
              WHERE grid_name = ? AND civic_did = ? AND status = 'active'`,
             [revokedAtTick, courtConvictionRef, gridName, civicDid],
+        );
+        return result.affectedRows === 1;
+    }
+
+    /** D-PQC-11: every credential whose proof is not a proof set (issued before D-PQC-03), in
+     *  force (active, not frozen) or not; civic-registry/reissue.ts decides from these. */
+    async singleProofRows(gridName: string): Promise<CredentialRow[]> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT civic_did, status, frozen, credential_json FROM civic_did_registry
+             WHERE grid_name = ? AND IFNULL(JSON_TYPE(JSON_EXTRACT(credential_json, '$.proof')), '') <> 'ARRAY'`,
+            [gridName],
+        );
+        return rows.map((r) => ({
+            did: r['civic_did'] as string,
+            inForce: r['status'] === 'active' && Number(r['frozen'] ?? 1) === 0,
+            credential: (typeof r['credential_json'] === 'string' ? JSON.parse(r['credential_json']) : r['credential_json']) as Record<string, unknown>,
+        }));
+    }
+
+    /** D-PQC-11 re-issue: sets `$.proof` and nothing else, only while the Civic-DID is in force
+     *  (active, not frozen) and its credential is still exactly `credential`. A revoked or frozen
+     *  one is never written, so it stays as it was. */
+    async replaceProof(gridName: string, civicDid: string, credential: Record<string, unknown>, proof: unknown): Promise<boolean> {
+        const [result] = await this.pool.query<ResultSetHeader>(
+            `UPDATE civic_did_registry
+             SET credential_json = JSON_SET(credential_json, '$.proof', CAST(? AS JSON))
+             WHERE grid_name = ? AND civic_did = ? AND status = 'active' AND frozen = 0
+               AND credential_json = CAST(? AS JSON)`,
+            [JSON.stringify(proof), gridName, civicDid, JSON.stringify(credential)],
         );
         return result.affectedRows === 1;
     }

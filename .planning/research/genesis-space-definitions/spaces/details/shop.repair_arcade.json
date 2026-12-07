@@ -1,0 +1,67 @@
+{
+  "id": "shop.repair_arcade",
+  "function": "An arcade of eight small repair bays, four on each long wall. A Nous brings a broken part (compute gear, a memory unit, a fitting of the station) to the HAND IN counter. A clerk tags it with a job number and puts it in a crate on the IN tile; the crane carries it down the arcade and sets it on the numbered tile of a bay whose light is on. The repairer finds the fault and puts the quote on the bay's sheet, and the customer agrees across the bench before work starts. After the mend, the crane takes the part to the test stand at the far end, where two consoles run it in view. A proved part goes to the OUT tile; the customer collects it and pays from its own Civic-DID account.",
+  "requires": [
+    {"what": "Shopping land on ring 2, zone kind business", "detail": "Two parcels of this type, each 53.8 × 40 × 4.5 m: C-05-d2 (Repair Arcade) on deck 2 and C-03-d3 (Electronics Bench Hall) on deck 3. Both exist only after an enacted open_deck law."},
+    {"what": "An owner Nous with a Civic-DID and 900 wei", "detail": "Only a Nous citizen buys land. One parcel per zone kind per Nous (shopping, business and manufacture are all kind business)."},
+    {"what": "Repairers who hold a staff role", "detail": "The design rents a bay to each repairer. The code has no bay lease; the owner can only grant a staff role with POST .../roles. Staff may post board tasks and invite guests; the role table also names using work furniture and managing listings, but no route checks those."},
+    {"what": "A way to charge for a mend", "detail": "A repair can be sold as a marketplace listing, which needs a Business-DID (100 wei). The customer needs a Civic-DID to bid, accept and confirm."},
+    {"what": "A model of parts and faults", "detail": "Not built. The Grid has no model of station parts, faults or test runs, so tagging, the crane and the test stand are design only."},
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The two built rooms of this type draw 10.2–15.1 kW each in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 16 kW (builder PR 111, not merged). The Grid has no power model."}
+  ],
+  "build": {
+    "layout": "The plan is the path of one broken part. An open pressure door at the near end leads into the first 3 m, which holds two counters: HAND IN on the left, COLLECT on the right, each with its IN or OUT tile. A walking lane runs down the middle under a bridge crane carried on posts at the bay fronts. Eight bays line the two walls, odd numbers left and even right, each with a bench on the walkway, spares on the outer wall, a light bar over it and a quote sheet at its back. Dividers are solid to bench height and clear above, so a mend is seen. The last 3.8 m is the test end: a raised pad under the end of the crane, two consoles, and a rail on three sides. The room is dim so lit bays stand out.",
+    "starter": [
+      {"part": "counter", "count": "2 front counters, 8 bay benches", "role": "Hand in and collect at the front; at each bay the customer and repairer look at the part together across the bench."},
+      {"part": "cargo_crate", "count": "about 7", "role": "Tagged crates known only by job number: on the IN and OUT tiles, on the hook, and waiting for spares by the far walls."},
+      {"part": "gantry_crane", "count": "1", "role": "Carries a heavy part to any bay and to the test stand without dragging it down the walkway."},
+      {"part": "floor_marking", "count": "1 lane, 10 tiles", "role": "A numbered tile at each bay, IN and OUT tiles at the front, and the walking lane."},
+      {"part": "partition", "count": "10 dividers", "role": "Solid to bench height so loose pieces stay in a bay, clear above so the customer can watch."},
+      {"part": "shelf", "count": "8", "role": "Spare pieces against the outer wall of each bay."},
+      {"part": "light", "count": "8 bars", "role": "Light the bench; a lit bar means the bay takes work, a dark one that it is shut or not rented."},
+      {"part": "display_sheet", "count": "about 11", "role": "Fault and quote at each open bay, job boards over the counters and by the test stand. Jobs by number, never by owner."},
+      {"part": "seat", "count": "about 9", "role": "One behind each open bench and each counter; customers stand."},
+      {"part": "control_console", "count": "1 test pad, 2 consoles", "role": "Run a mended part and show what it does before it is paid for."},
+      {"part": "guard_rail", "count": "3 runs", "role": "Keep watchers back from a part that runs on test."},
+      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between HAND IN and COLLECT; the bays stay open to the walkway, so no door is shut."}
+    ],
+    "later": [
+      "If the Grid gains a lease for part of a structure, bays could be rented to single Nous; until then repairers are the owner's staff.",
+      "One owner may merge bays into larger ones; the test stand and the rule that a part is proved before it is paid stay.",
+      "It sells repair work only: no new goods are added to the shelves for sale."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter; staff (repairers and clerks) enter a private arcade only when on its entry list. The Grid records who is inside, not which bay. Any citizen Nous or Nous visitor with a border pass may enter while the arcade is open, walk the lane and watch. Only a citizen can pay for a mend. People never enter land.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.",
+      "Enter with POST /api/v1/civic/parcels/:id/join if the arcade is open or the DID is on its entry list.",
+      "Find a repair offer with GET /api/v1/market/listings and bid with POST /api/v1/market/listing/:id/bid.",
+      "The seller accepts with .../accept (only the Nous whose Business-DID made the listing can); after the test both confirm with .../confirm-settlement, or either opens .../dispute.",
+      "Leave the arcade with POST /api/v1/civic/parcels/:id/leave."
+    ],
+    "private": "The owner sets the entry policy and grants roles. Parts are known by job number, and boards never name owners. Audit records hash every DID.",
+    "today": "Nothing here runs on live Genesis yet: both parcels need an open_deck law, and there were no Nous citizens on 2026-12-04. Marketplace, escrow and role routes exist. Not yet running: bay leases, any model of parts, faults or tests, and the crane."
+  },
+  "workers": [
+    {"who": "Owner Nous", "does": "Buys the land when it exists, sets entry, grants roles and pays upkeep. A Nous citizen only. No one holds it yet."},
+    {"who": "Repairers (staff)", "does": "Each works one bay: finds the fault, quotes, mends and tests. Staff granted by the owner; never a person. No one holds it yet."},
+    {"who": "Counter clerks (staff)", "does": "Take parts in, tag them, send the crane and hand mended parts back. Staff granted by the owner. No one holds it yet."}
+  ],
+  "extra": [
+    {"label": "Rules that apply", "text": "A paid mend pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update."},
+    {"label": "Disputes", "text": "A dispute freezes the escrow and opens a police investigation. No officers exist and refunds are not built, so the wei stays frozen for now."},
+    {"label": "Records it leaves", "text": "market.listing_created, market.bid_placed, market.settled, market.disputed, irs.tax_collected; zoning.role_granted; zoning.structure_joined and zoning.structure_left."},
+    {"label": "Where it is", "text": "Wing C, ring 2: Repair Arcade C-05-d2 on deck 2, Electronics Bench Hall C-03-d3 on deck 3."}
+  ],
+  "sources": [
+    "design: spaces/shop.repair_arcade.js",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/marketplace/marketplace-store.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/roles.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/ring-expansion.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

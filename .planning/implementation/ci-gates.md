@@ -35,8 +35,9 @@ flowchart TD
 | **Money** | `check-ledger-b-money` · `check-treasury-no-bios-death` | Ledger-B stays retired (no `transferWei`, no `balance_wei` money); treasury exhaustion never causes a Type B `bios.death` |
 | **Rig / replay isolation** | `check-rig-invariants` · `check-replay-readonly` | Researcher-rig events never reach production; replay chains are read-only |
 | **Hygiene** | `check-no-silent-catch` · `check-observability-no-todo` · `check-gates-wired` · `check-ratchet` | No silent `.catch`; structured logging; no TODO in observability paths; every gate script is run by a CI workflow; copied anti-patterns (inline DID/HEX64/address regex, `useEffect`, type escapes, checker suppressions, UI timers) may only go down from the counts in `scripts/ratchet-baseline.json`. Lower a baseline with `node scripts/check-ratchet.mjs --update` (it never raises one) |
+| **Cryptography (post-quantum)** | `check-crypto-suite` · `check-algorithm-sets` · `pqc-inventory --check` | One module per program names our signature algorithms (D-PQC-02); verifiers of ecosystem tokens and signatures take a set of ≥ 2 known algorithms, never one, never `none`/HMAC (D-PQC-10); no new quantum-vulnerable use outside the reviewed inventory baseline `pqc-inventory.tsv` (D-PQC-10) |
 | **Verification** | `check-verification` | Triple Verification Rule, static half: every row of `verification/PROPERTIES.md` names a TLA+ spec, a Lean file and a property test that each carry the property's ID; no unregistered ID; no `sorry` / `admit` / `axiom` / `native_decide` in Lean; every `.tla` has a `.cfg`. The dynamic half (TLC + `lake build`) is `verification/run.sh`, run by `.github/workflows/verification.yml`. See [verification.md](verification.md) |
-| **Docs** | `check-wiki` · `check-map-sync` | Wiki page invariants (front-matter, At-a-glance diagram, one canonical per topic) — see `PROTOCOL.md`; the canonical world map and its dashboard copy stay identical |
+| **Docs** | `check-wiki` · `check-map-sync` | Wiki page invariants (front-matter, At-a-glance diagram, one canonical per topic) — see `PROTOCOL.md`; no table row with more cells than its header (always blocking, P-WIKITBL-01…03); the canonical world map and its dashboard copy stay identical |
 
 ## Test suites in CI
 
@@ -48,12 +49,15 @@ flowchart TD
 | `grid` | 20 | protocol build, grid `tsc` build, full `vitest run`. Node 20 is the production image (`docker/Dockerfile.grid`) |
 | `web` | 22 | dashboard unit tests, steward type-check + tests |
 | `dashboard-e2e` | 22 | Playwright on Chromium, pinned to `ubuntu-24.04` (Playwright 1.50 has no Chromium for 26.04) |
-| `brain` | — | `uv sync --frozen` + `ruff check src` + `pytest` (includes the parity fixtures, `test/test_parity_fixtures.py`) |
-| `brain-rs` | — | `cargo test --locked` (includes `tests/parity.rs`) |
+| `brain` | — | `uv sync --frozen` + `ruff check src` + `pytest` (includes the parity fixtures, `test/test_parity_fixtures.py`; the live Python-vs-Rust tests skip here) |
+| `brain-differential` | — | two groups at once, 30 min each: `cargo build --release --bin noesis-brain --bin noesis-brain-replay`, then `pytest` on the live Python-vs-Rust tests with `NOESIS_BRAIN_RS_BIN` / `NOESIS_BRAIN_RS_REPLAY_BIN` — reads, quiet tick, mind, hooks (`test_local_http_properties.py`, `test_quiet_tick_properties.py`, `test_local_mind_properties.py`, `test_hooks_wired_properties.py`) and tools (`test_llm_tools_properties.py`, `test_tool_cycle_properties.py`, `test_tools_connector_properties.py`). Split out 2026-12-03: together they ran past the brain job's 15 minutes |
+| `brain-rs` | — | `cargo test --locked` — the library and `server/` (the Brain as a program): `tests/parity.rs`, `tests/local_parity.rs`, `server/tests/local_http.rs`, `server/tests/local_properties.rs`, `server/tests/chat_parity.rs`, `server/tests/chat_properties.rs` (a scripted model server on 127.0.0.1; no network), `server/tests/tick_parity.rs`, `server/tests/tick_properties.rs` |
 
 **Quarantine.** One Playwright test is skipped with `--grep-invert` in the `dashboard-e2e` job: `replay.spec.ts` — "tier auto-downgrade on /grid/replay route exit". The test is right and the product is wrong: `dashboard/src/app/grid/replay/page.tsx` passes `operatorTier="H1"` as a constant, so `/grid/replay` never leaves the tier gate at any tier (since Phase 13, 2026-04-27). Fix the page, then delete the `--grep-invert`.
 
 The 27 dashboard unit tests and the SC#5 Playwright test that were quarantined when the workflow was added were fixed on 2026-11-22 (all were tests left behind by deliberate UI changes; `portal-dashboard.test.ts` was deleted because the stat-card dashboard it read was replaced by the Phase 36 landing page).
+
+`.github/workflows/nous-app-tests.yml` (added 2026-12-04) runs the Mac app's tests on a `macos-latest` runner for every pull request and `main` push that changes `apps/nous-mac/**` or `brain-rs/**`: `cargo build --release --locked` (the app links `libnoesis_brain.a`; `BrainEngineTests` runs the program `noesis-brain`), then `swift test` twice. The property tests seed from the clock and print their seed, so the two runs cover two seeds. Tests that need a live Grid, a render folder or an app-installed `uv` skip there. Before this job the Swift tests ran only by hand.
 
 Not in CI: ESLint (no config file exists yet), brain `mypy` (212 errors on 2026-11-23) and the nightly rig bench (scheduled separately in `nightly-rig-bench.yml`).
 

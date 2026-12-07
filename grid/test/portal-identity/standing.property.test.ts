@@ -16,6 +16,7 @@
  *    and the service; after every step standing is checked against the database and a model.
  */
 import fc from 'fast-check';
+import { randomUUID } from 'node:crypto';
 import { describe, it, expect } from 'vitest';
 import { createPortalIdentityService, PortalIdentityError } from '../../src/portal-identity/standing.js';
 import { CivicDidStore } from '../../src/civic-registry/civic-did-store.js';
@@ -166,7 +167,8 @@ async function step(db: IdentityDb, police: PoliceStore, civicStore: CivicDidSto
         case 'Sanction':
             // The route applies a freeze's material effect, then records the sanction.
             if (a.kind === 'freeze') { await civicStore.markFrozen(grid, civicOf(a.d), tick); if (cur) cur.frozen = true; }
-            await police.recordSanction({ gridName: grid, chargeId: '55555555-5555-4555-8555-555555555555', accusedDid: civicOf(a.d), sanctionType: a.kind, tick });
+            // Each sanction is on its own convicted charge: a charge executes once (D-POL-01).
+            await police.recordSanction({ gridName: grid, chargeId: randomUUID(), accusedDid: civicOf(a.d), sanctionType: a.kind, tick });
             if (a.kind === 'exile' && cur) m.exiled.add(k);
             return;
     }

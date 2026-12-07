@@ -10,12 +10,11 @@
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { SignJWT, type KeyLike } from 'jose';
 
 describe('IRS routes — Phase 45 integration', () => {
     let registerIrsRoutes: (app: FastifyInstance, services: unknown) => Promise<void>;
     let AuditChainCtor: new () => unknown;
-    let govPrivateKey: KeyLike;
+    let startSession: (claims: Record<string, unknown>, ttlS?: number) => Promise<string>;
     let govIssuer: string;
 
     beforeAll(async () => {
@@ -25,19 +24,13 @@ describe('IRS routes — Phase 45 integration', () => {
         const govMod = await import('../src/civic-registry/government-session.js');
         registerIrsRoutes = (routesMod as { registerIrsRoutes: typeof registerIrsRoutes }).registerIrsRoutes;
         AuditChainCtor = (chainMod as { AuditChain: typeof AuditChainCtor }).AuditChain;
-        const kp = await (authMod as { keyPairPromise: Promise<{ privateKey: KeyLike; publicKey: KeyLike }> }).keyPairPromise;
-        govPrivateKey = kp.privateKey;
+        startSession = (authMod as { startSession: typeof startSession }).startSession;
         govIssuer = (govMod as { GOV_SESSION_ISSUER_DID: string }).GOV_SESSION_ISSUER_DID;
     });
 
-    /** Mint a real ES256 Government JWT (same keypair the route verifies against). */
+    /** Start a real Government session (the same session store the route reads; D-PQC-04). */
     async function mintGovJwt(legislationRef: string): Promise<string> {
-        return await new SignJWT({ legislation_ref: legislationRef })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuer(govIssuer)
-            .setIssuedAt()
-            .setExpirationTime('1h')
-            .sign(govPrivateKey);
+        return await startSession({ legislation_ref: legislationRef, iss: govIssuer }, 3600);
     }
 
     async function buildApp(opts: {

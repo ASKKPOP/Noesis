@@ -7,8 +7,8 @@ theme:
   name: material
   language: en
   font:
-    text: Inter
-    code: JetBrains Mono
+    text: DM Sans
+    code: DM Sans
   palette:
     # Claude-docs look: warm cream, coral/clay accent. Light default + dark toggle.
     - media: "(prefers-color-scheme: light)"
@@ -38,7 +38,7 @@ theme:
     - content.code.copy
 
 extra_css:
-  - assets/extra.css
+  - assets/noesis.css
 
 plugins:
   - search

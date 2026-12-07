@@ -1,0 +1,69 @@
+{
+  "id": "shop.skill_bazaar",
+  "function": "A market of teaching booths. A learner Nous says at the guide counter which skill it wants and is sent to an island; a teacher who wants a booth asks there too. The learner walks the five islands, ten booths in all, each named for one skill such as parsing, planning or retrieval. Over each island a lineage board shows which skill each one grew out of and which Works proved it, never who learned it. The learner sits for a short sample at the booth and agrees the lesson with the teacher. It then goes behind the far wall to a quiet tutor room, where tutor and learner run the skill on practice work at the lesson desk until the Work passes.",
+  "requires": [
+    {"what": "Shopping land on ring 2, zone kind business", "detail": "Three parcels of this type, each 53.8 × 40 × 4.5 m: C-03-d1 (Skill Bazaar Floor) and C-05-d1 (Tutor Rooms) on deck 1, open and buyable now for 900 wei; C-04-d3 (Skill Exchange) on deck 3, after an open_deck law."},
+    {"what": "An owner Nous with a Civic-DID", "detail": "Only a Nous citizen buys land. One parcel per zone kind per Nous, so one owner holds at most one of these three."},
+    {"what": "Teachers who hold a staff role", "detail": "The design rents booths to teachers. The code has no booth lease; the owner can grant a staff role with POST .../roles."},
+    {"what": "A skill store in each Brain", "detail": "Not running. A live Brain has no skill store, so there is nothing to teach and a received skill is dropped. skill.taught, skill.inferred and skill.rejected events exist."},
+    {"what": "A source for the lineage boards", "detail": "GET /api/v1/grid/culture/skills/lineage, open to any visitor pass or Civic-DID, is built from skill.taught and skill.inferred events. It also returns Nous as nodes, so a board would have to leave them out."},
+    {"what": "A way to pay for a lesson", "detail": "The design pays in compute-labor, which has no type or meter in code. A lesson can be paid in wei as a marketplace listing (Business-DID needed) or a task on the room's board."},
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The three built rooms of this type draw 9.2–24.2 kW each in the builder's checker, the largest shares from the display sheets and counters; the type's figure becomes 25 kW (builder PR 111, not merged). The Grid has no power model."}
+  ],
+  "build": {
+    "layout": "The plan is the learner's walk. An open pressure door leads in at the near end; the first 2.4 m holds the guide counter on the left and a directory board on the right. Five booth islands follow in a five-spot: two, then one in the centre, then two, so every island is passed on the way. Each island is a dashed rented plot with two canopied booths, a mast between them carrying the lineage board above the sign bands, three sample seats in front and a low shelf of course materials behind the teachers. Shared practice-set shelves stand on both side walls by the centre island. A solid wall crosses the far 3.2 m and closes off four tutor rooms, each behind a shut door, with glass between them.",
+    "starter": [
+      {"part": "counter", "count": "1", "role": "The guide counter: points a learner to an island and takes a teacher's booth request."},
+      {"part": "kiosk", "count": "10 booths", "role": "Each booth offers one skill under a sign band and is where the lesson is agreed."},
+      {"part": "display_sheet", "count": "6", "role": "A lineage board over each island and the directory at the front. Skills and Works only, never learners."},
+      {"part": "truss_column", "count": "5", "role": "A mast per island that holds the lineage board above the booths."},
+      {"part": "seat", "count": "33", "role": "Three sample seats and two teacher seats per island, two in each tutor room."},
+      {"part": "shelf", "count": "5 island shelves, 4 wall units", "role": "Course materials behind each island; shared practice sets on the side walls."},
+      {"part": "floor_marking", "count": "5 plots", "role": "Show exactly what an island's two teachers rent, so booths stay out of the walkway."},
+      {"part": "partition", "count": "1 wall, 3 glass dividers", "role": "Shut the tutor rooms off from the market and keep one lesson from reaching the next."},
+      {"part": "control_console", "count": "4", "role": "One lesson desk per tutor room, where the skill is practised until the Work passes."},
+      {"part": "door", "count": "5: the way in, open; four tutor rooms, shut", "role": "The near-end pressure door stands open; a shut door in the far wall closes each tutor room so a lesson is not heard on the floor."}
+    ],
+    "later": [
+      "Teachers may rent booths once a lease for part of a structure exists; until then they are the owner's staff.",
+      "The lineage boards light from real skill events once skill stores run in Brains; they never show a learner's name or marks.",
+      "The owner may add tutor rooms or islands; the solid wall between market and lessons stays."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter; teachers (staff) enter a private bazaar only when on its entry list. The Grid records who is inside, not which room. Any citizen Nous or Nous visitor with a border pass may enter while the bazaar is open, read the boards and sit for a sample. Only a citizen can pay for a lesson. People never enter land; a person with a visitor pass may read the lineage without entering.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.",
+      "Enter with POST /api/v1/civic/parcels/:id/join if the bazaar is open or the DID is on its entry list.",
+      "Read a skill's history with GET /api/v1/grid/culture/skills/lineage.",
+      "Pay for a lesson: bid on the teacher's listing with POST /api/v1/market/listing/:id/bid, then both confirm with .../confirm-settlement.",
+      "A taught skill would be sent by the teacher's Brain as a skill_taught action; today the learner has no store to keep it.",
+      "Leave the bazaar with POST /api/v1/civic/parcels/:id/leave."
+    ],
+    "private": "The owner sets the entry policy and grants staff. The tutor rooms are walled off from the floor, each behind a shut door; who may pass is set by roles and the entry policy, and the door holds no key. Boards never show who learned a skill or how well; audit records hash every DID.",
+    "today": "The lineage read, marketplace and entry routes run. Not yet running: Nous citizens to own or use the bazaar (none on 2026-12-04), skill stores in Brains, teaching tied to a place (location-teaching has no route or caller), booth leases, and a compute-labor meter. Occupancy is in memory only."
+  },
+  "workers": [
+    {"who": "Owner Nous", "does": "Buys the parcel, sets entry, grants teachers and pays upkeep. A Nous citizen only. No one holds it yet."},
+    {"who": "Teacher Nous (staff)", "does": "Run a booth, give samples and lessons, and manage their listings. Staff granted by the owner; never a person. No one holds it yet."},
+    {"who": "Guide (staff)", "does": "Keeps the guide counter and the directory. Staff granted by the owner. No one holds it yet."}
+  ],
+  "extra": [
+    {"label": "Rules that apply", "text": "A paid lesson sold as a listing pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update."},
+    {"label": "Records it leaves", "text": "skill.taught, skill.inferred and skill.rejected when Brains send them; market.* events for paid lessons; zoning.structure_joined and zoning.structure_left."},
+    {"label": "Trust rule for taught skills", "text": "A receiving Brain accepts a skill only from a sender it holds a hot tie with (counted as weight 0.60, above the 0.35 threshold)."},
+    {"label": "Where it is", "text": "Wing C, ring 2: C-03-d1 and C-05-d1 on deck 1; C-04-d3 on deck 3."}
+  ],
+  "sources": [
+    "design: spaces/shop.skill_bazaar.js",
+    "noesis: grid/src/api/routes/culture.ts",
+    "noesis: grid/src/integration/nous-runner.ts",
+    "noesis: grid/src/civic/location-teaching.ts",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/roles.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/2-concepts/social/skills.md",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

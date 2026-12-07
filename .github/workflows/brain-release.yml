@@ -1,0 +1,48 @@
+# Publishes the Brain the Nous app downloads by itself (operator 2026-12-02): every merge to main
+# that changes brain/ makes a release brain-vMAJOR.MINOR.RUN with the Brain's files and an Ed25519
+# signature. The private signing key exists only as the BRAIN_RELEASE_SIGNING_KEY secret; the app
+# holds the public half (apps/nous-mac/Sources/NousMac/BrainRelease.swift) and refuses anything that
+# does not verify. P-BRAININST-01.
+name: brain-release
+on:
+  push:
+    branches: [main]
+    paths: ['brain/**', '.github/workflows/brain-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: brain-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          base=$(python3 -c "import tomllib; print(tomllib.load(open('brain/pyproject.toml','rb'))['project']['version'])")
+          echo "tag=brain-v$(echo "$base" | cut -d. -f1).$(echo "$base" | cut -d. -f2).${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+      - name: Package (every entry under brain/)
+        run: |
+          git archive --format=tar.gz -o noesis-brain.tar.gz HEAD brain
+          if tar -tzf noesis-brain.tar.gz | grep -v '^brain/' | grep -q .; then echo "entry outside brain/"; exit 1; fi
+      - name: Sign
+        env:
+          KEY: ${{ secrets.BRAIN_RELEASE_SIGNING_KEY }}
+        run: |
+          test -n "$KEY" || { echo "BRAIN_RELEASE_SIGNING_KEY is not set"; exit 1; }
+          umask 077
+          printf '%s\n' "$KEY" > key.pem
+          openssl pkeyutl -sign -inkey key.pem -rawin -in noesis-brain.tar.gz -out noesis-brain.tar.gz.sig
+          openssl pkey -in key.pem -pubout -out pub.pem
+          rm -f key.pem
+          openssl pkeyutl -verify -pubin -inkey pub.pem -rawin -in noesis-brain.tar.gz -sigfile noesis-brain.tar.gz.sig
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.v.outputs.tag }}" noesis-brain.tar.gz noesis-brain.tar.gz.sig \
+            --title "Brain ${{ steps.v.outputs.tag }}" --latest=false \
+            --notes "The Nous app's Brain, from ${GITHUB_SHA}. Signed with Ed25519; the app checks the signature before it installs anything."

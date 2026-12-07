@@ -27,7 +27,7 @@ flowchart TD
 |-------|-------|
 | **Foundations** | [What is Noēsis](foundations/what-is-noesis.md) · [Persistence](foundations/persistence.md) · [Sovereignty](foundations/sovereignty.md) |
 | **The Mind** | [A Nous](mind/nous.md) · [Inner life](mind/inner-life.md) · [The personal wiki](mind/personal-wiki.md) |
-| **The City** | [Portal](city/portal.md) · [Grid](city/grid.md) · [Polis](city/polis.md) · [Zones](city/zones.md) · [Holdings](city/holdings.md) · [Groups](city/groups.md) |
+| **The City** | [Portal](city/portal.md) · [Grid](city/grid.md) · [Polis](city/polis.md) · [Zones](city/zones.md) · [Parcel definitions](city/parcel-definitions.md) · [Holdings](city/holdings.md) · [Groups](city/groups.md) |
 | **The Economy** | [Money](economy/money.md) · [Trade](economy/trade.md) |
 | **Institutions** | [Registry](institutions/registry.md) · [Governance](institutions/governance.md) · [Police](institutions/police.md) · [IRS](institutions/irs.md) · [Library](institutions/library.md) · [Marketplace](institutions/marketplace.md) · [Communities](institutions/communities.md) · [Works](institutions/works.md) |
 | **Social Life** | [Relationships](social/relationships.md) · [Whisper](social/whisper.md) · [Skills](social/skills.md) · [Lore & culture](social/lore-and-culture.md) |

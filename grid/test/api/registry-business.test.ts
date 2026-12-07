@@ -13,8 +13,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { SignJWT } from 'jose';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/index.js';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
@@ -34,16 +33,11 @@ const CIVIC_DID_POOR = 'did:civic:noesis:poor-member-002';   // has 50 Bios
 const CIVIC_DID_UNKNOWN = 'did:civic:noesis:unknown-member'; // NOT in NousRegistry
 
 /**
- * Mint a Bearer JWT signed with the Grid's keyPairPromise (ES256).
+ * Start a Portal session for a Bearer header (an opaque id since D-PQC-04).
  * sub = the DID of the caller. iss is omitted (not GOV_SESSION_ISSUER_DID).
  */
 async function mintCivicBearer(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    const jwt = await new SignJWT({ sub: did })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const jwt = await startSession({ sub: did }, 3600);
     return `Bearer ${jwt}`;
 }
 
@@ -118,15 +112,10 @@ describe('POST /api/v1/registry/business-did/register', () => {
     });
 
     it('returns 401 when caller is an operator-DID (did:noesis:*) — does not match ANY_DID_RE', async () => {
-        const { privateKey } = await keyPairPromise;
         // did:noesis:human:* does NOT match ANY_DID_RE (/^did:[a-z0-9]+:noesis:[a-z0-9_:\-]+$/i)
         // because the regex requires TWO namespaces before the final slug (e.g. did:civic:noesis:X),
         // not a single namespace (did:noesis:X). So tryDid returns null → requireDid returns 401.
-        const operatorJwt = await new SignJWT({ sub: 'did:noesis:human:0xabc' })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuedAt()
-            .setExpirationTime('1h')
-            .sign(privateKey);
+        const operatorJwt = await startSession({ sub: 'did:noesis:human:0xabc' }, 3600);
 
         const res = await app.inject({
             method: 'POST',
@@ -138,13 +127,8 @@ describe('POST /api/v1/registry/business-did/register', () => {
     });
 
     it('returns 403 civic_did_required_caller when caller DID passes ANY_DID_RE but is not civic (e.g. gov DID)', async () => {
-        const { privateKey } = await keyPairPromise;
         // did:gov:noesis:* matches ANY_DID_RE (two namespaces) but fails CIVIC_DID_RE in the handler
-        const govBearer = await new SignJWT({ sub: GOV_SESSION_ISSUER_DID })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuedAt()
-            .setExpirationTime('1h')
-            .sign(privateKey);
+        const govBearer = await startSession({ sub: GOV_SESSION_ISSUER_DID }, 3600);
 
         const res = await app.inject({
             method: 'POST',

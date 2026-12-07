@@ -24,7 +24,7 @@
 import type { AuditChain } from './chain.js';
 import type { AuditEntry } from './types.js';
 import { payloadPrivacyCheck } from './broadcast-allowlist.js';
-import { HEX64_RE, NOESIS_DID_RE as DID_RE } from '../util/id-patterns.js';
+import { HEX64_RE, NOUS_ACTOR_DID_RE as DID_RE } from '../util/id-patterns.js';
 export { HEX64_RE, DID_RE };
 
 /** Operator-identity regex — op:<uuid-v4> per Phase 6 D-04. */

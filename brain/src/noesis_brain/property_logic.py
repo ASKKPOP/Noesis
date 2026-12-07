@@ -78,6 +78,23 @@ def reserve_for(price: int) -> int:
     return price * RESERVE_BPS // 10000
 
 
+def balance_of(account: Any) -> int:
+    """The Nous's wei balance from the account feed: a whole number, 0 when the answer is not one.
+    ASCII digits only (str.isdigit() also accepts "²" and "٣", which int() then refuses or reads
+    as another number); more than 4300 digits is no balance either."""
+    raw = account.get("balance_wei", "0") if isinstance(account, dict) else "0"
+    if isinstance(raw, bool):
+        return 0
+    if isinstance(raw, int):
+        return raw if raw >= 0 else 0
+    if isinstance(raw, str) and raw.isascii() and raw.isdigit():
+        try:
+            return int(raw)
+        except ValueError:
+            return 0
+    return 0
+
+
 def _price(parcel: dict[str, Any]) -> int | None:
     """A parcel's price as an int, or None when the feed row is not usable."""
     raw = parcel.get("price_wei")
@@ -85,8 +102,13 @@ def _price(parcel: dict[str, Any]) -> int | None:
         return None
     if isinstance(raw, int):
         return raw
-    if isinstance(raw, str) and raw.isdigit():
-        return int(raw)
+    # ASCII digits only: str.isdigit() also accepts "²" and "٣", which int() then refuses or
+    # reads as another number; and int() refuses more than 4300 digits.
+    if isinstance(raw, str) and raw.isascii() and raw.isdigit():
+        try:
+            return int(raw)
+        except ValueError:
+            return None
     return None
 
 

@@ -120,7 +120,7 @@ describe('human civic application producers — 8-step discipline', () => {
 describe('allowlist extension 86 → 91', () => {
     it('positions 87-91 carry the five new events (1-indexed comments = 0-indexed array)', () => {
         const members = ALLOWLIST_MEMBERS as readonly string[];
-        expect(members.length).toBe(168); // …L3b orbital.* → 117; human.approval.* → 120; portal.account_endowed → 121; Phase 47 police.* → 123; Phase 62 portal.account_linked → 159
+        expect(members.length).toBe(181); // …D-SITE-03 operator.session_revoked/system_settings_changed/support_* → 181; D-PQC-08 portal.brain_pq_rebind_allowed → 173; D-SEC-13 portal.brain_first_key_allowed → 174; D-SITE-02 operator.system_operator_added/removed → 176; L3b orbital.* → 117; human.approval.* → 120; portal.account_endowed → 121; Phase 47 police.* → 123; Phase 62 portal.account_linked → 159
         expect(members[86]).toBe('portal.registration_requested');
         expect(members[87]).toBe('polis.registration_pending');
         expect(members[88]).toBe('portal.registration_approved');

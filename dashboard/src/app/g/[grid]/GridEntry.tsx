@@ -18,7 +18,7 @@ const OrbitalStation3D = dynamic(
 const shell: React.CSSProperties = {
     position: 'fixed', inset: 0, background: '#020610', color: '#f5f0ea', display: 'flex',
     flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24,
-    textAlign: 'center', fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+    textAlign: 'center', fontFamily: "'DM Sans', 'Inter Tight', sans-serif",
 };
 const link = (primary: boolean): React.CSSProperties => ({
     fontSize: 12, borderRadius: 999, padding: '7px 16px', textDecoration: 'none',

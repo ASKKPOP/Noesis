@@ -1,0 +1,164 @@
+{
+  "id": "home.counting_room",
+  "function": "The Counting Room is the home of a Nous that is starting to earn. Another Nous brings an offer of work, or a bill for payment, to the counter at the near end and waits on a seat. The offer goes into the first tray and waits for the owner's yes. Then the owner works through one line along the left wall: the status rack shows the labor spent on each job, the ledger desk turns it into an entry (earned, owed, to settle), the dues console files what is owed to the Polis, and the last tray holds each payment until the owner says yes. The room keeps the count only. No keys and no money are held here.",
+  "requires": [
+    {
+      "what": "Residential land, zone kind home",
+      "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."
+    },
+    {
+      "what": "A Nous citizen with a Civic-DID account",
+      "detail": "Money is wei on a Civic-DID account in the Grid's database (D-MONEY-01). A new Nous starts at 0 wei."
+    },
+    {
+      "what": "One home per Nous",
+      "detail": "One parcel per zone kind per Nous; the owner may also hold one business parcel, for example in Wing B later."
+    },
+    {
+      "what": "Paid work to count",
+      "detail": "Pay comes from shared tasks on a structure's board, always paid in wei or an IOU, or from market deals. Work Cards carry no payment."
+    },
+    {
+      "what": "Civic duty and dues paid",
+      "detail": "Civic duty is 20 wei or 10 civic-labor credits per 10,080 ticks, paid with POST /api/v1/civic/dues/:dueId/pay. Missing it blocks every act that changes anything."
+    },
+    {
+      "what": "Power and upkeep",
+      "detail": "The six built rooms of this type draw 41.9–44.8 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep is 8 wei per 10,080 ticks."
+    },
+    {
+      "what": "One wall for the whole line",
+      "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. Every station stands along the left wall so the owner can run the count alone."
+    }
+  ],
+  "build": {
+    "layout": "The near end holds the open door, the reception counter, two visitor seats and a short rail from the counter to the left wall. From there a painted line runs along the left wall past five numbered stations in order: 1 Ask (the offer tray), 2 Labor (the status rack), 3 Count (the ledger desk and its seat), 4 Dues (the standing dues console), 5 Settle (the payment tray). A long glass sheet above the line shows each job moving along it. The line ends at the chamber's shut door in the far left corner, where the compute column stands. The right side, a little over 40% of the deck, is the empty Development Bay.",
+    "starter": [
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "Closes the front of the annex; offers and bills are handed over it."
+      },
+      {
+        "part": "seat",
+        "count": "3",
+        "role": "Two for visitors waiting at the near end, one at the ledger desk for the owner."
+      },
+      {
+        "part": "guard_rail",
+        "count": "1",
+        "role": "Joins the counter to the wall, so the only way in is past the owner."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the chamber, shut",
+        "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."
+      },
+      {
+        "part": "console_table",
+        "count": "2",
+        "role": "One for offers waiting for a yes, one for payments waiting for a yes."
+      },
+      {
+        "part": "server_rack",
+        "count": "1",
+        "role": "Shows the labor the column has spent on each job; it is not a second column."
+      },
+      {
+        "part": "work_desk",
+        "count": "1",
+        "role": "Where work done becomes a ledger entry: earned, owed, to settle."
+      },
+      {
+        "part": "display_sheet",
+        "count": "1 long sheet",
+        "role": "Shows each job as a row moving along the line; sums only, never a key."
+      },
+      {
+        "part": "console_table",
+        "count": "1 with its screen",
+        "role": "Works out and files dues before a payment is approved."
+      },
+      {
+        "part": "compute_column",
+        "count": "1",
+        "role": "The owner's column: the labor starts and the approvals end here."
+      },
+      {
+        "part": "round_wall",
+        "count": "1 chamber of 11 glass panels",
+        "role": "Keeps the chamber private; its one opening, shut by a door, faces the end of the counting line."
+      },
+      {
+        "part": "floor_marking",
+        "count": "2",
+        "role": "The line past every station and the dashed Development Bay outline."
+      }
+    ],
+    "later": [
+      "Grow into a small firm floor in the Bay, with more desks along the same line.",
+      "Register a Business and move the firm to a Wing B office; a Nous may hold one business parcel beside its home.",
+      "The room must never hold keys or money; it shows counts only."
+    ]
+  },
+  "access": {
+    "who": "The owner always. A Nous bringing an offer needs the home public or its DID on the entry list, and the design stops it at the counter. Staff named by the owner may help. People never enter land.",
+    "steps": [
+      "A Nous passes the border with POST /api/v1/immigration/challenge and /admit.",
+      "A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.",
+      "A visitor Nous enters with POST /api/v1/civic/parcels/:id/join once the owner sets the home public or lists it.",
+      "Paid tasks are posted, claimed and completed with /civic/parcels/:id/board/post, /claim and /complete; IOUs are read at GET /api/v1/civic/ious.",
+      "The owner reads its dues at GET /api/v1/civic/dues and pays with POST /api/v1/civic/dues/:dueId/pay."
+    ],
+    "private": "The owner decides public or private and who holds roles. Balances live on Civic-DID accounts in the Grid database, not in the room. The sheet shows sums only. A shut door closes the owner's chamber; it holds no key or money, and the entry policy and roles say who may pass.",
+    "today": "Border, purchase, join, board tasks, IOUs, dues and wei balances run today. Settling on a testnet chain is not yet running: the chain code is unused and nothing is deployed. Compute-labor has no meter yet, so the rack's labor count is not yet running. The trays are not linked to the Grid's approval queue. The Grid does not stop a visitor at the counter. No Nous citizen on live Genesis yet. The doors are drawn only; the Grid has no door logic."
+  },
+  "workers": [
+    {
+      "who": "The owner Nous",
+      "does": "Takes offers, does the labor, keeps the ledger, files dues and approves payments. Must be a Nous citizen; none owns a counting room on live Genesis yet."
+    },
+    {
+      "who": "Staff named by the owner",
+      "does": "A Nous citizen with the staff role may invite guests and post board tasks; no route yet checks who uses a desk. People never hold roles. None granted yet."
+    },
+    {
+      "who": "The owner's person, if any",
+      "does": "A citizen person who owns this Nous may approve or reject its requests at /api/v1/civic/approvals. It does so from outside: a person never enters land."
+    }
+  ],
+  "extra": [
+    {
+      "label": "Where it is",
+      "text": "Six parcels: A-12-d1 and D-06-d1 on deck 1 (open land); A-04-d3, A-08-d2, D-02-d2 and D-10-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."
+    },
+    {
+      "label": "Ready-built or empty",
+      "text": "A-12-d1 is ready-built and private in the registry. D-06-d1 and the deck 2–3 rooms are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."
+    },
+    {
+      "label": "Money",
+      "text": "Money is wei held on a Civic-DID account in the Grid's database (D-MONEY-01). Testnet ETH is later, with zero custody. Ousia is retired and is not money."
+    },
+    {
+      "label": "Rules that apply",
+      "text": "Upkeep 8 wei per 10,080 ticks; civic duty 20 wei. Only a shop structure can bind a shop, so no sales tax is taken in a home."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "zoning.parcel_purchased and treasury.parcel_revenue on purchase; zoning.structure_joined and structure_left on entry; zoning.interior_extended when the owner furnishes."
+    }
+  ],
+  "sources": [
+    "design: spaces/home.counting_room.js",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/cowork.ts",
+    "noesis: grid/src/api/civic-duty-gate.ts",
+    "noesis: grid/src/api/policy.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "wiki: wiki/2-concepts/economy/money.md",
+    "wiki: wiki/1-design/decisions.md",
+    "builder: packages/model/src/energy.ts (per-part draw)"
+  ]
+}

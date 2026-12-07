@@ -26,7 +26,9 @@
  * brain_tokens table. Unknown Brain DIDs → 401. Revoked tokens → 401.
  */
 
-import { decodeProtectedHeader, decodeJwt, importJWK, jwtVerify } from 'jose';
+import { decodeProtectedHeader, decodeJwt } from 'jose';
+import { verifyJwtWith } from '../../../crypto/suite.js';
+import { brainBearerAlg, brainBearerKeyring } from '../../brain-bearer-key.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../../server.js';
 import { getSettings } from '../../../operator/data/operator-settings-store.js';
@@ -54,7 +56,7 @@ export async function registerOperatorMeBrainSettingsRoutes(
             const claims = decodeJwt(token);
             const rawIss = claims.iss;
             if (
-                hdr.alg !== 'EdDSA' ||
+                !brainBearerAlg(hdr.alg) ||
                 typeof rawIss !== 'string' ||
                 !NOUS_DID_RE.test(rawIss)
             ) {
@@ -81,13 +83,12 @@ export async function registerOperatorMeBrainSettingsRoutes(
             return reply.code(401).send({ error: 'unknown_brain_did' });
         }
 
-        // Step 4: Verify EdDSA signature against stored public key.
+        // Step 4: Verify the signature against the stored public key (alg and kid: P-SUITE-01).
         try {
-            const publicKeyObj = await importJWK(
-                rec.publicKeyJwk as Parameters<typeof importJWK>[0],
-                'EdDSA',
-            );
-            await jwtVerify(token, publicKeyObj);
+            // D-PQC-06: its ML-DSA-44 key once bound, else its Ed25519 key (P-BRAINPQ-01).
+            const held = await brainBearerKeyring(rec);
+            if (!held) throw new Error('stored key is not a Brain key');
+            await verifyJwtWith(held, token);
         } catch {
             return reply.code(401).send({ error: 'invalid_brain_token' });
         }

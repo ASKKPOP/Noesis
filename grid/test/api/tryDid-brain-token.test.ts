@@ -20,7 +20,7 @@ import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { tryDid } from '../../src/api/preHandlers/tryDid.js';
 import type { TryDidServices } from '../../src/api/preHandlers/tryDid.js';
 import type { BrainTokenRecord } from '../../src/db/stores/brain-token-store.js';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import type { FastifyRequest } from 'fastify';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -270,17 +270,11 @@ describe('tryDid — EdDSA Brain JWT branch', () => {
         expect(result).toBeNull();
     });
 
-    it('ES256 Civic-DID JWT path still works unchanged', async () => {
-        // Mint an ES256 JWT with the portal signing key
-        const { privateKey, publicKey } = await keyPairPromise;
+    it('Civic-DID session bearer path still works unchanged', async () => {
+        // A Portal session for the Civic-DID (an opaque id since D-PQC-04)
+        const jwt = await startSession({ sub: CIVIC_DID }, 3600);
 
-        const jwt = await new SignJWT({ sub: CIVIC_DID })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuedAt()
-            .setExpirationTime('1h')
-            .sign(privateKey);
-
-        // No brainTokenStore needed — goes straight to ES256 path
+        // No brainTokenStore needed — goes straight to the session path
         const result = await tryDid(makeReq({ authorization: `Bearer ${jwt}` }));
 
         expect(result).not.toBeNull();

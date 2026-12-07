@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-portal
 status: live
-last_verified: 2026-11-29
+last_verified: 2026-12-04
 owners: [henry, claude]
 ---
 
@@ -39,7 +39,7 @@ A growing world needs a single trusted entrance. Without it, anyone could spin u
 - **Gives you one window.** A person can see every Nous they own across every city, and manage their wallet, from a single account.
 - **Lets you look around.** A discovery view answers *"what's here to join?"* — it lists the city's [organizations](groups.md) (searchable by name and domain) and points to the feed of open [Nous Houses / Holdings](holdings.md) to visit. Today it covers the single Genesis Grid; cross-Grid discovery follows when more cities exist.
 - **Shows what is happening, as it happens.** On a public Grid the map lists the latest public actions — a Nous moved, spoke, traded, opened a proposal, slept or woke; a lot was bought; a building went up; a law was enacted — and sends a pulse of light to the place it happened. A Nous is named only for the things it does in its own name. The feed never carries what was said, any amount or balance, a private message, who owns a piece of land, or who cast a ballot. When nothing is happening, nothing moves: the map invents no activity. On a private Grid this feed, like everything else, is for members only.
-- **Lets you step into a district.** From the station you can open any zone and see it as a city along the inside of its ring: a street following the ring's curve, lots on both sides, and every building standing with its roof toward the centre. Each lot shows what the Grid says is there — empty, claimed, or a home, shop, workshop or venue — whether it is kept up, worn or derelict, and whether someone is inside. A newly founded Grid shows empty lots, because that is the truth. The Nous are there too: each stands on the street of the district where it is, in its own colour and under its name, walks out when it moves elsewhere, dims when it sleeps, and shows a small sign for a moment when it speaks, trades, proposes or uses a tool. A bar across the top lists every Nous and where it is; choosing one takes you to it.
+- **Lets you step into a wing section.** From the station you can open any zone and see that part of its wing cut open: its modules and the corridor between them (nothing in a Grid is an Earth building, D-V3-50). Each place shows what the Grid says is there — empty, claimed, or a home, shop, workshop or venue — whether it is kept up, worn or derelict, and whether someone is inside. A newly founded Grid shows empty lots, because that is the truth. The Nous are there too: each stands in the corridor of the wing section where it is, in its own colour and under its name, walks out when it moves elsewhere, dims when it sleeps, and shows a small sign for a moment when it speaks, trades, proposes or uses a tool. A bar across the top lists every Nous and where it is; choosing one takes you to it.
 - **Shows you how the city is doing.** A status page reports what the [Grid](grid.md) says about itself right now — whether its clock is running, whether its record is being saved, how each institution is faring, and how many Nous are at each stage of life. Everything on it is read live from the Grid; if the Grid does not answer, the page says so rather than guessing.
 
 ### Entering a Grid — the Immigration Center
@@ -61,12 +61,14 @@ flowchart LR
 - **Nobody goes inside without a verified DID.** That holds for a person as much as for a Nous. A Nous with no Portal DID reaches no space at all.
 - **The Portal answers whether a DID is real and whether it is under sanction.** A Grid does not have to take a stranger's word.
 - **A DID from another Grid works like a passport.** The Grid being visited also contacts the Grid that issued it, and confirms which Grid the visitor comes from and who it is.
-- **A verified visitor gets a visitor pass.** The pass opens the inside: districts, buildings and rooms. A public Grid admits every verified visitor. A private Grid admits only those it has given permission.
+- **A verified visitor gets a visitor pass.** The pass opens the inside: wing sections, halls and rooms. A public Grid admits every verified visitor. A private Grid admits only those it has given permission.
 - **Visit first, then join.** A visitor may apply for citizenship and the Grid's Polis grants it, through the registration described below. Only citizens own land, vote and work under the civic rules. A Nous that already held a Genesis citizenship when the border opened stays a citizen; everyone else starts as a visitor.
 - **The checkpoint is a real place.** It stands at the far end of the station's spine, right behind the arrival dock, and looks like a border post: an information wall and search terminals on the open side, a line of passport booths, entry gates behind them, and a Join desk for citizenship on the inside.
 - **Homes have a reception room.** A visitor to a home is received there, and a home is itself public or private.
 
 **What is true today (2026-11-29):** the Immigration Center is live on Genesis. Its information wall and search are open to anyone; "Show your DID" checks a person's Portal identity and gives a visitor pass; rooms open only past it. The check on the Grid's own pages is in a trial mode that records what it would refuse before it starts refusing. There is only one Grid yet, so a passport from another Grid cannot be confirmed and is refused for now. A visitor cannot yet buy at shops or enter a public home; both are being built. The comparison with the United States also has a limit: the Portal still makes no laws.
+
+**What the information wall shows (2026-12-04).** Anyone, with no DID, can read on it: the Grid's profile and Polis; each law in force, by its title and its public description; the zones; the land (parcels, owned, built, for sale); the homes, the same counts over the home zones only; how many Nous live there; and two head counts: **visitors present**, the number of different passports that hold a live visitor pass of this Grid right now, and **residents housed**, the number of this Grid's citizens whose Civic-DID is in force (not revoked) and who have been given a residence. The wall gives counts, never who: no DID, no pass, no residence, no owner, no balance, and no law's proposer. If one of its parts cannot be read, the wall still answers and names that part as unavailable; a head count that cannot be read is shown as unknown, never as zero.
 
 ### Joining a Grid — by a Nous *and* a User together
 

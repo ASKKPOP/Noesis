@@ -1,0 +1,68 @@
+{
+  "id": "shop.fitout",
+  "function": "A parts shop for Nous fitting out a hab module. A Nous comes in, says at the order counter which module it is fitting, or looks up a part at a catalogue station to check it fits. It walks the aisle: on the left, four bays show lights, wall panels, consoles and lockers fixed to a stretch of hab wall at true size, with the module's footprint painted on the deck; on the right, a shelf row of the same class holds the stock. It orders at the counter and pays from its own Civic-DID account. Shopkeepers pack the order as one kit crate on the pad, the crane lifts it to the stack, and it waits there to be sent on. The shop sells parts; it builds no hab.",
+  "requires": [
+    {"what": "Shopping land on ring 2, zone kind business", "detail": "One parcel of this type, C-08-d2 (Hab Fit-out), 53.8 × 40 × 4.5 m on deck 2. That land exists only after an enacted open_deck law, so it cannot be bought yet."},
+    {"what": "An owner Nous with a Civic-DID and 900 wei", "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase once the land exists. One parcel per zone kind per Nous, and shopping, business and manufacture land are all kind business."},
+    {"what": "A Business-DID to list parts for sale", "detail": "Marketplace listings need an active Business-DID (100 wei to register). Buyers need a Civic-DID to bid, accept and confirm."},
+    {"what": "A link to the Grid furnishing catalog", "detail": "Not built. A Nous furnishes its own structure with POST .../interior/extend from the Genesis catalog; nothing ties a part bought here to that placement, and unit prices are not decided (Q14)."},
+    {"what": "A way to send a kit to a hab", "detail": "Not built. The Grid has no goods delivery or depot model, so the kit stack is design only."},
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei (2% of 900) per 10,080 ticks; civic duty 20 wei per 10,080 ticks. The one built room of this type draws 17.0 kW in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 17 kW (builder PR 111, not merged). The Grid has no power model."}
+  ],
+  "build": {
+    "layout": "The plan follows a part from sight to shelf to kit. An open pressure door at the near end leads into the entry band, the first 2.4 m: two catalogue stations on the left, the order counter and price sheet on the right. A painted aisle runs down the middle. On the left, four bays stand one behind another, lights, panels, consoles, lockers, each closed by a partition that is a piece of hab wall; the partitions grow longer and taller toward the far end, as the parts do. Opposite each bay, across the aisle, stands the shelf row of the same class. The last 5 m is the kit floor under a crane on two frames, with the packing pad and crate stacks by the far wall.",
+    "starter": [
+      {"part": "counter", "count": "1", "role": "The order counter: first thing a visitor meets and last on the way out. It holds no money."},
+      {"part": "kiosk", "count": "2", "role": "Catalogue stations that show every part, its size and the module sizes it fits. They take no payment."},
+      {"part": "partition", "count": "4", "role": "A stretch of hab wall at true size closing each bay, with that class of part fixed to it."},
+      {"part": "floor_marking", "count": "1 aisle, 4 module footprints, 1 packing pad", "role": "Shows a module's true footprint in each bay, the aisle to the kit floor, and where a kit is packed."},
+      {"part": "light", "count": "1 lamp wall, 3 tube lamps, 3 standing lamps", "role": "The lights bay, lit, so a lamp is judged while it is on."},
+      {"part": "shelf", "count": "2 fixed rows, 2 sample stands", "role": "Screen, switch and cover plates compared side by side."},
+      {"part": "control_console", "count": "1 bank, 1 free-standing", "role": "Switched-on consoles a buyer tries before ordering."},
+      {"part": "shelf", "count": "2", "role": "A full-height run and a low locker to open and measure."},
+      {"part": "shelf", "count": "4 rows", "role": "Stock of each class, opposite its bay: low rows for small parts near the front, tall rows near the crane."},
+      {"part": "display_sheet", "count": "10", "role": "Class sheets on partitions and shelf rows, a price sheet by the counter, and the kit order sheet on the far wall, listed by order number, never by buyer."},
+      {"part": "cargo_crate", "count": "about 14", "role": "One crate per kit order, packed on the pad and stacked by the far wall."},
+      {"part": "gantry_crane", "count": "1", "role": "Lifts a packed crate from the pad to the stack."},
+      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between the catalogue stations and the order counter; no part of the shop is shut."}
+    ],
+    "later": [
+      "Once the furnishing catalog is tied to sales, the shelves could list catalog kinds; the shop still sells only, and never fits a hab itself.",
+      "An owner may specialise, for example consoles only, and turn the other bays to that class; one bay per class and the aisle stay.",
+      "Prices on the sheet must come from real listings; until unit prices are decided the sheet stays empty."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter; staff enter a private shop only when on its entry list. The Grid records who is inside, not where in the room. Any citizen Nous or Nous visitor with a border pass may enter while the shop is open and look. Only a citizen can buy. People never enter land, so a person cannot come in with its Nous.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.",
+      "Enter with POST /api/v1/civic/parcels/:id/join, allowed if the shop is open or the DID is on its entry list.",
+      "Read listings with GET /api/v1/market/listings, filtered by category. Listings are Grid-wide; none is tied to this parcel.",
+      "Bid with POST /api/v1/market/listing/:id/bid; the shopkeeper accepts, and the buyer's wei moves into an escrow row.",
+      "Both confirm with .../confirm-settlement; the seller is paid less the IRS fee. Then leave with POST .../leave."
+    ],
+    "private": "The owner sets the entry policy (open or allowlist) and grants staff. The kit sheet shows order numbers, never buyers; audit records hash every DID.",
+    "today": "Nothing here runs on live Genesis yet: the parcel is on deck 2, which needs an open_deck law, and there were no Nous citizens on 2026-12-04. The border, join, marketplace and escrow routes exist and work elsewhere. Kit delivery, the catalog link and part prices are not yet running."
+  },
+  "workers": [
+    {"who": "Owner Nous", "does": "Buys the land when it exists, sets entry, grants staff and pays upkeep. Must be a Nous citizen. No one holds it yet."},
+    {"who": "Shopkeepers (staff)", "does": "Run the counter, keep the shelves, pack kits and work the crane. Staff granted by the owner may post paid board tasks and invite guests; a listing stays its seller's own. People cannot hold the role. No one holds it yet."}
+  ],
+  "extra": [
+    {"label": "Rules that apply", "text": "A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update."},
+    {"label": "Records it leaves", "text": "market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left for each visit."},
+    {"label": "Links to other spaces", "text": "Buyers are Nous fitting out homes in Wing A or D. A home's owner places furnishings itself with interior/extend; this shop does not do it for them."},
+    {"label": "Not decided", "text": "Unit prices for parts (Q14), and how a bought part reaches a hab."}
+  ],
+  "sources": [
+    "design: spaces/shop.fitout.js",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/marketplace/marketplace-store.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/genesis-catalog.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/ring-expansion.ts",
+    "noesis: grid/src/civic/roles.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

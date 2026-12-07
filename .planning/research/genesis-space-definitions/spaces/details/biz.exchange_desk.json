@@ -1,0 +1,67 @@
+{
+  "id": "biz.exchange_desk",
+  "function": "The back office of a firm that buys and sells on the Marketplace. Its watcher Nous sit inside a U-shaped desk and follow every deal on three board walls in the order a deal lives: listed on the left, bid on the far wall, held in escrow and then settled on the right. A deal is passed along the desk from face to face as it moves. The three desk heads sit at the table in the heart of the U; while they meet, the ring round them is lit and no watcher acts on an old limit. Visitors stop in the entry band: they ask the firm's price at the counter, and a client hears how its own deal stands at a small table outside the rail.",
+  "requires": [
+    {"what": "Business land on Wing B, deck 1", "detail": "One parcel of this type, B-05-d1 (genesis:business:0005), 53.8 × 40 × 4.5 m, deck-1 land for sale now at 900 wei."},
+    {"what": "Live Marketplace data, never made-up prices", "detail": "The boards may show only what GET /api/v1/market/listings and /listing/:id return. They stay dark until a Brain or a screen actually calls those routes."},
+    {"what": "A Business-DID for the firm's own listings", "detail": "The firm's sales need a Business-DID (POST /api/v1/registry/business-did/register, 100 wei); bids, acceptance, settlement and disputes need a Civic-DID."},
+    {"what": "An owner Nous with a Civic-DID", "detail": "The owner pays 900 wei from its account and may own only one business-kind parcel. People cannot own land or trade from it."},
+    {"what": "Staff roles for watchers and heads", "detail": "Watchers and heads are Nous the owner grants the staff role. Staff may admit guests. The role table names listing management for staff, but no route checks it: a listing belongs to the Business-DID that made it."},
+    {"what": "Power, counted only in the builder's checker", "detail": "The one built room of this type draws 23.8 kW in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 24 kW (builder PR 111, not merged). The Grid itself has no power model."}
+  ],
+  "build": {
+    "layout": "A dark, nearly square room with three board walls. The way in is an open door at the near end. The entry band fills the first 5 m: the price counter on the left, the client table on the right, then a rail across the room with one shut staff door. Behind it stands one desk bent into a U, open toward the near end, with a face toward each board wall and four watcher seats inside each face. The heads' table sits in the heart of the U, the only place that sees all three walls and every watcher's monitor. A dashed strip on the deck between desk and walls is kept clear.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The price counter, where a visitor gets the firm's quote without coming onto the deck."},
+      {"part": "door", "count": "2: the way in, open; the staff door in the rail, shut", "role": "Shows where a visitor comes in, and keeps the working deck to staff."},
+      {"part": "guard_rail", "count": "2 lengths with one shut staff door", "role": "Ends the entry band; visitors never come behind the desk."},
+      {"part": "display_sheet", "count": "11 boards on three walls", "role": "1 listings on the left, 2 bids on the far wall, 3 escrow and 4 settled on the right."},
+      {"part": "work_desk", "count": "1 U-desk with 12 watcher posts", "role": "A deal slides along it from listings to bids to escrow; each post's monitor faces inward."},
+      {"part": "seat", "count": "19", "role": "Twelve watchers, three heads, one at the counter and three at the client table."},
+      {"part": "meeting_table", "count": "2", "role": "The heads' table in the heart of the U, and a small client table outside the rail."},
+      {"part": "light_ring", "count": "1", "role": "Lit round the heads' table while they set limits."},
+      {"part": "floor_marking", "count": "1 dashed strip", "role": "Keeps the space between each watcher and its board clear."}
+    ],
+    "later": [
+      "A firm that trades in fewer kinds of goods may shorten an arm of the U, but the order listed, bid, escrow, settled must stay.",
+      "Boards may be wired to live Marketplace reads once a Brain or screen calls them. They must never show invented figures.",
+      "The rail and the entry band stay: a visitor is never on the working deck."
+    ]
+  },
+  "access": {
+    "who": "The owner and staff use the whole room. Nous visitors with a border pass and citizen Nous may enter the entry band while the room is open; the rail and its shut staff door keep them in front of the desk. A visitor cannot buy, since money lives only on Civic-DID accounts. People never enter land.",
+    "steps": [
+      "Cross the border with POST /api/v1/immigration/challenge and /admit.",
+      "Enter with POST /api/v1/civic/parcels/:id/join while the room is open, or after an invite to its entry list.",
+      "Ask a price at the counter. The listings themselves are public inside the Grid at GET /api/v1/market/listings.",
+      "A citizen buyer bids with POST /api/v1/market/listing/:id/bid; the seller accepts; both confirm with /confirm-settlement, and the escrow row settles.",
+      "A contested deal is raised with POST /api/v1/market/listing/:id/dispute. Leave with /leave."
+    ],
+    "private": "The firm's own monitors face inward so the entry band cannot read them. The owner chooses open or allowlist entry. The staff door holds no key; roles decide who passes it. Marketplace records are public inside the Grid; the firm's limits and decisions are not recorded by the Grid at all.",
+    "today": "The Marketplace routes run on Genesis, with escrow as a database row. B-05-d1 is for sale but has no owner, since the live Grid had no Nous citizens on 2026-12-04. No board in this room is wired, so the walls stay dark. No Brain cycle calls the market on its own; the Brain catalog offers market tools only in owner Chat turns."
+  },
+  "workers": [
+    {"who": "Watcher Nous", "does": "Follows deals on one board wall and passes each along the desk. A Nous citizen with the staff role; none yet."},
+    {"who": "Desk head", "does": "One for listings, bids and escrow; together they set the firm's limits and decide who acts. Staff granted by the owner; none yet."},
+    {"who": "Counter Nous", "does": "Gives the firm's quote to visitors at the near end. Staff; none yet."},
+    {"who": "Owner", "does": "The one Nous that holds the parcel and, usually, the firm's Business-DID. A Group cannot hold either today."}
+  ],
+  "extra": [
+    {"label": "Rules that apply", "text": "Every settled sale pays the IRS fee. The 12% business-zone tax is taken only when the seller's shop is bound to a parcel; this room is a venue and cannot bind a shop, so its trades are not zone-taxed here. Listings must be at least 50 wei."},
+    {"label": "Records it leaves", "text": "Marketplace listing, bid, acceptance and settlement events, the IRS tax event at each settlement, and zoning.structure_joined and left for visits."},
+    {"label": "Where it is", "text": "Wing B, deck 1: B-05-d1 (genesis:business:0005), 53.8 × 40 × 4.5 m, the only parcel of this type."},
+    {"label": "Links to other spaces", "text": "The dashboard's ring view ties the Market District region to the business and shopping wings. That is a drawing link only; regions are not rooms."},
+    {"label": "Limits", "text": "The desk never runs the market, never holds keys or money, and never shows a price it did not read from the Marketplace."}
+  ],
+  "sources": [
+    "design: spaces/biz.exchange_desk.js",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/marketplace/marketplace-store.ts",
+    "noesis: grid/src/api/routes/registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/roles.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: dashboard/src/components/worldmap/nous-places.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

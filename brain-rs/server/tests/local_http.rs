@@ -1,0 +1,219 @@
+//! Replays `brain/parity/fixtures/local_http.json` and `sqlite.json` against the Rust
+//! Brain: each recorded data folder is rebuilt row for row, each recorded request is sent
+//! to the router, and status, Content-Type, `Allow` and the body text must be exactly what
+//! the Python Brain answered.
+
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::http::Request;
+use http_body_util::BodyExt;
+use noesis_brain::identity::nous_did;
+use noesis_brain_server::brain::{Brain, Settings};
+use noesis_brain_server::http::{router, App};
+use noesis_brain_server::store::paths;
+use rusqlite::types::Value as Sql;
+use rusqlite::Connection;
+use serde_json::Value as J;
+use tower::ServiceExt;
+
+fn fixture(name: &str) -> J {
+    let path = format!("{}/../../brain/parity/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    let doc: J = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(doc["fixture"], name);
+    assert_eq!(doc["version"], 1);
+    doc
+}
+
+fn sql(v: &J) -> Sql {
+    match v {
+        J::Null => Sql::Null,
+        J::Number(n) if n.is_i64() => Sql::Integer(n.as_i64().unwrap()),
+        J::Number(n) => Sql::Real(n.as_f64().unwrap()),
+        J::String(s) => Sql::Text(s.clone()),
+        other => panic!("unexpected stored value {other}"),
+    }
+}
+
+/// Put the recorded rows back, as the Python stores wrote them.
+fn restore(dir: &std::path::Path, data: &J) {
+    for (file, tables) in data.as_object().unwrap() {
+        let conn = Connection::open(dir.join(file)).unwrap();
+        for (table, content) in tables.as_object().unwrap() {
+            let columns: Vec<&str> = content["columns"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+            let marks = vec!["?"; columns.len()].join(", ");
+            let insert = format!("INSERT INTO {table} ({}) VALUES ({marks})", columns.join(", "));
+            for row in content["rows"].as_array().unwrap() {
+                let values: Vec<Sql> = row.as_array().unwrap().iter().map(sql).collect();
+                conn.execute(&insert, rusqlite::params_from_iter(values)).unwrap();
+            }
+        }
+    }
+}
+
+fn settings(scenario: &J, dir: &std::path::Path) -> Settings {
+    let env = &scenario["env"];
+    let get = |k: &str| env[k].as_str().map(str::to_string);
+    let name = scenario["nous_name"].as_str().unwrap();
+    let did = nous_did(name, get("NOUS_DID").as_deref()).unwrap();
+    assert_eq!(did, scenario["did"].as_str().unwrap(), "the Nous ID");
+    Settings {
+        yaml: scenario["yaml"].as_str().unwrap().to_string(),
+        did,
+        grid_name: get("GRID_NAME").unwrap_or_else(|| "genesis".into()),
+        location: get("NOUS_REGION").unwrap_or_else(|| "Agora Central".into()),
+        data_dir: scenario["data_dir"].as_bool().unwrap().then(|| dir.join("brain-data")),
+        llm: Default::default(),
+    }
+}
+
+#[tokio::test]
+async fn every_recorded_request_is_answered_as_python_answered_it() {
+    let doc = fixture("local_http");
+    let secret = doc["secret"].as_str().unwrap();
+    let mut checked = 0;
+    for scenario in doc["scenarios"].as_array().unwrap() {
+        let name = scenario["name"].as_str().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let settings = settings(scenario, tmp.path());
+        let brain = Brain::open(&settings).unwrap_or_else(|e| panic!("{name}: {e}"));
+        if let Some(dir) = &settings.data_dir {
+            restore(dir, &scenario["data"]);
+        }
+        let app = router(Arc::new(App { brain: Arc::new(brain), secret: secret.to_string(), streaming: Default::default() }));
+        for req in scenario["requests"].as_array().unwrap() {
+            let query = req["query"].as_str().map(|q| format!("?{q}")).unwrap_or_default();
+            let uri = format!("{}{query}", req["path"].as_str().unwrap());
+            let mut builder = Request::builder().method(req["method"].as_str().unwrap()).uri(&uri);
+            if let Some(given) = req["secret"].as_str() {
+                builder = builder.header("X-Brain-Secret", given);
+            }
+            let response = app.clone().oneshot(builder.body(Body::empty()).unwrap()).await.unwrap();
+            let what = format!("{name}: {} {uri} (secret {:?})", req["method"], req["secret"]);
+            // The one known difference (brain/parity/README.md): spaces after the secret are
+            // not part of the header value for the Rust Brain (RFC 9110), but aiohttp keeps them.
+            let given = req["secret"].as_str().unwrap_or("");
+            if req["status"] == 401 && given != secret && given.trim_matches([' ', '\t']) == secret {
+                assert_eq!(response.status().as_u16(), 200, "{what}: the trailing space is dropped");
+                checked += 1;
+                continue;
+            }
+            assert_eq!(response.status().as_u16(), req["status"].as_u64().unwrap() as u16, "{what}");
+            let header = |h: &str| response.headers().get(h).map(|v| v.to_str().unwrap().to_string());
+            assert_eq!(header("content-type").unwrap_or_default(), req["content_type"].as_str().unwrap(), "{what}");
+            assert_eq!(header("allow"), req["allow"].as_str().map(str::to_string), "{what}");
+            let body = String::from_utf8(response.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap();
+            assert_eq!(body, req["body"].as_str().unwrap(), "{what}");
+            checked += 1;
+        }
+    }
+    assert!(checked >= 77, "only {checked} requests replayed");
+}
+
+#[test]
+fn a_fresh_data_folder_has_exactly_the_python_schema() {
+    let doc = fixture("sqlite");
+    let did = doc["did"].as_str().unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("brain-data");
+    let settings = Settings { yaml: "{}\n".into(), did: did.into(), grid_name: "genesis".into(), location: "x".into(), data_dir: Some(dir.clone()), llm: Default::default() };
+    let _brain = Brain::open(&settings).unwrap();
+    let files = paths(&dir, did);
+    for (db, path) in doc["databases"].as_array().unwrap().iter().zip(files.iter()) {
+        let conn = Connection::open(path).unwrap();
+        let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+        assert_eq!(mode, db["journal_mode"].as_str().unwrap(), "{}", db["file"]);
+        let mut stmt = conn.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name").unwrap();
+        let got: Vec<J> = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({"type": r.get::<_, String>(0)?, "name": r.get::<_, String>(1)?,
+                    "tbl_name": r.get::<_, String>(2)?, "sql": r.get::<_, Option<String>>(3)?}))
+            })
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(J::Array(got), db["schema"], "{}", db["file"]);
+    }
+}
+
+#[test]
+fn opening_a_folder_twice_changes_no_schema_and_no_row() {
+    let doc = fixture("local_http");
+    let scenario = doc["scenarios"].as_array().unwrap().iter().find(|s| s["name"] == "june_lived_in").unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let settings = settings(scenario, tmp.path());
+    let dir = settings.data_dir.clone().unwrap();
+    drop(Brain::open(&settings).unwrap());
+    restore(&dir, &scenario["data"]);
+    let dump = |dir: &std::path::Path| -> Vec<String> {
+        paths(dir, &settings.did)
+            .iter()
+            .map(|p| {
+                let conn = Connection::open(p).unwrap();
+                let mut out = Vec::new();
+                let mut stmt = conn.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").unwrap();
+                let tables: Vec<(String, Option<String>)> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+                for (name, sql) in tables {
+                    out.push(format!("{name}: {sql:?}"));
+                    if sql.as_deref().is_some_and(|s| s.starts_with("CREATE TABLE")) {
+                        let mut rows = conn.prepare(&format!("SELECT * FROM \"{name}\"")).unwrap();
+                        let n = rows.column_count();
+                        let mut all: Vec<String> = rows
+                            .query_map([], |r| Ok((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join("|")))
+                            .unwrap()
+                            .map(Result::unwrap)
+                            .collect();
+                        all.sort(); // shadow tables have no rowid to order by
+                        out.extend(all);
+                    }
+                }
+                out.join("\n")
+            })
+            .collect()
+    };
+    let before = dump(&dir);
+    let brain = Brain::open(&settings).unwrap();
+    brain.state().unwrap();
+    drop(brain);
+    assert_eq!(dump(&dir), before);
+}
+
+/// The launch settings read the environment as `create_brain_app_from_env` does; the address is
+/// `BRAIN_HTTP_HOST` (stripped) or 127.0.0.1, as `http_host_from_env` (P-BRAINHOST-01).
+#[test]
+fn launch_reads_the_environment_like_the_python_brain() {
+    use noesis_brain_server::env::launch;
+    let tmp = tempfile::tempdir().unwrap();
+    let config = tmp.path().join("n.yaml");
+    std::fs::write(&config, "identity: {name: June}\n").unwrap();
+    let base = |extra: &[(&str, &str)]| {
+        // the extra settings come first, so they win over the defaults below
+        let mut vars: Vec<(String, String)> = extra.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        vars.extend([
+            ("BRAIN_HTTP_SECRET".to_string(), " s3cret ".to_string()),
+            ("NOUS_CONFIG".to_string(), config.display().to_string()),
+            ("NOUS_NAME".to_string(), "june".to_string()),
+        ]);
+        move |k: &str| vars.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone())
+    };
+    let l = launch(base(&[])).unwrap();
+    assert_eq!((l.host.as_str(), l.port, l.secret.as_str()), ("127.0.0.1", 8090, "s3cret"));
+    assert_eq!(l.settings.did, "did:noesis:nous:june");
+    assert_eq!((l.settings.grid_name.as_str(), l.settings.location.as_str()), ("genesis", "Agora Central"));
+    assert_eq!(launch(base(&[("BRAIN_HTTP_HOST", " 0.0.0.0 ")])).unwrap().host, "0.0.0.0");
+    assert_eq!(launch(base(&[("BRAIN_HTTP_HOST", "  ")])).unwrap().host, "127.0.0.1");
+    assert_eq!(launch(base(&[("NOUS_DID", "did:noesis:nous:x")])).unwrap().settings.did, "did:noesis:nous:x");
+    // Port piece P3a: joining a Grid, checked as validate_grid_url checks it; the key needs a data dir.
+    assert!(launch(base(&[("GRID_URL", "https://noesiis.com")])).is_err(), "no BRAIN_DATA_DIR for the key");
+    let on = launch(base(&[("GRID_URL", "https://api.noesiis.com/"), ("BRAIN_DATA_DIR", "/tmp/x"), ("BRAIN_OWN_CLOCK", "on")])).unwrap();
+    let g = on.grid.expect("on a Grid");
+    assert_eq!((g.url.as_str(), g.civic_did), ("https://api.noesiis.com", None));
+    assert!(!on.own_clock, "on a Grid the Grid is the only clock");
+    assert!(launch(base(&[("GRID_URL", "http://api.noesiis.com"), ("BRAIN_DATA_DIR", "/tmp/x")])).is_err(), "https or wss only");
+    assert!(launch(base(&[("GRID_URL", "https://"), ("BRAIN_DATA_DIR", "/tmp/x")])).is_err(), "a host is required");
+    assert_eq!(launch(base(&[("GRID_URL", "  ")])).unwrap().grid, None);
+    let given = launch(base(&[("GRID_URL", "wss://g.example"), ("BRAIN_DATA_DIR", "/tmp/x"), ("CIVIC_DID", " did:civic:x ")])).unwrap();
+    assert_eq!(given.grid.unwrap().civic_did.as_deref(), Some("did:civic:x"));
+    assert!(launch(base(&[("BRAIN_HTTP_SECRET", "  ")])).is_err());
+    assert!(launch(base(&[("BRAIN_HTTP_PORT", "http")])).is_err());
+}

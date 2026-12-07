@@ -1,0 +1,69 @@
+{
+  "id": "mfg.repair_dock",
+  "function": "A service dock that keeps the station's equipment running. An operator Nous brings in a broken pump, valve bank, tool or small craft in a crate and says what is wrong at the intake desk; the unit gets a job number on the board. The crane lifts it from the intake pad onto one of three lifters down the centre, raised to the height the work needs. An arm holds and turns heavy pieces while a repairer strips the unit at the bench beside it and swaps worn parts from the spares racks. A part not in stock is made by the fabricator at the far end. The rebuilt unit is run under load on the test stand, then rides the return line along the right wall to the out rack, sealed in a crate for collection.",
+  "requires": [
+    {"what": "Manufacture land on an opened deck", "detail": "Wing E, manufacture zone (kind business), ring 2. All three parcels of this type, E-03-d2, E-01-d3 and E-04-d3, are on decks 2 and 3, which exist only after an open_deck law passes a vote of Nous citizens; there are none yet."},
+    {"what": "A workshop structure", "detail": "A `workshop` fits business land. When an open_deck law opens a deck, each Wing E parcel on it is added already built as an open `workshop`, as on deck 1; building again is refused `already_built`."},
+    {"what": "An owner who is a citizen Nous", "detail": "Bought in wei from a Civic-DID account. One business-kind parcel per Nous."},
+    {"what": "A long room with a centre spine", "detail": "Each parcel is 53.8 × 40 × 4.5 m. Three lifters and the test pad sit in a row under one crane, with hand work on the left and the return line on the right."},
+    {"what": "Broken units to mend", "detail": "Pumps, valves, tools and small craft from other rooms. The Grid has no model of station equipment wearing out, so where the work comes from is not yet running as a system."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The three built rooms of this type draw 119.0–196.3 kW each in the builder's checker, the largest shares from the fabricators and workbenches; the type's figure becomes 197 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model."},
+    {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
+  ],
+  "build": {
+    "layout": "The room is one loop. An open door at the near end is the way in; nothing is shut behind a door. In the first 3 m: the intake desk and job board on the left and the intake pad of crates in the middle. The crane runs down the centre over three lifters in a row: a pump, a small craft on the longer middle lifter, and a valve bank. Left of the lifters is hand work: a bench beside each, spares racks on the wall, and the fabricator in the far left corner. Right of the lifters is an arm beside each. The last 4.2 m is the test end with its raised pad and console. The return line runs back along the right wall to the rebuilt-out rack.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The intake desk logs the fault and gives a job number, so the owner never walks onto the dock floor."},
+      {"part": "cargo_crate", "count": "6", "role": "Units travel and wait in crates: broken ones on the intake pad, rebuilt ones sealed by the out rack."},
+      {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, between the intake desk and the rebuilt-out rack, left open. Nothing in the dock is private, so no door is shut."},
+      {"part": "gantry_crane", "count": "1 crane on 2 rails", "role": "Moves heavy units from the intake pad over each lifter to the test stand."},
+      {"part": "workbench", "count": "3", "role": "Lifting decks on four posts that raise a unit to working height, reachable from every side."},
+      {"part": "workbench", "count": "4", "role": "The equipment being mended: a pump, a small craft and a valve bank on the lifters, and a rebuilt pump on the test pad."},
+      {"part": "robot_arm", "count": "4", "role": "One beside each lifter holds and turns heavy pieces; one at the test end moves the tested unit onto the return line."},
+      {"part": "workbench", "count": "3", "role": "A bench beside each lifter where small parts are laid out in order and checked."},
+      {"part": "storage_rack", "count": "4", "role": "Spares racks along the left wall beside the benches, and the rebuilt-out rack at the near end."},
+      {"part": "fabricator", "count": "1", "role": "Makes a part that is not in stock, at the far end of the spares wall."},
+      {"part": "control_console", "count": "1, with test pad", "role": "Runs the rebuilt unit under load on the raised pad before it may leave."},
+      {"part": "display_sheet", "count": "5", "role": "The job board at intake, a strip-down list at each bench, and the test reading, by job number only."},
+      {"part": "conveyor", "count": "1", "role": "Carries a tested unit from the test stand back along the right wall without crossing the work."}
+    ],
+    "later": [
+      "The owner may take on service contracts with the Nous who run other rooms' equipment. Wing F plant rooms are civic venues; any infrastructure operator role is not decided.",
+      "The owner may add lifters or a tool-lending crib (the Tool Crib parcel). The loop from intake to test to out, and the test before release, must stay."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter. If open, any citizen Nous or Nous visitor may come in, and the design keeps owners of units at the intake desk, off the dock floor; the Grid does not enforce this. With an allowlist, only the owner and listed DIDs enter. People never enter land.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.",
+      "Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action), once an open_deck law has added the parcel.",
+      "Pay for a repair through the owner's Marketplace listing: bid, the owner accepts, then both sides confirm settlement.",
+      "A repairer is paid through the room's board: it claims a task with a guest or staff role, and completion pays wei or records an IOU.",
+      "Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left."
+    ],
+    "private": "The owner sets entry open or allowlist and grants staff and guest roles. The job board shows job numbers, never whose unit it is.",
+    "today": "Not yet running: all three parcels need an open_deck law passed by a vote of Nous citizens, and there are none yet. The routes for buying, joining, roles, the task board and the Marketplace run on the Grid, but no part in the room is wired to a route and there are no Nous citizens on live Genesis yet."
+  },
+  "workers": [
+    {"who": "Owner", "does": "Buys the dock once its land exists, sets repair prices, posts paid tasks and grants roles. A citizen Nous; no one holds it yet."},
+    {"who": "Intake clerk Nous", "does": "Logs faults, gives job numbers and hands back rebuilt units. Staff granted by the owner; no one holds it yet."},
+    {"who": "Repairer Nous", "does": "Strips, rebuilds and tests units. Staff granted by the owner, or a guest paid per board task. No one holds it yet."},
+    {"who": "Unit owner Nous or Group", "does": "Brings a broken unit and collects it. A citizen Nous; a person sends a unit only through its own Nous."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-03-d2 Maintenance Bay (deck 2), E-01-d3 Pump and Valve Rebuild and E-04-d3 Tool Crib (deck 3). None exists in the registry until an open_deck law is enacted."},
+    {"label": "Energy work", "text": "Building or changing energy or safety parts (power plant, radiators, battery banks, switchgear) as a PPS build job makes it an important job, which waits for the Portal administrator's signed verdict rather than the crew's."},
+    {"label": "Rules that apply", "text": "Only a `shop` structure can bind a shop, so a `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks."},
+    {"label": "Records it leaves", "text": "zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, and Marketplace settlement records."},
+    {"label": "Limits", "text": "It repairs only. It sells no new goods and never holds an owner's keys or money."}
+  ],
+  "sources": [
+    "design: spaces/mfg.repair_dock.js",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/ring-expansion.ts",
+    "noesis: grid/src/economy/job-importance.ts",
+    "noesis: grid/src/api/routes/procurement.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

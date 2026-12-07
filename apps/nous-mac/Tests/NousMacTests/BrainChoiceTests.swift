@@ -71,4 +71,28 @@ final class BrainChoiceTests: XCTestCase {
             XCTAssertEqual(old.claudeModel, "")
         }
     }
+
+    /// P-OWNCLOCK-01 (app half): exactly one clock — GRID_URL when the Nous joins a Grid with an
+    /// address, BRAIN_OWN_CLOCK=on otherwise; never both, never neither.
+    func testP_OWNCLOCK_01_oneClockForTheBrain() {
+        let grids: [URL?] = [nil, URL(string: "https://api.noesiis.com"), URL(string: "http://localhost:8080")]
+        for join in [true, false] {
+            for grid in grids {
+                let env = BrainEnv.clock(joinGrid: join, grid: grid)
+                XCTAssertEqual(env.count, 1)
+                if join, let grid {
+                    XCTAssertEqual(env, ["GRID_URL": grid.absoluteString])
+                } else {
+                    XCTAssertEqual(env, ["BRAIN_OWN_CLOCK": "on"])
+                }
+            }
+        }
+    }
+
+    /// P-HOOKS-01 (app half): the home folder is the configuration's own folder, beside it, never shared.
+    func testP_HOOKS_01_homeIsBesideTheConfiguration() {
+        XCTAssertEqual(BrainEnv.home(configPath: "/A/Nous/nous/sophia.yaml").path, "/A/Nous/nous/sophia")
+        XCTAssertEqual(BrainEnv.home(configPath: "/A/Nous/nous/june.yml").path, "/A/Nous/nous/june")
+        XCTAssertNotEqual(BrainEnv.home(configPath: "/x/june.yaml"), BrainEnv.home(configPath: "/x/sophia.yaml"))
+    }
 }

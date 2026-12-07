@@ -34,7 +34,7 @@ import {
     ANANKE_DRIVE_NAMES,
     type AnankeDriveCrossedPayload,
 } from './types.js';
-import { NOESIS_DID_RE as DID_RE } from '../util/id-patterns.js';
+import { NOUS_ACTOR_DID_RE as DID_RE } from '../util/id-patterns.js';
 export { DID_RE };
 
 const DRIVE_NAME_SET: ReadonlySet<string> = new Set(ANANKE_DRIVE_NAMES);

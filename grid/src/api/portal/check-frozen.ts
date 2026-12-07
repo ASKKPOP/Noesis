@@ -16,9 +16,8 @@
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { jwtVerify } from 'jose';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { COOKIE_NAME, verifySession } from './auth.js';
 import { HUMAN_DID_RE } from '../../util/id-patterns.js';
 
 /**
@@ -26,12 +25,11 @@ import { HUMAN_DID_RE } from '../../util/id-patterns.js';
  * `req.session.humanDid`, which nothing sets, so no freeze or ban was ever applied). Null when there
  * is no valid person session.
  */
-async function sessionHumanDid(req: FastifyRequest): Promise<string | null> {
+export async function sessionHumanDid(req: FastifyRequest): Promise<string | null> {
     const token = (req.cookies as Record<string, string | undefined> | undefined)?.[COOKIE_NAME];
     if (!token) return null;
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'];
         return typeof did === 'string' && HUMAN_DID_RE.test(did) ? did : null;
     } catch {

@@ -46,7 +46,7 @@ describe('AuditChain — survives MySQL JSON key reordering on restore', () => {
         seed.append('polis.law_enacted', 'did:noesis:themis', { lawId: 'l1', title: 't' });
 
         // Sanity: the intact in-memory chain verifies.
-        expect(seed.verify()).toEqual({ valid: true });
+        expect(seed.verify()).toEqual({ valid: true, legacyHashed: 0 });
 
         // Simulate the DB round-trip: reorder every payload's keys.
         const reloaded = seed.all().map(mysqlJsonRoundTrip);
@@ -56,7 +56,7 @@ describe('AuditChain — survives MySQL JSON key reordering on restore', () => {
 
         // With canonical (sorted-key) hashing this is valid; with the old
         // insertion-order JSON.stringify it would be { valid: false, brokenAt: 0 }.
-        expect(restored.verify()).toEqual({ valid: true });
+        expect(restored.verify()).toEqual({ valid: true, legacyHashed: 0 });
     });
 
     it('still detects a genuine value tamper after the round-trip', () => {

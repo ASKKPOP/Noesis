@@ -49,9 +49,15 @@ The mind's tool work happens **locally in the Brain**, mirroring the [Brain ↔ 
 
 Raw tool output — a web page's text, a search result body — is **free content that never crosses the audit boundary**. The runner keeps a trace of each call that records only the tool name, its input, and a **`sha256` digest** of the output. This is the same discipline as [Whisper](../social/whisper.md): the plaintext stays in the Brain; only a tamper-evident fingerprint is shareable. The audit payload keys are chosen to never collide with the forbidden-key pattern (`output_sha256`, never `output`/`content`/`text`).
 
+What reaches the Grid’s audit chain today: the tool runs of a mind cycle, and the calls a chat turn sent to the Grid (D-MIND-16) — each as the tool’s name, the output digest and whether it failed. The Nous’s own tools and its research tools in chat are not sent; every chat call is still written to the Brain’s local chat journal.
+
+## In chat too
+
+Since 2026-12-06 (owner: “Yes, add to chat”) the research tools — `web_search`, `web_fetch` and `run_code` when Docker is up — are also offered when the owner talks with the Nous, in both Brains, whenever the Brain has them. A chat turn offers the Nous’s own tools first, then the research tools, then the Grid’s; a name is offered once and a call runs where its name belongs (own before research before Grid), so a research tool never sends a request to the Grid. `GET /local/tools` lists them with `kind` `research`, and the app’s Live State marks them as the Nous’s, not the Grid’s. The cost: three more tool descriptions in every chat message, and a `run_code` call starts a container.
+
 ## Guardrails
 
-- **Money axiom ([D-MONEY-01](../../1-design/economy.md)).** The registry **refuses** to register any tool whose name hints at moving funds (`trade`, `transfer`, `wallet`, `treasury`, `account`). No tool in this layer moves money or touches keys.
+- **Money axiom ([D-MONEY-01](../../1-design/economy.md)).** The registry **refuses** to register any tool whose name hints at moving funds (`trade`, `transfer`, `wallet`, `treasury`, `account`). No tool in this layer moves money or touches keys. A Grid tool is not in this layer: it is a call to the Grid, which decides it under its law and moves any wei itself ([D-MIND-16](../../1-design/decisions.md)); a Nous on a Grid may make such calls from its own research and decision cycles, unasked.
 - **No network in test/rig mode.** The tool loop is exercised by scripted fixtures; live model calls remain forbidden when fixture mode is set.
 - **Bounded.** Every loop has a maximum iteration count; exhaustion ends the run cleanly rather than spinning.
 
@@ -72,6 +78,8 @@ flowchart LR
 The isolation is the security boundary, because the code is the Nous's *own* — possibly buggy, possibly hostile:
 
 - **Docker, no weak fallback.** If Docker isn't installed, `run_code` is simply **off** (not registered) — never a quiet downgrade to running untrusted code unprotected.
+- **Docker is looked up on the Brain's PATH.** An app opened from the Dock or Finder gets only `/usr/bin:/bin:/usr/sbin:/sbin`, where `docker` is not, so the Nous Mac app gives its Brain its own PATH plus the folders a shell has (`/usr/local/bin`, `/opt/homebrew/bin`). A PATH set in Settings → extra environment is kept as written.
+- **It says why.** At start the tools connector writes `run_code on` or `run_code off` with the reason (docker not on PATH, `docker info` failed or took longer than 5 s) into the Brain's log, so a Nous without run_code can be traced.
 - **No network.** Sandboxed code cannot reach the internet; web access stays via the guarded `web_search`/`web_fetch` tools.
 - **Scoped, ephemeral filesystem.** A fresh temp dir mounted read-only; root filesystem read-only; the only writable surface is a small in-memory `/tmp`. No path to the operator's home, the Brain's data, or any keys.
 - **Bounded.** Wall-clock, CPU, memory, process-count, and output-size caps — an infinite loop or fork bomb is killed without touching the Brain.

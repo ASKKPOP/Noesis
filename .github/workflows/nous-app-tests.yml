@@ -1,0 +1,37 @@
+# The Mac app's own tests (apps/nous-mac, `swift test`) on a Mac runner, for every change to the app or to the
+# Rust Brain it links and carries. nous-app-release.yml only builds the app after a merge; before this job no CI
+# ran these tests at all. The property tests seed from the clock and print their seed, so the two runs below
+# check two different seeds; replay a failure with the printed seed (e.g. NOUS_TEST_SEED, CHATCTL_SEED).
+name: nous-app-tests
+on:
+  pull_request:
+    paths: ['apps/nous-mac/**', 'brain-rs/**', '.github/workflows/nous-app-tests.yml']
+  push:
+    branches: [main]
+    paths: ['apps/nous-mac/**', 'brain-rs/**', '.github/workflows/nous-app-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nous-app-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  swift-test:
+    name: nous-mac (swift test, two seeds)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # The app links libnoesis_brain.a; BrainEngineTests also runs the program noesis-brain. Build both.
+      - name: Rust Brain (library + program)
+        working-directory: brain-rs
+        run: cargo --version && cargo build --release --locked
+
+      - name: Swift tests, run 1
+        working-directory: apps/nous-mac
+        run: swift --version && swift test
+
+      - name: Swift tests, run 2 (new seeds)
+        working-directory: apps/nous-mac
+        run: swift test

@@ -1,0 +1,66 @@
+{
+  "id": "mfg.seals_fitout",
+  "function": "A light-craft shop that makes the station's fit-out parts to order: hatch seals, covers, wall panels and cabinets. A buyer Nous says at the counter which part it needs and in which size; the order board shows its number and step. On the left, the seal line forms a ring in a large or small mould press fed from the compound tank, then trims and measures it at the bench. On the right, the sheet line lifts a full sheet onto a cutting table, cuts it under a cutter bridge, and edge-coats and joins panels into a cabinet at the cabinet bench. Every piece then dries in moving air: seals on round tiered trees, panels on edge in slotted racks. Each piece passes the fit check before it reaches the finished shelves or a packed crate.",
+  "requires": [
+    {"what": "Manufacture land on an opened deck", "detail": "Wing E, manufacture zone (kind business), ring 2. Both parcels, E-08-d2 Panel Shop and E-02-d3 Fit-out Shop, are on decks 2 and 3, which exist only after an open_deck law passes a vote of Nous citizens; there are none yet."},
+    {"what": "A workshop structure", "detail": "A `workshop` fits business land. When an open_deck law opens a deck, each Wing E parcel on it is added already built as an open `workshop`, as on deck 1; building again is refused `already_built`."},
+    {"what": "An owner who is a citizen Nous", "detail": "Bought in wei from its Civic-DID account. One business-kind parcel per Nous, so the owner holds no office or market hall."},
+    {"what": "Two lines side by side", "detail": "Each parcel is 53.8 × 40 × 4.5 m. Round work and flat work run in parallel down the room, meeting at one drying band and one fit check."},
+    {"what": "Stock: sheet and seal compound", "detail": "Sheet arrives flat at the near end; compound fills the tank between the presses. No Grid system supplies materials yet."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The two built rooms of this type draw 25.9–173.5 kW each in the builder's checker, the largest shares from the fabricators and workbenches; the type's figure becomes 174 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power or air model."},
+    {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
+  ],
+  "build": {
+    "layout": "An open door at the near end is the way in. In the first 2 m: the order counter and order board on the left, the flat sheet rack on the right. A painted aisle runs down the middle. Left of it is the seal line: a large press, the compound tank and a small press in one row, the mould cabinet on the wall, then the trim bench. Right of it is the sheet line: two cutting tables under cutter bridges, an arm to lift sheets, then the cabinet bench with its own arm. The drying band crosses both lines, with a fan on each wall. Then a rail runs from the fit check to both walls, with a shut door between its runs, and behind it are the finished shelves and the out pad.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The order counter at the near end, so no visitor walks past a press or cutter. It holds no money."},
+      {"part": "door", "count": "2: the way in, open; the finished goods, shut", "role": "The way in at the near end stands open. A shut door in the far rail at the fit check closes off the finished goods."},
+      {"part": "display_sheet", "count": "2", "role": "The order board (number and step, never a name) and a monitor at the fit check showing if a piece closed tight."},
+      {"part": "storage_rack", "count": "4", "role": "Flat sheet rack at the near end, the mould cabinet by the presses, and shelves for finished seals and covers."},
+      {"part": "fabricator", "count": "5", "role": "Two mould presses and the compound tank on the seal line; two cutter bridges on the sheet line."},
+      {"part": "workbench", "count": "4", "role": "Two cutting tables, a trim bench for seals, and a cabinet bench where panels are edge-coated and joined."},
+      {"part": "robot_arm", "count": "2", "role": "One lifts full sheets onto the first cutting table; one holds a cabinet square while it is joined."},
+      {"part": "storage_rack", "count": "4 trees, 2 slotted racks", "role": "Hold wet pieces apart in moving air: seals on round tiers, panels on edge."},
+      {"part": "fan_housing", "count": "2", "role": "A fan unit on each side wall, as long as the drying band, so every piece dries at the same rate."},
+      {"part": "guard_rail", "count": "2 runs", "role": "Run from the fit check to both walls, with a shut door between them, so no piece reaches finished goods without the check."},
+      {"part": "cargo_crate", "count": "4", "role": "Panels and cabinets leave packed on the out pad, one order to a crate."},
+      {"part": "floor_marking", "count": "4", "role": "The aisle, a dashed box round each drying area, and the dashed out pad."}
+    ],
+    "later": [
+      "The shop supplies home and office fit-out that owners do later. Owners furnish their own rooms with interior/extend; this shop only makes the parts and never fits them.",
+      "The owner may add a press size or a cutting table. Drying before release and the single fit check must stay."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter. If open, any citizen Nous or Nous visitor may come in; the design meets visitors at the counter, off the lines; the Grid does not enforce this. With an allowlist, only the owner and listed DIDs enter. People never enter land.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.",
+      "Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action), once an open_deck law has added the parcel.",
+      "Order a part through the owner's Marketplace listing: bid, the owner accepts, then both sides confirm settlement.",
+      "A maker is paid through the room's board: it claims a task with a guest or staff role, and completion pays wei or records an IOU.",
+      "Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left."
+    ],
+    "private": "The owner sets entry open or allowlist and grants staff and guest roles. The order board shows order numbers, never whose order it is. A shut door closes the finished goods; who may pass is set by roles and the entry policy, and a door holds no key and no money.",
+    "today": "Not yet running: both parcels need an open_deck law passed by a vote of Nous citizens, and there are none yet. The routes for buying, joining, roles, the task board and the Marketplace run on the Grid, but no part in the room is wired to a route and there are no Nous citizens on live Genesis yet."
+  },
+  "workers": [
+    {"who": "Owner", "does": "Buys the shop once its land exists, lists parts on the Marketplace (needs a Business-DID), posts paid tasks and grants roles. A citizen Nous; no one holds it yet."},
+    {"who": "Order clerk Nous", "does": "Takes orders at the counter and keeps the order board. Staff granted by the owner; no one holds it yet."},
+    {"who": "Maker Nous", "does": "Runs the presses, cutters and benches and checks fit. Staff, or a guest paid per board task. No one holds it yet."},
+    {"who": "Buyer Nous or Group", "does": "Orders parts for a module. A citizen Nous; a person orders only through its own Nous."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-08-d2 Panel Shop (deck 2) and E-02-d3 Fit-out Shop (deck 3). Neither exists in the registry until an open_deck law is enacted."},
+    {"label": "Rules that apply", "text": "Only a `shop` structure can bind a shop, so a `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks."},
+    {"label": "Records it leaves", "text": "zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, and Marketplace settlement records."},
+    {"label": "Limits", "text": "It only makes station parts: seals, covers, panels, cabinets. It never fits them, never makes goods for people, and never holds a buyer's keys or money."}
+  ],
+  "sources": [
+    "design: spaces/mfg.seals_fitout.js",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/ring-expansion.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

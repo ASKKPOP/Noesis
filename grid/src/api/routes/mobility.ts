@@ -8,10 +8,9 @@
  * Type A pairing (nous_sponsors). Adoption transfers ownership; the Nous stays Type A.
  * Plan 2 adds auto-conversion to Type B + the B→A block.
  */
-import { jwtVerify } from 'jose';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from '../portal/auth.js';
+import { COOKIE_NAME, verifySession } from '../portal/auth.js';
 import { NousSponsorStore } from '../../economy/nous-sponsor-store.js';
 import { MobilityStore } from '../../mobility/mobility-store.js';
 import { ADOPTION_WINDOW_TICKS } from '../../mobility/types.js';
@@ -21,8 +20,7 @@ async function humanFromSession(req: FastifyRequest, reply: FastifyReply): Promi
     const token = (req.cookies as Record<string, string | undefined>)[COOKIE_NAME];
     if (!token) { await reply.code(401).send({ error: 'not_authenticated' }); return null; }
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'];
         if (typeof did !== 'string' || !did.startsWith('did:noesis:')) { await reply.code(401).send({ error: 'invalid_token' }); return null; }
         return did;

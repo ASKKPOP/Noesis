@@ -1,8 +1,12 @@
 /**
  * Phase 37 / REG-02 — W3C VC v2.0 builder for Civic-DID and Business-DID credentials.
  *
- * Uses the Grid's existing ES256 key pair (keyPairPromise) for signing.
- * Produces JsonWebSignature2020 compact JWS proofs.
+ * Signs with the Grid's credential keys (D-PQC-02): their own keys in GRID_KEYS_DIR, never the
+ * session key; each JWS header names its key by `kid`, and GET /api/v1/registry/keys publishes them.
+ * Produces JsonWebSignature2020 compact JWS proofs. D-PQC-03 (P2): a credential outlives its key,
+ * so it carries a PROOF SET — one proof per suite of the credential set (ES256 and ML-DSA-65 by
+ * default), each over the same bytes, and a verifier requires all of them (P-HYBRID-01; checked by
+ * crypto/suite.ts verifyProofSet). With a one-suite set the proof is a single object, as before.
  *
  * W3C VC Data Model v2.0 Recommendation (2025-05-15):
  *   https://www.w3.org/TR/vc-data-model-2.0/
@@ -10,11 +14,25 @@
  * IMPORTANT: uses validFrom (v2.0 field). The v1.x deprecated field is NOT used.
  */
 
-import { CompactSign } from 'jose';
-import { keyPairPromise } from '../api/portal/auth.js';
+import { signProofSet, type Keyring } from '../crypto/suite.js';
+import { gridKeyring } from '../crypto/grid-keys.js';
 import { randomUUID } from 'node:crypto';
 
 export const GRID_REGISTRY_DID = 'did:grid:noesis:genesis-registry';
+
+export interface CredentialProof { readonly type: 'JsonWebSignature2020'; readonly jws: string }
+
+/** The proof (one suite) or proof set (hybrid) over `payload`: one compact JWS per suite of the
+ *  ring's set. Issuance and re-issue (D-PQC-11, civic-registry/reissue.ts) both make it here. */
+export async function proofOver(ring: Keyring, payload: Uint8Array): Promise<CredentialProof | CredentialProof[]> {
+    const proofs = (await signProofSet(ring, payload)).map((jws): CredentialProof => ({ type: 'JsonWebSignature2020', jws }));
+    return proofs.length === 1 ? proofs[0]! : proofs;
+}
+
+/** The proof over the credential body's JSON bytes. */
+async function proofFor(vcBody: object): Promise<object> {
+    return proofOver(await gridKeyring('credential'), new TextEncoder().encode(JSON.stringify(vcBody)));
+}
 
 /**
  * Build a W3C VC v2.0 Civic-DID credential with JWS proof.
@@ -25,7 +43,6 @@ export async function buildCivicDidVc(params: {
     issuedAtTick: number;
     existencePublicKeyJwk?: object | null;   // Phase 42 D-42-05 — Ed25519 JWK for P2P SDP encryption
 }): Promise<object> {
-    const { privateKey } = await keyPairPromise;
     const vcId = `urn:noesis:vc:${randomUUID()}`;
     const validFrom = new Date().toISOString();
 
@@ -53,13 +70,7 @@ export async function buildCivicDidVc(params: {
         },
     };
 
-    const jws = await new CompactSign(
-        new TextEncoder().encode(JSON.stringify(vcBody)),
-    )
-        .setProtectedHeader({ alg: 'ES256' })
-        .sign(privateKey);
-
-    return { ...vcBody, proof: { type: 'JsonWebSignature2020', jws } };
+    return { ...vcBody, proof: await proofFor(vcBody) };
 }
 
 /**
@@ -72,7 +83,6 @@ export async function buildBusinessDidVc(params: {
     category: string;
     issuedAtTick: number;
 }): Promise<object> {
-    const { privateKey } = await keyPairPromise;
     const vcId = `urn:noesis:vc:${randomUUID()}`;
     const validFrom = new Date().toISOString();
 
@@ -96,11 +106,5 @@ export async function buildBusinessDidVc(params: {
         },
     };
 
-    const jws = await new CompactSign(
-        new TextEncoder().encode(JSON.stringify(vcBody)),
-    )
-        .setProtectedHeader({ alg: 'ES256' })
-        .sign(privateKey);
-
-    return { ...vcBody, proof: { type: 'JsonWebSignature2020', jws } };
+    return { ...vcBody, proof: await proofFor(vcBody) };
 }

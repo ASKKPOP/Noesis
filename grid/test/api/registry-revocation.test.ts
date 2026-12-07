@@ -15,9 +15,8 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { SignJWT } from 'jose';
 import { createHash } from 'node:crypto';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/index.js';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
@@ -35,22 +34,16 @@ const UNKNOWN_CIVIC_DID = 'did:civic:noesis:nonexistent-revoke-target';
 const COURT_REF = 'CONVICTION-CASE-2026-001';
 
 /**
- * Mint a government session JWT signed with keyPairPromise.
+ * Start a government session (an opaque id since D-PQC-04).
  * Includes court_conviction_ref claim for full happy path.
  */
 async function mintGovJwt(opts?: { omitRef?: boolean; wrongIss?: boolean }): Promise<string> {
-    const { privateKey } = await keyPairPromise;
     const iss = opts?.wrongIss ? 'did:noesis:human:0xbadactor' : GOV_SESSION_ISSUER_DID;
     const payload: Record<string, unknown> = {};
     if (!opts?.omitRef) {
         payload['court_conviction_ref'] = COURT_REF;
     }
-    const jwt = await new SignJWT(payload)
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuer(iss)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const jwt = await startSession({ ...payload, iss: iss }, 3600);
     return `Bearer ${jwt}`;
 }
 
@@ -58,12 +51,7 @@ async function mintGovJwt(opts?: { omitRef?: boolean; wrongIss?: boolean }): Pro
  * Mint a civic-DID bearer JWT (valid ES256, did:civic:noesis:* subject, no gov iss).
  */
 async function mintCivicBearer(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    const jwt = await new SignJWT({ sub: did })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const jwt = await startSession({ sub: did }, 3600);
     return `Bearer ${jwt}`;
 }
 
@@ -158,12 +146,7 @@ describe('POST /api/v1/registry/civic-did/:did/revoke — government_only enforc
     });
 
     it('returns 403 court_order_required when Authorization is a valid Operator-DID JWT', async () => {
-        const { privateKey } = await keyPairPromise;
-        const operatorJwt = await new SignJWT({ sub: 'did:noesis:human:0xoperator' })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuedAt()
-            .setExpirationTime('1h')
-            .sign(privateKey);
+        const operatorJwt = await startSession({ sub: 'did:noesis:human:0xoperator' }, 3600);
 
         const res = await app.inject({
             method: 'POST',

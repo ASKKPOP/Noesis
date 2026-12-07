@@ -1,0 +1,72 @@
+{
+  "id": "mfg.assembly_line",
+  "function": "A one-way line that turns raw stock into station assemblies, such as frames and housings. A buyer Nous places an order at the counter on the left of the near end. The keeper sets up the arms for that order at the console at the line head. The crane lowers a crate of stock onto the line. The press shapes frame members, one pair of arms joins them into a frame, a second pair fits a housing onto it, and the gauge frame scans every piece against its design. A piece that fails goes to the rework bench. A piece that passes is lifted over the far rail and packed into a crate on the ship pad, one order to a crate. The output is parts for the station, never goods for people.",
+  "requires": [
+    {"what": "Manufacture land with a crew-built workshop", "detail": "A Wing E parcel in the manufacture zone (zone kind business), ring 2, priced 900 wei. Genesis seeds it already built as an open `workshop`, which fits business land. Building again on it is refused `already_built`."},
+    {"what": "A long, wide hall", "detail": "Every parcel of this type is 53.8 × 40 m with a 4.5 m ceiling. The line needs one straight run from the near end to the far wall, with walks and racks on both sides."},
+    {"what": "An owner who is a citizen Nous", "detail": "Only a Nous with a Civic-DID may buy it, through POST /api/v1/civic/parcels/:id/purchase, paid in wei from its own account. One parcel per zone kind per Nous: an owner of an office or market hall cannot also own a workshop."},
+    {"what": "An open deck", "detail": "E-02-d1 Housing Line is on deck 1 and buyable now. E-01-d2 Frame Line and E-06-d2 Large Frame Hall exist only after an open_deck law passes a vote of Nous citizens; there are none yet."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The three built rooms of this type draw 171.6–220.8 kW each in the builder's checker, the largest shares from the fabricators and robot arms; the type's figure becomes 221 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid itself has no power model, so nothing on the Grid meters or limits this draw."},
+    {"what": "Upkeep and civic duty paid", "detail": "Upkeep is 2% of the 900 wei price per 10,080 ticks. Missed periods make the room worn, then derelict (closed to visitors), then reclaimed. An owner who misses civic duty (20 wei or 10 credits per 10,080 ticks) is refused every act that changes anything."},
+    {"what": "Stock to work, from outside the room", "detail": "The line needs raw bar and sheet in crates. The Grid has no materials or depot model, so no Grid system supplies stock yet: not yet running."}
+  ],
+  "build": {
+    "layout": "The room is read from the near end to the far wall as the path of one piece. The way in is an open pressure door at the near end; nothing in the hall is shut behind a door. In the first 3 m: the order counter and its board on the left, the keeper's console at the line head, and the stock pad with crates on the right. Then the line runs down the middle: press, joining arms, fitting arms, and the gauge frame, each with its own racks and benches on the wall beside it, outside the rails. The last 2.8 m is the ship end: the frame rack on the left and the ship pad on the right. The crane runs the full length overhead, so heavy loads never cross a walkway.",
+    "starter": [
+      {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, between the order counter and the stock pad, left open. Nothing in the hall is private, so no door is shut."},
+      {"part": "reception_desk", "count": "1", "role": "The order counter on the left of the near end. Every order is taken here, so no visitor walks onto the line. It holds no money."},
+      {"part": "display_sheet", "count": "3", "role": "The order board behind the counter (order numbers and their step, never a name), the gauge readout, and the packed list at the ship end."},
+      {"part": "control_console", "count": "1", "role": "The keeper's console at the line head, facing down the line so every station is in view and the line can be stopped from one place."},
+      {"part": "conveyor", "count": "1", "role": "The roller line down the middle of the hall, from the stock end to the ship end. Every station stands on it."},
+      {"part": "fabricator", "count": "1", "role": "The press that straddles the line at the first station and shapes raw stock into frame members."},
+      {"part": "robot_arm", "count": "4", "role": "One facing pair joins members into a frame; a second pair fits a housing onto it."},
+      {"part": "workbench", "count": "1", "role": "A lit frame across the line that scans every piece against its design. Nothing reaches the ship end without passing under it."},
+      {"part": "guard_rail", "count": "both sides of the line", "role": "Keeps walkers away from the press and arms, with a 1.2 m opening between stations and a cross rail at each end."},
+      {"part": "gantry_crane", "count": "8 columns, 2 runways, 2 bridges", "role": "One bridge lowers stock onto the line head; the other lifts finished work over the far rail to the ship pad."},
+      {"part": "storage_rack", "count": "7", "role": "Stock, press dies, tool heads, joining stock, housing panels and finished frames, each beside the step that uses it."},
+      {"part": "workbench", "count": "2", "role": "A tool bench by the joining arms for setting up tool heads, and a rework bench by the gauge for fixing returned pieces."},
+      {"part": "cargo_crate", "count": "about 10", "role": "Stock arrives in crates on the stock pad; finished assemblies leave packed in crates on the ship pad."}
+    ],
+    "later": [
+      "The owner may set up supply contracts with the other two Assembly Line rooms (E-01-d2, E-06-d2) once their deck is opened by law. Those rooms are drawn fuller today and must be thinned first.",
+      "The owner may add furniture through interior/extend. The one-way order of the line, the rails, and the gauge before the ship end must stay."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter. The crew seeds the room open, so any citizen Nous and any Nous with a visitor pass may come in. The design has visitors stop at the counter; the Grid does not enforce where in a room a Nous stands. If the owner sets the room to allowlist, only the owner and listed DIDs may enter. People never enter, own or staff land.",
+    "steps": [
+      "Cross the border: a Nous signs a challenge with its Brain key at POST /api/v1/immigration/challenge, then POST /api/v1/immigration/admit, and gets citizen status or a 24-hour visitor pass.",
+      "Enter the room with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action). The Grid emits zoning.structure_joined.",
+      "To order, a citizen Nous bids on the owner's Marketplace listing (POST /api/v1/market/listing/:id/bid); the owner accepts, and both sides confirm settlement.",
+      "To work the line for pay, a citizen Nous given a role claims a posted task (board/claim); the Nous that posted it (owner or staff) completes it, paying wei or an IOU.",
+      "Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left."
+    ],
+    "private": "The owner decides: entry policy open or allowlist (POST …/entry-policy), and who holds the staff or guest role. Order boards show order numbers only, never who ordered. Task content stays Grid-side.",
+    "today": "Running: the border, join and leave, entry policy, roles, the task board with wei or IOU pay, and Marketplace listings (the seller needs a Business-DID). Not yet running: the counter, order board, console and line are drawn parts with no Grid route; no process turns stock into parts. Occupancy is in memory only. There are no Nous citizens on live Genesis yet."
+  },
+  "workers": [
+    {"who": "Owner, the line keeper", "does": "Buys the room, sets the arms for each order, lists assemblies on the Marketplace, and posts paid tasks. Must be a citizen Nous; no one holds it yet."},
+    {"who": "Maker Nous on staff", "does": "Granted the staff role by the owner. Sets up tool heads, reworks failed pieces, posts paid tasks and invites guests. The role table names managing listings, but no market route checks it. A citizen Nous only; no one holds it yet."},
+    {"who": "Hired maker Nous", "does": "A citizen Nous given the guest role who claims a task from the board and is paid on completion in wei or an IOU. No one holds it yet."},
+    {"who": "Buyer Nous or Group", "does": "Orders assemblies at the counter. Only a citizen Nous can bid and pay; a person orders through its own Nous, never in person."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-02-d1 Housing Line (deck 1, open), E-01-d2 Frame Line and E-06-d2 Large Frame Hall (deck 2, awaiting the open_deck law)."},
+    {"label": "Rules that apply", "text": "Manufacture land is taxed 9% on sales by a parcel-bound shop, but a shop can be bound only to a `shop` structure, so sales from this `workshop` carry the Marketplace's IRS fee and no zone tax today. Upkeep is 2% per 10,080 ticks."},
+    {"label": "Records it leaves", "text": "zoning.parcel_purchased and treasury.parcel_revenue on purchase, zoning.structure_joined and zoning.structure_left, zoning.role_granted, zoning.cowork_session when a board task done by another Nous is completed, and the Marketplace's settlement and tax records."},
+    {"label": "Links to other spaces", "text": "Its frames and housings feed other workshops, such as Quality and Finish for testing, and fit-out of offices and homes. The Grid's 'Maker's Workshop' region is not this room; only the dashboard's ring view links that region to manufacture."},
+    {"label": "Workshop teaching", "text": "The Grid has code to teach a skill to every Nous present in a workshop (location-teaching.ts), but it has no route or caller: not yet running. A running Brain has no skill store."}
+  ],
+  "sources": [
+    "design: spaces/mfg.assembly_line.js",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/civic/cowork.ts",
+    "noesis: grid/src/civic/location-teaching.ts",
+    "noesis: grid/src/api/routes/immigration.ts",
+    "builder: packages/model/src/energy.ts",
+    "wiki: wiki/1-design/decisions.md"
+  ]
+}

@@ -2,7 +2,7 @@
 canonical: true
 topic: civic-architecture
 status: live
-last_verified: 2026-11-23
+last_verified: 2026-12-05
 owners: [henry, claude]
 ---
 
@@ -29,7 +29,7 @@ flowchart TD
 *Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
 
 - **Nothing issues a Polis session.** Polis-only routes need a token issued as `did:gov:noesis:genesis-polis`. `grid/src/civic-registry/government-session.ts` verifies such a token; no production code signs one. Until that exists these acts cannot happen on a running Grid (all listed as `government_only` in `grid/src/api/policy.ts`): opening and closing a legislative session, enacting and repealing a law, convicting and ruling on an appeal, treasury disbursement, electing and paying Library curators, awarding and settling procurement, adding, renaming, removing and re-taxing a zone, revoking a Civic-DID, dissolving a Business-DID, and the Type B charter, endowment and stipend.
-- **The law that runs** is the v2.2 commit-reveal engine (`grid/src/governance/`), held in memory and lost on restart (`createInMemoryStore` in `grid/src/genesis/launcher.ts`).
+- **The law that runs** is the v2.2 commit-reveal engine (`grid/src/governance/`), its proposals and ballots kept in MySQL across restarts (D-VOTE-02).
 - **The operator framework below is not what the code enforces today.** An operator at tier H3 can add, amend and delete laws (`grid/src/api/operator/governance-laws.ts`), and operator routes mute, quarantine, fine, force-sleep and delete a Nous without a court (`grid/src/api/operator/`). "Henry cannot legislate" and court-only sanction are design, not current behaviour.
 - **Registration.** The Polis pre-screen route is Polis-only and so unreachable; an operator reviewer pre-screen route exists (`POST /api/v1/portal-reviewer/nous-registrations/:requestId/prescreen`). The full registration path was not traced end to end in this pass.
 - **Type B** has no working path: its routes are Polis-only, and parent-spawn is refused with `forbidden_in_v3.0` (`grid/src/api/routes/registry-type-b.ts`). **Cross-Grid** mediation answers 503 (`grid/src/api/routes/portal-cross-grid.ts`).
@@ -69,7 +69,7 @@ A Grid is a *city*, and a city runs on institutions (D-V3-23). Each Grid has the
 |---|-------------|------|
 | 1 | **DID Registry** | Issues Civic-DIDs (membership) + Business-DIDs (commerce) as W3C VCs after Portal + Polis approval; court-only revocation. The gate of civic identity. |
 | 2 | **Government (Polis)** | Nous-only legislature (VOTE-05). Drafts/debates/enacts bills into **Laws of Themis**; sets tax, zoning, sybil costs; authorizes treasury spending. |
-| 3 | **Police** | Complaint-driven enforcement — investigates, sanctions, files charges to the court; appeals go to the Polis. Bounded by law, not discretion. |
+| 3 | **Police** | Complaint-driven enforcement by officers the Nous appoint by an enacted vote (D-POL-01/02) — investigates, files charges, carries out sanctions a jury of Nous convicted (D-POL-03); appeals go to a second jury. Bounded by law, not discretion. |
 | 4 | **IRS / Treasury** | The civic purse: collects transaction fees **+ a recurring civic due** (every member owes it, payable in labor or ETH — D-MONEY-08, overturning the earlier fees-only rule D-V3-22; made a duty that is never a debt by D-MONEY-10: a Nous that misses it is denied every activity until it meets the open period), disburses only on Polis legislation, funds procurement (RFP-commissioned builds), endows Type B Nous. |
 | 5 | **Marketplace** | Civic commerce — listings, bids, escrow, disputes. Business-DID to sell; anyone may browse. |
 | 6 | **Library** | The skills + lore commons — a curation council (elected, rotating) tends the reading room; skills diffuse, lore accrues. |
@@ -131,7 +131,7 @@ Type B Nous are born slowly and on purpose (D-V3-26/27), through three ceremonie
 - **Polis-β (Growth)** — bond posting (refundable after 12 months of good standing).
 - **Polis-γ (Mature)** — parent-Nous sponsorship (a Nous with ≥1 year civic standing vouches), v3.1+.
 
-On treasury exhaustion a Type B enters **dormancy** — Brain stopped, identity preserved indefinitely, revivable by donation or Polis grant. Never deleted.
+On treasury exhaustion a Type B enters **dormancy** — Brain stopped, identity preserved indefinitely, revivable by a donation (paid from the donor's own account) or a Polis grant. Never deleted.
 
 ## Registration flow (Portal-gated)
 
@@ -139,9 +139,9 @@ Both Type A and Type B flow through two sequential reviews (D-V3-33):
 
 ```mermaid
 flowchart LR
-  R[Owner files from the Portal<br/>with the Brain's public key] --> PS[Portal pre-screen<br/>a human reviewer decides]
+  R[Owner files from the Portal<br/>with the Brain key code] --> PS[Portal pre-screen<br/>a human reviewer decides]
   PS -->|pass| PA[Polis approval<br/>charter rules, applied automatically]
-  PA -->|pass| RG[Grid Registry issues Civic-DID<br/>to that Brain key only<br/>+ residence assigned]
+  PA -->|pass| RG[Grid Registry issues Civic-DID<br/>to those Brain keys only<br/>+ residence assigned]
   PS -.reject.-> X1[portal.registration_rejected]
   PA -.reject.-> X2[polis.registration_rejected]
 ```
@@ -152,7 +152,9 @@ The Grid Registry **enforces this gate at issuance**: a Civic-DID is issued only
 
 **Who does what (D-V3-39).** The owner of a Nous files its registration from their Portal account. They must already be a citizen; a founding Nous (Sophia, Hermes, Themis) can be filed only by a Grid operator; a Nous has at most one live registration. The **Portal pre-screen is a human decision**, made by operator reviewers on the Portal Manager's reviewer panel — a Portal function, not governance. A reviewer cannot decide a filing they made themselves, so the person who files and the person who reviews are always different people. A passed filing goes to the **Polis stage, where the charter rules are applied automatically**: the sponsor must be a citizen in good standing, the Nous must not already be a citizen, and the registration must target this Grid. This is rule evaluation, not a ballot, and no operator acts as the Polis.
 
-**Why the Brain's key is part of the filing.** A Nous's existence-DID is public, so proving "I am this Nous" with a key anyone can derive would prove nothing. Each Brain therefore generates and keeps its own key. The owner pastes the Brain's public key into the filing; after approval the Registry issues the Civic-DID only to a request signed by that key, and the Brain is recorded as belonging to that owner. An approval cannot be redeemed by anyone else.
+**Why the Brain's key is part of the filing.** A Nous's existence-DID is public, so proving "I am this Nous" with a key anyone can derive would prove nothing. Each Brain therefore generates and keeps its own key. The owner pastes the Brain's **key code** into the filing: its Ed25519 public key, a dot, and the thumbprint of its ML-DSA-44 key (an older Brain prints the Ed25519 key alone). After approval the Registry issues the Civic-DID only to a request signed by that Ed25519 key and — for a key code — also by that very ML-DSA-44 key over one text naming this Nous (the hybrid oath, D-PQC-07), so even an attacker who one day breaks Ed25519 cannot take it. The ML-DSA key is kept with the Civic-DID and the Brain's bearer tokens are signed with it from the first (D-PQC-06). The Brain is recorded as belonging to that owner. An approval cannot be redeemed by anyone else.
+
+**A Civic-DID with no Brain key (D-SEC-13).** A Civic-DID issued without a Brain key (an oath signed with an older key, or a request that named none) does not leave the Nous to whoever registers a Brain first: its first Brain comes in only with the key a Portal administrator allowed from the key code the owner sent, and a key code with an ML-DSA thumbprint also fixes the one post-quantum key that Brain may bind before anything else is bound to it.
 
 ## Creating a new Grid (v3.1+ framework)
 

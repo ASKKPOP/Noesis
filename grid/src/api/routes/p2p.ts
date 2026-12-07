@@ -31,6 +31,8 @@ import { appendP2pConnectionClosed, type P2pCloseReason } from '../../audit/appe
 import { SdpInboxStore } from '../../p2p/sdp-inbox-store.js';
 import { generateTurnCredentials } from '../../p2p/turn-credentials.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
+import { p2pRelayVerdict } from '../brain-kem-key.js';
+import { kemBoundFor } from './brain-kem.js';
 
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -144,6 +146,13 @@ export async function registerP2pRoutes(
         if (!body.encrypted_blob || !BASE64_RE.test(body.encrypted_blob)) {
             return reply.code(400).send({ error: 'invalid_encrypted_blob' });
         }
+        // D-PQC-09 (P-KEMPQ-04): to a peer whose Brain has an ML-KEM-768 key bound, only a hybrid
+        // (NPv2) blob is relayed — never the classical SealedBox.
+        const relay = p2pRelayVerdict({
+            blob: Buffer.from(body.encrypted_blob, 'base64'),
+            recipientKemBound: await kemBoundFor(services, peerDid),
+        });
+        if (!relay.ok) return reply.code(400).send({ error: relay.error });
         const connectionId = randomUUID();
         // Record open tick for duration_ticks computation at close time
         _openedAtTick.set(connectionId, tick);

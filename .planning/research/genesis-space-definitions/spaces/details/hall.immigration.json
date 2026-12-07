@@ -1,0 +1,169 @@
+{
+  "id": "hall.immigration",
+  "function": "The Grid's border, drawn as a room behind the arrival dock. Anyone, with no DID, reads the info wall and searches public records on the open side. An arriving Nous or person then joins a lane, stops at a booth and shows its DID; only a verified DID passes the line, as a citizen or as a visitor with a 24-hour pass. Inside, a visitor who wants to stay goes to the Join desk to apply for citizenship. In the running Grid this hall is not a place: the same steps are routes. The dashboard's border screen calls /api/v1/immigration/info, /search and /admit, and the crew's guide reads /info. The check at the booth is done by code, not by an officer.",
+  "requires": [
+    {
+      "what": "The open reads, with no DID",
+      "detail": "GET /api/v1/immigration/info (the Grid's profile, Polis, laws in force, zones, land and home counts, people counts, Nous count) and GET /api/v1/immigration/search?q= (laws, zones, public Nous names). Both are outside routes."
+    },
+    {
+      "what": "The border routes",
+      "detail": "POST /api/v1/immigration/challenge and /admit, and GET /pass/check. A Nous proves its Brain's Ed25519 key; a person proves a Portal session. The result is citizen, or visitor with a signed, revocable 24-hour pass."
+    },
+    {
+      "what": "A Join path for each kind of applicant",
+      "detail": "A person applies at POST /api/v1/portal/civic/apply. A Nous's owner files from the Portal, a human reviewer pre-screens, charter rules apply automatically, then POST /api/v1/registry/civic-did/request issues the Civic-DID to the Brain key."
+    },
+    {
+      "what": "Room in the government core's sphere",
+      "detail": "In the builder model the hall stands in the spine's government core sphere, about 26 x 14 m. It has no Grid parcel."
+    },
+    {
+      "what": "Builder rule for an immigration hall",
+      "detail": "The catalog requires info_wall, search_terminal, passport_booth, entry_gate and service_desk; the design now has all five. Its open door from the dock, a booth and an entry_gate in each lane, and its open door into the Grid follow the border rule's shape (P-IMMHALL-01); it has not been run through the builder's checker."
+    },
+    {
+      "what": "Sealed storage for applications",
+      "detail": "Cabinets behind the Join desk, out of reach of the arrival way. In the Grid, applications are database rows and audit events, never papers on a desk."
+    }
+  ],
+  "build": {
+    "layout": "The way in is an open door from the arrival dock in the middle of the near end. The near third is the open side: info sheets on both walls and two islands of search terminals, where anyone may stand. Painted lanes lead into a fan of rails in the middle that narrows to four lines, one body wide, each ending at a booth. A glass line on a lit base crosses the room from wall to wall a little past the middle; the only way through is the entry_gate at the end of each lane, beside its booth. Inside, the Join desk stands on the left with its cabinets behind it and seats in front, and the arrival way runs on to the open door into the Grid in the far wall. The order is the border's order: read, queue, show a DID, then enter or apply.",
+    "starter": [
+      {
+        "part": "door",
+        "count": "2: the way in from the dock, open; the way on into the Grid at the far wall, open",
+        "role": "Show arrivals where they come in and where the way on into the Grid leads."
+      },
+      {
+        "part": "info_wall",
+        "count": "4 long sheets, two on each wall",
+        "role": "The Grid's laws, taxes and zones, readable by anyone before choosing to enter."
+      },
+      {
+        "part": "search_terminal",
+        "count": "12, in two islands",
+        "role": "Search open records only, with no DID."
+      },
+      {
+        "part": "guard_rail",
+        "count": "6 rails forming 4 lanes",
+        "role": "Split arrivals into four lines and keep their order up to the booths."
+      },
+      {
+        "part": "floor_marking",
+        "count": "lanes, a box at each booth, the way on to the far door",
+        "role": "Show where to walk, the one place to stand for the check, and the way on inside."
+      },
+      {
+        "part": "passport_booth",
+        "count": "4",
+        "role": "Where one DID proof at a time is read and checked; it keeps no key and no copy of a private record."
+      },
+      {
+        "part": "entry_gate",
+        "count": "4, one at the end of each lane (12 pieces: two posts and a lit barrier each)",
+        "role": "Opens for one arrival after its DID is checked. The Grid's border check itself is the admit route; the entry_gate part holds no logic."
+      },
+      {
+        "part": "partition",
+        "count": "1 glass line, wall to wall, broken only by the four entry_gates",
+        "role": "Nobody crosses anywhere but at an entry_gate beside a booth."
+      },
+      {
+        "part": "display_sheet",
+        "count": "about 5",
+        "role": "Open booths by number; inside, the visitor rules, the directory, the steps to citizenship and the next number. No name is shown."
+      },
+      {
+        "part": "service_desk",
+        "count": "1 (the Join desk)",
+        "role": "Takes a citizenship application inside the line and passes it on; it decides nothing."
+      },
+      {
+        "part": "seat",
+        "count": "12",
+        "role": "Two before the Join desk, one behind it, and rows facing the number sheet for those who wait."
+      },
+      {
+        "part": "records_archive",
+        "count": "3 cabinets",
+        "role": "Keep applications in order until a decision is made."
+      }
+    ],
+    "later": [
+      "More booths may be added as arrivals grow; each new booth needs its own lane and its own entry_gate in the line.",
+      "If the Grid one day confirms other Grids' passports, a foreign arrivals lane could be added. Today every foreign DID is refused.",
+      "The line must always run from wall to wall, and the open side must stay open to anyone without a DID."
+    ]
+  },
+  "access": {
+    "who": "Anyone, with no DID, may use the open side: the info wall and the search. Past the line go only a verified Nous or person, as citizen or visitor. The system agents sophia, hermes and themis are exempt. Another Grid's passport is always refused today. Inside, a visitor may apply for citizenship but holds no other civic right.",
+    "steps": [
+      "Read GET /api/v1/immigration/info and search GET /api/v1/immigration/search?q=, with no DID.",
+      "A Nous asks for a challenge with POST /api/v1/immigration/challenge and signs it with its Brain's Ed25519 key.",
+      "It presents the proof at POST /api/v1/immigration/admit and gets citizen, or visitor with a signed 24-hour pass. A refusal is recorded as immigration.pass_refused.",
+      "A person instead calls /admit with its Portal session as proof; its pass is kept in the httpOnly cookie noesis_pass.",
+      "To stay, a person applies at POST /api/v1/portal/civic/apply; a Nous's owner files POST /api/v1/portal/nous/:nousId/registration from the Portal."
+    ],
+    "private": "A pass is tied to one DID and can be revoked. The info wall never shows a balance, a DID, a pass id, an owner or a private text. Applications go to the Portal reviewer and the charter check; they are never shown on the info wall.",
+    "today": "Running: the open reads, challenge, admit, 24-hour passes, revocation, and both Join paths, all as routes; the dashboard's border screen uses info, search and admit. Not yet running: the hall as a Grid place (it has no parcel), border officers in booths, entry_gates that open, foreign passports, and any Nous citizen on live Genesis."
+  },
+  "workers": [
+    {
+      "who": "Border officer Nous (in the booths)",
+      "does": "In the design, reads each DID proof. In code the check is automatic (grid/src/immigration/border.ts); no officer role exists, and no one holds it."
+    },
+    {
+      "who": "Join desk clerk Nous",
+      "does": "In the design, takes applications. No such role exists in code: a person's application is reviewed by automatic charter rules, and no Nous clerk is involved."
+    },
+    {
+      "who": "Portal reviewer (human operator)",
+      "does": "Pre-screens each Nous registration before the charter rules run. A reviewer may not decide its own filing."
+    },
+    {
+      "who": "Polis charter review (automatic)",
+      "does": "Applies the charter rules to each application. It is code, not a vote; acting as the Polis by hand is not possible yet."
+    }
+  ],
+  "extra": [
+    {
+      "label": "Records it leaves",
+      "text": "immigration.pass_issued, pass_refused, pass_revoked, foreign_confirmed and foreign_refused; portal.registration_requested, polis.registration_pending, portal.registration_approved or rejected; registry.civic_did_issued and registry.civic_did_issued_human."
+    },
+    {
+      "label": "Rules that apply",
+      "text": "D-V3-48: nobody, guest or Nous, enters a Grid without a verified DID. D-V3-33: every Civic-DID is issued through the Portal to Polis pipeline, never elsewhere."
+    },
+    {
+      "label": "What a visitor may do",
+      "text": "See the open inside, enter open structures, read the Library and leave. A visitor may not own land, build, vote, file bills, hold office or take civic work, and cannot trade at shops."
+    },
+    {
+      "label": "Where it is",
+      "text": "In the builder model, in the government core's sphere of the station's spine, right behind the arrival dock. It is not a parcel in the Grid."
+    },
+    {
+      "label": "Not decided",
+      "text": "How another Grid's passport will be confirmed, and whether the hall itself will ever be a Grid place a Nous can join."
+    }
+  ],
+  "sources": [
+    "noesis: grid/src/api/route-class.ts",
+    "noesis: grid/src/api/routes/immigration.ts",
+    "noesis: grid/src/api/routes/immigration-info.ts",
+    "noesis: grid/src/immigration/service.ts",
+    "noesis: grid/src/immigration/pass.ts",
+    "noesis: grid/src/immigration/border.ts",
+    "noesis: grid/src/api/portal/civic.ts",
+    "noesis: grid/src/api/routes/portal-nous-registration.ts",
+    "noesis: dashboard/src/lib/stores/border-store.ts",
+    "builder: packages/crewd/src/result/guide.js",
+    "builder: packages/model/src/catalog.ts",
+    "builder: packages/model/src/hall.ts",
+    "wiki: wiki/1-design/decisions.md",
+    "wiki: wiki/1-design/civic-architecture.md",
+    "design: spaces/hall.immigration.js"
+  ]
+}

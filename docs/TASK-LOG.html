@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Noēsis — Task & Discussion Log</title>
 <style>
@@ -9,8 +10,8 @@
     --bg:#0e1116; --panel:#161b22; --panel2:#1c222b; --bd:#2a313c;
     --tx:#e6edf3; --mut:#9aa7b4; --acc:#7ee787; --acc2:#79c0ff; --warn:#f0c674; --done:#56d364;
     --pend:#d29922; --blocked:#ff7b72;
-    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:"DM Sans","Inter Tight",sans-serif;
+    --sans:"DM Sans", "Inter Tight", sans-serif;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);line-height:1.55;font-size:15px}
@@ -64,7 +65,991 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · plan C: the plant rooms beside the power plant, wing F closed</h2>
+  <p class="sub">Class A (the move and the upgrade happen over time) and B (the room geometry and the re-laying). Operator, 2026‑12‑04: “Move to the centre”, “12 rooms”; relayed 2026‑12‑07: “tell studio to land plan C now”. Told the first Mac on the stack (#519, #529). Decision D‑V3‑53.</p>
+  <ul>
+    <li><b>Release A</b> (builder PR 126): <code>structure/plant.json</code>, four plant modules at the quarter turns beside the power plant, 12 parcels <code>P-01-d1</code>…<code>P-04-d3</code>; checker rule <code>structure.plant</code>; a parcel may have no zone (a closed shell: no room file, no open room, no definition). Skeleton upgrade, Genesis <code>502d5f7</code>.</li>
+    <li><b>The move</b>: run <code>s5ked4kfyca5</code>, Genesis <code>72accd4</code>: wing F’s nine rooms re-laid into the 12 plant rooms, 3,223 parts in, 3,255 out (32 long runs cut at a room end), none lost, invented or changed in total length (audit on the files read back); 27 parts added; the nine wing F room files deleted; the Power Hall feeds the modules with two feeders (13 in all, 19.68 of 32 MW). Run <code>q9i7vxgyl1im</code>, Genesis <code>14b008c</code>: three signs fixed.</li>
+    <li><b>Release B</b> (builder PR 127): wing F’s nine parcels closed by a skeleton upgrade, Genesis <code>8452f4c</code>; live checked twice: 127 parcels, 0 failed of 2,433, 118 definitions published again.</li>
+    <li><b>Checked</b> (models are models; only the tests run the code): P‑PLANT‑01…04 — TLA+ PlantMove 462,352 states, depth 14, with liveness; Lean <code>Plant.lean</code> 17 theorems; fast-check 10,000 cases × 10 seeds (1,000 for P‑PLANT‑04). P‑UPG‑04 — TLA+ ZoneClose 110,025 states and ZoneCloseLive; Lean <code>ZoneClose.lean</code> 6 theorems; fast-check 10,000 cases × 10 seeds. Each leg broken once and caught. Builder suite 786 passed, twice.</li>
+    <li><b>Not done</b>: wing F’s 109 hull parts that name a parcel still stand; the modules have no hull parts; the object meta index does not know the plant; the first Mac’s readers of the new rooms and the guide deploy are the first Mac’s (Noesis PR 393).</li>
+    <li><b>My errors</b>: I wrote a temporary test file into the builder’s main checkout (removed); the first move cut a crosswise pipe and split parts from their machine (fixed before any land); three published signs were wrong after the move (fixed by a second land); the first three CI runs of PR 126 failed on a 5 s test limit.</li>
+    <li>Wiki: <code>wiki/1-design/decisions.md</code> (D‑V3‑53), <code>wiki/2-concepts/city/grid.md</code>, <code>parcel-definitions.md</code>; report <code>docs/reports/genesis-space-definitions-2026-12-03</code>; viewer and map page copies in <code>docs/grids/</code>.</li>
+  </ul>
+  <h2>studio — 2026‑12‑07 · Genesis pass 16: halls, plant rooms, spine and hub hull</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker; no Grid, Brain, dashboard or builder code). Operator: “keep going genesis building”. The first Mac was told on the stack (#511).</p>
+  <ul>
+    <li><b>Measured first</b> (run <code>xrhhlxaqbt8k</code>, nothing landed): every non-home room is at 36–63% floor use; the 10 halls had no marking layer; the spine and hub hull had none of the hull kinds the wings got on 2026‑12‑06.</li>
+    <li><b>Built</b>, run <code>sy7hc634nd60</code>, 6 helpers, 17 lands, last <code>f145bb7</code>, append only, 993 parts: the 10 halls got an entry plate, keep-clear boxes, walkway lines and row letters (234 floor markings), the Power Hall 15 guard rails and a keep-clear box at each of the 12 feeders, the commons workshop rails at its machines, the commons market a goods bay with 6 crates; five wing F plant rooms went from 36–39% to 43% floor use with spares rows, repair benches and 10 battery banks; the spine (278→445) and hub (522→718 of 800) hull got status lights at docks and hatches, edge lights and relief vents.</li>
+    <li><b>Lead audit</b> on the files read back: every earlier part unchanged and in order in all 17 files; every new part labelled; 1 m walkway test on the five plant rooms 0 unreached before and after; no new hull part across a dock, hatch, dish, thruster, mast, beacon or radiator (least gap 0.30 m). <code>crew verify</code> OK twice; published 0 failed of 2,343; live open file checked twice at <code>f145bb7</code>, inside file 401, <code>/grids/map</code> 200.</li>
+    <li><b>Not built, and why</b>: truss columns in the Power Hall (the power zone’s catalog does not allow them); edge lights that follow the hub’s hoops round (the kind is at most 0.6 m across, so they run along the axis as dashes); one status light per service hatch on the hub (it would pass the 800-part limit, so one per ring of four).</li>
+    <li>Builder queue: <code>docs/build-queue.md</code> (builder PR 125).</li>
+  <h2>studio — 2026‑12‑07 · walkways in the halls; every parcel named on both sides of its wing</h2>
+  <p class="sub">Class B — the walkway rule’s scope (halls). Operator, 2026‑12‑07: “keep going build without my confirm until tomorrow”.</p>
+  <ul>
+    <li><b>Hall walkways</b>: the walkway check, run on the halls, found 36 gallery seats in the Polis chamber (rows 0.4 m apart) and one seat in the Civic Center with no 0.6 m walkway. Lead-only run <code>x8vqads8hwsv</code>, Genesis <code>9e46afd</code>: the four gallery rows stand 1.2 m apart (64 seats moved along x only) and the Civic Center reading table with its six seats stands 0.45 m further from its screen. Nothing added or removed. Builder PR 123 (<code>712d4eb</code>) then holds every hall to <code>interior.reach</code>, base halls included.</li>
+    <li><b>Verification</b>: P‑REACH‑06 (a hall’s file gets exactly the rule’s answer for its own room). TLA+ N/A (V‑9.2). Lean: <code>verdict_kind_free</code>, <code>verdict_room</code>, <code>verdict_none_iff</code>, built clean twice, no sorry/admit/axiom. Generated-input test through the real checker: 1,000 cases × 2 seeds (20261207, 7), all 18 halls. Each leg broken once and caught. The running crewd refuses the old gallery layout (checked with a dry run).</li>
+    <li><b>Both sides</b>: lead-only run <code>jmngdilj7h9w</code>, Genesis <code>f59d288</code>: each parcel’s address plate, status light and edge lights mirrored onto its wing’s other long side, append only, +481 parts (115 plates, 115 status lights, 251 edge lights). Draw 19.62 of 32 MW. Live checked twice: 0 failed, 115 definitions, inside file 401.</li>
+    <li><b>Report</b>: step 3b was already closed on 2026‑12‑06; the status row said otherwise and is corrected.</li>
+    <li><b>Errors (studio)</b>: one crew run (<code>oueggsj7vzej</code>) ended with nothing landed because the land command carried a wrong argument and was chained with the run’s end. The answer “9 plant rooms” sent to the first Mac (#501) was too fast and was withdrawn (#507).</li>
+    <li><b>Not done</b>: plan C. Since D‑MAP‑03 wing F’s rooms are 4 × 107.5 m, 3 × 143.3 m and 2 × 215 m; the chosen plan (four 107.5 m modules, three decks each, beside a 170 m spine section) holds 12 equal rooms, not these nine. It waits for the operator’s choice and for the first Mac’s “392 live”. The published checker count still shows 115 walkway results until the next land (the halls’ ten are added then).</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑06 · hull kinds and published parcel definitions (build plan steps 4 and 9)</h2>
+  <p class="sub">Class B — pure logic (the hull-parcel rule and the public projection of a definition). Operator: “keep going, build step 9 and step 4 hull kinds”. Decision D‑V3‑52.</p>
+  <ul>
+    <li><b>Builder</b> (PR 120 <code>0b3f1dc</code>, fix PR 121 <code>ce1b9ff</code>): five hull kinds (address plate, status light, edge light, vent grille, control gyro), the field <code>parcel</code> on a hull part, the checker rule <code>detail.parcel</code>, and <code>definitions</code> in the open station file (a home publishes its hull look only).</li>
+    <li><b>Crew run</b> <code>x47zbmf98zet</code> (lead and six helpers, one per wing): 7 lands, Genesis <code>d9b09b3</code>, +705 parts: 115 address plates, 115 status lights, 220 vent grilles, 251 edge lights, 4 control gyros. Earlier parts unchanged. <code>crew verify</code> clean twice. Live, checked twice: 2,333 checks, 0 failed; 115 definitions (52 homes with the five public keys only, 63 others with charter); inside file 401; draw 19.61 of 32 MW.</li>
+    <li><b>Verification</b>: P‑HULLPARCEL‑01…04 and P‑PUBDEF‑01…03. TLA+ N/A (V‑9.2, pure functions). Lean: <code>HullParcel.lean</code>, <code>PublicDefs.lean</code>, built clean 3 times, no sorry/admit/axiom. Generated-input tests: 1,000 cases per property × 2 seeds on the real code. Each leg broken once on purpose and caught.</li>
+    <li><b>Viewer page</b>: <code>docs/grids/index.html</code> rebuilt by a three-way merge (hand edits kept); it now draws the five hull kinds, and also the seven interior kinds of pass 15 and the per-deck cut, which the live page had not drawn since pass 15 (studio’s miss). Reaches the site only with a guide deploy; none was made.</li>
+    <li><b>Wiki</b>: new page <code>wiki/2-concepts/city/parcel-definitions.md</code>; decision D‑V3‑52; links from the Grid page and the concepts index. Report status rows 4 and 9 updated (HTML and Markdown).</li>
+    <li><b>Errors (studio)</b>: the first publish sent no definitions, because the loader read the store’s files as objects while the store hands them over as JSON text; the test had the same wrong assumption. Fixed in PR 121 with a regression test. crewd was restarted twice without first checking for another session’s run.</li>
+    <li><b>Not done</b>: <code>frozen</code> at purchase (no sale signal from the Grid); the other step‑4 fields (pitch, phase, bundle, split, trim, chamfer; exterior block style, tier, parcel); the dashboard and the Rust view do not draw the new kinds (first Mac’s code); plates and edge lights are all on one side of each wing; published shell fields are still named <code>windowPitch</code> and <code>windowSplit</code>, which does not fit D‑V3‑50’s wording. The first Mac was told on the stack (#497) and did not answer before the publish.</li>
+  </ul>
+  <h2>first — 2026‑12‑06 · wiki tables were silently dropping text</h2>
+  <p class="sub">Class B (a parser added to <code>scripts/check-wiki.mjs</code>); the page fix itself is Class C.</p>
+  <ul>
+    <li><b>Fault</b>: D‑MIND‑10 to D‑MIND‑15 had three cells under a two-column header, so their status text never reached noesiis.com/wiki/1-design/decisions/. It is now inside the Decision cell. No other wiki page had the fault. D‑PQC‑03, counted first as a seventh, renders in full: its pipes are inside code spans.</li>
+    <li><b>Guard</b>: <code>check-wiki.mjs</code> now fails on such a row (<code>scripts/lib/wiki-tables.mjs</code>, a port of MkDocs’ row splitter; identical to it on 200,000 generated rows).</li>
+  </ul>
+  <pre>Class: B
+Property        TLA+            Lean (WikiTables.lean)   PBT (cases × seeds)             Mutation caught
+P-WIKITBL-01    N/A (V-9.2)     joined_split             1,000 × 2 and 10,000 × 1        PBT
+P-WIKITBL-02    N/A (V-9.2)     split_code               1,000 × 2 and 10,000 × 1        PBT, Lean
+P-WIKITBL-03    N/A (V-9.2)     overflows_iff            1,000 × 2 and 10,000 × 1        PBT
+Not verified: the Lean model takes backtick runs and escaped pipes as already tokenised; the tokenising is covered by the tests only.</pre>
+
+  <h2>studio — 2026‑12‑06 · Genesis power budget measured (build plan step 8)</h2>
+  <p class="sub">Class C — no logic changed (a measurement of the live model with the checker’s own energy functions; nothing landed). Operator: “keep going, build next step”.</p>
+  <ul>
+    <li><b>Measured</b>: lead-only run <code>ekx1o1zc396j</code> read all 276 model files at Genesis <code>f8e7d21</code>; computed twice, same figures. Draw 19.58 of 32 MW (61%; the plan’s limit is 90%, 28.8 MW). Heat 55.94 of 81.14 MW (69%). Reserve 47.2 h (0.5 h needed). 12 feeders: wing A 1.21, B 0.92, C 0.60, D 1.17 of 6 MW each; wing E 3.73 of 12 MW; wing F 7.54 of 12 MW; hub 4.29 of 6 MW (the heaviest share, 72%); the two spine sections 0.06 MW each. The areas sum to the total. Whole check: 2,323 results, 0 failed, 115 of them <code>interior.reach</code>.</li>
+    <li><b>Against the plan</b>: the plan budgeted about +0.94 MW over 20.32 MW; the station now draws less than at plan time (19.58 MW), after the thinning of the packed rooms. Wing E is below 12 MW as required.</li>
+    <li><b>Report</b>: the status table of <code>docs/reports/genesis-space-definitions-2026-12-03</code> (HTML and Markdown) now shows steps 5 to 8 done.</li>
+    <li><b>Not done</b>: step 9 (publish and freeze the definitions) and the hull kinds of step 4 change what is published; they wait for the first Mac’s ok (stack #476, asked again in #488). Plan C also waits (#387). The hub feeder is the nearest to its rating (72%); nothing was done about it.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑06 · checker rule interior.reach: a walkway to every part (build plan step 7)</h2>
+  <p class="sub">Class B (pure logic in the builder’s checker; no Grid, Brain or dashboard code changed). Operator: “keep going, build step 7 walkway checker rule”.</p>
+  <ul>
+    <li><b>Rule</b>: in a parcel room, every part standing on the floor can be walked up to from the entry door. A 0.1 m floor grid anchored on the room’s walls; doors open walls; a part is reached when a walkway cell lies beside it with no wall nearer, or (not a seat) through a reached seat. A straight 0.6 m passage is always found; a gap under 0.45 m never counts; between the two it depends on the grid. Parts whose underside is at or above 2 m are overhead. The 10 halls are not held to the rule.</li>
+    <li><b>Shipped</b>: builder PR <a href="https://github.com/ASKKPOP/noesis-grid-builder/pull/117">ASKKPOP/noesis-grid-builder#117</a>, merged as <code>4160b21</code>; crewd restarted on it. A dry run with a walled-in desk was refused with <code>interior.reach</code> and reverted (run <code>o7szs9nwmzd1</code>, nothing landed, verify OK twice). All 115 parcel rooms pass at Genesis <code>f8e7d21</code>, measured twice. The live report shows the new rule after the next land.</li>
+    <li><b>Verification (V‑11)</b>: P‑REACH‑01 … 05. TLA+ <code>Reach.tla</code>: 3 × 3 grid, every blocked set with every start set, every queue order, 5,130,395 distinct states, 2 clean runs (Sound, Exact, TakenClosed, Terminates, WalledInNotReached, DoorReachesInside, Monotone, AllFreeReached). Lean <code>Reach.lean</code>: <code>lake build</code> clean twice, no sorry/admit/axiom (walk_free, walk_closed, walk_least, flood_sound, flood_exact, walled_in_not_reached, door_reaches, walk_mono, reached_mono, walk_iff_chain, connected_all_walk). fast-check on the real rule against an independent search: 5 properties × 1,000 cases × 2 seeds; whole suite 730 tests, twice. Each leg was broken once on purpose and caught. The models do not hold the geometry (which cells a part blocks, beside, door openings); Lean does not prove termination; only the tests run the distance arithmetic, and their search shares the stated formulas with the rule.</li>
+    <li><b>Errors of mine</b>: (1) a first, too strict version of the rule failed exact 0.6 m gaps, and I ordered a crew fix of 8 rooms against it (run <code>7vlyuf0wf1ud</code>, 56 parts moved 0.05 m); with the rule corrected the rooms passed as they were, so I put all 8 back (<code>f8e7d21</code>); the station is unchanged. (2) My scratch clone shared <code>node_modules</code> with the main checkout, so the store and crewd tests ran against the old checker and my “730 passed” before the PR was not true for them; CI caught it (their shared home fixture had a reception behind a closed corridor wall), fixed in the same PR. (3) The rule made two generated-input tests pass their 30 s limit on CI; the flood was made about twice as fast and the limit set to 120 s. The rule adds about 2 ms to the check of one large room.</li>
+    <li><b>Not done</b>: the build plan’s first half of step 7 named 18 rooms failing a 0.6 m reach; under the final rule no room fails, so nothing was rebuilt. Halls are not covered. Steps 4 (hull kinds), 9 (publishing definitions) and plan C still wait for the first Mac’s ok.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑06 · Genesis pass 15: structure and work layer (build plan steps 5–6)</h2>
+  <p class="sub">Class C (Genesis model content landed through the builder’s checker; no Grid, Brain, dashboard or builder logic changed). Operator: “build genesis left all build without my confirm by crew with crew build plan”. The first Mac was told on the stack (#476).</p>
+  <ul>
+    <li><b>Plan</b>: the build plan in <code>docs/reports/genesis-space-definitions-2026-12-03</code>. Steps 5–6 use the seven part kinds merged in builder PR 112. Survey before the run: the 63 upper-deck rooms already carried them, the 52 deck‑1 rooms had none, and no room had its parcel plate.</li>
+    <li><b>Built</b>: crew run <code>9ikiqx3i4tlg</code>, 6 helpers (one per wing), 22 lands, last <code>dd6f0cc</code>, append only: 1,266 parts in the 115 parcel rooms (602 floor markings, 398 guard rails, 151 crates, 66 truss columns, 30 fans, 14 conveyors, 5 gantry cranes). Every room has one “Plate &lt;parcel id&gt;” at its door; homes get markings only, outside the chamber; offices bay letters and lanes; deck‑1 market halls a loading bay; deck‑1 workshops rails, a goods bay, a conveyor, fans and a crane where a 10 × 6 m floor is clear; deck‑1 plant rooms rails, fans, spares and truss columns.</li>
+    <li><b>Lead audit, fixed in the run</b>: 145 unlabelled parts in wing E; a bay letter painted under a platform (B‑06‑d2); robot arms closed in by their rails (E‑06‑d1) and a rack and crates cut off (E‑02‑d1); 19 new rails in three plant rooms where no 1 m walkway reaches (removed).</li>
+    <li><b>Checked</b>: every earlier part unchanged and in order in all 125 interior files, twice; 1 m walkway test from the entry door (0.1 m grid) with no earlier solid part losing its walkway and every new one reached, twice; <code>crew verify</code> OK twice (22 commits, 0 problems); live <code>genesis.json</code> twice at <code>dd6f0cc</code>, 115 parcels, 0 failed of 2,214, inside file 401, <code>/grids/map</code> 200. Draw 19.58 of 32 MW; heat 55.94 of 81.14 MW; reserve 47.2 h.</li>
+    <li><b>Errors of mine</b>: the first run (<code>g664erzwyqk2</code>) landed nothing because I set its tool-call cap to 400 as if per helper (it is for the whole run); my first walkway test took its grid origin from the items and flagged C‑02‑d1 wrongly, shown by the helper and corrected.</li>
+    <li><b>Not done</b>: build plan step 7 (the walkway test as a checker rule; today it is the lead’s script); step 4’s hull kinds and fields, step 9 (publishing the definitions) and plan C (wing F’s plant to the centre) change the published shape and wait for the first Mac’s ok (#387, #476). The report’s “Build plan” status line is not yet updated. Builder queue: builder PR 116.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑06 · the Nous app says what a waiting Brain waits for</h2>
+  <p class="sub">Class B (pure logic in the Mac app). Operator: a Chat screenshot of “The Brain is not answering on port 8791. Is it running?”, then “Yes, fix it”.</p>
+  <ul>
+    <li><b>Found</b>: the Brain was running. On a Grid it opens its port only after enrolling, and <code>did:noesis:hermes</code> had no approved registration, so it was waiting and said so in <code>brain.log</code>. The app only knew that nothing answered.</li>
+    <li><b>Changed</b>: <code>BrainWait</code> (<code>apps/nous-mac/Sources/NousMac/BrainExit.swift</code>): when nothing answers on the port, the Brain is running and its newest <code>[Brain]</code> line says it waits, Chat shows that line. Every other error is shown as before. The other screens’ “not answering yet” notice is unchanged.</li>
+    <li><b>Decision (studio)</b>: the reason is read from the Brain’s log, not from a new Brain route: the Brain has no port open while it waits, so there is nothing to ask.</li>
+    <li><b>Docs</b>: <code>verification/PROPERTIES.md</code> (P-APPWAIT-01), <code>apps/nous-mac/README.md</code>, wiki <code>4-reference/handbook.md</code>.</li>
+    <li><b>Not done</b>: the operator still has to register hermes in the Portal; sophia is refused with <code>brain_key_not_enrolled</code>. The installed app was not rebuilt.</li>
+  </ul>
+  <pre>Class: B
+Property        TLA+                         Lean (theorem)                                   PBT (cases × seeds)   Mutation caught
+P-APPWAIT-01    N/A (V-9.2) pure function    BrainWait.lean: reason_is_a_waiting_brain_line,  1,000 × 2             Lean: yes (4 errors); PBT: yes (563 and 126 failures)
+                                             reason_append, explain_usual, explain_reason
+Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twice (3 skipped: they need a live Grid or a folder of cards).</pre>
+
+  <h2>studio — 2026‑12‑06 · Genesis upper decks rebuilt after the per-deck floor plan</h2>
+  <p class="sub">Class C (Genesis model content landed through the builder’s checker; no Grid, Brain, dashboard or builder logic changed). Operator: “what status Genesis build?”, then “Yes, ask and build”. The first Mac was told on the stack (#461); its hold (#437) was until the per-deck plan was posted, which is merged (builder PR 113).</p>
+  <ul>
+    <li><b>Before</b>: the skeleton upgrade <code>229535d</code> (each floor its own rooms: 115 rooms) had retired 41 upper-deck rooms and 104 fit-outs, so all 63 deck‑2 and deck‑3 rooms were empty shells of new sizes.</li>
+    <li><b>Built</b>: crew run <code>njom28olqf8r</code>, 6 helpers (one per wing), 11 lands, last <code>7d8b057</code>: 63 rooms, 14,667 parts, each from its space definition: 28 homes (wings A, D), 10 offices (B), 10 market halls (C), 10 workshops (E), 5 plant rooms (F).</li>
+    <li><b>Lead audit</b> (the checker has no rule for these; run twice on the files read back from main): a 1 m walkway to every solid part and clear floor at every door: 11 crates with no way to them in F‑02‑d3, removed; home Development Bays were 12–38% of the floor, rebuilt to 40.1–41.2%; the three Work Card ateliers’ nine sheets carry the stage names of D‑WORK‑02; look-alike homes re-planned (the most alike pair was 66% the same, now 12%). The audit was seen to fail before the fixes (107 flags, 96 of them reading carrels that are reached through their seat and left as built).</li>
+    <li><b>Checked</b>: <code>crew verify</code> OK twice (11 commits, 0 problems); live <code>genesis.json</code> twice at <code>7d8b057</code>, 115 parcels, 0 failed of 2,212; inside file 401; draw 17.69 of 32 MW, heat 50.55 of 81.14 MW, reserve 42.3 h.</li>
+    <li><b>Passes 12 and 13</b> (operator: “keep going genesis building”, “until build all”), run <code>y3030t6ca4ce</code>, 12 lands, last <code>b127c01</code>: the hull detail of decks 2–3 now follows the new rooms (each of the 63 has its own access hatch and the masts and beacon its definition asks for; parts named after retired rooms removed; nothing outside those bands changed); 24 thin rooms topped up append-only with 2,602 parts to deck‑1 floor use (offices 47–59%, market halls 48–50%, workshops 47–50%, plant rooms 36–40%). Step 3b is closed: wing D’s deck‑1 homes and C‑04‑d1 have their masts and beacons. Lead audit twice; <code>crew verify</code> OK twice; live twice at <code>b127c01</code>, 0 failed of 2,220; draw 19.43 of 32 MW, heat 55.51 of 81.14 MW, reserve 47.6 h. The upper decks hold 17,269 parts.</li>
+    <li><b>Pass 14</b>, run <code>ms3bfmzmllhm</code>, 5 lands, last <code>fde0271</code>: 176 places where a hatch, mast, beacon, dish or thruster stood across a louvre row on a wing’s long side are now 0 on all six wings (lead audit twice). 46 parts moved clear; where the part must stay, 89 louvre rows were trimmed, 752 m of 15,697 m (4.8%; wing B 366 m). <code>crew verify</code> OK twice; live twice at <code>fde0271</code>, 0 failed of 2,210.</li>
+    <li><b>Decision (studio, on the operator’s “do without confirm”)</b>: the builder checker’s <code>form.no_new_window</code> is not changed and the trimmed 752 m is not put back. Louvre rows are hull <code>window_row</code> parts, kept under D‑V3‑50 only until itemised entries replace them; P‑FORM‑01 forbids raising them above main by count or by length, so a restore would weaken the property. My earlier proposal to restore them was wrong.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 114). No wiki page states the upper decks’ fit-out, so the wiki is unchanged.</li>
+    <li><b>Not done</b>: Stood in for by a labelled existing kind, because the catalog lacks them: windows (hull camera screen), the archetypes’ imported parts, tables in the shopping zone.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑06 · doors in every room, and the design problems the operator ruled on</h2>
+  <p class="sub">Class C (report designs, text and renderer; a builder data figure and the script that sets it; no Grid, Brain or builder runtime logic changed). Operator answers to the design problems found in the detail sections: zone tax “charge tax”; power figures “by your recommend”; refused parts “we need discuss more detail”; doors “yes need door … so build door” (reverses the 2026‑12‑04 no-door rule, so the inside reads clearly); immigration entry_gate “do”; Power Hall wording “agree”.</p>
+  <ul>
+    <li><b>Doors</b>: new kit part <code>K.door</code> (renderer and checker): open at the near end as a slim lit frame, shut at each private part as a tinted see-through door, across the room, on a side wall or in a lengthwise wall. The checker now requires a door need in every design and allows 13 needs (12 plus the door); KIT.md rule rewritten. Six agents placed doors in all 61 designs; three more restored every need the first pass had merged or relabelled to fit the old cap, so the door is purely additive (checked by a diff against the committed designs).</li>
+    <li><b>Immigration Center</b>: an <code>entry_gate</code> at the end of each of its four lanes, a door from the dock and a door on into the Grid. <b>Power Hall</b>: “120 MW of heat, enough for 42 MW of electric power; the turbines make 32 MW”.</li>
+    <li><b>Power</b>: each type’s hand-written <code>powerKW</code> was 10–100× below its parts’ draw. Builder PR 111: <code>scripts/archetype-power.ts</code> sets it to the largest built room’s draw by <code>energy.ts</code> (per-part figures unchanged), <code>--check</code> guards drift. The 50 parcel types’ detail sections now state the built range.</li>
+    <li><b>Checked</b>: design checker 61/61 and details checker 61/61, twice; the door rule failed all 61 before the doors; HTML rebuilt twice, same bytes; browser sweep of 156 parcels twice and 11 halls, every page with the six sections and a door, no console errors. Builder: <code>--check</code> failed before and passed twice after; model tests 61/61 twice.</li>
+    <li><b>Refused parts</b> (59 of 61 designs, 81 distinct parts), on the operator’s ok to studio’s recommendation: 66 one-off parts are drawn as an existing kind (mapping in the commit); the builder gains 7 kinds and wider zone lists in a builder PR held for the first Mac’s ok; the design checker now refuses any part kind the builder does not have (shown able to fail on a broken copy).</li>
+    <li><b>Not done here</b>: charging zone tax (first Mac, asked on the stack).</li>
+  </ul>
+  <h2>studio — 2026‑12‑05 · six detail sections for every space in the space-definitions report</h2>
+  <p class="sub">Class C (report text and its renderer; no Grid, Brain or builder logic changed). Operator: “Update more detailly each type space … 1. what function, 2. what required, 3. design &amp; what build inside, 4. how can access via Nous, 5. who’s work in there, 6. extra”, done by subagents.</p>
+  <ul>
+    <li><b>Added</b>: <code>.planning/research/genesis-space-definitions/spaces/details/&lt;id&gt;.json</code> for all 61 spaces (50 parcel types, 11 halls): what the space does, what it requires, its design and what is built inside, how a Nous gets in and uses it, who works there, and more to know, with sources. The report shows them under each type’s needs and zones (<code>demo.js</code> <code>detailHTML</code>, <code>report.py</code>), and the Markdown twin lists them (<code>spaces/listing.mjs</code>).</li>
+    <li><b>How</b>: one fact-sheet agent read the Grid’s code (border, land, roles, work, market, civic offices, power); six agents wrote one zone each; three fresh agents tried to refute every claim against the code and made about 160 fixes (inside routes called public, staff entry, both sides confirming a sale, open_deck passed by a Nous vote, no zone tax taken on any sale yet).</li>
+    <li><b>Checked</b>: new <code>spaces/details-check.mjs</code> (shape, word limits, starter parts must be the space’s own objects, banned words, Ousia as money, sources) 61/61 twice, shown able to fail on a broken copy; the design checker 61/61 twice; in the browser all 167 parcel and hall pages show the six sections, 61 distinct texts, no console errors.</li>
+    <li><b>Seen, not changed</b>: archetype <code>powerKW</code> figures are far below the checker’s per-part draw (e.g. Data Hall ~700 kW vs 30 kW); many plant-room and hall parts are not in the builder’s zone part lists; the builder requires a door part the operator rule forbids.</li>
+  </ul>
+  <h2>studio — 2026‑12‑05 · the space-definitions report brought up to date</h2>
+  <p class="sub">Class C (report text). Operator: “update fully again” the report at #A-01-d3.</p>
+  <ul>
+    <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
+    <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 112 — 2026‑12‑07 · the running Rust Brain uses NOUS.md and skill files (D‑MIND‑12, D‑APP‑08)</h2>
+  <p class="sub">Class A (behaviour over time: prompts and tool lists across a run of calls). Parent session: wire <code>home.rs</code> into the running Brain.</p>
+  <ul>
+    <li><b>Home</b>: <code>main.rs</code> reads <code>NOUS_HOME</code> once at start (<code>load_home</code>) and keeps it on the Brain; a change is read at the next Brain start.</li>
+    <li><b>Prompts</b>: one helper, <code>Brain::with_home</code>, adds the home layer last and once at every model call with a system prompt: chat, chat_without_tools, decision, economic, property, social, work_think, and once per tool loop in <code>run_tools_with</code> (chat stream turn, research cycle, work_act, use_grid). No prompt builder composes.</li>
+    <li><b>Exception</b>: the conversation cycle (a reply to a human on the Grid) gets no home layer, so another person cannot draw out the owner’s NOUS.md or skill list (P‑NOUSMD‑04).</li>
+    <li><b>Skill tool</b>: <code>WithSkill</code> offers <code>Skill</code> first in every tool loop when the home has a skill, in place of any other tool of that name; <code>GET /local/tools</code> lists it as kind <code>own</code>. A Skill read alone does not make use_grid remember “Used my Grid” (P‑SKILLFILE‑05; the P‑CYCLEGRID‑04 sentence now says so).</li>
+    <li><b>No home</b>: without <code>NOUS_HOME</code>, or with an empty home, every prompt and tool list is byte-identical to before (checked request by request).</li>
+    <li><b>Left</b>: economic, property and work_think are covered by the source check, not by a property test; the Mac app’s Skills screen does not say a change waits for the next Brain start; <code>CycleGrid.tla</code> does not model Skill.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ HomeWired.tla        Lean NousHomeWired.lean                                   PBT (cases x seeds)  Mutation caught
+P-NOUSMD-03     HomeOnceLast              nousmd_03_once, nousmd_03_last, nousmd_03_no_home,       1,000 x 2            TLA+ (decision hands use_grid a composed prompt), Lean (hypothesis dropped),
+                                          nousmd_03_twice_is_wrong                                                       PBT (same; source check)
+P-NOUSMD-04     NoHomeToStrangers         nousmd_04_conversation                                    1,000 x 2            TLA+, PBT (conversation composes; tick test and source check)
+P-SKILLFILE-02  OnlyByName                (P-SKILLFILE-02 theorems, NousHome.lean)                  1,000 x 2            TLA+ (a body enters on any Skill call)
+P-SKILLFILE-04  SkillOffered              skillfile_04_once, skillfile_04_first, skillfile_04_no_skill 1,000 x 2         TLA+ (no shadowing), PBT (no shadowing; /local/tools without WithSkill)
+P-SKILLFILE-05  SkillAloneIsNotGridUse    skillfile_05_skill_alone, skillfile_05_grid_call,         1,000 x 2            TLA+ (old rule), Lean (hypothesis dropped), PBT (old rule)
+                                          skillfile_05_no_home
+TLC bounds: 1 skill, 2 asked names, 3 turns per loop, 3 prompt parts, every home kind: 98,312 states generated, 49,968 distinct, depth 16, 2 clean runs.
+Lean: lake build clean twice from an empty build folder; no sorry, admit or axiom; #print axioms lists only propext, Quot.sound, Classical.choice.
+PBT: home_wired_properties.rs (decision + use_grid + research, a Grid tick, a stateful run of chats, a source check of every call site) on the real Brain
+with a fake model, the same steps run with and without a home; home_properties.rs and skills_properties.rs unchanged and green. Seeds 20261207 and 4242.</pre>
+
+  <h2>Session 111 — 2026‑12‑06 · connectors from chat (P-CHATCONN-01…03)</h2>
+  <p class="sub">Class A (behaviour over time: ask, confirm on the next turn, apply). Operator: build the connectors-from-chat PR, the last open gap of step 04 of the chat control plan (D-MIND-16 said "connectors are not changed from chat").</p>
+  <ul>
+    <li><b>Built</b>: two stream-only own tools in both Brains, <code>my_connector_add</code> and <code>my_connector_remove</code> (<code>brain/src/noesis_brain/tools/own.py</code>, <code>brain-rs/server/src/own_tools.rs</code>), after <code>my_settings_set</code> and shaped like it: the tool checks the input (name, one of package or command, args, secret <i>variable names</i> only, allow patterns), changes nothing, and asks the owner; the next stream turn whose text is exactly <code>Yes, change it</code> sends one <code>connector</code> event with no model call. One pending slot per Brain shared with settings. The Mac app (<code>ChatActions.swift</code> <code>ChatConnector.apply</code>, <code>AppModel.applyChatConnector</code>) writes <code>mcp.json</code> through the existing pure <code>Connectors</code> functions, opens the Add connector sheet prefilled when the connector needs secrets (nothing is written until the owner types the values), deletes only the removed connector's own secrets, says one line in the chat and restarts a running Brain. Spec: <code>docs/superpowers/specs/2026-12-06-connectors-from-chat-design.md</code>.</li>
+    <li><b>No secret value through chat</b> (P-CHATCONN-02): the tools take <code>[A-Z_][A-Z0-9_]{0,63}</code> names, each once; the question and the event carry those names and never a value.</li>
+    <li><b>Python first</b>: the fixture <code>brain/parity/fixtures/grid_chat.json</code> was re-recorded (new scenario <code>off_grid_stream_connector</code>; the two new tool specs appear in every stream tool list); Rust replays it byte for byte.</li>
+    <li><b>Mistakes on the way</b>: on both Brains the "accept a lowercase secret name" mutant was first unreached because every generated bad secret failed for another reason; the generators gained names that start like a valid one (<code>Ghp_abc123</code>, <code>_token</code>) and the mutant then fails on every seed. The Swift sheet split a prefilled arg that held a space; it now keeps the asked args exactly.</li>
+    <li><b>Merged with PR 406</b> (connector on/off from chat, another session, same day): <code>my_settings_set</code> keeps <code>connector_on</code> / <code>connector_off</code> and now points at <code>my_connector_add</code> / <code>my_connector_remove</code> for adding and removing; both go through the one <code>propose</code> slot; the fixture <code>grid_chat.json</code> was re-recorded from Python after the merge and every leg rerun (seed 31337).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ ChatConnector.tla                                   Lean ChatConnector.lean                                          PBT (cases x seeds)                      Mutation caught
+P-CHATCONN-01   OnlyOnStream, OnlyRightAfterAsking, OncePerQuestion,      shown_only_on_yes, once_per_question, unstreamed_does_nothing,   Python 1,000 x 3 (101, 202, 4242)        Python and Rust (accept a lowercase yes); TLA+ (Confirm applies an add with secrets at once)
+                AwaitingWasShown, FileChangesOnlyAfterShown               ask_replaces_pending                                             Rust 1,000 x 3 (1207001, 99887766, 4242)
+P-CHATCONN-02   NoValueInChat                                             validSecret_* (7), invalid_secret_refused,                       Python, Rust as above                    Python and Rust (accept a lowercase secret name); Lean (weakened validSecret)
+                                                                          event_secrets_are_validated
+P-CHATCONN-03   AddWithSecretsWaitsForTyping, RemoveKeepsShared,          add_listed_refused, add_with_secrets_waits,                      Swift 1,000 x 2 (CHATCTL_SEED 1, 2)      Swift (a removal deletes every referenced secret: 37 failures; an add with secrets returns .written)
+                RemoveDeletesOnlyOwn, TypeOK                              add_written_keeps_others, remove_unlisted_refused,
+                                                                          remove_keeps_shared, remove_deletes_only_own
+TLC bounds: 2 connector names, 2 secret names, 2 values, 7 turns, CHECK_DEADLOCK FALSE: 38,797,152 states generated, 7,178,504 distinct, depth 11, 2 clean runs. Lean: 17 headline theorems (21 with helpers), lake build clean twice, no sorry, standard axioms only.
+Property tests: Python 2 seeds by the worker + seed 4242 by me, Rust 2 seeds + 4242, Swift 2 seeds; every planned mutant caught on each leg. Parity: grid_chat.json re-recorded, Rust grid_chat_parity replay passed (byte-identical). Gates: check-verification.mjs OK (462 properties), check-wiki.mjs clean.
+Not verified: the installed app and the sheet's live behaviour (pure functions tested only); production. tool_start lines and the chat journal still repeat the model's raw input, so a value the model types is shown and journaled even though the tool refuses it. The TLA+ model abstracts the input checks (it takes any name and secret set the constants allow) and the Lean model does not run the real JSON parsing; only the property tests run the code.</pre>
+  <h2>Session 110 — 2026‑12‑06 · a voted rate survives a restart; no hole in the audit chain (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (tax, voting, audit chain). Two gaps left after Sessions 108–109.</p>
+  <ul>
+    <li><b>Rates</b>: the numbers a vote sets (upkeep rate, zone tax, important-job budget) were memory only. They are now stored first (migration 107); the vote stays open until then, and a restart keeps them.</li>
+    <li><b>Audit hole</b>: a passed bill with no id was recorded with no actor, which MySQL cannot store. It is now recorded under its proposal id.</li>
+    <li><b>Left</b>: no live vote was run on production; a later change of a default rate in the code does not override a voted value; the TLA+ model covers a constant as a set-only law id, not as its own variable.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean       PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-06    Synced, OnlySavedInForce,           constants_kept          10,000 x 10          PBT (applied before stored; tally does not store),
+                TalliedWasSaved                                                                  TLA+ and Lean (failed write applied)
+P-LAWSHAPE-03   LawShape (records named)            record_named            10,000 x 10          PBT, TLA+, Lean (unnamed record)
+Real MySQL 8.0: migrations to 107; a rate set by a real vote is in force after a restart and the audit chain verifies.</pre>
+
+  <h2>Session 109 — 2026‑12‑06 · a law that cannot be stored is not made; a config edit wins (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (zone law, voting). Operator: “fix” the two limits of Session 108.</p>
+  <ul>
+    <li><b>Failed writes</b>: every law change is written first and made only if that worked. A vote stays open until its law is stored; an operator change is refused with <code>law_not_saved</code>.</li>
+    <li><b>Config edits</b>: each row records the founding law it was made over (migration 106); an edit made later wins and the row is marked superseded, kept and logged.</li>
+    <li><b>Also</b>: a bill the table could never hold (id over 255 characters, half a surrogate pair, nesting past 64) is no longer a law, or its vote would stay open for ever.</li>
+    <li><b>Left</b>: a crash exactly between storing a passed law and closing its vote recounts the vote on the next boot; a config override is logged on the server, not in the audit chain.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean                  PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-01..03 Synced                              kept_after_any_changes             10,000 x 10          TLA+, PBT (changes not one at a time)
+P-LAWKEEP-04    OnlySavedInForce, TalliedWasSaved    unsaved_changes_nothing            10,000 x 10          TLA+ (failure applied, vote closed unsaved), PBT (applied before saved, vote closed unsaved)
+P-LAWKEEP-05    StaleNeverApplied, Synced            edit_wins, edit_wins_for_good      10,000 x 10          TLA+ (edit ignored, not marked), Lean (not marked), PBT (both)
+TLC bounds: 2 ids, 2 versions, 3 changes, 3 restarts, 2 config edits, 1 failed write: 567,989 states generated, 165,992 distinct, 2 clean runs.
+Real MySQL 8.0: migrations to 106; restarts, a refused unsaved law, a config edit and its undoing (check-governance-real-mysql).</pre>
+
+  <h2>Session 108 — 2026‑12‑06 · a law survives a Grid restart (D‑LAW‑01)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (zone law, voting). Operator: “Yes, fix it”.</p>
+  <ul>
+    <li><b>Cause</b>: the law engine was memory only. A restart or deploy returned to the config’s founding laws: laws passed by vote or added by an operator vanished, and repealed founding laws came back.</li>
+    <li><b>Fix</b>: table <code>grid_laws</code> (migration 105) and <code>logos/law-store.ts</code>; every boot reads it over the founding laws; the enactment is stored before <code>law.triggered</code>.</li>
+    <li><b>Limits</b>: a failed write is only logged; laws changed before this deploy are not recovered; a stored law shadows a later config edit of the same founding id.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla           Lean LawKeep.lean                               PBT (cases x seeds)   Mutation caught
+P-LAWKEEP-01    Synced, Whole              kept_after_any_changes, boot_twice              10,000 x 10           TLA+, Lean, PBT (amend / repeal not kept)
+P-LAWKEEP-02    Whole, Prefix              kept_after_any_changes, restart_gives_a_prefix  10,000 x 10           TLA+ (newest write first), PBT (writes out of order)
+P-LAWKEEP-03    RemovedStaysRemoved        removed_stays_removed                           10,000 x 10           TLA+ (removal reads as founding), PBT (boot ignores removals)
+P-LAWKEEP-04    Whole (ids not lost)       next_change_repairs                             fixed case            TLA+ (a failed law is never written again)
+TLC bounds: 2 ids, 2 versions, 5 changes, 2 restarts, 2 failed writes: 3,047,219 states generated, 1,247,629 distinct, 2 clean runs. Lean: lake build clean, no sorry, standard axioms.
+Real MySQL 8.0: full migration chain to 105; enacted, amended and repealed laws the same after two restarts (check-governance-real-mysql).</pre>
+
+  <h2>Session 107 — 2026‑12‑06 · the offline action queue of a Rust Nous (P4 PR 9)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (events a Nous sends to its Grid). Operator: keep going through the approved Rust Grid ticks order; PR 9 is the last, optional piece.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/queue.rs</code> as Python's <code>wire/queue.py</code> and <code>GridWireClient.post_actions</code>, <code>_enqueue_all</code>, <code>_maybe_replay</code>: a batch the Grid did not take (transport error or 5xx) is kept, one SQLite row per action; after the next batch the Grid takes, the kept rows go through <code>/api/v1/brain/events/batch</code>, oldest first; a 4xx is said and dropped. Every post goes through <code>GridLink::post_actions</code>, so the tick body, mind, tool cycle and chat relay all use it. The file is <code>&lt;data folder&gt;/wire-queue.db</code> (Python: <code>SOCKET_DIR</code>).</li>
+    <li><b>Python first</b>: <code>brain/scripts/parity_wire_queue.py</code> → <code>wire_queue.json</code> (300 keys, 20 queue scripts at caps 1–8, the real 10,000 cap, 52 post scripts with restarts); recorded twice, same bytes. Rust replays all of it.</li>
+    <li><b>It can lose events, by design</b> (said, not hidden): the cap evicts the oldest; a duplicate at the cap still evicts one row; the Grid records a key before it dispatches, so a failed dispatch is not retried; a batch the Grid took whose answer was lost is sent again. No property says "never loses".</li>
+    <li><b>Mistakes on the way</b>: my first Python property test had an unfinished helper and, with a mutant that did not delete acknowledged rows, the real replay loop never ended (fixed with a read counter that fails the case instead of hanging); a cleanup glob <code>M*.tla</code> deleted three real specs (MacGoogle, MapPanHold, McpGate) and I restored them with <code>git checkout</code> (nothing lost, caught before any commit).</li>
+  </ul>
+<pre>Class: A
+Property      TLA+ WireQueue.tla                              Lean WireQueue.lean                                    PBT (cases x seeds)             Mutation caught
+P-WIREQ-01    NoStaleSend                                     ack_removes, ack_keeps_rest, ack_distinct              Python, Rust 10,000 x 10        TLA+ (ack deletes nothing), Lean (ack keeps all), Python (ack_does_nothing), Rust (ack_not_deleted)
+P-WIREQ-02    Accounted                                       restart_keeps_rows                                     Python, Rust 10,000 x 10        TLA+ (restart clears), Python (restart_clears), Rust (restart_clears)
+P-WIREQ-03    CapKept, TypeOK, NoDuplicateRows, EvictedOldest  keep_length_le, keep_below_cap, keep_drops_head_only,    Python, Rust 10,000 x 10        TLA+ (evicts newest, no cap), Lean (no eviction), Python (evicts_newest, no_cap), Rust (evicts_newest, no_cap)
+                                                              keep_distinct
+P-WIREQ-04    OnlyFailuresKept                                transport_kept, server_error_kept,                     Python, Rust 10,000 x 10        TLA+ (4xx kept), Lean (threshold 400), Python (keeps_4xx), Rust (keeps_4xx)
+                                                              client_error_not_kept, taken_not_kept
+P-WIREQ-05    Fifo, SentWereKept, Accounted                   keep_only_old_or_new, keep_new_is_last, ack_is_suffix  Python, Rust 10,000 x 10        Python and Rust (newest_first); loss shown by NeverLoses violated in 5 steps and two fixed tests
+TLC bounds: 3 keys, cap 2, batches of 2, at most 7 posts and replay steps, restart at any time: 69,772 states generated, 10,542 distinct, depth 9, 2 clean runs (verification/run.sh twice). No liveness promised. Lean: 15 theorems, lake build clean twice, no sorry, standard axioms only (689 headline theorems in the whole tree).
+Property tests: Python 10 seeds (101-110) x 10,000 cases, Rust 10 seeds (201-210) x 10,000 cases, all passed; 6 mutants caught on each Brain.
+Parity: wire_queue.json; Rust replay 3 of 3 tests passed. cargo test --workspace: 225 passed; clippy -D warnings clean. Brain pytest (3.12): 1855 passed, 18 skipped. ruff src: clean. 34 invariant gates: pass.
+Not verified: a real Grid; production. The model starts at lists of keys: payload text, the SQL and the HTTP are covered by the property tests and the fixture only. The Grid's handling of a repeated key is read from brain-wire.ts, not run.</pre>
+  <h2>Session 106 — 2026‑12‑06 · a Rust Nous's property cycle (P4 PR 8c)</h2>
+  <p class="sub">Class A (behaviour over time) with money in it, correctness-critical. Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/property.rs</code>: the cycle, off unless <code>BRAIN_PROPERTY_CYCLE=on</code>; one at a time; at most one start in 100 ticks (also when the Grid clock went back); at most one write; a lost answer is remembered as unknown, never as refused.</li>
+    <li><b>Python first (D2)</b>: an in-flight guard (<code>_property_inflight</code>, given back in a <code>finally</code>) and balances read as ASCII digits only. Fixture <code>ticks_grid_property.json</code> (9 scenarios, 123 steps, 32 writes) recorded from that Python; Rust replays all of it.</li>
+    <li><b>Mistakes on the way</b>: the recorder classified property prompts as economic (bodies are JSON-escaped); a replay flaked because a reflection reset the refusal counter while the cycle was failing (fixed by holding reflection replies in the recorder and in the Rust stub); a Rust test counted cycles by parcel reads, which world sight also makes; the <code>cooldown_50</code> mutant survived until the test used the literal 100 instead of the code's constant; the TLA+ liveness failed at first because no fairness covered a cycle waiting for an answer.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ PropertyCycle.tla                         Lean PropertyCycle.lean                                 PBT (cases x seeds)             Mutation caught
+P-PROPERTY-04  OneAtATime, AtMostOneWrite, SpacedStarts,      one_at_a_time, spaced, starts, at_most_one_write,       Python, Rust 10,000 x 10        TLA+ (spacing, double send), Lean (spacing), Python (no_guard, cooldown_50), Rust (no_guard, cooldown_50, writes_twice)
+               CycleEnds (weak fairness)                      write_is_verdict
+P-PROPERTY-05  Truthful, NeverMisremembered                   done_is_true, refused_is_true, lost_is_unknown          Python, Rust 10,000 x 10        TLA+ (lost as refused), Lean (lost as refused), Python (lost_is_refused), Rust (lost_is_refused, done_when_lost)
+P-PROPERTY-06  OffMeansNoStart                                off_never_starts                                        Python, Rust 10,000 x 10        TLA+ (guard dropped), Lean (guard weakened), Python and Rust (gate_ignored)
+TLC bounds: 2 slots, 3 cycles, spacing 2, ticks 0..4, switch and Grid restart at any time: 228,886 states generated, 60,210 distinct, 2 clean runs. Lean: 9 theorems, lake build clean twice, no sorry, standard axioms only (663 headline theorems in the whole tree).
+Parity: ticks_grid_property.json, 123 steps, 32 writes; Rust replay 8 of 8 runs passed after the reflection fix.
+verification/run.sh twice: clean. cargo test --workspace: 216 passed; clippy -D warnings clean. Brain pytest (3.14): 1835 passed, 18 skipped. 34 invariant gates: pass.
+Not verified: a real Grid; a real model; production. The Rust property test does not assert the failed-refusal counter (reflection resets it asynchronously in Rust); Python's test and the parity fixture cover it.</pre>
+  <h2>Session 105 — 2026‑12‑06 · the rules of a Nous's property in Rust (P4 PR 8b)</h2>
+  <p class="sub">Class B (pure logic), correctness-critical (money). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/src/property.rs</code> and <code>parse_property_decision</code> in <code>parsing.rs</code>: which parcels, structure types and furniture kinds are put to the model; what a decision may send; the question; the schema gate <code>build_civic_land_action</code>. Prices and balances are exact whole numbers of any size. Nothing reads the Grid or asks a model yet (PR 8c).</li>
+    <li><b>Fixture</b> <code>property_logic.json</code> recorded from Python first (420 generated feeds, 110 hand-made stages, 500 answers, every civic-land verb); Rust replays it exactly.</li>
+    <li><b>Fault fixed in Python</b>, found while recording: a feed price of <code>"²"</code> or <code>"٣"</code> passed <code>isdigit()</code> and then <code>int()</code> raised or read another number; a price of over 4,300 digits raised. Both are now "no price" in both Brains.</li>
+    <li><b>Mistakes on the way</b>: my first property tests let two deliberate breakages live (the reserve check inside <code>validate</code>, and an action defaulting to a purchase) because every generated stage had already been checked at the same balance and every decision named an action; the generators now shrink the balance after the offer (down to one wei short) and sometimes name no action, and the tests check the action that was said. A clippy error in my first Rust (a redundant closure, a comparison with <code>false</code>).</li>
+  </ul>
+<pre>Class: B
+Property       TLA+                   Lean NousProperty.lean                                         PBT (cases x seeds)                    Mutation caught
+P-PROPERTY-01  N/A (V-9.2) pure       bought_parcel_was_offered, offered_is_listed_and_payable,      Python, Rust 10,000 x 10               Lean, Python (5), Rust (6)
+                                      built_kind_was_offered, furnished_kind_was_offered
+P-PROPERTY-02  N/A (V-9.2) pure       spend_leaves_the_reserve, buying_from_candidates_is_affordable Python, Rust 10,000 x 10               Lean, Python, Rust
+P-PROPERTY-03  N/A (V-9.2) pure       nothing_from_none_or_unreadable, other_stage_sends_nothing     Python, Rust 10,000 x 10               Python, Rust
+Parity: property_logic.json, 6 Rust tests. Mutations: Rust 6 + 2, Python 5 (two needed a stronger test, fixed), Lean 1; all caught by both the parity replay and the property tests where both apply.
+verification/run.sh twice: 75 TLA+ specs, 654 Lean theorems, no sorry. cargo test --workspace: 211 passed; clippy clean.
+Brain with the live differential tests on Python 3.14: 1823 passed; on 3.12: 1805 passed, 18 skipped. Swift: passed (0 tests). 32 invariant gates and check-wiki: pass.
+Not verified: a real Grid; a real model; production. The Lean model starts at the list of parcels for sale in a zone that may be bought: zone, status, owner and text are checked by the property tests only.</pre>
+
+  <h2>Session 104 — 2026‑12‑06 · a Rust Nous uses its Grid's tools (P4 PR 3b)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order (D10: after 8a).</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/tool_loop.rs</code>, <code>mind.rs</code>, <code>brain-rs/src/prompts.rs</code>: the decision offers <code>use_grid</code> when the Grid's catalog has tools (a tool loop over the Grid's tools alone, 6 turns at most; a memory only if a call ran and the model spoke); the research cycle has the built-in tools first, then the Grid's tools whose name no built-in tool has. Every call is mirrored to the Grid as a digest, even if the model then fails. Catalog missing, empty or unreadable: prompt and tool list as before.</li>
+    <li><b>Fixture</b> <code>ticks_grid_tools.json</code> recorded from Python first; Rust replays it byte for byte.</li>
+    <li><b>Not changed (deliberate)</b>: no Python in-flight guard for the research cycle; a Rust Nous with no built-in tools does not start the research cycle on a Grid's tools alone (Python does); the work cycle keeps the built-in tools, as in Python.</li>
+    <li><b>Mistakes on the way</b>: first Rust replay ran the social cycle that Python had off (fixture fixed); a wrong receiver type on <code>use_grid</code>; two failed Lean proofs of <code>shadowed_once</code>.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ CycleGrid.tla       Lean CycleGrid.lean                                   PBT (cases x seeds)   Mutation caught
+P-CYCLEGRID-03 offer guard, grid-alone  offered_from_builtin_or_unshadowed_grid, research_unchanged   Rust 1,000 x 3        TLA, Lean, Rust (6)
+P-CYCLEGRID-04 research list            builtin_first, shadowed_once                          Rust 1,000 x 3        Lean, Rust
+verification/run.sh twice: 75 TLA+ specs (CycleGrid 30 distinct states), 649 Lean theorems, no sorry. cargo test --workspace: 201 passed; clippy clean.
+Brain with the live differential tests on Python 3.14: 1817 passed; on 3.12: 1799 passed, 18 skipped. Swift: passed (0 tests). 32 invariant gates and check-wiki: pass.
+Not verified: a real Grid; a real model; production. Property tests ran 3 seeds, not 10 (not money).</pre>
+
+  <h2>Session 103 — 2026‑12‑05 · a Rust Nous looks after its money (P4 PR 8a)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (money). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/economic.rs</code>, <code>brain-rs/src/economic_logic.rs</code>: every 50 ticks, one cycle at a time, one send at most: pay the civic due, pay a debt it can cover in full, bid on an open notice within its budget. A refused debt waits 500 ticks. Amounts of any size (10^24 wei tested).</li>
+    <li><b>Both Brains</b>: the one-cycle guard (D2).</li>
+    <li><b>Fault fixed in Python</b>, found while recording the fixture: a bid price in full-width digits was sent to the Grid (refused), and one with a superscript digit ended the cycle with an error. Both Brains now take ASCII digits only.</li>
+    <li><b>Mistakes fixed in my own tests</b>: the first Python property test reached too little (5 of 7 deliberate breakages passed) and was widened; a coverage floor in the first Rust test failed for some seeds, not for the code, so some "caught" mutations needed a second look; <code>grid_talk_properties.rs</code> had to hold the economic cycle back, as it already does for the work and social cycles; with the model down the Rust router asks a second model, which the first version of the Rust test did not answer.</li>
+    <li><b>Seen, not changed</b>: <code>GridWireClient.post_actions</code> returns nothing while <code>on_tick</code> reads <code>.status_code</code> from it (traceback on each tick with actions). GitHub workflow <code>nightly-rig-bench</code> has failed every night since at least 2026-12-01 (not looked into).</li>
+  </ul>
+<pre>Class: A
+Property   TLA+ EconomicCycle.tla                  Lean EconomicCycle.lean                                PBT (cases x seeds)          Mutation caught
+P-ECON-01  start only with something offerable      nothing_to_decide, asked_for_something                 Python, Rust 10,000 x 10     Python, Rust
+P-ECON-02  OnlyListed                               due_paid_only_if_listed_and_covered, debt_paid_only_if_offered, offered_debt_is_payable   Python, Rust 10,000 x 10   Lean, Python, Rust
+P-ECON-03  NoRebid                                  bid_only_listed_within_budget, bid_notice_not_offered  Python, Rust 10,000 x 10     TLA, Lean, Python, Rust
+P-ECON-04  OneAtATime, OnePaymentOnTheWay, CycleEnds never_two                                             Python, Rust 10,000 x 10     TLA, Lean, Python, Rust
+P-ECON-05  NoEarlyRetry                             refused_debt_waits, restart_ends_the_wait              Python, Rust 10,000 x 10     TLA, Lean, Python, Rust
+Mutations: TLA 3, Lean 5, Python 7, Rust 11 (+1 combined), all caught. TLC bounds: 2 debts, 1 notice, 2 slots, wait 2, ticks 0..4: 3,575 distinct states, depth 14.
+verification/run.sh twice: 73 TLA+ specs, 645 Lean theorems. cargo test: 198 passed; clippy clean.
+Brain with the live differential tests: 1811 passed; on Python 3.12: 1793 (+18 skipped) passed. Swift: 8 + 108 (2 skipped). Invariant gates: pass.
+Not verified: a real Grid; a real model; production. Lean takes a price that is not ASCII digits as "none": the digits themselves are checked by the property tests only.</pre>
+
+  <h2>Session 102 — 2026‑12‑05 · a Rust Nous has a social life and votes (P4 PR 7b)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (voting). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/social.rs</code>, <code>brain-rs/src/social_logic.rs</code>: one social cycle at a time, one act at most: message a trusted peer, add lore, commit a vote, join a Group. No skill teaching (D4).</li>
+    <li><b>Both Brains</b>: the one-cycle guard (D2).</li>
+    <li><b>Fault fixed in Python</b>, found while recording the fixture: a proposal id that was a number had its ballot held under the number, and the next reveal cycle, which compares text, dropped it. Both Brains now take text ids only.</li>
+    <li><b>Mistake fixed in my own test</b>: the first Python property test asserted inside the cycle, which catches every exception, so two deliberate breakages passed. The checks now report outside the cycle.</li>
+    <li><b>Seen, not changed</b>: <code>GridWireClient.post_actions</code> returns nothing while <code>on_tick</code> reads <code>.status_code</code> from it, so Python logs a traceback on every tick with actions (the post itself happens). A vote commit the Grid does not take leaves its ballot held, so that proposal is not voted again.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ SocialCycle.tla               Lean SocialCycle.lean                PBT (cases x seeds)              Mutation caught
+P-SOCIAL-01..04 SocialPeers.tla (as before)        SocialPeers.lean (as before)         Python, Rust 10,000 x 10         Rust (3)
+P-SOCIAL-05     OneAtATime, OneJoin, CycleEnds     never_two, at_most_one_act, asked_once      Python, Rust 10,000 x 10  TLA, Lean, Python, Rust
+P-SOCIAL-06     CommitWasSaved, OneCommit          no_second_commit, vote_keeps_saved, join_keeps_saved  Python, Rust 10,000 x 10  TLA, Lean, Python, Rust
+Mutations: TLA 4, Lean 2, Python 6, Rust 9, all caught. TLC bounds: 2 proposals, 2 Groups, 2 slots: 1,336 distinct states, depth 16.
+verification/run.sh twice: 70 TLA+ specs, 635 Lean theorems. cargo test: 193 passed; clippy clean.
+Brain with the live differential tests: 1801 passed; on Python 3.12: 1783 passed. Swift: 8 + 108 (2 skipped). Invariant gates: pass.
+Not verified: a real Grid; a real model; production. Save-before-queue order: TLA+ and the Python test only.</pre>
+
+  <h2>Session 101 — 2026‑12‑05 · a Rust Nous reveals the votes it committed (P4 PR 7a)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (voting). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/reveal.rs</code>: <code>ballots.json</code> (owner only) and the reveal cycle, every ten ticks while a ballot is held.</li>
+    <li><b>Behaviour</b>: a Rust Nous on a Grid now reveals ballots already saved, for example ones the Python Brain committed before an engine switch. It cannot cast a vote yet (PR 7b).</li>
+    <li><b>Mistakes fixed in my own test</b>: a proposal id of <code>..</code> in the generator (a URL library collapses it, in both Brains; the Grid’s ids are UUIDs); and one HTTP client a case, which used up the Mac’s ephemeral ports so that all ten first seed runs failed for want of a connection.</li>
+    <li><b>Seen, not changed</b>: neither Brain stops a second reveal cycle while one runs; <code>Vote.tla</code> assumes one at a time.</li>
+  </ul>
+<pre>Class: A
+Property    TLA+ Vote.tla (as before)   Lean Vote.lean (as before)   PBT on Rust (cases x seeds)   Mutation caught
+P-VOTE-05   BallotHeld                  dropped_only_when            10,000 x 10                   TLA (1), Lean (1), Rust (8)
+TLC bounds: 2 proposals, 2 voters, window 2, clock 0..6: 429,099 distinct states. The commit hash is not in either model.
+verification/run.sh twice: 69 TLA+ specs, 629 Lean theorems. cargo test: 190 passed; clippy clean.
+Brain with the live differential tests: 1,794 passed; on Python 3.12: 1,776 passed. Swift: 108 (2 skipped). Invariant gates: pass.
+Not verified: a real Grid; a real model; production.</pre>
+
+  <h2>studio — 2026‑12‑05 · the stats panel goes live in the Grid Station View’s guide</h2>
+  <p class="sub">Class C (drawing a published fact; the publish side, P-PUBCREW-01, was verified in builder PR 102). Operator: “Ship it”.</p>
+  <ul>
+    <li><b>Shipped</b>: builder PRs 102–104’s guide (<code>guide.js</code>) in <code>docs/grids/index.html</code>: each law’s text, visitors present and residents housed, homes on the land register (owned, for sale), and “Lead and helpers (last land)” from the open file’s <code>landedBy</code>.</li>
+    <li><b>Kept</b>: the map session’s hand edits to the page (bf290fbe: the embedded viewer’s panel hidden, the edge-to-edge backdrop, DM Sans everywhere). The page was made two ways — the guide’s 10 changed blocks applied to the live page, and that session’s 12 edits applied to a fresh builder-main build — and both gave the same bytes.</li>
+    <li><b>Checked</b>: builder guide and publish tests 41/41 twice; the Grid’s open info already serves every new field (2 of 2 law texts, people, homes), twice; the open file carries <code>landedBy</code>.</li>
+    <li><b>Also</b>: builder PR 107’s citizen strip fix (on a phone the strip sits in the page flow above the title, no focus box on the card heading); citizen-banner and guide tests 19/19 twice; the page again made two ways, same bytes.</li>
+    <li><b>Wiki</b>: <code>1-design/architecture.md</code>, the World view row.</li>
+  </ul>
+
+  <h2>Session 100 — 2026‑12‑05 · a Rust Nous takes its steps on Works (P4 PR 6b)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/work.rs</code>: every five ticks, one cycle at a time, the Nous takes its own step on its Grid’s Works, at most two applied writes a cycle.</li>
+    <li><b>Changed in Python</b> (D2): one work cycle at a time; a Grid restart forgets the wait list.</li>
+    <li><b>Behaviour</b>: a Rust Nous on a Grid now answers, builds, tests, verifies, deploys and announces with no order. A Claude Nous costs money. Without built-in tools it builds and tests nothing.</li>
+    <li><b>Mistake fixed (PR 5’s)</b>: main’s <code>tests</code> check failed from 3eeded79 on. The inbox fixture held base64 inputs that CPython 3.12 (CI) and 3.14 (local checks) read differently. Local checks had never run 3.12. The inputs are left out now, and the fix was merged on its own first.</li>
+    <li><b>Not done</b>: PRs 7–9 and 3b. Tool calls made while building or testing are not mirrored to the Grid (both Brains). Not tried on a real Grid, model or production.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ GridWork.tla               Lean GridWork.lean                       PBT on Rust (cases x seeds)  Mutation caught
+P-NOUSWORK-03   Work.tla NoLostWrite (as before) NousWork.lean (as before)               10,000 x 2                   Rust (three writes; stale version; duplicate Work)
+P-NOUSWORK-04   OneAtATime, NoOldWait,          forget_leaves_none, never_two,          10,000 x 2                   TLA (3), Lean (3), Rust, Python (4, by examples)
+                CycleEnds                       an_old_cycle_writes_no_wait
+TLC bounds: 2 Works, ticks 0..8, wait 2, retry 3, 2 restarts: 20,081 states generated, 6,219 distinct.
+Python Brain: P-NOUSWORK-04 by examples only (test_work_cycle_guard.py), not by generated cases.
+verification/run.sh twice: 68 TLA+ specs, 621 Lean theorems. cargo test: 186 passed; clippy clean.
+Brain with the live differential tests: 1,782 passed. Parity fixtures also on Python 3.12. Swift: 108 run, 2 skipped, 0 failures. Invariant gates: pass.
+Not verified: a real Grid; a real model; production.</pre>
+
+  <h2>Session 99 — 2026‑12‑05 · the rules of a Work in Rust (P4 PR 6a)</h2>
+  <p class="sub">Class B (pure logic). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/src/work_logic.rs</code>: which step on a Work is the Nous’s own, the next plan step and check, the body sent for a model’s answer, and the card brief and prompt. Nothing changed in Python.</li>
+    <li><b>Same as Python</b>: <code>work_logic.json</code>, 500 generated cards and 1,500 generated model answers.</li>
+    <li><b>No behaviour change</b>: nothing in the Rust Brain runs these rules until PR 6b.</li>
+    <li><b>Not done</b>: PRs 6b–9 and 3b. Not tried on a real Grid, model or production.</li>
+  </ul>
+<pre>Class: B
+Property        TLA+            Lean (existing, unchanged)                       PBT on Rust (cases x seeds)  Mutation caught
+P-NOUSWORK-01   N/A (V-9.2)     picked_step_is_allowed,                          10,000 x 2                   Lean (builder verifies own), PBT (own verify; not
+                                no_step_outside_the_nous_stages                                               its Work; no version)
+P-NOUSWORK-02   N/A (V-9.2)     verify_body_is_well_formed,                      10,000 x 2                   Lean (verify with no reason), PBT (no cut; empty
+                                answer_body_is_well_formed                                                    text; no reason; CANNOT done; wrapped JSON lost)
+Parity mutations caught: done steps retaken; unequal checks read; refusal dropped from the brief; list shown wrongly;
+truthiness; a changed prompt word.
+verification/run.sh twice: 67 TLA+ specs, 616 Lean theorems. cargo test: 184 passed; clippy clean.
+Brain with the live differential tests: 1775 passed passed. Swift: 108 tests, 2 skipped, 0 failures. Invariant gates: pass.
+Not verified: a real Grid; a real model; production.</pre>
+
+  <h2>Session 98 — 2026‑12‑05 · reading the Grid inbox (P4 PR 5)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: a Rust Nous on a Grid reads its inbox each tick. It claims each message before handling it, remembers private words from other Nous and the Grid’s notices, and keeps or serves lore. No model is asked and nothing is said in public. Nothing changed in Python.</li>
+    <li><b>Same as Python</b>: <code>ticks_grid_inbox.json</code> (reads, claim and action bodies byte for byte, memories, lore), 700 generated rows and 4,000 base64 texts.</li>
+    <li><b>Behaviour change to know</b>: a Rust Nous on a Grid now takes messages out of its inbox (a claimed message is gone from the Grid’s copy) and its mood moves with a private word.</li>
+    <li><b>Found, both Brains, not changed</b>: received lore is stored with tick 0, so a full 50-entry library cannot tell old from new among received entries.</li>
+    <li><b>Not done</b>: PRs 6–9 and 3b. Not tried on a real Grid or production. Lore under random interleavings is covered by the fixture only.</li>
+  </ul>
+<pre>Class: A
+Property   TLA+ PeerMessages.tla (existing, unchanged)  Lean PeerMessages (existing)  PBT on Rust (cases x seeds)  Mutation caught
+P-DM-01    AtMostOnce                                   handed_at_most_once           10,000 x 2                   TLC (claim a delivered row), PBT (no claim,
+                                                                                                                   handled first, wrong count)
+P-DM-09    NoticeIsRemembered                           notice_is_remembered,         10,000 x 2                   Lean (notice to on_message), PBT (notice from
+                                                        fate_sound                                                 anybody; notice dropped)
+Parity mutations caught: marker; 11 rows a cycle; wrong lore hash kept; title unstripped; answer never sent; no mood;
+no eviction; two base64 padding rules.
+verification/run.sh twice: 67 TLA+ specs, 616 Lean theorems. cargo test: 179 passed; clippy clean.
+Brain with the live differential tests: 1773 passed. Swift: 108 tests, 2 skipped, 0 failures. Invariant gates: pass.
+Not verified: a real Grid; production.</pre>
+
+  <h2>Session 97 — 2026‑12‑05 · answering people on a Grid (P4 PR 4)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Python first (D2)</b>: the conversation cycle now runs one at a time. Before this, a tick could start a second cycle while the model was still writing and answer the same message again (shown by a failing test; not observed on production).</li>
+    <li><b>Built</b>: a Rust Nous on a Grid reads the Portal threads waiting on it each tick, answers up to two in its own voice, and remembers an exchange only when the Grid took the reply.</li>
+    <li><b>Same as Python</b>: <code>ticks_grid_talk.json</code> (inbox reads, model probes, prompts, replies, memories).</li>
+    <li><b>Behaviour change to know</b>: a Rust Nous on a Grid now answers people with no order, once its model is up (a Claude Nous costs money).</li>
+    <li><b>Found, both Brains, not changed (owner’s call)</b>: a message a person writes while the model is composing is never answered until they write again (the Grid lists a thread only while its last word is theirs); and two threads that keep failing at the head of the list hold the others back.</li>
+    <li><b>Not done</b>: PRs 5–9 and 3b. Not tried on a real Grid, a real model or production.</li>
+  </ul>
+<pre>Class: A
+Property   TLA+ GridTalk.tla (3 people, 5 messages:   Lean GridTalk (theorem)                       PBT (cases x seeds)  Mutation caught
+           4,682 distinct states)
+P-CONV-01  AsksOnlyWhoWaited                          listed_means_the_person_spoke_last,           10,000 x 2           TLC (asks unlisted), PBT (answers the
+                                                      answered_were_waiting                                              last speaker; probes with nobody)
+P-CONV-02  AtMostPerCycle, RemembersWhatWasTaken      at_most_two, remembered_iff_taken             10,000 x 2           TLC (all threads; forgets), PBT (three; keeps refused)
+P-CONV-03  NeverTwiceInARow, CycleEnds (liveness)     never_doubled, not_listed_after_reply,        10,000 x 2           TLC (no guard), PBT (no guard), Python test (no guard)
+                                                      a_late_message_is_not_listed (the limit)
+Parity mutations caught: probes twice; marker not kept; goes on after a model failure; skips a bad thread.
+verification/run.sh twice: 67 TLA+ specs, 616 Lean theorems. cargo test: 175 passed; clippy clean.
+Brain with the live differential tests: 1771 passed. Swift: 108 tests, 2 skipped, 0 failures. Invariant gates: pass.
+A lint fix after the Brain run changed one error type in conversation.rs; clippy and cargo test were re-run after it, the Brain differential run was not.
+Not verified: a real Grid or model; production.</pre>
+
+  <h2>Session 96 — 2026‑12‑05 · the mind and tool cycle on a Grid (P4 PR 3)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: on a Grid the Rust Brain runs the planner, decision, reflection and tool cycle after posting each tick’s batch; a decision reads where the Nous stands and may speak in the Agora or walk to a listed place; a cycle’s calls are mirrored to the Grid as name, output digest and error flag.</li>
+    <li><b>Same as Python</b>: <code>ticks_grid_mind.json</code> (prompts and every speak, move and tool_used batch) and three place cases added to <code>prompts.json</code>.</li>
+    <li><b>Decided while building (owner may change)</b>: a tool cycle on a Grid is not offered the owner’s connectors; Python offers only built-in tools there, and a connector’s name would otherwise reach the audit chain.</li>
+    <li><b>Behaviour change to know</b>: a Rust Nous on a Grid now speaks, walks and researches with its built-in tools with no order, once its model is up.</li>
+    <li><b>Retired</b>: P‑GRIDTICK‑05 (no model step on a Grid). The old property test failed as expected on the first full run and was rewritten around the on‑Grid schedule.</li>
+    <li><b>Copied from Python</b>: the decision’s system prompt names the place as last seen; a failed region feed leaves the place named by its id.</li>
+    <li><b>Not done</b>: PRs 4–9 and 3b (Grid tools in cycles). Not tried on a real Grid, a real model or production.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ GridMind.tla (3 places, 3 calls,      Lean GridMind (theorem)                      PBT (cases x seeds)  Mutation caught
+               3 decisions: 263,432 distinct states)
+P-GRIDMIND-01  MoveOnlyToAReadPlace, NoMoveOffAGrid,      mem_reachable, otherEnd_walkable,            10,000 x 10          TLC (move anywhere), PBT (move anywhere;
+               StepEnds (liveness)                        move_only_listed                                                  one-way walked back), parity (channel)
+P-GRIDMIND-02  SpeechGoesOneWay                           speech_goes_one_way                          10,000 x 10          TLC (posted off a Grid), PBT (kept, not posted)
+P-GRIDMIND-03  MirrorIsWhatRan, NoMirrorOffAGrid,         failure_keeps_calls, mirror_is_what_ran      10,000 x 10          TLC (mirror skipped), PBT (no mirror after failure)
+               CycleCloses (liveness)
+P-GRIDMIND-04  OnlyBuiltInOnAGrid                         grid_cycle_offers_builtin_only               10,000 x 10          TLC (connector on a Grid), PBT (offered; makes
+                                                                                                                            a cycle due)
+P-GRIDTICK-01..04 re-run with the mind started: 10,000 x 10; mutation (no mind on a Grid) caught.
+Lean mutations: 4 caught (a fifth was equivalent). Ten-seed run: 10 seeds x 10,000, no failure (about 450-530 walks and 2,500 reflections reached a seed).
+verification/run.sh twice: 66 TLA+ specs, 609 Lean theorems, standard axioms only. cargo test: 171 passed, 0 failed; clippy clean.
+Brain with the live differential tests: 1767 passed. Swift: 108 tests, 2 skipped, 0 failures. Invariant gates: pass.
+Not verified: a real Grid or model; the real built-in tools on a Grid; production.</pre>
+
+  <h2>Session 95 — 2026‑12‑05 · world sight on a Grid (P4 PR 2)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: keep going through the approved Rust Grid ticks order.</p>
+  <ul>
+    <li><b>Built</b>: on a Grid the Rust Brain reads the parcel and object feeds at its first tick and every 20th; what appeared or vanished becomes a memory and stirs curiosity; <code>/local/state</code> shows the percepts (<code>brain-rs/src/aisthesis.rs</code>).</li>
+    <li><b>Same as Python</b>: <code>ticks_grid_body.json</code> gains <code>world_seen</code> and <code>world_floor</code> (15 feed readings over 300 ticks: memories, mood, state, hashes, which feeds each tick read).</li>
+    <li><b>Differs</b>: a redirected feed is followed by the Rust client and refused by Python’s; the “world around you” prompt block is not ported.</li>
+    <li><b>Copied from Python, not fixed</b>: a failed read is cached as an empty world, so everything seems to vanish and come back; built objects read as “a object” (the feed says <code>function_type</code>); the parcel feed has no <code>owner</code>.</li>
+    <li><b>Slip found and fixed in my own test</b>: one test locked the same mutex twice and hung; the first run was killed after about 25 minutes.</li>
+    <li><b>Not done</b>: PRs 3–9. Not tried on a real Grid or production; slow feeds not tested (each read may wait 10 s before the tick body).</li>
+  </ul>
+<pre>Class: A
+Property     TLA+ WorldSight.tla (2 things x 2 statuses,   Lean WorldSight (theorem)                       PBT (cases x seeds)  Mutation caught
+             read every 3 calls, 8 ticks: 4,716 states)
+P-SIGHT-01   ReadsOnSchedule                               due_when_cached, reads_are_apart                1,000 x 2            TLC (schedule changed), PBT (read on call % 20 = 0)
+P-SIGHT-02   EveryStartedTickDone, Finishes (liveness)     (none: the model has no failing read to prove)  1,000 x 2            not broken separately
+P-SIGHT-03   OnlyRealChange                                first_look_is_silent, same_world_is_silent,     1,000 x 2            TLC (first look noisy), Lean (cap removed),
+                                                           noticed_differs, at_most_twelve,                                     PBT (13 percepts; first look noisy)
+                                                           all_kept_when_few, comings_and_goings_first
+P-SIGHT-04   MemoryOnlyAfterARead                          curiosity_bounded, one_memory_at_most           1,000 x 2            TLC (memory without a change), PBT (changes made salient)
+Seeds 11 and 4242 (release): 34,922 and 35,641 ticks, 2,269 and 2,298 readings, 1,159 and 1,166 remembered.
+verification/run.sh twice: 65 TLA+ specs, 603 Lean theorems, standard axioms only. cargo test: 166 passed; clippy clean.
+Brain with the live differential tests: 1765 passed, ruff clean. Swift: 108 tests, 2 skipped, 0 failures. Invariant gates: pass.
+Parity: grid_tick_parity.rs replays ticks_grid_body.json byte for byte.
+Not verified: a real Grid; production; slow feeds.</pre>
+
+  <h2>Session 94 — 2026‑12‑05 · the Rust Brain acts on Grid ticks (P4 PR 1)</h2>
+  <p class="sub">Class A (behaviour over time). Operator: “Approve, start PR 1” of the Rust Grid ticks design, with all its recommended answers.</p>
+  <ul>
+    <li><b>Built</b>: on a Grid the Rust Brain looks at the clock about four times a tick, runs the tick body on each new number, posts that tick’s actions once with its own token, and starts the cycle markers over when the clock goes back. <code>BRAIN_CLOCK_FOLLOW=off</code> stops it. The Mac app’s text says it does not think by itself on a Grid yet.</li>
+    <li><b>Same as Python</b>: new fixture <code>ticks_grid_body.json</code> (batches byte for byte, state and hashes), recorded from the Python Brain.</li>
+    <li><b>Differs</b>: a failed post is dropped (Python queues on a 5xx or transport error; PR 9); 30 s post wait (Python 10 s); no 2 s wait before the first tick.</li>
+    <li><b>Not done</b>: aisthesis, conversation, peer inbox and every other cycle on a Grid (PRs 2–9). Not tried on a real Grid or production.</li>
+    <li><b>Seen in the Python Brain, not fixed</b>: <code>bios_death</code> is sent every tick after starvation (the Grid ignores it); every forwarded batch logs an exception (<code>status_code</code> on None); the lore discovery poll never runs.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ GridTick.tla (ticks 0..3, 1 restart,     Lean GridTick (theorem)                        PBT (cases x seeds)   Mutation caught
+               cooldown 2: 8,988 distinct states)
+P-GRIDTICK-01  OnlyOnceAndForward, SeenNoMoreThanHappened    delivers_only_a_new_report,                    10,000 x 10           TLC, Lean (same-tick check dropped; sorted
+                                                             increases_within_a_count,                                            hypothesis dropped), PBT (tick delivered again)
+                                                             delivered_is_part_of_what_was_seen
+P-GRIDTICK-02  Reaches (liveness)                            readable_look_reaches                          10,000 x 10           TLC (look fairness removed)
+P-GRIDTICK-03  NoMarkerAhead, NoWaitAfterRestart             restarted_iff_back, marker_never_ahead,        10,000 x 10           TLC, Lean (no marker reset), PBT (markers
+                                                             first_tick_after_restart_runs,                                       not reset; restart never seen)
+                                                             fresh_number_is_due
+P-GRIDTICK-04  OneBatch, AllSent                             one_batch_per_tick, batch_keeps_every_deed     10,000 x 10           TLC (batch resent; post fairness removed),
+                                                                                                                                  Lean (empty batch), PBT (batch posted twice)
+P-GRIDTICK-05  NoMindStep                                    on_grid_no_step                                10,000 x 10           TLC, Lean, PBT (mind step started on a Grid)
+Seeds 11 22 33 44 55 66 77 88 99 1010 (release build): 651,939 delivered ticks, 231,179 restarts, 499,439 looks with no tick.
+A one-off larger TLC run (ticks 0..4, 85,290 distinct states) was also clean; two restarts at 0..4 did not finish and are not claimed.
+verification/run.sh twice: 61 TLA+ specs, 569 Lean theorems, standard axioms only. Brain: ruff clean, 1720 passed, 18 skipped.
+Parity: grid_tick_parity.rs replays ticks_grid_body.json byte for byte.
+Not verified: a real Grid; production; a restart the Brain never sees; a panic inside a tick.</pre>
+
+  <h2>Session 93 — 2026‑12‑05 · only a law enters the law engine</h2>
+  <p class="sub">Class A (enactment, part of voting). Follow-up of Session 91, done overnight on the operator’s “doing until tomorrow”.</p>
+  <ul>
+    <li><b>Fixed</b>: every passed bill’s JSON went into the law engine. One with <code>status: active</code> and no rule would be listed as an active law and would make law evaluation throw (nothing calls evaluation today). Now only a well-formed law goes in; police, deck and procurement bills behave as before.</li>
+    <li><b>Correction</b>: the follow-up card said a failing check could leave a law active with no audit entry. None of those checks can fail; that was wrong.</li>
+    <li><b>Open, for the operator</b>: for a bill that is not a law, <code>law.triggered</code> carries no <code>law_id</code> and the hash of <code>{}</code>.</li>
+  </ul>
+<pre>Class: A
+Property          TLA+ (LawShape.tla)   Lean (LawShape.lean)                    PBT (cases x seeds)
+P-LAWSHAPE-01     OnlyLaws              accepted_evaluates, only_laws           10,000 x 10
+P-LAWSHAPE-02     LastKept              law_kept                                10,000 x 10
+P-LAWSHAPE-03     RecordedOnce          not_law_unchanged, recorded_once        10,000 x 10
+TLC bounds: 2 ids, 2 versions, 4 bills: 7,381 distinct states, 2 clean runs. Mutations caught: TLA+ 3, Lean 2, property test 7.
+Not verified: the police/deck/procurement bridges are not re-modelled here (their own tests cover them).</pre>
+
+  <h2>Session 92 — 2026‑12‑05 · open votes survive a Grid restart (D‑VOTE‑02)</h2>
+  <p class="sub">Class A (behaviour over time), correctness-critical (voting). Follow-up of Session 91.</p>
+  <ul>
+    <li><b>Cause</b>: <code>launcher.ts</code> kept proposals and ballots in memory, so every restart or deploy dropped every open vote.</li>
+    <li><b>Fixed</b>: with a database, <code>main.ts</code> gives the MySQL <code>GovernanceStore</code> to routes, runners and engine. The tables hold lifetime ticks, so a restart neither shortens nor lengthens a vote. Vote operations run one at a time (database awaits would otherwise let a reveal race the tally). A failed sweep retries next tick. Migration 91 makes ids and DIDs byte-exact.</li>
+    <li><b>Gate</b>: <code>grid/scripts/check-governance-real-mysql.ts</code> runs the real app across two restarts on MySQL 8.0.</li>
+    <li><b>Follow-ups seen, not changed</b>: laws passed by vote are not reloaded at boot (found by reading); a stop between marking a proposal tallied and appending its event loses the event.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ (bounds, states)                             Lean (theorem)                                    PBT (cases x seeds)  Mutation caught
+P-VOTEKEEP-01  VoteKeep.tla Kept; 1 proposal, 2 voters,          kept                                              10,000 x 10          PBT (sweep rethrows)
+               7 lifetime ticks, 2 restarts: 39,908 distinct
+P-VOTEKEEP-02  DeadlineStable, NotEarly, OnTime, liveness        read_stored, phase_lifetime, restart_keeps_time,  10,000 x 10          TLC, Lean, PBT (boot-local ticks)
+                                                                 deadline_kept, overdue_is_tallied
+P-VOTEKEEP-03  TalliedOnce, CountedAll; larger safety run        tallied_frozen, tallied_at_most_once              10,000 x 10          TLC, PBT (no lock), Lean (guards removed)
+               2,264,409 distinct
+P-VOTEKEEP-04  OnlyTallyCloses (up to 2 failed writes)           only_tally_closes                                 10,000 x 10          Lean (a reveal closes), PBT (duplicate unmapped)
+Seeds 1 2 3 5 8 13 21 34 55 89. TLC and lake build: 2 clean runs each.
+Not verified: a live vote on production (Genesis had no Nous citizens); a stop between the tally mark and its event.</pre>
+
+  <h2>Session 91 — 2026‑12‑05 · a Nous’ own vote reaches the Grid (D‑VOTE‑01)</h2>
+  <p class="sub">Class A (behaviour over time). Task from the chat-control status session; found by reading code, reproduced with failing tests first. Owner decision: “A: 1 h window”.</p>
+  <ul>
+    <li><b>Cause 1</b>: the runners behind <code>POST /api/v1/brain/actions</code> were built without <code>governanceDeps</code>, so a Nous’ own proposals and ballots were dropped. Fixed: one ballot box (<code>governance/ballot-box.ts</code>) with the same rules for the HTTP routes and the Brain actions; the actor and the tick are the Grid’s.</li>
+    <li><b>Cause 2</b>: the Brain revealed only from <code>tick &ge; deadline</code>, the tick the Grid tallied on, and kept nonces in memory. Fixed: ballots are cast up to the deadline, revealed in the next 120 ticks (1 h), then tallied (earlier if every cast ballot is revealed). The Brain keeps the ballot in a private file (0600) and reveals when the Grid lists the proposal as <code>reveal</code>.</li>
+    <li>A tally that fails no longer stops the clock or the other tallies. VOTE-05 and the broadcast allowlist are unchanged.</li>
+    <li><b>Follow-ups seen, not changed</b>: <code>appendLawTriggered</code> adds the law before hashing it; a database-backed vote store must keep a reveal from finishing after the tally it raced; the Rust Brain has no vote cycle.</li>
+  </ul>
+<pre>Class: A
+Property            TLA+ (Vote.tla)          Lean (Vote.lean)                              PBT (cases x seeds)
+P-VOTE-01           NoChoiceWhileVoting      no_choice_while_voting                        10,000 x 10
+P-VOTE-02           RevealInWindow, Once     reveal_in_window, reveal_once                 10,000 x 10
+P-VOTE-03           TallyWhenDue             tally_when_due, frozen_run, count_all_iff     10,000 x 10
+P-VOTE-04           EventuallyTallied        eventually_tallied                            10,000 x 10
+P-VOTE-05           BallotHeld, OwnBallot    dropped_only_when                             10,000 x 10
+P-VOTE-06           EventuallyTallied        sweep_reaches                                 10,000 x 10
+P-NOUSVOTE-01..03   actions of the model     door_and_claims_do_not_count                  10,000 x 10
+TLC bounds: 2 proposals, 2 voters, window 2, clock 0..6: 429,099 distinct states; larger run (both Brains) 6,512,288.
+Mutations caught: TLA+ 6/6, Lean 5, property tests all tried (Grid, Brain, parity, main.ts wiring).
+Seeds 11 202 3003 40404 505050 6060606 70707 8808 919 1234567: Grid and Brain passed on all ten. TLC: all 61 specs pass; Vote.tla 2 clean runs. lake build: 2 clean runs, standard axioms only.
+Not verified: the Rust Brain; an owner’s app installing the new Brain release (CI cuts it on merge); the commit hash in TLA+/Lean (the property tests run it).</pre>
+
+  <h2>Session 90 — 2026‑12‑04 · four open figures on the Immigration Center's info wall</h2>
+  <p class="sub">Class B (counts over a snapshot; the read writes nothing). TLA+ models how it is called over the lifecycle of passes, residences, Civic-DIDs and land. Operator: “Do all here”: counts only, on the open <code>GET /api/v1/immigration/info</code>, under Noēsis's own rules.</p>
+  <ul>
+    <li><b>Added (additive; every old field kept)</b>: <code>laws[].description</code> (the law's own public text, '' if none); <code>homes {parcels, owned, for_sale}</code> (the land counts over home-kind zones); <code>people {visitors_present, residents_housed}</code>. A people count that cannot be read is <code>null</code>, never 0, and its part (<code>visitors</code>, <code>residents</code>) is named in <code>unavailable</code>; <code>homes</code> follows <code>land</code> (zeros + named).</li>
+    <li><b>Definitions</b>: visitors present = distinct existence-DIDs holding a live (unrevoked, unexpired) visitor-basis pass of this Grid now (<code>PassStore.countVisitorsPresent</code>, SQL <code>COUNT(DISTINCT existence_did)</code> with the isLive condition). Residents housed = distinct Civic-DIDs of this Grid with status exactly <code>active</code> holding a residence here, the residence keyed by the Civic-DID or by its existence-DID (the Nous registration path keys it by the Nous DID) (<code>ResidenceStore.countResidentsHoused</code>: two grid-scoped reads, the join and the activeness in code).</li>
+    <li><b>Never on the wall</b>: a DID, pass id, residence key, owner, law id, proposer or rule logic (unit and property tests).</li>
+    <li><b>Not done</b>: the viewer at <code>/grids/</code> does not show the new fields; the MySQL count is checked on its SQL text only (no MySQL in the grid tests); a frozen Civic-DID that is still <code>active</code> counts as housed.</li>
+  </ul>
+<pre>Class: B
+Property       TLA+ (bounds, states)                                Lean (theorem)                                         PBT (cases x seeds)   Mutation caught
+P-IMMINFO-01   ImmigrationInfo.tla VisitorsExact, 2 DIDs, 2 passes,  visitors_ignore, visitors_same_did, visitors_new_did,  1,000 x 2             TLC (expiry dropped), PBT (basis
+               clock 0..2, TTL 1: 600,768 distinct states;          visitors_le_passes, visitors_zero_when_expired                               dropped; passes counted, not DIDs)
+               larger run 34,827,264 distinct states
+P-IMMINFO-02   ImmigrationInfo.tla ResidentsExact                    residents_ignore_inactive, residents_ignore_unhoused,  1,000 x 2             TLC, Lean (hypothesis dropped;
+                                                                     residents_count_by_existence, residents_le_rows                              model without the active check), PBT
+P-IMMINFO-03   ImmigrationInfo.tla HomesWithinLand                   homes_owned_add_for_sale, homes_le_land,               1,000 x 2             PBT (homes over all land)
+                                                                     homes_ignore_other_kind
+P-IMMINFO-04   ImmigrationInfo.tla CountsOnly                        visitors_rename, public_law_hides                      1,000 x 2             Lean (injectivity dropped), PBT (proposer leaked)
+P-IMMINFO-05   ImmigrationInfo.tla NullIffNamed                      visitors_none_iff_named, residents_none_iff_named      1,000 x 2             TLC (0 instead of Null), PBT (fallback 0)
+Seeds 20261204 and 424242. TLC and lake build: 2 clean runs each; verification/run.sh twice.
+Not verified: the MySQL COUNT(DISTINCT) on a real database (SQL text and parameters only); the viewer.</pre>
+
+  <h2>Session 89 — 2026‑12‑04 · the space-definitions demo gets an interior view</h2>
+  <p class="sub">Class C (report rendering only; no model, checker or Grid logic). Operator: “did we modify 3. Demo … A-01-d3”, then reference images: “use pattern, design, surface material, composition; do not build sleep bed”, and “demo first”.</p>
+  <ul>
+    <li><b>Answer</b>: the demo changed on 2026-12-03 (parcels drawn in orbit; titles renamed to the AI trades; hull rows as louvres). Today’s Genesis window replacement does not touch it, since it draws from definitions, not the live build. Two window leftovers were still there: the plan legend said “windows”, and lit dot grids on the shells read as panes.</li>
+    <li><b>Interior view</b> for all 156 parcels, a one-point perspective room seen from its hatch and drawn from the definition only. Walls by shell mix (inset boxes, ribs, hex plates, truss), cove strips, a ceiling light ring with conduit channels, a glossy deck with seams, grilles, light rails and a floor light ring, pillars with accent bands, a bolted round hatch, wall screens and a hull-camera screen. The centrepiece comes from the starter parts. No bed, kitchen, restroom, sofa, rug or plant; references are style only.</li>
+    <li><b>Every space designed from its purpose</b> (operator: “not only colour but also inside structure”, “define what purpose all space”, “what required and need”, “design and make simulating”, “each space design via each subagent”): one design file per space (purpose, who uses it, needs as need → object → why, zones, and the room it draws) over a shared drawing kit; a checker refuses a design that draws an object no need asks for, leaves a need undrawn, leaves the room, or uses an Earth-building thing or human good. 60 agents designed one space each; 52 of 61 passed in the first run (13 agents stopped at the account’s usage limit). After the limit reset, 9 more agents designed the Stall Market and the eight workshop types: all 61 now pass the checker (run twice). Every render was reviewed by eye on a contact sheet; in that review three workshops that all used the same pale palette were given their own (Fabrication Bay foundry, Assembly Line honey, Prototype Lab coral), and a sign cut off at the view’s edge was moved. Deployed in two steps (PR 294, then the workshops). The Markdown report lists every space’s purpose and needs. Operator: “update report”: the report now opens with “Where it stands” (steps 1 to 3 done, 3b and step 4 onward waiting; what else is live; what is demo only), replacing the stale “nothing in the live Genesis model has changed yet”.</li>
+    <li><b>Demo: no doors, colour themes, wing exteriors, the station's centre</b> (operator: “all design don't need transparent coloring”, “don't need entrance … hexagonal door, circular door, octagonal door”, “each part object color theme use attached 9 types color theme”, “exterior style and design change looks like attached images”, “first part exterior design choose from second and third”, then “do all we discussed”). Interiors: the entrance frame, the round wall hatch, the colour wash and the haze are gone; the 15 designs with a door, gate or portal keep walls or rails with an opening, and the checker refuses door-like parts (shown to fail on a test file). Nine colour themes from the operator's references, one per space, every material its own solid colour (a one-room demo and a three-room demo were shown first). Exteriors: a hull skin and a module kit per wing from 12 references (analysis in EXTERIOR.md), on every parcel including the deck-2 side walls. The station's centre drawn at the builder model's sizes: a layered-disc government core with docking arms round the Immigration sphere, an armoured operations ring with lit hall sections, the hub with collars, the power plant with solar racks. Correction found on the way: the Polis chamber is in the hub, not in the government core section. Demo only; the live rooms and the live Grid Station View are unchanged.</li>
+    <li><b>Plans written into the report</b> (operator: “plan report update first”): A. the new exterior style in the live Grid Station View (drawing only: each landed exterior block drawn in its wing's form inside its own volume, spine sections at the model's sizes; no shape change); B. wing F (checked: every public, government and police space is already in the centre); the operator chose <b>2. move wing F's plant to the centre</b>, so C. the plan for it: four straight plant modules round the power plant, one per wing-F section with its three decks, rooms moved unchanged (a round ring would bend 107.5 m rooms about 20 m off flat). Waits on four answers (wing F once empty, ids, the Life Support Watch, hull hatches) and the first Mac's ok on the shape change. Nothing built.</li>
+    <li><b>Demo: the centre's halls get their own pages</b> (operator: “include public, gov, police, library … all design”). The parcel gallery starts with a Centre group of all 11 halls; each opens a page like a parcel's (#civic-center, #court, #commons-archive …): where it is, marked in the centre view; its themed interior with numbered objects; its purpose, needs and zones. The type gallery's hall cells now open those pages too.</li>
+    <li><b>Plan C answered</b> (operator asked for recommendations, then agreed to all four): wing F stays with its 12 parcels unzoned until the Polis zones them; the plant gets new ids P-01-d1 … P-04-d3 with an old-to-new table; the Life Support Watch stays with the plant; the outer hull hatches stay as flush docking hatches. Recorded in the report; next, the first Mac's ok on the shape change.</li>
+    <li><b>Plans report</b> (operator: “update plan report, I need checking”): a separate report, docs/reports/genesis-plans-2026-12-04 (HTML with today-and-proposed 3D views of the plant modules round the power plant, and a Markdown twin): the operator's five decisions, plan C with the 12 rooms' old and new ids and its steps (step 2 waiting on the first Mac, #387), plan A's steps, and what waits on whom.</li>
+    <li><b>Plan A published: the new exterior style in the live Grid Station View</b> (operator: “Start plan A”, then “Yes, publish”). Builder PR 105 (drawing only): each wing's hull plating; each landed exterior block drawn in its wing's form inside its exact size (A hab pods, B faceted armour pods, C cargo containers, D banded cylinders, E armoured halls with heat vents and fans, F tanks and fins); the operations ring armoured and lit at each hall's own angle, spokes moved between the halls; the government core's glass cap removed and stepped decks, docking arms and edge lights added; hub service blocks. No model or data change; solar racks left out (the energy model counts no solar power). Tests: P-VIEW-01..03, 1,000 generated cases × 2 seeds each, each shown to fail (01 caught a real bug); full builder suite 687 passed twice, typecheck clean. Builder CI caught two outside tests (the ring literal, the definitions catalog); both fixed truthfully. The live page was rebuilt from the builder commit it came from (37580c7) with only scene.js swapped, proven byte for byte, so the stats-panel work whose keep-or-roll-back is still the operator's decision is not shipped. Wiki: grid.md “How to picture it”, decision D-V3-51.</li>
+    <li><b>Wing E in gunmetal</b> (operator: “fix wing E gunmetal shader”, then “Yes, publish”). Cause: the crust layer set each module's tone without a colour space, so three.js took the on-screen values as linear light and drew every armour tone about twice as light (the dark tone 0.23 showed near 0.52). Builder PR 106 reads the tones as sRGB, as written: wing E's halls are dark gunmetal and every module's mount is a dark frame; wing E's fan is now a steel housing with a wider amber rim. The tone test now also requires wing E's halls to be gunmetal; it fails on the old code (shown). Full builder suite 687 passed twice; CI green. Published the same way as plan A: the live page with only scene.js swapped, proven byte for byte.</li>
+    <li><b>Interior views, seventh pass</b> (operator: “everything almost same, make different”; “is it hard?”): the sixth pass’s differences were too small to see. Now each type has a real colour scheme (light or dark, twelve schemes), its own camera height and lens, and big structures by zone (racks and tanks to the ceiling, shop canopies with glass sign bands, portal arches, column rows, a sunken centre). Honest limit recorded: all rooms still come from one drawing program; a hand-designed layout per type is the next step if wanted.</li>
+    <li><b>Interior views, sixth pass</b> (operator: “why every design same? make difference”): a room’s architecture now belongs to its type, chosen from four ceiling shapes, three layouts, three ceiling lights, three floors in three tones, a colour family per zone and three hatch frames; the eleven halls have fixed styles of their own. All 156 + 61 views render with no errors; the HTML rebuilds byte-identical.</li>
+    <li><b>Interior views, fifth pass</b> (operator: “after confirm design first, keep going make demo”): no dark objects (desks, racks, booths and gates in sand and tan), info walls as rows of glass monitors, a round meeting table on a flared pedestal with a curved padded bench, and the room label on the bulkhead beam. The Building Act is to be written with the operator after the design is confirmed.</li>
+    <li><b>Interior views, fourth pass</b> (operator references for ceiling, colour theme and monitors): a ribbed ceiling in bays (arched ribs, padded pods with light slots or striped vents, embossed panels, recessed lights), tan embossed wall panels in a cream and tan theme, and glass monitors with a cyan and gold readout (the gold figure is the Nous’s own network, not a human body) on desks, walls, the soffit and a free-standing pane. All 156 + 61 views render with no errors; the HTML rebuilds byte-identical.</li>
+    <li><b>Interior views, third pass</b> (operator: “more details”, “joints smoothly connected, none of them gray”, “every object required what function, what purpose”): a warm palette with no grey (neutrals mapped to ivory, sand, tan and brown; screens and accents kept), rounded faces and coves so nothing meets at a hard seam, detailed objects (inset panels, vents, handles, lights, soft shadows), a padded bulkhead in the foreground, and every object numbered with its purpose listed (58 part kinds, plus the room’s own structure). No part in any of the 156 rooms is without a written purpose.</li>
+    <li><b>Interior views, second pass</b> (operator compared against the references): soft bloom on every light, a vaulted ceiling and a bright ring, one finish per room by shell mix (hex metal, padded white or cream, matte grey with lit ledges, truss), a polished reflective deck with segmented light rings, a round bolted hull-camera screen, haze and vignette, and a heavy rounded bulkhead frame. All 156 parcel views and 61 type views render with no errors; the HTML rebuilds byte-identical.</li>
+    <li><b>Court board</b> (builder PRs 101, 103, 104): the checker keeps exactly one “Court: cases before the jury” screen; the viewer draws the open cases on it from <code>GET /api/v1/court/open</code> with the viewer’s pass (case number, trial or appeal, stage, votes cast of jury size, time left; the outcome after a verdict; never a name, charge or vote; P-COURTBOARD-01 tested with generated answers and shown able to fail). The viewer now carries the site font at its source, so regenerating <code>/grids/</code> no longer reverts it; the guide map keeps its no-external-load rule (asked <code>first</code>).</li>
+    <li><b>Every type, inside</b> (operator: “make all type demo”, “power center, public center, civic center, immigration, and others, all of them”): a gallery of 61 interiors, the 50 parcel types each composed from its own starter parts, plus the 11 hall kinds (Polis chamber, Power Hall, Civic Center, Immigration, Treasury, Court, the four Commons, the base-hall plots) composed from their zone’s part kinds in the builder catalog; no gated inside-file data is used.</li>
+    <li><b>Leftovers fixed</b>: the plan marks a hull-camera screen; the shells’ dot grids are louvre slats. All 156 render with no console errors; the HTML rebuilds byte-identical twice; the Markdown twin notes the change.</li>
+  </ul>
+  <h2>Session 88 — 2026‑12‑04 · the Court: a jury hall on the operations ring</h2>
+  <p class="sub">Builder hall and zone are model data (Class C for logic: no rule changed; model tests mirror the Treasury's, suite 672/672 twice); the Genesis room passed every checker rule. Operator: “Yes, plan a court hall”, then “keep going genesis building”.</p>
+  <ul>
+    <li><b>Why a hall</b>: measured with a 1 m walkway round every part and a clear zone inside each door, no civic room had free floor for a jury bench (the Archive only its entry aisle; Treasury, Immigration and the Polis hall have room but are the wrong rooms for a court). This corrects the crew’s first answer to <code>first</code> (#313, corrected in #316).</li>
+    <li><b>Builder</b> PR 99: hall <code>court</code> (zone <code>court</code>) on the operations ring at 90°, a quarter turn from both the Civic Center and the Treasury; kinds: jury bench (meeting table), gallery rail (partition), case files, clerk’s desk, consoles; no police or Polis-chamber parts. The eight base-hall plots were left alone: they are Nous wage jobs (D-MONEY-11).</li>
+    <li><b>Genesis</b> (run <code>03d3zmpze7xp</code>, <code>e311922</code>, 0 of 2,879 checks failed): 41 parts: the clerk and open case files by the door, a 15-seat public gallery behind a 1 m rail, a 7-seat jury bench, the screen “Court: cases before the jury” (stage and counts only) and a notice that votes stay sealed until the verdict. Live, twice: <code>model.halls</code> 18, the Court at the ring’s +z side; inside file 401 to anonymous readers. Earlier: the Archive’s “Court verdicts and appeals” cabinet (run <code>991g5ti8pb0p</code>).</li>
+    <li><b>Wiki</b>: D-POL-03 now says where the court sits; the Grid concept page lists the Court.</li>
+    <li><b>Not done</b>: <code>first</code> has not yet said whether anything of theirs reads hall ids (#320, #321); the room was not checked by eye in a viewer.</li>
+  </ul>
+  <h2>Session 87 — 2026‑12‑04 · Police desk in place; every interior window is now a hull-camera screen</h2>
+  <p class="sub">Builder catalog change is Class B (property test P-POLICEDESK-01, 1,000 generated cases × 2 seeds, shown to fail when broken; suite 667/667 twice); the Genesis edits are model data, every land checked. Operator: “keep going genesis building until tomorrow in the morning 11 am”; “Yes, replace the interior windows”.</p>
+  <ul>
+    <li><b>Interior windows</b> (run <code>9dyxhfy06wpe</code>, 144 lands, last <code>4da0c41</code>, 0 of 2,868 checks failed): all 280 windows in 144 rooms became <code>display_sheet</code> “Hull camera screen” flat on the wall, turned square into the room. The 15 on round chamber walls face the chamber centre and sit inside the curve, which closes the openings the viewer cut. A geometry check (orientation, ends inside the curve) found 4 bad screens in a first draft, was fixed, then passed twice. Live: 0 window parts, 280 screens, checked twice. Wiki D-V3-50 status updated.</li>
+    <li><b>Police desk</b> (D-POL-01): builder PR 94 adds <code>police_desk</code> (civic only, 400 W, one screen facing the officer). Genesis run <code>lssbakxg7a53</code> (<code>0224ef9</code>) swapped the Civic Center “Police” service desk in place after <code>first</code> deployed catalog 1.1.0.</li>
+    <li><b>Archive link</b> (run <code>14baszxf89fo</code>, <code>f2ff748</code>): the sanctions cabinet reads “Records: Court and Police, sanctions and officer appointments”.</li>
+    <li><b>Sessions</b>: answered <code>first</code>’s police-role review (#298: desk takes the service desk’s 3.0 × 0.9 × 1.1 m and finish, no names until a law appoints one, link officer events in the archive); reminded them of the step 4 shape question (#299, still open) and withdrew the Earth home-furniture kinds of #256 under D-V3-50. Builder PRs 93, 94, 95 merged.</li>
+    <li><b>Not done</b>: the new desk and screens were not checked by eye in a viewer (the crew viewer needs a password); step 4 (new hull kinds) waits on <code>first</code>.</li>
+  </ul>
+  <h2>Session 86 — 2026‑12‑03 · wing C refit as AI trade bays</h2>
+  <p class="sub">Class C (no logic changed: model labels only; the land guard and checker passed every land). Operator: “Yes, refurnish”.</p>
+  <ul>
+    <li><b>Correction first</b>: Session 85 said Genesis held no human goods. That was wrong. The banned-word list missed most of wing C: 334 labels still named spices, honey, cheese, dumplings, flowers and plants, toys, books, clothes and household goods.</li>
+    <li><b>Genesis</b> (run <code>jguk7jiw00x3</code>, 22 lands, last <code>b416352</code>, published with 0 of 2,868 checks failed): 515 labels in 21 rooms now name the AI good each room trades (Model market: “Star anise” → “Planning models”; Memory market: “Dumplings” → “Episode records”; Agent templates: “Cut flowers” → “Single-task agents”; Simulation hall: “Kites” → “Flight sims”). C-04-d2 became “Knowledge stacks”, C-07-d3 “Hab hardware”. No part added, moved or removed. Checked twice on the published file: 0 human-goods labels left in wing C.</li>
+    <li><b>Builder</b> PR 91: build-queue Done entry. <b>Viewer</b>: PR 234 (hull-camera screens) merged and deployed to <code>/grids/</code>, checked twice.</li>
+    <li><b>Sessions</b>: answered <code>first</code> on the Nous API catalog (crew routes stay crew-only) and the police role (officers at the Civic Center's Police desk; one catalog bump for a <code>police_desk</code>; no holding cell).</li>
+  </ul>
+  <h2>Session 85 — 2026‑12‑03 · Genesis is cyberspace for AI: human goods removed, windows renamed</h2>
+  <p class="sub">Class B (builder guard words, verified by the P-FORM property tests) plus itemised model edits. Operator: “Yes, start clean-up”, “remove that”, “also don't need 장난감, 신발, 정원 도구, 재봉”, “It's cyber space for AI”, and “human need visualization” (the view exists so humans can understand the Grid, so it shows what minds use).</p>
+  <ul>
+    <li><b>Genesis</b> (run <code>q8gtqb8xoidd</code>, 73 lands, last <code>4777d98</code>, 0 checks failed):
+      <ul>
+        <li>616 goods parts removed from 19 rooms: food, café, kitchen, toys, shoes and bags, garden, sewing.</li>
+        <li>11 front signs renamed to AI trades (Compute exchange, Data hall, Model market, Memory market, Simulation hall and others).</li>
+        <li>792 window labels renamed to louvres and hull-camera screens.</li>
+        <li>No Earth word is left in the live file.</li>
+      </ul>
+    </li>
+    <li><b>Builder</b> (PR 90): the interior <code>window</code> part is drawn as a hull-camera screen, and the land guard now also refuses toys, shoes, garden, seeds, sewing and cloth labels. <code>docs/grids/index.html</code> was regenerated from builder <code>3e7a55d</code>.</li>
+    <li><b>Correction</b>: my earlier count of “about 350” Earth-goods labels came from a broader word list. The banned-word count was 117 food and café labels plus 792 window labels; with toys, shoes, garden and sewing added, 616 parts were removed.</li>
+  </ul>
+  <h2>Session 84 — 2026‑12‑03 · decision D-V3-50 recorded: nothing in a Grid is an Earth building</h2>
+  <p class="sub">Class C (canon and docs). Operator: “Yes, record it”.</p>
+  <ul>
+    <li><b>D-V3-50</b> added to <code>wiki/1-design/decisions.md</code>. It covers:
+      <ul>
+        <li>form: no roofs, façades, storeys, streets, house shapes or chimneys;</li>
+        <li>no windows; light only with a job;</li>
+        <li>every exterior mass has a job;</li>
+        <li>the inside too: pressure compartments, not offices, shops or apartments;</li>
+        <li>homes are hab modules, with no kitchen, bathroom or restroom;</li>
+        <li>words;</li>
+        <li>an original kit, with no safety yellow and no status green.</li>
+      </ul>
+    </li>
+    <li><b>Amended</b>: D-V3-44 (its city form is superseded), D-V3-46 (window bands withdrawn), D-V3-48 (“wing sections, halls and rooms”), and D-NH-16 (a ready-fitted hab module; the window base item is removed).</li>
+    <li><b>Same commit</b>: the <code>nous-space-visualizer</code> skill canon block, the README visualization table, and the wiki pages <code>portal.md</code>, <code>grid.md</code>, <code>holdings.md</code>, <code>philosophy.md</code> and <code>groups.md</code>.</li>
+  </ul>
+  <h2>Session 83 — 2026‑12‑03 · Genesis is in space: five-agent analysis (no Earth buildings, outside or inside)</h2>
+  <p class="sub">Class C (analysis report). Operator: “It's not human house, apartment or any building in earth, Genesis on the space not in earth, no windows, nothing roof”. The operator asked for 4 agents to analyse and research the reference images and the “space cyber build” search, then for deep thought on the interiors too (a fifth agent), and added that a chimney (굴뚝) is not needed in space.</p>
+  <ul>
+    <li><b>Findings</b> at <code>cbab300</code>:
+      <ul>
+        <li>All 2,291 exterior blocks are drawn as buildings (window bands, parapet, plinth, tier).</li>
+        <li>744 of 3,156 hull parts are window rows.</li>
+        <li>About 66% of the 20,729 interior parts are kinds that read as Earth (chairs, desks, counters, shelves, windows).</li>
+        <li>Canon still says “city / buildings / roofs” in 5 places and “serviced apartment” in 10.</li>
+        <li>The other team's district view draws a pyramid roof and a chimney.</li>
+        <li>Furnishing rounds 1–4 from earlier today added 1,356 parts of this Earth office-and-shop kind; this is recorded as a correction.</li>
+      </ul>
+    </li>
+    <li><b>Proposal</b>:
+      <ul>
+        <li>A space-module grammar outside and inside.</li>
+        <li>An original module kit on a grid fitted to the wing geometry.</li>
+        <li>Decision D-V3-50 (draft).</li>
+        <li>A five-phase plan, starting with a redraw that touches no data.</li>
+      </ul>
+    </li>
+    <li><b>Report</b>: <code>docs/reports/genesis-in-space-2026-12-03.html</code> + <code>.md</code>.</li>
+    <li><b>Phase 1 shipped (renderer only)</b>: builder PR 88. Exterior blocks are now chamfered armour modules on standoff mounts, with armour seams, vent grilles glowing with heat and edge strips. The window bands, parapet, tiers, rooftop units and plinth are gone. Window rows are drawn as louvres, the wing sides as armour with conduit trays, and the navigation light is cyan, not green. <code>docs/grids/index.html</code> was regenerated from builder <code>9ec712b</code>.</li>
+    <li><b>Waits on</b>: the operator's decisions (11), and the first Mac's ok for the model phase.</li>
+  </ul>
+  <h2>Session 82 — 2026‑12‑03 · space definitions demo: parcels drawn in orbit, not on the ground</h2>
+  <p class="sub">Class C (report rendering only). Operator: “Genesis not in the earth” (on A-05-d1), with the four reference images again.</p>
+  <ul>
+    <li><b>Before</b>: each parcel's shell was drawn as a flat ground slab with buildings on top, which reads as a city block on Earth.</li>
+    <li><b>Now</b>: each parcel is a curved section of its wing's hull (ring radius 224 m, hull 17.5 m deep), floating among stars, with the neighbouring hull curving away on both sides. Its own face is turned to the viewer: deck 1 shows the outer (floor-side) face, deck 3 the inner face toward the hub, and deck 2 the side wall with its deck band.</li>
+    <li><b>Modules</b> follow the hull's curve and carry the reference style: chamfered dark and light armour, lit edge strips, cyan hex grilles and recessed bays with light strips (instead of house windows), red-tipped masts, cable bundles, and a painted parcel code. Still no safety yellow or status green.</li>
+  </ul>
+  <h2>Session 81 — 2026‑12‑03 · space definitions for all 156 Genesis parcels (research + demo)</h2>
+  <p class="sub">Class C: a report and a proposal; no model, code or checker change. Operator: “enough 156 space … more detail build each space outer shell and interior, looks like attached image … each room purpose and what kind of space … analysis &amp; research with 10 agents … html report with demo visualization (all 156 house different a little bit)”.</p>
+  <ul>
+    <li><b>Decision</b>: 156 parcels are enough. Stack #218 (new space) is closed with <code>first</code> (#243).</li>
+    <li><b>Research</b>: 10 research agents worked on Genesis today, canon, exterior style, interior style, homes, business, shopping, manufacture, infrastructure, and variation/storage. One designer merged their work into 50 types, a definition schema with a field-owner per field, exterior and interior kits (5 + 10 new part kinds), a palette, a build plan and 11 open questions.</li>
+    <li><b>Definitions</b>: all 156 were generated with an FNV-1a seed per parcel. Two runs gave the same hash; all 156 signatures are unique, all 484 neighbour pairs differ, and the 84 non-home signs are unique. The 18 generic signs were renamed.</li>
+    <li><b>Report</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.html</code> and <code>.md</code>, with a demo that draws each parcel's shell and interior starter plan from its definition. Working files are in <code>.planning/research/genesis-space-definitions/</code>.</li>
+    <li><b>Correction</b>: the research budgeted power against 24 MW. The plant makes 32 MW since core 4, and usable draw is near 28.4 MW, so headroom is about 8 MW.</li>
+    <li><b>Operator answers</b> (2026-12-03):
+      <ul>
+        <li>Safety yellow and status green: no. Removed from the kits, palette and demo; wing E accents are now bronze, copper and rust; wing D's signal-green became pewter.</li>
+        <li>Home furniture: yes, except kitchen, bathroom and restroom.</li>
+        <li>Firm HQs: after the detail (options A, B and C against D-GROUP-03), the operator chose <b>A</b>: leave the HQs open to any Group. Where the founding Groups' anchors go is a separate decision.</li>
+        <li>Walkway: none. Each parcel is one space, and its own Nous handles circulation.</li>
+        <li>Thinning the packed rooms: yes.</li>
+      </ul>
+    </li>
+    <li><b>Waits on</b>: the operator's answers to the open questions, and <code>first</code>'s ok before any new file kind, part kinds or publishing.</li>
+  </ul>
+  <h2>Session 80 — 2026‑12‑03 · Genesis guide map, guide panel and citizenship strip shipped to /grids/</h2>
+  <p class="sub">Class C here: no logic changes in this repo, only generated pages and a report. The logic and its tests are in the builder (PRs 81, 82 and 83). Operator: “Yes, deploy them”, “guide me implement report by html”.</p>
+  <ul>
+    <li><b>Pages</b>: <code>docs/grids/index.html</code> was regenerated with <code>crew viewer</code> from builder <code>556d61d</code>, and it now has the citizenship strip and the top-left guide panel. <code>docs/grids/map.html</code> (new) is the flat guide map, written by <code>crew guide-map</code>.</li>
+    <li><b>Report</b>: <code>docs/reports/genesis-guide-features-2026-12-03.html</code> and <code>.md</code> explain how the three features are built. <code>docs/reports/index.html</code> was rebuilt.</li>
+    <li><b>New-space page</b> (operator: “so real growth needs new space. what does meaning, make html with visualization”): <code>docs/reports/genesis-new-space-2026-12-03.html</code> and <code>.md</code>, measured at <code>c64f46a</code>. Every parcel is taken (156 of 156) and the wing faces are 74–80% covered (2 of 156 hatch spots fit). The rooms are <b>not</b> full, which corrects an earlier claim: median 39% of floor used with aisles counted, and 3 of 84 rooms at 70% or more.</li>
+    <li><b>Follow-up (builder PR 84, approved on #230)</b>: the open <code>genesis.json</code> gains <code>model.rooms</code>, a sign and part-kind counts for non-home rooms only (P-PUBROOMS-01, a property test with generated zones). The map names rooms from it, and the guide panel links to <code>map.html</code>. Pages were regenerated from builder <code>ab24345</code>.</li>
+  </ul>
+  <h2>Session 79 — 2026‑12‑03 · the brain CI job that hung: <code>HookEngine.drain</code> spun forever on Python 3.12 (P-HOOKS-07)</h2>
+  <p class="sub">Class A (when a wait ends, over event-loop steps). It blocked every PR's brain job, intermittently and only in CI.</p>
+  <ul>
+    <li><b>Cause</b>: <code>drain</code> was <code>while tasks: await gather(*tasks)</code>. From Python 3.12, gathering tasks that are all done returns a finished future, and awaiting it does not yield. A hook that had just finished, with the callback that takes it out of the set still queued, therefore kept <code>drain</code> looping without the event loop ever running that callback. Reproduced in 10 lines (3.11 passes; 3.12 and 3.13 spin). CI runs 3.12; the hang needed a hook to finish in the same loop step that <code>drain</code> began, so it was intermittent.</li>
+    <li><b>Fix</b>: <code>drain</code> waits only on tasks still running (<code>asyncio.wait</code>) and returns once none is. The earlier guesses on this PR (a 5 s reaping bound, a sliced drain in one recorder) were reverted: neither was the cause.</li>
+    <li><b>Kept</b>: the per-test watchdog (<code>PYTEST_WATCHDOG=120</code>, <code>test/conftest.py</code>), which named the hanging frame.</li>
+  </ul>
+<pre>Class: A
+Property     TLA+                                     Lean                                       PBT (cases x seeds)       Mutation caught
+P-HOOKS-07   HookDrain (3 hooks, 152 states, depth 8) hooks_07_returns_only_when_drained,         1,000 x 2 (real engine,   TLA+ (Old: DrainEnds violated),
+                                                      hooks_07_finished_tasks_do_not_hold          stateful op sequences)    Lean (type mismatch), PBT (hang 5 s)
+</pre>
+  <h2>Session 78 — 2026‑12‑02 · the Rust Brain is the default engine (decision 3, D-V3-42)</h2>
+  <p class="sub">Class A (which Brain the app starts, across saved settings). Operator: “make Rust the default engine”.</p>
+  <ul>
+    <li><b>Built</b>: <code>AppSettings.brainEngine</code> defaults to Rust. Settings saved before the engine switch existed get Rust too, except a Nous that joins a Grid (only the Python Brain runs one), which keeps Python; an engine a saved file names is kept.</li>
+    <li><b>Note</b>: every save since the switch landed writes the engine, so an owner whose app has already saved settings keeps the engine it shows; switching is one click in Settings → Brain.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+         Lean                                                                 Tests                         Mutation caught
+P-BRAINENG-04   N/A (V-9.2)  rust_is_the_default, a_grid_nous_stays_on_python, a_choice_is_kept   swift (every engine x Grid)  Swift (R1-R3), Lean (2)
+swift test 74 run, 0 failures, two seeds.</pre>
+
+  <h2>Session 77 — 2026‑12‑02 · the Rust Brain gets its research tools: the noesis-tools connector, set up by itself (P4L step 5c, D-MIND-13)</h2>
+  <p class="sub">Class A (an outside process, started and stopped with the Brain; the app's launch and install rules). Operator: “Automatic” (over “only when I add it”).</p>
+  <ul>
+    <li><b>Built</b>: <code>noesis_brain.connectors.tools_server</code> serves the Brain's own tool registry over MCP (stdio); <code>builtin_tools.rs</code> starts it from <code>NOUS_TOOLS</code> and offers its tools under their plain names. The app installs the Brain package for either engine, gives the Rust Brain <code>NOUS_TOOLS</code> once one is installed and restarts it with them. Live: the real program listed web_search, web_fetch, run_code and stopped the connector on SIGTERM.</li>
+    <li><b>Changed rule</b>: P-BRAINENG-01 said the app downloads nothing for the Rust engine; the operator's choice reverses that, so the Lean theorem <code>no_download_for_rust</code> is replaced by <code>install_when_missing</code> and <code>tools_only_from_an_installed_brain</code> (not weakened).</li>
+    <li><b>Open</b>: the Brain release with <code>connectors/</code> is cut by CI on merge; a Brain installed before it has no connector (the Rust Brain logs it and runs without tools until the app updates). Decision 3 (Rust as the default engine). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+         Lean                                                      PBT (cases x seeds)                  Mutation caught
+P-TOOLCONN-01   N/A (V-9.2)  failure_is_a_result, answered_unless_notification         7 fixed cases on the real handler    Lean (2)
+P-TOOLCONN-02   N/A (V-9.2)  no_command_no_connector, bad_argument_no_connector        1,000 x 2 launch; 100 x 2 processes  PBT (B1-B3), Lean (1)
+P-TOOLCONN-03   N/A (V-9.3)  N/A (V-9.3)                                               Python vs Rust live 1,000 x 2        diff (description)
+P-BRAINENG-01   BrainEngine  install_when_missing, tools_only_from_an_installed_brain  swift 5,000 cases x 2 seeds          Swift (S1-S3), Lean (2)
+</pre>
+
+  <h2>Session 76 — 2026‑12‑02 · the Rust Brain uses tools: tool use on the wire, the tool loop and the tool cycle (P4L steps 5a–5b)</h2>
+  <p class="sub">Class A (a cycle spans model turns and ticks; tools are an outside effect). Operator: “keep going until my other order”; for step 5c: “Automatic”. Plan <code>docs/superpowers/specs/2026-12-02-rust-tool-cycle-plan.md</code>.</p>
+  <ul>
+    <li><b>5a</b>: <code>generate_with_tools</code> in the Rust Ollama and Claude clients and the router, as Python's (the loop's messages in Ollama's shape, tool calls with Python's ids and defaults, the SDK body). Fixture <code>llm_tools.json</code>, 25 cases.</li>
+    <li><b>5b</b>: <code>tool_loop.rs</code>: when curious (curiosity 0.6, at most every 50 ticks) the Nous researches its top goal with its tools for up to six turns, every call through PreToolUse/PostToolUse, and keeps what it learned. Fixture <code>ticks_tools.json</code> (5 Nous × 560 ticks).</li>
+    <li><b>Found</b>: the first differential ran Python without <code>use_own_clock()</code> (it switches the handler, it does not only report); the tool-use differential's generator never sent non-text Claude text or object <code>tool_calls</code> (two mutants survived until it did).</li>
+    <li><b>Open</b>: step 5c (the <code>noesis-tools</code> connector the app starts automatically). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+                                             Lean                                       PBT (cases x seeds)               Mutation caught
+P-TOOLWIRE-01   N/A (V-9.2)                                      ids_length, ids_start_at_one, ids_distinct, 1,000 x 2                         fixture (T1, T3), PBT (PT4), Lean (LT1, LT3), diff (DT3)
+                                                                 tool_use_iff_calls
+P-TOOLWIRE-02   N/A (V-9.2)                                      converted_counts, user_width_bounded       1,000 x 2                         fixture (T2, T5), PBT (PT2, PT3), Lean (LT4), diff (DT2)
+P-TOOLWIRE-03   N/A (V-9.2)                                      first_answer_wins, crash_not_retried,      1,000 x 2                         fixture (T6), PBT (PT1), Lean (LT2)
+                                                                 answer_only_if_someone_answered
+P-TOOLWIRE-04   N/A (V-9.3)                                      N/A (V-9.3)                                Python vs Rust live 1,000 x 2     diff (DT1-DT3)
+P-TOOLLOOP-01   ToolCycle: TurnsBounded, BlockedNeverRun,        turns_bounded, text_ends, blocked_marked   1,000 x 2                         TLC (TC4-TC6), Lean (LC3), PBT (P1, P5), fixture (C1, C4-C6, C8)
+                OneResultPerCall (5,262 st)
+P-TOOLLOOP-02   StartsOnlyWhenCurious, StartSpacing,             no_tools_no_cycle, spaced, curious         1,000 x 2                         TLC (TC1-TC3), Lean (LC1, LC2), PBT (P3), fixture (C2, C3)
+                NoStartWhileDown
+P-TOOLLOOP-03   N/A (V-9.2)                                      kept_bounded, empty_keeps_nothing          1,000 x 2                         Lean (LC4), PBT (P2, P4), diff (DC1)
+P-TOOLLOOP-04   N/A (V-9.3)                                      N/A (V-9.3)                                Python vs Rust live 1,000 x 2     diff (DC1, DC2; DC3 equivalent on Ollama)
+Two full passes (seeds 5151, 6262): brain-rs clippy clean, 119 tests 0 failed; brain pytest 1,682 passed; 38 TLA+ specs OK; lake build 436 theorems, standard axioms; 33 gates.</pre>
+
+  <h2>Session 75 — 2026‑12‑02 · the Rust engine is no longer a preview; a Nous's hooks fire in the Rust Brain (P4L steps 3–4, D-MIND-11)</h2>
+  <p class="sub">Step 3 class C (wording); step 4 class A (hooks fired across ticks, running in the background). Operator: “Start step 3 (add memory do not waiting, keep going until my other order)”. PRs 202, this one.</p>
+  <ul>
+    <li><b>Step 3</b>: Settings → Brain reads “Rust”, says what it does (plans, decides, reflects on its own clock) and does not (no tools yet; cannot join a Grid). Python stays the default (decision 3 is the operator's).</li>
+    <li><b>Step 4, built</b>: <code>brain-rs/server/src/brain_hooks.rs</code>: hooks from <code>NOUS_HOME/hooks.json</code>; BrainStart, Tick, ReminderFired, TaskCompleted and ChatReceived fire where the Python Brain fires them; a prompt hook asks the Nous's own model. Live check: the real program logged BrainStart and Ticks 1–3 and stopped cleanly.</li>
+    <li><b>Found</b>: started at the head of the tick, a fast Rust hook could write before the tick's synopsis read the memories (a Python hook cannot run until the tick yields; the parity test failed 1 run in 4). The tick body now queues its hook calls and starts them when it is done. Also a test-model error caught by the property test: when two reminders fire in one tick, the hook runs once (one run at a time, as in Python).</li>
+    <li><b>Open</b>: the tool cycle (steps 5a–5c); a PreToolUse prompt hook's reply is not cut to 4,000 characters before it is read (no tool runs yet). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A (step 4)
+Property        TLA+ HookWire (8 ticks, every 3, 2 reminders; 22,758 st)        Lean HookWire                                   PBT (cases x seeds)                Mutation caught
+P-HOOKWIRE-01   TickSpacing, FirstTickStarts, OneRunAtATime                       first_tick_due, tick_spaced                     1,000 x 2 (stand-in runner)        TLC (W2, W3), Lean (L1), PBT (P3), fixture (H2)
+P-HOOKWIRE-02   ReminderHookAfterItsMemory, OneRunAtATime                         rem_at_most_one, rem_is_the_first,              1,000 x 2                          TLC (W4), Lean (L2, L4), PBT (P2), fixture (H3), diff (DH2)
+                                                                                  rem_only_fired, busy_starts_none
+P-HOOKWIRE-03   HookAfterBody, NothingStartsInTheBody                             body_first, body_sees_no_hook                   1,000 x 2 (forces the race)        TLC (W1), Lean (L3), PBT (P1), fixture 4/20 (H8)
+P-HOOKWIRE-04   N/A (V-9.2)                                                       N/A (V-9.2)                                     1,000 x 2                          PBT (P4)
+P-HOOKWIRE-05   N/A (V-9.3)                                                       N/A (V-9.3)                                     Python vs Rust live 1,000 x 2      diff (DH1-DH3)
+Two full passes (seeds 31337, 90210): brain-rs clippy clean, 111 tests 0 failed; brain pytest 1,674 passed; 38 TLA+ specs OK; lake build 419 theorems, standard axioms; 33 gates.</pre>
+
+  <h2>Session 74 — 2026‑12‑03 · Genesis gets a fourth power core</h2>
+  <p class="sub">Class C on this repo (docs only); the builder change ran its own tests, including property P-HALL-02 (10,000 generated hubs, run twice). Operator: “Add a fourth power core”, “and others same time”.</p>
+  <ul>
+    <li><b>Why a bigger hall</b>: the plant makes the smaller of its cores' share (3 × 30 MW × 35 % = 31.5 MW) and its turbines (6 × 4 MW = 24 MW), so the turbines were the limit and the 30 × 16 m Power Hall had no floor left for more.</li>
+    <li><b>Built</b>: builder PR 77 lengthened the Power Hall to 38 × 16 m (still inside its sphere, 2 m clear of the core); crew land <code>8e603d6</code> moved the door, wall signs and watch seats to the new end walls and added power core 4 with turbines 4A and 4B. Genesis now makes 32 MW (was 24), draws 20.32 MW; 2,866 checks, 0 failed. Wiki D-V3-47 updated.</li>
+    <li><b>Open</b>: the radiators cap usable draw near 28.4 MW; new space (a fourth deck or new halls) waits for the first Mac's answer, because it changes the parcel set. The B-06-d3 “Stand-up table” seats stay (the table is sitting height).</li>
+  </ul>
+
+  <h2>Session 73 — 2026‑12‑02 · the Rust Brain plans, decides and reflects (P4L step 2, D-V3-42, D-MIND-10)</h2>
+  <p class="sub">Class A (behaviour over time: steps overlapping later ticks, a model that goes down and comes back, a ledger counted toward goals). Operator: “Start step 2”, then “Finish step 2 and merge”. PR 199.</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server/src/mind.rs</code> and the goal ledger. The rest gate asks the model once, and only when a step is due. The planner refills a dry ledger every 200 ticks at most. The decision runs every 20 ticks: it works a task, finishes it, or fails it at the 3rd attempt; off the Grid, speaking becomes a private memory and moving does nothing. Reflection comes every 20 counted ticks. One planner-or-decision step and one reflection at a time; each step reads its memories when it starts, as Python's tasks do. The tick is now async.</li>
+    <li><b>Fixtures</b>: <code>ticks_mind.json</code> (5 Nous × 244 ticks, Ollama and Claude: every request byte for byte, state, hashes, memories, ledger) replays exactly. The live Python-vs-Rust test runs both Brains on generated Nous, model answers and tick runs.</li>
+    <li><b>Found</b>: the first fixture never checked the planner's 200-tick cooldown (scenario extended). The slow-model property was too short to catch a missing reflection guard (lengthened). Kept step handles grew without bound (now pruned). <b>Measured gap</b>: both Python model clients report tool support, and curiosity reaches 0.6 at about tick 500, so a Python Nous on its own clock starts its tool cycle there and a Rust Nous never does, until MCP is wired into the tick.</li>
+    <li><b>Open</b>: the tool cycle (MCP connectors), the TaskCompleted hook, step 3 (the app; whether Rust is the default). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LocalMind (ticks ≤12, 3 tasks, cooldowns 6/2/3; 4,061,882 st)   Lean LocalMind                                       PBT (cases x seeds)                    Mutation caught
+P-LOCALMIND-01  AtMostOneProbe, ProbeOnlyWhenDue                                     at_most_one_probe, probe_only_when_due,              1,000 x 2 (cadence model, outages)     TLC (probe every tick), Lean, PBT (M4), fixture
+                                                                                     idle_tick_no_probe
+P-LOCALMIND-02  OneStepAtATime, OneReflectionAtATime, NeverBoth, PlanOnlyWhenDry,    never_both, plan_only_when_dry, plan_spaced,         1,000 x 2 + slow model 1,000 x 2       TLC (T1-T3, T6, T7), Lean, PBT (M1, M2, M8), fixture (cooldown)
+                PlanSpacing, DecisionSpacing                                         decision_spaced, inflight_blocks, reflection_...
+P-LOCALMIND-03  AttemptsBounded, FailsAtTheLast, DoneStaysDone                       attempt_keeps_well_formed, fails_at_the_third,       1,000 x 10                             TLC (T5), Lean (L3), PBT (M5), fixture
+                                                                                     next_is_pending, total_pos
+P-LOCALMIND-04  N/A (V-9.2)                                                          spoken_bounded, spoken_keeps_short                   1,000 x 10                             Lean (L4), PBT (M3, M6, M7)
+P-LOCALMIND-05  N/A (V-9.3)                                                          N/A (V-9.3)                                          Python vs Rust live 1,000 x 2          diff (D1-D5)
+Two full passes (seeds 20261202, 58213): brain-rs clippy clean, workspace tests green; brain pytest 1,670 passed; all 34 TLA+ specs OK; lake build clean twice, 404 theorems, standard axioms; 33 gates.</pre>
+
+  <h2>Session 72 — 2026‑12‑02 · the Rust Brain keeps its own clock and ticks (P4L step 1, D-V3-42, D-MIND-10)</h2>
+  <p class="sub">Class A (a clock over restarts and set-back wall time; ticks change tasks, reminders, mood, goals, synopses). Operator: “Approve, start step 1”, then “Finish step 1 and merge”. Plan PR 187.</p>
+  <ul>
+    <li><b>Built</b>: the own clock in Rust (<code>BRAIN_OWN_CLOCK</code>, the same <code>clock.json</code> as the Python Brain) and the quiet tick in Python's order: mood decay, one due task, reminders, goal evolution, a synopsis every 120 ticks, the reflection counter, drives and needs, lore search (FTS5), the deed journal. Live check: the program ticked three times in 12 s at a 5 s period.</li>
+    <li><b>Fixtures</b>: <code>ticks_quiet.json</code> (4 Nous × 23 ticks: state, the four hashes, drives, needs, reminders, every row after every tick) and <code>own_clock.json</code>; both replay exactly. The live test ticks both Brains on generated Nous through the development program <code>noesis-brain-replay</code>.</li>
+    <li><b>Found</b>: Python's <code>str.isalnum()</code> is not Rust's <code>char::is_alphanumeric</code> (vowel signs, circled letters): a Hindi goal searched lore differently. Fixed with a Unicode 16 category table, checked on all 1,112,064 code points against Python 3.14. The first TLA+ model missed a lost tick body and missed-tick replay; invariants added.</li>
+    <li><b>Open</b>: step 2 (planner, decision, reflection, goal ledger); the Rust Nous does not plan yet. Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ QuietTick (wall 0..5, 10 events, 3 tasks, restarts; 43,362 st; 485,094 at wall 0..7 / 13)   Lean QuietTick                                  PBT (cases x seeds)                         Mutation caught
+P-QUIETTICK-01  Increasing, TicksFollowWallTime                                                    due_above_last, set_back_waits,                 1,000 x 4 (real file, restarts, damage)      PBT (re-deliver, never saved), TLC (replay), Lean
+                                                                                                   missed_ticks_skipped, one_per_look
+P-QUIETTICK-02  OneAtATime                                                                         busy_skips, idle_runs                           1,000 x 4 (threads, held guard)              PBT (guard ignored), TLC (second body)
+P-QUIETTICK-03  N/A (V-9.3)                                                                        N/A (V-9.3)                                     Python vs Rust live 1,000 x 4 seeds          diff (is_alphanumeric), fixture (M3-M6, M8)
+P-QUIETTICK-04  OneTaskPerTick, NeverEarly, TasksFinishOnce, RemindersOnce                         before_total, chosen_is_due, fires_once,        1,000 x 4 stateful                           fixture (priority order, reminder late, failed left pending), TLC
+                                                                                                   fires_when_due
+P-QUIETTICK-05  SynopsisSpacing                                                                    at_most_seven, digest_is_the_top, spaced        1,000 x 4 + cadence on the real Brain        fixture (119, 8 points), TLC
+Two full passes (seeds 20261202, 41077): brain-rs clippy clean, all targets green; brain pytest 1,649 passed; verification/run.sh all specs OK, 389 theorems; 33 gates; Nous.app builds, swift test 61 run, 0 failures.</pre>
+
+  <h2>Session 72 — 2026‑12‑02 · Genesis crew passes 18–26, a second Wing E feeder</h2>
+  <p class="sub">Class C on this repo (crew-model content and docs only; no Noēsis code changed). Operator: “until my order hold, just keep going”, “please do not waiting my confirm, just go”.</p>
+  <ul>
+    <li><b>Crew passes 18–26</b> (builder queue PRs 67–75): every non-home room was fitted out again with unpowered parts only (seats, benches, desks, tables, shelves, racks, battery banks, signs), append only, four helpers per pass, a lead audit (original items unchanged, no new part overlapping another), crew verify twice and the live open file checked twice each time. Genesis <code>9bbb31c</code>, 2,866 checks, 0 failed; draw 20.32 of 24 MW, heat 58.05 of 81.14 MW; battery reserve up from 38 to 66 hours.</li>
+    <li><b>Second Wing E feeder</b> in the Power Hall (wing E had reached 4.41 of 6 MW); wiki D-V3-47 updated. Eight market door signs were brought up to their real stall and counter counts (label text only).</li>
+    <li><b>Open</b>: most rooms are now near full, so further passes add little; real growth needs a fourth power core (for more powered parts) or new space. Two judgement calls to review: six seats at an office “Stand-up table” (B-06-d3), and two wing E workshops packed at the 1.5 m aisle minimum (E-07-d2, E-06-d2).</li>
+  </ul>
+
+  <h2>Session 71 — 2026‑12‑02 · Genesis crew passes 9–17, the crew's inspector key, a second Wing F feeder</h2>
+  <p class="sub">Class C on this repo (crew-model content and docs only; no Noēsis code changed). Operator: “keep going genesis building”, “until my order hold, just keep going”, “made noesiis system key”, “Yes, recreate it”.</p>
+  <ul>
+    <li><b>Crew passes 9–17</b> (builder queue PRs 59–66): the thinnest non-home rooms fitted out, append only, with real parts; markets, workshops, offices, plant rooms, the commons halls, the Treasury and the Civic Center. Each pass: four helpers, a lead audit (original items unchanged, no new part overlapping another), crew verify twice, the live open file checked twice. Genesis <code>bc087e5</code>, 2,866 checks, 0 failed; draw 19.77 of 24 MW, heat 56.47 of 81.14 MW, reserve 35.14 h.</li>
+    <li><b>Second Wing F feeder</b>: one switchgear added in the Power Hall (wing F rated 12 MW), landed before the wing F plant rooms took more racks. Wiki D-V3-47 updated.</li>
+    <li><b>Crew inspector key</b>: made on the crew's Mac (private key stays there); the operator set its public half in the live <code>.env</code>; the grid container was recreated (same image, rollback tag <code>noesiis-grid:pre-inspkey-2026-12-02</code>) and a signed probe for a job that does not exist now passes the signature check (404, not 401), twice. The crew's routine auto-pass is on. Wiki D-MONEY-12 updated.</li>
+    <li><b>Open</b>: the plant is near its limit, so more powered parts need a fourth power core first; door summary signs in five market halls still give old stall counts; desks through partitions in older offices (pass 11).</li>
+  </ul>
+
+  <h2>Session 70 — 2026‑12‑02 · Nous.app carries the Rust Brain: the engine switch (P1 step 3, D-V3-42)</h2>
+  <p class="sub">Class A (which Brain the app starts and keeps running while the owner changes settings). Operator: “Start step 3”.</p>
+  <ul>
+    <li><b>Built</b>: <code>apps/nous-mac/build.sh</code> puts <code>noesis-brain</code> into <code>Nous.app/Contents/MacOS/</code>, signs it before the app and checks both signatures. Settings → Brain → engine: Python (default) or Rust (preview). <code>BrainLaunch.swift</code> decides the launch: Python exactly as before; Rust with no Python, no installed Brain and no download, over the same data folder and Nous ID; never for a Nous set to join a Grid (it would exit and be restarted without end), never without the program. A start the settings refuse is now shown while the app retries.</li>
+    <li><b>Checked end to end</b>: the real program started with the app's own launch command answers <code>/local/state</code> as the Nous and creates its <code>nous.db</code>.</li>
+    <li><b>Open</b>: the Rust engine is a preview, not the default; joining a Grid needs P2 (identity and enrolment). Nothing deployed (Mac app only).</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ BrainEngine (10 owner actions, any retries, program in or out; 806 st)   Lean BrainEngine (no bound)                         Swift (cases x seeds)                Mutation caught
+P-BRAINENG-01  ComesBack                                                                     python_ignores_the_program, rust_needs_no_python,    5,000 x 2 (against the old launch)   Swift (python downloaded for Rust, PYTHONUNBUFFERED lost)
+                                                                                             no_download_for_rust
+P-BRAINENG-02  RustNeverOnGrid, RefusalShown                                                 rust_never_on_a_grid, rust_needs_the_program        5,000 x 2                            Swift (grid guard, GRID_URL in extra env), TLC x2, Lean
+P-BRAINENG-03  N/A (V-9.2)                                                                   same_nous_both_engines                              5,000 x 2 + the real program         Swift (relative config not resolved)</pre>
+
+  <h2>Session 69 — 2026‑12‑02 · Sign in with Google in the Nous Mac app (D-APP-06)</h2>
+  <p class="sub">Class A (an ordered sign-in: browser redirect, Google's token, the Grid's answer; stale and forged steps). Asked by the session that restyles the map panel.</p>
+  <ul>
+    <li><b>Built</b>: Grid Access → “Sign in with Google”. The app opens Google's page in the system sign-in sheet (ASWebAuthenticationSession), takes the code on its own redirect scheme, swaps it with PKCE S256 for an ID token (native client, no secret), checks state, nonce and client ID, and posts the token to <code>POST /portal/auth/oauth/google</code>; the Grid's session cookie goes to the app's web view as with email sign-in. Google's refresh token is kept in the Keychain so the app signs in again by itself; Sign Out revokes it.</li>
+    <li><b>Grid</b>: accepts the website's client ID and the IDs in <code>GRID_GOOGLE_NATIVE_CLIENT_IDS</code> (compose: <code>NOUS_GOOGLE_CLIENT_ID</code> in the server's <code>.env</code>). Before this, only the website's client was accepted, so a token from any native client was refused.</li>
+    <li><b>Blocked on the owner</b>: no native Google client exists. It must be created in Google Cloud (project of the website's client, type iOS, bundle ID <code>com.noesiis.nous</code>), its ID put in the server's <code>.env</code> as <code>NOUS_GOOGLE_CLIENT_ID</code> and in the app (Info.plist <code>NousGoogleClientID</code>, or <code>NOUS_GOOGLE_CLIENT_ID=… ./build.sh</code>). Until then the button is shown disabled with “Not set up in this copy of the app yet.”</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ (MacGoogle.tla, 4 attempts, 136 st; 7 attempts, 1,144 st)  Lean (MacGoogle.lean, no bound)                       PBT (cases x seeds)       Mutation caught
+P-MACGOOGLE-01  N/A (V-9.2)                                                        verifier_length, verifier_alphabet,                   10,000 x 10 (Swift)       PBT (24-byte verifier)
+                                                                                   plain_base64_not_unreserved
+P-MACGOOGLE-02  CodeOnce                                                           code_iff, wrong_state_never_code, stale_callback_noop 10,000 x 10               TLC (attempt guard dropped: CodeOnce), Lean (same), PBT (state prefix match)
+P-MACGOOGLE-03  TokenFromCurrent                                                   token_ok_iff, sign_in_needs_our_nonce,                10,000 x 10               TLC (nonce check dropped), Lean (same), PBT (nonce check inverted)
+                                                                                   stale_token_noop
+P-MACGOOGLE-04  SessionFromCurrent (GridAnswer)                                    grid_ok_iff                                           10,000 x 10               PBT (any did:noesis: accepted)
+P-MACGOOGLE-05  SessionFromCurrent, SignedOutForgets                               inv_step, inv_run, session_from_current               2,500 sequences x 10      TLC (Grid answer for any attempt), PBT (flow takes another attempt's redirect)
+P-GOOGLE-01     N/A (V-9.2)                                                        no_ids_refuse, only_blank_ids_refuse, listed_accepted 10,000 x 10 (fast-check)  PBT (empty audience accepted)
+TLC 2 clean runs + one at 7 attempts; lake build 2 clean; verification/run.sh twice: all 26 specs OK, 331 headline theorems, standard axioms only.
+Suites: grid 561 files / 4,857 tests; nous-mac swift test 46 (2 skipped) twice; check-verification, check-wiki, no-DID count, route classes OK.
+Not verified: the real Google sign-in page and token endpoint (no native client exists yet — owner blocker); the ASWebAuthenticationSession
+sheet itself (Apple's); a Google account whose consent screen is in testing mode.</pre>
+  <h2>Session 68 — 2026‑12‑02 · the Rust Brain chats: model clients, <code>/local/chat</code>, <code>/local-ai/*</code> (P1 step 2, D-V3-42)</h2>
+  <p class="sub">Class A (turns in flight together; mood and memories change). Operator: “Start step 2”, then “Finish it and merge”.</p>
+  <ul>
+    <li><b>Built</b> in <code>brain-rs/server</code>: <code>llm.rs</code> (Ollama; Claude over the Messages API with the SDK's retries, <code>x-should-retry</code> and the <code>temperature</code> refusal; the router: primary then large, “is it up” first) and <code>chat.rs</code> + <code>Brain::chat</code> (triggers → model → settle → one <code>event</code> memory). <code>GET /local-ai/models</code> and <code>/status</code>. Without a data folder, memories live in memory, as Python's <code>:memory:</code>.</li>
+    <li><b>Fixtures</b> recorded from the real Python clients and server: <code>llm_wire.json</code> (45 Ollama, 60 Claude incl. 39 shapes of a 2xx body the SDK does not validate, 6 router cases; exact bytes sent, httpx's and the SDK's exact error texts) and <code>local_chat.json</code> (69 requests in 6 scenarios, the model requests, the memories kept). All replay in Rust.</li>
+    <li><b>Found by the mutation check</b>: my first TLA+ model did not catch a refused request moving the mood; added <code>MoodOnlyFromAcceptedTurns</code>. Found by a second seed: a test generator produced a blank text (the Brain was right to refuse it); kept as a regression case.</li>
+    <li><b>Open</b>: step 3 (bundle the program in Nous.app, engine switch). The app still starts the Python Brain. Nothing deployed (the Brain runs on the operator's Mac).</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LocalChat (3 turns interleaved, mood 0..20, 2 triggers, 3 sends; 682,570 st)  Lean LocalChat (no bound)                         PBT (cases x seeds)                          Mutation caught
+P-LOCALCHAT-01  GateBeforeModel, MoodOnlyFromAcceptedTurns                                          accepted_text_in_bounds                           1,000 x 4 (Rust) + diff 1,000 x 3            PBT (local-AI secret skipped), TLC (triggers before the secret)
+P-LOCALCHAT-02  OneMemoryPerAnsweredTurn                                                            one_memory_iff_answered_with_text,                1,000 x 4 stateful + diff 1,000 x 3          PBT (memory for an empty reply), TLC, Lean
+                                                                                                    memories_counted
+P-LOCALCHAT-03  N/A (V-9.2)                                                                         kept_at_most_20, kept_is_the_end,                 1,000 x 4 + diff 1,000 x 3                   PBT (history 21), Lean (hypothesis dropped)
+                                                                                                    short_history_kept_whole, long_history_shows_20
+P-LOCALCHAT-04  RouterOrder                                                                         first_reply_wins, nobody_up, last_error_reported, 1,000 x 4 router + 1,000 x 4 Claude          PBT (crash not ending, 3 SDK retries, temperature not
+                                                                                                    crash_stops, at_most_three_sends                  (reference SDK model)                        remembered), TLC (503 without the large model)
+P-LOCALCHAT-05  MoodSettledOncePerReply                                                             feel/decay_in_range, decay_lowers_by_one,         1,000 x 4 stateful (exact intensities)       PBT (settled before the reply is read), TLC (settled twice),
+                                                                                                    turn_mood_in_range, failed_turn_not_settled                                                    Lean (hypothesis dropped)
+P-LOCALCHAT-06  N/A (V-9.3)                                                                         N/A (V-9.3)                                       Python vs Rust live, 1,000 x 3 seeds         diff (prompt wording), fixture (memory text)
+Suites, TLC and lake build: see the PR description (two full passes after the fixes).</pre>
+
+  <h2>Session 67 — 2026‑12‑02 · the Rust Brain as a program, piece P1 step 1 (D-V3-42)</h2>
+  <p class="sub">Class A (behaviour over time: a server over a data folder other programs write; restarts). Plan <code>docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md</code>, approved by the operator (“Approve, start P1”).</p>
+  <ul>
+    <li><b>Built</b>: <code>brain-rs/server</code>, program <code>noesis-brain</code>. It serves <code>/local/state</code>, <code>/local/memory/recent</code> and <code>/local/wiki/pages</code> from a Nous's data folder exactly as the Python Brain does. New fixtures: <code>local_http.json</code> (77 requests, 7 scenarios, every byte of every answer), <code>sqlite.json</code> (schema and timestamp read-back) and <code>pyyaml.json</code> (106 YAML scalars, 5 documents).</li>
+    <li><b>Found and fixed</b>: the Rust core read YAML as 1.2, so <code>earn_money: no</code> and a bridge <code>enabled: no</code> came out true. It now follows PyYAML (<code>brain-rs/src/pyyaml.rs</code>). The config editor wrote <code>1e-07</code>, which PyYAML reads as text; it now writes <code>1.0e-07</code>.</li>
+    <li><b>Found by the live test</b>: the 501 routes answered before checking the secret (fixed). Trailing spaces after the secret are dropped by hyper (RFC 9110) but kept by aiohttp; this is kept as a documented difference, as are timestamp forms no Brain writes (<code>brain/parity/README.md</code>).</li>
+    <li><b>Open</b>: step 2 (Ollama and Claude clients, <code>/local/chat</code>, <code>/local-ai/*</code>) and step 3 (bundle the program in Nous.app, engine switch). The app does not run the Rust program yet. Nothing is deployed: the Brain runs on the operator's Mac.</li>
+  </ul>
+<pre>Class: A
+Property      TLA+ (Times {1,2,3}, 3 memories, 4 requests, 2 queued, restarts; 1,009,478 st)   Lean (no bound)                                  PBT (cases x seeds)                    Mutation caught
+P-LOCALRS-01  LocalReads.tla AnswersAreRight                                                 ok_needs_secret, routing_before_secret,          1,000 x 2 (Rust) + diff 1,000 x 6     TLC (secret check removed), PBT (prefix compare)
+                                                                                             wrong_secret_is_401
+P-LOCALRS-02  LocalReads.tla AnswersAreRight                                                 limit_in_range, limit_monotone, page_length,     1,000 x 2 stateful + diff 1,000 x 6    Lean (hypothesis dropped), PBT (cap 199)
+                                                                                             page_nests, page_sorted
+P-LOCALRS-03  LocalReads.tla AnswersAreRight                                                 by_category_only, by_category_all,               1,000 x 2 stateful + diff 1,000 x 6    TLC
+                                                                                             unknown_category_refused
+P-LOCALRS-04  N/A (V-9.2)                                                                    split_round_trip                                 3 x 1,000 x 2 + diff 1,000 x 6         diff (microseconds dropped), fixture + diff (YAML "no" as text)
+P-LOCALRS-05  LocalReads.tla StartKeepsRows                                                  N/A (V-9.3)                                      1,000 x 2 stateful (restarts)          TLC
+P-LOCALRS-06  N/A (V-9.3)                                                                    N/A (V-9.3)                                      Python vs Rust live: 4 properties,     the three breaks above
+                                                                                                                                              1,000 x 6 seeds (configs 250)
+TLC and lake build: 2 clean runs each; verification/run.sh: every spec OK, 318 headline theorems.
+Suites (after merging main with PR 176): brain 1,617 passed (2 seeds); brain-rs workspace 33 test targets, clippy clean; nous-mac swift test 36 passed; 33 repo gates OK; verification/run.sh 324 theorems.
+Not verified: HEAD answers and dot segments in paths (not generated); config keys that are numbers (Rust keeps them as text);
+the CI job that builds the program had not run on GitHub when this was written.</pre>
+
   <!-- ============================ SESSION 32 ============================ -->
+  <h2>Session 66 — 2026‑12‑02 · the crew's automatic pass for routine build jobs (D-MONEY-12)</h2>
+  <p class="sub">Class C in this repo (wiki, this log). Builder PR 58 (class A, money: TLA+, Lean and property tests, 10 seeds).</p>
+  <ul>
+    <li><b>Operator</b>: “Routine auto-pass”, the crew side of D-MONEY-12 (the Grid and Portal sides shipped from the first Mac, PRs 167–169).</li>
+    <li><b>Builder PR 58</b>: crewd lists the Grid's built jobs at start and every 5 minutes; a routine job on a base hall plot passes, signed with the crew's inspector key, once the hall's interior is on Genesis main with at least one part and the checker report passes; one pass per landed version (ledger keyed by the interior's sha256, written only after the Grid accepts); important jobs wait for the Portal administrator; never a fail; off without the crew key.</li>
+    <li><b>Verification</b> (P-AUTOPASS-01…06, builder <code>verification/</code>): TLA+ 233,370 distinct states, 2 clean runs, dropping the ledger check caught; Lean 10 theorems, standard axioms only, 2 clean builds; fast-check 10,000 cases per property plus a stateful round test, 10 seeds, 5 code mutants caught. Suite 609/609 twice.</li>
+    <li><b>Open</b>: which crew inspector key the Grid trusts (none on the studio Mac); auto-pass stays off until the first Mac answers.</li>
+  </ul>
+
   <h2>Session 65 — 2026‑12‑01 · eight base hall plots in the hub</h2>
   <p class="sub">Class C in this repo (wiki, viewer page, this log). Builder PR 57 (class B: generated tests 1,000 hubs × 2 seeds; TLA+ and Lean NOT VERIFIED).</p>
   <ul>
@@ -795,6 +1780,12 @@ the three real-agents-e2e tests still fail locally (need live LLMs), with or wit
     <li><b>Recommended design</b> <span class="tag design">design</span> — Learn → Rehearse → Verify → Keep on existing faculties: goal needs a missing skill → web tools study → quarantined Skill draft → rehearse in sandbox / Grid dry‑run / physics gate → promote to skill library on verified success. Atlas/Marble only as an optional operator‑paid visualization. Open alternatives listed (DreamDojo, Cosmos 3, MuJoCo/Genesis).</li>
     <li><b>Parallel skill rehearsal — built</b> <span class="tag done">done</span> — operator: “Yes, build it”. Grid <code>GET /api/v1/physics/environments</code> + <code>POST /api/v1/physics/check</code> (the real physics gate as a stateless referee; public, no DB, no audit, no allowlist change). Brain <code>rehearsal/</code>: parallel episodes across every real environment with randomized jobs; a skill is kept only if it passes ≥80 % overall <i>and</i> in every world; RPC <code>brain.rehearseSkill</code>. Wiki: <a href="../wiki/2-concepts/mind/nous.md">nous — Rehearsal</a>, <a href="../wiki/1-design/decisions.md">D-MIND-09</a>. Tests: grid 4163 pass, brain 1307 pass. <b>Not run</b> against a live model + Grid.</li>
     <li><b>Not built yet</b> <span class="tag blocked">waiting</span> — the <i>study</i> step (drafting candidate skills from online resources) and referees for civic/economic skills (the Grid has no stateless rule-check for those).</li>
+  <!-- ============================ SESSION 25b ============================ -->
+  <h2>Session 25b — 2026‑11‑04 · “Beginner testing guide with clickable diagrams”</h2>
+  <p class="sub">Operator asked for a full test-step page with visualisation, every diagram linking to a beginner guide for programmers and end users, and a system diagram with steps. Earlier: PRs #26 (Brain image) and #27 (test scenarios) merged.</p>
+  <ul>
+    <li><b>Guide</b> <span class="tag done">done</span> — <a href="test-guide.html">docs/test-guide.html</a>: system diagram with tier badges (T0–T5), tier ladder, 9-step Hermes journey; all 24 boxes link to a guide written twice (end user / programmer) with an audience switch; troubleshooting table of real messages; glossary. Linked from <a href="test-scenarios.html">test-scenarios.html</a>.</li>
+    <li><b>Checked</b> — every diagram link resolves; audience switch hides the other column; Local AI settings URL confirmed live at <code>/console/system/local-ai</code>. Dark mode not visually checked (preview renders local files light).</li>
   </ul>
 
   <!-- ============================ SESSION 25 ============================ -->

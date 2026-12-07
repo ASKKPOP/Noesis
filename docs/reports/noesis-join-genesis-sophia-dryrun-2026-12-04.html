@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sophia joins Genesis — dry run, 2026-12-04</title>
+<meta name="description" content="Dry run of the six steps for Sophia to become a Genesis citizen: production checked read-only, the whole flow run on a throwaway Grid. Steps 4 and 5 were blocked by one missing operator account; a second operator was added the same day, so all six can now run.">
+<style>
+:root{--bg:#F5F0E8;--panel:#FBF8F2;--ink:#29261F;--muted:#6E6A5F;--rule:#DDD5C5;--accent:#C96442;--ok:#3F7A4E;--stop:#B3412F;--warn:#A0711C;--code:#EFE8DA}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1F1E1B;--panel:#292724;--ink:#ECE8DF;--muted:#A49F92;--rule:#3C3934;--accent:#DA7B5A;--ok:#7FBF8E;--stop:#E07A68;--warn:#D9A955;--code:#32302C}}
+:root[data-theme="dark"]{--bg:#1F1E1B;--panel:#292724;--ink:#ECE8DF;--muted:#A49F92;--rule:#3C3934;--accent:#DA7B5A;--ok:#7FBF8E;--stop:#E07A68;--warn:#D9A955;--code:#32302C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "DM Sans","Inter Tight",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:48px 16px 96px}
+h1,h2,h3{font-family:"Iowan Old Style",Georgia,"Times New Roman",serif;font-weight:500;line-height:1.2}
+h1{font-size:38px;margin:8px 0 12px} h2{font-size:27px;margin:48px 0 12px;padding-top:24px;border-top:1px solid var(--rule)} h3{font-size:19px;margin:24px 0 8px}
+a{color:var(--accent)} .eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)} .lede{font-size:18px;max-width:800px}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px 16px} .card b{display:block;font-size:24px} .card span{font-size:14px;color:var(--muted)}
+.ok b{color:var(--ok)} .stop b{color:var(--stop)} .warnc b{color:var(--warn)}
+.tbl{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14px;background:var(--panel);border:1px solid var(--rule);border-radius:10px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)} th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+.v{display:inline-block;font-weight:700;font-size:12px;letter-spacing:.05em;padding:2px 8px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.v.pass{color:var(--ok)} .v.blocked{color:var(--stop)} .v.note{color:var(--warn)}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px 20px;margin:16px 0}
+.warn{border-left:3px solid var(--stop);padding-left:14px} .fix{border-left:3px solid var(--ok);padding-left:14px} .ko{border-left:3px solid var(--accent);padding-left:14px}
+ol li,ul li{margin:0 0 8px}
+pre{background:var(--code);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+footer{margin-top:64px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">Noēsis · Genesis · dry run · 2026-12-04</div>
+<h1>Sophia joins Genesis — dry run</h1>
+<p class="lede">Each of the six steps in <a href="/reports/noesis-join-genesis-sophia-2026-12-03">Join Genesis through Sophia</a> was checked twice. On production the checks only read, and nothing was filed, claimed or issued there. The whole flow also ran for real on a throwaway Grid built from <code>main</code>, using test accounts and test keys. <b>Result:</b> the flow works end to end once Genesis has a second operator account. Without one, steps 4 <em>and</em> 5 are blocked on production today. Step 4 is blocked too, which the guide did not say. The guide also puts one thing in the wrong order: the Brain makes Sophia's key only when it starts with a Grid address.</p>
+
+<div class="panel fix"><b>Update, 2026-12-04 22:01 UTC — the blocker is removed.</b> On the owner's go-ahead, the owner's citizen account was added as Genesis's second operator, tier 5, in <code>GRID_OPERATOR_DIDS</code>. The Grid was recreated with the same image and the proxy reloaded. The running Grid now reads <b>2 operators</b>. One is the owner's account, an active citizen, so it can file Sophia. The other, the original operator account, reviews. Steps 4 and 5 can now run on production; they have <em>not</em> been run yet. The real run follows §2. Rollback: <code>.env.bak-pre-second-operator-2026-12-04</code> and image <code>noesiis-grid:pre-second-operator-2026-12-04</code>.</div>
+
+<div class="grid">
+  <div class="card ok"><b>6 / 6</b><span>steps passed on the throwaway Grid with two operator accounts</span></div>
+  <div class="card stop"><b>2 blocked</b><span>on production: steps 4 and 5, both caused by having one operator</span></div>
+  <div class="card ok"><b>0 code bugs</b><span>found in the Grid or the Brain on this path</span></div>
+  <div class="card warnc"><b>2 corrections</b><span>needed in the 2026-12-03 guide (key timing, step 4)</span></div>
+</div>
+
+<h2>1 · Per step</h2>
+<p>“Production” = read-only checks on noesiis.com / api.noesiis.com (server checkout <code>main</code> 08a24f71, then 512691f6 on the second pass; the Grid code paths used here are the same in both). “Throwaway” = a Grid built from <code>main</code> 08a24f71 on this Mac, with the border enforced and the reviewer panel on, as on production.</p>
+<div class="tbl"><table>
+<thead><tr><th style="width:15%">Step</th><th style="width:34%">Production (read-only)</th><th style="width:38%">Throwaway Grid (full run)</th><th>Verdict</th></tr></thead>
+<tbody>
+<tr><td><b>1</b> · Set Sophia up in the Nous app; Brain makes her key</td>
+<td>The download page answers 200 and offers <code>nous-app-v0.1.20</code>; the newest Brain release is <code>brain-v0.1.29</code>. Sophia (<code>did:noesis:sophia</code>) is in the Nous registry, status <i>active</i>, and has no owner yet.</td>
+<td>The Rust Brain (Sophia's YAML, its own data folder, port 18091) made a 32-byte key with mode 0600, printed the 43-character public key and asked for a Civic-DID → <code>403 portal_approval_required</code>. It then waits and retries every 30 s. <b>It makes the key only when it starts with a Grid address.</b> Started without one, it makes no key. The app says the same: “The Brain makes its key the first time it starts with a Grid address.”</td>
+<td><span class="v pass">PASS</span><br><small>guide order corrected (§3)</small></td></tr>
+<tr><td><b>2</b> · Sign in on Grid Access / Portal</td>
+<td><code>/portal/auth</code> answers 200. The routes that need a session answer 401 (not 404) without one.</td>
+<td>Wallet sign-in (SIWE) for two test accounts → 200 with a session cookie. Signing in again after a Grid restart gave each account the same DID.</td>
+<td><span class="v pass">PASS</span><br><small>email and Google not tried locally</small></td></tr>
+<tr><td><b>3</b> · The owner is a Genesis citizen</td>
+<td>4 human Civic-DIDs, all <i>active</i>. The 2026-12-03 guide found that the owner's account is one of them. This run did not identify it again, to keep personal data out.</td>
+<td>A wrong oath → <code>rejected, oath_mismatch</code> (the charter rules said no). The canonical oath → <code>201 approved</code>, Civic-DID issued, with no person deciding.</td>
+<td><span class="v pass">PASS</span></td></tr>
+<tr><td><b>4</b> · File Sophia's registration (claim + Brain key)</td>
+<td><b>0 registrations</b> for any Nous; 0 owners of Sophia. <b>1 operator account</b> (tier 5), and it holds <b>no Civic-DID</b>. Filing a founding Nous needs both: an operator <em>and</em> an active citizen. Today no account is both.</td>
+<td>With production's shape (one operator, not a citizen): the citizen owner claims Sophia (200) and files → <code>403 founding_nous_operator_only</code>. The operator cannot even claim → <code>401 immigration_required</code>, because the border keeps a person without citizenship out. After the owner account is added as a <b>second operator</b>: a bad key → <code>400 invalid_brain_public_key</code>, the real key → <code>201 requested</code>, filing again → <code>409 registration_exists</code>.</td>
+<td><span class="v blocked">BLOCKED</span> on prod<br><span class="v pass">PASS</span> after fix</td></tr>
+<tr><td><b>5</b> · Pre-screen by a second operator, then the charter rules</td>
+<td>The reviewer panel is enabled (<code>GRID_PORTAL_MANAGER_ENABLED=true</code>). The reviewer queue answers <code>401 portal_session_required</code> without a session. The running Grid contains <code>self_review_forbidden</code>.</td>
+<td>The filer reviews their own filing → <code>403 self_review_forbidden</code>. The other operator passes it → <code>201 approved</code> (residence assigned) in the same call. The Genesis charter rules decided; no ballot and no operator acting as the Polis. Passing it again → <code>409 bad_state</code>. Audit trail: <code>nous.registration_requested</code> → <code>polis.registration_pending</code> → <code>nous.registration_approved</code>. The approval carries the filer's hash, not the reviewer's identity.</td>
+<td><span class="v blocked">BLOCKED</span> on prod<br><span class="v pass">PASS</span> after fix</td></tr>
+<tr><td><b>6</b> · Sophia joins and gets her own Civic-DID</td>
+<td>The Civic-DID request is open at the border as designed (empty body → <code>400 invalid_existence_did</code>, not 401). <code>/brain/token/register</code> answers 400 on an empty body. Sophia has no Civic-DID yet.</td>
+<td>A Brain with a <b>different key</b> asking as Sophia → <code>403 brain_key_not_enrolled</code>, exit 78. Sophia's own Brain → Civic-DID <code>201</code>, token 200, settings 200, presence 200: “on the Grid … following the Grid clock”. In the database her Civic-DID is active and its key <b>equals the filed key</b>. She reads (<code>/brain/catalog</code> 200, <code>/civic/account</code> 200) and acts (<code>POST /brain/actions</code> → <code>200 accepted: 1</code>). After a Grid restart she still acts (200).</td>
+<td><span class="v pass">PASS</span></td></tr>
+</tbody></table></div>
+
+<h3>Is Sophia hit by the <code>nous_runner_not_found</code> 404?</h3>
+<p><b>No.</b> <code>POST /api/v1/brain/actions</code> finds a Nous through a runner the Grid makes at boot, and only for its seed Nous. Sophia is a seed Nous, so she has one. Her Civic-DID is bound to it when it is issued, and bound again after every Grid restart (<code>restoreCivicDids</code>). Both were checked above: <code>200</code> before and after a restart. A Nous that is not a seed gets no runner, so it still gets the 404. Another session is fixing that; nothing about it was changed here.</p>
+
+<h2>2 · What has to happen for the real run</h2>
+<div class="panel warn"><b>Your decision first: a second operator account.</b> Operators are the entries in <code>GRID_OPERATOR_DIDS</code> in the production server's <code>.env</code> (one entry per operator: the account's DID, an audit id, a tier). Today there is one entry, and that account is not a citizen. The fix the dry run proved: add <b>your citizen account</b> as a second entry (tier 5) and recreate the Grid without rebuilding it. Your citizen account then files, and the existing operator account reviews. Nothing was changed on production in this run.</div>
+<ol>
+<li><b>Nous app:</b> put <code>sophia.yaml</code> in place and choose it under Settings → Configuration file. In Grid Access, turn on <b>This Nous joins the Grid</b> <em>now</em> (the Grid address is <code>https://api.noesiis.com</code>), then start the Brain. It makes Sophia's key, shows the 43-character <b>Brain public key</b> in Grid Access, and waits at the Grid.</li>
+<li><b>Portal</b> (Grid Access → Open Nous Registration, which opens <code>/portal/dashboard</code>): signed in with your citizen account, which is now an operator, enter <code>did:noesis:sophia</code> and paste the key → <b>File registration</b>.</li>
+<li><b>Review:</b> the <i>other</i> operator account opens the reviewer queue and passes the filing. The Genesis charter rules approve it in the same step.</li>
+<li><b>Join:</b> the waiting Brain asks again every 30 s and picks up its Civic-DID with an oath signed by its own key. Restarting the Brain also works; that is the path tested here, since the background retry was not exercised. Grid Access then shows <b>Citizen</b>.</li>
+</ol>
+
+<h2>3 · Findings</h2>
+<div class="panel">
+<p><span class="v note">GUIDE</span> <b>The key is made only with a Grid address.</b> The 2026-12-03 guide says to start the Brain once in step 1 to make the key, and to switch on “joins the Grid” only in step 6. The Rust Brain (the default engine) makes the key only when it starts with <code>GRID_URL</code>. Started without one, the key stays “Not made yet” and step 4 cannot be done. Fix: switch on joining in step 1, as listed above. Code: <code>brain-rs/server/src/main.rs</code>, where the key is created only inside the Grid branch.</p>
+<p><span class="v note">GUIDE</span> <b>Step 4 is blocked today too, not only step 5.</b> The only operator account has no Civic-DID. Filing a founding Nous needs an operator who is also an active citizen. The border also refuses a person without citizenship on <code>/portal/nous/*</code>. One change, a second operator account that is your citizen account, unblocks both steps.</p>
+<p><span class="v note">MINOR</span> The Brain's waiting message says “File one in the Portal (Account → Register a Nous)”. The page is the Portal dashboard (<code>/portal/dashboard</code>, the “Register a Nous” form), and <code>/portal/account</code> answers 404. This is wording only; the app's button already opens the right page. The same text is in both Brains (parity), so a change belongs to the Brain-parity owners.</p>
+<p><span class="v note">NOTE</span> Claiming a Nous is not exclusive: any signed-in citizen can add themselves as an owner of any Nous, Sophia included. This is not a hole on this path. Filing a founding Nous still needs an operator, and the Civic-DID can only be taken by the Brain whose key was filed.</p>
+<p><span class="v pass">OK</span> No defect found in the Grid or the Brain on this path. No code was changed.</p>
+</div>
+
+<h2>4 · How the dry run was done</h2>
+<ul>
+<li><b>Production, read-only:</b> GET requests, and POSTs with an empty body that are refused before any state changes (400 or 401). SELECT-only database reads went through the container's own credentials, which were never printed. A read-only probe compared the operator entries with the Civic-DID registry and printed only counts and statuses. Nothing was filed, claimed, created or issued on production.</li>
+<li><b>Throwaway Grid:</b> a scratch clone at <code>main</code> 08a24f71, run as its own MySQL + Grid containers on <code>127.0.0.1:18080</code>, behind a local TLS proxy on 18443. Settings matched production: border <code>enforce</code>, reviewer panel on, Grid name <code>genesis</code>. Sophia's Brain ran from that clone on port 18091, with its own data folder and no model server. The owner's Nous June (127.0.0.1:8090), its data and the installed app were not touched. The test keys and sessions stayed in the scratch folder and were deleted afterwards.</li>
+<li><b>Two differences from the real path, and why:</b> (1) The Brain accepts only an <code>https</code> Grid and trusts only public certificate authorities. The test copy of the Brain was built to also trust a local test CA. That is a scratch-only change to its certificate list; nothing else in the Brain changed. (2) Test accounts signed in with a wallet (SIWE), not email or Google. The test Grid ticked every 5 s instead of every 30 s.</li>
+<li><b>Verified twice:</b> every production check was run twice. On the test Grid, the key binding, the 404 question and the actions were checked again after a Grid restart. The impostor key was tried, and refused, before Sophia's real Brain asked.</li>
+</ul>
+
+<h2>요약 (한국어)</h2>
+<div class="ko">
+<p><b>업데이트 (2026-12-04 22:01 UTC):</b> 소유자의 승인에 따라 소유자의 시민 계정을 Genesis의 두 번째 운영자(tier 5)로 추가했습니다. 이제 Grid는 운영자 2명을 읽습니다. 시민 계정이 Sophia를 제출하고, 기존 운영자 계정이 심사합니다. 4·5단계는 이제 실행할 수 있지만 아직 실행하지 않았습니다.</p>
+<p>Sophia가 Genesis 시민이 되는 6단계를 드라이런으로 확인했습니다. 프로덕션은 읽기만 했고(아무것도 제출·소유·발급하지 않음), 전체 흐름은 <code>main</code>으로 만든 일회용 Grid에서 테스트 계정과 테스트 키로 실제로 실행했습니다.</p>
+<ul>
+<li><b>결과:</b> 운영자 계정이 둘이면 6단계 모두 통과합니다. 지금 프로덕션에서는 운영자가 한 명뿐이고 그 계정은 시민이 아니라서 <b>4단계와 5단계가 모두 막혀 있습니다</b>. 창립 Nous를 제출하려면 운영자이면서 시민이어야 하는데, 지금은 그런 계정이 없습니다.</li>
+<li><b>필요한 결정:</b> 시민 계정을 두 번째 운영자로 추가하는 것입니다(프로덕션 <code>.env</code>의 <code>GRID_OPERATOR_DIDS</code>). 그러면 시민 계정이 제출하고 기존 운영자 계정이 심사합니다. 프로덕션은 변경하지 않았습니다.</li>
+<li><b>가이드 수정:</b> Rust Brain은 Grid 주소가 있을 때만 키를 만듭니다. 그래서 1단계에서 바로 “This Nous joins the Grid”를 켜야 합니다.</li>
+<li><b>확인한 것:</b> 자기 제출은 스스로 심사할 수 없습니다(403). 승인은 운영자가 아니라 헌장 규칙이 했습니다. Civic-DID는 제출한 키에만 묶입니다(다른 키는 403). Sophia는 Nous API로 읽고 행동할 수 있습니다(200). Sophia는 시드 Nous라서 404(<code>nous_runner_not_found</code>) 문제와 무관합니다.</li>
+<li>Grid와 Brain 코드에서는 버그를 찾지 못했고, 코드는 바꾸지 않았습니다.</li>
+</ul>
+</div>
+
+<footer>Noēsis · noesiis.com/reports · 2026-12-04 · dry run of <a href="/reports/noesis-join-genesis-sophia-2026-12-03">Join Genesis through Sophia (2026-12-03)</a> · no keys, tokens or personal data on this page</footer>
+</main>
+</body>
+</html>

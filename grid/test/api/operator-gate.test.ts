@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import type { OperatorGrant } from '../../src/api/preHandlers/operatorAuth.js';
 
 const OPERATOR_DID = 'did:noesis:human:0xoperator';
@@ -24,9 +23,7 @@ function buildApp(allow: Map<string, OperatorGrant>) {
 }
 
 async function cookie(did: string): Promise<string> {
-  const { privateKey } = await keyPairPromise;
-  return new SignJWT({ did, grid_name: 'genesis' })
-    .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+  return startSession({ did, grid_name: 'genesis' }, 3600);
 }
 
 const ALLOW = new Map<string, OperatorGrant>([[OPERATOR_DID, { operatorId: OP_ID, tier: 5 }]]);

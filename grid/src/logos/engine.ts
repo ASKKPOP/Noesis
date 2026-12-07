@@ -5,6 +5,7 @@
  * and determines whether an action is allowed, denied, or warned.
  */
 
+import type { LawChange, KeptLaws } from './law-store.js';
 import type {
     Law, ActionContext, EvaluationResult, RuleCondition,
     CompareCondition, LogicalCondition, NotCondition, ContextCondition,
@@ -12,7 +13,60 @@ import type {
 
 export class LogosEngine {
     private readonly laws: Map<string, Law> = new Map();
+    private save: ((change: LawChange) => Promise<void>) | undefined;
+    private queue: Promise<unknown> = Promise.resolve();
 
+    /**
+     * Store every later `enact`, `amend` and `repeal` with `save` (D-LAW-02). A change is made only
+     * once `save` has resolved; if it rejects, the change is not made and the call rejects.
+     */
+    subscribe(save: (change: LawChange) => Promise<void>): void {
+        this.save = save;
+    }
+
+    /** Boot only: set what was stored (it wins over the founding law) and drop what was removed. */
+    restore(kept: KeptLaws): void {
+        for (const id of kept.removed) this.laws.delete(id);
+        for (const law of kept.laws) this.laws.set(law.id, law);
+    }
+
+    /** One stored change at a time, so the table gets them in the order they are made. */
+    private serial<T>(change: () => Promise<T>): Promise<T> {
+        const run = this.queue.then(change);
+        this.queue = run.catch(() => undefined);
+        return run;
+    }
+
+    /** Add or replace a law, stored first. */
+    enact(law: Law): Promise<void> {
+        return this.serial(async () => {
+            await this.save?.({ kind: 'set', law });
+            this.laws.set(law.id, law);
+        });
+    }
+
+    /** Amend a law, stored first. Undefined if the id is unknown. */
+    amend(id: string, updates: Partial<Omit<Law, 'id'>>): Promise<Law | undefined> {
+        return this.serial(async () => {
+            const existing = this.laws.get(id);
+            if (!existing) return undefined;
+            const amended: Law = { ...existing, ...updates, id };
+            await this.save?.({ kind: 'set', law: amended });
+            this.laws.set(id, amended);
+            return amended;
+        });
+    }
+
+    /** Remove a law, stored first. False if the id is unknown. */
+    repeal(id: string): Promise<boolean> {
+        return this.serial(async () => {
+            if (!this.laws.has(id)) return false;
+            await this.save?.({ kind: 'remove', id });
+            return this.laws.delete(id);
+        });
+    }
+
+    /** In memory only (founding laws at boot, tests). A change to a running Grid uses `enact`. */
     addLaw(law: Law): void {
         this.laws.set(law.id, law);
     }
@@ -26,6 +80,7 @@ export class LogosEngine {
      * or undefined if the id is unknown. Identity (`id`) is preserved — the
      * type `Partial<Omit<Law, 'id'>>` guarantees this at compile time, and
      * the spread re-sets `id: id` at runtime to defend against casts.
+     * In memory only; a running Grid uses `amend`.
      */
     amendLaw(id: string, updates: Partial<Omit<Law, 'id'>>): Law | undefined {
         const existing = this.laws.get(id);

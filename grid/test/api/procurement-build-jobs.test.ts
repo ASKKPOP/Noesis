@@ -11,12 +11,14 @@ import { ParcelRegistry } from '../../src/civic/parcel-registry.js';
 import { registerProcurementRoutes } from '../../src/api/routes/procurement.js';
 import { _resetLedger, recordIou, allIous, outstandingFor } from '../../src/civic/credit-ledger.js';
 import { inspectionMessage } from '../../src/civic/crew-inspector.js';
+import { generateNodeKeyPair, signNodeSignature } from '../../src/crypto/suite.js';
 import { ProcurementStore } from '../../src/economy/procurement-store.js';
 import { makeProcurementDb } from '../helpers/procurement-db.js';
 import { registerPortalInspectionRoutes } from '../../src/api/portal/inspections.js';
 import { ephemeralPortalInspector } from '../../src/civic/portal-inspector-key.js';
-import { crewInspectorKey, checkInspection } from '../../src/civic/crew-inspector.js';
+import { crewInspectorKeys, checkInspection } from '../../src/civic/crew-inspector.js';
 import type { GridServices } from '../../src/api/server.js';
+import { createOperatorServices } from '../../src/operator-services/index.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
 import '../../src/api/preHandlers/types.js';
 
@@ -43,13 +45,14 @@ function setup() {
         (req as never as { didContext: DIDContext | null }).didContext =
             typeof did === 'string' ? { did, tier: 'civic_member' } : null;
     });
+    const operatorServices = createOperatorServices();
     registerProcurementRoutes(app, {
         parcels: { registry, store: {} }, audit: new AuditChain(), pool: db.pool,
-        gridName: 'genesis', currentTick: () => 9,
+        gridName: 'genesis', currentTick: () => 9, operatorServices,
     } as unknown as GridServices);
     const post = (did: string | null, url: string, payload: Record<string, unknown> = {}) =>
         app.inject({ method: 'POST', url, payload, headers: did ? { 'x-test-did': did } : {} });
-    return { registry, db, app, post };
+    return { registry, db, app, post, operatorServices };
 }
 
 function verdict(contractId: string, v: 'pass' | 'fail', note = 'checked', ts = Math.floor(Date.now() / 1000)) {
@@ -154,6 +157,45 @@ describe('build jobs', () => {
         expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
     });
 
+    it('D-PQC-03: with the crew\'s ML-DSA key set, only a v2 verdict with both signatures pays', async () => {
+        const pq = generateNodeKeyPair('inspector', 'ml-dsa-65');
+        process.env.GRID_CREW_INSPECTOR_PQ_PUBKEY = pq.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+        try {
+            const id = await takeAndBuild();
+            const ts = Math.floor(Date.now() / 1000);
+            const text = Buffer.from(inspectionMessage({ gridName: 'genesis', contractId: id, verdict: 'pass', timestamp: ts, note: 'checked' }, 'crew', 2));
+            const signature = sign(null, text, privateKey).toString('base64');
+            const signature_pq = signNodeSignature('inspector', pq.privateKey, text).toString('base64');
+            const url = `/api/v1/procurement/contracts/${id}/inspect`;
+            // the old v1 verdict, the classical half alone, a forged post-quantum half: refused
+            expect((await h.post(null, url, verdict(id, 'pass'))).json()).toEqual({ error: 'pq_signature_required' });
+            expect((await h.post(null, url, { verdict: 'pass', note: 'checked', timestamp: ts, signature })).statusCode).toBe(401);
+            const forged = signNodeSignature('inspector', generateNodeKeyPair('inspector', 'ml-dsa-65').privateKey, text).toString('base64');
+            expect((await h.post(null, url, { verdict: 'pass', note: 'checked', timestamp: ts, signature, signature_pq: forged })).json()).toEqual({ error: 'bad_signature' });
+            expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
+            // both halves: paid, and both kept on the contract
+            const ok = await h.post(null, url, { verdict: 'pass', note: 'checked', timestamp: ts, signature, signature_pq });
+            expect(ok.statusCode).toBe(200);
+            expect(h.db.contracts.get(id)!.inspection_sig_pq).toBe(signature_pq);
+            expect(h.db.accts.balanceOf(NOUS)).toBe(300n);
+        } finally {
+            delete process.env.GRID_CREW_INSPECTOR_PQ_PUBKEY;
+        }
+    });
+
+    it('D-PQC-03: a post-quantum half the Grid has no key for is refused, and a broken key stops the crew', async () => {
+        const id = await takeAndBuild();
+        const url = `/api/v1/procurement/contracts/${id}/inspect`;
+        expect((await h.post(null, url, { ...verdict(id, 'pass'), signature_pq: 'AAAA' })).json()).toEqual({ error: 'pq_key_not_configured' });
+        process.env.GRID_CREW_INSPECTOR_PQ_PUBKEY = 'not a key';
+        try {
+            expect((await h.post(null, url, verdict(id, 'pass'))).json()).toEqual({ error: 'crew_inspector_not_configured' });
+        } finally {
+            delete process.env.GRID_CREW_INSPECTOR_PQ_PUBKEY;
+        }
+        expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
+    });
+
     it('no crew key configured: nothing can be inspected or paid', async () => {
         const id = await takeAndBuild();
         delete process.env.GRID_CREW_INSPECTOR_PUBKEY;
@@ -203,6 +245,32 @@ describe('build jobs', () => {
         const id = await takeAndBuild();
         expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).statusCode).toBe(200);
         expect(outstandingFor(NOUS)).toBe(100);           // 400 − 300, as the database now holds
+    });
+});
+
+describe('D-SITE-03 P-NOTIF-04 — an important job said to be built tells the system users (inspection.requested)', () => {
+    const notes = async () => {
+        await new Promise((r) => setImmediate(r));
+        return (await h.operatorServices.notifications.list('genesis', 'op:any', { limit: 50, unreadOnly: false, muted: new Set() })).items;
+    };
+    it('a routine job raises none; an important one raises exactly one naming its contract', async () => {
+        await takeAndBuild();
+        expect(await notes()).toEqual([]);
+        const N3 = '33333333-3333-4333-8333-333333333333';
+        h.db.seedParcel('genesis:infrastructure:0002');
+        await new ProcurementStore(h.db.pool).issueNotice({
+            gridName: 'genesis', noticeId: N3, polisAuthorizationRef: 'pps:plant', title: 'Power plant', spec: 's',
+            budgetWei: 300n, zone: 'infrastructure', functionType: 'power_plant', deadlineTick: 99, currentTick: 1,
+            parcelId: 'genesis:infrastructure:0002', structureName: 'Plant',
+        });
+        expect(h.db.notices.get(N3)!.importance).toBe('important');
+        // One live job per Nous: another Nous takes the important one.
+        const other = 'did:civic:noesis:worker-d';
+        const id = (await h.post(other, `/api/v1/procurement/notices/${N3}/take`)).json().contract_id as string;
+        expect((await h.post(other, `/api/v1/procurement/contracts/${id}/built`)).statusCode).toBe(200);
+        const got = await notes();
+        expect(got.map((n) => n.kind)).toEqual(['inspection.requested']);
+        expect(got[0]!.body).toContain(id.slice(0, 8));
     });
 });
 
@@ -292,13 +360,16 @@ describe('D-MONEY-12: important jobs are judged by the Portal administrator (the
         const c = h.db.contracts.get(id)!;
         expect(c.verdict_by).toBe('portal');
         expect(c.inspector_ref).toBe('portal:op:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
-        // anyone can check the stored signature with the published key
-        const pub = (await pm.app.inject({ method: 'GET', url: '/api/v1/portal/inspector-key' })).json().public_key as string;
-        const key = crewInspectorKey(pub)!;
+        // anyone can check the stored signatures with the published keys (D-PQC-03: both, v2 text)
+        const published = (await pm.app.inject({ method: 'GET', url: '/api/v1/portal/inspector-key' })).json() as Record<string, unknown>;
+        expect(published).toMatchObject({ algorithm: 'Ed25519', algorithm_pq: 'ML-DSA-65', signed_text_first_line: 'noesis-portal-inspection-v2', both_required: true });
+        const key = crewInspectorKeys(String(published.public_key), String(published.public_key_pq))!;
         const stored = { gridName: 'genesis', contractId: id, verdict: 'pass' as const, timestamp: Number(c.inspection_ts), note: String(c.inspection_note) };
-        expect(checkInspection(key, stored, String(c.inspection_sig), stored.timestamp, 'portal')).toEqual({ ok: true });
-        // and it is not a crew-text signature
-        expect(checkInspection(key, stored, String(c.inspection_sig), stored.timestamp, 'crew').ok).toBe(false);
+        const sigs = { signature: String(c.inspection_sig), signaturePq: String(c.inspection_sig_pq) };
+        expect(checkInspection(key, stored, sigs, stored.timestamp, 'portal')).toEqual({ ok: true, version: 2 });
+        // neither half alone is a verdict, and it is not a crew-text signature
+        expect(checkInspection(key, stored, { signature: sigs.signature }, stored.timestamp, 'portal').ok).toBe(false);
+        expect(checkInspection(key, stored, sigs, stored.timestamp, 'crew').ok).toBe(false);
         expect(h.db.accts.balanceOf(NOUS)).toBe(300n);
     });
 

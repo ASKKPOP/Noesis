@@ -454,12 +454,19 @@ fn prompts_match_python() {
     let objects = |v: &J| -> Vec<json::Object> { v.as_array().map(|a| a.iter().map(object).collect()).unwrap_or_default() };
 
     let cases = doc["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 20);
+    assert_eq!(cases.len(), 25);
     for (n, case) in cases.iter().enumerate() {
         let a = &case["args"];
         let got = match s(&case["builder"]) {
             "build_planning_prompt" => prompts::build_planning_prompt(s(&a[0]), s(&a[1]), &refs(&strs(&a[2]))),
-            "build_decision_prompt" => prompts::build_decision_prompt(s(&a[0]), a[1].as_str(), &refs(&strs(&a[2]))),
+            "build_decision_prompt" => {
+                let places = a.get(3).filter(|p| !p.is_null()).map(|p| prompts::Places {
+                    here: s(&p["here"]).to_string(),
+                    here_name: s(&p["here_name"]).to_string(),
+                    reachable: p["reachable"].as_array().unwrap().iter().map(|r| prompts::Place { id: s(&r["id"]).into(), name: s(&r["name"]).into(), description: s(&r["description"]).into() }).collect(),
+                });
+                prompts::build_decision_prompt(s(&a[0]), a[1].as_str(), &refs(&strs(&a[2])), places.as_ref(), a.get(4).and_then(|g| g.as_bool()).unwrap_or(false))
+            }
             "build_skill_distill_prompt" => prompts::build_skill_distill_prompt(s(&a[0]), &refs(&strs(&a[1]))),
             "build_social_prompt" => {
                 prompts::build_social_prompt(&refs(&strs(&a[0])), &refs(&strs(&a[1])), &objects(&a[2]), &objects(&a[3]))
@@ -473,6 +480,18 @@ fn prompts_match_python() {
             other => panic!("unknown builder {other}"),
         };
         assert_eq!(got, s(&case["prompt"]), "case {n}: {}", case["builder"]);
+    }
+    // `places_from`: what the roster and region feeds say, read the Python way.
+    let cases = doc["places"].as_array().expect("places cases");
+    assert!(!cases.is_empty());
+    for (n, case) in cases.iter().enumerate() {
+        let list = |v: &J| -> Vec<Value> { v.as_array().unwrap().iter().map(to_value).collect() };
+        let a = case["args"].as_array().unwrap();
+        let got = prompts::places_from(s(&a[0]), &list(&a[1]), &list(&a[2]), &list(&a[3])).map(|p| {
+            serde_json::json!({"here": p.here, "here_name": p.here_name,
+                "reachable": p.reachable.iter().map(|r| serde_json::json!({"id": r.id, "name": r.name, "description": r.description})).collect::<Vec<_>>()})
+        });
+        assert_eq!(got.unwrap_or(J::Null), case["places"], "places case {n}");
     }
 }
 

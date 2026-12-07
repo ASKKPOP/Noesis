@@ -37,7 +37,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
@@ -103,3 +103,113 @@ jobs:
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-crew-built-real-mysql.ts
+
+      - name: Governance votes and laws on real MySQL 8.0 (votes kept across restarts, counted once, on time; laws enacted, amended, repealed)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-governance-real-mysql.ts
+
+      - name: Portal sessions on real MySQL 8.0 (hash only, claims exact, kept across restarts, sign-out and expiry end them)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-portal-sessions-real-mysql.ts
+
+      - name: Visitor passes on real MySQL 8.0 (hash only, kept across restarts, old rows refused, revoke and expiry end them)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-visitor-passes-real-mysql.ts
+
+      - name: Brain ML-DSA token keys on real MySQL 8.0 (migration 95, bound once, no Ed25519 after, kept across restarts and rotation)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-brain-pq-key-real-mysql.ts
+
+      - name: Brain key code and hybrid civic oath on real MySQL 8.0 (migrations 96, 97, ML-DSA key bound at issuance)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-civic-oath-pq-real-mysql.ts
+
+      - name: Recovering a Brain that lost its ML-DSA key on real MySQL 8.0 (migration 98, one administrator-allowed rebind)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-brain-pq-rebind-real-mysql.ts
+
+      - name: Brain ML-KEM-768 keys on real MySQL 8.0 (migration 99, bound once, served by the key directory, kept across restarts and rotation)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-brain-kem-key-real-mysql.ts
+
+      - name: Re-issued credentials on real MySQL 8.0 (D-PQC-11, only $.proof changes, in-force rows only, once each)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-credential-reissue-real-mysql.ts
+
+      - name: First Brain key of a Nous whose Civic-DID names none on real MySQL 8.0 (D-SEC-13, migration 100, only the administrator-allowed key, pinned)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-brain-first-key-real-mysql.ts
+
+      - name: System users on real MySQL 8.0 (D-SITE-02, migration 101, both unique keys, boot merge keeps .env)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-system-operators-real-mysql.ts
+
+      - name: Admin-site operator services on real MySQL 8.0 (D-SITE-03, migrations 102–104, MySQL stores answer as the in-memory ones, races)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-operator-services-real-mysql.ts

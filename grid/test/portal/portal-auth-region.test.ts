@@ -3,20 +3,19 @@
  *
  * Phase 24 PORTAL-04.
  *
- * Strategy: build the Fastify server, craft a JWT directly using the same
- * keyPairPromise that auth.ts uses, then call GET /me via inject.
+ * Strategy: build the Fastify server, start a session directly with the same
+ * session store auth.ts uses (D-PQC-04), then call GET /me via inject.
  * This avoids a full SIWE round-trip while still testing the real /me handler.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { SignJWT, jwtVerify } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { HumanRegistry } from '../../src/human/HumanRegistry.js';
-import { keyPairPromise, COOKIE_NAME } from '../../src/api/portal/auth.js';
+import { startSession, verifySession, COOKIE_NAME } from '../../src/api/portal/auth.js';
 import type { FastifyInstance } from 'fastify';
 
 let app: FastifyInstance;
@@ -39,12 +38,7 @@ afterAll(async () => {
 });
 
 async function makeJwt(payload: Record<string, unknown>): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT(payload)
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('24h')
-        .sign(privateKey);
+    return startSession(payload);
 }
 
 describe('GET /api/v1/portal/auth/me — region + created_at fields', () => {
@@ -128,8 +122,8 @@ describe('GET /api/v1/portal/auth/me — region + created_at fields', () => {
     });
 });
 
-describe('JWT payload — region and created_at fields', () => {
-    it('JWT payload from keyPairPromise can carry region field', async () => {
+describe('session payload — region and created_at fields', () => {
+    it('a session can carry the region field', async () => {
         const createdAt = new Date().toISOString();
         const token = await makeJwt({
             did: 'did:noesis:human:0xabcdef1234567890abcdef1234567890abcdef12',
@@ -139,8 +133,7 @@ describe('JWT payload — region and created_at fields', () => {
             created_at: createdAt,
         });
 
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
 
         expect(payload['region']).toBe('agora');
         expect(payload['created_at']).toBe(createdAt);

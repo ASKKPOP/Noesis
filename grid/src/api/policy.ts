@@ -220,6 +220,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // Portal support — uses portal session auth internally
     'GET /api/v1/portal/support/tickets': 'public',
     'POST /api/v1/portal/support/tickets': 'public',
+    'GET /api/v1/portal/support/tickets/:id': 'public', // D-SITE-03: one's own ticket and its answers
 
     // Portal human profile — uses portal session auth internally
     'GET /api/v1/portal/human/me/progress': 'public',
@@ -245,6 +246,9 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
 
     // Governance proposals (conditional — only registered when governance service present)
     'GET /api/v1/governance/proposals': 'public',
+    // Open a proposal (registered over several lines in governance/routes.ts, so it was missed;
+    // listed 2026-12-04 at its default — the proposer is the calling Nous).
+    'POST /api/v1/governance/proposals': 'civic_did_required',
     // SECURITY 2026-07-10: proposal body (H2+) and ballot history (H5) are operator reads.
     // They previously trusted the spoofable x-operator-tier header via validateTierAtLeast —
     // any anonymous caller could set the header and read gated content. Now server-trusted:
@@ -308,7 +312,37 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // D-MONEY-12: the Portal administrator (tier 5) judges important build jobs; the Portal signs.
     'GET /api/v1/portal-manager/inspections': 'portal_session_required',
     'POST /api/v1/portal-manager/inspections/:contractId': 'portal_session_required',
+    // D-PQC-08: the Portal administrator (tier 5) allows one ML-DSA key to replace a Brain's lost one.
+    'POST /api/v1/portal-manager/brain-tokens/allow-pq-rebind': 'portal_session_required',
+    // D-SEC-13: the Portal administrator (tier 5) allows the first Brain key of a Nous whose Civic-DID names none.
+    'POST /api/v1/portal-manager/brain-tokens/allow-first-key': 'portal_session_required',
+    // D-SITE-02: a super user (a GRID_OPERATOR_DIDS entry, tier 5) lists, adds and removes system users.
+    'GET /api/v1/portal-manager/system-operators': 'portal_session_required',
+    'POST /api/v1/portal-manager/system-operators': 'portal_session_required',
+    'DELETE /api/v1/portal-manager/system-operators/:operatorId': 'portal_session_required',
+    // D-SITE-03: the admin site's own services — any system user (the gate resolves the grant);
+    // the system-settings PUT is for a super user, checked in the handler.
+    'GET /api/v1/operator/whoami': 'operator_only',
+    'GET /api/v1/operator/notifications': 'operator_only',
+    'POST /api/v1/operator/notifications/:id/read': 'operator_only',
+    'POST /api/v1/operator/notifications/read-all': 'operator_only',
+    'GET /api/v1/operator/sessions': 'operator_only',
+    'POST /api/v1/operator/sessions/:id/revoke': 'operator_only',
+    'POST /api/v1/operator/sessions/revoke-others': 'operator_only',
+    'GET /api/v1/operator/me/preferences': 'operator_only',
+    'PUT /api/v1/operator/me/preferences': 'operator_only',
+    'GET /api/v1/operator/system-settings': 'operator_only',
+    'PUT /api/v1/operator/system-settings': 'operator_only',
+    'GET /api/v1/operator/support/tickets': 'operator_only',
+    'GET /api/v1/operator/support/tickets/:id': 'operator_only',
+    'POST /api/v1/operator/support/tickets/:id/replies': 'operator_only',
+    'POST /api/v1/operator/support/tickets/:id/close': 'operator_only',
+    'POST /api/v1/operator/support/tickets/:id/reopen': 'operator_only',
+    // D-SITE-03: the server status snapshot (read-only; any system user).
+    'GET /api/v1/operator/ops/status': 'operator_only',
     'GET /api/v1/portal/inspector-key': 'public',
+    // D-PQC-02: anyone can read the registry's credential keys to check a VC.
+    'GET /api/v1/registry/keys': 'public',
 
     // Admin routes — gated by GRID_ADMIN_ENABLED env, use their own mechanism
     'GET /api/v1/admin/config': 'public',
@@ -337,6 +371,9 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // - Revoke is government_only: per D-V3-18 only a court-order-bearing
     //   Government session may revoke a Brain token.
     'POST /api/v1/brain/token/register': 'public',
+    'POST /api/v1/brain/token/register-pq': 'public', // D-PQC-06: signed by the bound key and the new one
+    'POST /api/v1/brain/token/register-kem': 'public', // D-PQC-09: signed by the bound key(s)
+    'GET /api/v1/brain/keys/:did': 'public', // D-PQC-09: the key directory (inside: citizens and visitors)
     'POST /api/v1/brain/token/revoke':   'government_only',
 
     // Phase 38 (WIRE-01 REST + WIRE-02 bearer) — Brain action dispatch.
@@ -352,6 +389,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // WS upgrade routes are technically GET from Fastify's perspective.
     // civic_did_required: Brain JWT must resolve to civic_member tier via tryDid.
     'GET /api/v1/brain/firehose': 'civic_did_required',
+    // D-MIND-16: the Nous API catalog (read-only).
+    'GET /api/v1/brain/catalog': 'civic_did_required',
 
     // Phase 39 — operator/me/* fleet management (D-39-04 / D-39-05)
     // These routes accept Portal session token only. Brain JWTs are for action dispatch only.
@@ -408,27 +447,34 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // Local Nous alert — the handler requires the Portal session itself and mails only that account.
     'POST /api/v1/portal/nous-alert':                    'public',
     'GET /api/v1/civic/grid-recommendations':            'civic_did_required',
-    // Phase 47 Police v3 (POL-01/02) — complaint + investigation. All civic_member-gated;
-    // no operator-direct / Police-direct sanction path exists (D-V3-18).
+    // Phase 47 Police v3 (POL-01/02) — complaint + investigation. A complaint and the complaint
+    // list are open to every citizen; opening an investigation needs an ACTIVE Police officer
+    // (checked in the handler, D-POL-01). No operator-direct / Police-direct sanction path (D-V3-18).
     'POST /api/v1/police/complaint':                                'civic_did_required',
     'POST /api/v1/police/complaint/:complaintId/investigate':       'civic_did_required',
     'GET /api/v1/police/complaints':                                'civic_did_required',
-    // Phase 47 Plan 2 — charges, conviction (GOVERNMENT only — the constitutional gate),
-    // sanction execution (only against a convicted charge).
-    // SECURITY 2026-07-10 (D-SEC-07): these two were labeled 'police_only', but v3.0 has NO
-    // Police role/tier — the onRequest hook has no police_only branch, so they always fell
-    // through to civic_member enforcement. The label asserted a restriction that did not
-    // exist. They are now honestly 'civic_did_required' (community-policing: any civic member
-    // may file a charge or execute a CONVICTED sanction). The teeth are elsewhere: conviction
-    // is government_only, and execute-sanction is BOUND to the convicted charge's sanction
-    // kind (D-SEC-07 in police.ts) so an executor cannot choose the sanction or its amount.
+    // Phase 47 Plan 2 — charges and sanction execution (only against a charge a jury convicted,
+    // at most once; D-POL-03: a jury of Nous is the only court).
+    // D-POL-01 (operator 2026-12-04, "build police role with crew"; overturns D-SEC-07 community
+    // policing): officers are appointed by an enacted Polis vote (D-POL-02), and the handlers
+    // of charge and execute-sanction refuse any caller who is not an ACTIVE officer of this Grid
+    // (403 police_officer_required). The hook keeps them civic_did_required (a Civic-DID bearer,
+    // not frozen); the officer check needs the officer register, so it lives in requireOfficer.
     'POST /api/v1/police/charge':                                   'civic_did_required',
-    'POST /api/v1/police/charge/:chargeId/convict':                 'government_only',
     'POST /api/v1/police/charge/:chargeId/execute-sanction':        'civic_did_required',
-    // Phase 47 Plan 3 — appeals. The sanctioned party appeals (civic); the Government
-    // upholds/overturns (government_only). All sanctions are appealable.
+    'GET /api/v1/police/officers':                                  'civic_did_required',
+    // D-POL-02/03 (operator 2026-12-04): officers come only from an enacted Polis vote and every
+    // verdict from a jury of Nous; the Government-session routes (appoint, remove, convict,
+    // resolve appeal) are removed. The court: a drawn juror's sealed vote, its duties, a case.
+    // P-COURT-08: the Court hall's screen. Public policy so a visitor pass is read; the route is
+    // 'inside' and its handler asks the border again, as the inside file does.
+    'GET /api/v1/court/open':                                       'public',
+    'GET /api/v1/court/duties':                                     'civic_did_required',
+    'GET /api/v1/court/:caseId':                                    'civic_did_required',
+    'POST /api/v1/court/:caseId/vote':                              'civic_did_required',
+    // Phase 47 Plan 3 — appeals. The sanctioned party appeals (civic); since D-POL-03 a jury of 7
+    // Nous (none from the first jury) upholds or overturns it. All sanctions are appealable.
     'POST /api/v1/gov/appeal':                                      'civic_did_required',
-    'POST /api/v1/gov/appeal/:appealId/resolve':                    'government_only',
 
     // W — Conversation routes: human↔Nous chat thread (de-orphan ConversationStore).
     // Content is private (never on the audit chain); sender inferred from DID form.
@@ -475,6 +521,22 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
 
     // Phase 41 — Grid Manager presence overview (Steward Console Section 4).
     'GET /api/v1/grid-manager/presence-overview': 'portal_session_required',
+    // D-SITE-03: Grid Manager oversight API — read-only, any system user (operator_only gate).
+    'GET /api/v1/grid-manager/overview': 'operator_only',
+    'GET /api/v1/grid-manager/nous': 'operator_only',
+    'GET /api/v1/grid-manager/nous/:did': 'operator_only',
+    'GET /api/v1/grid-manager/humans': 'operator_only',
+    'GET /api/v1/grid-manager/laws': 'operator_only',
+    'GET /api/v1/grid-manager/proposals': 'operator_only',
+    'GET /api/v1/grid-manager/bills': 'operator_only',
+    'GET /api/v1/grid-manager/economy': 'operator_only',
+    'GET /api/v1/grid-manager/justice': 'operator_only',
+    'GET /api/v1/grid-manager/works': 'operator_only',
+    'GET /api/v1/grid-manager/registry': 'operator_only',
+    'GET /api/v1/grid-manager/immigration': 'operator_only',
+    'GET /api/v1/grid-manager/brain-keys': 'operator_only',
+    'GET /api/v1/grid-manager/regions': 'operator_only',
+    'GET /api/v1/grid-manager/audit': 'operator_only',
 
     // Phase 42 P2P-01..03 — P2P signaling routes (5 entries)
     // Per D-42-03: TURN is FREE in v3.0; Civic-DID auth required to prevent anonymous relay abuse.
@@ -501,7 +563,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/market/listing/:id/reject':             'civic_did_required',   // MKT-03 seller reject
     'POST /api/v1/market/listing/:id/confirm-settlement': 'civic_did_required',   // MKT-04
     'POST /api/v1/market/listing/:id/dispute':            'civic_did_required',   // MKT-05
-    'POST /api/v1/police/investigate':                    'civic_did_required',   // D-44-05 stub
+    'POST /api/v1/police/investigate':                    'civic_did_required',   // D-44-05; officer-only in the handler (D-POL-01)
 
     // Phase 45 (IRS-01..04) — IRS treasury routes.
     // GET /api/v1/irs/treasury: public per SC-2 (no auth required, Cache-Control: max-age=10).

@@ -10,7 +10,7 @@
 use crate::json::{self, get, Object, Value};
 use crate::pytext::strip as py_strip;
 
-pub const DECISION_ACTIONS: [&str; 4] = ["move", "rest", "speak", "work_task"];
+pub const DECISION_ACTIONS: [&str; 5] = ["move", "rest", "speak", "use_grid", "work_task"];
 pub const SOCIAL_ACTIONS: [&str; 6] =
     ["contribute_lore", "join_group", "message_peer", "none", "share_skill", "vote"];
 pub const ECONOMIC_ACTIONS: [&str; 4] = ["bid_rfp", "none", "pay_due", "pay_iou"];
@@ -34,7 +34,7 @@ fn first_json_object(text: &str) -> Option<Object> {
 
 /// The first balanced `{…}` that parses as an object. Braces inside strings are counted,
 /// as in the Python Brain.
-fn first_balanced_object(text: &str) -> Option<Object> {
+pub(crate) fn first_balanced_object(text: &str) -> Option<Object> {
     let bytes = text.as_bytes();
     let mut start = text.find('{');
     while let Some(s) = start {
@@ -124,6 +124,20 @@ pub fn parse_skill(text: &str) -> Option<Skill> {
         _ => Vec::new(),
     };
     Some(Skill { name: slug, description, instructions: py_strip(instructions).to_string(), triggers })
+}
+
+pub const PROPERTY_ACTIONS: [&str; 4] = ["build", "buy_parcel", "furnish", "none"];
+pub const PROPERTY_KEYS: [&str; 8] = ["action", "parcel", "type", "name", "visibility", "area", "kind", "reason"];
+
+/// A property decision, normalized to the eight fixed keys (missing → null).
+pub fn parse_property_decision(text: &str) -> Option<Object> {
+    let object = first_balanced_object(text).filter(|o| action_in(o, &PROPERTY_ACTIONS))?;
+    Some(
+        PROPERTY_KEYS
+            .iter()
+            .map(|key| (key.to_string(), get(&object, key).cloned().unwrap_or(Value::Null)))
+            .collect(),
+    )
 }
 
 /// An economic decision, normalized to the seven fixed keys (missing → null).

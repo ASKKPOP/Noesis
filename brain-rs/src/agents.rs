@@ -1,0 +1,86 @@
+//! A Nous's helpers (D-MIND-14), Claude Code's custom agents: `NOUS_HOME/agents/<name>.md` with frontmatter
+//! `name` (= the file's stem), `description`, optional `tools`, and a body that is the helper's own system prompt.
+//! Pure: parsing and choosing. Reading the folder is `server/src/board.rs`. Property P-AGENTS-01.
+
+use crate::pytext;
+
+pub const HELPERS_MAX: usize = 4;
+pub const DESCRIPTION_MAX: usize = 500;
+pub const PROMPT_MAX: usize = 20000;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Agent {
+    pub name: String,
+    pub description: String,
+    /// Tool names or `*` patterns the helper may use; None = the lead's tools minus the lead-only ones.
+    pub tools: Option<Vec<String>>,
+    /// Its own system prompt.
+    pub prompt: String,
+}
+
+/// `[a-z0-9][a-z0-9-]{0,31}`.
+pub fn valid_name(name: &str) -> bool {
+    let b = name.as_bytes();
+    !b.is_empty() && b.len() <= 32 && (b[0].is_ascii_lowercase() || b[0].is_ascii_digit())
+        && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+}
+
+/// An `agents/<stem>.md`, or None when it is not a valid helper for that file name.
+pub fn parse_agent(text: &str, stem: &str) -> Option<Agent> {
+    let rest = text.strip_prefix("---\n")?;
+    let end = rest.find("\n---")?;
+    let (head, body) = (&rest[..end], &rest[end + 4..]);
+    if !body.is_empty() && !body.starts_with('\n') {
+        return None;
+    }
+    let (mut name, mut description, mut tools) = (None, None, None);
+    for line in head.split('\n') {
+        if pytext::strip(line).is_empty() {
+            continue;
+        }
+        let (k, v) = line.split_once(':')?;
+        let v = pytext::strip(v).to_string();
+        match pytext::strip(k) {
+            "name" => name = Some(v),
+            "description" => description = Some(v),
+            "tools" => {
+                let list: Vec<String> = v.split(',').map(|t| pytext::strip(t).to_string()).filter(|t| !t.is_empty()).collect();
+                if list.is_empty() {
+                    return None;
+                }
+                tools = Some(list);
+            }
+            _ => {}
+        }
+    }
+    let (name, description) = (name?, description?);
+    if name != stem || !valid_name(&name) || description.is_empty() || description.chars().count() > DESCRIPTION_MAX {
+        return None;
+    }
+    let prompt = body.strip_prefix('\n').unwrap_or(body);
+    if pytext::strip(prompt).is_empty() {
+        return None;
+    }
+    let prompt: String = prompt.chars().take(PROMPT_MAX).collect();
+    Some(Agent { name, description, tools, prompt })
+}
+
+/// The helpers kept: valid ones, sorted by name, at most 4 (P-AGENTS-01).
+pub fn choose(mut found: Vec<Agent>) -> Vec<Agent> {
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    found.dedup_by(|a, b| a.name == b.name);
+    found.truncate(HELPERS_MAX);
+    found
+}
+
+/// May this helper use `tool`? `*` and `?` patterns, whole name. Board tools only the lead may use are never
+/// given to a helper, whatever its list says.
+pub fn may_use(agent: &Agent, tool: &str) -> bool {
+    if tool == "assign" {
+        return false;
+    }
+    match &agent.tools {
+        None => true,
+        Some(list) => list.iter().any(|p| crate::mcp::glob(p, tool)),
+    }
+}

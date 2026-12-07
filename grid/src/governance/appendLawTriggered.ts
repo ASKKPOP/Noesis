@@ -24,6 +24,7 @@ import type { AuditChain } from '../audit/chain.js';
 import { payloadPrivacyCheck } from '../audit/broadcast-allowlist.js';
 import type { LogosEngine } from '../logos/engine.js';
 import type { Law } from '../logos/types.js';
+import { isLaw } from '../logos/law-shape.js';
 import { LAW_TRIGGERED_KEYS, type LawTriggeredPayload } from '../logos/types.js';
 import { GOVERNANCE_FORBIDDEN_KEYS } from './types.js';
 
@@ -32,6 +33,8 @@ export interface AppendLawTriggeredInput {
     enacted_by: 'collective' | 'operator';
     currentTick: number;
     logos: LogosEngine;
+    /** Names the record of a bill with no id of its own (a tax change, a deck, a procurement). */
+    proposalId: string;
 }
 
 /**
@@ -55,15 +58,21 @@ export async function appendLawTriggered(
     audit: AuditChain,
     input: AppendLawTriggeredInput,
 ): Promise<void> {
-    // 1. Add law to LogosEngine BEFORE audit.append (DB-write-first pattern)
-    input.logos.addLaw(input.law);
+    // 1. Add law to LogosEngine BEFORE audit.append (DB-write-first pattern). Only a law: other
+    //    bills (police, decks, procurement) pass through here and the Grid applies them itself.
+    //    The law is stored (D-LAW-02) before the audit says it was enacted; a failed write rejects here.
+    //    The tally has already stored it, before it closed the vote: then it is in the engine as is.
+    if (!isLaw(input.law)) console.warn('[governance] an enacted bill is not a law; not added to the law engine');
+    else if (input.logos.getLaw(input.law.id) !== input.law) await input.logos.enact(input.law);
 
-    // 2. Build closed payload
+    // 2. Build closed payload. The record always names something: an entry with no actor cannot be
+    //    stored, which leaves a hole in the chain that reads as tampering after a restart.
+    const lawId = typeof input.law.id === 'string' && input.law.id !== '' ? input.law.id : input.proposalId;
     const law_hash = computeLawHash(input.law);
     const payload: LawTriggeredPayload = {
         enacted_by: input.enacted_by,
         law_hash,
-        law_id: input.law.id,
+        law_id: lawId,
         triggered_at_tick: input.currentTick,
     };
 
@@ -89,5 +98,5 @@ export async function appendLawTriggered(
     }
 
     // 6. Audit append (sole producer line)
-    audit.append('law.triggered', input.law.id, payload as unknown as Record<string, unknown>);
+    audit.append('law.triggered', lawId, payload as unknown as Record<string, unknown>);
 }

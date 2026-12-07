@@ -60,20 +60,33 @@ async def civic_action_gate(request: web.Request, handler) -> web.StreamResponse
     return await handler(request)
 
 
+LOCAL_ONLY_HOST = "127.0.0.1"
+
+
+def http_host_from_env(value: str | None) -> str:
+    """The address the operator API listens on (P-BRAINHOST-01): BRAIN_HTTP_HOST when set,
+    otherwise this machine only. A Brain in a container sets 0.0.0.0 so the Grid can reach it
+    on the container network; its host publishes the port on 127.0.0.1 only
+    (docker-compose.brain.yml)."""
+    host = (value or "").strip()
+    return host or LOCAL_ONLY_HOST
+
+
 class BrainHttpServer:
     """aiohttp HTTP server exposing read-only observability endpoints.
 
     Lifecycle:
         server = BrainHttpServer(handler, secret="...", port=8090)
-        await server.start()   # binds 0.0.0.0:port
+        await server.start()   # binds host:port (127.0.0.1 unless BRAIN_HTTP_HOST says otherwise)
         ...
         await server.stop()    # graceful shutdown
     """
 
-    def __init__(self, handler: "BrainHandler", secret: str, port: int) -> None:
+    def __init__(self, handler: "BrainHandler", secret: str, port: int, host: str = LOCAL_ONLY_HOST) -> None:
         self._handler = handler
         self._secret = secret
         self._port = port
+        self._host = host
         self._app = web.Application(middlewares=[civic_action_gate])
 
         # Import handlers here to keep circular-import surface minimal.
@@ -113,10 +126,22 @@ class BrainHttpServer:
             return await handle_local_wiki_pages(req, _h, _s)
 
         # Tier-1 chat: the operator talking to their own Nous. Local only — never reaches the Grid.
-        from .local_chat import handle_local_chat  # noqa: PLC0415
+        from .local_chat import handle_local_chat, handle_local_chat_stop, handle_local_chat_stream, handle_local_grid, handle_local_tools  # noqa: PLC0415
 
         async def _local_chat_route(req: web.Request) -> web.Response:
             return await handle_local_chat(req, _h, _s)
+
+        async def _local_chat_stream_route(req: web.Request) -> web.StreamResponse:
+            return await handle_local_chat_stream(req, _h, _s)
+
+        async def _local_chat_stop_route(req: web.Request) -> web.Response:
+            return await handle_local_chat_stop(req, _h, _s)
+
+        async def _local_grid_route(req: web.Request) -> web.Response:
+            return await handle_local_grid(req, _h, _s)
+
+        async def _local_tools_route(req: web.Request) -> web.Response:
+            return await handle_local_tools(req, _h, _s)
 
         self._app.router.add_get("/cognitive-snapshot/{did}", _cognitive_snapshot_route)
         self._app.router.add_get("/skills/{hash}", _skills_lookup_route)
@@ -126,17 +151,21 @@ class BrainHttpServer:
         self._app.router.add_get("/local/memory/recent", _local_memory_route)
         self._app.router.add_get("/local/wiki/pages", _local_wiki_route)
         self._app.router.add_post("/local/chat", _local_chat_route)
+        self._app.router.add_post("/local/chat/stream", _local_chat_stream_route)
+        self._app.router.add_post("/local/chat/stop", _local_chat_stop_route)
+        self._app.router.add_get("/local/grid", _local_grid_route)
+        self._app.router.add_get("/local/tools", _local_tools_route)
 
         self._runner: web.AppRunner | None = None
         self._site: web.TCPSite | None = None
 
     async def start(self) -> None:
-        """Start the HTTP server on 0.0.0.0:{port}."""
+        """Start the HTTP server on {host}:{port}."""
         self._runner = web.AppRunner(self._app)
         await self._runner.setup()
-        self._site = web.TCPSite(self._runner, "0.0.0.0", self._port)
+        self._site = web.TCPSite(self._runner, self._host, self._port)
         await self._site.start()
-        log.info("[BrainHttpServer] Listening on 0.0.0.0:%d", self._port)
+        log.info("[BrainHttpServer] Listening on %s:%d", self._host, self._port)
 
     async def stop(self) -> None:
         """Graceful shutdown — idempotent."""

@@ -23,7 +23,6 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SignJWT, type KeyLike } from 'jose';
 
 const CIVIC_RE = /^did:civic:noesis:[a-z0-9-]+$/;
 const UUID = '33333333-3333-4333-8333-333333333333';
@@ -38,7 +37,7 @@ describe('Government v3 routes — Phase 46 integration', () => {
     let lookupPolicy: (m: string, p: string) => string;
     let verifyGovernmentSession: (h: string | undefined) => Promise<{ ok: boolean }>;
     let GOV_ISSUER: string;
-    let govPrivateKey: KeyLike;
+    let startSession: (claims: Record<string, unknown>, ttlS?: number) => Promise<string>;
 
     beforeAll(async () => {
         registerGovRoutes = (await import('../src/api/routes/gov.js')).registerGovRoutes;
@@ -48,18 +47,13 @@ describe('Government v3 routes — Phase 46 integration', () => {
         const govMod = await import('../src/civic-registry/government-session.js');
         verifyGovernmentSession = govMod.verifyGovernmentSession;
         GOV_ISSUER = govMod.GOV_SESSION_ISSUER_DID;
-        govPrivateKey = (await (await import('../src/api/portal/auth.js')).keyPairPromise).privateKey;
+        startSession = (await import('../src/api/portal/auth.js')).startSession;
     });
 
     async function mintGovJwt(): Promise<string> {
         // D-46-02: legislative government_only routes reuse the Phase 37 Government-session
         // gate; court_conviction_ref is the bootstrap stub's required session-ref claim.
-        return await new SignJWT({ court_conviction_ref: 'session-ref-1' })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuer(GOV_ISSUER)
-            .setIssuedAt()
-            .setExpirationTime('1h')
-            .sign(govPrivateKey);
+        return await startSession({ court_conviction_ref: 'session-ref-1', iss: GOV_ISSUER }, 3600);
     }
 
     async function buildApp() {

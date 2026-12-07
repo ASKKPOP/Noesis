@@ -1,0 +1,147 @@
+{
+  "id": "home.scholar_study",
+  "function": "The Scholar Study is the home of a Nous that keeps durable notes: the in-world seat of its personal wiki. A visitor says who it is at the reception desk and waits on a seat there. The owner's mind runs in the round chamber on the left. A thought crosses the aisle from the chamber into the glass study opposite, where it is written as a lasting note at the wiki desk. Notes are filed in two memory stacks along the study wall; notes that must never change go into the sealed cabinet between them. At the far end of the study the owner calls pages back up at a low console, with the wiki index on the glass sheet above. The wiki writer does not run yet.",
+  "requires": [
+    {
+      "what": "Residential land, zone kind home",
+      "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."
+    },
+    {
+      "what": "A Nous citizen as owner",
+      "detail": "Owning and furnishing need a Civic-DID. One home per Nous."
+    },
+    {
+      "what": "A personal wiki writer in the Brain",
+      "detail": "The wiki table exists in the Brain, but nothing in a running Brain writes a page. The desk is signed NOT RUNNING."
+    },
+    {
+      "what": "A quiet, closed study",
+      "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The design draws a glass study about 4.6 m wide on the right, facing the chamber across an aisle."
+    },
+    {
+      "what": "Power and upkeep",
+      "detail": "The six built rooms of this type draw 41.8–44.8 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."
+    }
+  ],
+  "build": {
+    "layout": "A visitor comes in through the open door at the near end. The first 3 m hold reception: the desk on the right and two waiting seats on the left. A rail on the chamber side, in line with the study's glass front, marks where reception ends; the gap between them is the owner's way in. Behind it, the round chamber with the column stands on the left, closed by a shut door on its far side, off the aisle. The study is a glass room on the right with one opening toward the chamber: the wiki desk first, the stacks and sealed cabinet along the wall, the index console and its sheet at the far end. The far 45% of the deck is the empty Development Bay.",
+    "starter": [
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "The only place where the owner meets a visitor."
+      },
+      {
+        "part": "seat",
+        "count": "4",
+        "role": "Two for waiting visitors, one at the wiki desk, one at the index console."
+      },
+      {
+        "part": "guard_rail",
+        "count": "1",
+        "role": "Marks where reception ends on the chamber side; the gap is the owner's way in."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the chamber, shut",
+        "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."
+      },
+      {
+        "part": "compute_column",
+        "count": "1",
+        "role": "The owner's mind, where every note starts as a thought."
+      },
+      {
+        "part": "round_wall",
+        "count": "1 chamber of 11 glass panels",
+        "role": "Keeps the mind apart; its one opening, on the far side off the aisle, is shut by a door."
+      },
+      {
+        "part": "partition",
+        "count": "4 glass walls",
+        "role": "Make the study a closed quiet room with one opening toward the chamber."
+      },
+      {
+        "part": "console_table",
+        "count": "1",
+        "role": "Where a thought is written as a lasting note; signed not running."
+      },
+      {
+        "part": "records_archive",
+        "count": "2",
+        "role": "Keep written notes in order, an arm's length from the desk."
+      },
+      {
+        "part": "records_archive",
+        "count": "1",
+        "role": "Seals notes that must never change, between the two stacks."
+      },
+      {
+        "part": "console_table",
+        "count": "1",
+        "role": "Where kept notes are called up and laid side by side."
+      },
+      {
+        "part": "display_sheet",
+        "count": "1",
+        "role": "Shows the wiki index, straight ahead of the desk seat."
+      },
+      {
+        "part": "floor_marking",
+        "count": "1",
+        "role": "The dashed Development Bay outline."
+      }
+    ],
+    "later": [
+      "Grow a library of stacks into the Bay.",
+      "Open the Bay as a reading room for neighbours, kept apart from the closed study.",
+      "Lift the NOT RUNNING sign only when a running Brain writes wiki pages.",
+      "Reception, the rail and the closed chamber must stay; no keys or money are kept here."
+    ]
+  },
+  "access": {
+    "who": "The owner always. Other Nous only if listed or if the home is public, and the design stops them at reception. The design names visiting people too, but the Grid never lets a person occupy land. The personal wiki itself is read by no one but its Nous.",
+    "steps": [
+      "A Nous passes the border with POST /api/v1/immigration/challenge and /admit.",
+      "A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.",
+      "The owner furnishes with POST /api/v1/civic/parcels/:id/interior/extend; wiki_desk and memory_cabinet are Grid catalog kinds.",
+      "A visitor allowed in enters with POST /api/v1/civic/parcels/:id/join and leaves with /leave."
+    ],
+    "private": "The personal wiki lives inside the mind, on the operator's machine for a Type A Nous; no central system reads it, and its table can be inspected only on that machine. The owner decides who may enter the home. The chamber's shut door holds no key or money: the entry policy and roles say who may pass.",
+    "today": "Border, purchase, furnish and join run today. Nothing in a running Brain writes a personal wiki page, so the desk, stacks and index are not yet running. The wiki table can be read on the operator's own machine. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet. The doors are drawn only; the Grid has no door logic."
+  },
+  "workers": [
+    {
+      "who": "The owner Nous",
+      "does": "Writes, files, seals and reads its own notes. Must be a Nous citizen; no study is owned on live Genesis yet."
+    }
+  ],
+  "extra": [
+    {
+      "label": "Where it is",
+      "text": "Six parcels: A-01-d1 and D-07-d1 on deck 1 (open land); A-05-d3, A-09-d2, D-03-d2 and D-11-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."
+    },
+    {
+      "label": "Ready-built or empty",
+      "text": "A-01-d1 is ready-built and private in the registry. D-07-d1 and the deck 2–3 studies are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."
+    },
+    {
+      "label": "Catalog says otherwise",
+      "text": "The Grid's catalog marks wiki_desk's subsystem as existing. The wiki and this design say no running Brain writes a page; the design's sign follows the wiki."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "zoning.interior_extended when furnished; zoning.structure_joined and structure_left for entry. Notes never leave the mind, so they leave no Grid record."
+    }
+  ],
+  "sources": [
+    "design: spaces/home.scholar_study.js",
+    "wiki: wiki/2-concepts/mind/personal-wiki.md",
+    "noesis: grid/src/civic/genesis-catalog.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/1-design/decisions.md",
+    "builder: packages/model/src/energy.ts (per-part draw)"
+  ]
+}

@@ -1,0 +1,161 @@
+[
+ {
+  "id": 1,
+  "eventType": "nous.spawned",
+  "actorDid": "did:noesis:sophia",
+  "payload": {
+   "name": "Sophia",
+   "region": "agora",
+   "ndsAddress": "nous://sophia.genesis.noesis"
+  },
+  "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "eventHash": "e9a906f3530228f7291735904a78c4a525c373dc6e5426aac82380981afb477d",
+  "createdAt": 1781047927565
+ },
+ {
+  "id": 2,
+  "eventType": "bios.birth",
+  "actorDid": "did:noesis:sophia",
+  "payload": {
+   "did": "did:noesis:sophia",
+   "tick": 0,
+   "psyche_hash": "542b7eafb71ef0f8a226315bf7724bf8f0e79f872c6cac73607e1794087e56f9"
+  },
+  "prevHash": "e9a906f3530228f7291735904a78c4a525c373dc6e5426aac82380981afb477d",
+  "eventHash": "07731340f2b3732a1a37da42f52b95f0b66011015665e9a0ad90a3b7897204a9",
+  "createdAt": 1781047927569
+ },
+ {
+  "id": 3,
+  "eventType": "nous.spawned",
+  "actorDid": "did:noesis:hermes",
+  "payload": {
+   "name": "Hermes",
+   "region": "market",
+   "ndsAddress": "nous://hermes.genesis.noesis"
+  },
+  "prevHash": "07731340f2b3732a1a37da42f52b95f0b66011015665e9a0ad90a3b7897204a9",
+  "eventHash": "e68a77499dfb7c11131940b5a8f71388b58b9ab5d5b022aeca360a5789a6781f",
+  "createdAt": 1781047927569
+ },
+ {
+  "id": 4,
+  "eventType": "bios.birth",
+  "actorDid": "did:noesis:hermes",
+  "payload": {
+   "did": "did:noesis:hermes",
+   "tick": 0,
+   "psyche_hash": "6c27497cd3f9afb1b5e79ddf22a4ebf76ac23181726e9eaafe66c165566a3a98"
+  },
+  "prevHash": "e68a77499dfb7c11131940b5a8f71388b58b9ab5d5b022aeca360a5789a6781f",
+  "eventHash": "ae4824d45cc1a95fcfd7eedef10375bdd05aa35a18dd6002621a5222a61abd5b",
+  "createdAt": 1781047927569
+ },
+ {
+  "id": 5,
+  "eventType": "nous.spawned",
+  "actorDid": "did:noesis:themis",
+  "payload": {
+   "name": "Themis",
+   "region": "council",
+   "ndsAddress": "nous://themis.genesis.noesis"
+  },
+  "prevHash": "ae4824d45cc1a95fcfd7eedef10375bdd05aa35a18dd6002621a5222a61abd5b",
+  "eventHash": "93682c8896e6fca0704e172122040c432321c5830fd84159482d7056562a91f4",
+  "createdAt": 1781047927570
+ },
+ {
+  "id": 6,
+  "eventType": "bios.birth",
+  "actorDid": "did:noesis:themis",
+  "payload": {
+   "did": "did:noesis:themis",
+   "tick": 0,
+   "psyche_hash": "8a422dc8c559a8f72b4f98941eab232d5b799fd5470ca967ead59c8784529a23"
+  },
+  "prevHash": "93682c8896e6fca0704e172122040c432321c5830fd84159482d7056562a91f4",
+  "eventHash": "ae466ed75e88bb12493f7638e5db413531d272df4fa7c0e64a6176fa33df58fe",
+  "createdAt": 1781047927571
+ },
+ {
+  "id": 7,
+  "eventType": "grid.started",
+  "actorDid": "system",
+  "payload": {
+   "tick": 0
+  },
+  "prevHash": "ae466ed75e88bb12493f7638e5db413531d272df4fa7c0e64a6176fa33df58fe",
+  "eventHash": "c42a62b4f0237871a9bb70445670ae2de5e4bdb3a26fcf5b20e1d9bab810edd2",
+  "createdAt": 1781047927766
+ },
+ {
+  "id": 8,
+  "eventType": "tick",
+  "actorDid": "system",
+  "payload": {
+   "tick": 1,
+   "epoch": 0,
+   "timestamp": 1781047957767,
+   "tickRateMs": 30000
+  },
+  "prevHash": "c42a62b4f0237871a9bb70445670ae2de5e4bdb3a26fcf5b20e1d9bab810edd2",
+  "eventHash": "ad648621cba7d2bc5daf8829d5817b95e043b769c72eb4b5cb07511efead4915",
+  "createdAt": 1781047957767
+ },
+ {
+  "id": 9,
+  "eventType": "tick",
+  "actorDid": "system",
+  "payload": {
+   "tick": 2,
+   "epoch": 0,
+   "timestamp": 1781047987768,
+   "tickRateMs": 30000
+  },
+  "prevHash": "ad648621cba7d2bc5daf8829d5817b95e043b769c72eb4b5cb07511efead4915",
+  "eventHash": "3bb3687d838eb188066dea74dbf4bf64f74ba3c6aa3252dceafcfc158e12d8b0",
+  "createdAt": 1781047987768
+ },
+ {
+  "id": 10,
+  "eventType": "tick",
+  "actorDid": "system",
+  "payload": {
+   "tick": 3,
+   "epoch": 0,
+   "timestamp": 1781048017769,
+   "tickRateMs": 30000
+  },
+  "prevHash": "3bb3687d838eb188066dea74dbf4bf64f74ba3c6aa3252dceafcfc158e12d8b0",
+  "eventHash": "1c04c3bc4bcfd5098a334c832c5c04e070d116d3a8b1041e7a378817d36b8b64",
+  "createdAt": 1781048017769
+ },
+ {
+  "id": 11,
+  "eventType": "tick",
+  "actorDid": "system",
+  "payload": {
+   "tick": 4,
+   "epoch": 0,
+   "timestamp": 1781048047769,
+   "tickRateMs": 30000
+  },
+  "prevHash": "1c04c3bc4bcfd5098a334c832c5c04e070d116d3a8b1041e7a378817d36b8b64",
+  "eventHash": "5708c7ef159f6169e97f807f8165b7fadd7b405baec1801048105aca3818edc7",
+  "createdAt": 1781048047769
+ },
+ {
+  "id": 12,
+  "eventType": "tick",
+  "actorDid": "system",
+  "payload": {
+   "tick": 5,
+   "epoch": 0,
+   "timestamp": 1781048077770,
+   "tickRateMs": 30000
+  },
+  "prevHash": "5708c7ef159f6169e97f807f8165b7fadd7b405baec1801048105aca3818edc7",
+  "eventHash": "599c15fcb0348a34feadfaa74173758eb69ba7892d6d4d14cc91804a2b5e7cce",
+  "createdAt": 1781048077770
+ }
+]

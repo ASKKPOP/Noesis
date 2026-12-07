@@ -44,7 +44,8 @@ services:
       GRID_NAME: ${GRID_NAME:-Genesis}
       # D-V3-48: the border's pass-signing key (required with a database). No volume here, so a
       # recreated local container makes a new key (local passes end); prod mounts a volume.
-      GRID_IMMIGRATION_KEY_PATH: ${GRID_IMMIGRATION_KEY_PATH:-/var/lib/noesis-grid/immigration-key.json}
+      GRID_KEYS_DIR: ${GRID_KEYS_DIR:-/var/lib/noesis-grid/keys}
+      GRID_SIG_SUITE: ${GRID_SIG_SUITE:-}
       GRID_PORTAL_INSPECTOR_KEY_PATH: ${GRID_PORTAL_INSPECTOR_KEY_PATH:-/var/lib/noesis-grid/portal-inspector-key.pem}
       GRID_DOMAIN: ${GRID_DOMAIN:-genesis.noesis}
       GRID_PORT: 8080
@@ -196,38 +197,6 @@ services:
       PORT: 3001
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/api/dash/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    restart: unless-stopped
-
-  # ── Steward Console (operator admin, Next.js 15 standalone) ─────────────────
-  steward:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.steward
-      args:
-        NEXT_PUBLIC_GRID_ORIGIN: ${NEXT_PUBLIC_GRID_ORIGIN:-http://localhost:8080}
-    container_name: noesis-steward
-    depends_on:
-      grid:
-        condition: service_healthy
-    ports:
-      - "${STEWARD_PORT:-3002}:3002"
-    environment:
-      NEXT_PUBLIC_GRID_ORIGIN: ${NEXT_PUBLIC_GRID_ORIGIN:-http://localhost:8080}
-      # SECURITY 2026-07-09: server-held operator Portal credentials. The operator
-      # proxy signs in to the Grid with these to obtain a session cookie (retires the
-      # spoofable x-operator-* header). The account's DID must be in GRID_OPERATOR_DIDS.
-      STEWARD_OPERATOR_EMAIL: ${STEWARD_OPERATOR_EMAIL:-}
-      STEWARD_OPERATOR_PASSWORD: ${STEWARD_OPERATOR_PASSWORD:-}
-      NODE_ENV: production
-      HOSTNAME: 0.0.0.0
-      PORT: 3002
-      BRAIN_HTTP_SECRET: ${BRAIN_HTTP_SECRET}
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/api/health"]
       interval: 15s
       timeout: 5s
       retries: 5

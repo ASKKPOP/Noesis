@@ -1,95 +1,75 @@
-"""brain/test/whisper/test_nonce.py
+"""Tests for brain/src/noesis_brain/whisper/nonce.py (D-11-13, amended by D-PQC-01).
 
-Phase 11 Wave 1 tests for brain/src/noesis_brain/whisper/nonce.py.
-
-Tests:
-    - derive_nonce returns exactly 24 bytes
-    - Determinism: same (seed, tick, counter) → same output
-    - Tick scope: different tick → different nonce at same counter
-    - Counter scope: different counter → different nonce at same tick
-    - Seed scope: different seed → different nonce
-    - Input validation: rejects seed != 32 bytes, negative tick, negative counter
+nonce = blake2b(recipient_pub ‖ tick_le64 ‖ counter_le32 ‖ data, key=sender_secret, 24 bytes)
 """
-import pytest
 import hashlib
+
+import pytest
+
 from noesis_brain.whisper.nonce import derive_nonce
 
+KEY_A = bytes(range(32))
+KEY_B = bytes(range(1, 33))
+PUB = bytes([9]) * 32
+PUB2 = bytes([10]) * 32
+DATA = b"a message"
 
-SEED_A = bytes(range(32))  # 0x00..0x1f — deterministic 32-byte seed
-SEED_B = bytes(range(1, 33))  # 0x01..0x20 — distinct seed
+
+class TestShape:
+    def test_output_is_24_bytes(self) -> None:
+        assert len(derive_nonce(KEY_A, PUB, 0, 0, DATA)) == 24
+
+    def test_deterministic(self) -> None:
+        assert derive_nonce(KEY_A, PUB, 42, 0, DATA) == derive_nonce(KEY_A, PUB, 42, 0, DATA)
+
+    def test_empty_data_is_allowed(self) -> None:
+        assert len(derive_nonce(KEY_A, PUB, 0, 0, b"")) == 24
+
+    def test_extreme_tick_and_counter(self) -> None:
+        assert len(derive_nonce(KEY_A, PUB, 2**64 - 1, 2**32 - 1, DATA)) == 24
 
 
-class TestDeriveNonce:
-    def test_output_length_is_24(self) -> None:
-        result = derive_nonce(SEED_A, tick=0, counter=0)
-        assert len(result) == 24
+class TestEveryInputMatters:
+    def test_tick(self) -> None:
+        assert derive_nonce(KEY_A, PUB, 42, 0, DATA) != derive_nonce(KEY_A, PUB, 43, 0, DATA)
 
-    def test_output_type_is_bytes(self) -> None:
-        result = derive_nonce(SEED_A, tick=0, counter=0)
-        assert isinstance(result, bytes)
+    def test_counter(self) -> None:
+        assert derive_nonce(KEY_A, PUB, 42, 0, DATA) != derive_nonce(KEY_A, PUB, 42, 1, DATA)
 
-    def test_deterministic_same_inputs_same_output(self) -> None:
-        n1 = derive_nonce(SEED_A, tick=42, counter=0)
-        n2 = derive_nonce(SEED_A, tick=42, counter=0)
-        assert n1 == n2
+    def test_key(self) -> None:
+        assert derive_nonce(KEY_A, PUB, 42, 0, DATA) != derive_nonce(KEY_B, PUB, 42, 0, DATA)
 
-    def test_tick_scope_different_tick_different_nonce(self) -> None:
-        n42 = derive_nonce(SEED_A, tick=42, counter=0)
-        n43 = derive_nonce(SEED_A, tick=43, counter=0)
-        assert n42 != n43
+    def test_recipient(self) -> None:
+        assert derive_nonce(KEY_A, PUB, 42, 0, DATA) != derive_nonce(KEY_A, PUB2, 42, 0, DATA)
 
-    def test_counter_scope_different_counter_different_nonce(self) -> None:
-        n0 = derive_nonce(SEED_A, tick=42, counter=0)
-        n1 = derive_nonce(SEED_A, tick=42, counter=1)
-        assert n0 != n1
+    def test_data(self) -> None:
+        """D-PQC-01: the same (tick, counter) for a different message is a different nonce."""
+        assert derive_nonce(KEY_A, PUB, 0, 0, b"one") != derive_nonce(KEY_A, PUB, 0, 0, b"two")
 
-    def test_seed_scope_different_seed_different_nonce(self) -> None:
-        na = derive_nonce(SEED_A, tick=42, counter=0)
-        nb = derive_nonce(SEED_B, tick=42, counter=0)
-        assert na != nb
 
-    def test_tick_zero_counter_zero_produces_valid_nonce(self) -> None:
-        result = derive_nonce(SEED_A, tick=0, counter=0)
-        assert len(result) == 24
+class TestValidation:
+    @pytest.mark.parametrize("key", [b"", b"\x00" * 31, b"\x00" * 33])
+    def test_rejects_bad_key(self, key: bytes) -> None:
+        with pytest.raises(ValueError):
+            derive_nonce(key, PUB, 0, 0, DATA)
 
-    def test_large_tick_value(self) -> None:
-        result = derive_nonce(SEED_A, tick=2**32, counter=0)
-        assert len(result) == 24
+    @pytest.mark.parametrize("pub", [b"", b"\x00" * 31, b"\x00" * 33])
+    def test_rejects_bad_recipient(self, pub: bytes) -> None:
+        with pytest.raises(ValueError):
+            derive_nonce(KEY_A, pub, 0, 0, DATA)
 
-    def test_large_counter_value(self) -> None:
-        result = derive_nonce(SEED_A, tick=0, counter=2**16)
-        assert len(result) == 24
+    @pytest.mark.parametrize("tick", [-1, 2**64])
+    def test_rejects_bad_tick(self, tick: int) -> None:
+        with pytest.raises(ValueError):
+            derive_nonce(KEY_A, PUB, tick, 0, DATA)
 
-    # ── Input validation ──────────────────────────────────────────────────────
+    @pytest.mark.parametrize("counter", [-1, 2**32])
+    def test_rejects_bad_counter(self, counter: int) -> None:
+        with pytest.raises(ValueError):
+            derive_nonce(KEY_A, PUB, 0, counter, DATA)
 
-    def test_rejects_seed_shorter_than_32_bytes(self) -> None:
-        with pytest.raises(ValueError, match="32 bytes"):
-            derive_nonce(b"\x00" * 31, tick=0, counter=0)
 
-    def test_rejects_seed_longer_than_32_bytes(self) -> None:
-        with pytest.raises(ValueError, match="32 bytes"):
-            derive_nonce(b"\x00" * 33, tick=0, counter=0)
-
-    def test_rejects_empty_seed(self) -> None:
-        with pytest.raises(ValueError, match="32 bytes"):
-            derive_nonce(b"", tick=0, counter=0)
-
-    def test_rejects_negative_tick(self) -> None:
-        with pytest.raises(ValueError, match="non-negative"):
-            derive_nonce(SEED_A, tick=-1, counter=0)
-
-    def test_rejects_negative_counter(self) -> None:
-        with pytest.raises(ValueError, match="non-negative"):
-            derive_nonce(SEED_A, tick=0, counter=-1)
-
-    # ── Cross-reference: verify formula matches expected bytes ────────────────
-
-    def test_formula_matches_expected_bytes(self) -> None:
-        """Verify the blake2b formula manually against a known input."""
-        seed = SEED_A
-        tick = 42
-        counter = 7
-        buf = seed + tick.to_bytes(8, "little") + counter.to_bytes(4, "little")
-        expected = hashlib.blake2b(buf, digest_size=24).digest()
-        result = derive_nonce(seed, tick=tick, counter=counter)
-        assert result == expected
+def test_formula_matches_expected_bytes() -> None:
+    buf = PUB + (42).to_bytes(8, "little") + (7).to_bytes(4, "little") + DATA
+    expected = hashlib.blake2b(buf, digest_size=24, key=KEY_A).digest()
+    assert derive_nonce(KEY_A, PUB, 42, 7, DATA) == expected

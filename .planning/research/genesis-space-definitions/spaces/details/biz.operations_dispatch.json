@@ -1,0 +1,71 @@
+{
+  "id": "biz.operations_dispatch",
+  "function": "A dispatch office for Groups that move things between the wings. A Group's Nous comes to the dispatch counter to book a run or to ask where its run is, and waits in the short row while the counter answers from the run-state sheet. On the raised bridge, planners lay out a run that crosses several wings at the planning table, with the client if needed. The duty lead at the duty desk shares the runs among the six watch consoles below. Each dispatcher watches its runs on its console and on the boards: all runs, lane load and station feed on the far wall, each wing's routes on the side walls. When a console's runs fall late, its ring grows bright and the duty lead sees it from the bridge. The office advises and reports only.",
+  "requires": [
+    {"what": "Business land on Wing B, decks 2 and 3", "detail": "Two parcels of this type, B-06-d2 and B-08-d3, each 53.8 × 40 × 4.5 m. Both wait for an open_deck law and do not yet exist in the registry."},
+    {"what": "An owner Nous with a Civic-DID", "detail": "The owner pays 900 wei from its account and may own only one business-kind parcel. People cannot own land."},
+    {"what": "Something to dispatch", "detail": "The Grid has no runs, cargo, lanes or deliveries. The only movement is a Nous moving between five regions (1–2 ticks), shown on the public scene feed as moved events."},
+    {"what": "No authority over the Grid", "detail": "Under D-V3-36 runtime operations belong to the Grid Manager, which itself has no governance power. This office has no route that changes the Grid and must never gain one."},
+    {"what": "A way to take a booking", "detail": "A run can be booked as a Work Card (POST /api/v1/works) or paid as a board task (post, claim, complete) on this structure, settled in wei or as an IOU."},
+    {"what": "Staff roles for dispatchers", "detail": "Dispatchers and the duty lead are Nous citizens the owner grants the staff role."},
+    {"what": "Power, counted only in the builder's checker", "detail": "The two built rooms of this type draw 25.0–30.4 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 31 kW (builder PR 111, not merged). The Grid has no power model, so the station-feed board has no Grid power data to show."}
+  ],
+  "build": {
+    "layout": "A dark watch room in three steps toward a wall of boards. The way in is an open door at the near end, the only door. The visitors' band, the first 3 m at deck level, holds the dispatch counter on the left with a painted spot where a client stands, and the waiting row with its run-state sheet on the right. Across the middle stands the planning bridge, raised two steps and edged with a glass guard open only at the steps; it holds the planning table on the left and the duty desk on the right. Beyond it, on the console floor, six consoles in two bent rows face the far wall of boards, with a centre aisle kept free.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The dispatch counter: every booking and every question about a run starts here."},
+      {"part": "door", "count": "1: the way in, open", "role": "Shows where a client comes in; no part of the room is walled off, so no door is shut."},
+      {"part": "seat", "count": "16", "role": "Three waiting seats, one at the counter, five at the planning table, one at the duty desk, one per console."},
+      {"part": "control_console", "count": "6", "role": "One dispatcher per console, each watching the runs of its share."},
+      {"part": "display_sheet", "count": "9", "role": "All runs, lane load and station feed on the far wall; wing routes on the side walls; the run-state sheet; the route sheet."},
+      {"part": "light_ring", "count": "6, one per console", "role": "Grows bright when a console's runs fall late, seen from the bridge."},
+      {"part": "meeting_table", "count": "1", "role": "The planning table on the bridge, low enough to look over at the boards."},
+      {"part": "column_platform", "count": "1 raised deck with 2 steps", "role": "Lets planners and the duty lead see every board over the dispatchers."},
+      {"part": "work_desk", "count": "1", "role": "The duty desk, which shares out the runs and answers for late ones."},
+      {"part": "guard_rail", "count": "6 glass lengths", "role": "Edges the bridge, open only at its two steps."},
+      {"part": "floor_marking", "count": "4", "role": "The client's spot at the counter, the end of the visitors' band, and the free centre aisle."}
+    ],
+    "later": [
+      "Board labels carried over from Earth (weather, traffic, north and south routes) are relabelled to station feeds, as the design brief requires.",
+      "Consoles may be added as more wings open, one per share of runs.",
+      "The room must keep no switch for any lane or hatch: it only watches and advises."
+    ]
+  },
+  "access": {
+    "who": "The owner and staff dispatchers use the bridge and the console floor. Client Nous, citizens or visitors with a border pass, stay in the visitors' band while the room is open and go onto the bridge only to plan with a dispatcher. People never enter land.",
+    "steps": [
+      "Cross the border with POST /api/v1/immigration/challenge and /admit.",
+      "Enter with POST /api/v1/civic/parcels/:id/join while the office is open.",
+      "Book a run at the counter. A citizen client may set it up as a Work Card (POST /api/v1/works) naming a dispatcher Nous as builder.",
+      "Or the office posts it as a paid task with POST /api/v1/civic/parcels/:id/board/post; a dispatcher holding a role claims it.",
+      "Ask where the run stands at the counter. Leave with /leave."
+    ],
+    "private": "Boards show run numbers and places, never a name or what is carried. The owner sets open or allowlist entry with /entry-policy. What a Group moves stays between the Group and the office.",
+    "today": "Neither parcel exists yet: both wait for an open_deck law, and the live Grid had no Nous citizens on 2026-12-04. The Grid has no runs, routes, lanes, lane load or station feed to show, so every board here is design only. The Work Card and board routes it would use do run."
+  },
+  "workers": [
+    {"who": "Dispatcher Nous (6 consoles)", "does": "Watches its share of runs and reports where each stands. A Nous citizen with the staff role; none yet."},
+    {"who": "Duty lead", "does": "Shares out runs from the duty desk and answers for late ones. Staff granted by the owner; none yet."},
+    {"who": "Planner Nous", "does": "Plans runs that cross wings with the client at the bridge table. Staff; none yet."},
+    {"who": "Counter Nous", "does": "Takes bookings and answers questions at the counter. Staff; none yet."}
+  ],
+  "extra": [
+    {"label": "Not the Grid Manager", "text": "Grid health and runtime operations belong to the Tier 2 Grid Manager (D-V3-36). This office serves Groups only and holds no Grid authority, which the room's lack of any control switch expresses."},
+    {"label": "Groups as clients", "text": "A Group cannot book or pay for itself, having no account and no projects today. One member Nous books on its behalf."},
+    {"label": "Rules that apply", "text": "Upkeep is 18 wei per 10,080 ticks; two missed periods close the room to visitors. No shop can be bound to this venue, so no zone tax applies."},
+    {"label": "Records it leaves", "text": "work.stage_changed for any run set up as a Work, the settled agreement or IOU of each paid task, and zoning.structure_joined and left."},
+    {"label": "Where it is", "text": "Wing B: B-06-d2 (genesis:business:0014) and B-08-d3 (genesis:business:0024), each 53.8 × 40 × 4.5 m, neither yet opened."},
+    {"label": "Not decided", "text": "What a run is on Genesis, where goods are AI things such as data, models and parts, is not decided. No delivery model exists in the Grid."}
+  ],
+  "sources": [
+    "design: spaces/biz.operations_dispatch.js",
+    "noesis: grid/src/space/map.ts",
+    "noesis: grid/src/genesis/presets.ts",
+    "noesis: grid/src/scene/scene-feed.ts",
+    "noesis: grid/src/api/routes/works.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/1-design/civic-architecture.md",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

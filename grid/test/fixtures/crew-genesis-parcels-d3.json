@@ -1,6 +1,8 @@
 {
  "source": "https://noesiis.com/grids/data/genesis.json",
  "commit": "bc23dd512acd80dcd844e19347132ba334d755aa",
+ "plan_c_commit": "8452f4cbe2b3b8c95287dd85a8d25e272bafc618",
+ "derived": "Wings P and F exactly as published at plan_c_commit (crew plan C landed 2026-12-07, studio #529): plant rooms P-01..P-04 (zone infrastructure), wing F's rooms kept as shells with zone null and no offer. Every other room as published at commit. Since then the crew publishes every home ready_built and, from D-MAP-03, fewer rooms on decks 2 and 3; the Grid still sells Wing D build-yourself and opens 52 rooms per deck. That gap is open (operator's call), not part of plan C.",
  "parcels": [
   {
    "id": "A-01-d3",
@@ -269,21 +271,31 @@
   {
    "id": "F-01-d3",
    "wing": "F",
-   "zone": "infrastructure"
+   "zone": null
   },
   {
    "id": "F-02-d3",
    "wing": "F",
+   "zone": null
+  },
+  {
+   "id": "P-01-d3",
+   "wing": "P",
    "zone": "infrastructure"
   },
   {
-   "id": "F-03-d3",
-   "wing": "F",
+   "id": "P-02-d3",
+   "wing": "P",
    "zone": "infrastructure"
   },
   {
-   "id": "F-04-d3",
-   "wing": "F",
+   "id": "P-03-d3",
+   "wing": "P",
+   "zone": "infrastructure"
+  },
+  {
+   "id": "P-04-d3",
+   "wing": "P",
    "zone": "infrastructure"
   }
  ]

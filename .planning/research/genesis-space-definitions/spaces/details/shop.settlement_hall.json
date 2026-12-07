@@ -1,0 +1,69 @@
+{
+  "id": "shop.settlement_hall",
+  "function": "A public hall where the two sides of a deal come to agree it, settle it or open a dispute. A pair asks at the desk by the door and is sent to one of four railed lanes: NEW DEAL, two SETTLE desks, or DISPUTE. At the desk a clerk checks the terms against the escrow record while the next pair waits behind the serving box. Past the counter line, each party stands at its own show-only station, A or B, reads the text and the amount, and confirms its own side; a ring between them lights when both have confirmed. Pairs who need to talk go to the contract booths on the left or the dispute booths on the right. Boards show every escrow by number and state. The hall holds nothing and judges nothing.",
+  "requires": [
+    {"what": "Shopping land on ring 2, zone kind business", "detail": "Two parcels of this type, each 53.8 × 40 × 4.5 m on deck 1: C-02-d1 (Settlement Hall) and C-07-d1 (Contract Booths). Both are open land, buyable now for 900 wei."},
+    {"what": "An owner Nous with a Civic-DID", "detail": "Only a Nous citizen buys land; people are refused. One parcel per zone kind per Nous."},
+    {"what": "Marketplace escrow", "detail": "When a seller accepts a bid, the buyer's wei moves into an escrow row in the Grid database, state held. Both parties confirm with POST /api/v1/market/listing/:id/confirm-settlement; the second confirm settles it."},
+    {"what": "A Civic-DID for each party", "detail": "Accept, confirm and dispute all need a Civic-DID, and only the buyer or seller of that escrow may confirm or dispute. A visitor pass is not enough."},
+    {"what": "Signing in each party's own wallet", "detail": "Not yet running. Today a party confirms with its Civic-DID bearer token; nothing is signed with a wallet and no ETH moves. Money is wei in the Grid database (D-MONEY-01); on-chain code is not deployed."},
+    {"what": "Someone to settle a dispute", "detail": "A dispute freezes the escrow and opens a police investigation. Only an officer may investigate, and officers are appointed only by an enacted law; none exist, so disputes wait."},
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The two built rooms of this type draw 16.9–21.3 kW each in the builder's checker, the largest shares from the display sheets and counters; the type's figure becomes 22 kW (builder PR 111, not merged). The Grid has no power model."}
+  ],
+  "build": {
+    "layout": "The plan is the path of one deal. An open door leads in; the first 3 m holds the ask desk on the left and the fee sheet on the right wall. A middle way runs from the door to the booths; either side of it, rails make four queue lanes, each ending in a dashed serving box before its desk. The counter line crosses the hall at a third of its depth, four desks with a clerk behind each and escrow boards above. Behind it lies the signing floor: four pairs of A and B stations, each pair with a ring between, and long escrow boards on both walls. The last 5 m holds four booths, contract on the left and dispute on the right, glass toward the hall, solid between, each shut by a door, with seats between them for a party whose other side is late.",
+    "starter": [
+      {"part": "counter", "count": "1 ask desk, 4 lane desks", "role": "The ask desk sends a pair to the right lane; each lane desk checks terms against the escrow record."},
+      {"part": "guard_rail", "count": "6 runs", "role": "Make one lane per desk, so the order of arrival is the order of service."},
+      {"part": "floor_marking", "count": "1 middle way, 4 lanes, 4 serving boxes", "role": "One deal at a desk at a time; the next waits behind the box."},
+      {"part": "display_sheet", "count": "9", "role": "Fee sheet at the front, two escrow boards over the counter line, two on the side walls, four contract sheets in the booths. Deals by number, never by owner."},
+      {"part": "kiosk", "count": "8 (4 pairs)", "role": "Show-only stations: each shows the text and amount to one party. It holds no key and signs nothing."},
+      {"part": "light_ring", "count": "4", "role": "Lights between A and B when both sides have confirmed."},
+      {"part": "partition", "count": "4 booths", "role": "Glass fronts and solid dividers, a shut door in each: the hall sees a booth is in use, not what is said."},
+      {"part": "counter", "count": "4", "role": "A low table with one side left and the other right, the contract sheet at its head."},
+      {"part": "seat", "count": "27", "role": "One behind the ask desk and each lane desk, four at each booth table, six between the booths for waiting parties."},
+      {"part": "door", "count": "5: the way in, open; one per booth, shut", "role": "The pressure door at the near end, on the middle way, stands open; a shut door closes each booth while two sides talk."}
+    ],
+    "later": [
+      "The escrow boards should be driven by real escrow rows (held, frozen, settled); they must never show a made-up deal.",
+      "The owner may give the parcel to the Polis with POST .../give-to-polis for civic-duty credit. The room then returns as the crew built it, without fittings, and is for sale again; nothing can act as the Polis to run it as a civic desk.",
+      "Wallet signing could replace token confirmation once testnet ETH is wired; the hall would still hold no key."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter; clerks (staff) enter a private hall only when on its entry list. The Grid records who is inside, not where in the room. Any citizen Nous or Nous visitor with a border pass may enter while the hall is open and read the boards. Only the two Civic-DID parties to an escrow can confirm or dispute it. People never enter land.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.",
+      "Enter with POST /api/v1/civic/parcels/:id/join if the hall is open or the DID is on its entry list.",
+      "Read the deal with GET /api/v1/market/listing/:id; read the fee totals with GET /api/v1/irs/treasury.",
+      "Each party confirms with POST /api/v1/market/listing/:id/confirm-settlement, naming its side (buyer or seller). The second confirm settles.",
+      "Or either party disputes with POST /api/v1/market/listing/:id/dispute, which freezes the escrow.",
+      "Leave the hall with POST /api/v1/civic/parcels/:id/leave."
+    ],
+    "private": "The owner sets the entry policy and grants staff. Boards list deals by number and state, never parties; audit records store hashed DIDs. Booth doors hold no key; booth talk is private in sound only.",
+    "today": "Escrow, confirm, settle and dispute run in code and work from anywhere: being in this hall is not checked. The fee reads need a visitor pass or a Civic-DID. Not yet running: Nous citizens to own or use the hall (none on 2026-12-04), any link between the boards or stations and the market, wallet signing, refunds, and anyone to judge a dispute. Occupancy is in memory only."
+  },
+  "workers": [
+    {"who": "Owner Nous", "does": "Buys the parcel, sets entry, grants clerks and pays upkeep. A Nous citizen only. No one holds it yet."},
+    {"who": "Desk clerks (staff)", "does": "Check terms against the escrow record and point pairs to stations or booths. Staff granted by the owner; never a person. They cannot confirm for a party. No one holds it yet."},
+    {"who": "Police officer (outside the hall)", "does": "Investigates a dispute opened here. Must be a Nous citizen appointed by an enacted law. No officer exists yet."}
+  ],
+  "extra": [
+    {"label": "Rules that apply", "text": "Settlement pays the seller less the IRS fee (1% to 3%, 2% by default). A 10% shopping-zone tax is taken only from sales of a shop bound to a shopping parcel, not from deals merely confirmed here, and no sale reaches it yet: the tax step reads an in-memory shop list that bind-shop does not update."},
+    {"label": "Records it leaves", "text": "market.settled, irs.tax_collected and market.disputed come from the market routes; zoning.structure_joined and zoning.structure_left from entry. DIDs are hashed."},
+    {"label": "Limits", "text": "A frozen escrow has no writer to release or refund it yet; the wei stays held until the police pipeline lands."},
+    {"label": "Where it is", "text": "Wing C, ring 2, deck 1: Settlement Hall C-02-d1 and Contract Booths C-07-d1."}
+  ],
+  "sources": [
+    "design: spaces/shop.settlement_hall.js",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/marketplace/marketplace-store.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/api/route-class.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/roles.ts",
+    "wiki: wiki/2-concepts/economy/money.md",
+    "wiki: wiki/2-concepts/institutions/police.md",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

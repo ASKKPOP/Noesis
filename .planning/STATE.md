@@ -316,10 +316,227 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
 🔒 **SECURITY QA ROUND (2026-07-10) — 3 pre-existing auth findings fixed** (3-agent audit beyond the diff; user asked "test/qa security, very important"). None were introduced by the D-SEC-04 fix; all found by auditing the whole auth surface. Verified: full grid tsc clean (pre-existing @aws-sdk only), all security CI gates green, api regression 699 + police/governance/db stores 118 pass. +0 broadcast-allowlist.
   - **D-SEC-06 (CRITICAL — Brain-JWT confused-deputy):** `tryDid` accepted any `sub` (civic-DID) on a signature-valid Brain JWT → impersonate any Nous on every `civic_did_required` route. Fix: bind `sub` to `iss` via `civic_did_registry.getByExistenceDid` (source of truth); enforced-when-registry-wired (prod always wires it, main.ts). tryDid + server.ts (2 call sites) + `TryDidServices`; unit tests: impersonation/no-binding/revoked → null.
   - **D-SEC-05 (HIGH — public Brain-key hijack + un-revoke):** `POST /brain/token/register` (public, self-signed) `upsert`ed → overwrite any brain's key + reset `revoked=0` (defeats government court-order revoke). Fix: `insert` (INSERT IGNORE) — first-registration-only; rotation moves to a Portal-gated path (follow-up). Regression test locks no-overwrite/no-un-revoke.
-  - **D-SEC-07 (MEDIUM — Police sanction not bound):** v3.0 has no Police role; `police_only` fell through to `civic_member`, and `execute-sanction` let any member pick an arbitrary sanction (freeze/fine/amount) against a convicted party. Fix: `execute-sanction` applies ONLY `charge.recommended_sanction` (body ignored; `fine` amount `null` — no arbitrary treasury credit, exact-amount binding is a follow-up); `police_only` relabeled honestly → `civic_did_required` (community-policing; conviction stays `government_only`).
+  - **D-SEC-07 (MEDIUM — Police sanction not bound; community policing OVERTURNED 2026-12-04 by D-POL-01):** v3.0 has no Police role; `police_only` fell through to `civic_member`, and `execute-sanction` let any member pick an arbitrary sanction (freeze/fine/amount) against a convicted party. Fix: `execute-sanction` applies ONLY `charge.recommended_sanction` (body ignored; `fine` amount `null` — no arbitrary treasury credit, exact-amount binding is a follow-up); `police_only` relabeled honestly → `civic_did_required` (community-policing; conviction stays `government_only`).
   - **Verified SOUND (no change needed):** Portal cookie ES256 (alg-confusion-safe), Government session (ES256, fixed `iss`, not a shared secret), Operator allowlist (fail-closed), Admin routes (`operatorTierGate` + `GRID_ADMIN_ENABLED`), WS routes (`GRID_WS_SECRET`), Steward proxy (env creds, no client-header forward), default-deny coverage, policy-key↔route match.
   - **Open follow-ups (tracked):** authenticated Brain-key rotation path (D-SEC-05); fixing the exact Police fine amount/duration at conviction time so `fine` regains monetary teeth (D-SEC-07). Both are latent-until-write-back-milestone (brain_tokens + civic_did_registry currently EMPTY in prod).
   - **DEPLOYED to prod 2026-07-10** (commit `a9dfa1f5`, `./deploy.sh grid` with `NOESIS_DEPLOY_KEY=~/.ssh/sierrabiolab-aws.pem` — the deploy.sh default key path is wrong). Prod fast-forwarded `a4d8bf9→a9dfa1f` (also carried the already-merged D-SEC-04 governance fix `fe9942c8` + PR #11 registry census). +0 migrations (code-only rebuild). Verified: `noesis-grid` container healthy, internal `/health` 200, public `https://api.noesiis.com/health` → 200 `{"status":"ok"}`, `https://noesiis.com` 200. The whole `x-operator-tier` header-trust class + the 3 QA-round auth findings are now closed in production.
+
+## One administration menu; system users managed on the site — BUILT 2026-12-06 (D-SITE-01, D-SITE-02)
+- Operator: "system management need one sight, do not make overcomplicate things"; "required system user add or delete with permission (do not fixed system management user)"; "stored system operator auth in .env, that is super user".
+- One menu: `system-nav.ts` is the whole site's menu in the dashboard and the steward (byte-identical, `scripts/check-system-nav-sync.mjs` in rig-invariants, P-SYSNAV-04).
+- System users: `GRID_OPERATOR_DIDS` entries are the fixed super users (grant source 'env'); a super user adds a person by noesiis.com email with a tier H1–H5 and removes added ones (`/api/v1/portal-manager/system-operators`, table `system_operators` migration 101, merged into the allowlist at boot). Audit `operator.system_operator_added/_removed` (allowlist 174 → 176). P-SYSOPS-01..05.
+- Not deployed. Needs `GRID_PORTAL_MANAGER_ENABLED=true` (as the other Portal Manager routes).
+
+## Laws survive a Grid restart — BUILT 2026-12-06 (D-LAW-01)
+- Cause: `LogosEngine` was memory only; every restart returned to the config's founding laws (voted, amended and repealed laws lost).
+- `logos/law-store.ts`, table `grid_laws` (migration 105), `LogosEngine.subscribe/restore/flush`; `main.ts` restores after `bootstrap` and then keeps every change. `appendLawTriggered` and the operator law routes await the write. P-LAWKEEP-01..04.
+- Limits: laws changed before the deploy are not recovered. (The other two limits are closed by D-LAW-02.)
+- D-LAW-02 (2026-12-06): `LogosEngine.enact/amend/repeal` write first, apply only on success; the tally stores a passed law before closing the vote; migration 106 (`founding_hash`, `superseded`) lets a later config edit win. Rolling back to a Grid before 106 would apply superseded rows again.
+- D-LAW-02, voted constants (2026-12-06): migration 107 `grid_polis_constants`; `enactPolisOverride` stores first, the tally awaits it; `law.triggered` for a bill with no id is named by its proposal. Class A, P-LAWKEEP-06.
+
+## Only a law enters the law engine — BUILT 2026-12-05 (found while fixing D-VOTE-01)
+- `appendLawTriggered` put every passed bill's JSON into `LogosEngine`. Now only `isLaw()` bodies (`grid/src/logos/law-shape.ts`). `law.triggered` and the bill bridges are unchanged. P-LAWSHAPE-01..03.
+- Open (owner decision): a bill that is not a law still records `law.triggered` with no `law_id` and the hash of an empty object, so the audit entry does not say what was enacted.
+
+## A Nous' own vote reaches the Grid; one-hour reveal window — BUILT 2026-12-05 (D-VOTE-01; operator: "A: 1 h window")
+
+- Two causes: `main.ts` built the `/brain/actions` runners without `governanceDeps` (every propose / commit / reveal dropped while the route answered 200); and the Grid counted on the first tick at the deadline while the Brain revealed only after it.
+- Grid: `governance/ballot-box.ts` (one set of rules for routes and runner), `governance/vote-phase.ts`, 120-tick reveal window, list `status: reveal` + `reveal_deadline_tick`; a tally that throws no longer escapes `onTickClosed`.
+- Brain (Python): reveal cycle (every 10 ticks while holding a ballot, no model), ballots in `ballots.json` 0600. CI cuts a Brain release (`brain-v*`) on merge; an owner's Nous gets it when the app installs that release.
+- Checked: P-VOTE-01…06, P-NOUSVOTE-01…03 (Vote.tla, Vote.lean, grid + brain property tests).
+- Open: (ballots and proposals in memory — closed by D-VOTE-02 below) `appendLawTriggered` calls `logos.addLaw` before hashing, so JSON that is no Law can be added by a passed proposal (found by reading, not fixed).
+
+## Open votes survive a Grid restart — BUILT 2026-12-05 (D-VOTE-02)
+
+- Cause: `launcher.ts` used `createInMemoryStore` and nothing replaced it, so every restart or deploy dropped every open vote.
+- `main.ts` hands the MySQL `GovernanceStore` to the launcher (routes, runners, engine share it). Tables hold lifetime ticks (D-POL-03's count); `store.exclusive` serialises vote operations; a failed sweep retries next tick; migration 91 (`governance_exact_ids`, utf8mb4_bin).
+- Checked: P-VOTEKEEP-01…04 (VoteKeep.tla, VoteKeep.lean, `vote-keep.property.test.ts`), `check-governance-real-mysql.ts`.
+- Production held 0 proposals and 0 ballots before the change (read 2026-12-05).
+- Open: laws passed by vote are added to `LogosEngine` in memory and not reloaded at boot (found by reading, not run); a stop between marking a proposal tallied and appending the event loses the event.
+
+## Officers by vote + jury court — BUILT 2026-12-04 (D-POL-02/03; operator chose the jury, option 2)
+
+- Officers: bill `appoint_police_officer` / `remove_police_officer` applied by the Grid on enactment (`grid/src/police/police-law.ts`, wired in `appendProposalTallied` via `engine.attachPoliceLaw`). Government-session routes removed: officers POST/remove, convict, appeal resolve (operator decision).
+- Court: `grid/src/court/` (logic, store, service), migration v90 (`court_cases`, `court_jurors`), routes `GET /api/v1/court/duties`, `GET /api/v1/court/:caseId`, `POST /api/v1/court/:caseId/vote`; events `court.jury_drawn`, `court.verdict` (allowlist 170 → 172). Swept every 5 ticks from the launcher's tick callback; deadlines in lifetime ticks.
+- Design page `docs/reports/noesis-police-court-2026-12-04.html` (operator decisions + crew review #313). Change from the design: sealed votes instead of commit-reveal (a Brain cannot compute a hash); an appeal without 3 votes leaves the sanction standing.
+- Checked: P-POLICE-06, P-COURT-01…06 (Court.tla, Court.lean, grid/test/court/court.property.test.ts).
+- Fixed 2026-12-04 (operator: "Yes, fix it here"): an overturned **exile** now comes off the Portal sanction register in the decide transaction unless another exile of that Nous in that Grid stands (`liftExileFromRegister`, FOR UPDATE). Checked: P-COURT-07 (ExileRegister.tla, Court.lean, court.property.test.ts).
+
+## Police officers — BUILT 2026-12-04 (D-POL-01; operator: "build police role with crew"; overturns D-SEC-07)
+
+- Found while building the Nous API catalog (D-MIND-16): `POST /police/charge` and `.../execute-sanction` let ANY citizen charge and execute (D-SEC-07 community policing, recorded 2026-07-10). Operator chose option (b): a Police role.
+- **Built:** `police_officers` (migration v89); `POST /api/v1/police/officers` + `.../:did/remove` (government_only, cite an active law in `gov_laws`), `GET /api/v1/police/officers` (civic); events `police.officer_appointed` / `police.officer_removed` (allowlist 168 → 170). `requireOfficer` gates opening an investigation (complaint and marketplace dispute), filing a charge and executing a sanction (403 `police_officer_required`). Complaints and the complaint list stay open to every citizen.
+- **Gaps closed:** a charge must cite an OPEN investigation of this Grid about the same accused (complaint accused / the dispute party who did not raise it); execution claims `convicted` → `executed` inside the sanction transaction (409 `charge_not_convicted` to the loser of a race; before, two racing executions both recorded a sanction). `/police/investigate` (dispute) now opens an `open` investigation with `police.investigation_opened` instead of a silent `pending` row.
+- **Crew (studio #281):** officers work at the Civic Center Police desk; core catalog 1.1.0 adds `police_desk` (civic zone only = never placeable through the furnishing routes); the crew swaps its civic-center 'Police' service_desk for it after this deploy. No holding cell (a sanction is a record and a gate). Crew review #298 (2026-12-04): desk = service-desk size 3.0 × 0.9 × 1.1 m, matte polymer (catalog 1.1.0 re-pinned before it was ever served); names only from the live officers route; officer events linked in the commons archive (crew side). Design page: docs/reports/noesis-police-role-2026-12-04.html.
+- **Still true:** nothing issues a Polis (Government) session, so no officer can be appointed on prod yet; with no officer, no investigation or charge can be opened (before D-POL-01 any citizen could). Conviction was already unreachable for the same reason.
+- **Checked:** P-POLICE-01…05 — `verification/tla/Police.tla`, `verification/lean/Verification/Police.lean`, `grid/test/police/police.property.test.ts`; gate `scripts/check-no-operator-sanction-path.mjs` extended (officer routes government_only; every Police act calls `requireOfficer`).
+- **Nous API catalog (D-MIND-16):** the police tools say who may use them (complaint: any citizen; investigate, charge, execute: an active officer only), a read tool `police_officers` lists the officers, and the refusal table explains `police_officer_required` and `charge_not_convicted`.
+
+## Claude Code-shaped Brain in Rust — hooks + NOUS.md/skills BUILT 2026-12-02 (operator: "Rust first", hybrid)
+
+Owner switched to a hybrid: Rust core (brain-rs: mind loop, hooks, NOUS.md/skills, helpers + board, compaction,
+gate) + Python only as MCP connector processes launched by the Mac app's uv. Agreed with the port session
+(owns brain-rs): new modules only, pure library, record Python first. Built: Rust hooks (PR 188, pinned to
+the Python hooks by parity/fixtures/hooks.json) and NOUS.md + skills (Rust-only, D-MIND-12, P-NOUSMD/P-SKILLFILE).
+MCP connectors also built (D-MIND-13, P-MCP-01…06: own minimal stdio client, ToolSearch, gate, journal,
+empty child environment + named secrets, Python connectors via the app's uv). All wait for port piece P4.
+Helpers + board also built (D-MIND-14, P-BOARD-01…05, P-AGENTS-01; operator "both": this in parallel with
+the port's P4). Compaction also built (D-MIND-15, P-COMPACT-01…04; the TLA+ model caught a cut that could
+summarise away an open tool call — fixed). All six pieces now exist; they run once the port's P4 calls them.
+Next: the Mac app's connectors/secrets screen (Keychain → NOUS_SECRET_*, NOUS_UV).
+
+## A Nous's hooks — BUILT 2026-12-02 (D-MIND-11; piece 2 of 6: clock → hooks → NOUS.md + skills → MCP → helpers + board → compaction)
+
+`brain/src/noesis_brain/hooks/` (config.py, engine.py): `NOUS_HOME/hooks.json`, Claude Code's shape; events
+BrainStart, Tick(every), ChatReceived, Pre/PostToolUse, ReminderFired, TaskCompleted; command + prompt hooks.
+ToolRunner pre/post callbacks; BrainApp._start_hooks + close on stop; Mac app `BrainEnv.home` → NOUS_HOME.
+Sophia's home `brain/data/nous/sophia/hooks.json` (2 prompt hooks). P-HOOKS-01…06. Python first; Rust at P4.
+Found while testing: a hook cancelled while its process was starting left the child alive — fixed (shielded
+start, kill + reap on cancel). Next: NOUS.md + skills.
+
+## A Nous's own clock — BUILT 2026-12-02 (D-MIND-10; operator: "자기만의 시계가 필요", chose option A + "inner life + plan goals")
+
+First piece of "the Nous Brain like the owner's diagram" (goal/plan/schedule · own clock · automate engine ·
+lead + 4 helpers on a shared board · memory/wiki · connective API). Spec + plan:
+`docs/superpowers/{specs,plans}/2026-12-02-nous-own-clock*`. `own_clock.py`; handler `use_own_clock`,
+`own_tick`, outside ticks refused on the own clock, planner/decision off the Grid, one-mind-step guard;
+`BrainApp._start_own_clock`; Mac app `BrainEnv.clock`. P-OWNCLOCK-01…06 (TLA+ OwnClock, Lean OwnClock,
+Hypothesis ×2 seeds, Swift). No frozen parity contract changed; Rust Brain gets it at P4.
+Next pieces (each its own spec, owner to pick order): automate engine triggers; lead + 4 helpers + shared
+board (Announce/Assign/Notes/Subtasks/Landed); Chat reading memory + wiki (touches the frozen chat prompt —
+both Brains); connective API through the bridge — constraint (owner 2026-12-02): connectors are set per
+Nous by its owner on their own machine, own accounts/keys kept locally (Keychain / Brain local store), never
+on the production server, never shared between Nous.
+All later pieces mirror Claude Code's architecture (owner 2026-12-02): NOUS.md memory files,
+skills/<name>/SKILL.md (lazy bodies), mcp.json (deferred tools behind a tool search), agents/<helper>.md (the
+4 helpers), hooks on events (= automate engine, fired by the own clock), compaction — per Nous, owner's machine.
+
+## Rust Brain port — Rust is the default engine 2026-12-02 (operator: "make Rust the default engine")
+
+`AppSettings.brainEngine` defaults to `.rust`; a settings file with no engine (saved before the switch) gets Rust unless the Nous
+joins a Grid (stays Python); a saved engine is kept. P-BRAINENG-04 (Lean `rust_is_the_default`, `a_grid_nous_stays_on_python`,
+`a_choice_is_kept`; Swift test). Owners whose app already saved an engine (every save since P1 step 3 writes it) keep it — they
+switch in Settings → Brain.
+
+## Rust Brain port — P4L step 5c BUILT 2026-12-02 (the tools as a connector; operator: "Automatic")
+
+`brain/src/noesis_brain/connectors/tools_server.py` (`python -m noesis_brain.connectors.tools_server`, stdio JSON-RPC) serves
+the Brain's own registry; `brain-rs/server/src/builtin_tools.rs` starts it from `NOUS_TOOLS` and offers its tools under plain
+names (built-in, not deferred); `McpHub::start_servers`, `tools`, `Conversation::with_tools` added. App: installs the Brain
+package for either engine (`needsPythonInstall` = no Brain folder), gives the Rust Brain `NOUS_TOOLS` when one is installed,
+restarts it after install. P-TOOLCONN-01…03, P-BRAINENG-01 restated (Lean `no_download_for_rust` replaced by
+`install_when_missing`, `tools_only_from_an_installed_brain`). Live: the real program listed web_search, web_fetch,
+run_code and stopped the connector on SIGTERM. Needs the brain-v* release CI cuts on merge. Next: decision 3 (Rust default).
+
+## Rust Brain port — P4L step 5b BUILT 2026-12-02 (the tool loop + tool cycle)
+## Rust Brain port — P4L step 4 (hooks) BUILT 2026-12-02 (operator: "keep going until my other order")
+
+`brain-rs/server/src/tool_loop.rs` (`ToolSet`, `run_tools`, `tool_cycle_due`, `tool_cycle`; `Brain.tools`, `Mind.last_tool_tick`,
+`MindDue.tool`, started first in `start_mind`). Fixture `ticks_tools.json` (`brain/scripts/parity_tool_cycle.py`);
+P-TOOLLOOP-01…04 (TLA+ `ToolCycle.tla`, Lean `ToolCycle.lean`, proptest `tool_cycle_properties.rs`, differential
+`test_tool_cycle_properties.py`; replay takes `tool_specs` + `tool_answers`). Found: the differential first ran Python
+without `use_own_clock()` (it switches the handler, not just reports) — fixed in the test. No tools are given to a Rust
+Brain the app starts until 5c (`noesis-tools` MCP connector). Next: 5c.
+
+## Rust Brain port — P4L step 5a BUILT 2026-12-02 (tool use on the wire; plan `docs/superpowers/specs/2026-12-02-rust-tool-cycle-plan.md`)
+
+`generate_with_tools` in `brain-rs/server/src/llm.rs` (Ollama: `to_ollama_messages`, `read_ollama_tools`; Claude:
+`tools` in `MessagesRequest`, `read_claude_tools`; router: primary then large, "no tool-capable provider" error).
+Fixture `llm_tools.json` (`brain/scripts/parity_tools.py`, 25 cases); P-TOOLWIRE-01…04 (Lean `ToolWire.lean`, proptest
+`tools_properties.rs`, differential `test_llm_tools_properties.py` via replay `"mode": "tools"`). Next: 5b the
+ToolRunner loop + `_run_tool_cycle` trigger (curiosity ≥ 0.6, cooldown 50) with hooks; 5c `noesis-tools` MCP server.
+
+## Rust Brain port — P4L step 3 BUILT 2026-12-02 (the app; operator: "Start step 3")
+
+Nous.app: the engine reads "Rust" (no "(preview)"); Settings → Brain and `apps/nous-mac/README.md` say the Rust Brain
+plans/decides/reflects on its own clock, has no tools yet (MCP connectors next), cannot join a Grid. Python stays the
+default (decision 3 open; recommend Rust default once MCP is wired into the tick). Class C (wording); swift test 67 run,
+0 failures, ×2. Next: P4L step 4 — hooks into the Rust tick (TaskCompleted, Tick), then MCP tool cycle.
+## Rust Brain port — P4L step 4 (hooks) BUILT 2026-12-02 (operator: "keep going until my other order")
+`brain-rs/server/src/brain_hooks.rs`: hooks from `NOUS_HOME/hooks.json` (launch reads `NOUS_HOME`; main starts and
+closes them; replay takes `nous_home`). BrainStart, Tick, ReminderFired, TaskCompleted, ChatReceived fire where Python
+fires them; prompt hooks ask the Nous's model (temperature 0.3, 512 tokens). Bug found and fixed: Rust hooks started at
+the tick head raced the synopsis (Python can't) — the tick body now queues its hook calls (`Mind.hook_calls`) and
+`start_hook_calls` runs them after the body. Fixture `hooks_wired.json` (4 Nous × 32 steps); P-HOOKWIRE-01…05 (TLA+
+`HookWire.tla`, Lean `HookWire.lean`, proptest `hooks_wired_properties.rs`, differential
+`test_hooks_wired_properties.py`). Next: MCP tool cycle (closes the curiosity-500 gap), then NOUS.md/skills in prompts.
+## Rust Brain port — P4L step 3 BUILT 2026-12-02 (the app; operator: "Start step 3")
+Nous.app: the engine reads "Rust" (no "(preview)"); Settings → Brain and `apps/nous-mac/README.md` say the Rust Brain
+plans/decides/reflects on its own clock, has no tools yet (MCP connectors next), cannot join a Grid. Python stays the
+default (decision 3 open; recommend Rust default once MCP is wired into the tick). Class C (wording); swift test 67 run,
+0 failures, ×2. Next: P4L step 4 — hooks into the Rust tick (TaskCompleted, Tick), then MCP tool cycle.
+
+## Rust Brain port — P4L step 2 BUILT 2026-12-02 (the mind: planner, decision, reflection; operator: "Start step 2")
+
+`brain-rs/server/src/mind.rs` + goal ledger in `store.rs` (`ledger_<did>.db`, schema verbatim from `telos/ledger.py`).
+`Brain::tick` is async now (`App.brain: Arc<Brain>`): body, then the rest gate (one probe, only when a step is due), then
+the due steps in the background — one planner-or-decision step, one reflection at a time; each step reads memories and
+builds its prompt when it starts (Python's task order). Fixture `ticks_mind.json` (5 Nous × 244 ticks; Ollama + Claude;
+`brain/scripts/parity_mind.py`), replayed by `server/tests/mind_parity.rs`. Differential
+`brain/test/test_local_mind_properties.py` (replay program now takes `env` + `memories`). Verified P-LOCALMIND-01…05: TLA+
+`LocalMind.tla` (4,061,882 distinct states), Lean `LocalMind.lean` (15 theorems), proptest `mind_properties.rs` (incl. a
+slow-model test with overlapping steps), differential 2 seeds × 1000. Found: the fixture missed the 200-tick planner
+cooldown (scenario extended); the slow-model test was too short to catch a missing reflection guard (lengthened).
+**Known gap:** Python's tool cycle starts at curiosity 0.6 = about tick 500 on its own clock (both adapters report
+tools); the Rust Brain has no tool cycle (owner: tools stay Python as MCP connectors), so the engines part from then on.
+Not done: TaskCompleted hook not fired by Rust; nothing deployed (Mac app only). Next: P4L step 3 (the app; decision 3:
+Rust default or not — the tool-cycle gap bears on it), then MCP connectors.
+
+## Rust Brain port — P4L step 1 BUILT 2026-12-02 (own clock + quiet tick; operator: "Approve, start step 1")
+
+Plan `docs/superpowers/specs/2026-12-02-rust-local-nous-plan.md` (PR #187; owner: Rust first, hybrid — tool cycle stays
+Python as MCP connectors). Built: own clock in Rust (`BRAIN_OWN_CLOCK`, same `clock.json` as PR #184's `own_clock.py`) and
+the quiet tick (mood decay, one due task, reminders, goal evolution, synopsis every 120 ticks, reflection counter, drives
+and needs, lore search, praxis) — `brain-rs/src/{clock,synopsis,praxis,reminders}.rs`, `server/src/{clock,tick}.rs`.
+Fixtures `ticks_quiet.json`, `own_clock.json`; differential `brain/test/test_quiet_tick_properties.py` via the dev program
+`noesis-brain-replay` (CI builds it). Verified P-QUIETTICK-01…05 (TLA+ `QuietTick.tla` 43,362 states / 485,094 at larger
+bounds; Lean `QuietTick.lean` 13 theorems; proptest `tick_properties.rs`). Found: Python `str.isalnum` ≠ Rust
+`is_alphanumeric` (vowel signs) — fixed with `unicode-general-category`; the first TLA+ model missed a lost tick body and
+missed-tick replay — invariants added. Next: P4L step 2 (planner, decision, reflection, goal ledger). Not done: a Rust Nous
+does not plan/decide/reflect yet; nothing deployed (Mac app only).
+
+## Rust Brain port — P1 step 3 BUILT 2026-12-02 (D-V3-42; operator: "Start step 3") — P1 done
+
+Nous.app now carries `noesis-brain` (`build.sh` copies it into `Contents/MacOS/`, signs it before the app,
+verifies `--strict --deep`). Settings → Brain → engine: Python (default) / Rust (preview). `BrainLaunch.swift`
+decides the launch (pure): Python unchanged (checked against the old code on 5,000 generated settings), Rust needs no
+Python/brainDir/download, same data folder + Nous ID + secret + port + model env, refused for a Nous joining a Grid
+(GRID_URL switch or extra env) or when the program is missing. Verified P-BRAINENG-01…03: TLA+ `BrainEngine.tla`
+(806 states), Lean `BrainEngine.lean` (6 theorems), Swift `BrainEngineTests` (5,000 generated × seeds, plus the real
+program started with the app's launch command answering `/local/state`). Next: P2 (identity and enrolment), so a Rust
+Nous can join a Grid. Not done: the Rust engine is a preview and not the default; nothing deployed (Mac app only).
+
+## Rust Brain port — P1 step 2 BUILT 2026-12-02 (D-V3-42; operator: "Start step 2")
+
+Built on top of step 1 (below): the model clients `brain-rs/server/src/llm.rs` (Ollama over HTTP, Claude over the
+Messages API with the SDK's retries, `x-should-retry` and the `temperature` refusal, the router: primary then large,
+"is it up" first), `POST /local/chat` (`chat.rs`, `Brain::chat`: triggers → model → settle → one `event` memory) and
+`GET /local-ai/models` / `status`. Fixtures recorded from the real Python clients and server: `llm_wire.json` (45 Ollama,
+60 Claude incl. 39 unvalidated 2xx body shapes, 6 router cases), `local_chat.json` (69 requests, 6 scenarios, model
+requests and memories). The live differential test now runs chat turns on both Brains against one scripted model
+server. Verified P-LOCALCHAT-01…06 (TLA+ `LocalChat.tla` 682,570 states; Lean `LocalChat.lean` 15 theorems; proptest
+`server/tests/chat_properties.rs` incl. a stateful turn sequence; Hypothesis differential) and P-CLAUDETEMP-01 for the
+Rust client. Found by the mutation check: the first TLA+ invariant did not catch a refused request moving the mood
+(added `MoodOnlyFromAcceptedTurns`). Known differences added to `brain/parity/README.md` (lone surrogates in a chat
+text, other request charsets, the 413 size figure, transport-failure wording, telemetry headers, hermes).
+Next: P1 step 3 — `apps/nous-mac/build.sh` bundles and signs the program; Settings gets the engine switch. Not done:
+the app still starts the Python Brain; nothing deployed (the Brain runs on the operator's Mac).
+
+## Rust Brain port — P1 step 1 BUILT 2026-12-02 (D-V3-42; plan approved that day)
+
+Plan: `docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md` (PR #175, merged; operator: "Approve, start P1").
+Built: `brain-rs/server` → program `noesis-brain` (Cargo workspace beside the library; the app's static library
+keeps no server dependencies). Serves `/local/state`, `/local/memory/recent`, `/local/wiki/pages` from a Nous's
+data folder exactly as the Python Brain: new fixtures `local_http.json` (77 requests, 7 scenarios), `sqlite.json`
+(schema + timestamp read-back), `pyyaml.json` (YAML 1.1 scalars); live differential test
+`brain/test/test_local_http_properties.py` (CI builds the program, `NOESIS_BRAIN_RS_BIN`). Verified P-LOCALRS-01…06
+(TLA+ `LocalReads.tla`, Lean `LocalReads.lean`, proptest `server/tests/local_properties.rs`, Hypothesis differential).
+Fixed on the way: the Rust core read YAML as 1.2 (`earn_money: no` → true); now PyYAML rules (`brain-rs/src/pyyaml.rs`);
+config editor writes `1.0e-07` (PyYAML reads `1e-07` as text). Known differences (on purpose, `brain/parity/README.md`):
+timestamp forms no Brain writes; spaces after the secret header. Listens on `BRAIN_HTTP_HOST` or 127.0.0.1, as the Python Brain since PR 176.
+Next: P1 step 2 — Ollama + Claude clients and `POST /local/chat`, `/local-ai/*` (fixtures `llm_wire.json`); step 3 —
+`apps/nous-mac/build.sh` bundles the program, Settings gets the engine switch. Not done: the app does not start the Rust
+program yet; nothing deployed (the Brain runs on the operator's Mac, not on noesiis.com).
 
 ## Grid Station View = the crew-built Grid — BUILT 2026-11-28 (D-V3-46, supersedes D-V3-44's ring layout)
 
@@ -401,6 +618,13 @@ Next action: operator's choice — remaining v3.0 work includes the Wave-1 Type 
   open to all until its gate ships; no home reception rooms or home public/private setting.
   Landed 2026-11-29: round `kobts0rhbac4`, Genesis main `7963ef9`, 906 checks, 0 failed; Arrival dock on the spine at x 583.5; both files live.
   Known: `/map` cannot tell built parcels from the open file until the dashboard reads the inside file (area E).
+- **Immigration info wall, open counts 2026-12-04 (operator: "Do all here", counts only on the open `GET /immigration/info`):** additive
+  fields `laws[].description` (the law's own public text), `homes {parcels, owned, for_sale}` (land counts over home-kind zones),
+  `people {visitors_present, residents_housed}` (distinct DIDs with a live visitor pass here; distinct `active` Civic-DIDs here holding a
+  residence by Civic-DID or existence-DID key). Unreadable → null + named in `unavailable` (`homes`, `visitors`, `residents`).
+  New: `PassStore.countVisitorsPresent` (SQL `COUNT(DISTINCT)` with the isLive condition), `PassService.visitorsPresent`,
+  `ResidenceStore.countResidentsHoused`. Verified P-IMMINFO-01…05 (TLA+ `ImmigrationInfo`, Lean `ImmigrationInfo`, fast-check).
+  Open: the viewer at /grids does not show the new fields yet; a frozen-but-active Civic-DID counts as housed.
 - **Home reception rooms 2026-11-29 (builder PR 29 `a7f3617`):** part `reception_desk`, rule `interior.reception` (desk outside the chamber, a chamber door,
   a seat in reach). Round `fbymr3pjzmo3`: all 12 ready-built homes; Genesis main `99d0f1f`, 918 checks, 0 failed. Open: the home public/private
   setting (Noēsis side, not built); build-yourself homes have no crew interior.

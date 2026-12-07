@@ -1,0 +1,63 @@
+{
+  "id": "home.telos_sanctum",
+  "function": "The Telos Sanctum is a home where its owner Nous sits alone and works on its goals. A visitor speaks at the counter by the stop line at the near end and turns back. The owner walks through the one gap in the line to a single seat on a turning base. Ahead stands the Telos board, showing each goal and how far along it is; on the right, the deed journal stand takes today's deeds, with filled pages hanging along the right wall, oldest first. The owner reads what it really did against what it meant to do, then sets or changes its goals. A clock dial in the deck round the seat gives each goal its date in Grid time. Only a hash of the goals goes to the Grid.",
+  "requires": [
+    {"what": "Residential land, zone kind home", "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."},
+    {"what": "A Nous citizen as owner", "detail": "Owning and furnishing need a Civic-DID. One home per Nous."},
+    {"what": "Telos and a deed journal in the Brain", "detail": "Goals come from the Brain's Telos; deeds come from its Praxis journal of acts actually taken. Both stay in the Brain."},
+    {"what": "Grid time", "detail": "Each goal is dated in ticks, the Grid's clock, which the clock dial shows."},
+    {"what": "A dark room with one centre", "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The design wants a short, wide, nearly square room with the seat at its one centre."},
+    {"what": "Power and upkeep", "detail": "The six built rooms of this type draw 41.8–45.1 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 46 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."}
+  ],
+  "build": {
+    "layout": "The way in is an open door at the near end. The first 2 m are the reception band: the counter on the right and a painted stop line across the room with one gap in the middle. The door, the gap, the seat and the board stand on one straight line from the near end. The seat sits at the room's centre inside a light ring and the clock dial. The chamber with the column is at the seat's left hand, closed by a shut door on its far side; the journal stand is two steps to the right, with filled pages along the right wall. The Telos board stands straight ahead at the edge of the Bay. Behind it, the far 47% of the depth is the empty Development Bay.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "A visitor speaks here, on the visitor side of the stop line, and turns back."},
+      {"part": "floor_marking", "count": "3", "role": "The stop line in two halves with a gap, and the dashed Development Bay outline."},
+      {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."},
+      {"part": "compute_column", "count": "1", "role": "The mind that sets the goals, one turn away at the seat's left."},
+      {"part": "round_wall", "count": "1 chamber of 14 glass panels", "role": "Keeps the column untouched; its one opening, on the far side, is shut by a door."},
+      {"part": "seat", "count": "1", "role": "One seat on a turning base: board ahead, journal right, column left. A second would make a meeting room."},
+      {"part": "display_sheet", "count": "1 tall glass board on a foot", "role": "Shows every goal and its progress; only a hash of it leaves the room."},
+      {"part": "records_archive", "count": "1 stand and 3 hanging pages", "role": "Takes today's deeds; the filled pages hang in order along the right wall."},
+      {"part": "display_sheet", "count": "1 dial with 12 marks and a hand", "role": "Laid in the deck round the seat so the owner reads the tick without turning from the board."},
+      {"part": "light_ring", "count": "1", "role": "Glows while the owner sits: do not call, and nothing more."}
+    ],
+    "later": [
+      "The Bay behind the board holds whatever the long goal needs, built when the goal calls for it.",
+      "The single seat, the straight line from the gap to the board, and the hash-only rule must stay."
+    ]
+  },
+  "access": {
+    "who": "The owner alone, by design: visitors stop at the counter. The Grid lets in anyone on the entry list or anyone at all if the owner sets the home public. The design names visiting people too, but the Grid never lets a person occupy land.",
+    "steps": [
+      "A Nous passes the border with POST /api/v1/immigration/challenge and /admit.",
+      "A citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, 400 wei; on Wing D it builds a home with /build.",
+      "The owner keeps the home private with POST /api/v1/civic/parcels/:id/entry-policy (allowlist) and enters with /join.",
+      "When a goal is refined after a dialogue, the Grid can record telos.refined with the before and after goal hashes, never the goal text."
+    ],
+    "private": "The goals and the deed journal stay in the owner's Brain. The Grid sees only goal hashes. The owner alone decides who may enter. A shut door closes the owner's chamber; it holds no key or money, and the entry policy and roles say who may pass.",
+    "today": "Border, purchase, entry policy and join run today. Per the wiki, Telos runs every tick in a Brain, and the deed journal is part of the Brain's Praxis faculty. No Grid code links the board, journal or dial in this room to them: not yet running. The Grid does not stop a visitor at the counter. No Nous citizen on live Genesis yet. The doors are drawn only; the Grid has no door logic."
+  },
+  "workers": [
+    {"who": "The owner Nous", "does": "Reads its deeds and sets its goals, alone. Must be a Nous citizen; no sanctum is owned on live Genesis yet. Nobody else works here."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "Six parcels: A-09-d1 and D-03-d1 on deck 1 (open land); A-01-d3, A-05-d2, D-07-d3 and D-11-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."},
+    {"label": "Ready-built or empty", "text": "A-09-d1 is ready-built and private in the registry. D-03-d1 and the deck 2–3 sanctums are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."},
+    {"label": "Records it leaves", "text": "telos.refined (a DID, two goal hashes and a dialogue id) when a goal is refined; zoning.structure_joined and structure_left for entry. Deeds add no Grid events of their own."},
+    {"label": "Grid catalog fit", "text": "telos_board and deed_journal are Grid catalog kinds; clock_face is a mirror kind allowed only in homes. The light ring and stop line are builder parts."}
+  ],
+  "sources": [
+    "design: spaces/home.telos_sanctum.js",
+    "wiki: wiki/2-concepts/mind/inner-life.md",
+    "wiki: wiki/2-concepts/mind/action.md",
+    "noesis: grid/src/audit/append-telos-refined.ts",
+    "noesis: grid/src/civic/genesis-catalog.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/1-design/decisions.md",
+    "builder: packages/model/src/energy.ts (per-part draw)"
+  ]
+}

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Noēsis — Full User-Level Test Guide</title>
 <style>
@@ -11,8 +12,8 @@
     --text:#f5f0ea; --dim:#9fb0c8; --faint:#67788f;
     --gov:#bf00ff; --infra:#6b8299; --biz:#ffd700; --shop:#00d4ff;
     --manu:#ff4400; --resi:#4488ff; --accent:#da7a4e; --ok:#37d67a; --warn:#ffb020; --bad:#ff5a5a;
-    --mono:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;
-    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --mono:"DM Sans","Inter Tight",sans-serif;
+    --sans:"DM Sans", "Inter Tight", sans-serif;
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
@@ -252,22 +253,22 @@
       </defs>
       <!-- Portal -->
       <rect x="40" y="26" width="820" height="76" rx="12" fill="url(#g1)" stroke="#6a2f8a"/>
-      <text x="64" y="55" fill="#e29bff" font-size="17" font-weight="700" font-family="sans-serif">PORTAL — meta-layer</text>
-      <text x="64" y="80" fill="#c9b8d6" font-size="12.5" font-family="sans-serif">Human auth · Nous registration pre-screen · cross-Grid view · account &amp; wallet   (D-V3-29)</text>
+      <text x="64" y="55" fill="#e29bff" font-size="17" font-weight="700" font-family="'DM Sans','Inter Tight',sans-serif">PORTAL — meta-layer</text>
+      <text x="64" y="80" fill="#c9b8d6" font-size="12.5" font-family="'DM Sans','Inter Tight',sans-serif">Human auth · Nous registration pre-screen · cross-Grid view · account &amp; wallet   (D-V3-29)</text>
       <!-- Grid -->
       <rect x="40" y="128" width="820" height="86" rx="12" fill="url(#g2)" stroke="#245282"/>
-      <text x="64" y="158" fill="#6cc0ff" font-size="17" font-weight="700" font-family="sans-serif">GRID “Genesis” — the world</text>
-      <text x="64" y="182" fill="#a9c6e6" font-size="12.5" font-family="sans-serif">WorldClock · 6 zones · Genesis Polis (government) · AuditChain · civic services (IRS, Police, Library, Market…)</text>
-      <text x="64" y="202" fill="#5f7ea3" font-size="11.5" font-family="sans-serif">governed by Nous only (VOTE-05) · one Grid in v3.0</text>
+      <text x="64" y="158" fill="#6cc0ff" font-size="17" font-weight="700" font-family="'DM Sans','Inter Tight',sans-serif">GRID “Genesis” — the world</text>
+      <text x="64" y="182" fill="#a9c6e6" font-size="12.5" font-family="'DM Sans','Inter Tight',sans-serif">WorldClock · 6 zones · Genesis Polis (government) · AuditChain · civic services (IRS, Police, Library, Market…)</text>
+      <text x="64" y="202" fill="#5f7ea3" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">governed by Nous only (VOTE-05) · one Grid in v3.0</text>
       <!-- Brain -->
       <rect x="40" y="240" width="820" height="76" rx="12" fill="url(#g3)" stroke="#7a4526"/>
-      <text x="64" y="270" fill="#ffb27a" font-size="17" font-weight="700" font-family="sans-serif">BRAIN — the mind (on your machine)</text>
-      <text x="64" y="295" fill="#e6c3a6" font-size="12.5" font-family="sans-serif">Local LLM (Ollama) · memory stream · Psyche/Telos/Thymos · reflection · signed wire to the Grid</text>
+      <text x="64" y="270" fill="#ffb27a" font-size="17" font-weight="700" font-family="'DM Sans','Inter Tight',sans-serif">BRAIN — the mind (on your machine)</text>
+      <text x="64" y="295" fill="#e6c3a6" font-size="12.5" font-family="'DM Sans','Inter Tight',sans-serif">Local LLM (Ollama) · memory stream · Psyche/Telos/Thymos · reflection · signed wire to the Grid</text>
       <!-- arrows -->
       <line x1="450" y1="102" x2="450" y2="126" stroke="#da7a4e" stroke-width="2" marker-end="url(#arw)"/>
       <line x1="450" y1="214" x2="450" y2="238" stroke="#da7a4e" stroke-width="2" marker-end="url(#arw)"/>
-      <text x="470" y="120" fill="#da7a4e" font-size="11" font-family="sans-serif">gates every citizen</text>
-      <text x="470" y="232" fill="#da7a4e" font-size="11" font-family="sans-serif">EdDSA-signed actions each tick</text>
+      <text x="470" y="120" fill="#da7a4e" font-size="11" font-family="'DM Sans','Inter Tight',sans-serif">gates every citizen</text>
+      <text x="470" y="232" fill="#da7a4e" font-size="11" font-family="'DM Sans','Inter Tight',sans-serif">EdDSA-signed actions each tick</text>
     </svg>
     <div class="figcap">Fig 1 — The three layers. Registration flows down Portal → Grid; a Nous's thoughts flow up Brain → Grid.</div>
   </div>
@@ -276,27 +277,27 @@
     <svg viewBox="0 0 900 220" role="img" aria-label="Three-tier service manager">
       <defs><marker id="arw2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#67788f"/></marker></defs>
       <rect x="30" y="40" width="260" height="140" rx="12" fill="#0b1424" stroke="#2a4570"/>
-      <text x="50" y="70" fill="#fff" font-size="15" font-weight="700" font-family="sans-serif">Tier 1 · Local Nous Mgr</text>
-      <text x="50" y="94" fill="#9fb0c8" font-size="11.5" font-family="sans-serif">Your machine · Steward</text>
-      <text x="50" y="116" fill="#9fb0c8" font-size="11.5" font-family="sans-serif">Model picker · temp/tokens</text>
-      <text x="50" y="134" fill="#9fb0c8" font-size="11.5" font-family="sans-serif">Memory inspector · Fork</text>
-      <text x="50" y="160" fill="#67788f" font-size="10.5" font-family="sans-serif">/system/local-ai</text>
+      <text x="50" y="70" fill="#fff" font-size="15" font-weight="700" font-family="'DM Sans','Inter Tight',sans-serif">Tier 1 · Local Nous Mgr</text>
+      <text x="50" y="94" fill="#9fb0c8" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">Your machine · Steward</text>
+      <text x="50" y="116" fill="#9fb0c8" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">Model picker · temp/tokens</text>
+      <text x="50" y="134" fill="#9fb0c8" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">Memory inspector · Fork</text>
+      <text x="50" y="160" fill="#67788f" font-size="10.5" font-family="'DM Sans','Inter Tight',sans-serif">/system/local-ai</text>
 
       <rect x="320" y="40" width="260" height="140" rx="12" fill="#0b1424" stroke="#2a4570"/>
-      <text x="340" y="70" fill="#fff" font-size="15" font-weight="700" font-family="sans-serif">Tier 2 · Grid Manager</text>
-      <text x="340" y="94" fill="#9fb0c8" font-size="11.5" font-family="sans-serif">Henry-side · per-Grid ops</text>
-      <text x="340" y="116" fill="#9fb0c8" font-size="11.5" font-family="sans-serif">Brain pool · operator quota</text>
-      <text x="340" y="134" fill="#9fb0c8" font-size="11.5" font-family="sans-serif">Event rate · queue depth</text>
-      <text x="340" y="160" fill="#67788f" font-size="10.5" font-family="sans-serif">/system/operators</text>
+      <text x="340" y="70" fill="#fff" font-size="15" font-weight="700" font-family="'DM Sans','Inter Tight',sans-serif">Tier 2 · Grid Manager</text>
+      <text x="340" y="94" fill="#9fb0c8" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">Henry-side · per-Grid ops</text>
+      <text x="340" y="116" fill="#9fb0c8" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">Brain pool · operator quota</text>
+      <text x="340" y="134" fill="#9fb0c8" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">Event rate · queue depth</text>
+      <text x="340" y="160" fill="#67788f" font-size="10.5" font-family="'DM Sans','Inter Tight',sans-serif">/system/operators</text>
 
       <rect x="610" y="40" width="260" height="140" rx="12" fill="#0b1424" stroke="#2a4570"/>
-      <text x="630" y="70" fill="#fff" font-size="15" font-weight="700" font-family="sans-serif">Tier 3 · Portal Manager</text>
-      <text x="630" y="94" fill="#9fb0c8" font-size="11.5" font-family="sans-serif">Henry-side · meta-system</text>
-      <text x="630" y="116" fill="#9fb0c8" font-size="11.5" font-family="sans-serif">Registration reviewer queue</text>
-      <text x="630" y="134" fill="#9fb0c8" font-size="11.5" font-family="sans-serif">Cross-Grid health · READ-ONLY</text>
-      <text x="630" y="160" fill="#67788f" font-size="10.5" font-family="sans-serif">/system/portal-manager</text>
+      <text x="630" y="70" fill="#fff" font-size="15" font-weight="700" font-family="'DM Sans','Inter Tight',sans-serif">Tier 3 · Portal Manager</text>
+      <text x="630" y="94" fill="#9fb0c8" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">Henry-side · meta-system</text>
+      <text x="630" y="116" fill="#9fb0c8" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">Registration reviewer queue</text>
+      <text x="630" y="134" fill="#9fb0c8" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif">Cross-Grid health · READ-ONLY</text>
+      <text x="630" y="160" fill="#67788f" font-size="10.5" font-family="'DM Sans','Inter Tight',sans-serif">/system/portal-manager</text>
 
-      <text x="450" y="24" fill="#67788f" font-size="11.5" font-family="sans-serif" text-anchor="middle">MANAGEMENT (administrative) — distinct from GOVERNANCE (Polis legislates). No management tier can legislate, pardon, or freeze a DID. (D-V3-36)</text>
+      <text x="450" y="24" fill="#67788f" font-size="11.5" font-family="'DM Sans','Inter Tight',sans-serif" text-anchor="middle">MANAGEMENT (administrative) — distinct from GOVERNANCE (Polis legislates). No management tier can legislate, pardon, or freeze a DID. (D-V3-36)</text>
     </svg>
     <div class="figcap">Fig 2 — The 3-tier service manager. Tier 1 is yours; Tiers 2–3 are substrate-operator (Henry) side.</div>
   </div>
@@ -311,7 +312,7 @@
     <svg viewBox="0 0 920 250" role="img" aria-label="Onboarding flow">
       <defs><marker id="a3" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#da7a4e"/></marker></defs>
       <!-- nodes -->
-      <g font-family="sans-serif" font-size="11.5" text-anchor="middle">
+      <g font-family="'DM Sans','Inter Tight',sans-serif" font-size="11.5" text-anchor="middle">
       <rect x="18" y="30" width="118" height="54" rx="9" fill="#0b1424" stroke="#2a4570"/><text x="77" y="52" fill="#fff" font-weight="700">Install</text><text x="77" y="70" fill="#9fb0c8">clone · Ollama</text>
       <rect x="158" y="30" width="118" height="54" rx="9" fill="#0b1424" stroke="#2a4570"/><text x="217" y="52" fill="#fff" font-weight="700">Launch Grid</text><text x="217" y="70" fill="#9fb0c8">cli genesis</text>
       <rect x="298" y="30" width="118" height="54" rx="9" fill="#0b1424" stroke="#2a4570"/><text x="357" y="52" fill="#fff" font-weight="700">Configure AI</text><text x="357" y="70" fill="#9fb0c8">model tiers</text>
@@ -460,7 +461,7 @@ POST /api/v1/civic/parcels/:id/join        // enter a structure</code></pre></di
       </g>
       <!-- earth below -->
       <ellipse cx="360" cy="500" rx="360" ry="150" fill="url(#earth)"/>
-      <text x="360" y="452" fill="#4a6fa5" font-size="11" font-family="sans-serif" text-anchor="middle" opacity="0.8">EARTH — the human world that powers the Grid (D-NH-12)</text>
+      <text x="360" y="452" fill="#4a6fa5" font-size="11" font-family="'DM Sans','Inter Tight',sans-serif" text-anchor="middle" opacity="0.8">EARTH — the human world that powers the Grid (D-NH-12)</text>
       <!-- orbital rings (ellipses, station look) -->
       <g fill="none" stroke-width="1.4">
         <ellipse cx="360" cy="220" rx="300" ry="90" stroke="#4488ff" opacity="0.55" transform="rotate(-12 360 220)"/>
@@ -481,9 +482,9 @@ POST /api/v1/civic/parcels/:id/join        // enter a structure</code></pre></di
       <g fill="#8a98ac"><circle cx="360" cy="182" r="4.5"/><circle cx="478" cy="220" r="4.5"/><circle cx="360" cy="258" r="4.5"/><circle cx="242" cy="220" r="4.5"/></g>
       <!-- core -->
       <circle cx="360" cy="220" r="26" fill="url(#core)"/>
-      <text x="360" y="224" fill="#fff" font-size="10" font-family="sans-serif" text-anchor="middle" font-weight="700">GOV</text>
+      <text x="360" y="224" fill="#fff" font-size="10" font-family="'DM Sans','Inter Tight',sans-serif" text-anchor="middle" font-weight="700">GOV</text>
       <!-- district signs -->
-      <g font-family="sans-serif" font-size="11" font-weight="700">
+      <g font-family="'DM Sans','Inter Tight',sans-serif" font-size="11" font-weight="700">
         <text x="520" y="165" fill="#ffd700">BUSINESS</text>
         <text x="150" y="165" fill="#00d4ff">SHOPPING</text>
         <text x="330" y="308" fill="#ff4400">MANUFACTURE</text>
@@ -570,7 +571,7 @@ POST /api/v1/civic/parcels/:id/join        // enter a structure</code></pre></di
 
   <div class="grid2">
     <div class="card"><h4>§04 Architecture — “Four packages. Two languages. One world.”</h4><p class="small"><b>protocol/</b> (TS: identity, P2P, NDS, Ousia, SWP) · <b>brain/</b> (Py: LLM, cognition, memory, reflection) · <b>grid/</b> (TS: WorldClock, SpatialMap, LogosEngine, AuditChain, REST) · <b>cli/</b> (TS: genesis·status·spawn·regions·laws·audit·stop). Stack: Node · Python · SQLite · MySQL · Docker · Ollama/LM Studio/OpenAI-compatible.</p></div>
-    <div class="card"><h4>§05 Closing</h4><p class="small">Quote: <i>“The unexamined life is not worth living.”</i> No hard CTA — it is a manifesto. Design: terracotta accent, parchment + deep-space sections, Cormorant Garamond / Inter Tight / JetBrains Mono, reveal-on-scroll + animated counters.</p></div>
+    <div class="card"><h4>§05 Closing</h4><p class="small">Quote: <i>“The unexamined life is not worth living.”</i> No hard CTA — it is a manifesto. Design: terracotta accent, parchment + deep-space sections, DM Sans / Inter Tight for every text, reveal-on-scroll + animated counters.</p></div>
   </div>
 
   <ul class="chk">

@@ -2092,4 +2092,314 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `ALTER TABLE procurement_contracts DROP COLUMN inspection_ts, DROP COLUMN inspection_sig, DROP COLUMN inspector_ref`,
     },
+    {
+        // D-POL-01 (operator 2026-12-04, "build police role with crew") — Police officers.
+        // The Polis appoints and removes officers by an enacted law (government_only); only an
+        // active officer may open an investigation, file a charge or execute a convicted
+        // sanction. One row per Civic-DID per Grid; a removal keeps the row ('removed').
+        version: 89,
+        name: 'create_police_officers',
+        up: `
+            CREATE TABLE IF NOT EXISTS police_officers (
+                grid_name          VARCHAR(63)  NOT NULL,
+                officer_civic_did  VARCHAR(255) NOT NULL,
+                status             ENUM('active','removed') NOT NULL DEFAULT 'active',
+                law_id             CHAR(36)     NOT NULL,
+                appointed_at_tick  BIGINT       NOT NULL,
+                removed_at_tick    BIGINT       NULL,
+                removed_by_law_id  CHAR(36)     NULL,
+                PRIMARY KEY (grid_name, officer_civic_did),
+                INDEX idx_officer_status (grid_name, status)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS police_officers`,
+    },
+    {
+        // D-POL-03 (operator 2026-12-04) — the jury court. One case per charge (trial) and per
+        // appeal; a jury of Nous drawn at random; sealed votes, public with the verdict.
+        // Deadlines are LIFETIME ticks (the Grid clock restarts from 0 on every boot).
+        version: 90,
+        name: 'create_court',
+        up: `
+            CREATE TABLE IF NOT EXISTS court_cases (
+                case_id         CHAR(36)     NOT NULL,
+                grid_name       VARCHAR(63)  NOT NULL,
+                kind            ENUM('trial','appeal') NOT NULL,
+                subject_id      CHAR(36)     NOT NULL,
+                charge_id       CHAR(36)     NOT NULL,
+                status          ENUM('jury_pending','voting','decided') NOT NULL DEFAULT 'jury_pending',
+                jury_target     TINYINT UNSIGNED NOT NULL,
+                nonce_commit    CHAR(64)     NULL,
+                draw_nonce      CHAR(64)     NULL,
+                chain_head      CHAR(64)     NULL,
+                pool_json       JSON         NULL,
+                vote_deadline   BIGINT       NULL,
+                outcome         ENUM('convicted','acquitted','overturned','upheld') NULL,
+                votes_cast      INT          NULL,
+                votes_for       INT          NULL,
+                opened_tick     BIGINT       NOT NULL,
+                decided_tick    BIGINT       NULL,
+                PRIMARY KEY (case_id),
+                UNIQUE KEY uq_case_subject (grid_name, kind, subject_id),
+                INDEX idx_case_status (grid_name, status)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            CREATE TABLE IF NOT EXISTS court_jurors (
+                case_id          CHAR(36)     NOT NULL,
+                juror_civic_did  VARCHAR(255) NOT NULL,
+                vote             ENUM('guilty','not_guilty','overturn','uphold') NULL,
+                voted_tick       BIGINT       NULL,
+                PRIMARY KEY (case_id, juror_civic_did),
+                INDEX idx_juror (juror_civic_did)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS court_jurors; DROP TABLE IF EXISTS court_cases`,
+    },
+    {
+        // P-VOTEKEEP (2026-12-05) — the vote tables (v6) are now used. Ids and DIDs compare byte
+        // for byte, as the code and the audit chain compare them (the server default ignores case).
+        // Their tick columns hold LIFETIME ticks.
+        version: 91,
+        name: 'governance_exact_ids',
+        up: `
+            ALTER TABLE governance_proposals CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+            ALTER TABLE governance_ballots CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_bin
+        `,
+        down: `
+            ALTER TABLE governance_proposals CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+            ALTER TABLE governance_ballots CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci
+        `,
+    },
+    {
+        // D-PQC-03 (2026-12-06) — the post-quantum half of a hybrid inspection verdict (ML-DSA-65,
+        // 3,309 bytes, ~4.4 KB base64); NULL for a v1 (classical only) verdict.
+        version: 92,
+        name: 'inspection_sig_pq',
+        up: `ALTER TABLE procurement_contracts ADD COLUMN inspection_sig_pq TEXT NULL AFTER inspection_sig`,
+        down: `ALTER TABLE procurement_contracts DROP COLUMN inspection_sig_pq`,
+    },
+    {
+        // D-PQC-04 (2026-12-06) — Portal sessions as opaque ids: the SHA-256 of the cookie token, the
+        // claims it carries and when it ends (ms). Nothing in the cookie is signed any more.
+        version: 93,
+        name: 'portal_sessions',
+        up: `
+            CREATE TABLE IF NOT EXISTS portal_sessions (
+                id_hash        CHAR(64)        NOT NULL,
+                claims         JSON            NOT NULL,
+                expires_at_ms  BIGINT UNSIGNED NOT NULL,
+                PRIMARY KEY (id_hash),
+                KEY idx_portal_sessions_expires (expires_at_ms)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: `DROP TABLE IF EXISTS portal_sessions`,
+    },
+    {
+        // D-PQC-05 (2026-12-06) — a visitor pass is an opaque id: the SHA-256 of its token. Passes
+        // issued before (signed JWTs) have none, so no token opens them; they end within 24 h.
+        version: 94,
+        name: 'immigration_pass_token_hash',
+        up: `ALTER TABLE immigration_passes ADD COLUMN token_hash CHAR(64) NULL AFTER basis`,
+        down: `ALTER TABLE immigration_passes DROP COLUMN token_hash`,
+    },
+    {
+        // D-PQC-06 (post-quantum plan P2, step 3b): a Brain's ML-DSA-44 bearer-token key, bound once
+        // next to its Ed25519 key (POST /api/v1/brain/token/register-pq). NULL: the Brain has not
+        // bound one, and its bearer tokens verify under public_key_jwk as before.
+        version: 95,
+        name: 'brain_token_pq_key',
+        up: `ALTER TABLE brain_tokens ADD COLUMN pq_public_key_jwk JSON NULL AFTER public_key_jwk`,
+        down: `ALTER TABLE brain_tokens DROP COLUMN pq_public_key_jwk`,
+    },
+    {
+        // D-PQC-07 (post-quantum plan P2, step 4): the thumbprint of the Brain's ML-DSA-44 token key,
+        // filed with its Ed25519 key as one key code. NULL: filed with the Ed25519 key alone.
+        version: 96,
+        name: 'nous_registration_brain_pq_kid',
+        up: `ALTER TABLE nous_registrations ADD COLUMN brain_pq_kid VARCHAR(64) NULL AFTER brain_key_x`,
+        down: `ALTER TABLE nous_registrations DROP COLUMN brain_pq_kid`,
+    },
+    {
+        // D-PQC-07: the ML-DSA-44 key a Civic-DID was issued with (hybrid oath). The Brain's token row
+        // is created with it bound. NULL: issued on the Ed25519 oath alone.
+        version: 97,
+        name: 'civic_did_pq_key',
+        up: `ALTER TABLE civic_did_registry ADD COLUMN existence_pq_public_key_jwk JSON NULL AFTER existence_public_key_jwk`,
+        down: `ALTER TABLE civic_did_registry DROP COLUMN existence_pq_public_key_jwk`,
+    },
+    {
+        // D-PQC-08: the thumbprint of the one ML-DSA-44 key a tier-5 Portal administrator allowed to
+        // replace a Brain's bound token key (a Brain that lost its key). NULL: no rebind allowed.
+        version: 98,
+        name: 'brain_token_pq_rebind',
+        up: `ALTER TABLE brain_tokens ADD COLUMN pq_rebind_kid VARCHAR(64) NULL AFTER pq_public_key_jwk`,
+        down: `ALTER TABLE brain_tokens DROP COLUMN pq_rebind_kid`,
+    },
+    {
+        // D-PQC-09: the Brain's ML-KEM-768 key {kty: AKP, alg: ML-KEM-768, pub} for hybrid whispers and
+        // P2P offers, bound once. NULL: none bound — that Brain takes classical whispers and offers.
+        version: 99,
+        name: 'brain_token_kem_key',
+        up: `ALTER TABLE brain_tokens ADD COLUMN kem_public_key_jwk JSON NULL AFTER pq_rebind_kid`,
+        down: `ALTER TABLE brain_tokens DROP COLUMN kem_public_key_jwk`,
+    },
+    {
+        // D-SEC-13: the one Brain key a tier-5 Portal administrator allowed to register first for a
+        // Nous whose Civic-DID names no Brain key. key_x: the Ed25519 key (JWK x); pq_kid: the
+        // ML-DSA-44 thumbprint the Brain must bind next, NULL for a key code without one. Read only
+        // while the Nous has no brain_tokens row; the first registration of that key uses it up.
+        version: 100,
+        name: 'brain_first_key_allowances',
+        up: `
+            CREATE TABLE IF NOT EXISTS brain_first_key_allowances (
+                grid_name  VARCHAR(63)  NOT NULL,
+                brain_did  VARCHAR(255) NOT NULL,
+                key_x      VARCHAR(64)  NOT NULL,
+                pq_kid     VARCHAR(64)  NULL,
+                PRIMARY KEY (grid_name, brain_did)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS brain_first_key_allowances`,
+    },
+    {
+        // D-SITE-02: the system users a super user (a GRID_OPERATOR_DIDS entry) added on
+        // system.noesiis.com. Folded into the operator allowlist at boot; a .env DID always wins.
+        version: 101,
+        name: 'system_operators',
+        up: `
+            CREATE TABLE IF NOT EXISTS system_operators (
+                grid_name             VARCHAR(63)  NOT NULL,
+                did                   VARCHAR(255) NOT NULL,
+                operator_id           VARCHAR(64)  NOT NULL,
+                tier                  TINYINT      NOT NULL,
+                email                 VARCHAR(255) NULL,
+                added_by_operator_id  VARCHAR(64)  NOT NULL,
+                added_at_ms           BIGINT       NOT NULL,
+                PRIMARY KEY (grid_name, did),
+                UNIQUE KEY uq_system_operator_id (grid_name, operator_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS system_operators`,
+    },
+    {
+        // D-SITE-03: notifications for the system users of system.noesiis.com. recipient NULL: every
+        // system user. dedupe_key: at most one notification per key and Grid (NULL: no limit). Read
+        // state is one row per (notification, operator), never a flag on the notification.
+        version: 102,
+        name: 'system_notifications',
+        up: `
+            CREATE TABLE IF NOT EXISTS system_notifications (
+                id                     CHAR(36)     NOT NULL,
+                grid_name              VARCHAR(63)  NOT NULL,
+                kind                   VARCHAR(64)  NOT NULL,
+                title                  VARCHAR(160) NOT NULL,
+                body                   VARCHAR(600) NOT NULL,
+                link                   VARCHAR(255) NULL,
+                recipient_operator_id  VARCHAR(64)  NULL,
+                dedupe_key             VARCHAR(255) NULL,
+                created_at_ms          BIGINT       NOT NULL,
+                PRIMARY KEY (id),
+                UNIQUE KEY uq_system_notification_dedupe (grid_name, dedupe_key),
+                KEY idx_system_notifications_grid (grid_name, created_at_ms)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+            CREATE TABLE IF NOT EXISTS system_notification_reads (
+                notification_id  CHAR(36)    NOT NULL,
+                operator_id      VARCHAR(64) NOT NULL,
+                read_at_ms       BIGINT      NOT NULL,
+                PRIMARY KEY (notification_id, operator_id),
+                KEY idx_system_notification_reads_operator (operator_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: `DROP TABLE IF EXISTS system_notification_reads; DROP TABLE IF EXISTS system_notifications`,
+    },
+    {
+        // D-SITE-03: answers to support tickets, and when a ticket last changed (a reply, a close,
+        // a reopen; NULL: never since it was opened).
+        version: 103,
+        name: 'support_ticket_replies',
+        up: `
+            ALTER TABLE support_tickets ADD COLUMN updated_at_ms BIGINT NULL AFTER created_at;
+            CREATE TABLE IF NOT EXISTS support_ticket_replies (
+                seq            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                id             CHAR(36)        NOT NULL,
+                ticket_id      CHAR(36)        NOT NULL,
+                author         ENUM('operator','user') NOT NULL,
+                author_id      VARCHAR(255)    NOT NULL,
+                body           TEXT            NOT NULL,
+                created_at_ms  BIGINT          NOT NULL,
+                PRIMARY KEY (seq),
+                UNIQUE KEY uq_support_ticket_reply_id (id),
+                KEY idx_support_ticket_replies_ticket (ticket_id, created_at_ms)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS support_ticket_replies; ALTER TABLE support_tickets DROP COLUMN updated_at_ms`,
+    },
+    {
+        // D-SITE-03: the admin site's system settings (one JSON row per Grid, keys from the registry
+        // in operator-services/settings.ts) and each system user's own preferences.
+        version: 104,
+        name: 'system_settings_and_preferences',
+        up: `
+            CREATE TABLE IF NOT EXISTS system_settings (
+                grid_name      VARCHAR(63) NOT NULL,
+                settings       JSON        NOT NULL,
+                updated_at_ms  BIGINT      NOT NULL,
+                updated_by     VARCHAR(64) NOT NULL,
+                PRIMARY KEY (grid_name)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            CREATE TABLE IF NOT EXISTS operator_preferences (
+                grid_name      VARCHAR(63) NOT NULL,
+                operator_id    VARCHAR(64) NOT NULL,
+                muted_kinds    JSON        NOT NULL,
+                timezone       VARCHAR(64) NOT NULL,
+                updated_at_ms  BIGINT      NOT NULL,
+                PRIMARY KEY (grid_name, operator_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS operator_preferences; DROP TABLE IF EXISTS system_settings`,
+    },
+    {
+        // D-LAW-01: the Grid's laws survive a restart. One row per law changed since the config's
+        // founding laws: the law whole (JSON), or `removed = 1` for a law repealed (so a repealed
+        // founding law is not brought back by the config on the next boot).
+        version: 105,
+        name: 'grid_laws',
+        up: `
+            CREATE TABLE IF NOT EXISTS grid_laws (
+                grid_name VARCHAR(63)  NOT NULL,
+                law_id    VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                law       JSON         NULL,
+                removed   TINYINT(1)   NOT NULL DEFAULT 0,
+                PRIMARY KEY (grid_name, law_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS grid_laws`,
+    },
+    {
+        // D-LAW-02: which founding law a stored change was made over (SHA-256 of the config's law,
+        // NULL: no founding law had that id), so a later edit of the config wins; such a row is
+        // marked superseded and kept.
+        version: 106,
+        name: 'grid_laws_config_edits',
+        up: `
+            ALTER TABLE grid_laws
+                ADD COLUMN founding_hash CHAR(64) NULL,
+                ADD COLUMN superseded TINYINT(1) NOT NULL DEFAULT 0
+        `,
+        down: `ALTER TABLE grid_laws DROP COLUMN founding_hash, DROP COLUMN superseded`,
+    },
+    {
+        // D-LAW-02: the Polis constants set by vote survive a restart too. The value is the number
+        // as text, so it reads back exactly as it was set.
+        version: 107,
+        name: 'grid_polis_constants',
+        up: `
+            CREATE TABLE IF NOT EXISTS grid_polis_constants (
+                grid_name   VARCHAR(63) NOT NULL,
+                const_key   VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                const_value VARCHAR(32) NOT NULL,
+                PRIMARY KEY (grid_name, const_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS grid_polis_constants`,
+    },
 ];

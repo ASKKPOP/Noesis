@@ -1,19 +1,26 @@
 """brain/src/noesis_brain/governance/state.py
 
-Per-Nous in-memory governance state: maps proposal_id → (choice, nonce).
+Per-Nous governance state: maps proposal_id → (choice, nonce).
 
-Phase 12 Wave 3 — VOTE-02 / VOTE-03 / D-12-07.
-
-NOT persisted across Brain restarts in v2.2 — committed-but-unrevealed
-ballots count as abstain at tally (D-12-03 pessimistic quorum), so a
-Brain restart after commit is acceptable behaviour, not a bug.
+Phase 12 Wave 3 — VOTE-02 / VOTE-03 / D-12-07. D-VOTE-01: a committed ballot is
+revealed after its proposal's deadline, so it is kept on disk (owner-only file)
+and survives a Brain restart. The choice and nonce never leave this machine
+before the reveal.
 
 Wall-clock ban: no datetime, no time.time, no random (D-12-11).
-Stdlib only: dataclasses. No external imports.
+Stdlib only.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+import logging
+import os
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from noesis_brain.governance.commit_reveal import CHOICE_VALUES
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -28,16 +35,17 @@ class CommittedBallot:
 
 
 class GovernanceState:
-    """Per-Nous in-memory map: proposal_id → CommittedBallot.
+    """Per-Nous map: proposal_id → CommittedBallot.
 
-    Entries are added on commit (remember) and removed on reveal (forget).
-    Cleared only explicitly — no time-based expiry in v2.2.
+    Entries are added on commit (remember) and removed once the Grid has the
+    reveal, or can no longer take it (forget). path=None keeps them in memory only.
 
     Thread-safety: single-threaded Brain process; no locking needed.
     """
 
-    def __init__(self) -> None:
-        self._ballots: dict[str, CommittedBallot] = {}
+    def __init__(self, path: str | Path | None = None) -> None:
+        self._path = Path(path) if path is not None else None
+        self._ballots: dict[str, CommittedBallot] = self._load()
 
     def remember(self, proposal_id: str, choice: str, nonce: str) -> None:
         """Store (choice, nonce) for proposal_id.
@@ -46,6 +54,7 @@ class GovernanceState:
         (last-write-wins — Brain may re-commit if it forgot).
         """
         self._ballots[proposal_id] = CommittedBallot(choice=choice, nonce=nonce)
+        self._save()
 
     def recall(self, proposal_id: str) -> CommittedBallot | None:
         """Return the stored CommittedBallot for proposal_id, or None."""
@@ -56,7 +65,8 @@ class GovernanceState:
 
         Idempotent — forgetting an unknown proposal_id is a no-op.
         """
-        self._ballots.pop(proposal_id, None)
+        if self._ballots.pop(proposal_id, None) is not None:
+            self._save()
 
     def all_committed(self) -> dict[str, CommittedBallot]:
         """Return a shallow copy of the committed-ballots map.
@@ -64,3 +74,39 @@ class GovernanceState:
         Callers must NOT mutate the returned dict.
         """
         return dict(self._ballots)
+
+    def _load(self) -> dict[str, CommittedBallot]:
+        """The saved ballots. A missing or damaged file, or entry, is skipped."""
+        if self._path is None:
+            return {}
+        try:
+            saved = json.loads(self._path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError) as exc:
+            log.warning("[Brain] saved ballots unreadable, starting without them: %s", exc)
+            return {}
+        if not isinstance(saved, dict):
+            return {}
+        return {
+            pid: CommittedBallot(choice=entry["choice"], nonce=entry["nonce"])
+            for pid, entry in saved.items()
+            if isinstance(entry, dict)
+            and entry.get("choice") in tuple(CHOICE_VALUES)
+            and isinstance(entry.get("nonce"), str)
+        }
+
+    def _save(self) -> None:
+        """Replace the file in one step. A failed write keeps the ballot in memory."""
+        if self._path is None:
+            return
+        scratch = self._path.with_name(self._path.name + ".tmp")
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(scratch, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as out:
+                os.fchmod(fd, 0o600)  # a scratch file left behind keeps its old mode
+                json.dump({pid: asdict(b) for pid, b in self._ballots.items()}, out)
+            os.replace(scratch, self._path)
+        except OSError as exc:
+            log.warning("[Brain] ballots not saved (kept until restart): %s", exc)

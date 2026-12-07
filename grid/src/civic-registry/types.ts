@@ -23,6 +23,8 @@ export interface CivicDidRecord {
     frozen?: boolean;
     // Phase 42 P2P-01..05 — Ed25519 JWK for P2P SDP encryption (migration v32; NULL = P2P unavailable)
     existencePublicKeyJwk?: object | null;
+    // D-PQC-07 — the ML-DSA-44 key the Civic-DID was issued with (hybrid oath; migration v97; NULL = none)
+    existencePqPublicKeyJwk?: Record<string, unknown> | null;
 }
 
 export interface BusinessDidRecord {

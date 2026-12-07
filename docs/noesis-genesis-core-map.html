@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Noēsis — Genesis Core · orbital station view</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#020610;--text:#f5f0ea;--muted:#8a93a6;--accent:#da7a4e;--cyan:#3fa6bd}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow:hidden}
+font-family:"DM Sans", "Inter Tight", sans-serif;overflow:hidden}
 #c{position:fixed;inset:0;display:block}
-.hud{position:fixed;z-index:10;font-family:'JetBrains Mono',ui-monospace,monospace;pointer-events:none}
+.hud{position:fixed;z-index:10;font-family:"DM Sans","Inter Tight",sans-serif;pointer-events:none}
 #title{top:18px;left:22px}
 /* Canonical Noēsis wordmark — identical across every page (matches the noesiis.com landing). */
 #title .n{display:inline-block;pointer-events:auto;cursor:pointer;text-decoration:none;
- font-family:'Orbitron',monospace;font-size:24px;font-weight:900;letter-spacing:.16em;line-height:1;
+ font-family:"DM Sans","Inter Tight",sans-serif;font-size:24px;font-weight:900;letter-spacing:.16em;line-height:1;
  color:rgba(4,12,20,.85);-webkit-text-stroke:1.4px #4fd2f2;
  text-shadow:0 0 8px rgba(63,209,255,.8),0 0 22px rgba(27,180,230,.5),0 0 44px rgba(20,140,190,.35)}
 #title .s{font-size:10px;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;margin-top:2px}
@@ -21,7 +22,7 @@ font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overfl
 #legend b{color:var(--text);font-weight:500}
 .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px;vertical-align:middle}
 #panel{top:18px;right:18px;width:236px;background:rgba(2,6,16,.82);border:1px solid rgba(0,212,255,.22);
-border-radius:12px;padding:16px 18px;backdrop-filter:blur(14px);font-family:'JetBrains Mono',monospace;
+border-radius:12px;padding:16px 18px;backdrop-filter:blur(14px);font-family:"DM Sans","Inter Tight",sans-serif;
 font-size:11.5px;line-height:1.7;color:var(--muted);opacity:0;transition:opacity .15s;pointer-events:none}
 #panel.on{opacity:1}#panel .pid{color:var(--cyan);font-size:13px;word-break:break-all;margin-bottom:8px}
 #panel .row{display:flex;justify-content:space-between;gap:10px}#panel .row b{color:var(--text);font-weight:500}
@@ -32,12 +33,12 @@ font-size:11.5px;line-height:1.7;color:var(--muted);opacity:0;transition:opacity
 #panel .access{color:#7fe0a0}
 #viewer{top:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;
  background:rgba(2,6,16,.82);border:1px solid rgba(0,212,255,.22);border-radius:999px;
- padding:7px 8px 7px 15px;backdrop-filter:blur(14px);font-family:'JetBrains Mono',monospace;
+ padding:7px 8px 7px 15px;backdrop-filter:blur(14px);font-family:"DM Sans","Inter Tight",sans-serif;
  font-size:11px;color:var(--muted);pointer-events:auto}
 #viewer .who b{color:var(--text)}
 #viewer .lock{color:var(--accent)}
 #viewer.in .lock{color:#7fe0a0}
-#viewer button{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.05em;border:0;
+#viewer button{font-family:"DM Sans","Inter Tight",sans-serif;font-size:10.5px;letter-spacing:.05em;border:0;
  cursor:pointer;border-radius:999px;padding:6px 14px;background:var(--accent);color:#0b1220;transition:.15s;white-space:nowrap}
 #viewer.in button{background:rgba(0,212,255,.18);color:var(--cyan)}
 #bodies{bottom:60px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;
@@ -45,7 +46,7 @@ font-size:11.5px;line-height:1.7;color:var(--muted);opacity:0;transition:opacity
  padding:6px 8px 6px 14px;backdrop-filter:blur(14px);pointer-events:auto}
 #bodies .blabel{font-size:10px;color:var(--cyan);letter-spacing:.04em;margin-right:4px;white-space:nowrap}
 #bodies .blabel span{color:var(--muted)}
-#bodies button{font-family:'JetBrains Mono',monospace;font-size:10.5px;border:1px solid rgba(255,255,255,.16);
+#bodies button{font-family:"DM Sans","Inter Tight",sans-serif;font-size:10.5px;border:1px solid rgba(255,255,255,.16);
  cursor:pointer;border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.04);color:var(--text);transition:.15s}
 #bodies button.on{background:var(--accent);color:#0b1220;border-color:var(--accent)}
 </style></head>
@@ -122,7 +123,7 @@ function neonSign(text,hex){const c=document.createElement('canvas');c.width=512
 const x=c.getContext('2d');const col='#'+hex.toString(16).padStart(6,'0');
 x.shadowColor=col;x.shadowBlur=26;x.strokeStyle=col;x.lineWidth=5;
 x.beginPath();x.roundRect(14,18,484,92,18);x.stroke();
-x.font='bold 52px "JetBrains Mono",Menlo,monospace';x.textAlign='center';x.textBaseline='middle';
+x.font='bold 52px "DM Sans","Inter Tight",sans-serif';x.textAlign='center';x.textBaseline='middle';
 x.fillStyle=col;x.fillText(text,256,66);
 const t=new THREE.CanvasTexture(c);
 const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false}));

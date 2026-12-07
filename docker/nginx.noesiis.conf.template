@@ -4,10 +4,10 @@
 #   Route 53 ── HTTPS:443 (ACM cert) ──▶ ALB ── HTTP ──▶ this nginx :80 ──▶ containers
 #
 # The ALB terminates TLS, so nginx speaks plain HTTP. Routing is by Host header:
-#   ${DOMAIN}        → dashboard (/, landing page) · guide (/docs, /reports, /grids) · wiki (/wiki) · steward (/console)
+#   ${DOMAIN}        → dashboard (/, landing page) · guide (/docs, /reports, /grids) · wiki (/wiki)
 #   api.${DOMAIN}    → grid (Portal + Grid · REST + WS + Portal)
 #   portal.${DOMAIN} → dashboard, the PUBLIC Portal (/ → /portal)
-#   system.${DOMAIN} → dashboard, the Tier-3 Portal Manager OPERATOR console (/ → /system/portal-manager)
+#   system.${DOMAIN} → dashboard, the administration site (/ → /system; sign-in required)
 #
 # Rendered from this template by the nginx image entrypoint (envsubst) — only the
 # ${DOMAIN} token is substituted (NGINX_ENVSUBST_FILTER=^DOMAIN$); every nginx
@@ -23,7 +23,6 @@ map $http_upgrade $connection_upgrade {
 upstream noesis_guide     { server guide:80; }
 upstream noesis_wiki      { server wiki:80; }
 upstream noesis_dashboard { server dashboard:3001; }
-upstream noesis_steward   { server steward:3002; }
 upstream noesis_grid      { server grid:8080; }
 
 # ── Security hardening ───────────────────────────────────────────────────────
@@ -49,7 +48,20 @@ add_header X-Content-Type-Options    "nosniff"                            always
 add_header X-Frame-Options           "SAMEORIGIN"                         always;
 add_header Referrer-Policy           "strict-origin-when-cross-origin"    always;
 
-# ── Apex: dashboard (/) + guide docs (/docs) + steward (/console) ────────────
+# The retired Steward console (/console…, 2026-12-07): each old address → its page on the admin site.
+# Specification and test: dashboard/src/lib/console-redirect.ts (P-SYSGRID-03/04). Regexes are tried
+# in order; a section matches on its first path segment, whatever follows.
+map $uri $console_to_system {
+    default                       /system/grid;
+    ~^/console/nous(/|$)          /system/grid/nous;
+    ~^/console/audit(/|$)         /system/grid/audit;
+    ~^/console/replay(/|$)        /system/grid/audit;
+    ~^/console/humans(/|$)        /system/grid/people;
+    ~^/console/governance(/|$)    /system/grid/polis;
+    ~^/console/economy(/|$)       /system/grid/economy;
+}
+
+# ── Apex: dashboard (/) + guide docs (/docs) ─────────────────────────────────
 server {
     listen 80;
     server_name ${DOMAIN};
@@ -61,14 +73,16 @@ server {
     proxy_set_header X-Forwarded-Proto https;
     proxy_http_version 1.1;
 
-    # Dashboard owns the apex (no basePath); steward keeps basePath=/console so
-    # its prefix passes through unchanged (no rewrite). Static docs (the services
-    # guide et al.) stay reachable under /docs/ via the guide container.
+    # Dashboard owns the apex (no basePath). Static docs (the services guide et al.)
+    # stay reachable under /docs/ via the guide container.
     location /docs/   { proxy_pass http://noesis_guide; }
     location = /docs  { return 302 /docs/noesis-services-beginner-guide.html; }
     # Reports — every HTML report for the project, listed at /reports/ (guide container).
     location /reports/  { proxy_pass http://noesis_guide; }
     location = /reports { return 302 /reports/; }
+    # A browser that kept an old, wrong 301 (/reports/ -> /index, before 560ef7f2) lands on /index: send it to the
+    # reports. 302 so this one is never kept. The dashboard has no /index page.
+    location = /index { return 302 /reports/; }
     # Live Grid view (viewer page + data pushed by the builder) — served by the guide container.
     location /grids/  { proxy_pass http://noesis_guide; }
     location = /grids { return 302 /grids/; }
@@ -112,7 +126,12 @@ server {
     location /spec/   { alias /usr/share/nginx/spec/; index index.html; autoindex off; }
     # Short shareable link → the 3-developer QA testing guide (served in place, no redirect).
     location = /qa    { alias /usr/share/nginx/spec/qa-testing-guide.html; default_type text/html; }
-    location /console { proxy_pass http://noesis_steward; }
+    # Administration lives on system.${DOMAIN} (D-SITE-01): the admin pages and the old
+    # Steward console addresses redirect there, path and query kept. 302, not 301, so a browser never
+    # caches the move for good. `= /system` + `^~ /system/` leave /system-map here.
+    location = /system   { return 302 https://system.${DOMAIN}$request_uri; }
+    location ^~ /system/ { return 302 https://system.${DOMAIN}$request_uri; }
+    location /console    { return 302 https://system.${DOMAIN}$request_uri; }
     # The Bevy world map (option C): a ~13 MB WebAssembly bundle + its JS glue. The
     # dashboard does not compress, so gzip just these (~4.6 MB on the wire). Scoped to
     # /viz/ so no HTML response changes.
@@ -164,12 +183,13 @@ server {
     location /   { proxy_pass http://noesis_dashboard; }
 }
 
-# ── system subdomain → the Tier-3 Portal Manager OPERATOR console ─────────────
-# system.${DOMAIN} is the Henry-side meta-ops console (read-only monitoring:
-# reviewer queue + DID-issuance tracker + audit-chain viewer). Still gated
-# server-side: GRID_PORTAL_MANAGER_ENABLED + a Portal session (operatorScope) on
-# the grid — this subdomain is convenience, not authority. Also reachable at
-# ${DOMAIN}/system/portal-manager.
+# ── system subdomain → the administration site (D-SITE-01) ────────────────────
+# system.${DOMAIN} serves only the admin pages (/system/…) and their sign-in. The
+# dashboard's middleware sends every other path to /system, and its shell asks the
+# Grid (GET /api/v1/operator/whoami) before it draws anything; the Grid enforces
+# every operator route itself — this host is convenience, not authority.
+# ${DOMAIN}/system/* and /console redirect here. The Steward console is retired
+# (2026-12-07): /console… answers 301 with its page under /system/grid.
 server {
     listen 80;
     server_name system.${DOMAIN};
@@ -181,6 +201,8 @@ server {
     proxy_http_version 1.1;
 
     absolute_redirect off;
-    location = / { return 302 /system/portal-manager; }
+    location = / { return 302 /system; }
+    location = /console   { return 301 /system/grid; }
+    location ^~ /console/ { return 301 $console_to_system; }
     location /   { proxy_pass http://noesis_dashboard; }
 }

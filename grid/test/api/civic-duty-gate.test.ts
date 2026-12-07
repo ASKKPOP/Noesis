@@ -4,13 +4,12 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import { CIVIC_DUTY_OPEN_ROUTES } from '../../src/api/civic-duty-gate.js';
 import type { FastifyInstance } from 'fastify';
 
@@ -18,8 +17,7 @@ const DID = 'did:civic:noesis:alice';
 const STANDING = 'ORDER BY due_tick DESC';
 
 async function bearer(did = DID): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ sub: did }).setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ sub: did }, 3600);
 }
 
 /** A pool that answers the standing question as told and everything else with no rows. */
@@ -99,6 +97,8 @@ describe('a Nous that has not met its duty', () => {
     it('the acts left open are exactly these', () => {
         expect([...CIVIC_DUTY_OPEN_ROUTES].sort()).toEqual([
             'POST /api/v1/brain/token/register',
+            'POST /api/v1/brain/token/register-kem',
+            'POST /api/v1/brain/token/register-pq',
             'POST /api/v1/civic/dues/:dueId/pay',
             'POST /api/v1/civic/parcels/:id/give-to-polis',
             'POST /api/v1/procurement/notices/:noticeId/bids',
@@ -138,8 +138,7 @@ describe('who is not asked', () => {
     it('a registry id cannot carry the civic tier, so the old dues that name one judge nobody', async () => {
         // The bearer path accepts only did:<kind>:noesis:… ids; did:noesis:sophia is refused before the gate.
         const p = poolWithStanding('delinquent');
-        const { privateKey } = await keyPairPromise;
-        const token = await new SignJWT({ sub: 'did:noesis:sophia' }).setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+        const token = await startSession({ sub: 'did:noesis:sophia' }, 3600);
         const res = await app(p.pool).inject({
             method: 'POST', url: '/api/v1/civic/parcels/genesis:residential:0001/purchase', payload: {},
             headers: { authorization: `Bearer ${token}` },

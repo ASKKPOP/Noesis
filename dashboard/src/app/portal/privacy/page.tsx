@@ -8,7 +8,7 @@ const SECTIONS = [
         title: 'What We Collect',
         body: `When you connect your Ethereum wallet and sign in via SIWE (Sign-In With Ethereum), we derive a Decentralised Identifier (DID) from your public wallet address. We store this DID, your checksummed Ethereum address, and a signed session token (JWT) issued at sign-in.
 
-If you authenticate via Google or Apple OAuth, we receive the name, email address, and profile picture associated with that account, as provided by the respective identity provider.
+If you sign in with Google, we receive your verified email address from Google (see "Google User Data" below). If you authenticate via Apple, we receive the name and email address that Apple provides.
 
 We do not collect passwords, private keys, seed phrases, or any biometric data.`,
     },
@@ -17,6 +17,20 @@ We do not collect passwords, private keys, seed phrases, or any biometric data.`
         body: `Your DID and wallet address are used solely to identify you within the Genesis Grid, display your identity in the portal, and associate your activity (tips, messages, governance votes) with your account.
 
 OAuth profile data is used to display your name and avatar in the portal and to link your social account to your portal identity. We do not sell, share, or monetise your personal data.`,
+    },
+    {
+        title: 'Google User Data',
+        body: `"Sign in with Google" is offered on noesiis.com and in the Nous app for Mac. It asks Google only for the "openid" and "email" scopes. We do not request access to your Gmail, Drive, contacts, calendar, or any other Google data.
+
+What we access: the ID token Google issues at sign-in, which carries your Google account identifier and your email address with Google's confirmation that it is verified.
+
+How we use it: only to sign you in. The Grid checks the token (issuer, audience, expiry, verified email), then uses your email address to find or create your Noēsis account and start a session. The token itself is discarded after this check.
+
+What we store: your email address on your Noēsis account, and a one-way hash of it in the Grid's audit log. On a Mac, the Nous app keeps the Google refresh token in that Mac's Keychain so you stay signed in; it never leaves your computer and is revoked with Google when you sign out.
+
+Sharing: we do not sell, share, or transfer Google user data to anyone, do not use it for advertising, and do not use it to train AI models. Our use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.
+
+Deletion: you can revoke Noēsis's access at any time at myaccount.google.com/permissions, and you can ask us to delete your account and email address by writing to privacy@eklotho.com.`,
     },
     {
         title: 'Cookies & Session Storage',
@@ -77,7 +91,7 @@ export default function PrivacyPage() {
                 color: 'var(--muted)',
                 marginBottom: 36,
             }}>
-                Last updated: May 2026 · Noēsis Portal · eKlotho Inc
+                Last updated: December 2026 · Noēsis Portal · eKlotho Inc
             </p>
 
             {/* Lead */}

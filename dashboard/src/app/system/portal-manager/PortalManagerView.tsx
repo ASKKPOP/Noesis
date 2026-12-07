@@ -1,428 +1,138 @@
 'use client';
 
 /**
- * Portal Manager v1 — Tier-3 (Henry-side meta-ops) READ-ONLY console view.
- *
- * Renders the reviewer queue (pending / approved / rejected with per-status
- * counts) and a registration & Civic-DID activity summary, from data already
- * fetched by the page. OBSERVE-ONLY: there is NO approve/reject affordance
- * (D-V3-36 management != governance; VOTE-05 grants the operator no governance
- * power). Editorial styling mirrors src/app/portal/status/page.tsx.
- *
- * Pure/prop-driven for testability — the page owns the fetch + operator gate.
+ * Portal overview — the read-only view (D-V3-36: the Portal Manager runs the service and decides
+ * nothing here; VOTE-05). Registrations by status, the Civic-DIDs issued and the audit chain's
+ * health, from data the page fetched. Prop-driven for tests.
  */
-
+import Link from 'next/link';
+import { Card, DataTable, EmptyState, PageHeader, StatTile, StatusTag, type StatusTone } from '@/components/system';
 import type {
-    RegistrationsResponse,
-    RegistrationRow,
-    RegistrationStatus,
-    PortalManagerErrorKind,
-    DidIssuanceResponse,
-    DidIssuanceRow,
-    AuditChainResponse,
-} from '../../../lib/api/portal-manager';
+    AuditChainEvent, AuditChainResponse, DidIssuanceResponse, DidIssuanceRow, PortalManagerErrorKind,
+    RegistrationRow, RegistrationStatus, RegistrationsResponse,
+} from '@/lib/api/portal-manager';
 
 export interface PortalManagerViewProps {
     data: RegistrationsResponse | null;
-    /** Set when the fetch failed (e.g. the operator gate rejected the request). */
+    /** Set when the registrations read was refused. */
     error?: PortalManagerErrorKind;
     loading?: boolean;
-    /** DID-issuance tracker slice. */
     didIssuance?: DidIssuanceResponse | null;
     didError?: PortalManagerErrorKind;
-    /** Audit-chain viewer slice. */
     audit?: AuditChainResponse | null;
     auditError?: PortalManagerErrorKind;
 }
 
 const STATUS_ORDER: RegistrationStatus[] = ['pending', 'approved', 'rejected'];
+const STATUS_LABEL: Record<RegistrationStatus, string> = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
+const STATUS_TONE: Record<RegistrationStatus, StatusTone> = { pending: 'warn', approved: 'good', rejected: 'bad' };
 
-const STATUS_LABEL: Record<RegistrationStatus, string> = {
-    pending: 'Pending',
-    approved: 'Approved',
-    rejected: 'Rejected',
-};
+const shortHash = (h: string): string => (h.length > 16 ? `${h.slice(0, 8)}…${h.slice(-6)}` : h);
+const truncMid = (v: string): string => (v.length > 30 ? `${v.slice(0, 20)}…${v.slice(-8)}` : v);
 
-const STATUS_COLOR: Record<RegistrationStatus, string> = {
-    pending: '#fbbf24',
-    approved: '#4ade80',
-    rejected: '#f87171',
-};
-
-const mono = 'var(--mono-portal)';
-const sans = 'var(--sans-portal)';
-
-function shortHash(h: string): string {
-    return h.length > 16 ? `${h.slice(0, 8)}…${h.slice(-6)}` : h;
-}
-
-/** Truncate a long PUBLIC value (civic_did) in the middle; full value in title. */
-function truncMid(v: string): string {
-    return v.length > 30 ? `${v.slice(0, 20)}…${v.slice(-8)}` : v;
-}
-
-/** Shared error copy — identical wording to the registrations section states. */
-function errorCopy(kind: PortalManagerErrorKind, subject: string): string {
+/** What a refused section says. No internal names: the reader is an operator, not a deployer. */
+function refusal(kind: PortalManagerErrorKind, subject: string): string {
     switch (kind) {
-        case 'unauthorized':
-            return `Operator authorization required. This is a Tier-3 Henry-side surface — supply operator credentials to view ${subject}.`;
-        case 'console_disabled':
-            return `This console is disabled in this environment (GRID_PORTAL_MANAGER_ENABLED is off). Enable the Portal Manager console flag to view ${subject}.`;
-        case 'db_unavailable':
-            return `${subject.charAt(0).toUpperCase()}${subject.slice(1)} is currently unavailable.`;
-        default:
-            return `Could not load ${subject}. Check the Grid connection and retry.`;
+        case 'unauthorized': return `Your account does not have permission to view ${subject}.`;
+        case 'console_disabled': return `The Portal Manager is turned off on this Grid, so ${subject} cannot be shown.`;
+        case 'db_unavailable': return `${subject.charAt(0).toUpperCase()}${subject.slice(1)} is not available right now.`;
+        default: return `Could not load ${subject}. Try again in a moment.`;
     }
 }
 
-function ErrorNote({ kind, subject }: { kind: PortalManagerErrorKind; subject: string }) {
-    return (
-        <div style={{
-            background: 'rgba(248,113,113,0.06)', border: '1px solid rgba(248,113,113,0.20)',
-            borderRadius: 6, padding: '16px 20px', fontFamily: sans, fontSize: 13,
-            color: 'var(--ink)',
-        }}>
-            {errorCopy(kind, subject)}
-        </div>
-    );
+function Refused({ kind, subject }: { kind: PortalManagerErrorKind; subject: string }) {
+    return <Card><EmptyState title={refusal(kind, subject)} /></Card>;
 }
 
-function Eyebrow({ children }: { children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
     return (
-        <div style={{
-            fontFamily: mono, fontSize: 9, fontWeight: 600, letterSpacing: '0.14em',
-            textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 10,
-        }}>
+        <section className="space-y-3">
+            <h2 className="text-base font-semibold" style={{ color: 'var(--sys-text)' }}>{title}</h2>
             {children}
-        </div>
+        </section>
     );
 }
 
-export default function PortalManagerView({
-    data, error, loading, didIssuance, didError, audit, auditError,
-}: PortalManagerViewProps) {
+const loadingLine = (what: string) => <p className="text-sm" style={{ color: 'var(--sys-muted)' }}>Loading {what}…</p>;
+
+export default function PortalManagerView({ data, error, loading, didIssuance, didError, audit, auditError }: PortalManagerViewProps) {
     return (
-        <div style={{ padding: '36px 40px', maxWidth: 760 }}>
-            <Eyebrow>System · Tier-3</Eyebrow>
-            <h1 style={{
-                fontFamily: 'var(--serif)', fontSize: 32, fontWeight: 600,
-                color: 'var(--ink)', letterSpacing: '0.01em', lineHeight: 1.15, marginBottom: 6,
-            }}>
-                Portal Manager
-            </h1>
-            <p style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)', marginBottom: 28 }}>
-                Read-only monitoring of civic registration activity for the Genesis Grid.
-                This console observes the registration log; it grants no approval power.
-                {' '}Nous registrations are decided on the{' '}
-                <a href="/system/portal-manager/nous-registrations" style={{ color: 'var(--bronze)' }}>reviewer panel</a>.
-                {' '}Important build jobs are inspected on the{' '}
-                <a href="/system/portal-manager/inspections" style={{ color: 'var(--bronze)' }}>inspector page</a>.
-            </p>
+        <>
+            <PageHeader title="Portal overview"
+                description={<>
+                    Civic registrations on the Genesis Grid, the Civic-DIDs issued and the audit chain, read-only.
+                    Nous filings are decided on <Link href="/system/portal-manager/nous-registrations" className="underline" style={{ color: 'var(--sys-terra-text)' }}>Nous registrations</Link>;
+                    important build jobs on <Link href="/system/portal-manager/inspections" className="underline" style={{ color: 'var(--sys-terra-text)' }}>Inspections</Link>.
+                </>} />
 
-            {loading && (
-                <div style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>
-                    Loading registration activity…
-                </div>
-            )}
-
-            {!loading && error && (
-                <div style={{
-                    background: 'rgba(248,113,113,0.06)', border: '1px solid rgba(248,113,113,0.20)',
-                    borderRadius: 6, padding: '16px 20px', fontFamily: sans, fontSize: 13,
-                    color: 'var(--ink)',
-                }}>
-                    {error === 'unauthorized'
-                        ? 'Operator authorization required. This is a Tier-3 Henry-side surface — supply operator credentials to view the registration log.'
-                        : error === 'console_disabled'
-                        ? 'This console is disabled in this environment (GRID_PORTAL_MANAGER_ENABLED is off). Enable the Portal Manager console flag to view the registration log.'
-                        : error === 'db_unavailable'
-                        ? 'Registration store is currently unavailable.'
-                        : 'Could not load registration activity. Check the Grid connection and retry.'}
-                </div>
-            )}
-
-            {!loading && !error && data && (
-                <>
-                    {/* Activity summary */}
-                    <Eyebrow>Activity Summary</Eyebrow>
-                    <div style={{
-                        display: 'flex', gap: 12, marginBottom: 32,
-                    }}>
-                        <SummaryCard label="Registrations" value={data.activity.registrations_total} />
-                        <SummaryCard label="Civic-DIDs Issued" value={data.activity.civic_dids_issued} />
-                    </div>
-
-                    {/* Per-status counts */}
-                    <Eyebrow>Reviewer Queue</Eyebrow>
-                    <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-                        {STATUS_ORDER.map((s) => (
-                            <div key={s} style={{
-                                flex: 1, background: 'var(--parchment)', border: '1px solid var(--rule)',
-                                borderRadius: 6, padding: '12px 16px',
-                            }}>
-                                <div style={{
-                                    display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4,
-                                }}>
-                                    <span style={{
-                                        width: 7, height: 7, borderRadius: '50%',
-                                        background: STATUS_COLOR[s], flexShrink: 0,
-                                    }} />
-                                    <span style={{
-                                        fontFamily: mono, fontSize: 9, fontWeight: 600,
-                                        letterSpacing: '0.10em', textTransform: 'uppercase',
-                                        color: 'var(--muted)',
-                                    }}>
-                                        {STATUS_LABEL[s]}
-                                    </span>
-                                </div>
-                                <div style={{
-                                    fontFamily: 'var(--serif)', fontSize: 24, fontWeight: 600,
-                                    color: 'var(--ink)',
-                                }}>
-                                    {data.counts[s]}
-                                </div>
+            <div className="space-y-8">
+                <Section title="Registration log">
+                    {loading ? loadingLine('registration activity') : error ? <Refused kind={error} subject="the registration log" /> : data ? (
+                        <>
+                            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                                <StatTile label="Registrations" value={data.activity.registrations_total} />
+                                <StatTile label="Civic-DIDs Issued" value={data.activity.civic_dids_issued} />
+                                {STATUS_ORDER.map((s) => <StatTile key={s} label={STATUS_LABEL[s]} value={data.counts[s]} />)}
                             </div>
-                        ))}
-                    </div>
+                            <Card flush>
+                                <DataTable<RegistrationRow> caption="Registration log" rows={data.applications} rowKey={(r) => r.application_id}
+                                    empty={<EmptyState title="No registration applications on record." />}
+                                    columns={[
+                                        { key: 'who', header: 'Applicant (hash)', mono: true, render: (r) => <span title={r.human_did_hash}>{shortHash(r.human_did_hash)}</span> },
+                                        { key: 'tick', header: 'Requested', render: (r) => `tick ${r.requested_at_tick.toLocaleString()}` },
+                                        { key: 'reason', header: 'Reason', mono: true, render: (r) => r.reason_code ?? '—' },
+                                        { key: 'status', header: 'Status', render: (r) => <StatusTag tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</StatusTag> },
+                                    ]} />
+                            </Card>
+                        </>
+                    ) : null}
+                </Section>
 
-                    {/* Queue table */}
-                    <div style={{
-                        background: 'var(--parchment)', border: '1px solid var(--rule)',
-                        borderRadius: 6, overflow: 'hidden',
-                    }}>
-                        {data.applications.length === 0 ? (
-                            <div style={{
-                                padding: 20, textAlign: 'center', fontFamily: sans, fontSize: 13,
-                                color: 'var(--muted)',
-                            }}>
-                                No registration applications on record.
+                <Section title="Civic-DIDs issued">
+                    {loading ? loadingLine('DID issuance') : didError ? <Refused kind={didError} subject="the DID issuance log" /> : didIssuance ? (
+                        <>
+                            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                <StatTile label="Active" value={didIssuance.counts.active} />
+                                <StatTile label="Revoked" value={didIssuance.counts.revoked} />
+                                <StatTile label="Total" value={didIssuance.counts.total} />
+                                <StatTile label="Nous Active" value={didIssuance.counts.nous_active} />
                             </div>
-                        ) : (
-                            data.applications.map((row, i) => (
-                                <QueueRowItem key={row.application_id} row={row} last={i === data.applications.length - 1} />
-                            ))
-                        )}
-                    </div>
-                </>
-            )}
+                            <Card flush>
+                                <DataTable<DidIssuanceRow> caption="Civic-DIDs issued" rows={didIssuance.issued} rowKey={(r) => r.civic_did}
+                                    empty={<EmptyState title="No Civic-DIDs issued on record." />}
+                                    columns={[
+                                        { key: 'did', header: 'Civic-DID', mono: true, render: (r) => <span title={r.civic_did}>{truncMid(r.civic_did)}</span> },
+                                        { key: 'tick', header: 'Issued', render: (r) => `tick ${r.issued_at_tick.toLocaleString()}` },
+                                        { key: 'status', header: 'Status', render: (r) => <StatusTag tone={r.status === 'active' ? 'good' : 'bad'}>{r.status === 'active' ? 'Active' : 'Revoked'}</StatusTag> },
+                                    ]} />
+                            </Card>
+                        </>
+                    ) : null}
+                </Section>
 
-            {/* ── DID Issuance ─────────────────────────────────────────────── */}
-            <div style={{ marginTop: 40 }}>
-                <Eyebrow>DID Issuance</Eyebrow>
-                {loading ? (
-                    <div style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>
-                        Loading DID issuance…
-                    </div>
-                ) : didError ? (
-                    <ErrorNote kind={didError} subject="the DID issuance log" />
-                ) : didIssuance ? (
-                    <>
-                        <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-                            <SummaryCard label="Active" value={didIssuance.counts.active} />
-                            <SummaryCard label="Revoked" value={didIssuance.counts.revoked} />
-                            <SummaryCard label="Total" value={didIssuance.counts.total} />
-                            <SummaryCard label="Nous Active" value={didIssuance.counts.nous_active} />
-                        </div>
-                        <div style={{
-                            background: 'var(--parchment)', border: '1px solid var(--rule)',
-                            borderRadius: 6, overflow: 'hidden',
-                        }}>
-                            {didIssuance.issued.length === 0 ? (
-                                <div style={{
-                                    padding: 20, textAlign: 'center', fontFamily: sans, fontSize: 13,
-                                    color: 'var(--muted)',
-                                }}>
-                                    No Civic-DIDs issued on record.
-                                </div>
-                            ) : (
-                                didIssuance.issued.map((row, i) => (
-                                    <DidRowItem key={row.civic_did} row={row} last={i === didIssuance.issued.length - 1} />
-                                ))
-                            )}
-                        </div>
-                    </>
-                ) : null}
+                <Section title="Audit chain">
+                    {loading ? loadingLine('the audit chain') : auditError ? <Refused kind={auditError} subject="the audit chain" /> : audit ? (
+                        <>
+                            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                                <StatTile label="In memory" value={audit.integrity.in_memory_length ?? '—'} />
+                                <StatTile label="Persisted (last id)" value={audit.integrity.persisted_max_id ?? '—'} />
+                                <StatTile label="Divergence" value={audit.integrity.divergence ?? '—'} />
+                                <StatTile label="Threshold" value={audit.integrity.divergence_threshold} />
+                                <StatTile label="Integrity" value={<StatusTag tone={audit.integrity.healthy ? 'good' : 'bad'}>{audit.integrity.healthy ? 'Healthy' : 'Diverged'}</StatusTag>} />
+                            </div>
+                            <Card flush>
+                                <DataTable<AuditChainEvent & { i: number }> caption="Recent civic audit events"
+                                    rows={audit.recent.map((e, i) => ({ ...e, i }))} rowKey={(e) => `${e.event_type}-${e.tick}-${e.i}`}
+                                    empty={<EmptyState title="No recent civic audit events." />}
+                                    columns={[
+                                        { key: 'type', header: 'Event', mono: true, render: (e) => e.event_type },
+                                        { key: 'n', header: 'Chain #', align: 'right', render: (e) => `#${e.tick}` },
+                                    ]} />
+                            </Card>
+                        </>
+                    ) : null}
+                </Section>
             </div>
-
-            {/* ── Audit Chain ──────────────────────────────────────────────── */}
-            <div style={{ marginTop: 40 }}>
-                <Eyebrow>Audit Chain</Eyebrow>
-                {loading ? (
-                    <div style={{ fontFamily: sans, fontSize: 13, color: 'var(--muted)' }}>
-                        Loading audit chain…
-                    </div>
-                ) : auditError ? (
-                    <ErrorNote kind={auditError} subject="the audit chain" />
-                ) : audit ? (
-                    <>
-                        <IntegrityStrip integrity={audit.integrity} />
-                        <div style={{
-                            background: 'var(--parchment)', border: '1px solid var(--rule)',
-                            borderRadius: 6, overflow: 'hidden', marginTop: 16,
-                        }}>
-                            {audit.recent.length === 0 ? (
-                                <div style={{
-                                    padding: 20, textAlign: 'center', fontFamily: sans, fontSize: 13,
-                                    color: 'var(--muted)',
-                                }}>
-                                    No recent civic audit events.
-                                </div>
-                            ) : (
-                                audit.recent.map((ev, i) => (
-                                    <AuditRowItem key={`${ev.event_type}-${ev.tick}-${i}`} event={ev} last={i === audit.recent.length - 1} />
-                                ))
-                            )}
-                        </div>
-                    </>
-                ) : null}
-            </div>
-        </div>
-    );
-}
-
-function IntegrityStrip({ integrity }: { integrity: AuditChainResponse['integrity'] }) {
-    const cell = (label: string, value: number | null) => (
-        <div style={{
-            flex: 1, background: 'var(--parchment)', border: '1px solid var(--rule)',
-            borderRadius: 6, padding: '12px 16px',
-        }}>
-            <div style={{
-                fontFamily: mono, fontSize: 9, fontWeight: 600, letterSpacing: '0.10em',
-                textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 4,
-            }}>
-                {label}
-            </div>
-            <div style={{ fontFamily: 'var(--serif)', fontSize: 20, fontWeight: 600, color: 'var(--ink)' }}>
-                {value === null ? '—' : value}
-            </div>
-        </div>
-    );
-    const healthyColor = integrity.healthy ? '#4ade80' : '#f87171';
-    return (
-        <div style={{ display: 'flex', gap: 12, alignItems: 'stretch' }}>
-            {cell('In-Memory', integrity.in_memory_length)}
-            {cell('Persisted Max', integrity.persisted_max_id)}
-            {cell('Divergence', integrity.divergence)}
-            {cell('Threshold', integrity.divergence_threshold)}
-            <div style={{
-                flex: 1, background: 'var(--parchment)', border: '1px solid var(--rule)',
-                borderRadius: 6, padding: '12px 16px', display: 'flex', flexDirection: 'column',
-                justifyContent: 'center',
-            }}>
-                <div style={{
-                    fontFamily: mono, fontSize: 9, fontWeight: 600, letterSpacing: '0.10em',
-                    textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 6,
-                }}>
-                    Integrity
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{
-                        width: 9, height: 9, borderRadius: '50%', background: healthyColor, flexShrink: 0,
-                    }} />
-                    <span style={{
-                        fontFamily: mono, fontSize: 11, fontWeight: 600, letterSpacing: '0.06em',
-                        textTransform: 'uppercase', color: healthyColor,
-                    }}>
-                        {integrity.healthy ? 'Healthy' : 'Diverged'}
-                    </span>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function DidRowItem({ row, last }: { row: DidIssuanceRow; last: boolean }) {
-    const dotColor = row.status === 'active' ? '#4ade80' : '#f87171';
-    return (
-        <div style={{
-            display: 'flex', alignItems: 'center', gap: 12, padding: '11px 20px',
-            borderBottom: last ? 'none' : '1px solid var(--rule)',
-        }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: dotColor, flexShrink: 0 }} />
-            <span style={{ fontFamily: mono, fontSize: 11, color: 'var(--ink)', flex: 1 }} title={row.civic_did}>
-                {truncMid(row.civic_did)}
-            </span>
-            <span style={{ fontFamily: mono, fontSize: 10, color: 'var(--muted)' }}>
-                tick {row.issued_at_tick}
-            </span>
-            <span style={{
-                fontFamily: mono, fontSize: 9, fontWeight: 600, letterSpacing: '0.10em',
-                textTransform: 'uppercase', color: dotColor,
-            }}>
-                {row.status}
-            </span>
-        </div>
-    );
-}
-
-function AuditRowItem({ event, last }: { event: { event_type: string; tick: number }; last: boolean }) {
-    return (
-        <div style={{
-            display: 'flex', alignItems: 'center', gap: 12, padding: '11px 20px',
-            borderBottom: last ? 'none' : '1px solid var(--rule)',
-        }}>
-            <span style={{ fontFamily: mono, fontSize: 11, color: 'var(--ink)', flex: 1 }}>
-                {event.event_type}
-            </span>
-            <span style={{ fontFamily: mono, fontSize: 10, color: 'var(--muted)' }}>
-                tick {event.tick}
-            </span>
-        </div>
-    );
-}
-
-function SummaryCard({ label, value }: { label: string; value: number }) {
-    return (
-        <div style={{
-            flex: 1, background: 'var(--parchment)', border: '1px solid var(--rule)',
-            borderRadius: 6, padding: '16px 20px',
-        }}>
-            <div style={{
-                fontFamily: mono, fontSize: 9, fontWeight: 600, letterSpacing: '0.10em',
-                textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 6,
-            }}>
-                {label}
-            </div>
-            <div style={{
-                fontFamily: 'var(--serif)', fontSize: 28, fontWeight: 600, color: 'var(--ink)',
-            }}>
-                {value}
-            </div>
-        </div>
-    );
-}
-
-function QueueRowItem({ row, last }: { row: RegistrationRow; last: boolean }) {
-    return (
-        <div style={{
-            display: 'flex', alignItems: 'center', gap: 12, padding: '11px 20px',
-            borderBottom: last ? 'none' : '1px solid var(--rule)',
-        }}>
-            <span style={{
-                width: 7, height: 7, borderRadius: '50%',
-                background: STATUS_COLOR[row.status], flexShrink: 0,
-            }} />
-            <span style={{ fontFamily: mono, fontSize: 11, color: 'var(--ink)', flex: 1 }}
-                  title={row.human_did_hash}>
-                {shortHash(row.human_did_hash)}
-            </span>
-            <span style={{ fontFamily: mono, fontSize: 10, color: 'var(--muted)' }}>
-                tick {row.requested_at_tick}
-            </span>
-            {row.reason_code && (
-                <span style={{
-                    fontFamily: mono, fontSize: 9, color: 'var(--muted)',
-                    background: 'rgba(11,18,32,0.04)', borderRadius: 2, padding: '2px 6px',
-                }}>
-                    {row.reason_code}
-                </span>
-            )}
-            <span style={{
-                fontFamily: mono, fontSize: 9, fontWeight: 600, letterSpacing: '0.10em',
-                textTransform: 'uppercase', color: STATUS_COLOR[row.status],
-            }}>
-                {STATUS_LABEL[row.status]}
-            </span>
-        </div>
+        </>
     );
 }

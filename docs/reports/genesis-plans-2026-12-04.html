@@ -1,0 +1,199 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Genesis plans: the live exterior style, and moving wing F's plant to the centre — 2026-12-04</title>
+<meta name="description" content="Two plans for the operator to check: drawing the new exterior style in the live Grid Station View, and moving wing F's 12 plant rooms into four modules round the power plant. Decisions so far, what waits, pictures, steps and checks.">
+<style>
+:root{--bg:#FAF9F5;--surface:#FFFFFF;--ink:#29261B;--muted:#6B6A64;--line:#E6E2D6;--accent:#C96442;--soft:#F3EFE6;
+  --serif:Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#262624;--surface:#2F2F2C;--ink:#F5F4EE;--muted:#B7B5A9;--line:#3E3D38;--accent:#D97757;--soft:#33322E;color-scheme:dark}}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 var(--sans)}
+.wrap{max-width:1180px;margin:0 auto;padding:44px 20px 80px}
+.k{font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3,h4{font-family:var(--serif);font-weight:600;line-height:1.25} h1{font-size:33px;margin:8px 0 6px}
+h2{font-size:24px;margin:44px 0 10px;padding-top:12px;border-top:1px solid var(--line)} h4{margin:10px 0 4px;font-size:15px}
+.muted{color:var(--muted)} .small{font-size:13px} .mono{font-family:var(--mono);font-size:12.5px}
+a{color:var(--accent)} code{font:13px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}
+.answer{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 10px 10px 0;padding:14px 18px;margin:20px 0;font-size:16.5px}
+      .ans{margin:4px 0 8px;padding:6px 10px;border-radius:6px;background:var(--soft);font-size:14px} .ans.open{color:var(--muted)}
+.note{background:var(--soft);border-left:3px solid #B5851F;padding:10px 14px;border-radius:0 8px 8px 0;margin:16px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px} .tile b{display:block;font:600 24px var(--serif)} .tile span{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;background:var(--surface);border:1px solid var(--line)}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top} th{font-weight:600;background:var(--soft)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px} .card p{margin:6px 0}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px} .ch b{font-family:var(--serif);font-size:16.5px} .n{font:12px var(--mono);background:var(--soft);border-radius:999px;padding:1px 8px}
+.ids a{font:11.5px var(--mono);margin-right:6px;text-decoration:none}
+.zhead{display:flex;align-items:center;gap:10px;margin:26px 0 8px} .zhead i{width:12px;height:12px;border-radius:3px;display:inline-block} .zhead b{font-family:var(--serif);font-size:19px}
+.tools{display:flex;gap:10px;align-items:center;margin:10px 0 4px;flex-wrap:wrap} .tools input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-width:280px}
+.wing h3{font-size:16px;margin:18px 0 6px} .cells{display:grid;gap:6px}
+.cell{position:relative;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#0b0e14;cursor:pointer;text-align:left;transition:transform .1s}
+.cell canvas{display:block;width:100%;height:auto} .cell:hover{transform:translateY(-1px);border-color:var(--accent)} .cell.on{outline:2px solid var(--accent);outline-offset:1px} .cell.dim{opacity:.18}
+.cell .cap{position:absolute;left:5px;top:4px;font:10px var(--mono);color:#e6e9ee;text-shadow:0 1px 2px #000}
+.cell .nm{position:absolute;left:5px;bottom:3px;right:5px;font:10.5px var(--sans);color:#cfd6df;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#detail{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;scroll-margin-top:12px}
+#detail h3{font-size:24px;margin:4px 0} .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px} @media (max-width:860px){.dgrid{grid-template-columns:1fr}}
+figure{margin:0} figure canvas{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block} figcaption{font-size:12.5px;color:var(--muted);margin-top:4px} figure.wide{margin-top:14px} .objs{margin:6px 0;padding-left:22px;font-size:14px} table.needs{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0} table.needs th,table.needs td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top} table.needs td.n{text-align:center;font-weight:700;color:var(--accent);white-space:nowrap} .tcell em{display:block;padding:0 8px 7px;font-size:12px;font-style:normal;color:var(--muted);line-height:1.35} .objs li{margin:3px 0} .objs b{text-transform:capitalize} .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px} .tcell{background:none;border:1px solid var(--line);border-radius:8px;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit} .tcell canvas{display:block;width:100%;height:auto;border-radius:8px 8px 0 0} .tcell span{display:block;padding:5px 8px;font-size:12.5px} .tcell small{color:var(--muted)}
+.kv th{width:38%} .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2)}
+.chips{list-style:none;padding:0;margin:4px 0;display:flex;flex-wrap:wrap;gap:6px} .chips li{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12.5px}
+.pal{list-style:none;padding:0} .pal li{margin:6px 0;font-size:13.5px}
+ol.steps li{margin:6px 0}
+svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)} svg .sm{font-size:11px;fill:var(--muted)}
+</style></head><body><div class="wrap">
+<div class="k">Noēsis · Genesis · plans · 2026-12-04 · for the operator to check</div>
+<h1>Genesis plans: the live exterior style, and moving wing F's plant to the centre</h1>
+<div class="answer"><b>In one line:</b> two plans, nothing built yet. <b>A</b> draws the new exterior style in the live Grid Station View without changing any data. <b>C</b> moves wing F's 12 plant rooms into four straight modules round the power plant, rooms unchanged; it waits for the first Mac's ok on the published shape (asked, message #387).</div>
+<div class="tiles">
+<div class="tile"><b>2</b><span>plans (A live exterior, C move wing F's plant)</span></div>
+<div class="tile"><b>5</b><span>decisions made by you today (move to the centre, and the four answers)</span></div>
+<div class="tile"><b>12</b><span>plant rooms to move, each 107.5 &times; 40 &times; 4.5 m, unchanged inside</span></div>
+<div class="tile"><b>1</b><span>wait: the first Mac's ok on the shape change</span></div>
+</div>
+
+<h2>1. What you decided (2026-12-04)</h2>
+<table><tr><th>Question</th><th>Your decision</th></tr>
+<tr><td>Wing F's plant: stay on the wing as public plant, move to the centre, or a hybrid?</td><td><b>Move to the centre</b> (option 2).</td></tr>
+<tr><td>Wing F once its plant has moved</td><td><b>Wing F stays</b>; its 12 parcels are empty shells with no offer and no zone until the Polis zones them (a space's purpose is the Polis's, never assigned: D-V3-40).</td></tr>
+<tr><td>Ids of the moved rooms</td><td><b>New ids</b> P-01-d1 &hellip; P-04-d3, with an old-to-new table; wing F keeps the F ids.</td></tr>
+<tr><td>The Life Support Watch</td><td><b>Stays with the plant</b>, in its module.</td></tr>
+<tr><td>The 616 outer hull hatches</td><td><b>Stay</b>, drawn as flush, low-key docking hatches (the "no doors" rule is for rooms).</td></tr></table>
+<p class="small muted">Already true in the live model (checked): every public, government and police space is in the centre: the Polis chamber and the four Commons in the hub; the Civic Center with the Police desk, the Court and the Treasury on the operations ring; the Immigration Center and the Power Hall in their spheres; the eight base halls round the hub.</p>
+
+<h2>2. Plan C: moving wing F's plant to the centre</h2>
+<h3>Today and proposed</h3>
+<figure class="wide"><canvas id="cToday" width="1400" height="640" style="width:100%"></canvas><figcaption>Today: the power plant section with its sphere and solar racks; wing F (not shown) holds the 12 plant rooms out on the ring of wings.</figcaption></figure>
+<figure class="wide"><canvas id="cPlan" width="1400" height="640" style="width:100%"></canvas><figcaption>Proposed: four plant modules (P-01 &hellip; P-04) round the power plant, joined to the spine by spokes; radiator fins and tanks outside, an amber marker at each module's end.</figcaption></figure>
+<p><b>Why straight modules, not a ring.</b> A 107.5 m room on a ring of 70 m radius would sit about 20 m off flat, more than its hull is deep; a ring that keeps it flat would need about 360 m radius, larger than the wings. Straight modules keep every room flat and its exact size, so its interior moves unchanged: only its place in the station changes.</p>
+<p><b>Where they sit</b> (builder model sizes): along the power plant section, from &minus;392 to &minus;284.5 m on the spine, clear of the power sphere (radius 26 m, centred at &minus;420 m) and the Power Hall; each module 22 to 39.5 m from the spine axis, one at each quarter turn; three decks each, deck 1 the outer floor as on a wing.</p>
+<h3>The 12 rooms: old id, new id, where</h3>
+<table><tr><th>Old id</th><th>New id</th><th>Room</th><th>Where</th></tr><tr><td><code>F-01-d1</code></td><td><code>P-01-d1</code></td><td>Reserve Vault</td><td>module 1 · deck 1 (outer floor)</td></tr><tr><td><code>F-01-d2</code></td><td><code>P-01-d2</code></td><td>Air Plant</td><td>module 1 · deck 2</td></tr><tr><td><code>F-01-d3</code></td><td><code>P-01-d3</code></td><td>Fluid Loop Station</td><td>module 1 · deck 3 (inner)</td></tr><tr><td><code>F-02-d1</code></td><td><code>P-02-d1</code></td><td>Fluid Loop Station</td><td>module 2 · deck 1 (outer floor)</td></tr><tr><td><code>F-02-d2</code></td><td><code>P-02-d2</code></td><td>Water Works</td><td>module 2 · deck 2</td></tr><tr><td><code>F-02-d3</code></td><td><code>P-02-d3</code></td><td>Spares and Logistics Depot</td><td>module 2 · deck 3 (inner)</td></tr><tr><td><code>F-03-d1</code></td><td><code>P-03-d1</code></td><td>Wing Substation</td><td>module 3 · deck 1 (outer floor)</td></tr><tr><td><code>F-03-d2</code></td><td><code>P-03-d2</code></td><td>Data Hall</td><td>module 3 · deck 2</td></tr><tr><td><code>F-03-d3</code></td><td><code>P-03-d3</code></td><td>Air Plant</td><td>module 3 · deck 3 (inner)</td></tr><tr><td><code>F-04-d1</code></td><td><code>P-04-d1</code></td><td>Data Hall</td><td>module 4 · deck 1 (outer floor)</td></tr><tr><td><code>F-04-d2</code></td><td><code>P-04-d2</code></td><td>Reserve Vault</td><td>module 4 · deck 2</td></tr><tr><td><code>F-04-d3</code></td><td><code>P-04-d3</code></td><td>Life Support Watch</td><td>module 4 · deck 3 (inner)</td></tr></table>
+<h3>Steps and checks</h3>
+<table><tr><th>Step</th><th>What</th><th>Check</th><th>State</th></tr>
+<tr><td>1</td><td>Your answers.</td><td>&nbsp;</td><td><b>Done</b> (all four).</td></tr>
+<tr><td>2</td><td>Ask the first Mac: a published-shape change (a new plant-module structure; 12 parcels with new ids and addresses; wing F's parcels unzoned). Asked: may it be published; which zone value the Grid takes for an unzoned parcel; where the id table goes.</td><td>Their written ok on the session stack.</td><td><b>Waiting</b> (message #387).</td></tr>
+<tr><td>3</td><td>Builder model: the plant modules, the parcels' new ids and addresses, the energy areas (the modules' feeders), checker rules (every room inside its module; modules clear of the sphere, the Power Hall and the radiators; spokes present).</td><td>Triple verification, class A (a move that must lose nothing): TLA+ (no parcel or landed part lost or doubled), Lean (rooms inside modules, modules clear of the sphere), generated-input tests at 10 seeds.</td><td>Not started.</td></tr>
+<tr><td>4</td><td>Crew round: move the 12 rooms as they are; rebuild their hull parts on the modules; wing F keeps its hull and its now-empty shells.</td><td>Each room's part count the same before and after; checker 0 failed; verify twice.</td><td>Not started.</td></tr>
+<tr><td>5</td><td>Viewer: draw the modules and spokes.</td><td>Preview screenshots to you before publishing.</td><td>Not started.</td></tr>
+<tr><td>6</td><td>Grid side (first Mac): parcel registry and links follow the new ids.</td><td>Publish order agreed on the stack.</td><td>Not started.</td></tr>
+<tr><td>7</td><td>Publish; live checks twice; wiki (architecture, a decision entry), reports, task log.</td><td>&nbsp;</td><td>Not started.</td></tr></table>
+
+<h2>3. Plan A: the new exterior style in the live Grid Station View</h2>
+<p>Today the live view draws the spine sections as shapes of its own and each wing's modules as plain boxes (the landed exterior blocks). The plan changes only <i>how the viewer draws</i> what is already landed: each block keeps its exact volume and is drawn in its wing's form (A hab pod, B faceted armour pod, C container stack, D banded cylinders, E armoured hall with vents and a fan, F tanks and fins); the spine sections keep the model's sizes and take the new centre shapes; the glass cap on the government core goes; the outer hull hatches stay, flush. No new data, no new part kind and no shape change.</p>
+<table><tr><th>Step</th><th>What</th><th>Check</th></tr>
+<tr><td>1</td><td>Read the session stack; tell the first Mac it is a drawing-only change.</td><td>No deploy of theirs in progress.</td></tr>
+<tr><td>2</td><td>Hull skin per wing.</td><td>Side walls keep their louvres.</td></tr>
+<tr><td>3</td><td>Wing block forms, each inside its block's box.</td><td>Generated-input test: every form inside its box (1,000 cases &times; 2 seeds).</td></tr>
+<tr><td>4</td><td>Spine sections at the model's sizes (and, once C is built, the plant modules).</td><td>Tests: ring sections at the model's hall angles; nothing enters a sphere, the ring's halls or the hub hall.</td></tr>
+<tr><td>5</td><td>Local preview screenshots sent to you.</td><td>Published only on your word.</td></tr>
+<tr><td>6</td><td>Publish; check the live file, the map and the inside file's 401, twice.</td><td>Announced on the session stack.</td></tr>
+<tr><td>7</td><td>Wiki page for the station view's look, a decision entry, the task log.</td><td>&nbsp;</td></tr></table>
+<p><b>State (2026-12-05): plan A is built and published.</b> Builder PR 105; tests P-VIEW-01..03 (1,000 cases &times; 2 seeds each, each shown to fail), full builder suite 687 passed twice; the live page changed by plan A only (its scene.js swapped, proven byte for byte). Wing E's halls still read light grey in full sun (the armour shader brightens the tone); a darker gunmetal needs a shader change. C still waits for the first Mac; once C is built, the plant modules are drawn in the same style.</p>
+
+<h2>4. What waits on whom</h2>
+<table><tr><th>Item</th><th>Waits on</th></tr>
+<tr><td>Plan C, step 2 onward</td><td>The first Mac's ok (message #387).</td></tr>
+<tr><td>Plan A</td><td>Your go-ahead to start.</td></tr>
+<tr><td>Rooms in the live station (themes, no doors)</td><td>The Building Act, written together after you confirm the designs.</td></tr></table>
+<p class="small muted">Sources: the builder model (genesis.ts, hall.ts, energy.ts), the published Genesis file, the space-definitions report and its research notes (EXTERIOR.md). Nothing in the live Genesis model has changed for these plans.</p>
+</div>
+<script>
+(function () {
+  function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return 'rgb(' + r + ',' + g + ',' + b + ')'; };
+
+  function drawCentre(cv, mark, markName, opt) {
+    opt = opt || {};
+    const ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, faces = [], labels = [];
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+    const C = opt.C || [800, -300, 170], T = opt.T || [360, 0, 0], fw = nrm(sub(T, C)), rt = nrm(cross(fw, [0, 0, 1])), up = cross(rt, fw), f = Wc * (opt.f || 0.78);
+    const proj = p => { const q = sub(p, C), z = dot(q, fw); return [Wc / 2 + f * dot(q, rt) / z, Hc / 2 - f * dot(q, up) / z, z]; };
+    const LGT = nrm([0.35, 0.45, 0.82]);
+    function face(pts, col, hint, opt) {
+      let n = nrm(cross(sub(pts[1], pts[0]), sub(pts[pts.length - 1], pts[0]))); const cen = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
+      if (dot(n, sub(cen, hint)) < 0) n = n.map(v => -v);
+      if (dot(n, sub(C, cen)) <= 0) return;
+      faces.push({ pts, col, n, depth: dot(sub(cen, C), fw), glow: opt && opt.glow });
+    }
+    const rot = (x, rho, t, th) => [x, rho * Math.cos(th) - t * Math.sin(th), rho * Math.sin(th) + t * Math.cos(th)];
+    function cyl(x0, x1, r, n, colFn, yc = 0, zc = 0) {      // a cylinder along x
+      const P = (x, a) => [x, yc + r * Math.cos(a), zc + r * Math.sin(a)];
+      for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, c = typeof colFn === 'function' ? colFn(i, a0) : colFn; face([P(x0, a0), P(x1, a0), P(x1, a1), P(x0, a1)], c, [(x0 + x1) / 2, yc, zc]); }
+      const cap = (x, hx) => { const pts = []; for (let i = 0; i < n; i++) pts.push(P(x, i / n * Math.PI * 2)); face(pts, typeof colFn === 'function' ? colFn(-1, 0) : colFn, [hx, yc, zc]); };
+      cap(x0, x0 + 1); cap(x1, x1 - 1);
+    }
+    function torus(xc, R, r, nu, nv, colFn) {
+      const P = (u, v) => [xc + r * Math.sin(v), (R + r * Math.cos(v)) * Math.cos(u), (R + r * Math.cos(v)) * Math.sin(u)];
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const u0 = i / nu * Math.PI * 2, u1 = (i + 1) / nu * Math.PI * 2, v0 = j / nv * Math.PI * 2, v1 = (j + 1) / nv * Math.PI * 2;
+        const c = colFn(i, j, (u0 + u1) / 2, (v0 + v1) / 2); face([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], c.col || c, [xc, R * Math.cos((u0 + u1) / 2), R * Math.sin((u0 + u1) / 2)], { glow: c.glow }); }
+    }
+    function sphere(xc, r, nu, nv, colFn) {
+      const P = (u, v) => [xc + r * Math.cos(v), r * Math.sin(v) * Math.cos(u), r * Math.sin(v) * Math.sin(u)];
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const u0 = i / nu * Math.PI * 2, u1 = (i + 1) / nu * Math.PI * 2, v0 = j / nv * Math.PI, v1 = (j + 1) / nv * Math.PI; face([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], colFn(i, j), [xc, 0, 0]); }
+    }
+    function box(x0, x1, r0, r1, t0, t1, th, col, opt) {    // a block standing out from the spine at angle th
+      const v = [[x0, r0, t0], [x1, r0, t0], [x1, r1, t0], [x0, r1, t0], [x0, r0, t1], [x1, r0, t1], [x1, r1, t1], [x0, r1, t1]].map(p => rot(p[0], p[1], p[2], th)), h = rot((x0 + x1) / 2, (r0 + r1) / 2, (t0 + t1) / 2, th);
+      [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]].forEach(q => face(q.map(k => v[k]), col, h, opt));
+    }
+    // ---- radiators (-600..-420): the spine's tail with four radiator fins
+    cyl(-600, -420, 9, 16, '#9ea4ab');
+    for (let k = 0; k < 4; k++) box(-590, -430, 9, 70, -0.8, 0.8, Math.PI / 4 + k * Math.PI / 2, '#d9dcdf');
+    // ---- power plant (-420..-250): its sphere, the section, and solar array racks on four struts (3rd image)
+    cyl(-420, -250, 16, 20, (i) => i % 5 === 0 ? '#4a5058' : '#c9ccd0');
+    sphere(-420, 26, 20, 12, (i, j) => (i + j) % 7 === 0 ? '#4a5058' : '#d6d9dc');
+    if (!opt.plant) { for (let k = 0; k < 4; k++) { const th = k * Math.PI / 2 + Math.PI / 4; box(-380, -376, 16, 64, -1, 1, th, '#8d9298'); for (let m = 0; m < 3; m++) box(-410 + m * 46, -370 + m * 46, 66, 67, -18, 18, th, '#1f3354', { glow: false }); } }
+    else for (let k = 0; k < 4; k++) {   // the four plant modules (plan C): one per former wing-F section, three decks, rooms 107.5 x 40 m
+      const th = k * Math.PI / 2, x0 = -392, x1 = -284.5;
+      box(x0, x1, 22, 39.5, -20, 20, th, '#d3d6d8');
+      for (const r of [27.8, 33.6]) box(x0 - 0.3, x1 + 0.3, r - 0.25, r + 0.25, -20.3, 20.3, th, '#596069');
+      for (const xs of [-372, -305]) box(xs - 2, xs + 2, 16, 22, -3, 3, th, '#8d9298');
+      for (let m = 0; m < 6; m++) box(x0 + 8 + m * 16, x0 + 9 + m * 16, 39.5, 50, -14, 14, th, '#c9ccd0');
+      for (const t of [-9, 9]) { const yc = 42 * Math.cos(th) - t * Math.sin(th), zc = 42 * Math.sin(th) + t * Math.cos(th); cyl(x0 + 4, x0 + 30, 2.4, 14, '#f1f1ef', yc, zc); }
+      box(x1 - 6, x1 - 2, 39.5, 41, -18, 18, th, '#e07a4a', { glow: true });
+    }
+    // ---- hub (-250..250): the central cylinder (the Polis chamber inside), docking collars, service block clusters (3rd image), wing joins
+    cyl(-250, 250, 19, 28, (i) => i % 7 === 0 ? '#3d434b' : i % 2 ? '#e4e5e6' : '#d3d5d8');
+    for (const xc of [-238, -150, 0, 150, 238]) cyl(xc - 5, xc + 5, 23, 28, '#3d434b');
+    for (let k = 0; k < 6; k++) { const th = k * Math.PI / 3 + Math.PI / 6; for (let m = 0; m < 3; m++) box(-120 + m * 40, -92 + m * 40, 19, 27 + 4 * (m % 2), -6, 6, th, '#4a5058'); }
+    for (let k = 0; k < 6; k++) { const th = k * Math.PI / 3, xw = k % 2 === 0 ? -230 : 230; box(xw - 12, xw - 6, 19, 110, -3, 3, th, '#9aa1ab'); box(xw + 6, xw + 12, 19, 110, -3, 3, th, '#9aa1ab'); box(xw - 16, xw + 16, 110, 116, -22, 22, th, '#596069'); }
+    // ---- operations ring (250..400): a thick armoured torus with panel bands and lit strips; three marked hall sections (3rd image)
+    const ring = (i, j, u, v) => { const deg = (u * 180 / Math.PI + 360) % 360, hall = [0, 90, 180].find(a => Math.min(Math.abs(deg - a), 360 - Math.abs(deg - a)) < 14);
+      if (hall !== undefined) return j === 0 ? { col: '#6fd8ff', glow: true } : (j % 2 ? '#e8e6e1' : '#dcdad4');
+      if (j === 0 && i % 3 === 0) return { col: '#ff9a4a', glow: true };
+      return i % 2 ? '#3b4149' : (j % 4 === 1 ? '#555c66' : '#454b54'); };
+    torus(325, 48, 11, 96, 14, ring);
+    for (const th of [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4]) box(319, 331, 16, 38, -3, 3, th, '#596069');
+    cyl(250, 400, 16, 20, (i) => i % 4 === 0 ? '#3d434b' : '#cfd2d5');
+    // ---- government core (400..600): a layered disc of stepped decks round the Immigration sphere, docking arms (2nd image)
+    cyl(400, 600, 14, 20, '#cfd2d5');
+    [[470, 482, 78, '#cfc9bf'], [482, 494, 64, '#dcd6cc'], [494, 506, 50, '#e6e1d8'], [506, 516, 38, '#efebe4']].forEach(([a, b, r, c]) => cyl(a, b, r, 36, (i) => i % 6 === 0 ? '#b08a5a' : c));
+    sphere(530, 23, 22, 12, (i, j) => j > 8 ? '#e9e6e0' : (i % 4 === 0 ? '#b08a5a' : '#f1eee8'));
+    for (let k = 0; k < 4; k++) { const th = k * Math.PI / 2 + Math.PI / 4; box(474, 486, 78, 128, -5, 5, th, '#8d9298'); box(470, 490, 128, 136, -9, 9, th, '#3d434b'); }
+    for (let k = 0; k < 12; k++) box(469, 471, 74, 80, -2, 2, k * Math.PI / 6, '#ff9a4a', { glow: true });
+    // ---- paint far to near
+    faces.sort((a, b) => b.depth - a.depth);
+    const sky = ctx.createRadialGradient(Wc * 0.6, Hc * 0.3, 0, Wc * 0.6, Hc * 0.3, Wc); sky.addColorStop(0, '#0f1420'); sky.addColorStop(1, '#03050a'); ctx.fillStyle = sky; ctx.fillRect(0, 0, Wc, Hc);
+    for (let i = 0; i < 220; i++) { const x = (fnv('cs' + i) % 10000) / 10000 * Wc, y = (fnv('cy' + i) % 10000) / 10000 * Hc; ctx.fillStyle = 'rgba(220,230,255,' + (0.2 + (fnv('cb' + i) % 100) / 160) + ')'; ctx.fillRect(x, y, 1, 1); }
+    for (const fc of faces) {
+      const q = fc.pts.map(proj); if (q.some(p => p[2] <= 1)) continue;
+      const k = fc.glow ? 1 : 0.34 + 0.72 * Math.max(0, dot(fc.n, LGT)) + 0.12 * Math.max(0, -dot(fc.n, fw));
+      ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+      ctx.fillStyle = fc.glow ? fc.col : shade(fc.col, Math.min(1.25, k)); ctx.fill(); ctx.strokeStyle = fc.glow ? fc.col : 'rgba(0,0,0,.18)'; ctx.lineWidth = 0.6; ctx.stroke();
+    }
+    // ---- labels
+    const lab = (p, text, sub2) => { const q = proj(p); ctx.save(); ctx.fillStyle = 'rgba(236,234,228,.95)'; ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 7); ctx.fill(); ctx.font = '600 ' + Math.round(Wc / 75) + 'px ui-sans-serif,system-ui,sans-serif'; ctx.fillText(text, q[0] + 8, q[1] - 4); if (sub2) { ctx.font = Math.round(Wc / 105) + 'px ui-sans-serif,system-ui,sans-serif'; ctx.fillStyle = 'rgba(200,205,212,.9)'; ctx.fillText(sub2, q[0] + 8, q[1] + Wc / 80); } ctx.restore(); };
+    lab([-420, 0, 30], 'power plant', opt.plant ? 'Power Hall in the sphere' : 'Power Hall in the sphere; solar racks');
+    if (opt.plant) lab([-338, 0, 48], 'plant modules P-01 \u2026 P-04', '12 rooms from wing F, 3 decks each');
+    lab([0, 0, 34], 'hub', 'Polis chamber and the four Commons');
+    lab([325, 58, 6], 'Civic Center (0°, far side)'); lab([325, 0, 62], 'Court (90°)'); lab([325, -58, -6], 'Treasury (180°)');
+    lab([520, 0, 90], 'government core', 'Immigration Center; arrivals dock at the arms');
+    if (mark) { const q = proj(mark); ctx.save(); ctx.strokeStyle = '#C96442'; ctx.lineWidth = 4; ctx.shadowColor = '#C96442'; ctx.shadowBlur = 16;
+      for (const r of [14, 26]) { ctx.beginPath(); ctx.arc(q[0], q[1], r * Wc / 1400, 0, 7); ctx.stroke(); }
+      ctx.shadowBlur = 0; ctx.fillStyle = '#C96442'; ctx.fillRect(q[0] + 30 * Wc / 1400, q[1] - 34 * Wc / 1400, ctx.measureText(markName || '').width * 1.9 + 24, 34 * Wc / 1400);
+      ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(Wc / 60) + 'px ui-sans-serif,system-ui,sans-serif'; ctx.fillText(markName || '', q[0] + 40 * Wc / 1400, q[1] - 10 * Wc / 1400); ctx.restore(); }
+  }
+
+  drawCentre(document.getElementById('cToday'), null, null, { C: [-90, -250, 340], T: [-350, 0, 0], f: 1.0 });
+  drawCentre(document.getElementById('cPlan'), null, null, { C: [-90, -250, 340], T: [-350, 0, 0], f: 1.0, plant: true });
+})();
+</script>
+</body></html>

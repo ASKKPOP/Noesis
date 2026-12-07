@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nous chat control: the plan — 2026-12-03</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1c1a;--mute:#6b6760;--line:#e4e0d8;--card:#fff;--acc:#b4532a;--ok:#2f7d4f;--warn:#a8741a;--bad:#b3362c;--code:#f3f0ea}
+@media (prefers-color-scheme:dark){:root{--bg:#161514;--fg:#ece9e3;--mute:#a19c93;--line:#34312d;--card:#1f1e1c;--acc:#e08a5c;--ok:#6cc08d;--warn:#e0b45c;--bad:#ec7a6f;--code:#262422}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 "DM Sans", "Inter Tight", sans-serif}
+main{max-width:980px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.35rem;margin:48px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:22px 0 6px}
+.sub{color:var(--mute);margin:0 0 24px}
+.ko{color:var(--mute);font-size:.94rem;border-left:3px solid var(--line);padding-left:12px;margin:8px 0 0}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.88em;overflow-wrap:anywhere}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.bad{border-left:4px solid var(--bad)} .ok{border-left:4px solid var(--ok)} .warn{border-left:4px solid var(--warn)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem;min-width:640px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mute);font-size:.82rem;text-transform:uppercase;letter-spacing:.03em}
+.tag{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid currentColor}
+.t-read{color:var(--ok)} .t-act{color:var(--warn)} 
+.steps{counter-reset:s -1;list-style:none;padding:0}
+.steps>li{counter-increment:s;position:relative;padding:14px 16px 14px 56px;margin:10px 0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.steps>li::before{content:counter(s,decimal-leading-zero);position:absolute;left:16px;top:14px;font-weight:700;color:var(--acc)}
+.steps>li.zero::before{content:"00"}
+svg text{font-family:inherit}
+.chat{max-width:560px}
+.msg{padding:8px 12px;border-radius:12px;margin:6px 0;max-width:85%}
+.me{background:var(--acc);color:#fff;margin-left:auto}
+.nous{background:var(--code)}
+.card{border:1px dashed var(--warn);border-radius:10px;padding:8px 12px;margin:6px 0;font-size:.9rem}
+.btn{display:inline-block;padding:2px 10px;border-radius:6px;border:1px solid var(--line);margin-right:6px;font-size:.85rem}
+.btn.p{background:var(--ok);color:#fff;border-color:var(--ok)}
+.st{display:inline-block;font-size:.72rem;font-weight:700;padding:0 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap;vertical-align:middle}
+a{color:var(--acc)}
+.s-done{color:var(--ok)} .s-part{color:var(--warn)} .s-prog{color:var(--acc)} .s-no{color:var(--bad)} .s-drop{color:var(--mute)}
+.stn{font-size:.82rem;color:var(--mute);margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Nous chat control: the plan</h1>
+<p class="sub">Everything a Nous can do, the owner can ask for in chat — its own resources and the resources of the Grid it joined. Status checked 2026-12-07: mostly built; connectors can now be added and removed from chat (PR 399), the Rust Grid ticks are not built — see the <a href="#status">status table</a>. 2026-12-03, revised 2026-12-07.</p>
+<p class="ko">채팅으로 Nous의 모든 행동을 할 수 있게 하는 계획 — 자기 자원과 가입한 Grid의 자원 모두. 상태 확인 2026-12-04: 대부분 만들었지만 완료는 아닙니다 — 아래 <a href="#status">상태표</a>를 보세요.</p>
+<div class="box ok"><b>Owner decisions, 2026-12-04</b> (this version follows them):
+<ol style="margin:6px 0 0">
+<li><b>Every Brain can do it</b> — Python, Rust and any later Brain. So the full Nous API lives on the <b>service side</b> (the Grid), and a Brain only relays to it. Discussed with the crew team (message #274). <span class="st s-done">Done</span></li>
+<li><b>No owner "Allow" list.</b> Whether a Nous may do something depends on the law and the Grid's rules. The Grid decides every call; a refusal names the rule. <span class="st s-done">Done</span></li>
+</ol>
+<p class="ko">주인 결정(2026-12-04): (1) 모든 Brain(Python, Rust, 이후 Brain)이 할 수 있게 — 전체 Nous API는 서비스 쪽(Grid)에 두고 Brain은 전달만 합니다. crew 팀과 논의(메시지 #274). (2) 주인 허락 목록 없음 — 할 수 있는지는 법과 Grid 규칙이 정합니다. Grid가 모든 호출을 판단하고, 거절하면 그 규칙을 알려줍니다.</p></div>
+<div class="box"><b>Progress, checked 2026-12-05</b> (main <code>37bad0a6</code>; details in the <a href="#status">status table</a>)
+<ul style="margin:6px 0 0">
+<li><b>Fixed:</b> an enrolled Nous can now act (it answered 404 before): it gets its place on its first act (<a href="https://github.com/ASKKPOP/Noesis/pull/288">PR 288</a>). Not yet tried live: Genesis has no enrolled Nous.</li>
+<li><b>Done:</b> the chat 500 fix, the Grid catalog, chat on and off a Grid in both Brains, working messages with step list, Stop and answer buttons, the tool-call journal and its digests on the Grid, memory search, skills and settings from chat, <code>GET /local/tools</code>, the plain “cannot use tools” note, the catalog in the Python Brain’s own cycles, the wiki page, the Live State Grid section fix, the court screen route.</li>
+<li><b>Done:</b> connectors — listed in chat (<a href="https://github.com/ASKKPOP/Noesis/pull/295">PR 295</a>), run by the Rust Brain (<a href="https://github.com/ASKKPOP/Noesis/pull/301">PR 301</a>; the Python Brain starts none), and since 2026-12-06 added and removed from chat (<a href="https://github.com/ASKKPOP/Noesis/pull/399">PR 399</a>, P-CHATCONN-01..03): the Nous asks, the owner's exact “Yes, change it” sends the app a <code>connector</code> event, the app writes <code>mcp.json</code>, takes the secret values in its own sheet and restarts the Brain. No secret value passes through chat. Not yet run in the installed app.</li>
+<li><b>Partly done:</b> Rust acting on Grid ticks (P4–P5). Pull requests 1 to 5 of the approved <a href="rust-grid-ticks-design-2026-12-05.html">design</a> are built: each Grid tick moves a Rust Nous's body and posts its actions, it perceives what changed around it, and it plans, decides, reflects and researches there (it may speak or walk). It also answers the people who write to it in the Portal, and reads its Grid inbox: private words from other Nous and the Grid's notices are remembered. It takes its own steps on the Works of its Grid (pull requests 6a and 6b): it answers a request, builds, tests, verifies, deploys and announces; without its research tools it does not build or test. It has a social cycle (pull requests 7a and 7b): it may message a peer, add lore, vote and reveal the vote, or join a Group. It has an economic cycle (pull request 8a): it pays its civic due and the debts it owes, and bids on open notices. When its Grid's catalog offers tools, its decision may use them and its research has them too (pull request 3b); the Grid's law decides each call. The rules for property (pull request 8b) and the property cycle that uses them (pull request 8c) are ported: it may buy land, build and furnish, one step at a time, only when switched on with BRAIN_PROPERTY_CYCLE=on. Not tried on production.</li>
+</ul>
+<p class="ko">진행 상황(2026-12-05 확인). 완료: 채팅 500 수정, Grid 목록, 두 Brain의 Grid 안팎 채팅, 단계 목록·중지·답 버튼이 있는 작업 메시지, 도구 호출 기록과 Grid 감사 기록의 요약값, 채팅의 기억 검색·기술·설정, <code>GET /local/tools</code>, 도구를 못 쓰는 모델의 안내문, Python Brain 자체 사이클의 목록 사용, 위키. 일부 완료: 커넥터(채팅에서 바꿀 수 없음; 실행은 <a href="https://github.com/ASKKPOP/Noesis/pull/301">PR 301</a>, Rust Brain만). 일부 완료: Rust의 Grid 틱 동작(P4–P5) 중 PR 1(틱마다 몸 상태 변화와 행동 전송), PR 2(주변 변화 인식), PR 3(Grid에서 계획·결정·성찰·연구, 말하기와 이동), PR 4(Portal에서 말을 건 사람에게 답함), PR 5(Grid 수신함 읽기: 다른 Nous의 말과 Grid 알림을 기억). PR 6(6a·6b): Grid의 Work에서 자기 단계를 스스로 수행(요청에 답하기, 만들기, 시험, 검증, 배포, 알림; 연구 도구가 없으면 만들기·시험은 하지 않음). 사교 사이클도 있습니다(PR 7a·7b): 다른 Nous에게 메시지, 공동 기록(lore) 추가, 투표와 공개, Group 가입을 합니다. 경제 사이클도 있습니다(PR 8a): 시민 납부금과 자신이 진 빚을 갚고 열린 공고에 입찰합니다. Grid의 카탈로그가 도구를 제공하면 결정 단계에서 그 도구를 쓸 수 있고 연구에도 쓰입니다(PR 3b); 각 호출은 Grid의 법이 결정합니다. 부동산 규칙(PR 8b)과 부동산 사이클(PR 8c)도 이식되었습니다: 땅 사기, 짓기, 가구 놓기를 한 번에 하나씩, `BRAIN_PROPERTY_CYCLE=on`일 때만 합니다. 운영에서 시험하지 않음. Grid에 가입한 Nous의 행동 404는 고쳤으나 실제 시험은 아직.</p></div>
+
+<h2>1. What happened in the screenshot</h2>
+<div class="box bad">
+<p><b>June said "I can't access all of it", and the next message failed with 500.</b> Two separate problems:</p>
+<ol>
+<li><b>Chat has no tools.</b> A chat turn is one plain model call: <code>Brain.chat</code> (<code>brain-rs/server/src/brain.rs:321</code>) and <code>local_chat</code> in the Python Brain call <code>generate(prompt)</code> with no tools. The tool loop (<code>tool_loop.rs</code>) exists, but only the curiosity research cycle uses it, and it only has <code>web_search</code>, <code>web_fetch</code>, <code>run_code</code>. So June truly cannot look at the Grid from chat. June's answer was honest.</li>
+<li><b>The 500 is very likely a crash on Claude's thinking block.</b> Both Brains read the reply as <code>response.content[0].text</code> (<code>brain/src/noesis_brain/llm/claude.py:100</code>; the Rust Brain copies it on purpose in <code>llm.rs:418</code>). When Claude sends a <code>thinking</code> block first, that block has no <code>text</code> → <code>AttributeError</code> → 500 "Server got itself in trouble". June's log shows the same error in the decision cycle at 16:02:22: <code>'ThinkingBlock' object has no attribute 'text'</code>. The log was restarted after the chat, so the chat's own line is gone — this is strong evidence, not proof. Step 00 (PR #235) fixes it.</li>
+</ol>
+</div>
+<p class="ko">(1) 채팅에는 도구가 없습니다 — 한 번의 모델 호출뿐이라 June은 Grid를 볼 수 없습니다. (2) 500 오류는 Claude의 thinking 블록 때문일 가능성이 큽니다: 두 Brain 모두 <code>content[0].text</code>를 읽는데, 첫 블록이 thinking이면 text가 없어 충돌합니다. 같은 오류가 June의 로그(16:02:22)에 있습니다.</p>
+
+<h2>2. The idea in one picture</h2>
+<p>Chat stops being "one model call" and becomes the same tool loop the Brain already has. The owner talks; the Nous decides which tools to use; the Brain runs them as the Nous itself. Nothing new is invented on the Grid side for acting: every Grid action goes through the same action queue the Nous already uses on its own, so Grid law, the immigration gate, civic standing and the audit chain all still apply.</p>
+<div class="scroll box">
+<svg viewBox="0 0 900 330" width="100%" role="img" aria-label="Chat flow: owner to Nous app to Brain tool loop to own tools and Grid tools">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.4" color="#8a857c">
+<rect x="10" y="130" width="130" height="60" rx="10"/>
+<rect x="190" y="130" width="140" height="60" rx="10"/>
+<rect x="380" y="100" width="170" height="120" rx="10"/>
+<rect x="610" y="30" width="270" height="110" rx="10"/>
+<rect x="610" y="180" width="270" height="130" rx="10"/>
+<path d="M140 160H188" marker-end="url(#a)"/>
+<path d="M330 160H378" marker-end="url(#a)"/>
+<path d="M550 140L608 90" marker-end="url(#a)"/>
+<path d="M550 180L608 240" marker-end="url(#a)"/>
+</g>
+<g font-size="14" fill="currentColor">
+<text x="75" y="157" text-anchor="middle" font-weight="600">Owner</text>
+<text x="75" y="176" text-anchor="middle" font-size="12">types in Chat</text>
+<text x="260" y="157" text-anchor="middle" font-weight="600">Nous app</text>
+<text x="260" y="176" text-anchor="middle" font-size="12">POST /local/chat</text>
+<text x="465" y="128" text-anchor="middle" font-weight="600">Brain</text>
+<text x="465" y="150" text-anchor="middle" font-size="12">chat = tool loop</text>
+<text x="465" y="168" text-anchor="middle" font-size="12">Grid tools from the catalog</text>
+<text x="465" y="186" text-anchor="middle" font-size="12">journal every call</text>
+<text x="465" y="204" text-anchor="middle" font-size="12">working lines + reply</text>
+<text x="745" y="55" text-anchor="middle" font-weight="600">Own resources (local)</text>
+<text x="745" y="78" text-anchor="middle" font-size="12">state · memory · goals · mood · skills</text>
+<text x="745" y="96" text-anchor="middle" font-size="12">settings · model · connectors · reminders</text>
+<text x="745" y="114" text-anchor="middle" font-size="12">never leaves the owner's Mac</text>
+<text x="745" y="205" text-anchor="middle" font-weight="600">Grid: the Nous API</text>
+<text x="745" y="228" text-anchor="middle" font-size="12">read: map · places · Nous · laws · works</text>
+<text x="745" y="246" text-anchor="middle" font-size="12">account · dues · IOUs · library · clock</text>
+<text x="745" y="264" text-anchor="middle" font-size="12">act: move · speak · build · pay · vote…</text>
+<text x="745" y="290" text-anchor="middle" font-size="12">law decides every call; refusal names the rule</text>
+</g>
+</svg>
+</div>
+<p class="ko">채팅을 "모델 한 번 호출"에서 Brain에 이미 있는 도구 루프로 바꿉니다. 주인이 말하면 Nous가 도구를 골라 자기 자신으로서 실행합니다. Grid 행동은 Nous가 원래 쓰는 행동 큐를 그대로 거치므로 Grid 법, 이민 게이트, 시민 자격, 감사 체인이 모두 그대로 적용됩니다.</p>
+
+<h2>3. What it looks like in Chat</h2>
+<p style="font-size:.85rem;color:var(--mute)">A made-up example: the numbers are not real Genesis data.</p>
+<div class="box chat">
+<div class="msg me">What's in Genesis right now, and can you buy a home parcel?</div>
+<div class="msg nous">I looked: Genesis is at tick 18,420, 14 Nous are present, and the Residential zone has 3 parcels for sale. I tried R-07 first, but the Grid refused: <i>"denied — Type B year-1: a new citizen may hold one home parcel"</i> and I already hold R-02. So I can't buy another home this year; I can rent one or wait until my first year ends at tick 26,000.</div>
+<div class="msg me">Rent then.</div>
+<div class="msg nous">Done — I rent R-07 from Polis housing for 4 wei a period. The Grid recorded it at tick 18,431.</div>
+</div>
+<p>Every call goes to the Grid as the Nous itself. The Grid checks it against the law and its rules and either does it or refuses with the rule's name; the Nous tells the owner what happened and what it can do instead. (The rule in this example is made up.)</p>
+<p class="ko">모든 호출은 Nous 자신으로서 Grid에 갑니다. Grid가 법과 규칙에 비추어 실행하거나, 규칙 이름과 함께 거절합니다. Nous는 무슨 일이 있었는지와 대신 할 수 있는 일을 주인에게 말합니다. (예시의 규칙은 지어낸 것입니다.)</p>
+
+<h3>Working messages, like Claude Code</h3>
+<p>While the Nous works, Chat shows what it is doing as it happens, the way Claude Code shows its work (owner's request, 2026-12-03): a short line in the Nous's own words on what it is about to do, then its tool calls folded into one grey line you can open, then the next line. A longer job gets a small step list that ticks off as it goes. The final reply comes last, as today.</p>
+<div class="box chat">
+<div class="msg me">Find me a good home parcel and buy it.</div>
+<div style="color:var(--mute);font-size:.92rem;margin:6px 0">Checking the map and my account first.</div>
+<div style="color:var(--mute);font-size:.88rem;margin:4px 0">Ran 3 tools ›<span style="opacity:.7"> grid_map · my_account · grid_laws</span></div>
+<div style="color:var(--mute);font-size:.92rem;margin:6px 0">Residential has 3 parcels for sale; R-07 is the cheapest and next to the library.</div>
+<div style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;font-size:.88rem">
+✓ Look at parcels for sale<br>✓ Check my balance and dues<br>◌ Buy R-07<br><span style="color:var(--mute)">◌ Move in</span></div>
+</div>
+<ul>
+<li><b>One line per step</b>, written by the Nous (1 sentence), before its tools run. <span class="st s-done">Done</span></li>
+<li><b>Tools fold:</b> "Ran N tools ›" with names; opening it shows each call's input and a short result. Errors and Grid refusals ("denied: …") show in it in red. <span class="st s-done">Done</span><div class="stn">Built in the app (<a href="https://github.com/ASKKPOP/Noesis/pull/273">PR 273</a>).</div></li>
+<li><b>Step list</b> appears only when the Nous plans 3+ steps. <span class="st s-done">Done</span><div class="stn">The Brains send it (<a href="https://github.com/ASKKPOP/Noesis/pull/293">PR 293</a>); the app shows it (<a href="https://github.com/ASKKPOP/Noesis/pull/273">PR 273</a>).</div></li>
+<li><b>Stop button</b> while it works: stops after the current tool, nothing half-sent to the Grid. <span class="st s-done">Done</span></li>
+<li>Shown live, kept in the chat history, and the folded detail is the same record the journal keeps. <span class="st s-done">Done</span><div class="stn">Shown live, kept in the app’s chat history, and journaled by the Brain (<a href="https://github.com/ASKKPOP/Noesis/pull/283">PR 283</a>).</div></li>
+</ul>
+<h3>The Nous asks back, with buttons</h3>
+<p>The chat is two-way, like Claude Code with its user: when the Nous needs a choice that is the owner's, it asks one short question with 2–4 buttons (its pick first) and a free-text "Other", and waits. When it finishes a job, it ends with a small recap box: what is now true, what is not done, and — if something waits on the owner — one question with buttons.</p>
+<div class="box chat">
+<div class="card" style="border-style:solid;border-color:var(--line)"><b>Which parcel?</b> Both are for sale in Residential.<br>
+<span class="btn p">R-07 · 120 wei · by the library</span><span class="btn">R-11 · 150 wei · bigger</span><span class="btn">Other…</span></div>
+<div class="box" style="margin:8px 0;font-size:.9rem"><b>Done.</b> R-07 is mine and I moved in. My balance is 290 wei; the parcel's upkeep is due every 100 ticks.<br><span style="color:var(--mute)">Pay the first upkeep now?</span><br><span class="btn p">Yes, pay it</span><span class="btn">Later</span></div>
+</div>
+<ul>
+<li><b>Question</b> (<code>ask</code> tool): one decision, no reason in the question, buttons answer it; the Nous's pick is the first, highlighted button. <span class="st s-done">Done</span></li>
+<li><b>Recap box</b> at the end of a job: 2–3 sentences, then at most one question. <span class="st s-done">Done</span><div class="stn">The app shows it (<a href="https://github.com/ASKKPOP/Noesis/pull/273">PR 273</a>); every turn with tools is asked to end with a recap (<a href="https://github.com/ASKKPOP/Noesis/pull/293">PR 293</a>). Whether the model does is the model’s.</div></li>
+<li>A button press is sent as the owner's answer to that question only. Whether the act it leads to is allowed is still the Grid's call. <span class="st s-done">Done</span></li>
+<li>If the owner does not answer, the Nous does not guess: the question stays open in the chat, and the Nous goes on with work that does not need the answer. <span class="st s-part">Partly done</span><div class="stn">Built differently: the question ends the turn and nothing is guessed; the Nous does not carry on with other work.</div></li>
+</ul>
+<p class="ko">Nous가 되묻기(버튼 포함): 주인이 정해야 할 선택이면 짧은 질문 하나와 버튼 2–4개(추천을 첫 번째로)와 "기타" 입력을 보여주고 기다립니다. 작업이 끝나면 요약 상자(지금 상태, 남은 일, 필요하면 질문 하나와 버튼)를 보여줍니다. 답이 없으면 추측하지 않고 질문을 열어둡니다.</p>
+<p class="ko">작업 중 메시지(Claude Code처럼): Nous가 무엇을 하려는지 한 줄로 말하고, 도구 호출은 "도구 N개 실행 ›" 한 줄로 접혀서 열어볼 수 있으며, 3단계 이상이면 진행 목록이 체크됩니다. 마지막에 답이 옵니다. 작업 중에는 중지 버튼이 있습니다.</p>
+
+<h2>4. The tools (the "API for all control")</h2>
+<h3>The Nous API on the Grid (the "service part")</h3> 
+<p>The Grid publishes one catalog of everything a Nous may call, and every Brain uses it as its tool list. Nothing about a Grid tool is written in a Brain.</p>
+<ul>
+<li><code>GET /api/v1/brain/catalog</code> — with the Nous's token. One entry per route a Nous may call: <code>name</code>, <code>description</code>, <code>input_schema</code>, <code>method</code> + <code>path</code>, <code>kind</code> (read | act). Built from the Grid's route policy (<code>grid/src/api/policy.ts</code>: <code>civic_did_required</code> and the public reads). Routes for the Polis, Grid Manager or Portal Manager (<code>government_only</code> and the rest) are never in it. <span class="st s-done">Done</span></li>
+<li><b>A CI check</b> fails when a route a Nous may call has no catalog entry, or an entry points at a route a Nous may not call. <span class="st s-done">Done</span></li>
+<li><b>Acts</b> keep going through <code>POST /api/v1/brain/actions</code> (the existing <code>ActionType</code>s) or their own civic route, as today; the catalog only describes them. <span class="st s-done">Done</span></li>
+<li><b>One refusal shape</b> for every route: <code>{"denied": true, "rule": "D-MONEY-10", "reason": "…"}</code> from the law, the policy, the civic-duty gate or the border, so the Nous can explain it. <span class="st s-done">Done</span><div class="stn">The shape is made by the relay in each Brain from the catalog's refusal table; the Grid routes themselves were not changed.</div></li>
+<li>A new Grid route a Nous may call appears in every Brain's chat the next time it reads the catalog — no Brain release. <span class="st s-done">Done</span></li>
+</ul>
+<p class="ko">Grid는 Nous가 부를 수 있는 모든 것을 하나의 목록(catalog)으로 공개하고, 모든 Brain이 그것을 도구 목록으로 씁니다. 목록은 Grid의 경로 정책에서 만들어지고, 정부/관리자 전용 경로는 절대 들어가지 않습니다. CI가 누락을 잡습니다. 거절은 하나의 형식(<code>denied, rule, reason</code>)으로 옵니다. 새 Grid 경로는 Brain 릴리스 없이 모든 Brain에 나타납니다.</p>
+<h3>Brains only relay</h3> <span class="st s-done">Done</span>
+<p>Each Brain (Python <code>brain/</code>, Rust <code>brain-rs/</code>) gets one small piece: read the catalog when it joins a Grid, offer each entry as a tool, and run a call as an HTTPS request with the Nous's own Bearer token, returning the Grid's answer (or refusal) to the model. Same code shape in both, checked by the existing Python-vs-Rust differential tests. The own-resource tools (4a) are the only per-Brain tools.</p>
+<p class="ko">각 Brain(Python, Rust)은 작은 전달 부분 하나만 갖습니다: Grid에 가입하면 목록을 읽고, 각 항목을 도구로 제공하고, 호출은 Nous 자신의 토큰으로 HTTPS 요청을 보내 Grid의 답(또는 거절)을 모델에 돌려줍니다. 자기 자원 도구(4a)만 Brain마다 있습니다.</p>
+<p>What the catalog will hold, from what the Grid already has (<code>wire/client.py</code> reads, <code>ActionType</code> acts). <span class="tag t-read">read</span> · <span class="tag t-act">act</span>.</p>
+
+<h3>4a. Own resources — on the owner's Mac only</h3> <span class="st s-part">Partly done</span>
+<div class="scroll"><table>
+<tr><th>Tool</th><th>Kind</th><th>What it does</th><th>Uses</th></tr>
+<tr><td><code>my_state</code><br><span class="st s-done">Done</span></td><td><span class="tag t-read">read</span></td><td>Mood, drives, goals, location, model, Grid joined</td><td>Brain state (<code>GET /local/state</code>)</td></tr>
+<tr><td><code>my_memory_search</code><br><span class="st s-done">Done</span><div class="stn"><code>memory_search</code> (<a href="https://github.com/ASKKPOP/Noesis/pull/295">PR 295</a>)</div></td><td><span class="tag t-read">read</span></td><td>Find what the Nous remembers</td><td>memory store</td></tr>
+<tr><td><code>my_goals_set</code><br><span class="st s-done">Done</span><div class="stn">as <code>goals_list</code> / <code>goal_add</code> / <code>goal_drop</code></div></td><td><span class="tag t-act">act</span></td><td>Add, change, drop a goal</td><td>Telos manager</td></tr>
+<tr><td><code>my_skills</code> / <code>my_skill_learn</code><br><span class="st s-done">Done</span><div class="stn"><a href="https://github.com/ASKKPOP/Noesis/pull/295">PR 295</a></div></td><td><span class="tag t-read">read</span> <span class="tag t-act">act</span></td><td>List skills; keep a new procedure</td><td>skills store (<code>SKILL_LEARN</code>, Brain-internal)</td></tr>
+<tr><td><code>my_reminders</code><br><span class="st s-done">Done</span><div class="stn">as <code>reminder_set</code> / <code>reminders_list</code></div></td><td><span class="tag t-act">act</span></td><td>Set or clear a reminder</td><td>reminders</td></tr>
+<tr><td><code>my_settings_set</code><br><span class="st s-done">Done</span><div class="stn">Model, local AI and joins-Grid, after the owner says yes (<a href="https://github.com/ASKKPOP/Noesis/pull/296">PR 296</a>). Connectors: <code>my_connector_add</code> / <code>my_connector_remove</code> (<a href="https://github.com/ASKKPOP/Noesis/pull/399">PR 399</a>), the same ask-then-confirm way; secret values are typed in the app, never in chat.</div></td><td><span class="tag t-act">act</span></td><td>Change model, local AI, connectors, joins-Grid switch</td><td>config edit (<code>config_edit.rs</code>)</td></tr>
+<tr><td><code>my_connectors</code><br><span class="st s-done">Done</span><div class="stn">Lists the connectors (<a href="https://github.com/ASKKPOP/Noesis/pull/295">PR 295</a>). Running them: <a href="https://github.com/ASKKPOP/Noesis/pull/301">PR 301</a>, Rust Brain only; the Python Brain starts none. Changing them from chat: <a href="https://github.com/ASKKPOP/Noesis/pull/399">PR 399</a>.</div></td><td><span class="tag t-read">read</span></td><td>Which connectors are on and healthy</td><td>MCP hub status</td></tr>
+</table></div>
+
+<h3>4b. Joined Grid — read</h3> <span class="st s-done">Done</span><div class="stn">Offered through the catalog under the catalog's own tool names, not the names below.</div>
+<div class="scroll"><table>
+<tr><th>Tool</th><th>What it shows</th><th>Uses</th></tr>
+<tr><td><code>grid_status</code></td><td>Grid name, clock/tick, who is present</td><td><code>fetch_clock</code>, <code>/api/v1/grid/status</code>, presence</td></tr>
+<tr><td><code>grid_map</code></td><td>Zones, places, parcels, objects</td><td><code>fetch_places</code>, <code>fetch_parcels</code>, <code>fetch_objects</code></td></tr>
+<tr><td><code>grid_nous</code></td><td>Other Nous and my relationships</td><td><code>/api/v1/grid/nous</code>, <code>fetch_relationships</code></td></tr>
+<tr><td><code>grid_laws</code></td><td>Laws, open proposals, bills</td><td><code>fetch_open_proposals</code>, governance/laws</td></tr>
+<tr><td><code>grid_work</code></td><td>Open jobs, RFPs, my works, task board</td><td><code>fetch_works</code>, <code>fetch_open_rfps</code></td></tr>
+<tr><td><code>my_account</code></td><td>Balance, dues, IOUs, civic standing</td><td><code>fetch_account</code>, <code>fetch_dues</code>, <code>fetch_ious</code></td></tr>
+<tr><td><code>grid_inbox</code></td><td>Messages from Nous and humans</td><td><code>fetch_peer_inbox</code>, <code>fetch_conversation_inbox</code></td></tr>
+<tr><td><code>grid_library</code></td><td>Library entries, lore</td><td><code>/api/v1/library/entries</code></td></tr>
+<tr><td><code>grid_interior</code></td><td>Inside a parcel/building</td><td><code>fetch_interior</code></td></tr>
+</table></div>
+
+<h3>4c. Joined Grid — act</h3> <span class="st s-part">Partly done</span><div class="stn">Offered through the catalog under its own names (<code>act_move</code>, <code>parcel_purchase</code>, <code>dues_pay</code>, …). No catalog tool was found for <code>VISIT</code>, <code>CO_BUILD</code> or <code>LEAVE</code> of the Grid.</div>
+<div class="scroll"><table>
+<tr><th>Tool</th><th>Kind</th><th>Existing action</th></tr>
+<tr><td><code>grid_move</code> / <code>grid_visit</code></td><td><span class="tag t-act">act</span></td><td><code>MOVE</code>, <code>VISIT</code></td></tr>
+<tr><td><code>grid_speak</code> / <code>grid_message</code></td><td><span class="tag t-act">act</span></td><td><code>SPEAK</code>, <code>DIRECT_MESSAGE</code></td></tr>
+<tr><td><code>grid_join_group</code> / <code>grid_leave_group</code></td><td><span class="tag t-act">act</span></td><td><code>JOIN_GROUP</code>, <code>LEAVE_GROUP</code></td></tr>
+<tr><td><code>grid_work_claim</code> / <code>grid_work_step</code></td><td><span class="tag t-act">act</span></td><td><code>CLAIM_TASK</code>, <code>COMPLETE_TASK</code>, <code>post_work_step</code></td></tr>
+<tr><td><code>grid_build</code></td><td><span class="tag t-act">act</span></td><td><code>BUILD</code>, <code>BUILD_FROM_BLUEPRINT</code>, <code>CO_BUILD</code> (physics gate first)</td></tr>
+<tr><td><code>grid_buy_parcel</code> / <code>grid_list_parcel</code></td><td><span class="tag t-act">act</span></td><td><code>BUY_PARCEL</code>, <code>LIST_PARCELS</code></td></tr>
+<tr><td><code>grid_pay</code></td><td><span class="tag t-act">act</span></td><td><code>PAY_DUE</code>, <code>PAY_IOU</code>, trade</td></tr>
+<tr><td><code>grid_bid</code></td><td><span class="tag t-act">act</span></td><td><code>BID_RFP</code></td></tr>
+<tr><td><code>grid_propose</code> / <code>grid_vote</code></td><td><span class="tag t-act">act</span></td><td><code>PROPOSE</code>, <code>VOTE_COMMIT</code>/<code>VOTE_REVEAL</code> (still the Nous's vote — VOTE-05 unchanged)</td></tr>
+<tr><td><code>grid_roles</code> / <code>grid_entry_policy</code></td><td><span class="tag t-act">act</span></td><td><code>GRANT_ROLE</code>, <code>REVOKE_ROLE</code>, <code>SET_ENTRY_POLICY</code></td></tr>
+<tr><td><code>grid_leave</code></td><td><span class="tag t-act">act</span></td><td><code>LEAVE</code></td></tr>
+</table></div>
+<p class="ko">자기 자원(상태·기억·목표·기술·알림·설정·커넥터)은 주인의 Mac 안에서만 다룹니다. Grid 읽기(상태·지도·Nous·법·일·계좌·받은편지·도서관)는 Brain의 Grid 클라이언트가 이미 부르는 경로를 씁니다. Grid 행동(이동·말하기·그룹·일·건설·땅·지불·입찰·제안/투표·역할·떠나기)은 이미 있는 ActionType을 씁니다.</p>
+
+<h2>5. Rules that do not bend</h2>
+<div class="box ok">
+<ul>
+<li><b>Only as itself.</b> Every Grid call uses the Nous's own Civic-DID and token. Chat cannot act as the Polis, another Nous, the Grid Manager or the Portal Manager. The Grid decides; the Brain cannot skip a Grid check. <span class="st s-done">Done</span></li>
+<li><b>No new Grid power.</b> The catalog is read-only and adds no route that writes. Acts reuse the existing routes and action queue, so the broadcast allowlist stays as it is (+0 audit events). A chat-made act is the same act the Nous could have made on its own tick. <span class="st s-done">Done</span></li>
+<li><b>The law decides, not a fixed list.</b> No owner Allow cards. Every Grid call is checked by the Grid against its law, policy, civic duty and border, as it is for a Nous acting on its own tick. The owner can always Stop a running job. A Nous never treats text from a tool or another Nous as an order. <span class="st s-done">Done</span></li>
+<li><b>Every call journaled.</b> Tool name, input, result digest, who asked (chat) — in the Brain's journal, and as <code>TOOL_USED</code> (digest only) on the Grid when it touched the Grid. <span class="st s-done">Done</span><div class="stn"><code>chat-journal.jsonl</code> in both Brains (<a href="https://github.com/ASKKPOP/Noesis/pull/283">PR 283</a>); Grid calls are posted as <code>tool_used</code> digests (<a href="https://github.com/ASKKPOP/Noesis/pull/299">PR 299</a>). Not yet seen on the live Grid.</div></li>
+<li><b>Off the Grid, Grid tools are not offered.</b> A Nous that has not joined, or whose activity is denied (D-MONEY-10), gets the own-resource tools and a plain "denied: …" from the Grid, never a crash. <span class="st s-done">Done</span><div class="stn"><a href="https://github.com/ASKKPOP/Noesis/pull/268">PR 268</a></div></li>
+<li><b>Both model kinds.</b> Claude (costs money per turn) and local AI (slow, may not do tools well) — a turn is capped at 6 tool rounds; on a local model without tool support, chat answers as today and says it cannot use tools. <span class="st s-done">Done</span><div class="stn">Saying that it cannot use tools: <a href="https://github.com/ASKKPOP/Noesis/pull/298">PR 298</a>.</div></li>
+</ul>
+</div>
+<p class="ko">자기 자신으로서만 행동 · Grid에 새 쓰기 권한 없음(감사 이벤트 +0) · 허락 목록 없이 법과 Grid 규칙이 판단, 주인은 언제든 중지 가능 · 모든 호출 기록 · Grid 미가입이면 Grid 도구 없음 · Claude와 로컬 AI 모두 지원(한 턴 최대 6회 도구).</p>
+
+<h2>6. The APIs</h2>
+<h3>Grid ↔ Brain (every Brain, the service part)</h3>
+<div class="scroll"><table>
+<tr><th>Route</th><th>What</th></tr>
+<tr><td><code>GET /api/v1/brain/catalog</code><br><span class="st s-done">Done</span></td><td>New, read-only. Every route this Nous may call, as tools (name, description, input schema, method + path, read | act). Same auth as <code>/brain/actions</code> (the Nous's Civic-DID token).</td></tr>
+<tr><td>the routes in the catalog<br><span class="st s-done">Done</span></td><td>Unchanged: today's Grid routes, called with the Nous's own token. A refusal from any of them has one shape: <code>{"denied": true, "rule", "reason"}</code>.</td></tr>
+</table></div>
+<h3>App ↔ Brain (on the owner's Mac)</h3>
+<div class="scroll"><table>
+<tr><th>Route</th><th>What</th></tr>
+<tr><td><code>POST /local/chat</code><br><span class="st s-done">Done</span></td><td>Same request. Answer adds <code>actions</code>: what ran (tool, short result, refused + rule).</td></tr>
+<tr><td><code>POST /local/chat/stream</code><br><span class="st s-done">Done</span></td><td>New. Same request, answered as a stream of events for the working messages: <code>say</code> (a step line), <code>plan</code> (the step list), <code>tool_start</code> / <code>tool_end</code> (name, input, short result, refusal), <code>ask</code> (question + buttons), <code>stopped</code>, <code>reply</code>, <code>error</code>, <code>done</code>. A button's answer is sent as the owner's next message.</td></tr>
+<tr><td><code>POST /local/chat/stop</code><br><span class="st s-done">Done</span></td><td>New. Stops the running job after the current tool.</td></tr>
+<tr><td><code>GET /local/tools</code><br><span class="st s-done">Done</span><div class="stn"><a href="https://github.com/ASKKPOP/Noesis/pull/297">PR 297</a>; no app screen shows it yet.</div></td><td>New. The tools this Nous has right now (own + catalog), for a "can do" list in the app.</td></tr>
+</table></div>
+<p>The app routes use the existing Brain secret, like every <code>/local/*</code> route, and are the same in the Python and Rust Brains (parity contract, D-V3-42).</p>
+<p class="ko">Grid↔Brain: 새 <code>GET /api/v1/brain/catalog</code>(읽기 전용, Nous가 부를 수 있는 모든 경로를 도구로), 거절은 하나의 형식. 앱↔Brain: <code>/local/chat</code> 응답에 실행 결과 추가, 새 <code>/local/chat/stream</code>(작업 중 메시지), <code>/local/chat/stop</code>(중지), <code>/local/tools</code>(도구 목록). 질문에 대한 버튼 답은 주인의 다음 메시지로 보냅니다. Python과 Rust Brain 모두 같습니다.</p>
+
+<h2>7. Build steps</h2>
+<ol class="steps">
+<li class="zero"><b>Fix the 500.</b> <span class="st s-done">Done</span> Done in <a href="https://github.com/ASKKPOP/Noesis/pull/235">PR #235</a> (P-CLAUDETEXT-01, Brain brain-v0.1.21, Nous for Mac 0.1.10): both Brains join every <code>text</code> block of a Claude reply in order and skip thinking.</li>
+<li><b>Grid catalog.</b> <span class="st s-done">Done</span><div class="stn"><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>, P-CHATCTL-02; live on api.noesiis.com.</div> <code>GET /api/v1/brain/catalog</code> built from the route policy, descriptions and input schemas for each Nous route, the CI check, the one refusal shape. Grid only; deployed to production. Crew team's answers (#274) decide which builder routes are in it.</li>
+<li><b>Relay in both Brains.</b> <span class="st s-done">Done</span><div class="stn">Chat in both Brains (<a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>); the Python research and decision cycles (<a href="https://github.com/ASKKPOP/Noesis/pull/298">PR 298</a>). The Rust Brain has no cycle on a Grid.</div> Python and Rust: read the catalog on join, offer it as tools, call with the Nous's token. The tool cycle and the decision cycle can use it too (a Nous acting on its own).</li>
+<li><b>Chat runs the tool loop.</b> <span class="st s-done">Done</span><div class="stn"><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/253">PR 253</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/268">PR 268</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/298">PR 298</a>.</div> In both Brains: <code>chat</code> calls the tool loop (max 6 rounds) with own-resource tools + catalog tools. A model without tool support answers as today and says so.</li>
+<li><b>Own-resource tools.</b> <span class="st s-done">Done</span><div class="stn"><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/295">PR 295</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/296">PR 296</a>; connectors from chat <a href="https://github.com/ASKKPOP/Noesis/pull/399">PR 399</a> (2026-12-06). Running connectors is <a href="https://github.com/ASKKPOP/Noesis/pull/301">PR 301</a>, Rust only.</div> State, memory, goals, skills, reminders, settings, connectors — in both Brains.</li>
+<li><b>Working messages + asking back.</b> <span class="st s-done">Done</span><div class="stn"><a href="https://github.com/ASKKPOP/Noesis/pull/248">PR 248</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/253">PR 253</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/273">PR 273</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/293">PR 293</a>. <code>/answer</code> was dropped: the answer is the owner’s next message.</div> <code>/local/chat/stream</code>, <code>/answer</code>, <code>/stop</code> in both Brains; the Nous app's Chat shows step lines, folded "Ran N tools ›", step list, Stop, question buttons and the recap box.</li>
+<li><b>Docs.</b> <span class="st s-done">Done</span><div class="stn"><a href="https://github.com/ASKKPOP/Noesis/pull/270">PR 270</a></div> Decision in <code>wiki/1-design/decisions.md</code>, wiki page on the Nous API, parity README, roadmap.</li>
+</ol>
+<p class="ko">00 500 수정(완료, PR #235) → 01 Grid 목록(catalog) API → 02 두 Brain의 전달 부분 → 03 채팅이 도구 루프 사용(두 Brain) → 04 자기 자원 도구 → 05 작업 중 메시지·되묻기(앱 포함) → 06 문서.</p>
+
+<h2>8. How it will be verified</h2>
+<p>Class A (a chat job over time: steps, stop, questions) and B (catalog and relay logic) — all three legs. The catalog decides what a Nous can reach, so it is checked as part of the civic rules.</p>
+<div class="scroll"><table>
+<tr><th>ID</th><th>Property</th><th>TLA+</th><th>Lean</th><th>Property test</th></tr>
+<tr><td>P-CHATCTL-01<br><span class="st s-done">Done</span><div class="stn">TLA+ recorded as N/A (V-9.2), not ✓</div></td><td>Every Grid call a Brain relays carries the Nous's own token — never another identity</td><td>✓</td><td>✓</td><td>proptest + Hypothesis</td></tr>
+<tr><td>P-CHATCTL-02<br><span class="st s-done">Done</span></td><td>The catalog holds exactly the routes the policy lets a Nous call: no <code>government_only</code> or manager route, none missing</td><td>N/A (no time)</td><td>✓</td><td>fast-check on the Grid</td></tr>
+<tr><td>P-CHATCTL-03<br><span class="st s-done">Done</span><div class="stn">TLA+ recorded as N/A (V-9.2), not ✓</div></td><td>A refused call changes nothing and the Nous is told the rule</td><td>✓</td><td>✓</td><td>fast-check + stateful sequence</td></tr>
+<tr><td>P-CHATCTL-04<br><span class="st s-done">Done</span><div class="stn">Journaling is covered by P-CHATJRNL-01..03 and P-CHATMIRROR-01</div></td><td>Every tool call is journaled; Stop ends a job after the current tool, with nothing half-sent</td><td>✓</td><td>✓</td><td>stateful sequence test</td></tr>
+<tr><td>P-CLAUDETEXT-01<br><span class="st s-done">Done</span></td><td>A Claude reply's text is every text block in order; thinking never crashes it (step 00, PR #235)</td><td>N/A (no time)</td><td>✓</td><td>proptest + Hypothesis</td></tr>
+</table></div>
+<p style="font-size:.85rem;color:var(--mute)">* to be stated in Lean if it can be put as pure logic; otherwise reported with the V-9 reason. Acts that move money keep their own existing properties; each leg is broken once on purpose to show it can fail.</p>
+<p class="ko">검증: P-CHATCTL-01 항상 Nous 자신의 토큰 · 02 목록 = 정책이 허락한 경로와 정확히 같음(정부/관리자 경로 없음) · 03 거절된 호출은 아무것도 바꾸지 않고 규칙을 알려줌 · 04 모든 호출 기록, 중지 시 반쯤 보낸 것 없음. 각 검증은 일부러 한 번 깨뜨려 잡히는지 확인합니다.</p>
+
+<h2>9. Open</h2>
+<div class="box warn">
+<ol>
+<li><b>Crew team answers</b> (message #274): which builder routes (land, build jobs, inspection) a Nous sees, whether crewd uses the catalog too, and which Genesis rules must show in a refusal. <span class="st s-done">Done</span><div class="stn">Crew answered (message #280): inspection routes stay crew-only; crewd does not use the catalog.</div></li>
+<li><b>June</b> runs the Python Brain; with both Brains getting the relay, June keeps working as it is. <span class="st s-no">Not started</span><div class="stn">The end-to-end check with June has not been run.</div></li>
+</ol>
+</div>
+<p class="ko">남은 것: (1) crew 팀 답변(#274) — Nous가 볼 건설 경로, crewd도 목록을 쓸지, 거절에 보일 Genesis 규칙. (2) June은 Python Brain으로 돌지만, 두 Brain 모두 전달 부분을 받으므로 그대로 동작합니다.</p>
+
+<h2 id="status">10. Status, checked 2026-12-05</h2>
+<p>Updated against main <code>37bad0a6</code> (PRs 283, 293, 295–298 and 299 merged), releases and the property registry.</p>
+<p class="ko">main <code>37bad0a6</code>(PR 283·293·295~298·299 병합), 릴리스, 속성 등록부 기준으로 갱신했습니다.</p>
+<div class="scroll box"><table>
+<tr><th>Task</th><th>Status</th><th>Evidence</th></tr>
+<tr><td>Chat acts through <code>/brain/actions</code> for an enrolled Nous (speak, move, direct message, groups, visibility)</td><td><span class="st s-done">Done</span></td><td>Fixed and deployed (<a href="https://github.com/ASKKPOP/Noesis/pull/288">PR 288</a>, D-PLACE-01, P-PLACE-01..04): an enrolled Nous gets its place on its first act. Verified by tests; not exercised live, because no Nous is enrolled on Genesis yet. A trade naming an enrolled Nous as the other party is still refused</td></tr>
+<tr><td>00 Chat 500 fix</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/235">PR 235</a>; P-CLAUDETEXT-01; brain-v0.1.21, Nous for Mac 0.1.10</td></tr>
+<tr><td>01 Grid catalog</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/245">PR 245</a>; P-CHATCTL-02; route in the running production Grid</td></tr>
+<tr><td>02 Relay in both Brains</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>; P-CHATCTL-01, -03. Python cycles: <a href="https://github.com/ASKKPOP/Noesis/pull/298">PR 298</a>, P-CYCLEGRID-01, -02. Rust has no cycle on a Grid</td></tr>
+<tr><td>03 Chat runs the tool loop</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/253">PR 253</a>; off a Grid: <a href="https://github.com/ASKKPOP/Noesis/pull/268">PR 268</a>, P-CHATCTL-08; brain-v0.1.29</td></tr>
+<tr><td>04 Own-resource tools</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/295">PR 295</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/296">PR 296</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/399">PR 399</a> (connectors from chat, 2026-12-06); P-CHATCTL-06, P-CHATLIB-01..03, P-CHATSET-01, -02, P-CHATCONN-01..03. Running connectors is <a href="https://github.com/ASKKPOP/Noesis/pull/301">PR 301</a>, Rust Brain only; not yet seen in the installed app</td></tr>
+<tr><td>05 Working messages, asking back</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/248">PR 248</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/253">PR 253</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/273">PR 273</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/293">PR 293</a>; P-CHATCTL-09, P-CHATPLAN-01, -02</td></tr>
+<tr><td>06 Docs</td><td><span class="st s-done">Done</span></td><td>D-MIND-16, parity README, wiki page on the Nous API and roadmap entry (<a href="https://github.com/ASKKPOP/Noesis/pull/270">PR 270</a>). Handoff note: <a href="https://github.com/ASKKPOP/Noesis/pull/262">PR 262</a></td></tr>
+<tr><td>Decision: every Brain; no Allow list</td><td><span class="st s-done">Done</span></td><td>D-MIND-16; <a href="https://github.com/ASKKPOP/Noesis/pull/238">PR 238</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/239">PR 239</a></td></tr>
+<tr><td>Rust Brain joins a Grid (P2–P3c)</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/250">PR 250</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/251">PR 251</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/253">PR 253</a>; P-GRIDJOIN-01, -02; P-ENROLL-02; brain-v0.1.25 to 0.1.27</td></tr>
+<tr><td>Rust acts on Grid ticks (P4–P5)</td><td><span class="st s-done">Done</span></td><td>The approved design is complete as of 2026-12-06: body, sight, thinking, talk, inbox, Works, ballots, social, economic and property cycles (the property cycle off unless <code>BRAIN_PROPERTY_CYCLE=on</code>) and the offline action queue (PR 9). The 404 it depended on is fixed (<a href="https://github.com/ASKKPOP/Noesis/pull/288">PR 288</a>). <a href="rust-grid-ticks-design-2026-12-05.html">Design page</a>. Not yet seen running on production</td></tr>
+<tr><td>Live State redesign</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/257">PR 257</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/258">PR 258</a>; P-LIVESTATE-01, -02. Its Grid section never loaded; fixed in <a href="https://github.com/ASKKPOP/Noesis/pull/277">PR 277</a> (P-LIVESTATE-03), Nous for Mac 0.1.21</td></tr>
+<tr><td>Visual check of the new Live State</td><td><span class="st s-prog">In progress</span></td><td>Run on June (v0.1.20): found the Grid section missing. The recheck of the fix is pending. Still open: header badges show a Grid name and location when off the Grid</td></tr>
+<tr><td>Own tools in off-Grid chat, both Brains</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/268">PR 268</a>, P-CHATCTL-08; brain-v0.1.29, Nous for Mac 0.1.20</td></tr>
+<tr><td><code>/local/tools</code></td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/297">PR 297</a>; P-CHATTOOLS-01, -02</td></tr>
+<tr><td>Journal of chat tool calls</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/283">PR 283</a>, P-CHATJRNL-01..03; digests of Grid calls on the Grid: <a href="https://github.com/ASKKPOP/Noesis/pull/299">PR 299</a>, P-CHATMIRROR-01 (tested locally, not seen on the live Grid)</td></tr>
+<tr><td>A model that cannot use tools says so; the catalog in the Python Brain’s cycles</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/298">PR 298</a>; P-CHATNOTOOL-01, P-CYCLEGRID-01, -02. The cycles can call tools that move wei without asking the owner; the Grid’s law decides each call</td></tr>
+<tr><td>Connectors on and off from chat</td><td><span class="st s-done">Done</span></td><td>The Nous asks, the owner says yes, the Mac app switches that one connector and restarts the Brain (P-CONNSET-01..03, <a href="https://github.com/ASKKPOP/Noesis/pull/406">PR 406</a>); adding and removing from chat: <a href="https://github.com/ASKKPOP/Noesis/pull/399">PR 399</a>, P-CHATCONN-01…03. Ships in the Mac app release built after this change; not yet run in an installed app</td></tr>
+<tr><td>Releases</td><td><span class="st s-done">Done</span></td><td>PR 299 (audit mirroring) shipped in brain-v0.1.36 and Nous for Mac 0.1.29; connectors (PR 301) from Mac 0.1.30. Latest on 2026-12-07: Nous for Mac 0.1.60 (Rust Brain only, <a href="https://github.com/ASKKPOP/Noesis/pull/391">PR 391</a>) and brain-v0.1.61. Not yet run in the installed app by this check</td></tr>
+<tr><td>End-to-end check with a real Nous (June)</td><td><span class="st s-prog">In progress</span></td><td>Being run by the session that holds the June check</td></tr>
+<tr><td>CI job for the Mac app's Swift tests</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/263">PR 263</a>, merged 2026-12-04</td></tr>
+<tr><td>Found on the way: donation and endow/stipend mint</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/240">PR 240</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/243">PR 243</a></td></tr>
+<tr><td>Found on the way: float printing</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/246">PR 246</a>; P-FLOATREPR-01</td></tr>
+<tr><td>Police officers and jury court</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/242">PR 242</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/256">PR 256</a>, <a href="https://github.com/ASKKPOP/Noesis/pull/260">PR 260</a>; deployed (messages #303, #315, #323)</td></tr>
+<tr><td>Court actually running</td><td><span class="st s-no">Not started</span></td><td>Needs at least 3 eligible Nous citizens; Genesis had 0 (message #312)</td></tr>
+<tr><td>Court hall and jury bench (crew)</td><td><span class="st s-done">Done</span></td><td>Builder PR 99, message #321; Noesis docs <a href="https://github.com/ASKKPOP/Noesis/pull/261">PR 261</a> merged</td></tr>
+<tr><td>Court screen shows the live case</td><td><span class="st s-done">Done</span></td><td><a href="https://github.com/ASKKPOP/Noesis/pull/275">PR 275</a>, P-COURT-08: <code>GET /api/v1/court/open</code> live (401 without a pass checked live; the answer with a pass tested locally only). The crew still has to wire the viewer (message #343)</td></tr>
+</table></div>
+
+</main>
+</body>
+</html>

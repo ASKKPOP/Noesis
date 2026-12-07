@@ -90,7 +90,7 @@ describe('route classes (B3)', () => {
             'GET /api/v1/immigration/search', 'GET /api/v1/portal/auth/me', 'GET /api/v1/portal/auth/nonce',
             'GET /api/v1/portal/discover', 'GET /api/v1/portal/grids', 'GET /api/v1/scene/events', 'GET /api/v1/system/map',
             'GET /health', 'GET /health/detailed',
-            'POST /api/v1/brain/token/register', 'POST /api/v1/immigration/admit', 'POST /api/v1/immigration/challenge',
+            'POST /api/v1/brain/token/register', 'POST /api/v1/brain/token/register-kem', 'POST /api/v1/brain/token/register-pq', 'POST /api/v1/immigration/admit', 'POST /api/v1/immigration/challenge',
             'POST /api/v1/portal/auth/email/signin', 'POST /api/v1/portal/auth/email/signup', 'POST /api/v1/portal/auth/logout',
             'POST /api/v1/portal/auth/verify', 'POST /api/v1/registry/civic-did/request',
             'POST /portal/api/v1/cross-grid/identity/confirm',
@@ -99,11 +99,13 @@ describe('route classes (B3)', () => {
             'PATCH /api/v1/portal/auth/me', 'GET /api/v1/portal/me/overview', 'GET /api/v1/portal/human/me/progress',
             'GET /api/v1/portal/human/me/nous', 'GET /portal/api/v1/notifications', 'POST /portal/api/v1/notifications/:id/read',
             'GET /api/v1/portal/support/tickets', 'POST /api/v1/portal/support/tickets',
+            'GET /api/v1/portal/support/tickets/:id', // D-SITE-03: one's own ticket and its answers
             'POST /api/v1/portal/civic/apply', 'GET /api/v1/portal/civic/application',
             'GET /api/v1/portal/traffic',
             // Operator 2026-12-01: the crew inspects build jobs from outside, signed.
             'GET /api/v1/procurement/jobs/built', 'POST /api/v1/procurement/contracts/:contractId/inspect',
             'GET /api/v1/portal/inspector-key',
+            'GET /api/v1/registry/keys',
         ].sort());
     });
 });

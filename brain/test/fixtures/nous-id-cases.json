@@ -1,0 +1,81 @@
+{
+ "_comment": "Nous ID rule shared by the Brain (noesis_brain/identity.py) and the Mac app (NousID). P-ENROLL-01. Regenerate from Python only.",
+ "cases": [
+  {
+   "name": "June",
+   "did": "did:noesis:nous:june"
+  },
+  {
+   "name": "june",
+   "did": "did:noesis:nous:june"
+  },
+  {
+   "name": "Sophia",
+   "did": "did:noesis:sophia"
+  },
+  {
+   "name": "HERMES",
+   "did": "did:noesis:hermes"
+  },
+  {
+   "name": "themis",
+   "did": "did:noesis:themis"
+  },
+  {
+   "name": "Sophia Alpha!",
+   "did": "did:noesis:nous:sophia-alpha"
+  },
+  {
+   "name": "  june  ",
+   "did": "did:noesis:nous:june"
+  },
+  {
+   "name": "Jüne",
+   "did": "did:noesis:nous:j-ne"
+  },
+  {
+   "name": "june_kim-2",
+   "did": "did:noesis:nous:june_kim-2"
+  },
+  {
+   "name": "a",
+   "did": "did:noesis:nous:a"
+  },
+  {
+   "name": "--x--",
+   "did": "did:noesis:nous:x"
+  },
+  {
+   "name": "Ωmega 7",
+   "did": "did:noesis:nous:mega-7"
+  },
+  {
+   "name": "ŞAHİN",
+   "did": "did:noesis:nous:ahi-n"
+  },
+  {
+   "name": "!!!",
+   "did": null
+  },
+  {
+   "name": "",
+   "did": null
+  },
+  {
+   "name": "sophia-2",
+   "did": "did:noesis:nous:sophia-2"
+  },
+  {
+   "name": "Hermes Prime",
+   "did": "did:noesis:nous:hermes-prime"
+  },
+  {
+   "name": "nous:june",
+   "did": "did:noesis:nous:nous-june"
+  },
+  {
+   "name": "did:noesis:x",
+   "did": "did:noesis:nous:did-noesis-x"
+  }
+ ]
+}

@@ -260,8 +260,16 @@ pub fn float_repr(x: f64) -> String {
     if x == 0.0 {
         return format!("{sign}0.0");
     }
-    // Rust's `{:e}` gives the shortest round-trip digits: "1.2345e-7", "1e21".
-    let sci = format!("{:e}", x.abs());
+    // Rust's `{:e}` gives the shortest round-trip digits; when two strings of that length
+    // round-trip, it may pick either. Python picks the one nearest the exact value, ties to even
+    // (67108864.400390625 is "67108864.40039062", not "...63"): that is the correctly rounded
+    // `{:.N$e}` of the same length — when it round-trips. At a power of two the interval below is
+    // half as wide, so the nearest may not (2^-24 is "5.960464477539063e-08", not "...62");
+    // then the shortest string is the one.
+    let shortest = format!("{:e}", x.abs());
+    let count = shortest.split_once('e').map_or(1, |(m, _)| m.chars().filter(|c| *c != '.').count());
+    let nearest = format!("{:.*e}", count - 1, x.abs());
+    let sci = if nearest.parse::<f64>() == Ok(x.abs()) { nearest } else { shortest };
     let (mantissa, exponent) = sci.split_once('e').expect("LowerExp always has an exponent");
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
     let exp10: i32 = exponent.parse().expect("LowerExp exponent is an integer");
@@ -327,6 +335,42 @@ fn write_value(value: &Value, ensure_ascii: bool, out: &mut String) {
     }
 }
 
+/// `json.dumps(value)` with its defaults, as aiohttp's `json_response` writes a body:
+/// keys in insertion order, `", "` and `": "` between items, non-ASCII escaped.
+pub fn dumps_python(value: &Value) -> String {
+    let mut out = String::new();
+    write_python(value, &mut out);
+    out
+}
+
+fn write_python(value: &Value, out: &mut String) {
+    match value {
+        Value::List(items) => {
+            out.push('[');
+            for (n, item) in items.iter().enumerate() {
+                if n > 0 {
+                    out.push_str(", ");
+                }
+                write_python(item, out);
+            }
+            out.push(']');
+        }
+        Value::Object(object) => {
+            out.push('{');
+            for (n, (key, item)) in object.iter().enumerate() {
+                if n > 0 {
+                    out.push_str(", ");
+                }
+                write_string(key, true, out);
+                out.push_str(": ");
+                write_python(item, out);
+            }
+            out.push('}');
+        }
+        other => write_value(other, true, out),
+    }
+}
+
 pub(crate) fn write_string(s: &str, ensure_ascii: bool, out: &mut String) {
     out.push('"');
     for c in s.chars() {
@@ -347,4 +391,42 @@ pub(crate) fn write_string(s: &str, ensure_ascii: bool, out: &mut String) {
         }
     }
     out.push('"');
+}
+
+/// `json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)` — how
+/// httpx and the Anthropic SDK write a request body: keys in insertion order, no spaces,
+/// non-ASCII as itself. `None` where Python raises (`NaN` or an infinity).
+pub fn dumps_compact(value: &Value) -> Option<String> {
+    fn write(value: &Value, out: &mut String) -> Option<()> {
+        match value {
+            Value::Float(x) if !x.is_finite() => return None,
+            Value::List(items) => {
+                out.push('[');
+                for (n, item) in items.iter().enumerate() {
+                    if n > 0 {
+                        out.push(',');
+                    }
+                    write(item, out)?;
+                }
+                out.push(']');
+            }
+            Value::Object(object) => {
+                out.push('{');
+                for (n, (key, item)) in object.iter().enumerate() {
+                    if n > 0 {
+                        out.push(',');
+                    }
+                    write_string(key, false, out);
+                    out.push(':');
+                    write(item, out)?;
+                }
+                out.push('}');
+            }
+            other => write_value(other, false, out),
+        }
+        Some(())
+    }
+    let mut out = String::new();
+    write(value, &mut out)?;
+    Some(out)
 }

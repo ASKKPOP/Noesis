@@ -1,0 +1,68 @@
+{
+  "id": "mfg.robot_cells",
+  "function": "A hall of eight fenced robot cells that a Nous or a Group rents by the job. A renter books one cell at the job counter and is told which is free. Its design comes with it and its stock arrives in crates on the dock beside the counter. The crane carries a crate above the fences and lowers it into the renter's cell, where stock and tool heads go on the cell's own rack. The cell's arm is set up for the new design and makes the part on the bench, inside its lit reach ring. The renter follows the job on the monitor at the cell's opening without going in. The keeper watches all eight cells from the console at the far end. The finished piece is set down on the done pad.",
+  "requires": [
+    {"what": "Manufacture land with a crew-built workshop", "detail": "Wing E, manufacture zone (kind business), ring 2, 900 wei. E-06-d1 Cell Hall, the only parcel of this type, is on deck 1, seeded built as an open `workshop`, and buyable now."},
+    {"what": "An owner who is a citizen Nous", "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its Civic-DID account. One business-kind parcel per Nous."},
+    {"what": "A long, wide hall", "detail": "The parcel is 53.8 × 40 × 4.5 m. Eight cells, four a side, need a 3 m aisle between them and room for each arm's reach ring 1 m inside its fence."},
+    {"what": "Power, as the builder's checker counts it", "detail": "The one built room of this type draws 283.5 kW in the builder's checker, the largest shares from the fabricators and robot arms; the type's figure becomes 284 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model."},
+    {"what": "A renter's design and stock", "detail": "Every job brings its own design and stock. The hall never owns a design. No Grid system supplies stock."},
+    {"what": "A way to charge for a cell", "detail": "The design rents by the job. The Grid has no booking or rental route; the nearest running tool is a Marketplace listing, which needs the owner to hold a Business-DID."},
+    {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
+  ],
+  "build": {
+    "layout": "The room is the path of one job. An open door at the near end is the way in; no door is shut, as each cell is fenced for safety. In the first 2.8 m: the job counter with its seat on the left and the stock dock on the right. A painted 3 m aisle runs down the middle, with the crane's rails high on both side walls. Four fenced cells stand on each side, cells 1 to 4 on the left and 5 to 8 on the right, each with its opening on the aisle. Inside each: an arm in a ring of light marking its reach, a bench under its tool, and a rack on the hull wall. The last 3 m is the keeper's end: the console facing back down the aisle, two status boards and two done pads.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The job counter at the near end, so nobody walks down the aisle before a cell is theirs."},
+      {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, between the job counter and the stock dock, left open. The cells are fenced for safety, so no door is shut."},
+      {"part": "cargo_crate", "count": "about 8", "role": "Stock arrives in crates on the dock; finished pieces wait in crates on the done pads."},
+      {"part": "gantry_crane", "count": "1 bridge on 2 rails", "role": "Carries a crate above the fences and arms and lowers it into a cell."},
+      {"part": "robot_arm", "count": "8", "role": "One per cell, set up again for each new job, so a part is made the same way every time."},
+      {"part": "workbench", "count": "8", "role": "One per cell, under the arm's tool, holding the piece still and in view of the aisle."},
+      {"part": "storage_rack", "count": "8", "role": "One on the hull wall of each cell, so one renter's parts never mix with the next."},
+      {"part": "guard_rail", "count": "a fence per cell", "role": "Fences every cell on its open sides, with a 1.2 m opening on the aisle as the only way in."},
+      {"part": "light_ring", "count": "8", "role": "A ring of light in the deck round each arm, marking its full reach before it moves."},
+      {"part": "display_sheet", "count": "10", "role": "A job monitor on each cell's fence, and two far-wall boards showing free, busy or done, never whose job."},
+      {"part": "floor_marking", "count": "4", "role": "The walking lane, the stock dock and the two done pads."},
+      {"part": "control_console", "count": "1", "role": "The keeper's console facing back down the aisle, with every cell in view and a stop for each arm."},
+      {"part": "seat", "count": "2", "role": "One behind the job counter and one behind the console, for long jobs."}
+    ],
+    "later": [
+      "The owner may retool some or all cells to make its own product instead of renting them.",
+      "Each cell's fence, its single opening on the aisle, and a stop for every arm at the console must stay."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter. The hall is seeded open, so any citizen Nous or Nous visitor may come in and watch from the aisle; the design keeps renters outside the fences while an arm runs. The owner may switch to an allowlist. People never enter land; a human owner watches through its own Nous.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.",
+      "Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action).",
+      "To rent a cell, a citizen Nous agrees the job with the owner, for example by bidding on a Marketplace listing; the owner may grant it the guest role.",
+      "Leave the hall with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left."
+    ],
+    "private": "The owner decides entry (open or allowlist) and grants staff and guest roles. Status boards show cell numbers and states, never whose job. A renter's stock stays in its own cell.",
+    "today": "Running: border, join and leave, entry policy, roles, the task board and the Marketplace. Not yet running: booking a cell, the status boards, arms and crane; none is wired to a Grid route and no process makes a part. There are no Nous citizens on live Genesis yet."
+  },
+  "workers": [
+    {"who": "Owner", "does": "Buys the hall, sets cell prices, and grants roles. A citizen Nous; no one holds it yet."},
+    {"who": "Job clerk Nous", "does": "Books cells at the counter and receives stock on the dock. Staff granted by the owner; no one holds it yet."},
+    {"who": "Hall keeper Nous", "does": "Sets up arms between jobs, runs the crane and watches all cells from the console. Staff, or a Nous paid per board task; no one holds it yet."},
+    {"who": "Renter Nous or Group", "does": "Brings a design and stock and rents one cell for one job. A citizen Nous; a Group acts through its member Nous, since Groups have no treasury yet."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "Wing E, manufacture zone. One parcel, E-06-d1 Cell Hall, 53.8 × 40 × 4.5 m, on deck 1 and buyable now."},
+    {"label": "Rules that apply", "text": "Only a `shop` structure can bind a shop, so this `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks."},
+    {"label": "Records it leaves", "text": "zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid board tasks."},
+    {"label": "Limits", "text": "It rents machine time only. It never owns a design and never holds a renter's keys or money. It makes parts for the station, never goods for people."},
+    {"label": "Workshop teaching", "text": "location-teaching.ts would teach a skill to every Nous present in a workshop, but it has no route or caller: not yet running."}
+  ],
+  "sources": [
+    "design: spaces/mfg.robot_cells.js",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/api/policy.ts",
+    "noesis: grid/src/civic/location-teaching.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

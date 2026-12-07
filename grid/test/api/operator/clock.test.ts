@@ -17,13 +17,12 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { SignJWT } from 'jose';
 import { buildServer, buildServerWithHub } from '../../../src/api/server.js';
 import { WorldClock } from '../../../src/clock/ticker.js';
 import { SpatialMap } from '../../../src/space/map.js';
 import { LogosEngine } from '../../../src/logos/engine.js';
 import { AuditChain } from '../../../src/audit/chain.js';
-import { COOKIE_NAME, keyPairPromise } from '../../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../../src/api/portal/auth.js';
 import type { OperatorGrant } from '../../../src/api/preHandlers/operatorAuth.js';
 import type { FastifyInstance } from 'fastify';
 import type { ServerSocket } from '../../../src/api/ws-hub.js';
@@ -36,9 +35,7 @@ const ALLOW = new Map<string, OperatorGrant>([[OPERATOR_DID, { operatorId: VALID
 const ALLOW_TIER2 = new Map<string, OperatorGrant>([[OPERATOR_DID, { operatorId: VALID_OP_ID, tier: 2 }]]);
 
 async function cookie(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, grid_name: 'test-grid' })
-        .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ did, grid_name: 'test-grid' }, 3600);
 }
 
 function seedServices(): {

@@ -3,22 +3,18 @@
 from __future__ import annotations
 
 import os
-import re
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from noesis_brain.identity import nous_did_from_env
 from noesis_brain.psyche.loader import load_psyche
 from noesis_brain.rpc.server import RPCServer
 from noesis_brain.hermes.handler import HermesBrainHandler
 
 # Reuse the BrainApp container from the standard __main__
 from noesis_brain.__main__ import BrainApp
-
-
-def _slugify(name: str) -> str:
-    return re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-")
 
 
 def create_hermes_brain_app(
@@ -54,7 +50,7 @@ def create_hermes_brain_app(
 
     psyche = load_psyche(data=config_data)
 
-    did = os.environ.get("NOUS_DID", "").strip() or f"did:noesis:{_slugify(nous_name)}"
+    did = nous_did_from_env(nous_name)
 
     handler = HermesBrainHandler(
         psyche=psyche,

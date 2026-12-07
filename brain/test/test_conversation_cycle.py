@@ -3,6 +3,7 @@
 The cycle reads the threads waiting on this Nous, generates a reply in its own
 voice, posts it back to the same thread, and remembers the exchange locally.
 """
+import asyncio
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -111,3 +112,39 @@ async def test_failed_post_is_not_remembered_and_errors_never_escape():
 
     h._grid_wire_client.fetch_conversation_inbox = AsyncMock(side_effect=RuntimeError("boom"))
     await h._run_conversation_cycle(41)  # must not raise
+
+
+@pytest.mark.asyncio
+async def test_a_slow_reply_holds_the_next_cycle_back():
+    """One cycle at a time (decision D2): the Grid still lists a thread until the reply
+    arrives, so a second cycle would answer the same message again."""
+    h = _handler()
+    answer = asyncio.Event()
+
+    async def slow(*_args):
+        await answer.wait()
+        return LLMResponse(text="Late.", model="m", provider="mock", usage={})
+
+    h.llm.generate = AsyncMock(side_effect=slow)
+    h._grid_wire_client = _wire([THREAD])
+
+    await h.on_tick({"tick": 1, "epoch": 0})
+    first = h._last_conversation_tick
+    await asyncio.sleep(0.01)
+    assert h._should_run_conversation_cycle(2) is False
+
+    answer.set()
+    await asyncio.sleep(0.01)
+    assert first == 1
+    assert h._should_run_conversation_cycle(2) is True
+    assert h._grid_wire_client.post_conversation_reply.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_a_failed_cycle_does_not_hold_the_next_one_back():
+    h = _handler()
+    h._grid_wire_client = _wire([THREAD])
+    h._grid_wire_client.fetch_conversation_inbox = AsyncMock(side_effect=RuntimeError("boom"))
+    h._conversation_inflight = True
+    await h._run_conversation_cycle(5)
+    assert h._conversation_inflight is False

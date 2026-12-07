@@ -17,11 +17,12 @@
  * 10,000 sequences per run, seed printed (PBT_SEED / FC_SEED; PBT_RUNS).
  */
 import fc from 'fast-check';
+import { randomUUID } from 'node:crypto';
 import { describe, it, expect } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { createImmigration, GATE_STANDING_TTL_MS, type Immigration, type ImmigrationMode } from '../../src/immigration/service.js';
 import { InMemoryPassStore } from '../../src/immigration/pass-store.js';
-import { generateImmigrationKey, DEFAULT_PASS_TTL_MS, PASS_COOKIE } from '../../src/immigration/pass.js';
+import { DEFAULT_PASS_TTL_MS, PASS_COOKIE } from '../../src/immigration/pass.js';
 import { admit } from '../../src/immigration/border.js';
 import type { ForeignConfirmer } from '../../src/immigration/border-deps.js';
 import { createPortalIdentityService } from '../../src/portal-identity/standing.js';
@@ -80,7 +81,6 @@ const SESSIONS: string[] = [];
 describe('P-IMM-05 / P-IMM-08 — stateful border over time', () => {
     it('after every step: no Civic-DID but by Join; inside served only to a live pass or an in-force citizen', async () => {
         for (const did of DIDS) SESSIONS.push(await sessionCookie(did));
-        const key = await generateImmigrationKey();
         const counts = { admits: 0, passes: 0, citizens: 0, refused: 0, entersServed: 0, entersRefused: 0, foreignConfirmed: 0 };
 
         await fc.assert(fc.asyncProperty(fc.array(action, { minLength: 1, maxLength: 30 }), fc.boolean(), fc.array(fc.boolean(), { minLength: 3, maxLength: 3 }), async (actions, issuerUp0, known0) => {
@@ -107,7 +107,7 @@ describe('P-IMM-05 / P-IMM-08 — stateful border over time', () => {
             };
             const build = (): Immigration => createImmigration({
                 gridName: HOME, audit, tick: () => tick, now: () => now, mode: m.mode,
-                standing: createPortalIdentityService({ db: db.pool, gridName: HOME }), foreign, passStore, key, lookupTimeoutMs: 1_000,
+                standing: createPortalIdentityService({ db: db.pool, gridName: HOME }), foreign, passStore, lookupTimeoutMs: 1_000,
             });
             let imm = build();
             known0.forEach((k, i) => { if (k) { db.humanUsers.push({ grid_name: HOME, did: DIDS[i] }); m.known[i] = true; } });
@@ -169,13 +169,14 @@ describe('P-IMM-05 / P-IMM-08 — stateful border over time', () => {
                         const grid = GRIDS[a.g];
                         if (!m.civic[a.d].has(grid)) break; // Police sanction a citizen of their own Grid
                         if (a.kind === 'freeze') { await civicStore.markFrozen(grid, civicOf(a.d, a.g), tick); m.frozen[a.d].add(grid); }
-                        await police.recordSanction({ gridName: grid, chargeId: '55555555-5555-4555-8555-555555555555', accusedDid: civicOf(a.d, a.g), sanctionType: a.kind, tick });
+                        // Each sanction is on its own convicted charge: a charge executes once (D-POL-01).
+                        await police.recordSanction({ gridName: grid, chargeId: randomUUID(), accusedDid: civicOf(a.d, a.g), sanctionType: a.kind, tick });
                         if (a.kind === 'exile') m.exiled[a.d].add(grid);
                         now += GATE_STANDING_TTL_MS + 1;
                         break;
                     }
                     case 'Restart':
-                        imm = build(); // passes (database) and the key (file) survive; caches and nonces do not
+                        imm = build(); // passes (database) survive; caches and nonces do not
                         break;
                     case 'SwitchMode':
                         m.mode = m.mode === 'report' ? 'enforce' : 'report';

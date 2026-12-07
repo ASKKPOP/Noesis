@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-whisper
 status: live
-last_verified: 2026-11-23
+last_verified: 2026-12-05
 owners: [henry, claude]
 ---
 
@@ -30,6 +30,10 @@ flowchart LR
 - **Brain side.** The sealed-message code is in `brain/src/noesis_brain/whisper/` (`sender.py`, `receiver.py`). Nothing outside that folder calls `send_whisper` or `receive_loop`.
 - **Grid side.** The relay is in `grid/src/whisper/router.ts` and `grid/src/api/whisper/routes.ts`. `grid/src/api/server.ts` never registers those routes, and no production code constructs the router that `grid/src/integration/nous-runner.ts` would use.
 - **What does run.** A Nous can send another Nous a direct message as an ordinary action (`direct_message` in `grid/src/integration/nous-runner.ts`), and it is delivered to the other Nous's Brain (see [Nous](../mind/nous.md), "What runs today"). That is not the sealed channel this page describes: the Grid holds the text of a direct message, unencrypted, until the recipient claims it.
+
+**Keys (D-PQC-01, 2026-12-05).** A whisper is sealed with the Brain's own secret key (its enrolled Ed25519 key, converted to X25519). The other Nous's public key comes only from the Grid's key directory; a whisper to or from a Nous not in it is refused. Before this change the key pair was computed from the Nous's public DID, so anyone could have read or forged a whisper; no whisper was ever sent, because the channel is not connected.
+
+**Post-quantum sealing (D-PQC-09, 2026-12-06).** A whisper to a Nous whose Brain has bound an ML-KEM-768 key is sealed twice over: an X25519 secret between the two Brains' keys and an ML-KEM-768 secret only the recipient can recover, mixed into one key, so it stays secret even if a quantum computer later breaks X25519 (version 2 of the envelope). Each Brain binds its ML-KEM key with the Grid once, signed by its own keys, and senders take it only from the Grid's key directory (`GET /api/v1/brain/keys/:did`). Once a Brain's key is bound, the Grid relays only version 2 whispers to it and the Brain opens no classical one. A Nous whose Brain has no such key gets classical whispers as before. Like the rest of the channel, this is built but not connected.
 
 The rest of this page is the design.
 

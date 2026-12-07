@@ -1,0 +1,555 @@
+//! Joining a Grid (port piece P2, D-V3-39), the I/O part, as the Python Brain's
+//! `wire/enrollment.py` and `wire/token_manager.py` do it: the Brain's own key file, the cached
+//! Civic-DID, the enrolment loop, the bearer-token manager, and the HTTP caller the Nous API relay
+//! (`grid_tools.rs`) uses. What is signed and how each answer is read is `noesis_brain::enroll`.
+//!
+//! P-ENROLL-02: enrolling never ends on what time can fix — a pending approval, a busy Grid (429,
+//! 5xx, an HTML error page) or an unreachable one makes the Brain ask again; only a refusal ends it,
+//! with nothing cached.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use ed25519_dalek::SigningKey;
+use noesis_brain::clock::{follow_step, GRID_ERROR_WAIT};
+use noesis_brain::enroll::{self, Outcome, PqBind, Registration};
+use noesis_brain::suite::kem::KemKey;
+use noesis_brain::suite::pq::PqKey;
+use noesis_brain::json::{dumps_compact, Value};
+
+use crate::brain::Brain;
+use crate::grid_tools::{GridCaller, Request};
+use crate::hooks::BoxFuture;
+
+/// The exit status and log line the Mac app reads for a refusal (`EXIT_GRID_REFUSED`).
+pub const EXIT_GRID_REFUSED: i32 = 78;
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+
+pub fn key_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(enroll::KEY_FILENAME)
+}
+
+/// `load_or_create_brain_key`: the Brain's Ed25519 seed, created on first use (mode 0600, never
+/// overwritten). The same file the Python Brain writes, so an owner switching engines keeps it.
+pub fn load_or_create_key(data_dir: &Path) -> std::io::Result<SigningKey> {
+    let path = key_path(data_dir);
+    if path.exists() {
+        let bytes = std::fs::read(&path)?;
+        let seed: [u8; 32] = bytes.as_slice().try_into().map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{} is not a 32-byte key", path.display()))
+        })?;
+        return Ok(enroll::key_from_seed(&seed));
+    }
+    std::fs::create_dir_all(data_dir)?;
+    let mut seed = [0u8; 32];
+    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut seed)?;
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
+    file.write_all(&seed)?;
+    Ok(enroll::key_from_seed(&seed))
+}
+
+/// `load_or_create_pq_key` (D-PQC-06): the Brain's ML-DSA-44 token-key seed, created on first use
+/// (mode 0600, never overwritten). The same file the Python Brain writes.
+pub fn load_or_create_pq_key(data_dir: &Path) -> std::io::Result<PqKey> {
+    let path = data_dir.join(enroll::PQ_KEY_FILENAME);
+    if path.exists() {
+        let bytes = std::fs::read(&path)?;
+        let seed: [u8; 32] = bytes.as_slice().try_into().map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{} is not a 32-byte seed", path.display()))
+        })?;
+        return Ok(noesis_brain::suite::pq::key_from_seed(&seed));
+    }
+    std::fs::create_dir_all(data_dir)?;
+    let mut seed = [0u8; 32];
+    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut seed)?;
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
+    file.write_all(&seed)?;
+    Ok(noesis_brain::suite::pq::key_from_seed(&seed))
+}
+
+/// `bind_pq_key` (D-PQC-06): bind the ML-DSA-44 token key (the same key again is accepted).
+/// `Ok(true)`: sign tokens with it; `Ok(false)`: the Grid has no such route (keep Ed25519).
+/// Waits while the Grid cannot answer; a refusal ends it.
+pub async fn bind_pq_key(
+    client: &reqwest::Client,
+    grid_url: &str,
+    nous_did: &str,
+    key: &SigningKey,
+    pq_key: &PqKey,
+    poll: Duration,
+    say: &(dyn Fn(String) + Send + Sync),
+) -> Result<bool, Refused> {
+    loop {
+        let body = enroll::pq_bind_body(nous_did, key, pq_key, now_secs());
+        let answer = match post(client, &format!("{grid_url}/api/v1/brain/token/register-pq"), &body).await {
+            Ok((status, text)) => enroll::classify_pq_bind(status, &enroll::read_body(&text)),
+            Err(unreachable) => PqBind::Wait(unreachable),
+        };
+        match answer {
+            PqBind::Bound => return Ok(true),
+            PqBind::Legacy => {
+                say("[Brain] The Grid has no ML-DSA token-key route; bearer tokens stay Ed25519".into());
+                return Ok(false);
+            }
+            PqBind::Refused(why) => return Err(Refused(format!("ML-DSA token key refused for {nous_did}: {why}"))),
+            PqBind::Wait(why) => {
+                say(format!("[Brain] Token-key binding must wait ({why}); trying again in {}s…", poll.as_secs()));
+                tokio::time::sleep(poll).await;
+            }
+        }
+    }
+}
+
+/// `load_or_create_kem_key` (D-PQC-09): the Brain's ML-KEM-768 seed d || z (64 bytes), created on
+/// first use (mode 0600, never overwritten). The same file the Python Brain writes.
+pub fn load_or_create_kem_key(data_dir: &Path) -> std::io::Result<KemKey> {
+    let path = data_dir.join(enroll::KEM_KEY_FILENAME);
+    if path.exists() {
+        let bytes = std::fs::read(&path)?;
+        let seed: [u8; 64] = bytes.as_slice().try_into().map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{} is not a 64-byte seed", path.display()))
+        })?;
+        return Ok(noesis_brain::suite::kem::key_from_seed(&seed));
+    }
+    std::fs::create_dir_all(data_dir)?;
+    let mut seed = [0u8; 64];
+    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut seed)?;
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
+    file.write_all(&seed)?;
+    Ok(noesis_brain::suite::kem::key_from_seed(&seed))
+}
+
+/// `bind_kem_key` (D-PQC-09): bind the ML-KEM-768 key (the same key again is accepted), signed by
+/// the Ed25519 key and by the ML-DSA token key when that one is bound. `true`: the Grid holds it;
+/// `false`: a Grid without the route, or a refusal — said, and the Brain stays classical (unlike the
+/// token key, a refused KEM key does not stop it). Waits while the Grid cannot answer.
+#[allow(clippy::too_many_arguments)]
+pub async fn bind_kem_key(
+    client: &reqwest::Client,
+    grid_url: &str,
+    nous_did: &str,
+    key: &SigningKey,
+    pq_key: Option<&PqKey>,
+    kem_key: &KemKey,
+    poll: Duration,
+    say: &(dyn Fn(String) + Send + Sync),
+) -> bool {
+    loop {
+        let body = enroll::kem_bind_body(nous_did, key, pq_key, kem_key, now_secs());
+        let answer = match post(client, &format!("{grid_url}/api/v1/brain/token/register-kem"), &body).await {
+            Ok((status, text)) => enroll::classify_kem_bind(status, &enroll::read_body(&text)),
+            Err(unreachable) => PqBind::Wait(unreachable),
+        };
+        match answer {
+            PqBind::Bound => return true,
+            PqBind::Legacy => {
+                say("[Brain] The Grid has no ML-KEM key route; whispers and P2P stay classical".into());
+                return false;
+            }
+            PqBind::Refused(why) => {
+                say(format!("[Brain] ML-KEM key refused for {nous_did} ({why}); whispers and P2P stay classical"));
+                return false;
+            }
+            PqBind::Wait(why) => {
+                say(format!("[Brain] KEM-key binding must wait ({why}); trying again in {}s…", poll.as_secs()));
+                tokio::time::sleep(poll).await;
+            }
+        }
+    }
+}
+
+/// `load_cached_civic_did`.
+pub fn load_cached_civic_did(data_dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(data_dir.join(enroll::CIVIC_DID_FILENAME)).ok()?;
+    let did = text.trim();
+    (!did.is_empty()).then(|| did.to_string())
+}
+
+/// The Grid refused enrolment for a reason waiting will not fix (`EnrollmentError`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refused(pub String);
+
+fn now_secs() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+async fn post(client: &reqwest::Client, url: &str, body: &Value) -> Result<(i64, String), String> {
+    let response = client
+        .post(url)
+        .header("content-type", "application/json")
+        .body(dumps_compact(body).unwrap_or_default())
+        .timeout(REQUEST_TIMEOUT)
+        .send()
+        .await
+        .map_err(|e| format!("grid_unreachable ({})", if e.is_timeout() { "ReadTimeout" } else { "ConnectError" }))?;
+    let status = i64::from(response.status().as_u16());
+    Ok((status, response.text().await.unwrap_or_default()))
+}
+
+/// `write_key_code` (D-PQC-07): write the key code (public) where the app reads it; return it.
+pub fn write_key_code(data_dir: &Path, key: &SigningKey, pq_key: &PqKey) -> std::io::Result<String> {
+    let code = enroll::public_key_code(key, pq_key);
+    let path = data_dir.join(enroll::KEY_CODE_FILENAME);
+    if std::fs::read_to_string(&path).map(|s| s.trim() != code).unwrap_or(true) {
+        std::fs::write(&path, format!("{code}\n"))?;
+    }
+    Ok(code)
+}
+
+/// `enroll`: obtain the Civic-DID and register the Brain key; returns the Civic-DID. Waits
+/// (polling every `poll`) while approval is pending or the Grid cannot answer; `say` is told each
+/// new reason once (the key code to file, when approval is pending). Caches the Civic-DID only
+/// after the token key is registered. With `pq_key` the request carries the hybrid oath (D-PQC-07).
+#[allow(clippy::too_many_arguments)]
+pub async fn enroll_with(
+    client: &reqwest::Client,
+    grid_url: &str,
+    nous_did: &str,
+    data_dir: &Path,
+    key: &SigningKey,
+    pq_key: Option<&PqKey>,
+    poll: Duration,
+    say: &(dyn Fn(String) + Send + Sync),
+) -> Result<String, Refused> {
+    let mut civic_did = load_cached_civic_did(data_dir);
+    let mut announced: Vec<String> = Vec::new();
+    while civic_did.is_none() {
+        let request = match pq_key {
+            Some(pq) => enroll::civic_did_request_pq(nous_did, key, pq),
+            None => enroll::civic_did_request(nous_did, key),
+        };
+        let outcome = match post(client, &format!("{grid_url}/api/v1/registry/civic-did/request"), &request).await {
+            Ok((status, text)) => enroll::classify(status, &enroll::read_body(&text)),
+            Err(unreachable) => Outcome::Wait(unreachable),
+        };
+        match outcome {
+            Outcome::Issued(did) => civic_did = Some(did),
+            Outcome::Refused(why) => return Err(Refused(format!("civic-did request refused for {nous_did}: {why}"))),
+            Outcome::Wait(why) => {
+                if !announced.contains(&why) {
+                    say(if why == "portal_approval_required" {
+                        format!(
+                            "[Brain] {nous_did} has no approved registration yet. File one in the Portal \
+                             (Account → Register a Nous) with this Brain key code: {} — waiting for approval…",
+                            pq_key.map_or_else(|| enroll::public_key_x(key), |pq| enroll::public_key_code(key, pq))
+                        )
+                    } else {
+                        format!("[Brain] The Grid cannot answer now ({why}); trying again every {}s…", poll.as_secs())
+                    });
+                    announced.push(why);
+                }
+                tokio::time::sleep(poll).await;
+            }
+        }
+    }
+    let civic_did = civic_did.expect("set above");
+    loop {
+        let body = enroll::token_register_body(nous_did, &civic_did, key, now_secs());
+        let answer = match post(client, &format!("{grid_url}/api/v1/brain/token/register"), &body).await {
+            Ok((status, text)) => enroll::classify_registration(status, &enroll::read_body(&text)),
+            Err(unreachable) => Registration::Wait(unreachable),
+        };
+        match answer {
+            Registration::Done => break,
+            Registration::Refused(why) => return Err(Refused(why)),
+            Registration::Wait(why) => {
+                say(format!("[Brain] Token registration must wait ({why}); trying again in {}s…", poll.as_secs()));
+                tokio::time::sleep(poll).await;
+            }
+        }
+    }
+    let _ = std::fs::write(data_dir.join(enroll::CIVIC_DID_FILENAME), &civic_did);
+    Ok(civic_did)
+}
+
+/// `TokenManager`: short-lived bearer tokens, replaced one hour before they end. Signed with the
+/// ML-DSA-44 token key once the Grid has bound it (D-PQC-06), else with the Ed25519 key.
+pub struct TokenManager {
+    existence_did: String,
+    civic_did: String,
+    key: SigningKey,
+    pq_key: Option<PqKey>,
+    current: Mutex<Option<(String, i64)>>,
+    clock: Arc<dyn Fn() -> i64 + Send + Sync>,
+}
+
+impl TokenManager {
+    pub fn new(existence_did: &str, civic_did: &str, key: SigningKey) -> TokenManager {
+        TokenManager::with_clock(existence_did, civic_did, key, Arc::new(now_secs))
+    }
+
+    pub fn with_clock(existence_did: &str, civic_did: &str, key: SigningKey, clock: Arc<dyn Fn() -> i64 + Send + Sync>) -> TokenManager {
+        TokenManager { existence_did: existence_did.into(), civic_did: civic_did.into(), key, pq_key: None, current: Mutex::new(None), clock }
+    }
+
+    /// D-PQC-06: sign tokens with the bound ML-DSA-44 key from now on.
+    pub fn with_pq_key(mut self, pq_key: Option<PqKey>) -> TokenManager {
+        self.pq_key = pq_key;
+        self
+    }
+
+    pub fn civic_did(&self) -> &str {
+        &self.civic_did
+    }
+
+    /// `get_valid_token`.
+    pub fn token(&self) -> String {
+        let now = (self.clock)();
+        let mut current = self.current.lock().unwrap_or_else(|e| e.into_inner());
+        match &*current {
+            Some((token, exp)) if !enroll::should_rotate(*exp, now) => token.clone(),
+            _ => {
+                let (token, exp) = match &self.pq_key {
+                    Some(pq) => enroll::bearer_token_pq(&self.existence_did, &self.civic_did, pq, now),
+                    None => enroll::bearer_token(&self.existence_did, &self.civic_did, &self.key, now),
+                };
+                *current = Some((token.clone(), exp));
+                token
+            }
+        }
+    }
+}
+
+/// The Nous API relay's HTTP caller: the Nous's own Grid, the Nous's own token (P-CHATCTL-01).
+pub struct HttpGrid {
+    pub base_url: String,
+    pub tokens: Arc<TokenManager>,
+    pub client: reqwest::Client,
+}
+
+impl GridCaller for HttpGrid {
+    fn call(&self, request: Request) -> BoxFuture<Result<(i64, String), String>> {
+        let url = format!("{}{}", self.base_url.trim_end_matches('/'), request.path);
+        let (client, token) = (self.client.clone(), self.tokens.token());
+        Box::pin(async move {
+            let method = reqwest::Method::from_bytes(request.method.as_bytes()).map_err(|e| e.to_string())?;
+            let mut builder = client.request(method, url).bearer_auth(token).timeout(Duration::from_secs(30));
+            if !request.query.is_empty() {
+                builder = builder.query(&request.query);
+            }
+            if let Some(body) = &request.body {
+                builder = builder.header("content-type", "application/json").body(dumps_compact(body).unwrap_or_default());
+            }
+            let response = builder.send().await.map_err(|e| format!("the Grid could not be reached: {e}"))?;
+            let status = i64::from(response.status().as_u16());
+            Ok((status, response.text().await.unwrap_or_default()))
+        })
+    }
+}
+
+/// Port piece P3a: what a Brain on a Grid holds — the Grid's address, the token manager, and the
+/// last Grid tick it has seen (the Grid is the only clock; the Brain never invents a tick).
+pub struct GridLink {
+    pub base_url: String,
+    pub tokens: Arc<TokenManager>,
+    pub client: reqwest::Client,
+    /// The last Grid tick read from `GET /api/v1/grid/clock`; -1 before the first.
+    pub tick: std::sync::atomic::AtomicI64,
+    /// The Nous API catalog last read, and when (`GridTools.refresh`, a 600 s TTL).
+    pub catalog: Mutex<Option<(std::time::Instant, noesis_brain::json::Value)>>,
+    /// The actions a post could not deliver (`GridWireClient._queue`); none until the program opens it.
+    pub outbox: std::sync::OnceLock<crate::queue::Outbox>,
+}
+
+/// `CATALOG_TTL_SECONDS`.
+pub const CATALOG_TTL: Duration = Duration::from_secs(600);
+
+/// `HEARTBEAT_SECONDS`: the presence keep-alive (Phase 41 SLEEP-01).
+pub const HEARTBEAT_SECONDS: u64 = 60;
+
+impl GridLink {
+    pub fn new(base_url: &str, tokens: Arc<TokenManager>) -> GridLink {
+        GridLink { base_url: base_url.trim_end_matches('/').to_string(), tokens, client: crate::tls::client(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None), outbox: std::sync::OnceLock::new() }
+    }
+
+    pub fn caller(&self) -> HttpGrid {
+        HttpGrid { base_url: self.base_url.clone(), tokens: self.tokens.clone(), client: self.client.clone() }
+    }
+
+    /// `GridTools.refresh`: the catalog, read again when never read or older than the TTL; a read
+    /// that fails keeps the old one (none before the first success).
+    pub async fn catalog(&self) -> Option<noesis_brain::json::Value> {
+        if let Some((at, c)) = &*self.catalog.lock().unwrap_or_else(|e| e.into_inner()) {
+            if at.elapsed() < CATALOG_TTL {
+                return Some(c.clone());
+            }
+        }
+        if let Ok((200, text)) = self.get(crate::grid_tools::CATALOG_PATH).await {
+            if let Some(v @ noesis_brain::json::Value::Object(_)) = noesis_brain::json::parse(&text) {
+                *self.catalog.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), v));
+            }
+        }
+        self.catalog.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(_, c)| c.clone())
+    }
+
+    pub fn tick(&self) -> i64 {
+        self.tick.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    async fn get(&self, path: &str) -> Result<(u16, String), String> {
+        let response = self
+            .client
+            .get(format!("{}{path}", self.base_url))
+            .bearer_auth(self.tokens.token())
+            .timeout(REQUEST_TIMEOUT)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        let status = response.status().as_u16();
+        Ok((status, response.text().await.unwrap_or_default()))
+    }
+
+    /// A GET with the Nous's own token: the status and the body read as JSON (`None` for a body that
+    /// is not JSON, or when the Grid cannot be reached).
+    pub async fn get_json(&self, path: &str) -> Option<(u16, noesis_brain::json::Value)> {
+        let (status, text) = self.get(path).await.ok()?;
+        Some((status, noesis_brain::json::parse(&text)?))
+    }
+
+    /// `fetch_parcels` / `fetch_objects`: the list under `key`, empty when the answer is not a 2xx
+    /// JSON object holding one.
+    pub async fn fetch_list(&self, path: &str, key: &str) -> Vec<noesis_brain::json::Value> {
+        use noesis_brain::json::{get, Value};
+        let Some((200..=299, Value::Object(body))) = self.get_json(path).await else { return Vec::new() };
+        match get(&body, key) {
+            Some(Value::List(items)) => items.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// `_fetch_operator_settings`: the owner's settings for this Brain. `Err` stops the start, as
+    /// the Python Brain exits when the Grid does not answer 200.
+    pub async fn operator_settings(&self) -> Result<noesis_brain::json::Object, String> {
+        let path = "/api/v1/operator/me/brain-settings";
+        match self.get(path).await {
+            Ok((200, text)) => Ok(enroll::read_body(&text)),
+            Ok((status, _)) => Err(format!("settings_fetch_failed: http_{status} {}{path}", self.base_url)),
+            Err(e) => Err(format!("settings_fetch_failed: {e} {}{path}", self.base_url)),
+        }
+    }
+
+    /// `post_presence_heartbeat`: keep this Nous present. Errors are said, never raised: the Grid's
+    /// grace timer is the safety net.
+    pub async fn heartbeat(&self, say: &(dyn Fn(String) + Send + Sync)) {
+        let sent = self
+            .client
+            .post(format!("{}/api/v1/civic/presence", self.base_url))
+            .bearer_auth(self.tokens.token())
+            .header("content-type", "application/json")
+            .body("{}")
+            .timeout(REQUEST_TIMEOUT)
+            .send()
+            .await;
+        match sent {
+            Ok(r) if r.status().is_success() => {}
+            Ok(r) => say(format!("[Brain] presence heartbeat non-2xx: status={}", r.status().as_u16())),
+            Err(e) => say(format!("[Brain] presence heartbeat error: {e}")),
+        }
+    }
+
+    /// `_see_places`: where the Nous stands and where it can walk to, from the public roster and
+    /// region feeds; a feed that cannot be read counts as empty.
+    pub async fn see_places(&self, did: &str) -> Option<noesis_brain::prompts::Places> {
+        use noesis_brain::json::{get, Value};
+        let roster = self.fetch_list("/api/v1/grid/nous", "nous").await;
+        let body = match self.get_json("/api/v1/grid/regions").await {
+            Some((200..=299, Value::Object(body))) => body,
+            _ => Vec::new(),
+        };
+        let list = |key: &str| match get(&body, key) {
+            Some(Value::List(items)) => items.clone(),
+            _ => Vec::new(),
+        };
+        noesis_brain::prompts::places_from(did, &roster, &list("regions"), &list("connections"))
+    }
+
+    /// `post_actions`: actions for the Grid to carry out and audit. Errors are said, never raised. With an
+    /// outbox (`queue.rs`) a batch the Grid did not take (a transport error or a 5xx) is kept and sent again
+    /// after the next one it takes.
+    pub async fn post_actions(&self, tick: i64, actions: Vec<noesis_brain::json::Value>) {
+        crate::queue::post_actions(&self.caller(), self.outbox.get(), tick, actions).await;
+    }
+
+    /// `post_conversation_reply`: the Nous's answer into a waiting thread; true when the Grid took
+    /// it. Never raises, and nothing is queued: the thread is listed again on a later tick.
+    pub async fn post_reply(&self, human_did: &str, text: &str) -> bool {
+        use noesis_brain::json::Value;
+        let body = Value::Object(vec![("human_did".into(), Value::Str(human_did.into())), ("text".into(), Value::Str(text.into()))]);
+        let path = "/api/v1/civic/conversation-inbox/reply";
+        let request = crate::grid_tools::Request { method: "POST".into(), path: path.into(), query: Vec::new(), body: Some(body) };
+        match crate::grid_tools::GridCaller::call(&self.caller(), request).await {
+            Ok((status, _)) if (200..300).contains(&status) => true,
+            Ok((status, _)) => {
+                eprintln!("[Brain] conversation reply rejected: status={status}");
+                false
+            }
+            Err(e) => {
+                eprintln!("[Brain] conversation reply error: {e}");
+                false
+            }
+        }
+    }
+
+    /// Read the Grid's clock once (`fetch_clock`): its tick, kept as the Brain's, and the wait
+    /// before the next look. `None` on any error, a non-2xx answer or an unreadable clock, which
+    /// leaves the kept tick as it was.
+    pub async fn read_clock(&self) -> Option<(i64, f64)> {
+        let (status, text) = self.get("/api/v1/grid/clock").await.ok()?;
+        if !(200..300).contains(&status) {
+            return None;
+        }
+        let (tick, wait) = noesis_brain::clock::grid_clock(&enroll::read_body(&text))?;
+        self.tick.store(tick, std::sync::atomic::Ordering::SeqCst);
+        Some((tick, wait))
+    }
+}
+
+/// One look at the Grid's clock (`follow_once`): deliver at most one tick to the Brain, after a
+/// restart of the Grid starting its cycle markers over. Returns the seconds to wait before the
+/// next look. The Python follower also waits 2 s for a socket bridge to deliver first; nothing
+/// else delivers ticks to a Rust Brain on a Grid, so there is nothing to wait for.
+pub async fn follow_once(brain: &Arc<Brain>, last: &mut Option<i64>, say: &(dyn Fn(String) + Send + Sync)) -> f64 {
+    let Some(link) = brain.grid.get() else { return GRID_ERROR_WAIT };
+    let clock = link.read_clock().await;
+    let before = *last;
+    let step = follow_step(last, clock);
+    if step.restarted {
+        say(format!("[Brain] Grid clock went back ({} -> {}): the Grid restarted; cooldowns reset", before.unwrap_or(-1), link.tick()));
+        brain.reset_tick_markers();
+    }
+    if let Some(tick) = step.deliver {
+        brain.tick(tick).await;
+    }
+    step.wait
+}
+
+/// The heartbeat and clock loops of a Brain on a Grid (until the process ends). With `deliver`
+/// off (`BRAIN_CLOCK_FOLLOW=off`) the clock is still read, for chat, and no tick is delivered.
+pub fn spawn_loops(brain: Arc<Brain>, deliver: bool, say: Arc<dyn Fn(String) + Send + Sync>) {
+    let Some(link) = brain.grid.get().cloned() else { return };
+    let (hb, s1) = (link.clone(), say.clone());
+    tokio::spawn(async move {
+        loop {
+            hb.heartbeat(s1.as_ref()).await;
+            tokio::time::sleep(Duration::from_secs(HEARTBEAT_SECONDS)).await;
+        }
+    });
+    tokio::spawn(async move {
+        let mut last = None;
+        loop {
+            let wait = if deliver {
+                follow_once(&brain, &mut last, say.as_ref()).await
+            } else {
+                link.read_clock().await.map_or(GRID_ERROR_WAIT, |(_, wait)| wait)
+            };
+            tokio::time::sleep(Duration::from_secs_f64(wait)).await;
+        }
+    });
+}

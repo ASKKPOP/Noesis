@@ -143,7 +143,8 @@ export function registerBrainWireRoutes(
             return reply.code(503).send({ error: 'coordinator_unavailable' });
         }
 
-        const runner = coordinator.getRunnerByCivicDid(civicDid);
+        // A citizen Nous with no runner yet gets its place on this, its first act (P-PLACE-01).
+        const runner = coordinator.getRunnerByCivicDid(civicDid) ?? await services.placeOnFirstAct?.(civicDid);
         if (!runner) {
             return reply.code(404).send({ error: 'nous_runner_not_found', civic_did: civicDid });
         }
@@ -238,7 +239,8 @@ export function registerBrainWireRoutes(
             return reply.code(503).send({ error: 'coordinator_unavailable' });
         }
 
-        const runner = coordinator.getRunnerByCivicDid(civicDid);
+        // A citizen Nous with no runner yet gets its place on this, its first act (P-PLACE-01).
+        const runner = coordinator.getRunnerByCivicDid(civicDid) ?? await services.placeOnFirstAct?.(civicDid);
         if (!runner) {
             return reply.code(404).send({ error: 'nous_runner_not_found', civic_did: civicDid });
         }

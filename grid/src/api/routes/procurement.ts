@@ -33,7 +33,8 @@ import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE as HUMAN_CIVIC_DID_RE } from '.
 import { isHumanDid } from '../../civic/roles.js';
 import { withLedger } from './civic-parcels.js';
 import { upsertIou } from '../../civic/credit-ledger.js';
-import { checkInspection, crewInspectorKey } from '../../civic/crew-inspector.js';
+import { checkInspection, crewInspectorKeys } from '../../civic/crew-inspector.js';
+import { notify } from '../../operator-services/notifications.js';
 
 export function registerProcurementRoutes(app: FastifyInstance, services: GridServices): void {
     // GET /api/v1/procurement/notices?status=open
@@ -247,6 +248,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 if (msg === 'contract_not_active') return reply.code(409).send({ error: msg });
                 throw err;
             }
+            if (await store.jobImportanceOf(services.gridName ?? 'genesis', req.params.contractId) === 'important') void notify(services, 'inspection.requested', { contract_id: req.params.contractId });
             return reply.send({ ok: true, status: 'built' });
         },
     );
@@ -272,22 +274,26 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
     // POST /api/v1/procurement/contracts/:contractId/inspect — the Grid Builder Crew's verdict on a
     // ROUTINE job (D-MONEY-12). An important job is judged by the Portal administrator through the
     // Portal Manager (portal/inspections.ts); the store refuses a crew verdict on it.
-    app.post<{ Params: { contractId: string }; Body: { verdict?: unknown; note?: unknown; timestamp?: unknown; signature?: unknown } }>(
+    // D-PQC-03: with GRID_CREW_INSPECTOR_PQ_PUBKEY set, the verdict is the v2 text with both
+    // `signature` (Ed25519) and `signature_pq` (ML-DSA-65); without it, v1 with `signature` only.
+    app.post<{ Params: { contractId: string }; Body: { verdict?: unknown; note?: unknown; timestamp?: unknown; signature?: unknown; signature_pq?: unknown } }>(
         '/api/v1/procurement/contracts/:contractId/inspect',
         async (req, reply) => {
             if (!services.pool) return reply.code(503).send({ error: 'db_unavailable' });
-            const key = crewInspectorKey(process.env.GRID_CREW_INSPECTOR_PUBKEY);
-            if (!key) return reply.code(503).send({ error: 'crew_inspector_not_configured' });
-            const { verdict, note, timestamp, signature } = req.body ?? {};
+            const keys = crewInspectorKeys(process.env.GRID_CREW_INSPECTOR_PUBKEY, process.env.GRID_CREW_INSPECTOR_PQ_PUBKEY);
+            if (!keys) return reply.code(503).send({ error: 'crew_inspector_not_configured' });
+            const { verdict, note, timestamp, signature, signature_pq: signaturePq } = req.body ?? {};
             if (verdict !== 'pass' && verdict !== 'fail') return reply.code(400).send({ error: 'invalid_verdict' });
             if (typeof note !== 'string' || note.length > 500) return reply.code(400).send({ error: 'invalid_note' });
             if (typeof timestamp !== 'number' || !Number.isInteger(timestamp)) return reply.code(400).send({ error: 'invalid_timestamp' });
             if (typeof signature !== 'string') return reply.code(401).send({ error: 'bad_signature' });
             const gridName = services.gridName ?? 'genesis';
-            const check = checkInspection(key, { gridName, contractId: req.params.contractId, verdict, timestamp, note }, signature, Math.floor(Date.now() / 1000), 'crew');
-            if (!check.ok) return reply.code(401).send({ error: check.reason });
+            if (signaturePq !== undefined && typeof signaturePq !== 'string') return reply.code(401).send({ error: 'bad_signature' });
+            const check = checkInspection(keys, { gridName, contractId: req.params.contractId, verdict, timestamp, note }, { signature, signaturePq }, Math.floor(Date.now() / 1000), 'crew');
+            if (!check.ok) return reply.code(check.reason === 'pq_key_not_configured' ? 409 : 401).send({ error: check.reason });
             const out = await applyVerdict(services, {
                 contractId: req.params.contractId, verdict, note, timestamp, inspector: 'crew', inspectorRef: 'crew', signature,
+                ...(check.version === 2 ? { signaturePq: signaturePq as string } : {}),
             }, req.log);
             return reply.code(out.status).send(out.body);
         },
@@ -302,7 +308,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
  */
 export async function applyVerdict(
     services: GridServices,
-    v: { contractId: string; verdict: 'pass' | 'fail'; note: string; timestamp: number; inspector: 'crew' | 'portal'; inspectorRef: string; signature: string },
+    v: { contractId: string; verdict: 'pass' | 'fail'; note: string; timestamp: number; inspector: 'crew' | 'portal'; inspectorRef: string; signature: string; signaturePq?: string },
     log: { error: (o: object, m: string) => void },
 ): Promise<{ status: number; body: Record<string, unknown> }> {
     const pool = services.pool;
@@ -316,6 +322,7 @@ export async function applyVerdict(
             const r = await store.inspect({
                 gridName, contractId: v.contractId, verdict: v.verdict, note: v.note, currentTick: tick,
                 verdictTimestampS: v.timestamp, signedBy: v.inspector, inspectorRef: v.inspectorRef, signature: v.signature,
+                ...(v.signaturePq ? { signaturePq: v.signaturePq } : {}),
                 ...(registry ? { isBuildable: (id: string) => registry.isOpenCivicParcel(id) } : {}),
             });
             // The database has it all (committed). Memory copies each touched debt row as the database

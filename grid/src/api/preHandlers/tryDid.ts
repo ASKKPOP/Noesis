@@ -1,8 +1,10 @@
 // Phase 36 / VIS-02 — preHandler boundary; tested via grid/test/api/did-required-enforcement.test.ts and policy-coverage.test.ts
 
 import type { FastifyRequest } from 'fastify';
-import { jwtVerify, decodeProtectedHeader, decodeJwt, importJWK } from 'jose';
-import { keyPairPromise, COOKIE_NAME } from '../portal/auth.js';
+import { decodeProtectedHeader, decodeJwt } from 'jose';
+import { verifyJwtWith } from '../../crypto/suite.js';
+import { brainBearerAlg, brainBearerKeyring } from '../brain-bearer-key.js';
+import { verifySession, COOKIE_NAME } from '../portal/auth.js';
 import { DID_RE } from '../../audit/append-human-joined.js';
 import type { DIDContext } from './types.js';
 import { PASS_COOKIE } from '../../immigration/pass.js';
@@ -85,35 +87,31 @@ export async function tryDid(
     req: FastifyRequest,
     services?: TryDidServices,
 ): Promise<DIDContext | null> {
-    const { publicKey } = await keyPairPromise;
-
     // Step 1: Bearer JWT
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
         const token = authHeader.substring('Bearer '.length);
 
-        // Phase 38 WIRE-02: Brain-signed EdDSA JWT branch.
+        // Phase 38 WIRE-02: Brain-signed JWT branch.
         // First-pass: peek at the header + payload WITHOUT verifying (decodeJwt is unverified).
-        // Only enter this branch when alg=EdDSA AND iss matches did:noesis:nous:*.
-        // If EdDSA verification fails, fall through to the ES256 path (defensive).
+        // Only enter this branch when alg is a Brain-key suite's (D-PQC-02) AND iss matches
+        // did:noesis:nous:*. If verification fails, fall through to the session-key path (defensive).
         try {
             const hdr = decodeProtectedHeader(token);
             const claims = decodeJwt(token);
             const iss = claims.iss;
-            if (hdr.alg === 'EdDSA' && typeof iss === 'string' && NOUS_DID_RE.test(iss)) {
+            if (brainBearerAlg(hdr.alg) && typeof iss === 'string' && NOUS_DID_RE.test(iss)) {
                 // Brain-signed JWT path.
                 const store = (services as TryDidServices | undefined)?.brainTokenStore;
                 if (store) {
                     // Revocation check: a revoked Brain DID → null (anonymous).
                     if (await store.isRevoked(iss)) return null;
                     const rec = await store.getByDid(iss);
-                    if (rec) {
-                        // Verify signature against the stored Ed25519 public JWK.
-                        const publicKeyObj = await importJWK(
-                            rec.publicKeyJwk as Parameters<typeof importJWK>[0],
-                            'EdDSA',
-                        );
-                        const { payload } = await jwtVerify(token, publicKeyObj);
+                    // D-PQC-06: its ML-DSA-44 key once bound, else its Ed25519 key (P-BRAINPQ-01).
+                    const held = rec ? await brainBearerKeyring(rec) : null;
+                    if (held) {
+                        // Verify the signature against the stored public JWK (alg and kid: P-SUITE-01).
+                        const { payload } = await verifyJwtWith(held, token);
                         const sub = payload.sub;
                         if (typeof sub === 'string' && ANY_DID_RE.test(sub)) {
                             // SECURITY 2026-07-10 (D-SEC-06): bind `sub` (the asserted civic-DID)
@@ -154,16 +152,16 @@ export async function tryDid(
                         }
                     }
                 }
-                // EdDSA token but brainTokenStore not wired, or sub doesn't parse →
-                // fall through to ES256 path intentionally.
+                // Brain token but brainTokenStore not wired, or sub doesn't parse →
+                // fall through to the session-key path intentionally.
             }
         } catch {
-            // Header peek failed or EdDSA verify failed — fall through to ES256 path.
+            // Header peek failed or Brain-key verify failed — fall through to the session-key path.
         }
 
-        // Step 1b: ES256 Civic-DID bearer JWT (existing path — unchanged).
+        // Step 1b: Civic-DID bearer JWT signed with the session key.
         try {
-            const { payload } = await jwtVerify(token, publicKey);
+            const { payload } = await verifySession(token);
             const sub = payload.sub;
             if (typeof sub === 'string' && sub.length > 0 && ANY_DID_RE.test(sub)) {
                 // D-36-09: revoked Civic-DID reverts to visitor tier (NOT hard-block).
@@ -197,7 +195,7 @@ export async function tryDid(
     if (cookieToken) {
         let sessionDid: string | null = null;
         try {
-            const { payload } = await jwtVerify(cookieToken, publicKey);
+            const { payload } = await verifySession(cookieToken);
             const did = payload['did'];
             if (typeof did === 'string' && did.length > 0 && DID_RE.test(did)) sessionDid = did;
         } catch {

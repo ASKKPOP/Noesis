@@ -1,0 +1,4242 @@
+{
+ "fixture": "llm_wire",
+ "version": 1,
+ "claude_key": "sk-ant-test-key",
+ "ollama": {
+  "generate": [
+   {
+    "name": "chat_options",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {
+     "system_prompt": "You are Kai.",
+     "temperature": 0.7,
+     "max_tokens": 1024,
+     "purpose": "conversation",
+     "think": true
+    },
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai.\"},{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "defaults",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": null,
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "gpt_oss_cannot_stop_thinking",
+    "model": "gpt-oss:20b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"gpt-oss:20b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":\"low\"}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "gpt-oss:20b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "gpt_oss_asked_to_think",
+    "model": "gpt-oss:20b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {
+     "think": true
+    },
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"gpt-oss:20b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":true}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "gpt-oss:20b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "json_mode_and_stops",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {
+     "json_mode": true,
+     "stop_sequences": [
+      "\n\n",
+      "END"
+     ],
+     "temperature": 0.0,
+     "max_tokens": 1,
+     "system_prompt": ""
+    },
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.0,\"num_predict\":1,\"stop\":[\"\\n\\n\",\"END\"]},\"think\":false,\"format\":\"json\"}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "float_text",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {
+     "temperature": 0.30000000000000004,
+     "max_tokens": 7
+    },
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.30000000000000004,\"num_predict\":7},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "float_tiny",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {
+     "temperature": 1e-07
+    },
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":1e-07,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "float_huge",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {
+     "temperature": 1e+22
+    },
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":1e+22,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "unicode_prompt",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Héllo \"you\" — 안녕 🜂\ttab\nline \\ back \u0001   ",
+    "options": {
+     "system_prompt": "Sé é"
+    },
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"Sé é\"},{\"role\":\"user\",\"content\":\"Héllo \\\"you\\\" — 안녕 🜂\\ttab\\nline \\\\ back \\u0001   \"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "base_url_with_path",
+    "model": "qwen3:4b",
+    "base_url": "{stub}/prefix/",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/prefix/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "Hello, I am here.",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {
+       "prompt_tokens": 12,
+       "completion_tokens": 7
+      }
+     }
+    }
+   },
+   {
+    "name": "unicode_reply",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"  Bonjour \\ud83d\\udf02 \\u2014 \\ub124  \\n\"}, \"done\": true}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "  Bonjour 🜂 — 네  \n",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {}
+     }
+    }
+   },
+   {
+    "name": "no_message",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"done\": true}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {}
+     }
+    }
+   },
+   {
+    "name": "message_without_content",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\"}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {}
+     }
+    }
+   },
+   {
+    "name": "content_null",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"content\": null}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": null,
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {}
+     }
+    }
+   },
+   {
+    "name": "content_number",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"content\": 5}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": 5,
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {}
+     }
+    }
+   },
+   {
+    "name": "message_null",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": null}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "crash": "AttributeError"
+    }
+   },
+   {
+    "name": "message_list",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": []}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "crash": "AttributeError"
+    }
+   },
+   {
+    "name": "body_list",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "[1, 2]"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "crash": "AttributeError"
+    }
+   },
+   {
+    "name": "body_not_json",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "not json"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "crash": "JSONDecodeError"
+    }
+   },
+   {
+    "name": "body_empty",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "crash": "JSONDecodeError"
+    }
+   },
+   {
+    "name": "usage_only_eval",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"content\": \"x\"}, \"eval_count\": 3}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "x",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {
+       "completion_tokens": 3
+      }
+     }
+    }
+   },
+   {
+    "name": "duplicate_keys",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"content\": \"a\", \"content\": \"b\"}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "ok": {
+      "text": "b",
+      "model": "qwen3:4b",
+      "provider": "ollama",
+      "usage": {}
+     }
+    }
+   },
+   {
+    "name": "server_error",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "boom"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "llm_error": "[ollama] HTTP error: Server error '500 Internal Server Error' for url '{stub}/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"
+    }
+   },
+   {
+    "name": "not_found",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 404,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"error\": \"model \\\"qwen3:4b\\\" not found\"}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "llm_error": "[ollama] HTTP error: Client error '404 Not Found' for url '{stub}/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404"
+    }
+   },
+   {
+    "name": "bad_request",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 400,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "bad"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "llm_error": "[ollama] HTTP error: Client error '400 Bad Request' for url '{stub}/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+    }
+   },
+   {
+    "name": "unavailable",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 503,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "llm_error": "[ollama] HTTP error: Server error '503 Service Unavailable' for url '{stub}/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/503"
+    }
+   },
+   {
+    "name": "teapot",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 418,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "llm_error": "[ollama] HTTP error: Client error '418 I'm a Teapot' for url '{stub}/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/418"
+    }
+   },
+   {
+    "name": "redirect",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 301,
+      "headers": {
+       "Content-Type": "text/plain",
+       "Location": "/elsewhere"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/api/chat",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":2048},\"think\":false}"
+     }
+    ],
+    "result": {
+     "llm_error": "[ollama] HTTP error: Redirect response '301 Moved Permanently' for url '{stub}/api/chat'\nRedirect location: '/elsewhere'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/301"
+    }
+   },
+   {
+    "name": "no_server",
+    "model": "qwen3:4b",
+    "base_url": "{stub}",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [],
+    "down": true,
+    "sent": [],
+    "result": {
+     "llm_error": "[ollama] HTTP error: All connection attempts failed"
+    }
+   }
+  ],
+  "list_models": [
+   {
+    "name": "tags",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": [
+      "qwen3:4b",
+      "gpt-oss:20b",
+      "모델:latest"
+     ]
+    }
+   },
+   {
+    "name": "no_models",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": []}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": []
+    }
+   },
+   {
+    "name": "models_missing",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": []
+    }
+   },
+   {
+    "name": "name_missing",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"model\": \"x\"}]}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "crash": "KeyError"
+    }
+   },
+   {
+    "name": "name_number",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": 7}, {\"name\": null}]}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": [
+      7,
+      null
+     ]
+    }
+   },
+   {
+    "name": "models_object",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": {\"a\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "crash": "TypeError"
+    }
+   },
+   {
+    "name": "body_not_json",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "<html>"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "crash": "JSONDecodeError"
+    }
+   },
+   {
+    "name": "server_error",
+    "replies": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "llm_error": "[ollama] Cannot list models: Server error '500 Internal Server Error' for url '{stub}/api/tags'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"
+    }
+   },
+   {
+    "name": "no_server",
+    "replies": [],
+    "down": true,
+    "sent": [],
+    "result": {
+     "llm_error": "[ollama] Cannot list models: All connection attempts failed"
+    }
+   }
+  ],
+  "is_available": [
+   {
+    "name": "up",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": true
+    }
+   },
+   {
+    "name": "up_garbage_body",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "garbage"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": true
+    }
+   },
+   {
+    "name": "server_error",
+    "replies": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": false
+    }
+   },
+   {
+    "name": "not_found",
+    "replies": [
+     {
+      "status": 404,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": false
+    }
+   },
+   {
+    "name": "redirect",
+    "replies": [
+     {
+      "status": 302,
+      "headers": {
+       "Content-Type": "text/plain",
+       "Location": "/x"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": false
+    }
+   },
+   {
+    "name": "no_content",
+    "replies": [
+     {
+      "status": 204,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "GET",
+      "path": "/api/tags",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": ""
+     }
+    ],
+    "result": {
+     "ok": false
+    }
+   },
+   {
+    "name": "no_server",
+    "replies": [],
+    "down": true,
+    "sent": [],
+    "result": {
+     "ok": false
+    }
+   }
+  ]
+ },
+ "claude": {
+  "generate": [
+   {
+    "name": "chat_options",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {
+     "system_prompt": "You are Kai.",
+     "temperature": 0.7,
+     "max_tokens": 1024,
+     "purpose": "conversation",
+     "think": true
+    },
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"Hi \\u2014 I am Kai.\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Kai.\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "Hi — I am Kai.",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 9,
+        "completion_tokens": 4
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "defaults_and_stops",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {
+     "stop_sequences": [
+      "END"
+     ],
+     "system_prompt": ""
+    },
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"ok\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"stop_sequences\":[\"END\"],\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "ok",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 9,
+        "completion_tokens": 4
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "temperature_refused_then_remembered",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {
+     "system_prompt": "You are Kai.",
+     "temperature": 0.7,
+     "max_tokens": 1024,
+     "purpose": "conversation",
+     "think": true
+    },
+    "replies": [
+     {
+      "status": 400,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"invalid_request_error\", \"message\": \"`temperature` is deprecated for this model.\"}, \"request_id\": \"req_011\"}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"first\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"second\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Kai.\",\"temperature\":0.7}"
+     },
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Kai.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Kai.\"}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "first",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 9,
+        "completion_tokens": 4
+       }
+      }
+     },
+     {
+      "ok": {
+       "text": "second",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 9,
+        "completion_tokens": 4
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "refused_twice",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {
+     "system_prompt": "You are Kai.",
+     "temperature": 0.7,
+     "max_tokens": 1024,
+     "purpose": "conversation",
+     "think": true
+    },
+    "replies": [
+     {
+      "status": 400,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"invalid_request_error\", \"message\": \"`temperature` is deprecated for this model.\"}, \"request_id\": \"req_011\"}"
+     },
+     {
+      "status": 400,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"invalid_request_error\", \"message\": \"`temperature` is deprecated for this model.\"}, \"request_id\": \"req_011\"}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Kai.\",\"temperature\":0.7}"
+     },
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Kai.\"}"
+     }
+    ],
+    "results": [
+     {
+      "llm_error": "[claude] API error: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': '`temperature` is deprecated for this model.'}, 'request_id': 'req_011'}"
+     }
+    ]
+   },
+   {
+    "name": "other_bad_request",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {
+     "system_prompt": "You are Kai.",
+     "temperature": 0.7,
+     "max_tokens": 1024,
+     "purpose": "conversation",
+     "think": true
+    },
+    "replies": [
+     {
+      "status": 400,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"invalid_request_error\", \"message\": \"max_tokens: must be \\u2264 8192 \\u2014 it's 'too' \\\"big\\\"\"}, \"request_id\": \"req_011\"}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"system\":\"You are Kai.\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "llm_error": "[claude] API error: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'max_tokens: must be ≤ 8192 — it\\'s \\'too\\' \"big\"'}, 'request_id': 'req_011'}"
+     }
+    ]
+   },
+   {
+    "name": "unauthorized",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 401,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"authentication_error\", \"message\": \"invalid x-api-key\"}, \"request_id\": \"req_011\"}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "llm_error": "[claude] API error: Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}, 'request_id': 'req_011'}"
+     }
+    ]
+   },
+   {
+    "name": "retried_then_ok",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 429,
+      "headers": {
+       "Content-Type": "application/json",
+       "retry-after-ms": "1"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"rate_limit_error\", \"message\": \"slow down\"}, \"request_id\": \"req_011\"}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"after wait\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     },
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "after wait",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 9,
+        "completion_tokens": 4
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "server_error_retried_out",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "application/json",
+       "retry-after-ms": "1"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"api_error\", \"message\": \"Internal\"}, \"request_id\": \"req_011\"}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     },
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     },
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "llm_error": "[claude] API error: Error code: 500 - {'type': 'error', 'error': {'type': 'api_error', 'message': 'Internal'}, 'request_id': 'req_011'}"
+     }
+    ]
+   },
+   {
+    "name": "overloaded_told_not_to_retry",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 529,
+      "headers": {
+       "Content-Type": "application/json",
+       "x-should-retry": "false"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"overloaded_error\", \"message\": \"Overloaded\"}, \"request_id\": \"req_011\"}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "llm_error": "[claude] API error: Error code: 529 - {'type': 'error', 'error': {'type': 'overloaded_error', 'message': 'Overloaded'}, 'request_id': 'req_011'}"
+     }
+    ]
+   },
+   {
+    "name": "told_to_retry_a_400",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 400,
+      "headers": {
+       "Content-Type": "application/json",
+       "x-should-retry": "true",
+       "retry-after-ms": "1"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"invalid_request_error\", \"message\": \"try again\"}, \"request_id\": \"req_011\"}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"second try\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     },
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "second try",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 9,
+        "completion_tokens": 4
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "error_body_not_json",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 400,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "  bad thing  "
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "llm_error": "[claude] API error: bad thing"
+     }
+    ]
+   },
+   {
+    "name": "error_body_empty",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 502,
+      "headers": {
+       "Content-Type": "text/plain",
+       "x-should-retry": "false"
+      },
+      "body": ""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "llm_error": "[claude] API error: Error code: 502"
+     }
+    ]
+   },
+   {
+    "name": "error_body_values",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 422,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"a\": [1, 2.5, true, false, null, 1e400, 12345678901234567890], \"b\": {\"c\": \"d'e\"}, \"q\": \"it's \\\"x\\\"\", \"u\": \"é\\u00e9\\n\\t\\u0001\", \"e\": {}, \"l\": []}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "llm_error": "[claude] API error: Error code: 422 - {'a': [1, 2.5, True, False, None, inf, 12345678901234567890], 'b': {'c': \"d'e\"}, 'q': 'it\\'s \"x\"', 'u': 'éé\\n\\t\\x01', 'e': {}, 'l': []}"
+     }
+    ]
+   },
+   {
+    "name": "no_content_blocks",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 9,
+        "completion_tokens": 4
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "tool_use_first",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"tool_use\", \"id\": \"t1\", \"name\": \"x\", \"input\": {}}, {\"type\": \"text\", \"text\": \"after\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "after",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 9,
+        "completion_tokens": 4
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "body_not_json",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "not json"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "AttributeError"
+     }
+    ]
+   },
+   {
+    "name": "no_server",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [],
+    "down": true,
+    "sent": [],
+    "results": [
+     {
+      "llm_error": "[claude] API error: Connection error."
+     }
+    ]
+   },
+   {
+    "name": "shape_no_content",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"message\", \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_content_null",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": null, \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_content_empty_str",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": \"\", \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_content_empty_obj",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": {}, \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_content_false",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": false, \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_content_zero",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": 0, \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_content_str",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": \"hi\", \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_content_obj",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": {\"a\": 1}, \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_content_num",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": 7, \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "TypeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_content_true",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": true, \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "TypeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_text_missing",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "TypeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_text_number",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": 5}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "TypeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_text_list",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": [\"a\"]}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "TypeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_no_type",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"text\": \"x\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_type_number",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": 5, \"text\": \"x\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_unknown_type",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"weird\", \"text\": \"x\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_unknown_type_no_text",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"weird\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_empty_block",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_thinking_first",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"thinking\", \"thinking\": \"hm\", \"signature\": \"s\"}, {\"type\": \"text\", \"text\": \"x\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_thinking_with_text",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"thinking\", \"text\": \"x\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_tool_use_with_text",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"tool_use\", \"text\": \"x\", \"id\": \"a\", \"name\": \"n\", \"input\": {}}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_container_upload",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"container_upload\", \"file_id\": \"f\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_block_null",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [null], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_block_str",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [\"x\"], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_block_list",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [[1]], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_no_usage",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}]}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {}
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_usage_null",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": null}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {}
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_usage_empty",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": {}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": null,
+        "completion_tokens": null
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_usage_partial",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": {\"input_tokens\": 3}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": null
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_usage_odd_values",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": {\"input_tokens\": \"3\", \"output_tokens\": [1]}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": "3",
+        "completion_tokens": [
+         1
+        ]
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_usage_empty_list",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": []}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {}
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_usage_zero",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": 0}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {}
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_usage_number",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": 5}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "AttributeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_usage_str",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": \"u\"}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "AttributeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_usage_list",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": [1]}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "AttributeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_body_empty_obj",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {}
+      }
+     }
+    ]
+   },
+   {
+    "name": "shape_body_list",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "[1]"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "AttributeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_body_str",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "\"x\""
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "crash": "AttributeError"
+     }
+    ]
+   },
+   {
+    "name": "shape_json_as_text_plain",
+    "model": "claude-sonnet-4-6",
+    "prompt": "Say hello.",
+    "options": {},
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "{\"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}"
+     }
+    ],
+    "down": false,
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":2048,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"model\":\"claude-sonnet-4-6\",\"temperature\":0.7}"
+     }
+    ],
+    "results": [
+     {
+      "ok": {
+       "text": "x",
+       "model": "claude-sonnet-4-6",
+       "provider": "claude",
+       "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "is_available": [
+   {
+    "name": "up_body_not_json",
+    "model": "claude-haiku-4-5-20251001",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "garbage"
+     }
+    ],
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-haiku-4-5-20251001\"}"
+     }
+    ],
+    "result": {
+     "ok": true
+    }
+   },
+   {
+    "name": "server_error",
+    "model": "claude-haiku-4-5-20251001",
+    "replies": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "application/json",
+       "retry-after-ms": "1"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"api_error\", \"message\": \"x\"}, \"request_id\": \"req_011\"}"
+     }
+    ],
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-haiku-4-5-20251001\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-haiku-4-5-20251001\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-haiku-4-5-20251001\"}"
+     }
+    ],
+    "result": {
+     "ok": false
+    }
+   },
+   {
+    "name": "up",
+    "model": "claude-haiku-4-5-20251001",
+    "replies": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"msg_01\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-sonnet-4-6\", \"content\": [{\"type\": \"text\", \"text\": \"h\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 9, \"output_tokens\": 4}}"
+     }
+    ],
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-haiku-4-5-20251001\"}"
+     }
+    ],
+    "result": {
+     "ok": true
+    }
+   },
+   {
+    "name": "unauthorized",
+    "model": "claude-haiku-4-5-20251001",
+    "replies": [
+     {
+      "status": 401,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"type\": \"error\", \"error\": {\"type\": \"authentication_error\", \"message\": \"invalid x-api-key\"}, \"request_id\": \"req_011\"}"
+     }
+    ],
+    "sent": [
+     {
+      "method": "POST",
+      "path": "/v1/messages",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "x-api-key": "sk-ant-test-key",
+       "anthropic-version": "2023-06-01"
+      },
+      "body": "{\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"model\":\"claude-haiku-4-5-20251001\"}"
+     }
+    ],
+    "result": {
+     "ok": false
+    }
+   }
+  ]
+ },
+ "router": [
+  {
+   "name": "first_answers",
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ]
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai.\"},{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    }
+   ],
+   "result": {
+    "ok": {
+     "text": "Hello, I am here.",
+     "model": "qwen3:4b",
+     "provider": "ollama",
+     "usage": {
+      "prompt_tokens": 12,
+      "completion_tokens": 7
+     },
+     "tier": "primary"
+    }
+   }
+  },
+  {
+   "name": "nobody_up",
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ]
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    }
+   ],
+   "result": {
+    "llm_error": "[router] All providers exhausted for tier=primary. Last error: None"
+   }
+  },
+  {
+   "name": "primary_fails_large_answers",
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ]
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai.\"},{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai.\"},{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    }
+   ],
+   "result": {
+    "ok": {
+     "text": "Hello, I am here.",
+     "model": "qwen3:4b",
+     "provider": "ollama",
+     "usage": {
+      "prompt_tokens": 12,
+      "completion_tokens": 7
+     },
+     "tier": "primary"
+    }
+   }
+  },
+  {
+   "name": "both_fail",
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     },
+     {
+      "status": 404,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     }
+    ]
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai.\"},{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai.\"},{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    }
+   ],
+   "result": {
+    "llm_error": "[router] All providers exhausted for tier=primary. Last error: [ollama] HTTP error: Client error '404 Not Found' for url '{stub}/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404"
+   }
+  },
+  {
+   "name": "primary_down_large_up",
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 500,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": ""
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"model\": \"qwen3:4b\", \"message\": {\"role\": \"assistant\", \"content\": \"Hello, I am here.\"}, \"done\": true, \"prompt_eval_count\": 12, \"eval_count\": 7}"
+     }
+    ]
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai.\"},{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    }
+   ],
+   "result": {
+    "ok": {
+     "text": "Hello, I am here.",
+     "model": "qwen3:4b",
+     "provider": "ollama",
+     "usage": {
+      "prompt_tokens": 12,
+      "completion_tokens": 7
+     },
+     "tier": "primary"
+    }
+   }
+  },
+  {
+   "name": "crash_is_not_retried",
+   "script": {
+    "GET /api/tags": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+     }
+    ],
+    "POST /api/chat": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "text/plain"
+      },
+      "body": "x"
+     }
+    ]
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/api/tags",
+     "headers": {
+      "accept": "*/*"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/api/chat",
+     "headers": {
+      "content-type": "application/json",
+      "accept": "*/*"
+     },
+     "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai.\"},{\"role\":\"user\",\"content\":\"Say hello.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":1024},\"think\":true}"
+    }
+   ],
+   "result": {
+    "crash": "JSONDecodeError"
+   }
+  }
+ ]
+}

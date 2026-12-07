@@ -23,7 +23,6 @@ const RESTARTABLE_SERVICES = new Set([
     'nous-sophia',
     'nous-hermes',
     'nous-themis',
-    'steward',
     'dashboard',
     // Deliberately NOT 'mysql' — restarting MySQL during operations causes audit chain divergence.
 ]);

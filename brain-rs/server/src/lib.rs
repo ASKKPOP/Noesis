@@ -1,0 +1,43 @@
+//! The Noēsis Brain as a program — piece P1 of the Rust port (D-V3-42,
+//! `docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md`).
+//!
+//! Step 1: the Mac app's read routes over the Brain's data folder, answering exactly as
+//! the Python Brain does (`brain/parity/fixtures/local_http.json`, `sqlite.json`).
+//! Step 2: the model clients, the chat and the local-AI routes (`llm_wire.json`,
+//! `local_chat.json`). Later pieces: the mind off the Grid, joining a Grid and chat there, and
+//! the body acting on Grid ticks and perceiving its surroundings (`ticks_grid_body.json`), and the
+//! planner, decision, reflection and tool cycles on a Grid (`ticks_grid_mind.json`). The cycles that
+//! deal with others on a Grid are not ported yet.
+
+pub mod board;
+pub mod brain;
+pub mod brain_hooks;
+pub mod builtin_tools;
+pub mod chat;
+pub mod clock;
+pub mod compact;
+pub mod connectors;
+pub mod conversation;
+pub mod env;
+pub mod grid;
+pub mod grid_tools;
+pub mod home;
+pub mod hooks;
+pub mod http;
+pub mod inbox;
+pub mod journal;
+pub mod llm;
+pub mod mcp;
+pub mod mind;
+pub mod own_tools;
+pub mod property;
+pub mod queue;
+pub mod reveal;
+pub mod economic;
+pub mod schema;
+pub mod social;
+pub mod store;
+pub mod tick;
+pub mod tls;
+pub mod tool_loop;
+pub mod work;

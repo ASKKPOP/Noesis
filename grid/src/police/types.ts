@@ -63,3 +63,13 @@ export interface PoliceSanctionExecutedPayload {
 export const POLICE_SANCTION_EXECUTED_KEYS = [
     'accused_did_hash', 'charge_id', 'sanction_id', 'sanction_type', 'tick',
 ] as const;
+
+/** police.officer_appointed / police.officer_removed — the Polis appoints or removes a Police
+ *  officer by an enacted law (D-POL-01, operator 2026-12-04, overturns D-SEC-07). The officer's
+ *  DID is hashed; law_id is the active law of this Grid that made the act. */
+export interface PoliceOfficerChangedPayload {
+    readonly law_id: string;             // UUID — an active law in gov_laws of this Grid
+    readonly officer_did_hash: string;   // HEX64 — sha256(officer civicDid)
+    readonly tick: number;
+}
+export const POLICE_OFFICER_CHANGED_KEYS = ['law_id', 'officer_did_hash', 'tick'] as const;

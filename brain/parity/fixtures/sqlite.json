@@ -1,0 +1,511 @@
+{
+ "fixture": "sqlite",
+ "version": 1,
+ "did": "did:noesis:nous:june",
+ "databases": [
+  {
+   "file": "nous.db",
+   "journal_mode": "wal",
+   "schema": [
+    {
+     "type": "index",
+     "name": "idx_ls_fetched",
+     "tbl_name": "learned_sources",
+     "sql": "CREATE INDEX idx_ls_fetched ON learned_sources(fetched_at)"
+    },
+    {
+     "type": "index",
+     "name": "idx_memories_created",
+     "tbl_name": "memories",
+     "sql": "CREATE INDEX idx_memories_created ON memories(created_at)"
+    },
+    {
+     "type": "index",
+     "name": "idx_memories_importance",
+     "tbl_name": "memories",
+     "sql": "CREATE INDEX idx_memories_importance ON memories(importance)"
+    },
+    {
+     "type": "index",
+     "name": "idx_memories_type",
+     "tbl_name": "memories",
+     "sql": "CREATE INDEX idx_memories_type ON memories(memory_type)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_learned_sources_1",
+     "tbl_name": "learned_sources",
+     "sql": null
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_skills_1",
+     "tbl_name": "skills",
+     "sql": null
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_wiki_pages_1",
+     "tbl_name": "wiki_pages",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "learned_sources",
+     "tbl_name": "learned_sources",
+     "sql": "CREATE TABLE learned_sources (\n                id           INTEGER PRIMARY KEY AUTOINCREMENT,\n                url_hash     TEXT NOT NULL UNIQUE,   -- sha256(url)[:16]\n                url          TEXT NOT NULL,\n                content_hash TEXT NOT NULL,           -- sha256(extracted_text)[:16]\n                source_kind  TEXT NOT NULL DEFAULT 'web',\n                fetched_at   TEXT NOT NULL DEFAULT (datetime('now')),\n                ttl_days     INTEGER NOT NULL DEFAULT 7\n            )"
+    },
+    {
+     "type": "table",
+     "name": "memories",
+     "tbl_name": "memories",
+     "sql": "CREATE TABLE memories (\n                id          INTEGER PRIMARY KEY AUTOINCREMENT,\n                memory_type TEXT NOT NULL,\n                content     TEXT NOT NULL,\n                importance  REAL NOT NULL DEFAULT 5.0,\n                source_did  TEXT DEFAULT '',\n                location    TEXT DEFAULT '',\n                tick        INTEGER DEFAULT 0,\n                created_at  TEXT NOT NULL DEFAULT (datetime('now'))\n            )"
+    },
+    {
+     "type": "table",
+     "name": "skills",
+     "tbl_name": "skills",
+     "sql": "CREATE TABLE skills (\n                id           INTEGER PRIMARY KEY AUTOINCREMENT,\n                name         TEXT NOT NULL UNIQUE,\n                description  TEXT NOT NULL,\n                instructions TEXT NOT NULL,\n                triggers     TEXT NOT NULL DEFAULT '[]',  -- JSON list of keyword phrases\n                tags         TEXT NOT NULL DEFAULT '[]',  -- JSON list for category filter\n                usage_count  INTEGER NOT NULL DEFAULT 0,\n                success_rate REAL NOT NULL DEFAULT 0.0,\n                created_at   TEXT NOT NULL DEFAULT (datetime('now')),\n                last_used_at TEXT NOT NULL DEFAULT (datetime('now'))\n            , source_did TEXT NOT NULL DEFAULT '', peer_verified INTEGER NOT NULL DEFAULT 1)"
+    },
+    {
+     "type": "table",
+     "name": "skills_fts",
+     "tbl_name": "skills_fts",
+     "sql": "CREATE VIRTUAL TABLE skills_fts\n                USING fts5(name, description, instructions, content='skills', content_rowid='id')"
+    },
+    {
+     "type": "table",
+     "name": "skills_fts_config",
+     "tbl_name": "skills_fts_config",
+     "sql": "CREATE TABLE 'skills_fts_config'(k PRIMARY KEY, v) WITHOUT ROWID"
+    },
+    {
+     "type": "table",
+     "name": "skills_fts_data",
+     "tbl_name": "skills_fts_data",
+     "sql": "CREATE TABLE 'skills_fts_data'(id INTEGER PRIMARY KEY, block BLOB)"
+    },
+    {
+     "type": "table",
+     "name": "skills_fts_docsize",
+     "tbl_name": "skills_fts_docsize",
+     "sql": "CREATE TABLE 'skills_fts_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"
+    },
+    {
+     "type": "table",
+     "name": "skills_fts_idx",
+     "tbl_name": "skills_fts_idx",
+     "sql": "CREATE TABLE 'skills_fts_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"
+    },
+    {
+     "type": "table",
+     "name": "sqlite_sequence",
+     "tbl_name": "sqlite_sequence",
+     "sql": "CREATE TABLE sqlite_sequence(name,seq)"
+    },
+    {
+     "type": "table",
+     "name": "wiki_fts",
+     "tbl_name": "wiki_fts",
+     "sql": "CREATE VIRTUAL TABLE wiki_fts\n                USING fts5(title, content, content='wiki_pages', content_rowid='id')"
+    },
+    {
+     "type": "table",
+     "name": "wiki_fts_config",
+     "tbl_name": "wiki_fts_config",
+     "sql": "CREATE TABLE 'wiki_fts_config'(k PRIMARY KEY, v) WITHOUT ROWID"
+    },
+    {
+     "type": "table",
+     "name": "wiki_fts_data",
+     "tbl_name": "wiki_fts_data",
+     "sql": "CREATE TABLE 'wiki_fts_data'(id INTEGER PRIMARY KEY, block BLOB)"
+    },
+    {
+     "type": "table",
+     "name": "wiki_fts_docsize",
+     "tbl_name": "wiki_fts_docsize",
+     "sql": "CREATE TABLE 'wiki_fts_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"
+    },
+    {
+     "type": "table",
+     "name": "wiki_fts_idx",
+     "tbl_name": "wiki_fts_idx",
+     "sql": "CREATE TABLE 'wiki_fts_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"
+    },
+    {
+     "type": "table",
+     "name": "wiki_pages",
+     "tbl_name": "wiki_pages",
+     "sql": "CREATE TABLE wiki_pages (\n                id          INTEGER PRIMARY KEY AUTOINCREMENT,\n                title       TEXT NOT NULL UNIQUE,\n                category    TEXT NOT NULL,\n                content     TEXT NOT NULL,\n                confidence  REAL NOT NULL DEFAULT 0.5,\n                source      TEXT DEFAULT '',\n                version     INTEGER NOT NULL DEFAULT 1,\n                updated_at  TEXT NOT NULL DEFAULT (datetime('now')),\n                created_at  TEXT NOT NULL DEFAULT (datetime('now'))\n            )"
+    },
+    {
+     "type": "trigger",
+     "name": "skills_fts_ad",
+     "tbl_name": "skills",
+     "sql": "CREATE TRIGGER skills_fts_ad\n                AFTER DELETE ON skills BEGIN\n                    INSERT INTO skills_fts(skills_fts, rowid, name, description, instructions)\n                    VALUES ('delete', old.id, old.name, old.description, old.instructions);\n                END"
+    },
+    {
+     "type": "trigger",
+     "name": "skills_fts_ai",
+     "tbl_name": "skills",
+     "sql": "CREATE TRIGGER skills_fts_ai\n                AFTER INSERT ON skills BEGIN\n                    INSERT INTO skills_fts(rowid, name, description, instructions)\n                    VALUES (new.id, new.name, new.description, new.instructions);\n                END"
+    },
+    {
+     "type": "trigger",
+     "name": "skills_fts_au",
+     "tbl_name": "skills",
+     "sql": "CREATE TRIGGER skills_fts_au\n                AFTER UPDATE ON skills BEGIN\n                    INSERT INTO skills_fts(skills_fts, rowid, name, description, instructions)\n                    VALUES ('delete', old.id, old.name, old.description, old.instructions);\n                    INSERT INTO skills_fts(rowid, name, description, instructions)\n                    VALUES (new.id, new.name, new.description, new.instructions);\n                END"
+    },
+    {
+     "type": "trigger",
+     "name": "wiki_fts_ad",
+     "tbl_name": "wiki_pages",
+     "sql": "CREATE TRIGGER wiki_fts_ad\n                AFTER DELETE ON wiki_pages BEGIN\n                    INSERT INTO wiki_fts(wiki_fts, rowid, title, content)\n                    VALUES ('delete', old.id, old.title, old.content);\n                END"
+    },
+    {
+     "type": "trigger",
+     "name": "wiki_fts_ai",
+     "tbl_name": "wiki_pages",
+     "sql": "CREATE TRIGGER wiki_fts_ai\n                AFTER INSERT ON wiki_pages BEGIN\n                    INSERT INTO wiki_fts(rowid, title, content)\n                    VALUES (new.id, new.title, new.content);\n                END"
+    },
+    {
+     "type": "trigger",
+     "name": "wiki_fts_au",
+     "tbl_name": "wiki_pages",
+     "sql": "CREATE TRIGGER wiki_fts_au\n                AFTER UPDATE ON wiki_pages BEGIN\n                    INSERT INTO wiki_fts(wiki_fts, rowid, title, content)\n                    VALUES ('delete', old.id, old.title, old.content);\n                    INSERT INTO wiki_fts(rowid, title, content)\n                    VALUES (new.id, new.title, new.content);\n                END"
+    }
+   ]
+  },
+  {
+   "file": "synopsis_{did}.db",
+   "journal_mode": "wal",
+   "schema": [
+    {
+     "type": "index",
+     "name": "idx_synopses_tick",
+     "tbl_name": "synopses",
+     "sql": "CREATE INDEX idx_synopses_tick ON synopses(created_tick DESC)"
+    },
+    {
+     "type": "table",
+     "name": "sqlite_sequence",
+     "tbl_name": "sqlite_sequence",
+     "sql": "CREATE TABLE sqlite_sequence(name,seq)"
+    },
+    {
+     "type": "table",
+     "name": "synopses",
+     "tbl_name": "synopses",
+     "sql": "CREATE TABLE synopses (\n                id            INTEGER PRIMARY KEY AUTOINCREMENT,\n                nous_did      TEXT NOT NULL,\n                topic         TEXT NOT NULL,\n                key_points    TEXT NOT NULL,\n                source_titles TEXT NOT NULL,\n                outline       TEXT NOT NULL,\n                created_tick  INTEGER NOT NULL\n            )"
+    }
+   ]
+  },
+  {
+   "file": "scheduler_{did}.db",
+   "journal_mode": "wal",
+   "schema": [
+    {
+     "type": "index",
+     "name": "idx_scheduled_tasks_due",
+     "tbl_name": "scheduled_tasks",
+     "sql": "CREATE INDEX idx_scheduled_tasks_due\n                ON scheduled_tasks(status, due_tick)"
+    },
+    {
+     "type": "table",
+     "name": "scheduled_tasks",
+     "tbl_name": "scheduled_tasks",
+     "sql": "CREATE TABLE scheduled_tasks (\n                id        INTEGER PRIMARY KEY AUTOINCREMENT,\n                nous_did  TEXT NOT NULL,\n                kind      TEXT NOT NULL,\n                payload   TEXT NOT NULL,\n                due_tick  INTEGER NOT NULL,\n                priority  INTEGER NOT NULL DEFAULT 0,\n                status    TEXT NOT NULL DEFAULT 'pending',\n                reason    TEXT NOT NULL DEFAULT ''\n            )"
+    },
+    {
+     "type": "table",
+     "name": "sqlite_sequence",
+     "tbl_name": "sqlite_sequence",
+     "sql": "CREATE TABLE sqlite_sequence(name,seq)"
+    }
+   ]
+  },
+  {
+   "file": "bridge_{did}.db",
+   "journal_mode": "wal",
+   "schema": [
+    {
+     "type": "index",
+     "name": "idx_bridge_deeds_id",
+     "tbl_name": "bridge_deeds",
+     "sql": "CREATE INDEX idx_bridge_deeds_id ON bridge_deeds(id DESC)"
+    },
+    {
+     "type": "table",
+     "name": "bridge_deeds",
+     "tbl_name": "bridge_deeds",
+     "sql": "CREATE TABLE bridge_deeds (\n                id          INTEGER PRIMARY KEY AUTOINCREMENT,\n                nous_did    TEXT NOT NULL,\n                capability  TEXT NOT NULL,\n                verb        TEXT NOT NULL,\n                tick        INTEGER NOT NULL,\n                ok          INTEGER NOT NULL,\n                digest      TEXT NOT NULL,\n                reason      TEXT NOT NULL\n            )"
+    },
+    {
+     "type": "table",
+     "name": "sqlite_sequence",
+     "tbl_name": "sqlite_sequence",
+     "sql": "CREATE TABLE sqlite_sequence(name,seq)"
+    }
+   ]
+  }
+ ],
+ "timestamps": [
+  {
+   "in": "2026-12-01T09:30:00+00:00",
+   "out": "2026-12-01T09:30:00+00:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00.000001+00:00",
+   "out": "2026-12-01T09:30:00.000001+00:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00.123456+00:00",
+   "out": "2026-12-01T09:30:00.123456+00:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00.120000+00:00",
+   "out": "2026-12-01T09:30:00.120000+00:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00.000000",
+   "out": "2026-12-01T09:30:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00",
+   "out": "2026-12-01T09:30:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00.5",
+   "out": "2026-12-01T09:30:00.500000"
+  },
+  {
+   "in": "2026-12-01T09:30:00.12",
+   "out": "2026-12-01T09:30:00.120000"
+  },
+  {
+   "in": "2026-12-01T09:30:00.1234",
+   "out": "2026-12-01T09:30:00.123400"
+  },
+  {
+   "in": "2026-12-01T23:59:59.999999-07:00",
+   "out": "2026-12-01T23:59:59.999999-07:00"
+  },
+  {
+   "in": "2026-12-01T00:00:00+05:45",
+   "out": "2026-12-01T00:00:00+05:45"
+  },
+  {
+   "in": "2026-12-01T00:00:00+14:00",
+   "out": "2026-12-01T00:00:00+14:00"
+  },
+  {
+   "in": "2026-12-01T00:00:00-12:00",
+   "out": "2026-12-01T00:00:00-12:00"
+  },
+  {
+   "in": "2026-12-01T00:00:00-00:00",
+   "out": "2026-12-01T00:00:00+00:00"
+  },
+  {
+   "in": "2026-12-01T00:00:00+00:00:30",
+   "out": "2026-12-01T00:00:00+00:00:30"
+  },
+  {
+   "in": "2026-12-01T00:00:00+00:00:30.250000",
+   "out": "2026-12-01T00:00:00+00:00:30.250000"
+  },
+  {
+   "in": "2026-12-01T00:00:00-05:30:15.500000",
+   "out": "2026-12-01T00:00:00-05:30:15.500000"
+  },
+  {
+   "in": "2026-12-01T00:00:00+23:59:59.999999",
+   "out": "2026-12-01T00:00:00+23:59:59.999999"
+  },
+  {
+   "in": "2026-12-01T00:00:00+00:00:00.000001",
+   "out": "2026-12-01T00:00:00+00:00"
+  },
+  {
+   "in": "2026-12-01T00:00:00-00:00:00.500000",
+   "out": "2026-12-01T00:00:00+00:00"
+  },
+  {
+   "in": "2024-02-29T12:00:00+00:00",
+   "out": "2024-02-29T12:00:00+00:00"
+  },
+  {
+   "in": "2000-02-29T00:00:00",
+   "out": "2000-02-29T00:00:00"
+  },
+  {
+   "in": "0001-01-01T00:00:00",
+   "out": "0001-01-01T00:00:00"
+  },
+  {
+   "in": "9999-12-31T23:59:59.999999+00:00",
+   "out": "9999-12-31T23:59:59.999999+00:00"
+  },
+  {
+   "in": "2026-12-01 09:30:00",
+   "out": "2026-12-01T09:30:00"
+  },
+  {
+   "in": "2026-12-01 09:30:00.000500+01:00",
+   "out": "2026-12-01T09:30:00.000500+01:00"
+  },
+  {
+   "in": "2026-12-01",
+   "out": "2026-12-01T00:00:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00Z",
+   "out": "2026-12-01T09:30:00+00:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00.1Z",
+   "out": "2026-12-01T09:30:00.100000+00:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00+05:60",
+   "out": "2026-12-01T09:30:00+06:00"
+  },
+  {
+   "in": "2026-12-01T09:30:00+05:99",
+   "out": "2026-12-01T09:30:00+06:39"
+  },
+  {
+   "in": "2026-12-01T09:30:00+00:00:99",
+   "out": "2026-12-01T09:30:00+00:01:39"
+  },
+  {
+   "in": "2026-12-01T09:30:00-23:59:59.999999",
+   "out": "2026-12-01T09:30:00-23:59:59.999999"
+  },
+  {
+   "in": "2026-12-01T09:30:00+23:59:60",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00+23:60",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00+99:00",
+   "out": null
+  },
+  {
+   "in": "",
+   "out": null
+  },
+  {
+   "in": "not a date",
+   "out": null
+  },
+  {
+   "in": "0000-01-01T00:00:00",
+   "out": null
+  },
+  {
+   "in": "2026-13-01T00:00:00",
+   "out": null
+  },
+  {
+   "in": "2026-00-01T00:00:00",
+   "out": null
+  },
+  {
+   "in": "2026-02-30T00:00:00",
+   "out": null
+  },
+  {
+   "in": "2023-02-29T00:00:00",
+   "out": null
+  },
+  {
+   "in": "1900-02-29T00:00:00",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T25:00:00",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:60:00",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:61",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00+24:00",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00+",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00.",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00z",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00Z+01:00",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00+05:30Z",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:3",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T9:30:00",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00+5:30",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T",
+   "out": null
+  },
+  {
+   "in": "2026-12-01 ",
+   "out": null
+  },
+  {
+   "in": "2026-1-01T00:00:00",
+   "out": null
+  },
+  {
+   "in": "26-12-01",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00 ",
+   "out": null
+  },
+  {
+   "in": " 2026-12-01T09:30:00",
+   "out": null
+  },
+  {
+   "in": "2026-12-01T09:30:00.1 ",
+   "out": null
+  },
+  {
+   "in": "٢٠٢٦-12-01",
+   "out": null
+  }
+ ]
+}

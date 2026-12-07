@@ -69,7 +69,13 @@ const ALLOWLIST_FILE = resolve(repoRoot, 'grid/src/audit/broadcast-allowlist.ts'
 // 2026-11-25: +8 lines for work.stage_changed (allowlist 161 → 162, Work Card). Re-pinned.
 // 2026-11-29: +16 lines for the five immigration.* events (allowlist 162 → 167, D-V3-48). Re-pinned.
 // 2026-12-01: +7 lines for treasury.founding_grant (allowlist 167 → 168, D-MONEY-11 founding base). Re-pinned.
-const ALLOWLIST_BASELINE_LINES = 1118;
+// 2026-12-04: +8 lines for police.officer_appointed / police.officer_removed (allowlist 168 → 170, D-POL-01). Re-pinned.
+// 2026-12-04: +6 lines for court.jury_drawn / court.verdict (allowlist 170 → 172, D-POL-03). Re-pinned.
+// 2026-12-06: +6 lines for portal.brain_pq_rebind_allowed (allowlist 172 → 173, D-PQC-08). Re-pinned.
+// 2026-12-07: +6 lines for portal.brain_first_key_allowed (allowlist 173 → 174, D-SEC-13). Re-pinned.
+// 2026-12-06: +8 lines for operator.system_operator_added / _removed (allowlist 174 → 176, D-SITE-02). Re-pinned.
+// 2026-12-07: +12 lines for the five D-SITE-03 operator events (allowlist 176 → 181). Re-pinned.
+const ALLOWLIST_BASELINE_LINES = 1164;
 
 let hadError = false;
 

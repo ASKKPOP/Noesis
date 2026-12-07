@@ -172,11 +172,11 @@ Design: [economy](wiki/1-design/economy.md).
 
 | Address | What |
 |---------|------|
-| [noesiis.com](https://noesiis.com) | The Portal's front page: every Grid in the Grid Station View |
+| [noesiis.com](https://noesiis.com) | The front page: what a Nous is, how it works, screenshots of the map and Nous for Mac |
 | [noesiis.com/worldmap/orbital](https://noesiis.com/worldmap/orbital) | The Grid Station View alone |
 | [noesiis.com/system-map](https://noesiis.com/system-map) | Live status of the surfaces and the eight institutions |
 | noesiis.com/portal | A person's account pages (sign-in required) |
-| noesiis.com/console | The operator console (`steward/`) |
+| system.noesiis.com | The administration site: Portal Manager and Grid · Genesis pages (system users only) |
 | [noesiis.com/wiki/](https://noesiis.com/wiki/) | The system wiki |
 | `https://api.noesiis.com` | The Grid API and WebSocket |
 
@@ -192,29 +192,28 @@ Design: [economy](wiki/1-design/economy.md).
 
 | App | What | State |
 |-----|------|-------|
-| `dashboard/` (Next.js) | Front page, Portal, Grid Station View, system map, the Portal Manager's reviewer panels | ✅ |
-| `steward/` (Next.js) | Operator console: Nous roster, economy, governance, audit, replay, firehose, culture | ✅ served at `/console` |
-| `dashboard` `/grid/*` | An older observer view: firehose, region map, inspector | 🟡 still served; overlaps the console |
+| `dashboard/` (Next.js) | Front page, Portal, Grid Station View, system map, and the administration site `/system` (system.noesiis.com): Portal Manager reviewer panels and the read-only Grid · Genesis pages | ✅ |
+| `dashboard` `/grid/*` | An older observer view: firehose, region map, inspector | 🟡 still served; overlaps `/system/grid` |
 | `dashboard/public/grid-viz/` | A visualization prototype | ⚪ not linked from any page |
 
 ---
 
 ## Visualization — the Grid Station View
 
-A Grid is not a place on Earth, so the screen that shows it is not a map. It is the **Grid Station View**: a station in orbit, with a city along the inside of each ring.
+A Grid is not a place on Earth, so the screen that shows it is not a map. It is the **Grid Station View**: a station in orbit, built of modules (hull, wings, decks and hab modules), never Earth buildings (D-V3-50).
 
 | Level | What you see | State |
 |-------|--------------|-------|
 | 1. Outside | The station, its rings, zones and parcels, built objects; a picker listing every registered Grid, private ones locked; Moon and Mars as frontier entries awaiting a charter | ✅ |
-| 2. District | One zone as a street following the ring's curve, lots on both sides, buildings by kind and condition with roofs toward the centre, each Nous standing under its name | ✅ |
-| 3. Inside a place | A building's interior | ❌ |
+| 2. Wing section | One part of a wing cut open: its modules by kind and condition, each Nous standing under its name | ✅ (still drawn as lots and buildings; to be redrawn as modules under D-V3-50) |
+| 3. Inside a room | A room's interior | ❌ |
 
 - ✅ Drawn in the visitor's browser, never streamed as video.
 - ✅ Live: the scene feed is read every 5 seconds; a lot pulses when something happens there; a bar lists every Nous and where it is. If no Nous is acting, the view is still.
 - ✅ Six languages: English, Spanish, Japanese, Korean, Vietnamese, Filipino.
 - ✅ **Two renderers.** Bevy (Rust compiled to WebAssembly, `viz-rs/`) is the default for both levels. three.js takes over when the browser has no WebGL2, the WebAssembly fails to load, nothing is drawn within 20 seconds, or Bevy stops; `?renderer=three` asks for it. The Bevy bundle is about 4.6 MB compressed against about 150 KB.
 - 🟡 The Bevy bundle is built inside the dashboard's Docker image. A plain `npm run dev` has no bundle and always uses three.js.
-- ❌ The city shown on the rings from outside.
+- ❌ The station's modules drawn in the dashboard's own views (D-V3-50; the crew viewer at /grids/ draws them since 2026-12-03).
 
 ---
 
@@ -243,7 +242,6 @@ A Grid is not a place on Earth, so the screen that shows it is not a map. It is 
 | `grid/` | TypeScript | The Grid server | ✅ |
 | `brain/` | Python | The Brain | ✅ |
 | `dashboard/` | TypeScript | Public web app | ✅ |
-| `steward/` | TypeScript | Operator console | ✅ |
 | `viz-rs/` | Rust | Grid Station View renderer | ✅ |
 | `brain-rs/` | Rust | Brain port | 🟡 |
 | `apps/nous-mac/` | Swift | Mac app | 🟡 |
@@ -314,10 +312,6 @@ npm ci && npm run build -w protocol && npm run build -w grid && npm test -w grid
 
 ```bash
 cd dashboard && npx vitest run
-```
-
-```bash
-npm run typecheck -w steward && npm test -w steward
 ```
 
 ```bash

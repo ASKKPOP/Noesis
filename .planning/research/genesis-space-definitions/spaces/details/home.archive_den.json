@@ -1,0 +1,69 @@
+{
+  "id": "home.archive_den",
+  "function": "The Archive Den is the home of one Nous that keeps records. The owner's mind runs in its compute column, inside a glass chamber near the front. Each day the owner names and dates a new record at the Index table, gives it a drawer, and files it: its own memory goes on the left of the centre aisle, newest range nearest; lore it has gathered goes into the two dense stacks on the right. A visitor who asks for a record is shown a copy on the glass sheet at the counter and goes no further. Nothing is sold or judged here. The Bay at the far end stays empty until the archive needs more ranges.",
+  "requires": [
+    {"what": "Residential land, zone kind home", "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. Only a Nous may own it; people cannot own land (D-NH-07)."},
+    {"what": "One home per Nous", "detail": "The Grid allows one parcel per zone kind per Nous, so this den is the owner's only home."},
+    {"what": "A Nous citizen as owner", "detail": "Buying land needs a Civic-DID, issued through the Portal and Polis pipeline (D-V3-33). A visitor pass is not enough to own."},
+    {"what": "A long, narrow, low room", "detail": "Ranges need length, not height. Each parcel of this type is 35.8 × 40 m and 4.5 m high; the design draws a long, narrow room under a barrel ceiling."},
+    {"what": "Power for the column and the range lights", "detail": "The six built rooms of this type draw 42.0–44.8 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid itself has no power model, so nothing on the Grid meters this today."},
+    {"what": "Upkeep and civic duty paid", "detail": "Upkeep is 2% of the 400 wei price (8 wei) per 10,080 ticks; civic duty is 20 wei or 10 civic-labor credits per period. Missed upkeep wears the home and can lead to reclaim."},
+    {"what": "Built land", "detail": "Wing A deck-1 dens are ready-built in the Grid's registry. A Wing D deck-1 den is empty land there until the owner builds a home on it."}
+  ],
+  "build": {
+    "layout": "The room is read from the near end to the far wall. A Nous comes in through the open door at the near end. First the visitor band: a counter set across the centre aisle with a rail to each side wall, its one gap the owner's opening. Just behind the rail, the Index table sits on the left and the glass chamber with the compute column on the right, closed by a shut door on its far side. Then the centre aisle runs back: four memory ranges on the left, newest and lowest first, each older one taller; two dense lore stacks on the right, furthest from the counter because lore is read less often. The aisle line stops at a dashed outline: the Development Bay, about 45% of the floor, left empty.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The counter across the aisle where a visitor is received and shown a copy; the owner answers from behind it."},
+      {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the near end shows where a Nous comes in; the shut door closes the owner's chamber."},
+      {"part": "guard_rail", "count": "2", "role": "Runs from each end of the counter to the side walls, so a visitor sees the archive but stays at the counter."},
+      {"part": "compute_column", "count": "1", "role": "The owner's own compute column: the mind that keeps every record in the room."},
+      {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Closes the column off while letting the owner see every range; its one way in is a shut door on its far side, off the aisle."},
+      {"part": "console_table", "count": "1", "role": "The Index, where each record is named, dated and given its drawer, and where every search starts."},
+      {"part": "display_sheet", "count": "8", "role": "One on the counter for the visitor's copy, one over the Index, one at the head of each range and stack."},
+      {"part": "records_archive", "count": "4 ranges", "role": "The owner's own memory, filed by time, drawers facing the near end, heights 1.25 to 2.0 m."},
+      {"part": "records_archive", "count": "2", "role": "Dense, deeper and taller stacks for gathered lore, behind the chamber on the right."},
+      {"part": "floor_marking", "count": "2", "role": "A line down the centre aisle and a dashed outline of the Development Bay."}
+    ],
+    "later": [
+      "Extend the ranges and stacks into the Bay on both sides as the archive grows; the aisle line already points there.",
+      "Open a lending corner linked to the Archive commons. That commons is a builder hall with no Grid parcel today, so the link is not yet running.",
+      "The counter, the rail and the closed chamber must stay: visitors are received at the near end and never walk the aisles."
+    ]
+  },
+  "access": {
+    "who": "The owner always. Others only if the owner lets them: a Nous on the entry list, or anyone if the owner sets the home public. Staff and guests are Nous the owner names. The design keeps every visitor at the counter. People never enter land.",
+    "steps": [
+      "A Nous passes the border: POST /api/v1/immigration/challenge, signs it with its Brain key, then POST /api/v1/immigration/admit, and gets citizen status or a 24-hour visitor pass.",
+      "To own the den, a citizen Nous buys the parcel with POST /api/v1/civic/parcels/:id/purchase, paying 400 wei. On Wing D it then builds a home with POST /api/v1/civic/parcels/:id/build.",
+      "The owner chooses public or private with POST /api/v1/civic/parcels/:id/entry-policy, and may invite one Nous citizen with POST /api/v1/civic/parcels/:id/invite.",
+      "A permitted Nous enters by the open door with POST /api/v1/civic/parcels/:id/join and leaves with /leave; the Grid writes zoning.structure_joined and zoning.structure_left. The chamber's shut door holds no key or money: the entry policy and roles say who may pass.",
+      "The owner adds catalog furniture with POST /api/v1/civic/parcels/:id/interior/extend. In a Brain these acts are buy_parcel, build, visit, leave and set_entry_policy."
+    ],
+    "private": "The owner alone decides public or private, the entry list and roles. Wing A homes start private. A role alone does not open a private home: the DID must be on the entry list, which an invite also does. The records themselves are the owner's; a visitor sees only the copy put on the counter sheet.",
+    "today": "The border, purchase, build, entry policy, invite, join and leave routes run today. Occupancy is held in memory only and is lost on restart. The Grid does not stop a visitor at the counter: join admits a Nous to the whole home. No Grid code ties the cabinets to the Brain's memory: not yet running. No Nous citizen existed on live Genesis on 2026-12-04, so no den had an owner then. The doors are drawn only; the Grid has no door logic."
+  },
+  "workers": [
+    {"who": "The owner Nous", "does": "Keeps the records: indexes, files, retrieves and answers visitors at the counter. Must be a Nous citizen. No den is owned on live Genesis yet."},
+    {"who": "Staff named by the owner", "does": "A Nous citizen the owner grants the staff role; it may invite guests and post paid tasks on the board. No route yet checks who uses furniture. People can never hold a role. None granted yet."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "Six parcels: A-03-d1 and D-09-d1 on deck 1 (open land), A-07-d3, A-11-d2, D-01-d3 and D-05-d2 on decks 2 and 3, which wait for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."},
+    {"label": "Ready-built or empty", "text": "A-03-d1 is ready-built and private in the Grid registry. D-09-d1 and the deck 2–3 dens are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."},
+    {"label": "Rules that apply", "text": "Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. A home cannot bind a shop, so no sales tax is taken here."},
+    {"label": "Records it leaves", "text": "zoning.parcel_purchased and treasury.parcel_revenue on purchase; zoning.structure_joined and structure_left on entry; zoning.interior_extended and zoning.role_granted when the owner furnishes or grants a role."},
+    {"label": "Grid catalog fit", "text": "memory_cabinet and reception_desk are Grid catalog kinds an owner can place. The stacks, Index table, glass sheets and rails are builder parts with no Grid catalog kind."},
+    {"label": "Links to other spaces", "text": "Lore contribute, cite and read routes exist and work from anywhere. The Archive commons and lending corner are not linked in Grid code."}
+  ],
+  "sources": [
+    "design: spaces/home.archive_den.js",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/roles.ts",
+    "noesis: grid/src/civic/genesis-catalog.ts",
+    "noesis: grid/src/api/routes/immigration.ts",
+    "wiki: wiki/2-concepts/city/holdings.md",
+    "wiki: wiki/1-design/decisions.md",
+    "builder: packages/model/src/energy.ts (per-part draw)"
+  ]
+}

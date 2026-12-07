@@ -324,7 +324,7 @@ describe('P-CREWBUILT-01: every crew-built Genesis parcel is seeded with its fou
             opts,
         );
     });
-    it('the wing map: hub/B/F venue, A home private, C shop, E workshop, D empty', () => {
+    it('the wing map: hub/B/P venue, A home private, C shop, E workshop, D empty', () => {
         fc.assert(
             fc.property(fc.constantFrom(...Object.values(GENESIS_CREW_PARCELS).flat()), (room) => {
                 const id = SEED_IDS.find((s) => crewParcelOf(s) === room)!;
@@ -335,7 +335,7 @@ describe('P-CREWBUILT-01: every crew-built Genesis parcel is seeded with its fou
         );
         expect(CREW_WING_STRUCTURE).toEqual({
             hub: { type: 'venue', visibility: 'open' }, A: { type: 'home', visibility: 'private' }, B: { type: 'venue', visibility: 'open' },
-            C: { type: 'shop', visibility: 'open' }, D: null, E: { type: 'workshop', visibility: 'open' }, F: { type: 'venue', visibility: 'open' },
+            C: { type: 'shop', visibility: 'open' }, D: null, E: { type: 'workshop', visibility: 'open' }, P: { type: 'venue', visibility: 'open' },
         });
     });
     it('another Grid seeding the same plan gets no crew rooms (only the civic venue floors), and other ids map to nothing', () => {

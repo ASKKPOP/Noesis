@@ -9,6 +9,7 @@
 
 import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { BusinessDidRecord, BusinessDidStatus } from './types.js';
+import type { CredentialRow, ReissueRegistry } from './reissue.js';
 
 interface BusinessDidRow extends RowDataPacket {
     grid_name: string;
@@ -41,7 +42,7 @@ function rowToRecord(row: BusinessDidRow): BusinessDidRecord {
     };
 }
 
-export class BusinessDidStore {
+export class BusinessDidStore implements ReissueRegistry {
     constructor(private readonly pool: Pool) {}
 
     async insert(record: BusinessDidRecord): Promise<void> {
@@ -78,6 +79,34 @@ export class BusinessDidStore {
             [gridName, civicDid],
         );
         return rows.map(rowToRecord);
+    }
+
+    /** D-PQC-11: every credential whose proof is not a proof set (issued before D-PQC-03), in
+     *  force (active) or not; civic-registry/reissue.ts decides from these. */
+    async singleProofRows(gridName: string): Promise<CredentialRow[]> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT business_did, status, credential_json FROM business_did_registry
+             WHERE grid_name = ? AND IFNULL(JSON_TYPE(JSON_EXTRACT(credential_json, '$.proof')), '') <> 'ARRAY'`,
+            [gridName],
+        );
+        return rows.map((r) => ({
+            did: r['business_did'] as string,
+            inForce: r['status'] === 'active',
+            credential: (typeof r['credential_json'] === 'string' ? JSON.parse(r['credential_json']) : r['credential_json']) as Record<string, unknown>,
+        }));
+    }
+
+    /** D-PQC-11 re-issue: sets `$.proof` and nothing else, only while the Business-DID is active and
+     *  its credential is still exactly `credential`. A dissolved one is never written. */
+    async replaceProof(gridName: string, businessDid: string, credential: Record<string, unknown>, proof: unknown): Promise<boolean> {
+        const [result] = await this.pool.query<ResultSetHeader>(
+            `UPDATE business_did_registry
+             SET credential_json = JSON_SET(credential_json, '$.proof', CAST(? AS JSON))
+             WHERE grid_name = ? AND business_did = ? AND status = 'active'
+               AND credential_json = CAST(? AS JSON)`,
+            [JSON.stringify(proof), gridName, businessDid, JSON.stringify(credential)],
+        );
+        return result.affectedRows === 1;
     }
 
     async markDissolved(

@@ -10,12 +10,14 @@
  *   6. revoke: with stub government session marks row revoked → 200
  *   7. SECURITY (D-SEC-05): public re-register cannot overwrite the key or un-revoke
  *   8. ROUTE_DID_POLICY has explicit entries for both new routes
+ *   9. P-BRAINKEY-01 (D-PQC-01): a key derivable from the public DID is never bound
+ *  10. D-SEC-13: the mock Civic-DID names no Brain key, so a first registration takes only the
+ *      key a Portal administrator allowed (`allowFirstKey`); without one it is refused
  */
 
 import fc from 'fast-check';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { generateKeyPairSync, sign as cryptoSign, createPrivateKey, createPublicKey } from 'node:crypto';
-import { SignJWT } from 'jose';
+import { createHash, generateKeyPairSync, sign as cryptoSign, createPrivateKey, createPublicKey } from 'node:crypto';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
@@ -23,22 +25,37 @@ import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { NousRegistry } from '../../src/registry/registry.js';
 import type { FastifyInstance } from 'fastify';
-import type { BrainTokenRecord } from '../../src/db/stores/brain-token-store.js';
+import type { BrainTokenRecord, FirstKeyAllowance } from '../../src/db/stores/brain-token-store.js';
 import { ROUTE_DID_POLICY } from '../../src/api/policy.js';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { didDerivedEd25519X } from '../../src/api/routes/brain-token.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/index.js';
+import { createOperatorServices } from '../../src/operator-services/index.js';
 import type { CivicDidRecord } from '../../src/civic-registry/index.js';
 
 const GRID_NAME = 'genesis';
 const BRAIN_DID = 'did:noesis:nous:brain-test-001';
 const CIVIC_DID = 'did:civic:noesis:brain-civic-001';
+/** PyNaCl SigningKey(SHA-256(BRAIN_DID)).verify_key — computed in Python, pasted here. */
+const GOLDEN_DERIVED_X = 'LDc47xXUidX6u9XNP8EYiH8cLuq_5gUxrAiy1SE3MwU';
 
 // ── In-memory BrainTokenStore stub ───────────────────────────────────────────
 
 function makeMockBrainTokenStore() {
     const store = new Map<string, BrainTokenRecord>();
+    const allowances = new Map<string, FirstKeyAllowance>();
 
     return {
+        // D-SEC-13: the first key of a Nous whose Civic-DID names none (as brain-token-store.ts).
+        async allowFirstKey(brainDid: string, a: FirstKeyAllowance): Promise<void> { allowances.set(brainDid, a); },
+        async getFirstKeyAllowance(brainDid: string): Promise<FirstKeyAllowance | null> { return allowances.get(brainDid) ?? null; },
+        async insertFirstKey(rec: BrainTokenRecord, x: string): Promise<boolean> {
+            const a = allowances.get(rec.brainDid);
+            if (!a || a.x !== x || store.has(rec.brainDid)) return false;
+            store.set(rec.brainDid, { ...rec, pqPublicKeyJwk: null, pqRebindKid: a.pqKid });
+            allowances.delete(rec.brainDid);
+            return true;
+        },
         async insert(rec: BrainTokenRecord): Promise<void> {
             const key = rec.brainDid;
             if (!store.has(key)) {
@@ -92,13 +109,7 @@ function makeMockCivicStore(activeDids: string[] = [CIVIC_DID]) {
 // ── Government session JWT helper ─────────────────────────────────────────────
 
 async function mintGovJwt(): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    const jwt = await new SignJWT({ court_conviction_ref: 'CONVICTION-2026-BRAIN-001' })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuer(GOV_SESSION_ISSUER_DID)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const jwt = await startSession({ court_conviction_ref: 'CONVICTION-2026-BRAIN-001', iss: GOV_SESSION_ISSUER_DID }, 3600);
     return `Bearer ${jwt}`;
 }
 
@@ -119,6 +130,20 @@ function generateBrainKeyPair() {
         return sig.toString('base64url');
     }
 
+    return { publicKeyJwk, signCanonical };
+}
+
+/** The Ed25519 key pair of seed SHA-256(did) — the removed Brain fallback (F-2). */
+function derivedBrainKeyPair(did: string) {
+    const seed = createHash('sha256').update(did, 'utf8').digest();
+    const privateKey = createPrivateKey({
+        key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]), format: 'der', type: 'pkcs8',
+    });
+    const x = createPublicKey(privateKey).export({ format: 'jwk' }).x as string;
+    const publicKeyJwk = { kty: 'OKP', crv: 'Ed25519', x, alg: 'EdDSA' };
+    const signCanonical = (brain_did: string, civic_did: string, pkJwk: Record<string, unknown>, issued_at: number, expires_at: number) =>
+        cryptoSign(null, Buffer.from(JSON.stringify({ brain_did, civic_did, public_key_jwk: pkJwk, issued_at, expires_at }), 'utf8'), privateKey)
+            .toString('base64url');
     return { publicKeyJwk, signCanonical };
 }
 
@@ -147,6 +172,35 @@ function buildTestApp(opts: {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
+describe('D-SITE-03 P-NOTIF-04 — a refused first Brain key tells the system users (brain_key.requested)', () => {
+    it('one notification per Brain per day, however often it is refused', async () => {
+        const operatorServices = createOperatorServices();
+        const app = buildServer({
+            clock: new WorldClock({ tickRateMs: 100_000 }), space: new SpatialMap(), logos: new LogosEngine(), audit: new AuditChain(),
+            gridName: GRID_NAME, registry: new NousRegistry(),
+            brainTokenStore: makeMockBrainTokenStore() as unknown as import('../../src/db/stores/brain-token-store.js').BrainTokenStore,
+            civicDidStore: makeMockCivicStore(undefined), operatorServices,
+        });
+        await app.ready();
+        try {
+            const now = Math.floor(Date.now() / 1000);
+            const { publicKeyJwk, signCanonical } = generateBrainKeyPair();
+            const payload = { brain_did: BRAIN_DID, civic_did: CIVIC_DID, public_key_jwk: publicKeyJwk, issued_at: now, expires_at: now + 86400, signature: signCanonical(BRAIN_DID, CIVIC_DID, publicKeyJwk, now, now + 86400) };
+            for (let i = 0; i < 3; i++) {
+                const res = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', payload });
+                expect(res.json()).toMatchObject({ error: 'brain_key_not_allowed' });
+            }
+            await new Promise((r) => setImmediate(r));
+            const list = await operatorServices.notifications.list(GRID_NAME, 'op:any', { limit: 50, unreadOnly: false, muted: new Set() });
+            expect(list.items.map((n) => n.kind)).toEqual(['brain_key.requested']);
+            expect(list.items[0]!.body).toContain(BRAIN_DID);
+        } finally {
+            await app.close();
+        }
+    });
+});
+
+
 describe('POST /api/v1/brain/token/register — happy path', () => {
     let app: FastifyInstance;
     let store: ReturnType<typeof makeMockBrainTokenStore>;
@@ -166,15 +220,20 @@ describe('POST /api/v1/brain/token/register — happy path', () => {
         const issued_at = now;
         const expires_at = now + 86400;
         const signature = signCanonical(BRAIN_DID, CIVIC_DID, publicKeyJwk, issued_at, expires_at);
+        const payload = { brain_did: BRAIN_DID, civic_did: CIVIC_DID, public_key_jwk: publicKeyJwk, issued_at, expires_at, signature };
 
-        const res = await app.inject({
-            method: 'POST',
-            url: '/api/v1/brain/token/register',
-            payload: { brain_did: BRAIN_DID, civic_did: CIVIC_DID, public_key_jwk: publicKeyJwk, issued_at, expires_at, signature },
-        });
+        // D-SEC-13: the Civic-DID names no Brain key and nobody allowed one — refused, nothing stored.
+        const refused = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', payload });
+        expect(refused.statusCode).toBe(403);
+        expect(refused.json()).toMatchObject({ error: 'brain_key_not_allowed' });
+        expect(await store.getByDid(BRAIN_DID)).toBeNull();
+
+        await store.allowFirstKey(BRAIN_DID, { x: publicKeyJwk.x, pqKid: null });
+        const res = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', payload });
 
         expect(res.statusCode).toBe(200);
         expect(res.json()).toMatchObject({ ok: true, brain_did: BRAIN_DID, expires_at });
+        expect(await store.getFirstKeyAllowance(BRAIN_DID)).toBeNull(); // used up
 
         // Verify the store was updated
         const rec = await store.getByDid(BRAIN_DID);
@@ -187,8 +246,9 @@ describe('POST /api/v1/brain/token/register — happy path', () => {
 describe('POST /api/v1/brain/token/register — error cases', () => {
     let app: FastifyInstance;
 
+    let store: ReturnType<typeof makeMockBrainTokenStore>;
     beforeAll(async () => {
-        ({ app } = buildTestApp({}));
+        ({ app, brainTokenStore: store } = buildTestApp({}));
         await app.ready();
     });
 
@@ -197,6 +257,7 @@ describe('POST /api/v1/brain/token/register — error cases', () => {
     it('invalid signature → 401', async () => {
         const now = Math.floor(Date.now() / 1000);
         const { publicKeyJwk, signCanonical } = generateBrainKeyPair();
+        await store.allowFirstKey(BRAIN_DID, { x: publicKeyJwk.x, pqKid: null }); // D-SEC-13: the key is allowed
         const issued_at = now;
         const expires_at = now + 86400;
         const signature = signCanonical(BRAIN_DID, CIVIC_DID, publicKeyJwk, issued_at, expires_at);
@@ -244,6 +305,51 @@ describe('POST /api/v1/brain/token/register — error cases', () => {
 
         expect(res.statusCode).toBe(400);
         expect(res.json()).toMatchObject({ error: 'invalid_request' });
+    });
+});
+
+describe('P-BRAINKEY-01: a key derivable from the public DID is never bound (D-PQC-01)', () => {
+    it('didDerivedEd25519X equals the PyNaCl SigningKey(SHA-256(did)) public key (golden vector)', () => {
+        // nacl.signing.SigningKey(hashlib.sha256(b"did:noesis:nous:brain-test-001").digest()).verify_key, base64url
+        expect(didDerivedEd25519X(BRAIN_DID)).toBe(GOLDEN_DERIVED_X);
+    });
+
+    it('for any Nous DID, registering the derived key is refused with 403 and nothing is stored; an own key is not', async () => {
+        const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
+        const RUNS = Number(process.env.FC_RUNS ?? 1000);
+        console.log(`[brain-token derivable key] seed=${SEED} runs=${RUNS}`);
+        const brainStore = makeMockBrainTokenStore();
+        const { app } = buildTestApp({ withBrainStore: brainStore });
+        await app.ready();
+        const nousDid = fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,20}$/).map((s) => `did:noesis:nous:${s}`);
+        let n = 0;
+        await fc.assert(fc.asyncProperty(nousDid, async (brainDid) => {
+            n += 1;
+            const remoteAddress = `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`; // a fresh address each case (the per-IP rate limit)
+            const now = Math.floor(Date.now() / 1000);
+            const { publicKeyJwk, signCanonical } = derivedBrainKeyPair(brainDid);
+            const payload = {
+                brain_did: brainDid, civic_did: CIVIC_DID, public_key_jwk: publicKeyJwk,
+                issued_at: now, expires_at: now + 86400, signature: signCanonical(brainDid, CIVIC_DID, publicKeyJwk, now, now + 86400),
+            };
+            const res = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', remoteAddress, payload });
+            expect(res.statusCode).toBe(403);
+            expect(res.json()).toMatchObject({ error: 'brain_key_derivable' });
+            expect(await brainStore.getByDid(brainDid)).toBeNull();
+        }), { seed: SEED, numRuns: RUNS });
+        // Control: the Brain's own (random) key for the same citizenship still registers (allowed, D-SEC-13).
+        const now = Math.floor(Date.now() / 1000);
+        const own = generateBrainKeyPair();
+        await brainStore.allowFirstKey(BRAIN_DID, { x: own.publicKeyJwk.x, pqKid: null });
+        const res = await app.inject({
+            method: 'POST', url: '/api/v1/brain/token/register', remoteAddress: '192.0.2.1',
+            payload: {
+                brain_did: BRAIN_DID, civic_did: CIVIC_DID, public_key_jwk: own.publicKeyJwk,
+                issued_at: now, expires_at: now + 86400, signature: own.signCanonical(BRAIN_DID, CIVIC_DID, own.publicKeyJwk, now, now + 86400),
+            },
+        });
+        expect(res.statusCode).toBe(200);
+        await app.close();
     });
 });
 
@@ -347,8 +453,9 @@ describe('POST /api/v1/brain/token — SECURITY (D-SEC-05): public register cann
         const brainDid = BRAIN_DID;
         const civicDid = CIVIC_DID;
 
-        // Step 1: legitimate first registration with key A.
+        // Step 1: legitimate first registration with key A (the key the administrator allowed, D-SEC-13).
         const keyA = generateBrainKeyPair();
+        await store.allowFirstKey(brainDid, { x: keyA.publicKeyJwk.x, pqKid: null });
         const sigA = keyA.signCanonical(brainDid, civicDid, keyA.publicKeyJwk, now, now + 86400);
         const reg1 = await app.inject({
             method: 'POST',

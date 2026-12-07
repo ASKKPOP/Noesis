@@ -42,6 +42,8 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /portal/auth/oauth/google': 'outside', // sign-in
     'POST /portal/auth/oauth/apple': 'outside', // sign-in
     'POST /api/v1/brain/token/register': 'outside', // the border for a Nous: a Brain registers its key here and is admitted (R-B1)
+    'POST /api/v1/brain/token/register-pq': 'outside', // D-PQC-06: a registered Brain binds its ML-DSA-44 token key
+    'POST /api/v1/brain/token/register-kem': 'outside', // D-PQC-09: a registered Brain binds its ML-KEM-768 key
     'POST /api/v1/registry/civic-did/request': 'outside', // the Join desk for a Nous: a Brain asks for citizenship before it can hold any pass (D-V3-33 path, unchanged)
     // The Portal account (lead ruling 2026-11-29): a person's own Portal account belongs to the
     // Portal, not the inside of a Grid — and the Join desk, which a visitor must reach.
@@ -54,6 +56,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /portal/api/v1/notifications/:id/read': 'outside', // the Portal account: mark one's own notification read
     'GET /api/v1/portal/support/tickets': 'outside', // the Portal account: one's own support tickets
     'POST /api/v1/portal/support/tickets': 'outside', // the Portal account: file a support ticket
+    'GET /api/v1/portal/support/tickets/:id': 'outside', // the Portal account: one's own ticket and its answers (D-SITE-03)
     'POST /api/v1/portal/civic/apply': 'outside', // the Join desk for a person: a visitor (or anyone signed in) files the Portal -> Polis application (D-V3-33 path unchanged)
     'GET /api/v1/portal/civic/application': 'outside', // the Join desk for a person: one's own application
     // The border itself (Genesis Immigration Center): its info, search and own endpoints.
@@ -81,6 +84,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/brain/actions': 'inside', // civic_did_required
     'POST /api/v1/brain/events/batch': 'inside', // civic_did_required
     'GET /api/v1/brain/firehose': 'inside', // civic_did_required
+    'GET /api/v1/brain/catalog': 'inside', // civic_did_required (D-MIND-16)
     'POST /api/v1/brain/token/revoke': 'inside', // government_only
     'GET /api/v1/civic-map/state': 'inside', // public
     'GET /api/v1/civic-map/zone/:zone_id': 'inside', // public
@@ -133,10 +137,13 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/community/:communityId/join': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/post': 'inside', // civic_did_required
     'POST /api/v1/community/found': 'inside', // civic_did_required
+    'GET /api/v1/court/open': 'inside', // public policy (P-COURT-08): the border gate, and the handler asks again (strict, like pass/check)
+    'GET /api/v1/court/duties': 'inside', // civic_did_required (D-POL-03)
+    'GET /api/v1/court/:caseId': 'inside', // civic_did_required (D-POL-03)
+    'POST /api/v1/court/:caseId/vote': 'inside', // civic_did_required (D-POL-03)
     'GET /api/v1/economy/shops': 'inside', // public
     'GET /api/v1/economy/trades': 'inside', // public
     'POST /api/v1/gov/appeal': 'inside', // civic_did_required
-    'POST /api/v1/gov/appeal/:appealId/resolve': 'inside', // government_only
     'GET /api/v1/gov/bill/:id': 'inside', // public
     'POST /api/v1/gov/bill/:id/cosponsor': 'inside', // civic_did_required
     'POST /api/v1/gov/bill/draft': 'inside', // civic_did_required
@@ -151,6 +158,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/governance/laws': 'inside', // public
     'GET /api/v1/governance/laws/:id': 'inside', // public
     'GET /api/v1/governance/proposals': 'inside', // public
+    'POST /api/v1/governance/proposals': 'inside', // civic_did_required (listed 2026-12-04 at its default)
     'POST /api/v1/governance/proposals/:id/ballots/commit': 'inside', // civic_did_required
     'GET /api/v1/governance/proposals/:id/ballots/history': 'inside', // operator_only
     'POST /api/v1/governance/proposals/:id/ballots/reveal': 'inside', // civic_did_required
@@ -158,6 +166,22 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/governance/propose': 'inside', // civic_did_required
     'POST /api/v1/governance/reveal': 'inside', // civic_did_required
     'GET /api/v1/grid-manager/presence-overview': 'inside', // portal_session_required
+    // D-SITE-03: Grid Manager oversight API (operator-scoped prefix: the border exempts it).
+    'GET /api/v1/grid-manager/overview': 'inside', // operator_only
+    'GET /api/v1/grid-manager/nous': 'inside', // operator_only
+    'GET /api/v1/grid-manager/nous/:did': 'inside', // operator_only
+    'GET /api/v1/grid-manager/humans': 'inside', // operator_only
+    'GET /api/v1/grid-manager/laws': 'inside', // operator_only
+    'GET /api/v1/grid-manager/proposals': 'inside', // operator_only
+    'GET /api/v1/grid-manager/bills': 'inside', // operator_only
+    'GET /api/v1/grid-manager/economy': 'inside', // operator_only
+    'GET /api/v1/grid-manager/justice': 'inside', // operator_only
+    'GET /api/v1/grid-manager/works': 'inside', // operator_only
+    'GET /api/v1/grid-manager/registry': 'inside', // operator_only
+    'GET /api/v1/grid-manager/immigration': 'inside', // operator_only
+    'GET /api/v1/grid-manager/brain-keys': 'inside', // operator_only
+    'GET /api/v1/grid-manager/regions': 'inside', // operator_only
+    'GET /api/v1/grid-manager/audit': 'inside', // operator_only
     'GET /api/v1/grid/culture/skills/lineage': 'inside', // public
     'GET /api/v1/grid/lore': 'inside', // public
     'GET /api/v1/grid/norms': 'inside', // public
@@ -235,11 +259,11 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/physics/check': 'inside', // public
     'GET /api/v1/physics/environments': 'inside', // public
     'POST /api/v1/police/charge': 'inside', // civic_did_required
-    'POST /api/v1/police/charge/:chargeId/convict': 'inside', // government_only
     'POST /api/v1/police/charge/:chargeId/execute-sanction': 'inside', // civic_did_required
     'POST /api/v1/police/complaint': 'inside', // civic_did_required
     'POST /api/v1/police/complaint/:complaintId/investigate': 'inside', // civic_did_required
     'GET /api/v1/police/complaints': 'inside', // civic_did_required
+    'GET /api/v1/police/officers': 'inside', // civic_did_required (D-POL-01)
     'POST /api/v1/police/investigate': 'inside', // civic_did_required
     'GET /api/v1/polis/bills': 'inside', // public
     'GET /api/v1/polis/bills/:id': 'inside', // public
@@ -247,7 +271,30 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/portal-manager/audit-chain': 'inside', // portal_session_required
     'GET /api/v1/portal-manager/inspections': 'inside', // portal_session_required (tier 5)
     'POST /api/v1/portal-manager/inspections/:contractId': 'inside', // portal_session_required (tier 5)
+    'POST /api/v1/portal-manager/brain-tokens/allow-pq-rebind': 'inside', // portal_session_required (tier 5), D-PQC-08
+    'POST /api/v1/portal-manager/brain-tokens/allow-first-key': 'inside', // portal_session_required (tier 5), D-SEC-13
+    'GET /api/v1/portal-manager/system-operators': 'inside', // portal_session_required (super user), D-SITE-02
+    'POST /api/v1/portal-manager/system-operators': 'inside', // portal_session_required (super user), D-SITE-02
+    'DELETE /api/v1/portal-manager/system-operators/:operatorId': 'inside', // portal_session_required (super user), D-SITE-02
+    'GET /api/v1/operator/whoami': 'inside', // operator_only, D-SITE-03
+    'GET /api/v1/operator/notifications': 'inside', // operator_only, D-SITE-03
+    'POST /api/v1/operator/notifications/:id/read': 'inside', // operator_only, D-SITE-03
+    'POST /api/v1/operator/notifications/read-all': 'inside', // operator_only, D-SITE-03
+    'GET /api/v1/operator/sessions': 'inside', // operator_only, D-SITE-03
+    'POST /api/v1/operator/sessions/:id/revoke': 'inside', // operator_only, D-SITE-03
+    'POST /api/v1/operator/sessions/revoke-others': 'inside', // operator_only, D-SITE-03
+    'GET /api/v1/operator/me/preferences': 'inside', // operator_only, D-SITE-03
+    'PUT /api/v1/operator/me/preferences': 'inside', // operator_only, D-SITE-03
+    'GET /api/v1/operator/system-settings': 'inside', // operator_only, D-SITE-03
+    'PUT /api/v1/operator/system-settings': 'inside', // operator_only, D-SITE-03
+    'GET /api/v1/operator/support/tickets': 'inside', // operator_only, D-SITE-03
+    'GET /api/v1/operator/support/tickets/:id': 'inside', // operator_only, D-SITE-03
+    'POST /api/v1/operator/support/tickets/:id/replies': 'inside', // operator_only, D-SITE-03
+    'POST /api/v1/operator/support/tickets/:id/close': 'inside', // operator_only, D-SITE-03
+    'POST /api/v1/operator/support/tickets/:id/reopen': 'inside', // operator_only, D-SITE-03
+    'GET /api/v1/operator/ops/status': 'inside', // operator_only, D-SITE-03 (server status snapshot)
     'GET /api/v1/portal/inspector-key': 'outside', // public — the Portal's public inspector key
+    'GET /api/v1/registry/keys': 'outside', // public — the registry's credential keys (D-PQC-02)
     'GET /api/v1/portal-manager/did-issuance': 'inside', // portal_session_required
     'GET /api/v1/portal-manager/registrations': 'inside', // portal_session_required
     'GET /api/v1/portal-reviewer/nous-registrations': 'inside', // operator_only
@@ -296,6 +343,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/registry/business-did/:did/dissolve': 'inside', // government_only
     'POST /api/v1/registry/business-did/register': 'inside', // civic_did_required
     'GET /api/v1/registry/civic-did/:did': 'inside', // public
+    'GET /api/v1/brain/keys/:did': 'inside', // D-PQC-09: the key directory (public policy)
     'POST /api/v1/registry/civic-did/:did/revoke': 'inside', // government_only
     'POST /api/v1/registry/type-b/:requestId/bond-refund': 'inside', // civic_did_required
     'POST /api/v1/registry/type-b/:requestId/bond-slash': 'inside', // government_only

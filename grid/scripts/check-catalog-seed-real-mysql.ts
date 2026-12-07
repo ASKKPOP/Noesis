@@ -38,11 +38,11 @@ async function main(): Promise<void> {
     try {
         // 1. The first boot writes every Tier 0 row for the environment.
         const store = new CatalogStore(pool, G, 'earth_orbit');
-        assert.equal(await store.seedGenesisCatalog(0), 125, 'first seed writes 125 rows');
-        assert.equal(await count(G), 125);
+        assert.equal(await store.seedGenesisCatalog(0), 126, 'first seed writes 126 rows');
+        assert.equal(await count(G), 126);
 
         // 2. A JSON body comes back from MySQL equal to the code, and hashes the same.
-        assert.equal(await store.hydrate(), 125);
+        assert.equal(await store.hydrate(), 126);
         const want = new Map(genesisCatalogEntries('earth_orbit').map((e) => [e.entryId, e]));
         for (const e of store.list()) {
             const w = want.get(e.entryId)!;
@@ -62,22 +62,22 @@ async function main(): Promise<void> {
             new CatalogStore(pool, fresh, 'earth_orbit').seedGenesisCatalog(0),
             new CatalogStore(pool, fresh, 'earth_orbit').seedGenesisCatalog(0),
         ]);
-        assert.equal(race[0] + race[1], 125, 'two first boots at once write each row exactly once');
-        assert.equal(await count(fresh), 125);
+        assert.equal(race[0] + race[1], 126, 'two first boots at once write each row exactly once');
+        assert.equal(await count(fresh), 126);
 
         // 4. Two Grids in one database keep their own catalogs; Mars has its in-situ materials.
-        assert.equal(await new CatalogStore(pool, M, 'mars').seedGenesisCatalog(0), 127);
+        assert.equal(await new CatalogStore(pool, M, 'mars').seedGenesisCatalog(0), 128);
         const [mars] = await pool.query(
             "SELECT entry_id FROM civic_catalog_entries WHERE grid_name = ? AND type = 'material' AND entry_id IN ('core:sintered_regolith','core:sulfur_concrete')",
             [M]);
         assert.equal((mars as unknown[]).length, 2, 'Mars has regolith and sulfur concrete');
-        assert.equal(await count(G), 125, 'seeding Mars changed nothing in the first Grid');
+        assert.equal(await count(G), 126, 'seeding Mars changed nothing in the first Grid');
 
         // 5. A Tier 0 row changed behind the code's back stops the boot.
         await pool.query("UPDATE civic_catalog_entries SET body_hash = REPEAT('0', 64) WHERE grid_name = ? AND entry_id = 'core:work_desk'", [G]);
         await assert.rejects(store.seedGenesisCatalog(0), /catalog_tier0_drift: core:work_desk/);
 
-        console.log(`${TAG} OK — 125 rows seeded once, bodies round-trip, re-seed and concurrent seed write nothing, Grids separate, drift refused`);
+        console.log(`${TAG} OK — 126 rows seeded once, bodies round-trip, re-seed and concurrent seed write nothing, Grids separate, drift refused`);
     } finally {
         await pool.query('DELETE FROM civic_catalog_entries WHERE grid_name IN (?, ?, ?)', [G, M, `${G}_race`]);
         await db.close();

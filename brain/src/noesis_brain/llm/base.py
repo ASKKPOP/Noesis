@@ -81,6 +81,10 @@ class LLMAdapter(ABC):
         """
 
 
+# The LLMError message of a model that cannot use tools (Ollama says "… does not support tools").
+NO_TOOLS = "model does not support tools"
+
+
 class LLMError(Exception):
     """Raised when an LLM provider fails."""
 

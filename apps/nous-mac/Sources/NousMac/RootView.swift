@@ -23,6 +23,8 @@ struct RootView: View {
                         row(.overview)
                         row(.memory)
                         row(.wiki)
+                        row(.skills)
+                        row(.connectors)
                     }
                     Section("Machine") {
                         row(.localAI)
@@ -45,15 +47,14 @@ struct RootView: View {
                 .help("Connect a wallet on the Portal, in your browser")
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-                Button { app.pane = .settings } label: {
-                    Label(Pane.settings.title, systemImage: Pane.settings.symbol)
+                SettingsLink {
+                    Label("Settings", systemImage: "gearshape")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .foregroundStyle(app.pane == .settings ? coral : .primary)
             }
             .navigationSplitViewColumnWidth(min: 210, ideal: 230, max: 280)
         } detail: {
@@ -78,11 +79,12 @@ struct RootView: View {
         case .overview: OverviewPane()
         case .memory: MemoryPane()
         case .wiki: WikiPane()
+        case .skills: SkillsPane()
+        case .connectors: ConnectorsPane()
         case .localAI: LocalAIPane()
         case .logs: LogsPane()
         case .config: ConfigPane()
         case .helpCenter, .guide, .faq, .glossary, .support: HelpPane(pane: app.pane, browser: app.help)
-        case .settings: SettingsPane()
         }
     }
 }

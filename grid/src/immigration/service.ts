@@ -2,9 +2,8 @@
  * D-V3-48 Area B — the border assembled for one Grid: passes, challenges, the decision's deps,
  * and the gate mode (Ruling R-B3).
  *
- * Built once per server. With a database pool, passes live in immigration_passes and the key in
- * GRID_IMMIGRATION_KEY_PATH (generated on first boot); without one (tests, a bare dev Grid) the
- * passes are in memory and the key is made fresh at boot.
+ * Built once per server. With a database pool, passes live in immigration_passes; without one
+ * (tests, a bare dev Grid) they are in memory. A pass is an opaque id (D-PQC-05): no key.
  *
  * The foreign confirmer is Area C's: `services.foreignConfirmer` when wired, else
  * NO_OTHER_GRID_CONFIRMER (prod today: every foreign citizenship refused `issuer_unreachable`).
@@ -20,7 +19,7 @@ import type { BorderDeps } from './border-deps.js';
 import { NO_OTHER_GRID_CONFIRMER, type ForeignConfirmer } from './foreign.js';
 import { ChallengeStore, ReplayGuard, challengeMessage, verifyEd25519 } from './challenge.js';
 import { InMemoryPassStore, MySqlPassStore, type PassStore } from './pass-store.js';
-import { createPassService, generateImmigrationKey, loadOrCreateImmigrationKey, ImmigrationKeyError, type ImmigrationKey, type PassService } from './pass.js';
+import { createPassService, type PassService } from './pass.js';
 
 export type ImmigrationMode = 'report' | 'enforce';
 
@@ -54,8 +53,6 @@ export interface Immigration {
      *  answers are kept GATE_STANDING_TTL_MS, so a sanction reaches the gate within that time.
      *  The border's own decision (`admit`) always asks fresh. Errors are never kept. */
     readonly gateStanding: PortalIdentityService;
-    /** Resolves when the pass key is loaded; rejects (path and error code only) when it cannot be. */
-    ready(): Promise<void>;
     /** Deps for `admit`, given how to tell whether the Grid is private. */
     borderDeps(isPrivate: () => boolean): BorderDeps;
 }
@@ -70,15 +67,10 @@ export interface ImmigrationOptions {
     readonly standing?: PortalIdentityService;
     readonly foreign?: ForeignConfirmer;
     readonly passStore?: PassStore;
-    readonly key?: ImmigrationKey | Promise<ImmigrationKey>;
     readonly mode?: ImmigrationMode;
     readonly ttlMs?: number;
     /** A Portal standing lookup that takes longer than this is a failed lookup (refused). */
     readonly lookupTimeoutMs?: number;
-    /** Key file path (default GRID_IMMIGRATION_KEY_PATH). */
-    readonly keyPath?: string;
-    /** Refuse to build without a key path (main.ts, a Grid with a database). */
-    readonly requireKeyPath?: boolean;
 }
 
 export const LOOKUP_TIMEOUT_MS = 3_000;
@@ -121,26 +113,8 @@ export function createImmigration(o: ImmigrationOptions): Immigration {
     const now = o.now ?? (() => Date.now());
     const grid = o.gridName.toLowerCase();
     const store = o.passStore ?? (o.pool ? new MySqlPassStore(o.pool) : new InMemoryPassStore());
-    const keyPath = o.keyPath ?? process.env.GRID_IMMIGRATION_KEY_PATH;
-    if (o.requireKeyPath && !o.key && !keyPath) {
-        throw new Error('GRID_IMMIGRATION_KEY_PATH is required when the Grid has a database '
-            + '(the border signs visitor passes with this key; without it every restart would end them)');
-    }
-    let key: ImmigrationKey | Promise<ImmigrationKey>;
-    if (o.key) key = o.key;
-    else if (keyPath) {
-        key = loadOrCreateImmigrationKey(keyPath).catch((err: unknown) => {
-            throw err instanceof ImmigrationKeyError ? err : new ImmigrationKeyError(keyPath, err);
-        });
-    } else {
-        if (o.pool) console.warn('[immigration] GRID_IMMIGRATION_KEY_PATH unset: a fresh pass key for this process only');
-        key = generateImmigrationKey();
-    }
-    // A failed load is said aloud once (path and error code only, never the file); every use
-    // still awaits it and fails, and ready() rejects so a booting Grid stops.
-    Promise.resolve(key).catch((err: unknown) => console.error(`[immigration] ${(err as Error).message}`));
     const passes = createPassService({
-        gridName: grid, store, key, now, ttlMs: o.ttlMs,
+        gridName: grid, store, now, ttlMs: o.ttlMs,
         onRevoked: (row) => {
             const t = o.tick();
             appendImmigrationPassRevoked(o.audit, {
@@ -174,7 +148,6 @@ export function createImmigration(o: ImmigrationOptions): Immigration {
 
     return {
         mode, gridName: grid, passes, verifier, challenges, registrations, now, standing, gateStanding,
-        async ready() { await key; },
         borderDeps(isPrivate) {
             return {
                 gridName: grid,

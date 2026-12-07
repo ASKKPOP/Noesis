@@ -134,7 +134,11 @@ fn write_flow(value: &Value, out: &mut String) {
         Value::BigInt(text) => out.push_str(text),
         Value::Float(x) if x.is_nan() => out.push_str(".nan"),
         Value::Float(x) if x.is_infinite() => out.push_str(if *x > 0.0 { ".inf" } else { "-.inf" }),
-        Value::Float(x) => out.push_str(&float_repr(*x)),
+        // PyYAML reads `1e-07` as text: a float needs a dot before its exponent.
+        Value::Float(x) => match float_repr(*x).split_once('e') {
+            Some((mantissa, exp)) if !mantissa.contains('.') => out.push_str(&format!("{mantissa}.0e{exp}")),
+            _ => out.push_str(&float_repr(*x)),
+        },
         Value::Str(s) => write_string(s, false, out),
         Value::List(items) => {
             out.push('[');

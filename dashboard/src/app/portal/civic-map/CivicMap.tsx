@@ -86,7 +86,7 @@ export default function CivicMap({ zones: propZones, nous: propNous }: CivicMapP
                         y={zone.labelY}
                         fill="#1a1a2e"
                         fontSize="14"
-                        fontFamily="Inter Tight, sans-serif"
+                        fontFamily='"DM Sans", "Inter Tight", sans-serif'
                         fontWeight="600"
                         textAnchor="middle"
                         dominantBaseline="middle"
@@ -98,7 +98,7 @@ export default function CivicMap({ zones: propZones, nous: propNous }: CivicMapP
                         y={zone.labelY + 18}
                         fill="#4b5563"
                         fontSize="11"
-                        fontFamily="JetBrains Mono, monospace"
+                        fontFamily='"DM Sans", "Inter Tight", sans-serif'
                         textAnchor="middle"
                         dominantBaseline="middle"
                     >

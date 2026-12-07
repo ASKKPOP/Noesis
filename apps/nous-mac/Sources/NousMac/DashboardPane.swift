@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Home: the Nous at a glance — whether it is running, what it thinks with, how it is, and
-/// what it is doing. Identity comes from the Rust core; the rest from the running Brain.
+/// Home: everything about the Nous on one screen — whether it runs and on what, its clock, how it is, every goal and
+/// every task it set itself, its scheduled jobs and team board, its abilities, and what it remembers. Identity comes
+/// from the Rust core, the live parts from the running Brain, the task lists from the Brain's own files (read-only).
 struct DashboardPane: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
@@ -9,48 +10,89 @@ struct DashboardPane: View {
     @StateObject private var state = LiveData()
     @StateObject private var memory = LiveData()
     @State private var models: [LocalModels.Model]?
+    @State private var files = Files()
+    @State private var now = Date()
 
-    private let columns = [GridItem(.adaptive(minimum: 300), spacing: 16, alignment: .top)]
+    /// What the Dashboard reads from the data and home folders every few seconds.
+    struct Files {
+        var tasks: [Dashboard.Task] = []
+        var scheduled: [DashboardFiles.Scheduled] = []
+        var board: [Dashboard.Subtask]?
+        var clock: Dashboard.Clock?
+        var skills: [SkillEntry] = []
+        var connectors: [Connectors.Connector] = []
+        var hooks: [(event: String, hooks: Int)] = []
+        var calls: [NousHome.Call] = []
+    }
+
+    /// The own clock's period (own_clock.py DEFAULT_PERIOD; the app does not change it).
+    private let clockPeriod: TimeInterval = 30
+    /// Eight figures, always in full rows of equal tiles: one row of 8, or two of 4 beside the details panel.
+    private var tiles: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: panelShown ? 4 : 8) }
+    private let cards = [GridItem(.adaptive(minimum: 300), spacing: 16, alignment: .top)]
     private var model: String { app.settings.model.isEmpty ? "qwen3:4b" : app.settings.model }
+    private var did: String { state.value?["did"].text.nilIfEmpty ?? "did:noesis:nous:\(app.nousName.lowercased())" }
+    private var live: JSON? { brain.isRunning ? state.value : nil }
+    private var activeGoals: [String] {
+        if let s = live { return s["active_goals"].items.map(\.text) }
+        return viewer.view?.goals.map(\.description) ?? []
+    }
+    private var groups: [Dashboard.GoalTasks] { Dashboard.group(files.tasks, activeGoals: activeGoals) }
+
+    @AppStorage("detailsPanelShown") private var panelShown = true
 
     var body: some View {
+        HStack(spacing: 0) {
+            main
+            if panelShown {
+                Divider()
+                ChatInspector(draft: nil)
+            }
+        }
+        .toolbar { ToolbarItem { DetailsPanelButton(shown: $panelShown) } }
+    }
+
+    /// With the details panel open the screen is narrower: the Brain, model and right-now cards join the grid
+    /// below the tasks instead of standing in their own column.
+    private var main: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 22) {
                 header
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                    brainCard
-                    modelCard
-                    if let s = state.value, brain.isRunning {
-                        Card(title: "Right now") {
-                            KeyValue(key: "Mood", value: s["mood"].text)
-                            KeyValue(key: "Location", value: s["location"].text)
-                            KeyValue(key: "Grid", value: s["grid_name"].text)
-                            KeyValue(key: "Deeds done", value: s["praxis"]["total_deeds"].text)
-                            KeyValue(key: "Percepts", value: s["aisthesis"]["percept_count"].text)
-                        }
-                        Card(title: "Pursuing") {
-                            if s["active_goals"].items.isEmpty { Text("No active goals.").foregroundStyle(.secondary) }
-                            ForEach(Array(s["active_goals"].items.prefix(5).enumerated()), id: \.offset) { _, goal in
-                                Text("• " + goal.text)
+                statusStrip
+                LazyVGrid(columns: tiles, alignment: .leading, spacing: 12) { statTiles }
+                if panelShown {
+                    tasksCard
+                    LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
+                        brainCard
+                        rightNowCard
+                        scheduledCard
+                        boardCard
+                        modelCard
+                        abilitiesCard
+                        memoriesCard
+                        researchCard
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            tasksCard
+                            LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
+                                scheduledCard
+                                boardCard
                             }
-                            more(s["active_goals"].items.count - 5, pane: .overview)
                         }
-                        Card(title: "Latest memories") {
-                            let rows = memory.value?["memories"].items ?? []
-                            if rows.isEmpty { Text("No memories yet.").foregroundStyle(.secondary) }
-                            ForEach(Array(rows.prefix(4).enumerated()), id: \.offset) { _, m in
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(m["content"].text).lineLimit(2)
-                                    Text("tick \(m["tick"].text) · \(m["memory_type"].text)").font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                            Button("All memories") { app.pane = .memory }.buttonStyle(.link)
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        VStack(alignment: .leading, spacing: 16) {
+                            brainCard
+                            modelCard
+                            rightNowCard
                         }
-                    } else if let view = viewer.view {
-                        Card(title: "Goals it will start with") {
-                            ForEach(view.goals.prefix(5)) { Text("• " + $0.description) }
-                            more(view.goals.count - 5, pane: .profile)
-                        }
+                        .frame(width: 340, alignment: .top)
+                    }
+                    LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
+                        abilitiesCard
+                        memoriesCard
+                        researchCard
                     }
                 }
             }
@@ -60,11 +102,37 @@ struct DashboardPane: View {
         .task(id: brain.isRunning) {
             guard brain.isRunning else { state.clear(); memory.clear(); return }
             async let a: Void = state.poll("/local/state", every: 3) { app.api }
-            async let b: Void = memory.poll("/local/memory/recent?limit=4", every: 6) { app.api }
+            async let b: Void = memory.poll("/local/memory/recent?limit=5", every: 6) { app.api }
             _ = await (a, b)
+        }
+        .task(id: app.settings.configPath + did) {
+            while !Task.isCancelled {
+                readFiles()
+                now = Date()
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            }
         }
         .task(id: app.settings.ollamaHost) { models = try? await LocalModels.installed(host: app.settings.ollamaHost) }
     }
+
+    private func readFiles() {
+        let dir = app.settings.brainDataDir
+        var f = Files()
+        f.tasks = DashboardFiles.tasks(dataDir: dir, did: did)
+        f.scheduled = DashboardFiles.scheduled(dataDir: dir, did: did)
+        f.board = DashboardFiles.boardLines(dataDir: dir).map { Dashboard.subtasks(boardLines: $0) }
+        f.clock = DashboardFiles.clock(dataDir: dir)
+        if !app.settings.configPath.isEmpty {
+            let home = BrainEnv.home(configPath: BrainLaunch.configFile(app.settings))
+            f.skills = NousHomeFiles.skills(home: home)
+            f.connectors = Connectors.list(Connectors.read(home: home))
+            f.hooks = NousHomeFiles.hooks(home: home)
+        }
+        f.calls = NousHomeFiles.lastCalls(dataDir: dir)
+        files = f
+    }
+
+    // MARK: Header and status
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -77,6 +145,7 @@ struct DashboardPane: View {
                 } else {
                     Text(viewer.problem ?? "No Nous configuration chosen yet.").foregroundStyle(.secondary)
                 }
+                if !did.isEmpty { Text(did).font(.caption.monospaced()).foregroundStyle(.tertiary).textSelection(.enabled) }
             }
             Spacer()
             if viewer.view == nil {
@@ -89,11 +158,187 @@ struct DashboardPane: View {
         }
     }
 
+    private var brainStatus: (String, Color) {
+        if brain.isRunning { return (live == nil ? "Waking up" : "Running", live == nil ? .orange : .green) }
+        return app.settings.keepBrainRunning ? ("Restarting", .orange) : ("Stopped", .secondary)
+    }
+
+    private var clockText: (String, Color) {
+        if app.settings.joinGrid { return ("Grid's clock", brain.isRunning ? .green : .secondary) }
+        guard let c = files.clock else { return ("No ticks yet", .secondary) }
+        switch Dashboard.health(c, now: now, period: clockPeriod) {
+        case .ticking where brain.isRunning: return ("Tick \(c.tick)", .green)
+        case .ticking, .late: return ("Tick \(c.tick) · \(brain.isRunning ? "late" : "stopped")", brain.isRunning ? coral : .secondary)
+        case .unknown: return ("No ticks yet", .secondary)
+        }
+    }
+
+    private var statusStrip: some View {
+        let (brainText, brainTint) = brainStatus
+        let (tickText, tickTint) = clockText
+        // Wraps to a second line on a narrow window instead of cutting the chips short.
+        return FlowLayout(spacing: 8, lineSpacing: 8) {
+            Chip(symbol: "brain", text: "Brain · \(brainText)", tint: brainTint)
+            Chip(symbol: "gearshape.2", text: "\(app.settings.brainEngine.label)\(app.settings.managedBrainVersion.isEmpty ? "" : " · " + app.settings.managedBrainVersion.replacingOccurrences(of: "brain-", with: ""))", tint: .blue)
+            Chip(symbol: "sparkles", text: modelLabel, tint: .purple)
+            Chip(symbol: "clock", text: tickText, tint: tickTint)
+            Chip(symbol: "globe", text: app.settings.joinGrid ? "Joins the Grid" : "Off the Grid", tint: app.settings.joinGrid ? .green : .secondary)
+            if let s = live, !s["mood"].text.isEmpty { Chip(symbol: "face.smiling", text: s["mood"].text, tint: coral) }
+        }
+    }
+
+    private var modelLabel: String {
+        if app.settings.brainProvider == .claude {
+            return "Claude · " + (ClaudeModel.all.first { $0.id == app.settings.claudeModel }?.label ?? app.settings.claudeModel)
+        }
+        return model
+    }
+
+    @ViewBuilder private var statTiles: some View {
+        let all = files.tasks
+        StatTile(label: "Goals", value: String(activeGoals.count), caption: "active", accent: .blue)
+        StatTile(label: "Tasks", value: String(all.count), caption: "\(all.filter { $0.status == "pending" }.count) to do", accent: .indigo)
+        StatTile(label: "Done", value: String(all.filter { $0.status == "done" }.count), caption: "of \(all.count) tasks", tint: .green, accent: .green)
+        StatTile(label: "Failed", value: String(all.filter { $0.status == "failed" }.count), caption: "after 3 tries",
+                 tint: all.contains { $0.status == "failed" } ? coral : .primary, accent: coral)
+        StatTile(label: "Scheduled", value: String(files.scheduled.filter { $0.status == "pending" || $0.status == "started" }.count), caption: "jobs waiting", accent: .teal)
+        StatTile(label: "Deeds", value: live?["praxis"]["total_deeds"].text ?? "", caption: "\(live?["praxis"]["repertoire_size"].text ?? "–") verbs", accent: .orange)
+        StatTile(label: "Research", value: live?["synopsis"]["count"].text ?? "", caption: "digests", accent: .purple)
+        StatTile(label: "Skills", value: String(files.skills.filter { $0.enabled && $0.problem == nil }.count), caption: "on of \(files.skills.count)", accent: .pink)
+    }
+
+    // MARK: Tasks
+
+    private var tasksCard: some View {
+        Card(title: "Goals and tasks") {
+            if groups.isEmpty {
+                if activeGoals.isEmpty {
+                    Text("No goals yet.").foregroundStyle(.secondary)
+                } else {
+                    Text("No tasks planned yet. The Brain plans its top goal into 2–4 tasks when its clock runs and a model can think.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            ForEach(groups, id: \.goal) { g in goalBlock(g) }
+            let unplanned = activeGoals.filter { goal in !groups.contains { $0.goal == goal } }
+            if !unplanned.isEmpty, !groups.isEmpty {
+                Divider()
+                Text("Not planned yet").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(unplanned, id: \.self) { goal in
+                    Label(goal, systemImage: "circle.dashed").foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func goalBlock(_ g: Dashboard.GoalTasks) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: "target").foregroundStyle(.blue)
+                Text(g.goal).font(.headline).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                if g.rank == nil { Badge(text: "no longer active", tint: .secondary) }
+                else if g.rank == 0 { Badge(text: "top goal", tint: .blue) }
+                Text("\(g.done) of \(g.tasks.count) done").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            StackedBar(parts: [("done", Double(g.done), .green), ("to do", Double(g.pending), .blue.opacity(0.5)), ("failed", Double(g.failed), coral)], legend: false)
+            ForEach(g.tasks, id: \.id) { t in taskRow(t, isNext: t.id == g.next?.id) }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func taskRow(_ t: Dashboard.Task, isNext: Bool) -> some View {
+        let (symbol, tint): (String, Color) = switch t.status {
+        case "done": ("checkmark.circle.fill", .green)
+        case "failed": ("xmark.octagon.fill", coral)
+        default: (isNext ? "arrow.right.circle.fill" : "circle", isNext ? .blue : .secondary)
+        }
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(tint).frame(width: 16)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(t.description).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    .foregroundStyle(t.status == "done" ? .secondary : .primary)
+                HStack(spacing: 8) {
+                    if isNext { Badge(text: "next", tint: .blue) }
+                    Text(taskDetail(t)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 4)
+    }
+
+    private func taskDetail(_ t: Dashboard.Task) -> String {
+        var parts = ["#\(t.id)", "planned at tick \(t.createdTick)"]
+        switch t.status {
+        case "done": parts.append("done at tick \(t.updatedTick)")
+        case "failed": parts.append("gave up at tick \(t.updatedTick) after \(t.attempts) tries")
+        default: if t.attempts > 0 { parts.append("\(t.attempts) of 3 tries, last at tick \(t.updatedTick)") }
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var scheduledCard: some View {
+        Card(title: "Scheduled jobs") {
+            let counts = live?["scheduler"]["counts"]
+            HStack(spacing: 14) {
+                ForEach(["pending", "started", "done", "failed"], id: \.self) { k in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(counts?[k].text.nilIfEmpty ?? String(files.scheduled.filter { $0.status == k }.count)).font(.title3.weight(.semibold)).monospacedDigit()
+                        Text(k).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let due = live?["scheduler"]["next_due_tick"].text.nilIfEmpty { InfoRow(label: "Next due", value: "tick \(due)") }
+            if files.scheduled.isEmpty {
+                Text("Nothing scheduled. Jobs appear when the Brain sets something for a later tick.").font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(files.scheduled.prefix(8), id: \.id) { j in
+                HStack {
+                    Text(j.kind)
+                    Spacer()
+                    Text("tick \(j.dueTick)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Badge(text: j.status, tint: j.status == "failed" ? coral : j.status == "done" ? .green : .blue)
+                }.font(.callout)
+            }
+        }
+    }
+
+    private var boardCard: some View {
+        Card(title: "Team board") {
+            if let board = files.board {
+                if board.isEmpty { Text("No subtasks on the board.").font(.callout).foregroundStyle(.secondary) }
+                ForEach(board, id: \.id) { s in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("#\(s.id)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(s.text).lineLimit(2)
+                        Spacer()
+                        switch s.state {
+                        case .open: Badge(text: "open", tint: .secondary)
+                        case .taken(let h): Badge(text: "\(h) working", tint: .blue)
+                        case .finished(let h): Badge(text: "\(h) finished", tint: .orange)
+                        case .landed(let h, let passed): Badge(text: passed ? "\(h) · passed" : "\(h) · failed", tint: passed ? .green : coral)
+                        }
+                    }.font(.callout)
+                }
+            } else {
+                Text(app.settings.brainEngine == .rust
+                     ? "No board yet. It appears when the lead and its helpers first post."
+                     : "The team board runs in the Rust Brain (Settings → Brain). This Nous runs on the Python Brain.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: Right column
+
     private var brainCard: some View {
         Card(title: "Brain") {
+            let (text, tint) = brainStatus
             HStack(spacing: 8) {
-                Circle().fill(brain.isRunning ? Color.green : Color.secondary.opacity(0.5)).frame(width: 9, height: 9)
-                Text(brain.isRunning ? "Running" : app.settings.keepBrainRunning ? "Restarting" : "Stopped").font(.title3.weight(.medium))
+                Circle().fill(tint).frame(width: 9, height: 9)
+                Text(text).font(.title3.weight(.medium))
                 Spacer()
                 if brain.isRunning || app.settings.keepBrainRunning {
                     Button("Stop") { app.stopBrain() }
@@ -101,11 +346,16 @@ struct DashboardPane: View {
                     Button("Start") { app.startBrain() }.buttonStyle(.borderedProminent)
                 }
             }
-            if brain.isRunning, state.value == nil {
-                Text(state.problem == nil ? "Waking up…" : "Started, not answering yet.").font(.callout).foregroundStyle(.secondary)
-            }
+            if brain.isRunning, state.value == nil, let p = state.problem { Text(p).font(.caption).foregroundStyle(.secondary) }
             if let problem = app.startProblem {
                 Text(problem).font(.callout).foregroundStyle(coral).fixedSize(horizontal: false, vertical: true)
+            }
+            KeyValue(key: "Engine", value: app.settings.brainEngine.label)
+            KeyValue(key: "Version", value: app.settings.managedBrainVersion.nilIfEmpty ?? "your own folder")
+            KeyValue(key: "Address", value: "127.0.0.1:\(app.settings.httpPort)")
+            KeyValue(key: "Clock", value: clockText.0)
+            if let c = files.clock, !app.settings.joinGrid {
+                KeyValue(key: "Last tick", value: RelativeDateTimeFormatter().localizedString(for: c.at, relativeTo: now))
             }
             Button("Process and logs") { app.pane = .logs }.buttonStyle(.link)
         }
@@ -113,27 +363,116 @@ struct DashboardPane: View {
 
     private var modelCard: some View {
         Card(title: "Thinks with") {
-            Text(model).font(.title3.weight(.medium))
-            if let models {
-                if models.contains(where: { $0.name == model }) {
-                    Text("Installed on this Mac. Runs locally.").font(.callout).foregroundStyle(.secondary)
-                } else {
-                    Label("Not installed on this Mac — the Nous cannot think until you choose an installed model.",
-                          systemImage: "exclamationmark.triangle")
-                        .font(.callout)
-                        .foregroundStyle(coral)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            if app.settings.brainProvider == .claude {
+                Text(modelLabel).font(.title3.weight(.medium))
+                Text("Anthropic, with your key. Each reply goes to Anthropic.").font(.callout).foregroundStyle(.secondary)
             } else {
-                Text("The local model server is not answering.").font(.callout).foregroundStyle(coral)
+                Text(model).font(.title3.weight(.medium))
+                if let models {
+                    if models.contains(where: { $0.name == model }) {
+                        Text("Installed on this Mac. Runs locally.").font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Label("Not installed on this Mac — the Nous cannot think until you choose an installed model.",
+                              systemImage: "exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(coral).fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    Text("The local model server is not answering.").font(.callout).foregroundStyle(coral)
+                }
             }
             Button("Local AI") { app.pane = .localAI }.buttonStyle(.link)
         }
     }
 
-    @ViewBuilder private func more(_ count: Int, pane: Pane) -> some View {
-        if count > 0 {
-            Button("\(count) more") { app.pane = pane }.buttonStyle(.link)
+    private var rightNowCard: some View {
+        Card(title: "Right now") {
+            if let s = live {
+                KeyValue(key: "Mood", value: s["mood"].text)
+                KeyValue(key: "Location", value: s["location"].text)
+                KeyValue(key: "Grid", value: s["grid_name"].text)
+                KeyValue(key: "Percepts", value: s["aisthesis"]["percept_count"].text)
+                KeyValue(key: "World size", value: s["aisthesis"]["world_size"].text)
+                let emotions = s["thymos"]["emotions"].fields.map { ($0.key, Double($0.value.text) ?? 0) }.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
+                if emotions.isEmpty {
+                    Text("Calm — no strong emotions.").font(.callout).foregroundStyle(.secondary)
+                } else {
+                    ForEach(emotions.prefix(4), id: \.0) { name, v in
+                        HStack { Text(name.capitalized).font(.callout).frame(width: 90, alignment: .leading); Meter(value: v, tint: coral) }
+                    }
+                }
+                Button("Live State") { app.pane = .overview }.buttonStyle(.link)
+            } else {
+                Text(brain.isRunning ? "Waiting for the Brain to answer." : "Start the Brain to see how it is.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
         }
     }
+
+    // MARK: Bottom row
+
+    private var abilitiesCard: some View {
+        Card(title: "Abilities") {
+            let on = files.skills.filter { $0.enabled && $0.problem == nil }
+            InfoRow(label: "Skills", value: on.isEmpty ? "none on" : on.map(\.name).joined(separator: ", "), dot: on.isEmpty ? nil : .green)
+            InfoRow(label: "Connectors", value: files.connectors.isEmpty ? "none" : files.connectors.map(\.name).joined(separator: ", "))
+            InfoRow(label: "Hooks", value: files.hooks.isEmpty ? "none" : files.hooks.map { "\($0.event) (\($0.hooks))" }.joined(separator: ", "))
+            InfoRow(label: "Last tool call", value: files.calls.first.map { "\($0.server) · \($0.tool) · \($0.outcome)" } ?? "none yet")
+            HStack(spacing: 12) {
+                Button("Skills") { app.pane = .skills }.buttonStyle(.link)
+                Button("Connectors") { app.pane = .connectors }.buttonStyle(.link)
+            }
+        }
+    }
+
+    private var memoriesCard: some View {
+        Card(title: "Latest memories") {
+            let rows = memory.value?["memories"].items ?? []
+            if rows.isEmpty { Text(brain.isRunning ? "No memories yet." : "Start the Brain to see its memories.").foregroundStyle(.secondary) }
+            ForEach(Array(rows.prefix(5).enumerated()), id: \.offset) { _, m in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(m["content"].text).lineLimit(2)
+                    HStack(spacing: 6) {
+                        Badge(text: m["memory_type"].text, tint: Palette.kind(m["memory_type"].text))
+                        Text("tick \(m["tick"].text)").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Button("All memories") { app.pane = .memory }.buttonStyle(.link)
+        }
+    }
+
+    private var researchCard: some View {
+        Card(title: "Research") {
+            if let s = live, !s["synopsis"]["latest"].isNull {
+                InfoRow(label: "Digests", value: s["synopsis"]["count"].text)
+                InfoRow(label: "Latest", value: s["synopsis"]["latest"]["topic"].text)
+                ForEach(Array(s["synopsis"]["latest"]["key_points"].items.prefix(3).enumerated()), id: \.offset) { _, p in
+                    Text("• " + p.text).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                }
+            } else {
+                Text("No research digests yet.").font(.callout).foregroundStyle(.secondary)
+            }
+            Button("Personal Wiki") { app.pane = .wiki }.buttonStyle(.link)
+        }
+    }
+}
+
+/// A small status pill for the Dashboard's strip.
+private struct Chip: View {
+    let symbol: String
+    let text: String
+    let tint: Color
+
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .font(.callout.weight(.medium))
+            .lineLimit(1)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .foregroundStyle(tint == .secondary ? Color.secondary : tint)
+            .background(tint.opacity(0.12), in: Capsule())
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

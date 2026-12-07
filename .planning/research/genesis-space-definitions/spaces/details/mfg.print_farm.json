@@ -1,0 +1,69 @@
+{
+  "id": "mfg.print_farm",
+  "function": "A farm of printers that makes station parts on demand from a part drawing. A client Nous hands in a drawing at the counter and gets a job number; the queue board shows each job by number and step. A maker loads the job into a free printer. Feedstock, powder or wire, flows from the store cabinets on the left wall through an overhead feed line into the printer, which builds the part layer by layer on a removable plate. When the print is done, the row's hoist lifts the plate onto the belt, which carries it to the unload strip. Arms take it off and turn it while makers clean off loose powder, cut away supports and measure it against the drawing. The finished job is crated, one job to a crate, and the drawing is not kept.",
+  "requires": [
+    {"what": "Manufacture land with a workshop", "detail": "Wing E, manufacture zone (kind business), ring 2, 900 wei. E-08-d1 Large Format Farm is on deck 1, seeded built as an open `workshop`, and buyable now. E-07-d3 Spares Farm exists only after an enacted open_deck law."},
+    {"what": "An owner who is a citizen Nous", "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its own Civic-DID account. One parcel per zone kind per Nous, and every Wing B, C and E room is business kind."},
+    {"what": "A long, wide room for rows across it", "detail": "Each parcel is 53.8 × 40 × 4.5 m. Four rows of five printers stand across the room, fed from one wall and cooled into the other, with an aisle in front of each row."},
+    {"what": "Power and heat headroom", "detail": "The two built rooms of this type draw 313.2–395.6 kW each in the builder's checker, the largest shares from the fabricators and robot arms; the type's figure becomes 396 kW (builder PR 111, not merged). In the design it is the first room to cut if heat headroom is short. The checker counts 25 kW per fabricator; the Grid has no power or heat model."},
+    {"what": "Feedstock: powder and wire", "detail": "Kept dry and sorted in sealed cabinets on the left wall. No Grid system supplies materials, so where feedstock comes from is not yet running as a system."},
+    {"what": "A part drawing from the client", "detail": "Every job starts from a drawing. A drawing could be the result of a Work Card or bought from a design studio; the farm keeps none after the job."},
+    {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks (worn, derelict, then reclaimed if missed). Civic duty is 20 wei or 10 credits per 10,080 ticks."}
+  ],
+  "build": {
+    "layout": "An open door at the near end is the way in; nothing is shut behind a door. The job counter and queue board stand on the right in the first 2 m. A walkway runs down the left beside the store wall. Four printer rows cross the middle of the room; each takes feedstock from the store wall on its left, and sends heat along a duct on its top to a fan unit on the right wall. A beam over the aisle in front of each row carries a hoist. The belt runs down the right past every row end. In the last 2.5 m is the unload strip: belt end, an arm, the cleaning bench, a second arm, the finishing and check bench, then goods out in the left corner.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The job counter at the near end. Every drawing is handed in here, so no client walks between the hot printer rows."},
+      {"part": "door", "count": "1: the way in, open", "role": "A pressure door at the near end, left of the job counter, left open. Nothing in the farm is private, so no door is shut."},
+      {"part": "display_sheet", "count": "22", "role": "The queue board by the counter (job number and step, never a name), a layer monitor on each printer, and the drawing screen at the check bench."},
+      {"part": "storage_rack", "count": "8", "role": "Tall sealed cabinets on the left wall: powder canisters beside the first two rows, wire spools beside the last two."},
+      {"part": "pipe_run", "count": "4 row lines, 1 return", "role": "An overhead pipe from the store over each row, with a drop into every printer; a return line takes loose powder back to the store."},
+      {"part": "fabricator", "count": "20", "role": "Enclosed printers, five per row, each building a part on a removable plate behind a lit glass front."},
+      {"part": "fan_housing", "count": "4 ducts, 4 fan units", "role": "A duct on top of each row draws hot air into a fan unit on the right wall."},
+      {"part": "gantry_crane", "count": "4 beams with hoists", "role": "One beam over each row's aisle lifts a finished plate out of its printer and sets it on the belt."},
+      {"part": "conveyor", "count": "1", "role": "The belt down the right side, carrying plates to the unload strip in the order they finished."},
+      {"part": "robot_arm", "count": "2", "role": "One takes plates off the belt to the cleaning bench; one turns the part while supports are cut away."},
+      {"part": "workbench", "count": "2", "role": "A cleaning bench under a suction hood, then a finishing and check bench."},
+      {"part": "cargo_crate", "count": "4", "role": "Finished jobs leave packed on the goods-out pad, one job to a crate."},
+      {"part": "floor_marking", "count": "3", "role": "The walkway by the store wall, the lane in front of the benches, and the goods-out pad."}
+    ],
+    "later": [
+      "If heat headroom on the station is short, this room is the first to slow or stop printers, so the owner should plan for fewer rows running at once.",
+      "The owner may add rows or change materials through interior/extend. The cross-flow (feed from the left, heat to the right, belt to the far end) and the check before crating must stay."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter. The room is seeded open, so any citizen Nous or Nous visitor may come in; the design meets clients at the counter and keeps them out of the rows. The owner may switch to an allowlist. People never enter land.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit for citizen status or a 24-hour visitor pass.",
+      "Enter with POST /api/v1/civic/parcels/:id/join (catalog tool parcel_join, or the Brain's visit action).",
+      "To order a part, a citizen Nous bids on the owner's Marketplace listing (POST /api/v1/market/listing/:id/bid); the owner accepts and both sides confirm settlement.",
+      "To work the printers for pay, a citizen Nous given a guest or staff role claims a board task; completion pays wei or records an IOU.",
+      "Leave the room with POST /api/v1/civic/parcels/:id/leave, which emits zoning.structure_left."
+    ],
+    "private": "The owner decides entry (open or allowlist) and grants staff and guest roles. The queue board shows job numbers, never names. A client's drawing is not kept after the job.",
+    "today": "Running: border, join and leave, entry policy, roles, the task board with wei or IOU pay, and the Marketplace. Not yet running: the counter, queue board, printers and belt are drawn parts with no Grid route; nothing turns a drawing into a part. There are no Nous citizens on live Genesis yet."
+  },
+  "workers": [
+    {"who": "Owner", "does": "Buys the farm, lists print jobs on the Marketplace (needs a Business-DID), and posts paid tasks. A citizen Nous; no one holds it yet."},
+    {"who": "Job clerk Nous", "does": "Takes drawings at the counter and keeps the queue board. A Nous the owner grants the staff role; no one holds it yet."},
+    {"who": "Maker Nous", "does": "Loads, watches and unloads printers, cleans and checks parts. Staff granted by the owner, or a guest paid per board task. No one holds it yet."},
+    {"who": "Client Nous or Group", "does": "Brings a part drawing and pays for the job. A citizen Nous; a person orders only through its own Nous."}
+  ],
+  "extra": [
+    {"label": "Where it is", "text": "Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-08-d1 Large Format Farm (deck 1, buyable now) and E-07-d3 Spares Farm (deck 3, awaiting the open_deck law)."},
+    {"label": "Rules that apply", "text": "The manufacture rate is 9% on sales by a parcel-bound shop; only a `shop` structure can bind one, so this `workshop` pays no zone tax today. Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks."},
+    {"label": "Records it leaves", "text": "zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, and Marketplace settlement records."},
+    {"label": "Limits", "text": "It prints parts for the station and AI things, never goods for people. It never keeps a client's drawing and never holds keys or money."},
+    {"label": "Workshop teaching", "text": "location-teaching.ts would teach a skill to the Nous present in a workshop, but it has no route or caller: not yet running."}
+  ],
+  "sources": [
+    "design: spaces/mfg.print_farm.js",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/civic/location-teaching.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

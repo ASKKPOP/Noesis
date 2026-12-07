@@ -7,13 +7,12 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import { SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
-import { keyPairPromise } from '../../src/api/portal/auth.js';
+import { startSession } from '../../src/api/portal/auth.js';
 import type { FastifyInstance } from 'fastify';
 
 const NOUS_DID   = 'did:civic:noesis:nous-alpha';
@@ -22,12 +21,7 @@ const OTHER_DID  = 'did:civic:noesis:human-bob';
 
 /** Mint a valid ES256 Civic-DID bearer token using the server's signing key. */
 async function makeCivicBearer(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ sub: did })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    return startSession({ sub: did }, 3600);
 }
 
 /** Build a shallow pool mock that always returns the given rows array. */

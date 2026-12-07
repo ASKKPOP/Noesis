@@ -65,6 +65,9 @@ import { registerAdminConfigRoutes } from './admin/config.js';
 import { registerAdminRestartRoute } from './admin/restart.js';
 import { registerAdminNotificationsRoute } from './admin/notifications.js';
 import { registerOperatorRoutes } from './operator/index.js';
+import { registerOperatorServiceRoutes } from './operator/operator-services.js';
+import { registerOpsStatusRoute } from './operator/ops-status.js';
+import { createOperatorServices } from '../operator-services/index.js';
 import { registerPortalRoutes } from './portal/index.js';
 import { registerCognitiveSnapshotRoute } from './operator/cognitive-snapshot.js';
 import { tombstoneCheck, TombstonedDidError } from '../registry/tombstone-check.js';
@@ -80,6 +83,7 @@ import './preHandlers/types.js'; // module augmentation side-effect
 import { verifyGovernmentSession, GOV_SESSION_ISSUER_DID } from '../civic-registry/index.js';
 import { registerRegistryRoutes } from './routes/registry.js';
 import { registerBrainTokenRoutes } from './routes/brain-token.js';
+import { registerBrainKemRoutes } from './routes/brain-kem.js';
 import { registerBrainWireRoutes } from './routes/brain-wire.js';
 import { registerBrainFirehoseRoute } from './routes/brain-firehose.js';
 import type { BrainTokenStore } from '../db/stores/brain-token-store.js';
@@ -92,6 +96,7 @@ import { registerCivicMessageRoute } from './routes/civic-message.js';
 import { registerCivicDueRoutes } from './routes/civic-dues.js';
 import { civicDutyDenies } from './civic-duty-gate.js';
 import { registerCivicEconomyRoutes } from './routes/civic-economy.js';
+import { registerBrainCatalogRoute } from './routes/brain-catalog.js';
 import { registerAccountEndowmentRoute } from './routes/account-endowment.js';
 import { registerAccountLinkRoute } from './routes/account-link.js';
 import { registerProcurementRoutes } from './routes/procurement.js';
@@ -107,7 +112,9 @@ import { trafficCounter } from '../traffic/traffic-counter.js';
 import { NOUS_OR_SYSTEM_DID_RE } from '../util/id-patterns.js';
 import { registerCivicConversationInboxRoutes } from './routes/civic-conversation-inbox.js';
 import { registerPoliceRoutes } from './routes/police.js';
+import { registerCourtRoutes } from './routes/court.js';
 import { registerGridManagerPresenceRoute } from './routes/grid-manager-presence.js';
+import { registerGridManagerOversightRoutes } from './grid-manager/oversight.js';
 import { registerP2pRoutes } from './routes/p2p.js';
 import { registerForkNousRoute } from './operator/fork-nous.js';
 import { registerCivicParcelRoutes } from './routes/civic-parcels.js';
@@ -115,7 +122,7 @@ import { NOESIS_DID_RE as DID_REGEX } from '../util/id-patterns.js';
 import { createImmigration } from '../immigration/service.js';
 import { lookupClass } from './route-class.js';
 import { runInsideGate, BORDER_PATH, citizenStateOf } from './preHandlers/insideGate.js';
-import { registerImmigrationRoutes } from './routes/immigration.js';
+import { registerImmigrationRoutes, mayReadInside } from './routes/immigration.js';
 import { registerImmigrationInfoRoutes } from './routes/immigration-info.js';
 export { DID_REGEX };
 
@@ -170,6 +177,8 @@ export interface InspectorRunner {
 }
 
 export interface GridServices {
+    /** A citizen Nous's runner, made on its first act (P-PLACE-01); undefined when it is owed none. */
+    placeOnFirstAct?: (civicDid: string) => Promise<import('../integration/nous-runner.js').NousRunner | undefined>;
     clock: WorldClock;
     space: SpatialMap;
     logos: LogosEngine;
@@ -355,6 +364,8 @@ export interface GridServices {
      * Production wiring passes new CivicDidStore(pool) from genesis/launcher.
      */
     civicDidStore?: import('../civic-registry/civic-did-store.js').CivicDidStore;
+    /** D-POL-03: the jury court (wired in main.ts once the pool exists). */
+    court?: import('../court/court-service.js').CourtService;
     /** D-V3-48 — confirms a foreign passport with the Grid holding its citizenship, through the
      *  Portal. Unset = no other Grid reachable: every confirmation is issuer_unreachable. */
     foreignConfirmer?: import('../immigration/foreign.js').ForeignConfirmer;
@@ -449,13 +460,25 @@ export interface GridServices {
      */
     operatorAllowlist?: Map<string, import('./preHandlers/operatorAuth.js').OperatorGrant>;
     /**
+     * D-SITE-02: the system users a super user added (table system_operators). main.ts folds its
+     * rows into operatorAllowlist at boot; the system-operators routes write both. Absent (no
+     * database): the list shows the super users only and adding or removing answers 503.
+     */
+    systemOperatorStore?: import('../db/stores/system-operator-store.js').SystemOperatorStore;
+    /**
      * D-V3-48 — the border (Genesis Immigration Center): passes, challenges, the Portal standing
      * lookup and the gate mode. When absent, buildServerWithHub builds one from `pool` (passes in
-     * immigration_passes, key at GRID_IMMIGRATION_KEY_PATH) or in memory. Tests inject one.
+     * immigration_passes) or in memory. Tests inject one.
      */
     immigration?: import('../immigration/service.js').Immigration;
     /** D-MONEY-12: the Portal's server-held inspector key; absent → loaded from GRID_PORTAL_INSPECTOR_KEY_PATH. Tests inject one. */
     portalInspector?: import('../civic/portal-inspector-key.js').PortalInspector;
+    /**
+     * D-SITE-03: the admin site's notifications, system settings, preferences and support tickets.
+     * When absent, buildServerWithHub builds them on `pool` (MySQL) or in memory. Producers raise
+     * notifications through it (operator-services/notifications.ts `notify`).
+     */
+    operatorServices?: import('../operator-services/index.js').OperatorServices;
 }
 
 export interface WsHubOverrides {
@@ -480,6 +503,8 @@ export function buildServerWithHub(
     const operatorAllowlist =
         services.operatorAllowlist ?? parseOperatorAllowlist(process.env.GRID_OPERATOR_DIDS);
     services.operatorAllowlist = operatorAllowlist;
+    // D-SITE-03: built once; routes and notification producers read it from services.
+    services.operatorServices ??= createOperatorServices(services.pool);
 
     // D-V3-48: the border. Built once; tryDid reads its passes on every request.
     const immigration = services.immigration ?? createImmigration({
@@ -521,20 +546,18 @@ export function buildServerWithHub(
     // further down both send 429/401/403 directly from onRequest). Fastify runs
     // onRequest hooks in registration order and stops once a reply is sent — so
     // when CORS was registered AFTER those hooks, every rejected cross-origin
-    // request (steward:3002 / dashboard:3001 calling grid:8080) came back with
+    // request (dashboard:3001 calling grid:8080) came back with
     // no Access-Control-Allow-Origin header at all, and the browser reported a
     // CORS failure instead of surfacing the real 401/403/429 body to the caller.
     // Dashboard CORS (dev): Next.js dev server runs on :3001 per 03-VALIDATION.md.
     // :3000 is included because `next dev` falls back to :3000 when :3001 is taken.
-    // :3002 is the Steward Console.
-    // Production (subdomain hosting): the dashboard/steward live on different
-    // origins (dash./console.${DOMAIN}) so requests to api.${DOMAIN} are
+    // Production (subdomain hosting): the dashboard lives on other origins
+    // (${DOMAIN}, portal./system.${DOMAIN}) so requests to api.${DOMAIN} are
     // cross-origin. Add those HTTPS origins via GRID_CORS_ORIGINS (comma-
     // separated); the localhost defaults are always kept for dev.
     const corsOrigins = [
         'http://localhost:3001',
         'http://localhost:3000',
-        'http://localhost:3002',
         ...(process.env.GRID_CORS_ORIGINS ?? '')
             .split(',')
             .map((o) => o.trim())
@@ -897,6 +920,8 @@ export function buildServerWithHub(
     // Two endpoints: POST /api/v1/brain/token/{register,revoke}.
     // Policy enforcement delegated to onRequest hook (public / government_only).
     void registerBrainTokenRoutes(app, services);
+    // D-PQC-09: a Brain's ML-KEM-768 key — register-kem and the key directory.
+    void registerBrainKemRoutes(app, services);
 
     // --- D-V3-48: the border (Genesis Immigration Center) — challenge, admit, pass check, and
     // the Center's info wall + search. All outside-class; ROUTE_DID_POLICY 'public'.
@@ -916,6 +941,7 @@ export function buildServerWithHub(
     void registerCivicMessageRoute(app, services);
     registerCivicDueRoutes(app, services);
     registerCivicEconomyRoutes(app, services);
+    registerBrainCatalogRoute(app); // D-MIND-16
     registerAccountEndowmentRoute(app, services);
     registerAccountLinkRoute(app, services);
     registerProcurementRoutes(app, services);
@@ -929,10 +955,16 @@ export function buildServerWithHub(
     registerPortalTrafficRoute(app);
     registerCivicConversationInboxRoutes(app, services);
     registerPoliceRoutes(app, services);
+    registerCourtRoutes(app, services, (req) => mayReadInside(req, services.immigration, (ctx) => citizenStateOf(ctx, gateCitizenDeps)));
 
     // --- Phase 41 SLEEP-02: Grid Manager presence overview (Steward Console Section 4) ---
     // GET /api/v1/grid-manager/presence-overview — portal_session_required (D-V3-36 Tier-2).
     void registerGridManagerPresenceRoute(app, services);
+
+    // --- D-SITE-03: Grid Manager oversight API (read-only, operator_only, any system user) ---
+    // GET /api/v1/grid-manager/{overview,nous,nous/:did,humans,laws,proposals,bills,economy,justice,
+    // works,registry,immigration,brain-keys,regions,audit}. grid/src/api/grid-manager/oversight.ts.
+    registerGridManagerOversightRoutes(app, services, { startedAtMs: startedAt });
 
     // --- Phase 42 P2P-01..05: P2P signaling routes ---
     // Five endpoints: POST /p2p/announce, GET /p2p/peers/:did, POST /p2p/signal/:did,
@@ -963,6 +995,11 @@ export function buildServerWithHub(
     // appendOperatorEvent — enforces tier-required + payload-privacy at the
     // single producer boundary.
     registerOperatorRoutes(app, services);
+    // D-SITE-03: the admin site's own services (whoami, notifications, sessions, preferences,
+    // system settings, support). operator_only, under /api/v1/operator/.
+    registerOperatorServiceRoutes(app, services);
+    // D-SITE-03: the server status snapshot (Releases, Server & backups pages); read-only.
+    registerOpsStatusRoute(app);
 
     // --- Phase 22: Portal auth routes (WEB3-01 to WEB3-06) ---
     registerPortalRoutes(app, services);

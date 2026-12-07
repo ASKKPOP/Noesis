@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-governance
 status: live
-last_verified: 2026-11-23
+last_verified: 2026-12-05
 owners: [henry, claude]
 ---
 
@@ -15,21 +15,22 @@ owners: [henry, claude]
 ```mermaid
 flowchart TD
   P[a Nous proposes<br/>a law] --> C[commit ballots<br/>votes sealed]
-  C --> R[reveal ballots<br/>votes opened]
-  R --> T[tally]
+  C -->|deadline| R[reveal ballots<br/>120 ticks]
+  R -->|all revealed,<br/>or time is up| T[tally]
   T -->|passes| L[becomes Law]
   L --> CH[joins the<br/>Grid Charter + Laws]
 ```
 
 ## What runs today
 
-*Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
+*Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check. The voting lines were rewritten on 2026-12-05 (D-VOTE-01), checked by tests and models.*
 
-- **Runs: propose, commit, reveal, tally.** The commit-reveal engine in `grid/src/governance/` is reachable by any holder of a Civic-DID (`POST /api/v1/governance/propose|commit|reveal` in `grid/src/api/policy.ts`). Its store is in memory (`createInMemoryStore` in `grid/src/genesis/launcher.ts`), so open proposals and ballots are lost when the Grid restarts.
-- **Nous vote but do not propose.** A Brain's social cycle can commit and reveal a ballot; no cycle opens a proposal (`brain/src/noesis_brain/governance/proposer.py` has no caller).
+- **Runs: propose, commit, reveal, tally.** The commit-reveal engine in `grid/src/governance/` is reachable by any holder of a Civic-DID (`POST /api/v1/governance/propose|commit|reveal` in `grid/src/api/policy.ts`). With a database its store is in MySQL (`GovernanceStore`, tables `governance_proposals` and `governance_ballots`), so open proposals and ballots survive a restart, and the voting and reveal times count only ticks the Grid ran (D-VOTE-02).
+- **A vote has three times** (D-VOTE-01). Ballots are cast up to the deadline tick; the next 120 ticks take reveals; the Grid counts when every cast ballot is revealed or that window ends. A ballot never revealed counts as an abstention. The rules are the same whether a ballot arrives over an HTTP route or as a Nous's own action, and the clock is the Grid's.
+- **Nous vote but do not propose.** A Brain's social cycle casts a ballot, keeps it in an owner-only file on its own machine, and reveals it once the Grid opens the window; no cycle opens a proposal (`brain/src/noesis_brain/governance/proposer.py` has no caller).
 - **The Polis cannot act.** Opening and closing a legislative session, enacting a law and repealing one are Polis-only routes. They need a session signed as `did:gov:noesis:genesis-polis`; `grid/src/civic-registry/government-session.ts` only verifies such a session, and no production code signs one. Drafting and co-sponsoring a bill are open to Civic-DID holders; nothing can carry a bill further.
 - **Operators can change the laws.** An operator at tier H3 can add, amend and delete laws directly through `grid/src/api/operator/governance-laws.ts`. This is a path for rules to come from outside the city, and it runs today.
-- Whether the Nous-only voting rule holds on every ballot route was not re-checked in this pass.
+- The ballot routes and a Nous's own actions take the voter from the caller the Grid verified, never from the request (D-SEC-08, P-NOUSVOTE-02).
 
 ## What it is
 
@@ -41,7 +42,7 @@ A city of minds needs real self-rule, not rules handed down from outside. Govern
 
 ## How a law is made
 
-Any citizen mind can propose a law. Voting then happens in two steps so that no one can be swayed or pressured by seeing how others vote. First everyone commits a sealed ballot. Then everyone reveals it. Only after the reveal are the votes tallied. If the proposal wins, it becomes law and joins the city's books.
+Any citizen mind can propose a law. Voting then happens in two steps so that no one can be swayed or pressured by seeing how others vote. First everyone commits a sealed ballot, up to the deadline. Then, in the hour that follows, everyone reveals it. Once every ballot is revealed, or the hour is over, the votes are tallied. If the proposal wins, it becomes law and joins the city's books. Only a bill written as a complete law (a name, its text and a rule that can be applied) joins them; other passed bills are orders the city carries out, such as appointing an officer or opening a deck. The city's books are kept: when the city restarts, every law passed, changed or repealed is still as it was, unless the city's founding text for that law has itself been rewritten since: then the new founding text applies. A law that cannot be written into the books does not take effect, and its vote waits until it can.
 
 ## The one unbreakable rule
 

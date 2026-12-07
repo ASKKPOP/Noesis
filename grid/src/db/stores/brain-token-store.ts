@@ -23,6 +23,24 @@ export interface BrainTokenRecord {
     expiresAt: number;                       // unix seconds
     revoked: boolean;
     operatorDid: string | null;             // Phase 39 TENANT-01 — null until claimed via /operator/me/brains
+    /** D-PQC-06: the Brain's ML-DSA-44 bearer-token key {kty: AKP, alg, pub}; null/absent until bound. */
+    pqPublicKeyJwk?: Record<string, unknown> | null;
+    /**
+     * D-PQC-08: the thumbprint of the one key a tier-5 administrator allowed to replace the bound
+     * one; null/absent: none. D-SEC-13: on a row with no ML-DSA key yet, the one key that may bind
+     * (the first key was allowed with a key code), and no Ed25519 token opens until it does.
+     */
+    pqRebindKid?: string | null;
+    /** D-PQC-09: the Brain's ML-KEM-768 key {kty: AKP, alg, pub}; null/absent until bound. */
+    kemPublicKeyJwk?: Record<string, unknown> | null;
+}
+
+/** D-SEC-13: the first Brain key a tier-5 administrator allowed for a Nous whose Civic-DID names none. */
+export interface FirstKeyAllowance {
+    /** The Ed25519 public key (JWK `x`). */
+    readonly x: string;
+    /** The ML-DSA-44 thumbprint the Brain must bind next; null for a key code without one. */
+    readonly pqKid: string | null;
 }
 
 interface BrainTokenRow extends RowDataPacket {
@@ -32,6 +50,9 @@ interface BrainTokenRow extends RowDataPacket {
     expires_at: number;
     revoked: number;  // TINYINT(1) — mysql2 returns as number
     operator_did: string | null;
+    pq_public_key_jwk?: string | Record<string, unknown> | null;
+    pq_rebind_kid?: string | null;
+    kem_public_key_jwk?: string | Record<string, unknown> | null;
 }
 
 function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
@@ -46,6 +67,13 @@ function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
         expiresAt: row.expires_at,
         revoked: row.revoked === 1,
         operatorDid: row.operator_did ?? null,
+        pqPublicKeyJwk: typeof row.pq_public_key_jwk === 'string'
+            ? (JSON.parse(row.pq_public_key_jwk) as Record<string, unknown>)
+            : (row.pq_public_key_jwk ?? null),
+        pqRebindKid: row.pq_rebind_kid ?? null,
+        kemPublicKeyJwk: typeof row.kem_public_key_jwk === 'string'
+            ? (JSON.parse(row.kem_public_key_jwk) as Record<string, unknown>)
+            : (row.kem_public_key_jwk ?? null),
     };
 }
 
@@ -65,12 +93,15 @@ export class BrainTokenStore {
     async insert(rec: BrainTokenRecord): Promise<void> {
         await this.pool.query(
             `INSERT IGNORE INTO brain_tokens
-                (grid_name, brain_did, public_key_jwk, issued_at, expires_at, revoked)
-             VALUES (?, ?, ?, ?, ?, 0)`,
+                (grid_name, brain_did, public_key_jwk, pq_public_key_jwk, issued_at, expires_at, revoked)
+             VALUES (?, ?, ?, ?, ?, ?, 0)`,
             [
                 this.gridName,
                 rec.brainDid,
                 JSON.stringify(rec.publicKeyJwk),
+                // D-PQC-07: a Brain whose Civic-DID was issued on the hybrid oath starts with its
+                // ML-DSA-44 token key bound — it never signs a bearer token with Ed25519.
+                rec.pqPublicKeyJwk ? JSON.stringify(rec.pqPublicKeyJwk) : null,
                 rec.issuedAt,
                 rec.expiresAt,
             ],
@@ -109,13 +140,102 @@ export class BrainTokenStore {
 
     async getByDid(brainDid: string): Promise<BrainTokenRecord | null> {
         const [rows] = await this.pool.query<BrainTokenRow[]>(
-            `SELECT brain_did, public_key_jwk, issued_at, expires_at, revoked, operator_did
+            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, pq_rebind_kid, kem_public_key_jwk, issued_at, expires_at, revoked, operator_did
              FROM brain_tokens
              WHERE grid_name = ? AND brain_did = ?
              LIMIT 1`,
             [this.gridName, brainDid],
         );
         return rows[0] ? rowToRecord(rows[0]) : null;
+    }
+
+    /**
+     * D-PQC-06 (P-BRAINPQ-02): bind the Brain's ML-DSA-44 bearer-token key. Writes only when the
+     * row exists, is not revoked and has no such key yet, or (D-PQC-08, P-PQREBIND-02) a tier-5
+     * administrator allowed exactly this key (`kid`, its thumbprint) to replace the bound one; the
+     * allowance is used up. D-SEC-13 (P-FIRSTKEY-03): a row with no key yet whose first key was
+     * allowed with a thumbprint takes only that key. Returns true when this call bound it.
+     */
+    async bindPqKey(brainDid: string, pqPublicKeyJwk: Record<string, unknown>, kid: string): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE brain_tokens SET pq_public_key_jwk = ?, pq_rebind_kid = NULL
+             WHERE grid_name = ? AND brain_did = ? AND revoked = 0
+               AND (pq_rebind_kid = ? OR (pq_public_key_jwk IS NULL AND pq_rebind_kid IS NULL))`,
+            [JSON.stringify(pqPublicKeyJwk), this.gridName, brainDid, kid],
+        );
+        return res.affectedRows === 1;
+    }
+
+    /**
+     * D-PQC-09 (P-KEMPQ-03): bind the Brain's ML-KEM-768 key. Writes only when the row exists, is not
+     * revoked and has no KEM key yet — once bound it never changes. Returns true when this call bound it.
+     */
+    async bindKemKey(brainDid: string, kemPublicKeyJwk: Record<string, unknown>): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE brain_tokens SET kem_public_key_jwk = ?
+             WHERE grid_name = ? AND brain_did = ? AND revoked = 0 AND kem_public_key_jwk IS NULL`,
+            [JSON.stringify(kemPublicKeyJwk), this.gridName, brainDid],
+        );
+        return res.affectedRows === 1;
+    }
+
+    /**
+     * D-SEC-13 (P-FIRSTKEY-01): allow `allowance` as the first key of a Nous that has no Brain token
+     * yet. A newer allowance replaces an unused older one. The route checks that no row exists; an
+     * allowance left after a row appears is never read again.
+     */
+    async allowFirstKey(brainDid: string, allowance: FirstKeyAllowance): Promise<void> {
+        await this.pool.query(
+            `INSERT INTO brain_first_key_allowances (grid_name, brain_did, key_x, pq_kid) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE key_x = VALUES(key_x), pq_kid = VALUES(pq_kid)`,
+            [this.gridName, brainDid, allowance.x, allowance.pqKid],
+        );
+    }
+
+    /** D-SEC-13: the first key allowed for this Nous, or null. */
+    async getFirstKeyAllowance(brainDid: string): Promise<FirstKeyAllowance | null> {
+        const [rows] = await this.pool.query<Array<{ key_x: string; pq_kid: string | null } & RowDataPacket>>(
+            `SELECT key_x, pq_kid FROM brain_first_key_allowances WHERE grid_name = ? AND brain_did = ? LIMIT 1`,
+            [this.gridName, brainDid],
+        );
+        return rows[0] ? { x: rows[0].key_x, pqKid: rows[0].pq_kid ?? null } : null;
+    }
+
+    /**
+     * D-SEC-13 (P-FIRSTKEY-02): the first registration of a Nous whose Civic-DID names no Brain
+     * key. One statement inserts the row only if the allowance names this very key (`x`), and pins
+     * the allowance's ML-DSA thumbprint (P-FIRSTKEY-03); then the allowance is used up. Returns
+     * true when this call inserted the row (false: no such allowance, or a row already exists).
+     */
+    async insertFirstKey(rec: BrainTokenRecord, x: string): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `INSERT IGNORE INTO brain_tokens
+                (grid_name, brain_did, public_key_jwk, pq_public_key_jwk, pq_rebind_kid, issued_at, expires_at, revoked)
+             SELECT a.grid_name, a.brain_did, ?, NULL, a.pq_kid, ?, ?, 0
+             FROM brain_first_key_allowances a
+             WHERE a.grid_name = ? AND a.brain_did = ? AND a.key_x = ?`,
+            [JSON.stringify(rec.publicKeyJwk), rec.issuedAt, rec.expiresAt, this.gridName, rec.brainDid, x],
+        );
+        if (res.affectedRows !== 1) return false;
+        await this.pool.query(
+            `DELETE FROM brain_first_key_allowances WHERE grid_name = ? AND brain_did = ? AND key_x = ?`,
+            [this.gridName, rec.brainDid, x],
+        );
+        return true;
+    }
+
+    /**
+     * D-PQC-08 (P-PQREBIND-01): allow the ML-DSA-44 key with thumbprint `kid` to replace the bound
+     * key of a live Brain, once. Writes only when the row is live and has a key bound. Returns true
+     * when this call wrote the allowance (a newer allowance replaces an unused older one).
+     */
+    async allowPqRebind(brainDid: string, kid: string): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE brain_tokens SET pq_rebind_kid = ?
+             WHERE grid_name = ? AND brain_did = ? AND revoked = 0 AND pq_public_key_jwk IS NOT NULL`,
+            [kid, this.gridName, brainDid],
+        );
+        return res.affectedRows === 1;
     }
 
     /**
@@ -166,7 +286,7 @@ export class BrainTokenStore {
      */
     async findByOperator(operatorDid: string): Promise<BrainTokenRecord[]> {
         const [rows] = await this.pool.query<BrainTokenRow[]>(
-            `SELECT brain_did, public_key_jwk, issued_at, expires_at, revoked, operator_did
+            `SELECT brain_did, public_key_jwk, pq_public_key_jwk, pq_rebind_kid, issued_at, expires_at, revoked, operator_did
              FROM brain_tokens
              WHERE grid_name = ? AND operator_did = ? AND revoked = 0`,
             [this.gridName, operatorDid],

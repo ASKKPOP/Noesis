@@ -15,6 +15,10 @@ Environment variables:
     SOCKET_DIR      - Directory for Unix socket (default: /tmp)
     BRAIN_DATA_DIR  - Directory for SQLite DB files (default: in-memory; Phase 43 D-43-06)
     BRAIN_STANDALONE - When "1", skip Grid wire init (standalone mode; Phase 43 D-43-05)
+    BRAIN_OWN_CLOCK - When "on" and no Grid is configured, the Brain keeps its own clock
+                      (own_clock.py; the Mac app sets it when the Nous does not join a Grid)
+    BRAIN_OWN_CLOCK_SECONDS - Seconds per tick of the own clock, 5-3600 (default 30)
+    NOUS_HOME       - The Nous's home folder (hooks.json, …); unset = off. Set by the Nous Mac app only
 
     Hermes-specific (only used when LLM_PROVIDER=hermes):
     HERMES_PROVIDER - LLM provider key passed to Hermes (default: anthropic)
@@ -32,7 +36,6 @@ import argparse
 import asyncio
 import logging
 import os
-import re
 import signal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -48,17 +51,21 @@ from noesis_brain.telos.types import GoalType
 from noesis_brain.llm.ollama import OllamaAdapter
 from noesis_brain.memory.sqlite_store import MemoryStore
 from noesis_brain.memory.stream import MemoryStream
+from noesis_brain.hooks import HookEngine, load_hooks
+from noesis_brain.own_clock import own_clock_enabled, parse_period, run_own_clock
 from noesis_brain.rpc.server import RPCServer
 from noesis_brain.rpc.handler import BrainHandler
-from noesis_brain.http.server import BrainHttpServer
+from noesis_brain.http.server import BrainHttpServer, http_host_from_env
 
 if TYPE_CHECKING:
     from noesis_brain.wire.client import GridWireClient
 
 
-def _slugify_nous_name(name: str) -> str:
-    """Lowercase + collapse non-[a-z0-9_-] chars to '-'; strip leading/trailing dashes."""
-    return re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-")
+from noesis_brain.identity import nous_did_from_env, slugify_nous_name as _slugify_nous_name
+
+# Exit code when the Grid refuses this Nous for a reason waiting will not fix. The Mac app
+# reads it (and the GRID_REFUSED line) and does not restart the Brain. P-ENROLL-02.
+EXIT_GRID_REFUSED = 78
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +73,9 @@ log = logging.getLogger(__name__)
 # When unset, falls back to in-memory ":memory:" (dev / walltime-test default).
 # Set to e.g. ~/.noesis/brain/data/ for production persistence.
 BRAIN_DATA_DIR_ENV = "BRAIN_DATA_DIR"
+# The Nous's Claude Code-shaped home folder (hooks.json, later NOUS.md, skills/, mcp.json, agents/).
+# Unset = all of it off; never set on a server Brain.
+NOUS_HOME_ENV = "NOUS_HOME"
 
 # Phase 43 D-43-05: BRAIN_STANDALONE — when "1", skip Grid wire initialization.
 # Set by the `standalone --import` subcommand or directly in env.
@@ -107,6 +117,8 @@ class BrainApp:
         self.p2p_client: Any | None = None  # BrainP2PClient set by create_brain_app_from_env
         # Clock follower: ticks for a Brain that is not on the Grid's host (wire/clock_follower.py)
         self._clock_follower_task: asyncio.Task | None = None  # type: ignore[type-arg]
+        # Own clock: ticks for a Brain that does not join a Grid (own_clock.py)
+        self._own_clock_task: asyncio.Task[None] | None = None
 
     async def _p2p_announce_loop(self) -> None:
         """Phase 42 — 300s P2P announce heartbeat, separate from 60s presence (Pitfall 6)."""
@@ -151,8 +163,50 @@ class BrainApp:
                 follow_grid_clock(self.handler._grid_wire_client, self.handler)
             )
             log.info("[Brain:%s] clock follower started (following the Grid's clock)", self.nous_name)
+        self._start_hooks()
+        self._start_own_clock()
         self._running = True
         log.info("[Brain:%s] RPC server started", self.nous_name)
+
+    def _start_hooks(self) -> None:
+        """Hooks from NOUS_HOME/hooks.json (the automate engine). No NOUS_HOME, no hooks (P-HOOKS-01)."""
+        raw = os.environ.get(NOUS_HOME_ENV, "").strip()
+        attach = getattr(self.handler, "attach_hooks", None)
+        if not raw or attach is None:
+            return
+        home = Path(raw)
+        config = load_hooks(home)
+        if config.empty:
+            return
+        handler = self.handler
+
+        def remember(text: str, tick: int) -> None:
+            memory = getattr(handler, "memory", None)
+            if memory is not None and hasattr(memory, "record_event"):
+                memory.record_event(content=text, source_did=handler.did, tick=tick)
+
+        engine = HookEngine(config, home, nous=handler.did, model=lambda: handler.llm, remember=remember)
+        attach(engine)
+        engine.fire("BrainStart", "", max(getattr(handler, "_last_tick_seen", 0), 0), {})
+        log.info("[Brain:%s] hooks loaded from %s", self.nous_name, home / "hooks.json")
+
+    def _start_own_clock(self) -> None:
+        """Own clock: only when switched on, and only if the Brain is not joined to a
+        Grid. Chosen once, here; never two clocks (P-OWNCLOCK-01)."""
+        if self._own_clock_task is not None or not own_clock_enabled(os.environ.get("BRAIN_OWN_CLOCK")):
+            return
+        use_own_clock = getattr(self.handler, "use_own_clock", None)
+        if use_own_clock is None:
+            log.warning("[Brain:%s] BRAIN_OWN_CLOCK=on, but this Brain cannot keep its own clock", self.nous_name)
+            return
+        if not use_own_clock():
+            log.warning("[Brain:%s] BRAIN_OWN_CLOCK=on ignored: joined to a Grid, the Grid's clock runs", self.nous_name)
+            return
+        period = parse_period(os.environ.get("BRAIN_OWN_CLOCK_SECONDS"))
+        data_dir = os.environ.get(BRAIN_DATA_DIR_ENV)
+        path = Path(data_dir) / "clock.json" if data_dir else None
+        self._own_clock_task = asyncio.create_task(run_own_clock(self.handler.own_tick, path, period))
+        log.info("[Brain:%s] own clock started (a tick every %ss)", self.nous_name, period)
 
     async def stop(self) -> None:
         """Graceful shutdown."""
@@ -172,6 +226,17 @@ class BrainApp:
             except Exception as exc:
                 log.warning("[Brain:%s] p2p_client.close error: %s", self.nous_name, exc)
             self.p2p_client = None
+        hooks = getattr(self.handler, "_hooks", None)
+        if hooks is not None:
+            await hooks.close()
+        if self._own_clock_task is not None:
+            self._own_clock_task.cancel()
+            try:
+                await self._own_clock_task
+            except (asyncio.CancelledError, Exception):
+                pass
+            self._own_clock_task = None
+            log.info("[Brain:%s] own clock stopped", self.nous_name)
         if self._clock_follower_task is not None:
             self._clock_follower_task.cancel()
             try:
@@ -375,11 +440,8 @@ def create_brain_app(
         _nous_db_path = ":memory:"
     memory_store = MemoryStream(MemoryStore(_nous_db_path))
 
-    # Resolve the Nous DID: honour NOUS_DID env override; otherwise derive
-    # did:noesis:<slug(nous_name)> inline (no existing slug helper in the codebase).
-    did = os.environ.get("NOUS_DID", "").strip()
-    if not did:
-        did = f"did:noesis:{_slugify_nous_name(nous_name)}"
+    # The Nous DID: NOUS_DID when set, else did:noesis:nous:<slug> (noesis_brain.identity).
+    did = nous_did_from_env(nous_name)
 
     # Phase 76 — operator bridge from the optional `bridge` section. Off-by-default:
     # with no section, nothing is granted and the registry is an inert shell. The
@@ -409,6 +471,11 @@ def create_brain_app(
         # O1b — the self-scheduled task queue persists next to nous.db (disabled when
         # data_dir is None) so pending tasks survive a Brain restart.
         scheduler_db_dir=data_dir,
+        # What chat's tools ran, one line each (chat-journal.jsonl).
+        journal_dir=data_dir,
+        # D-VOTE-01: committed ballots persist until revealed.
+        governance_db_dir=data_dir,
+        nous_home=os.environ.get(NOUS_HOME_ENV, "").strip() or None,
     )
 
     # Build RPC server
@@ -436,7 +503,7 @@ def create_brain_app(
 
 
 def _build_http_server(handler: BrainHandler) -> BrainHttpServer:
-    """Read BRAIN_HTTP_SECRET and BRAIN_HTTP_PORT from env, return a BrainHttpServer.
+    """Read BRAIN_HTTP_SECRET, BRAIN_HTTP_PORT and BRAIN_HTTP_HOST from env, return a BrainHttpServer.
 
     Raises RuntimeError if BRAIN_HTTP_SECRET is not set.
     """
@@ -447,7 +514,8 @@ def _build_http_server(handler: BrainHandler) -> BrainHttpServer:
             "Generate one with: openssl rand -hex 32"
         )
     port = int(os.environ.get("BRAIN_HTTP_PORT", "8090"))
-    return BrainHttpServer(handler=handler, secret=secret, port=port)
+    host = http_host_from_env(os.environ.get("BRAIN_HTTP_HOST"))
+    return BrainHttpServer(handler=handler, secret=secret, port=port, host=host)
 
 
 # ── Environment-based factory ─────────────────────────────────────────────────
@@ -534,38 +602,76 @@ async def create_brain_app_from_env() -> BrainApp:
     temperature: float | None = None
     max_tokens: int | None = None
     token_manager = None
+    kem_key = None  # D-PQC-09: the ML-KEM-768 key, when the Grid holds it
 
     if grid_url:
         civic_did = os.environ.get("CIVIC_DID")
-        nous_did = os.environ.get("NOUS_DID", "").strip() or f"did:noesis:{_slugify_nous_name(nous_name)}"
+        nous_did = nous_did_from_env(nous_name)
         # D-V3-39: a Brain with a data dir holds its OWN key. With no CIVIC_DID given it
         # enrols — waits for the Portal registration to be approved, then is issued the
         # Civic-DID and registers its token key.
         enroll_dir = os.environ.get(BRAIN_DATA_DIR_ENV) or None
         enrolled_key = None
+        pq_key = None
         if enroll_dir:
             from noesis_brain.wire import enrollment  # noqa: PLC0415
+            # D-PQC-07: the ML-DSA-44 token key exists before enrolment — its thumbprint is half of
+            # the key code the sponsor files, and the hybrid oath is signed with it.
+            pq_key = enrollment.load_or_create_pq_key(enroll_dir)
             if not civic_did:
                 enrolled_key = enrollment.load_or_create_brain_key(enroll_dir)
-                civic_did = await enrollment.enroll(
-                    grid_url=grid_url, nous_did=nous_did, data_dir=enroll_dir, key=enrolled_key,
-                )
+                enrollment.write_key_code(enroll_dir, enrolled_key, pq_key)
+                try:
+                    civic_did = await enrollment.enroll(
+                        grid_url=grid_url, nous_did=nous_did, data_dir=enroll_dir, key=enrolled_key, pq_key=pq_key,
+                    )
+                except enrollment.EnrollmentError as refused:
+                    log.error("GRID_REFUSED: %s", refused)
+                    raise SystemExit(EXIT_GRID_REFUSED) from None
                 os.environ["CIVIC_DID"] = civic_did  # read again by the wire-client block below
-            elif enrollment.key_path(enroll_dir).exists():
+            else:
+                # A Civic-DID given by hand: this Brain still signs only with its own key
+                # (D-PQC-01). A Civic-DID issued to an enrolled key accepts only that key.
                 enrolled_key = enrollment.load_or_create_brain_key(enroll_dir)
+                enrollment.write_key_code(enroll_dir, enrolled_key, pq_key)
         if civic_did and nous_did:
             from noesis_brain.wire.client import GridWireClient  # noqa: PLC0415
             from noesis_brain.wire.token_manager import TokenManager  # noqa: PLC0415
-            from noesis_brain.whisper.keyring import derive_existence_signing_key  # noqa: PLC0415
 
-            # The enrolled key when this Brain has one; otherwise the legacy key derived
-            # from the existence-DID (D-38-A4).
-            signing_key = enrolled_key or derive_existence_signing_key(nous_did)
+            # D-PQC-01: the Brain signs only with its own key, kept in BRAIN_DATA_DIR. The
+            # legacy fallback — a key derived from the public existence-DID (D-38-A4) —
+            # was removed 2026-12-05: anyone can compute it, so its tokens proved nothing.
+            if enrolled_key is None or enroll_dir is None:
+                log.error(
+                    "GRID_REFUSED: BRAIN_DATA_DIR is not set; a Brain joining a Grid keeps "
+                    "its own key there"
+                )
+                raise SystemExit(EXIT_GRID_REFUSED)
+            signing_key = enrolled_key
+            # D-PQC-06: bind the ML-DSA-44 token key (once; the same key again is accepted) and
+            # sign bearer tokens with it. A Grid without the route keeps Ed25519 tokens.
+            # (enroll_dir is set, so `enrollment` was imported and pq_key loaded above.)
+            try:
+                if not await enrollment.bind_pq_key(
+                    grid_url=grid_url, nous_did=nous_did, key=signing_key, pq_key=pq_key,
+                ):
+                    pq_key = None
+            except enrollment.EnrollmentError as refused:
+                log.error("GRID_REFUSED: %s", refused)
+                raise SystemExit(EXIT_GRID_REFUSED) from None
             token_manager = TokenManager(
                 existence_did=nous_did,
                 civic_did=civic_did,
                 signing_key=signing_key,
+                pq_key=pq_key,
             )
+            # D-PQC-09: bind the ML-KEM-768 key for hybrid whispers and P2P offers. A Grid without
+            # the route, or a refusal, keeps them classical (logged; the Brain keeps running).
+            candidate_kem = enrollment.load_or_create_kem_key(enroll_dir)
+            if await enrollment.bind_kem_key(
+                grid_url=grid_url, nous_did=nous_did, key=signing_key, pq_key=pq_key, kem_key=candidate_kem,
+            ):
+                kem_key = candidate_kem
 
             # Phase 40 D-40-01: Fetch operator settings from Grid before LLM adapter construction.
             # Brain blocks startup until Grid responds; exits non-zero if unreachable.
@@ -620,7 +726,7 @@ async def create_brain_app_from_env() -> BrainApp:
 
     # Phase 38 WIRE-01 (D-38-A2): wire GridWireClient when GRID_URL + DID env vars are set.
     if grid_url and token_manager is not None:
-        nous_did_for_wire = os.environ.get("NOUS_DID", "").strip() or f"did:noesis:{_slugify_nous_name(nous_name)}"
+        nous_did_for_wire = nous_did_from_env(nous_name)
         civic_did = os.environ.get("CIVIC_DID")
         from noesis_brain.wire.client import GridWireClient  # noqa: PLC0415
         from noesis_brain.wire.queue import WireQueue  # noqa: PLC0415
@@ -652,6 +758,7 @@ async def create_brain_app_from_env() -> BrainApp:
             civic_did=civic_did or "",
             signing_key=signing_key,
             client=shared_http_client,
+            kem_key=kem_key,
         )
         app.p2p_client = p2p_client
 
@@ -703,6 +810,11 @@ async def main() -> None:
 
     app = await create_brain_app_from_env()
     log.info("[Brain:%s] Starting…", app.nous_name)
+    # The built-in research tools, in chat as in the research cycle (owner 2026-12-06), as the Rust
+    # Brain has them from NOUS_TOOLS.
+    if app.handler._tool_registry is None:
+        from noesis_brain.tools.agentic import build_agentic_registry
+        app.handler._tool_registry = build_agentic_registry()
 
     loop = asyncio.get_event_loop()
 

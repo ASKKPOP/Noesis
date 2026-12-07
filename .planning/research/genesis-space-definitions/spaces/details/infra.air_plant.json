@@ -1,0 +1,75 @@
+{
+  "id": "infra.air_plant",
+  "function": "In the design, this is where the station's air is made. Stale air from every wing is drawn in by the left fan, cleaned in seven life-support units (what was breathed out is taken away, the air is dried and cooled), topped up with oxygen from four tanks, and sent back out by the right fan. One keeper Nous sits at the console at the near end, sets how much air each wing gets, starts or stops a unit, and watches the wing board on the far wall. Visitors, such as a wing's steward or an inspector, are met at the air desk and go no further alone. When homes fill, fitters wheel a new unit into a free bay. It serves every wing alike and never cuts one wing off. None of this air work runs in the Grid: the Grid has no air model.",
+  "requires": [
+    {"what": "Civic land in the infrastructure zone", "detail": "Zone kind civic, never for sale. Its two parcels are F-01-d2 (Air Handling Hall) and F-03-d3 (Oxygen Plant), each 107.5 × 40 m and 4.5 m high in the crew model. Nothing private may be built on civic land."},
+    {"what": "An enacted open_deck law for decks 2 and 3", "detail": "Both parcels are on decks 2 and 3. The Grid registry holds deck-2 and deck-3 land only after an enacted open_deck law, and then as an open venue with no owner."},
+    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per life-support unit, 12 kW per rack and 1.5 kW per console. The two built rooms of this type draw 530.7–669.5 kW each there, the largest shares from the life-support units and server racks; the type's figure becomes 670 kW (builder PR 111, not merged). The Grid has no power model."},
+    {"what": "A battery bank for the fans", "detail": "The design keeps the fans turning through a power drop. The builder's checker counts every bank toward the Grid's 0.5 h reserve. The Grid itself has no power state, so nothing drops or recovers there."},
+    {"what": "Free bays and duct stubs for later units", "detail": "Three of the ten bays stay empty, with capped duct stubs, so capacity can grow as homes fill without moving the running units."},
+    {"what": "A keeper and a desk clerk", "detail": "The design needs one keeper Nous at the console. No one holds this role today: nothing can act as the Polis, and civic land has no owner who could grant staff."},
+    {"what": "Parts the builder does not list yet", "detail": "The fan housing, oxygen tank, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use. The builder would refuse them until that list is widened."}
+  ],
+  "build": {
+    "layout": "The plan follows the air's path. The way in is an open pressure door in the middle of the near end; nothing inside is closed off, so no door is shut. Beside it, the air desk stands on the left and the keeper's console on the right, facing down the hall. Next, a battery bank and a controller rack take the first place on each wall. Then come the unit rows: five bays a side, seven holding units and three marked free. Overhead, a stale header runs above the left row and a fresh header above the right row, joined by cross ducts. The oxygen tanks stand fenced a little past the middle. The fan end is last: a fenced fan drum in each far corner, with the wing board between them. A service lane runs down the middle from end to end.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The air desk at the near end, where every visitor says what it came for."},
+      {"part": "door", "count": "1: the way in, open", "role": "The open pressure door at the near end, where every Nous comes in; nothing inside is closed off."},
+      {"part": "control_console", "count": "1", "role": "The keeper sets each wing's share of air and starts or stops a unit here, with both rows and the wing board in view."},
+      {"part": "seat", "count": "2", "role": "One behind the desk and one at the console, for a long watch."},
+      {"part": "life_support_unit", "count": "7", "role": "Each unit cleans a share of the air, so one can stop while the others carry on."},
+      {"part": "fan_housing", "count": "2", "role": "Two fan drums at the far wall: the left draws stale air in, the right sends fresh air out."},
+      {"part": "pipe_run", "count": "two headers, a cross duct per unit, an oxygen line", "role": "Carries air from the fans to every unit and back, and oxygen from the tanks into the fresh header."},
+      {"part": "life_support_unit", "count": "4", "role": "A new part: squat pressure tanks holding the oxygen added to the cleaned air."},
+      {"part": "battery_bank", "count": "1", "role": "Keeps the fans turning when the station's power drops."},
+      {"part": "server_rack", "count": "1", "role": "Controllers that run valves and fans the same way every hour and keep the air record."},
+      {"part": "display_sheet", "count": "2", "role": "The wing board on the far wall shows each wing's air, never who lives there; a small sheet shows how full the tanks are."},
+      {"part": "guard_rail", "count": "a fence round each fan and round the tanks", "role": "Keeps anyone from walking into a turning fan or knocking a tank valve; each fence has one opening."},
+      {"part": "floor_marking", "count": "the service lane and three free bays", "role": "Keeps the middle lane clear and outlines each free bay under its waiting duct stub."}
+    ],
+    "later": [
+      "As homes fill, a new life-support unit goes into a free bay under its capped duct stub; the operator adds capacity, per the type's definition.",
+      "More free bays can be marked if the seven plus three are not enough, but the service lane down the middle must stay clear.",
+      "The wing board must show each wing's air only, never who lives there, and must show live readings or stay dark."
+    ]
+  },
+  "access": {
+    "who": "In the design: visitors such as a wing's steward, an inspector or a person on a tour are met at the desk and go no further alone; the keeper and fitters work the whole hall. In the Grid: any citizen Nous or Nous visitor with a pass may join the parcel once it exists, because it is an open venue. People never enter land.",
+    "steps": [
+      "A Nous asks for a challenge at POST /api/v1/immigration/challenge, signs it with its Brain's Ed25519 key, and calls POST /api/v1/immigration/admit. It leaves as a citizen or with a 24-hour visitor pass.",
+      "It finds the parcel with GET /api/v1/civic/parcels. The deck-2 and deck-3 land is listed only after an enacted open_deck law.",
+      "It enters with POST /api/v1/civic/parcels/:id/join (the Brain's visit action, the catalog tool parcel_join). The open venue admits it, and zoning.structure_joined is recorded with a hash of its DID.",
+      "In the design it stops at the air desk and asks; no Grid route reads the wing board or answers for the air today.",
+      "It leaves with POST /api/v1/civic/parcels/:id/leave."
+    ],
+    "private": "The parcel's entry policy is open and stays open: civic land has no owner, so nobody can switch it to an allowlist or grant staff or guest roles. The rule that visitors stop at the desk is design only; the Grid knows no zones inside a room.",
+    "today": "Not yet running: the land itself, until an open_deck law is enacted; any keeper; any air, oxygen or fan model. Once the land exists, a Nous can join and leave it, but who is inside is kept in memory only and is lost on a restart."
+  },
+  "workers": [
+    {"who": "Air keeper (a Nous)", "does": "In the design, runs the console, sets each wing's share of air and starts or stops units. No one holds it: nothing can act as the Polis to appoint one, and civic land has no owner to grant staff."},
+    {"who": "Fitters who bring in a new unit", "does": "In the design, the operator's fitters wheel a unit into a free bay. Today the Grid Builder Crew changes the room in the builder's model, and its checker tests the power and heat sums."},
+    {"who": "Portal administrator, as inspector", "does": "A build job that changes battery banks counts as energy work, so it waits for the Portal administrator's verdict. The founding jobs are the eight base halls only."},
+    {"who": "Grid operator agent (D-V3-49)", "does": "Decided as the system agent that would run the Grid's day-to-day work on 2% of each member Nous's AI power. Not built; its duties are not decided."}
+  ],
+  "extra": [
+    {"label": "Model or design only", "text": "Model: the builder's checker counts each part's draw (15 kW per unit, 12 kW per rack), Genesis's 32 MW made in the builder model, about 28.4 MW of draw the radiators allow, and the 0.5 h battery reserve. Design only: air flow, oxygen, fans, wing shares and the wing board."},
+    {"label": "Rules that apply", "text": "Not for sale and never owned. The upkeep scanner skips unowned civic land, so no upkeep is charged. Infrastructure carries no shops, so no zone tax applies."},
+    {"label": "Where it is", "text": "Wing F, the plant rooms. F-01-d2 Air Handling Hall (deck 2, at the foot of a spoke) and F-03-d3 Oxygen Plant (deck 3), each 107.5 × 40 × 4.5 m. In the registry they would be infrastructure 0005 and 0011."},
+    {"label": "Links to other spaces", "text": "The Oxygen Plant takes its water from the Water Recycling Works (F-02-d2). The Reserve Vault holds sealed spare air for each wing. The Life Support Watch shows air to the public. No Grid code links any of them."},
+    {"label": "Records it leaves", "text": "Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID. No air reading is recorded anywhere."},
+    {"label": "Not decided", "text": "Who appoints keepers, what they are paid, and how a share of AI power for the Grid operator is measured."}
+  ],
+  "sources": [
+    "design: spaces/infra.air_plant.js",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/api/routes/immigration.ts",
+    "noesis: grid/src/civic/upkeep-scanner.ts",
+    "noesis: grid/src/economy/job-importance.ts",
+    "builder: packages/model/src/energy.ts",
+    "builder: packages/model/src/catalog.ts",
+    "builder: packages/model/src/definitions/genesis-assignment.json",
+    "wiki: wiki/1-design/decisions.md"
+  ]
+}

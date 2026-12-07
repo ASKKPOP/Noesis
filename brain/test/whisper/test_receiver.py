@@ -16,35 +16,14 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from nacl.exceptions import CryptoError  # type: ignore[import]
 
-from noesis_brain.whisper.keyring import Keyring
-from noesis_brain.whisper.nonce import derive_nonce
 from noesis_brain.whisper.receiver import receive_loop
 
-
-ALICE = "did:noesis:alice000000000000000000000000000000"
-BOB   = "did:noesis:bob0000000000000000000000000000000"
+from .keys import ALICE, BOB, directory, keyring, make_envelope
 
 
-def make_valid_envelope(sender_did: str, recipient_did: str, plaintext: str, tick: int, counter: int, env_id: str) -> dict:
+def make_valid_envelope(sender_did: str, recipient_did: str, text: str, tick: int, counter: int, env_id: str) -> dict:
     """Helper: create a properly encrypted Envelope dict."""
-    keyring = Keyring()
-    recipient_pub = keyring.pub_for(recipient_did)
-    sender_pub = keyring.pub_for(sender_did)
-    sender_seed = hashlib.sha256(sender_did.encode("utf-8")).digest()
-    nonce = derive_nonce(sender_seed, tick, counter)
-    ct = keyring.encrypt_for(sender_did, recipient_pub, plaintext.encode("utf-8"), nonce)
-    ct_hash = hashlib.sha256(ct).hexdigest()
-    return {
-        "version": 1,
-        "from_did": sender_did,
-        "to_did": recipient_did,
-        "tick": tick,
-        "nonce_b64": base64.b64encode(nonce).decode("ascii"),
-        "ephemeral_pub_b64": base64.b64encode(sender_pub).decode("ascii"),
-        "ciphertext_b64": base64.b64encode(ct).decode("ascii"),
-        "ciphertext_hash": ct_hash,
-        "envelope_id": env_id,
-    }
+    return make_envelope(sender_did, recipient_did, text, tick, counter, env_id)
 
 
 def make_tampered_envelope(env_id: str) -> dict:
@@ -101,7 +80,8 @@ async def test_three_valid_envelopes_dispatched_and_acked():
     logger = MagicMock()
 
     await receive_loop(
-        nous_did=BOB,
+        keyring=keyring(BOB),
+        directory=directory(ALICE),
         tick_source=SingleTickSource(tick=1),
         deliberation_dispatcher=dispatcher,
         http_client=client,
@@ -130,7 +110,8 @@ async def test_failed_decrypt_not_acked_dispatcher_not_called():
     logger = MagicMock()
 
     await receive_loop(
-        nous_did=BOB,
+        keyring=keyring(BOB),
+        directory=directory(ALICE),
         tick_source=SingleTickSource(tick=1),
         deliberation_dispatcher=dispatcher,
         http_client=client,
@@ -158,7 +139,8 @@ async def test_mixed_valid_and_tampered():
     logger = MagicMock()
 
     await receive_loop(
-        nous_did=BOB,
+        keyring=keyring(BOB),
+        directory=directory(ALICE),
         tick_source=SingleTickSource(tick=1),
         deliberation_dispatcher=dispatcher,
         http_client=client,
@@ -181,7 +163,8 @@ async def test_empty_pending_no_dispatch_no_ack():
     logger = MagicMock()
 
     await receive_loop(
-        nous_did=BOB,
+        keyring=keyring(BOB),
+        directory=directory(ALICE),
         tick_source=SingleTickSource(tick=1),
         deliberation_dispatcher=dispatcher,
         http_client=client,
@@ -203,7 +186,8 @@ async def test_dispatch_includes_plaintext_from_did_tick():
     logger = MagicMock()
 
     await receive_loop(
-        nous_did=BOB,
+        keyring=keyring(BOB),
+        directory=directory(ALICE),
         tick_source=SingleTickSource(tick=1),
         deliberation_dispatcher=dispatcher,
         http_client=client,

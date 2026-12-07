@@ -17,9 +17,9 @@
   --muted-on-dark: rgba(241, 234, 216, 0.62);
 
   /* Type */
-  --serif: "Cormorant Garamond", "GFS Didot", "EB Garamond", Georgia, serif;
-  --sans: "Söhne", "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --mono: "JetBrains Mono", "Berkeley Mono", "IBM Plex Mono", ui-monospace, monospace;
+  --serif: "DM Sans","Inter Tight",sans-serif;
+  --sans: "DM Sans", "Inter Tight", sans-serif;
+  --mono: "DM Sans","Inter Tight",sans-serif;
 
   /* Density */
   --pad-section: clamp(80px, 10vw, 160px);

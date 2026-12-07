@@ -12,11 +12,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyCookie from '@fastify/cookie';
-import { SignJWT } from 'jose';
 import type { Pool } from 'mysql2/promise';
 import { registerPortalNousRegistrationRoutes } from '../../src/api/routes/portal-nous-registration.js';
 import { reviewNousRegistration } from '../../src/civic-registry/nous-charter-review.js';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { ALLOWLIST_MEMBERS } from '../../src/audit/broadcast-allowlist.js';
 import type { GridServices } from '../../src/api/server.js';
@@ -47,7 +46,7 @@ function makePool(w: World): Pool {
         }
         if (/INSERT INTO nous_registrations/i.test(sql)) {
             if (w.regs.some((r) => r.request_id === params[0])) throw Object.assign(new Error('dup'), { code: 'ER_DUP_ENTRY' });
-            w.regs.push({ request_id: params[0], nous_type: params[1], registrant_did: params[2], nous_did: params[3], target_grid: params[4], brain_key_x: params[5], status: 'requested', reason_code: null, filed_tick: params[6] });
+            w.regs.push({ request_id: params[0], nous_type: params[1], registrant_did: params[2], nous_did: params[3], target_grid: params[4], brain_key_x: params[5], brain_pq_kid: params[6], status: 'requested', reason_code: null, filed_tick: params[7] });
             return [[], {}];
         }
         if (/UPDATE nous_registrations/i.test(sql)) {
@@ -82,8 +81,7 @@ function makeApp(w: World, ctx: DIDContext | null = null): { app: FastifyInstanc
 }
 
 async function cookie(did: string): Promise<Record<string, string>> {
-    const { privateKey } = await keyPairPromise;
-    const jwt = await new SignJWT({ did }).setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    const jwt = await startSession({ did }, 3600);
     return { [COOKIE_NAME]: jwt };
 }
 
@@ -301,7 +299,7 @@ describe('constitutional guards', () => {
     const SRC = readFileSync(fileURLToPath(new URL('../../src/api/routes/portal-nous-registration.ts', import.meta.url)), 'utf8');
 
     it('adds no broadcast event (allowlist +0)', () => {
-        expect(ALLOWLIST_MEMBERS.length).toBe(168); // 159 at this feature; +1 since for zoning.zone_set_changed (D-V3-40)
+        expect(ALLOWLIST_MEMBERS.length).toBe(181); // 159 at this feature; +1 since for zoning.zone_set_changed (D-V3-40)
     });
     it('never issues a Civic-DID or mints a government session', () => {
         expect(SRC).not.toMatch(/civicDidStore\.insert|\.insert\(|buildCivicDidVc|SignJWT|did:gov:/);

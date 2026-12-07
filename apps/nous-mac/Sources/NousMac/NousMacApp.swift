@@ -6,19 +6,22 @@ struct NousMacApp: App {
     @StateObject private var app = AppModel()
 
     var body: some Scene {
-        WindowGroup("Nous") {
+        WindowGroup("Nous", id: "main") {
             RootView()
+                .modifier(OwnerTypography())
                 .environmentObject(app)
                 .environmentObject(app.viewer)
                 .environmentObject(app.brain)
                 .environmentObject(app.account)
                 .environmentObject(app.localAI)
+                .environmentObject(app.installer)
                 .task { await app.restoreAccount() }
                 .task { await app.keepAlive() }
                 .task { await app.localAI.watch { app.settings.ollamaHost } }
                 .frame(minWidth: 1040, minHeight: 660)
                 .tint(coral)
                 .onAppear {
+                    app.applyAppearance()
                     NSApp.setActivationPolicy(.regular)
                     NSApp.activate(ignoringOtherApps: true)
                     // A configuration path may be given on the command line.
@@ -34,6 +37,55 @@ struct NousMacApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Choose Nous Configuration…") { app.chooseConfigFile() }.keyboardShortcut("o")
             }
+        }
+        // Its own window, like the Claude desktop app's; ⌘, and the app menu's Settings… open it.
+        Settings {
+            SettingsWindow()
+                .modifier(OwnerTypography())
+                .environmentObject(app)
+                .environmentObject(app.viewer)
+                .environmentObject(app.brain)
+                .environmentObject(app.account)
+                .environmentObject(app.localAI)
+                .environmentObject(app.installer)
+                .tint(coral)
+        }
+        // Shows that the Nous is still running when its window is closed (D-APP-12).
+        MenuBarExtra {
+            NousMenu().environmentObject(app).environmentObject(app.brain)
+        } label: {
+            NousMenuIcon(brain: app.brain)
+        }
+    }
+}
+
+private struct NousMenuIcon: View {
+    @ObservedObject var brain: BrainProcess
+    var body: some View { Image(systemName: brain.isRunning ? "brain.head.profile.fill" : "brain.head.profile") }
+}
+
+/// The menu-bar menu: whether the Nous runs, and the way back to its window.
+private struct NousMenu: View {
+    @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var brain: BrainProcess
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Text(brain.isRunning ? "\(app.nousName) is running" : "\(app.nousName) is stopped")
+        Button("Open Nous") {
+            NSApp.setActivationPolicy(.regular)
+            openWindow(id: "main")
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        Divider()
+        if brain.isRunning || app.settings.keepBrainRunning {
+            Button("Stop \(app.nousName)") { app.stopBrain() }
+        } else {
+            Button("Start \(app.nousName)") { app.startBrain() }
+        }
+        Divider()
+        Button(app.settings.keepNousRunningAfterQuit && brain.isRunning ? "Quit the App (\(app.nousName) keeps running)" : "Quit Nous") {
+            NSApp.terminate(nil)
         }
     }
 }

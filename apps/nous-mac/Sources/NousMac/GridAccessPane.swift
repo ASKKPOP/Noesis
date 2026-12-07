@@ -6,18 +6,21 @@ import SwiftUI
 /// reads it to show the public half. The private key never leaves the file.
 struct GridIdentity: Equatable {
     let nousDID: String
-    /// The Brain's public key as the Portal asks for it; nil until the Brain has made its key.
+    /// The Brain's key code as the Portal asks for it (D-PQC-07: its Ed25519 key, a dot, its
+    /// ML-DSA-44 thumbprint, written by the Brain to `brain-key-code`); the Ed25519 key alone from
+    /// a Brain before that; nil until the Brain has made its key.
     let publicKey: String?
     /// The Civic-DID the Grid issued; nil until the registration is approved.
     let civicDID: String?
 
     init(settings: AppSettings, nousName: String) {
-        let slug = nousName.lowercased()
-            .replacingOccurrences(of: "[^a-z0-9_-]+", with: "-", options: .regularExpression)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-        nousDID = settings.environment["NOUS_DID"] ?? "did:noesis:\(slug)"
+        nousDID = NousID.did(name: nousName, override: settings.environment["NOUS_DID"]) ?? "—"
         let dir = settings.brainDataDir
-        if let seed = try? Data(contentsOf: dir.appendingPathComponent("brain-wire.key")),
+        let code = (try? String(contentsOf: dir.appendingPathComponent("brain-key-code"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let code, !code.isEmpty {
+            publicKey = code
+        } else if let seed = try? Data(contentsOf: dir.appendingPathComponent("brain-wire.key")),
            let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: seed) {
             publicKey = key.publicKey.rawRepresentation.base64EncodedString()
                 .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
@@ -42,6 +45,8 @@ struct GridAccessPane: View {
     @EnvironmentObject private var account: GridAccount
     @State private var email = ""
     @State private var password = ""
+    @State private var googleSheet = GoogleWebSheet()
+    private let googleClientID = GoogleOAuth.bundledClientID
 
     private var gridProblem: String? {
         app.settings.grid == nil ? "A Grid address must start with https://. The Brain refuses any other." : nil
@@ -74,9 +79,9 @@ struct GridAccessPane: View {
                 Section {
                     copyRow("Nous ID", identity.nousDID)
                     if let key = identity.publicKey {
-                        copyRow("Brain public key", key)
+                        copyRow("Brain key code", key)
                     } else {
-                        LabeledContent("Brain public key", value: "Not made yet")
+                        LabeledContent("Brain key code", value: "Not made yet")
                     }
                 } header: {
                     Text("What to register")
@@ -91,7 +96,7 @@ struct GridAccessPane: View {
             } header: {
                 Text("On the Portal")
             } footer: {
-                Text("Signed in with your account above, file the registration with the Nous ID and Brain public key above. A Portal reviewer and the Grid's Polis decide; the Brain picks up its Civic-DID by itself once approved.")
+                Text("Signed in with your account above, file the registration with the Nous ID and Brain key code above. A Portal reviewer and the Grid's Polis decide; the Brain picks up its Civic-DID by itself once approved.")
             }
             .disabled(portal == nil)
         }
@@ -133,11 +138,23 @@ struct GridAccessPane: View {
                     Spacer()
                     Button("Create an Account…") { show("/portal/auth") }.disabled(portal == nil)
                 }
+                HStack {
+                    Button(action: signInWithGoogle) {
+                        Label("Sign in with Google", systemImage: "g.circle.fill")
+                    }
+                    .disabled(googleClientID == nil || app.settings.grid == nil || account.state == .signingIn)
+                    .help(googleClientID == nil
+                          ? "Google sign-in is not set up in this copy of the app yet."
+                          : "Opens Google's sign-in page. The Grid checks Google's answer and opens your Portal account.")
+                    if googleClientID == nil {
+                        Text("Not set up in this copy of the app yet.").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
             }
         } header: {
             Text("Your account")
         } footer: {
-            Text("Sign in once. Your password is kept in this Mac's Keychain, and the app signs in again by itself, so the Map and the Portal always open signed in. Sign Out forgets it.")
+            Text("Sign in once, with your email and password or with Google. The password, or Google's sign-in, is kept in this Mac's Keychain and the app signs in again by itself, so the Map and the Portal always open signed in. Sign Out forgets it.")
         }
         .onAppear { if email.isEmpty { email = app.settings.accountEmail } }
     }
@@ -148,6 +165,18 @@ struct GridAccessPane: View {
         Task {
             if await account.signIn(email: address, password: secret, grid: grid) {
                 app.settings.accountEmail = address
+                password = ""
+            }
+        }
+    }
+
+    private func signInWithGoogle() {
+        guard let grid = app.settings.grid else { return }
+        Task {
+            if let address = await account.signInWithGoogle(grid: grid, clientID: googleClientID, replacing: app.settings.accountEmail,
+                                                             authorize: googleSheet.authorize) {
+                app.settings.accountEmail = address
+                email = address
                 password = ""
             }
         }

@@ -5,6 +5,9 @@
  * The thin `entrypoint.ts` calls `startGrid()` with env-based config.
  */
 
+import { loadGridKeys, gridKeyring } from './crypto/grid-keys.js';
+import { reissueCredentials } from './civic-registry/reissue.js';
+import { configureSessionStore, mysqlBackend } from './api/portal/session-store.js';
 import { GenesisLauncher } from './genesis/launcher.js';
 import { GENESIS_CONFIG } from './genesis/presets.js';
 import { buildServer } from './api/server.js';
@@ -27,6 +30,8 @@ import {
 import { AuditReconcile } from './db/audit-reconcile.js';
 import { CivicDidStore, BusinessDidStore } from './civic-registry/index.js';
 import { BrainTokenStore } from './db/stores/brain-token-store.js';
+import { GovernanceStore } from './governance/store.js';
+import { LawStore } from './logos/law-store.js';
 import { PresenceStore } from './civic-presence/presence-store.js';
 import { MessageQueueStore } from './civic-presence/message-queue-store.js';
 import { PeerMessageRouter, registeredCivicDidOf } from './integration/peer-messages.js';
@@ -44,14 +49,21 @@ import { CatalogStore } from './civic/catalog-store.js';
 import { catalogEnvironment } from './civic/genesis-catalog.js';
 import { getEnvironment } from './registry/grid-environments.js';
 import { gridRecordFromConfig } from './registry/grid-record-from-config.js';
-import { deckParcels, gravityPrice, recordPolisOverride, genesisBaseParcels, genesisBaseParcelIds, GENESIS_BASE } from './civic/founding-law.js';
+import { deckParcels, gravityPrice, recordPolisOverride, subscribePolisOverrides, genesisBaseParcels, genesisBaseParcelIds, GENESIS_BASE } from './civic/founding-law.js';
 import { ProcurementStore } from './economy/procurement-store.js';
 import { randomUUID } from 'node:crypto';
 import { TREASURY_DID } from './api/routes/registry.js';
 import type { GenesisConfig } from './genesis/types.js';
 import { createImmigration } from './immigration/service.js';
+import { CourtService } from './court/court-service.js';
+import { createPlacer } from './integration/first-act-place.js';
+import { PoliceStore } from './police/police-store.js';
+import { createMysqlSystemOperatorStore, type SystemOperatorStore } from './db/stores/system-operator-store.js';
+import { mergeOperatorGrants, parseOperatorAllowlist, type OperatorGrant } from './api/preHandlers/operatorAuth.js';
 import type { FastifyInstance } from 'fastify';
 import type { SpawnNousDeps } from './api/operator/spawn-system-nous.js';
+import { createOperatorServices } from './operator-services/index.js';
+import { notify } from './operator-services/notifications.js';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -125,13 +137,36 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         );
     }
 
+    // Ticks the Grid ran in every earlier boot (the clock restarts from 0): read from the audit
+    // chain once it is restored below. Stored vote ticks are counted from it (P-VOTEKEEP-02);
+    // nothing reads or writes a vote before the clock starts or the server listens.
+    let ticksBeforeStart = 0;
+    // P-VOTEKEEP-01: open proposals and ballots live in MySQL, so they survive a restart.
+    const governanceStore = dbConn
+        ? new GovernanceStore(dbConn, config.genesisConfig.gridName, () => ticksBeforeStart)
+        : undefined;
+
     const launcher = new GenesisLauncher(
         config.genesisConfig,
-        chain ? { audit: chain, auditReconcile } : undefined,
+        chain ? { audit: chain, auditReconcile, governanceStore } : undefined,
     );
 
     // Bootstrap infra (regions, connections, laws) — skip Nous for now
     launcher.bootstrap({ skipSeedNous: true });
+
+    // D-LAW-01: the laws changed since the founding laws are kept in MySQL: read them over the
+    // founding laws, then keep every later change. Before any request or tick can change a law.
+    if (dbConn) {
+        const lawStore = new LawStore(dbConn, config.genesisConfig.gridName, config.genesisConfig.laws);
+        const kept = await lawStore.load();
+        launcher.logos.restore(kept);
+        launcher.logos.subscribe((change) => lawStore.save(change));
+        const constants = await lawStore.loadConstants();
+        for (const [key, value] of constants) recordPolisOverride(key, value);
+        subscribePolisOverrides((key, value) => lawStore.saveConstant(key, value));
+        console.log(`[logos] voted Polis constants in force: ${constants.length}`);
+        console.log(`[logos] laws are kept in MySQL: ${kept.laws.length} set, ${kept.removed.length} removed since the founding laws`);
+    }
 
     // D-03: SpawnNousDeps — wraps launcher.spawnNous for spawn-system-nous route.
     const spawnNousDeps = {
@@ -168,6 +203,9 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     if (store) {
         restored = await restoreGrid(config.genesisConfig.gridName, launcher, store);
     }
+    // The chain is restored and the clock has not started: these are the ticks of earlier boots.
+    if (chain) ticksBeforeStart = ticksRecorded(chain.all());
+    if (governanceStore) console.log(`[governance] votes are kept in MySQL, counted from lifetime tick ${ticksBeforeStart}`);
 
     if (!restored) {
         // First boot — spawn seed Nous whose regions exist in this Grid's config
@@ -216,6 +254,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     // Phase 26 ONBOARD-04: humanPool — lightweight pool reference for onboarding_goal
     // queries on GET /me and PATCH /me. Follows the humanSanctionStore closure pattern.
     const humanPool = dbConn ? dbConn.getPool() : undefined;
+    // D-PQC-04: Portal sessions are opaque ids kept in portal_sessions, so they survive a restart.
+    if (humanPool) configureSessionStore(mysqlBackend(humanPool));
 
     // Rehydrate the in-memory HumanRegistry from human_users so Portal humans —
     // their password hashes and onboarding state — survive a grid restart. Without
@@ -258,6 +298,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     let parcels: { registry: ParcelRegistry; store: ParcelStore } | undefined;
     let groupStore: GroupStore | undefined;  // hoisted for GridServices (spec §2 discovery)
     let catalogStore: CatalogStore | undefined;  // hoisted for GridServices (the catalog route)
+    let court: CourtService | undefined;         // D-POL-03: hoisted for GridServices (the court routes)
     // Phase 62.6-04 (D-7 / D-13): hoisted so the seeded NousRunner construction (outside
     // the if(dbConn) block, below) can inject the Ledger-A account store for agent-trade
     // settlement. Assigned inside if(dbConn) from presencePool; undefined in DB-less mode.
@@ -352,9 +393,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // via NousAccountStore.chargeToTreasury (Phase 62.6-02 — nous_accounts →
         // civic_treasury), retiring the last upkeep writer to the did:noesis:system:treasury
         // record. treasuryDid is retained for the reclaim path (ownerDid = treasury).
-        // The chain was restored above and the clock has not started: these are the
-        // ticks of every earlier run. Upkeep periods are counted from here on.
-        const ticksBeforeStart = ticksRecorded(chain!.all());
+        // Upkeep periods are counted from the lifetime tick (read after the chain restore above).
         console.log(`[civic] upkeep counts from lifetime tick ${ticksBeforeStart}`);
         // D-MONEY-10: the civic duty's periods are counted from the same lifetime tick.
         launcher.setCivicDutyLifetimeStart(ticksBeforeStart);
@@ -398,6 +437,28 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             },
             amendConstant: (key, value) => recordPolisOverride(key, value),
         });
+        // D-POL-02: an enacted appoint/remove_police_officer bill changes the officers; the
+        // proposal id is the law it cites. D-POL-03: the jury court, swept from the existing tick
+        // callback; its deadlines are lifetime ticks (the clock restarts from 0 on every boot).
+        {
+            const civic = civicDidStore;
+            const police = new PoliceStore(presencePool, chain!);
+            launcher.governance.attachPoliceLaw({
+                gridName: config.genesisConfig.gridName,
+                isCitizen: async (g, d) => {
+                    const r = civic ? await civic.get(g, d) : null;
+                    return r !== null && r.status === 'active' && !r.frozen;
+                },
+                appoint: (p) => police.appointOfficer(p),
+                remove: (p) => police.removeOfficer(p),
+            });
+            court = new CourtService({
+                pool: presencePool, audit: chain!, gridName: config.genesisConfig.gridName,
+                nowTick: () => ticksBeforeStart + launcher.clock.currentTick,
+                ...(civic ? { unfreeze: (g: string, d: string) => civic.markUnfrozen(g, d) } : {}),
+            });
+            launcher.attachCourt(court);
+        }
         presenceService = new PresenceService({
             gridName: config.genesisConfig.gridName,
             presenceStore,
@@ -460,6 +521,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     // Civic-DID on issuance and (b) dispatch external actions to the audit chain.
     // The coordinator is not clock-subscribed (no startListening) — passive.
     const coordinator = new GridCoordinator(launcher);
+    let makeRunner!: (nousDid: string, nousName: string) => NousRunner;
     {
         // Disconnected stub: connected=false short-circuits every pull-model call
         // (on_tick/on_message early-return), so these methods are never invoked.
@@ -474,28 +536,37 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             queryMemory: async () => ({ entries: [] }),
             forceTelos: async () => ({ telos_hash_before: '', telos_hash_after: '' }),
         };
+        makeRunner = (nousDid: string, nousName: string): NousRunner => new NousRunner({
+            nousDid,
+            nousName,
+            bridge: stubBridge,
+            space: launcher.space,
+            audit: chain ?? launcher.audit,   // persist to MySQL when wired
+            registry: launcher.registry,
+            economy: launcher.economy,
+            reviewer,
+            groupStore,
+            ...(peerMessages ? { peerMessages } : {}),
+            // The ballot box the HTTP governance routes use, on the Grid's clock: without this a
+            // Nous' own proposals and ballots were dropped (governance.dispatch.not_wired).
+            governanceDeps: {
+                audit: chain ?? launcher.audit,
+                store: launcher.governanceStore,
+                registry: launcher.registry,
+                currentTick: () => launcher.clock.state.tick,
+            },
+            // Phase 62.6-04 (D-7 / D-13): inject Ledger-A settlement deps so agent-trade
+            // settle moves on nous_accounts between resolved civic-DIDs. Wired only when the
+            // DB (and thus civicDidStore/nousAccountStore) is present — otherwise the settle
+            // path treats trades as unresolved (trade.rejected{not_found}), never Ledger-B.
+            ...(nousAccountStore && civicDidStore
+                ? { accountStore: nousAccountStore, civicDidStore, gridName: config.genesisConfig.gridName }
+                : {}),
+        });
         const availableRegions = new Set(config.genesisConfig.regions.map((r) => r.id));
         for (const seed of SEED_NOUS) {
             if (!availableRegions.has(seed.region)) continue;
-            coordinator.addRunner(new NousRunner({
-                nousDid: seed.did,
-                nousName: seed.name,
-                bridge: stubBridge,
-                space: launcher.space,
-                audit: chain ?? launcher.audit,   // persist to MySQL when wired
-                registry: launcher.registry,
-                economy: launcher.economy,
-                reviewer,
-                groupStore,
-                ...(peerMessages ? { peerMessages } : {}),
-                // Phase 62.6-04 (D-7 / D-13): inject Ledger-A settlement deps so agent-trade
-                // settle moves on nous_accounts between resolved civic-DIDs. Wired only when the
-                // DB (and thus civicDidStore/nousAccountStore) is present — otherwise the settle
-                // path treats trades as unresolved (trade.rejected{not_found}), never Ledger-B.
-                ...(nousAccountStore && civicDidStore
-                    ? { accountStore: nousAccountStore, civicDidStore, gridName: config.genesisConfig.gridName }
-                    : {}),
-            }));
+            coordinator.addRunner(makeRunner(seed.did, seed.name));
         }
     }
     // A Nous keeps its Civic-DID across restarts; the coordinator's index does not.
@@ -507,16 +578,51 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         });
     }
 
-    // D-V3-48: the border. With a database the pass key must live in a file (refuse to start
-    // otherwise) and must load before the Grid serves anyone.
+    // D-PQC-02: the credential keys. With a database they must live in GRID_KEYS_DIR
+    // (refuse to start otherwise) and must load before the Grid serves anyone.
+    await loadGridKeys({ requireDir: Boolean(dbConn) });
+
+    // D-PQC-11: credentials issued before D-PQC-03 (one ES256 proof) get the proof set a credential
+    // issued now carries, nothing else changed. Every start runs it; once done it writes nothing.
+    // A failure is logged, never fatal: the rows stay as they were and the next start tries again.
+    if (civicDidStore && businessDidStore) {
+        try {
+            const r = await reissueCredentials({
+                gridName: config.genesisConfig.gridName,
+                ring: await gridKeyring('credential'),
+                registries: { civic: civicDidStore, business: businessDidStore },
+            });
+            console.log(`[registry] credentials re-issued with the post-quantum proof set: ${r.reissued}`
+                + ` (left to the next start: ${r.lost}; nothing to do: ${r.skipped}; refused: ${r.refused.length})`);
+            for (const x of r.refused) console.warn(`[registry] credential not re-issued: ${x.registry} ${x.did} (${x.why})`);
+        } catch (err) {
+            console.warn('[registry] credential re-issue failed; the next start tries again', err);
+        }
+    }
+
+    // D-SITE-02: the operator allowlist is the .env super users plus the system users they added.
+    // The table is read once here; the system-operators routes keep the map and the table in step.
+    let systemOperatorStore: SystemOperatorStore | undefined;
+    let operatorAllowlist: Map<string, OperatorGrant> | undefined;
+    if (dbConn) {
+        systemOperatorStore = createMysqlSystemOperatorStore(dbConn.getPool());
+        const rows = await systemOperatorStore.list(config.genesisConfig.gridName);
+        operatorAllowlist = mergeOperatorGrants(parseOperatorAllowlist(process.env.GRID_OPERATOR_DIDS), rows);
+        console.log(`[operators] super users and added system users: ${operatorAllowlist.size} (added: ${operatorAllowlist.size - [...operatorAllowlist.values()].filter((g) => g.source === 'env').length})`);
+    }
+
+    // D-SITE-03: the admin site's notifications, settings, preferences and support tickets.
+    const operatorServices = createOperatorServices(dbConn?.getPool());
+
+    // D-V3-48: the border. With a database its passes live in immigration_passes (opaque ids since
+    // D-PQC-05: no key to load).
     const immigration = createImmigration({
         gridName: launcher.gridName,
         audit: launcher.audit,
         tick: () => launcher.clock.currentTick,
-        ...(dbConn ? { pool: dbConn.getPool(), requireKeyPath: true } : {}),
+        ...(dbConn ? { pool: dbConn.getPool() } : {}),
         ...(brainTokenStore ? { brainTokenStore } : {}),
     });
-    await immigration.ready();
 
     const server = buildServer({
         immigration,
@@ -530,6 +636,33 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         groupStore,
         catalogStore,
         coordinator,   // Phase 38: external Brain action dispatch + WIRE-02 Civic-DID binding
+        // P-PLACE-01..03: an enrolled Nous gets its place on its first act.
+        ...(civicDidStore
+            ? {
+                placeOnFirstAct: createPlacer({
+                    civicHolder: (civicDid) => civicDidStore.get(config.genesisConfig.gridName, civicDid),
+                    publicKey: async (existenceDid) => {
+                        const token = await brainTokenStore?.getByDid(existenceDid);
+                        const x = token?.publicKeyJwk['x'];
+                        return typeof x === 'string' ? x : existenceDid;
+                    },
+                    registry: launcher.registry,
+                    space: launcher.space,
+                    spawn: (name, did, publicKey, region) => launcher.spawnNous(name, did, publicKey, region),
+                    region: config.genesisConfig.regions[0]!.id,
+                    coordinator,
+                    makeRunner,
+                    ...(store
+                        ? {
+                            persist: async (record, position) => {
+                                await store.registry.upsert(config.genesisConfig.gridName, record);
+                                if (position) await store.space.upsertPosition(config.genesisConfig.gridName, position);
+                            },
+                        }
+                        : {}),
+                }),
+            }
+            : {}),
         gridRegistry,
         relationships: launcher.relationships,
         humanRegistry,
@@ -563,8 +696,11 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         ...(presenceService ? { presenceService, currentTick: () => launcher.clock.currentTick } : {}),
         // DID Registry stores — read by registry routes (Phase 37) + human civic application (civic.ts).
         ...(civicDidStore ? { civicDidStore } : {}),
+        ...(court ? { court } : {}),
         ...(businessDidStore ? { businessDidStore } : {}),
         ...(brainTokenStore ? { brainTokenStore } : {}),
+        ...(systemOperatorStore && operatorAllowlist ? { systemOperatorStore, operatorAllowlist } : {}),
+        operatorServices,
         // Phase 58 HOUSE-1 (R-58-05 / D-58-07): civic-land registry + store attached to
         // GridServices so civic-parcels routes (Wave 3) can read/persist parcels.
         ...(parcels ? { parcels } : {}),
@@ -597,6 +733,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             launcher.start();
             await server.listen({ port: config.port, host: '0.0.0.0' });
             console.log(`[Grid] ${launcher.gridName} started on port ${config.port}`);
+            void notify({ gridName: launcher.gridName, operatorServices }, 'grid.started', { grid_name: launcher.gridName });
             // Shops are constructed by the launcher from GENESIS_SHOPS but REST wiring
             // lands in Plan 04-03; log the count so operators can confirm seed shops
             // registered (or were skipped for missing owners) on boot.

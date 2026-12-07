@@ -2,7 +2,7 @@
 canonical: true
 topic: migrations
 status: live
-last_verified: 2026-06-15
+last_verified: 2026-12-05
 owners: [henry, claude]
 ---
 
@@ -26,7 +26,7 @@ flowchart LR
 
 `MIGRATIONS` is an ordered array of `{ name, up, down }` entries. On boot, `main.ts` connects to MySQL and the `MigrationRunner` applies any not-yet-applied migrations in order. **A deploy that restarts the Grid therefore migrates the DB** — schema changes ship with the container, with brief downtime as the new Grid boots.
 
-There are **73 migrations** today (latest = `money_columns_bios_ousia_to_wei`, v73 — the D-MONEY-07 money-name unification). Representative recent ones: `marketplace_listings_bids_escrow`, `civic_treasury_seed_irs_config`, `create_civic_parcels`, `create_civic_blueprints`, `orbital_objects_add_level`, `money_columns_bios_ousia_to_wei`.
+There are **91 migrations** today (latest = `governance_exact_ids`, v91). Representative recent ones: `marketplace_listings_bids_escrow`, `civic_treasury_seed_irs_config`, `create_civic_parcels`, `create_civic_blueprints`, `orbital_objects_add_level`, `money_columns_bios_ousia_to_wei`.
 
 **v73 (`money_columns_bios_ousia_to_wei`, D-MONEY-07)** retires both legacy money names in one shot: it `RENAME COLUMN`s all nine `*_bios` / `ousia` money columns (across `marketplace_*`, `civic_*`, `communities`, `nous_registry`, `human_users`) to `*_wei`, and merges + drops `civic_treasury.balance_bios` into `balance_wei`. Values are preserved in place (BIGINT); widening to `DECIMAL` is a separate future migration. The unrelated `ousia_weight` reputation column and the Bios energy system are untouched.
 
@@ -41,6 +41,8 @@ The grid test suite runs against a **mock mysql2 Pool** — no real SQL parsing.
 - **2026-11-22 (v79):** `civic_credit_ledger` and `civic_cowork_agreements` are keyed by `(grid_name, id)` instead of the id alone. Their ids are minted per Grid from counters that start at 0, so two Grids in one database would have written the same key. Nothing had ever written either table (the store's writers had no caller until this change), so there is nothing to backfill; the down migration only works while one Grid's rows are present.
 - **2026-11-22 (v80):** `civic_credit_ledger ADD COLUMN paid_tick INT UNSIGNED NULL`. Set by a payment (`ParcelStore.payIou`) and by nothing else, so a debt paid in money can be told from one that an opposite debt cancelled or that severance closed. Additive and nullable.
 
+- **2026-12-05 (v91, D-VOTE-02):** `governance_proposals` and `governance_ballots` converted to `utf8mb4_bin`, so ids and DIDs compare byte for byte. Their tick columns hold lifetime ticks from this version on; both tables were empty on production.
+
 **Rules before deploying a new migration:**
 1. Scan new SQL for bare reserved-word identifiers and backtick them.
 2. Ideally dry-run migrations against a real MySQL 8.0 instance.
@@ -49,6 +51,12 @@ The grid test suite runs against a **mock mysql2 Pool** — no real SQL parsing.
 ## State persistence
 
 `PersistentAuditChain` writes the audit chain to MySQL with a tick-cadenced reconcile loop (`audit-reconcile.ts`, `INSERT IGNORE` idempotency). World snapshots (`snapshotGrid`/`restoreGrid`) let the Grid restore Nous on reboot.
+
+**105 `grid_laws` (D-LAW-01)**: one row per law changed since the config's founding laws (`law` JSON, or `removed = 1`), ids compared byte for byte. Read once at boot by `logos/law-store.ts`.
+
+**106 `grid_laws_config_edits` (D-LAW-02)**: `founding_hash` (the config law a change was made over) and `superseded`. A Grid older than 106 ignores both, so it would apply superseded rows.
+
+**107 `grid_polis_constants` (D-LAW-02)**: the constants a vote sets (`amend_law`), one row per Grid and key, the value as text. Read once at boot by `logos/law-store.ts`.
 
 ## 🔗 Related
 

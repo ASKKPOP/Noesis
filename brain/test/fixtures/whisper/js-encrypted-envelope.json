@@ -4,16 +4,18 @@
     "generator": "grid/scripts/gen-whisper-jsfixture.mjs",
     "phase": "11-mesh-whisper",
     "wave": 1,
-    "purpose": "JS->Python byte-compat roundtrip fixture (RESEARCH §2.2 A2 proof)"
+    "purpose": "JS->Python byte-compat roundtrip fixture (RESEARCH §2.2 A2 proof; D-PQC-01 key model)"
   },
   "sender_did": "did:noesis:alice_test",
   "recipient_did": "did:noesis:bob_test",
+  "sender_private_key_b64": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "recipient_private_key_b64": "ISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0A=",
   "tick": 42,
   "counter": 0,
   "plaintext_b64": "aGVsbG8gZnJvbSBKUw==",
-  "nonce_b64": "ncWSfA9Av2qYOj9SO7TNUk1/wSHRyd43",
-  "ciphertext_b64": "a+XGJvhheJqhirlSChDr8HX/LvgCgF/Fp2jEdPI=",
-  "ciphertext_hash": "ceb2fa571c6c3c01cad71ece86b7c77d47315b390e240bc86dcbe4793d0f5a7e",
-  "sender_pub_b64": "ZNgryiwUnAHDYGqRm117oLdcGr6EcX2z0pZHQv/+QHw=",
-  "recipient_pub_b64": "h7xHzUePFH0+FDtuBfKljHSbveJzQ5jdEMrswvW7lhc="
+  "nonce_b64": "rS1pgeByRrE8brA/rW+yqiPoM+bk1LXo",
+  "ciphertext_b64": "BqY4k/+dbHe2IGVWEn3/HBnKavsQn8gyv1G6TrY=",
+  "ciphertext_hash": "a4e0459ba9c0553f7795a5a6c32d42582af115db21f436f697703347537420e2",
+  "sender_pub_b64": "B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9/AsrhtHHw=",
+  "recipient_pub_b64": "WGmv9FBUlzLLqu1eXfmzCm2jHLDldCutWtShp2jxpns="
 }

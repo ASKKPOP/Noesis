@@ -11,6 +11,8 @@
  *      active Civic-DID, and — for a founding Nous (sophia|hermes|themis) — be on the
  *      operator allowlist. One live registration per Nous. The filing carries the
  *      public key of the Brain that will run the Nous; issuance is bound to it.
+ *      The Nous need not be in the Grid registry yet: a visitor's new Nous gets its
+ *      record on its first act after issuance (P-NFILE-01, P-PLACE-01).
  *   2. PORTAL PRE-SCREEN (Tier-3 Portal Manager reviewer panel, D-V3-36). A human
  *      decision: pass or reject. This is a Portal function, not governance. A
  *      reviewer cannot decide a filing they made themselves.
@@ -26,20 +28,19 @@
  * Privacy: the reviewer queue returns the registrant as a SHA-256 hash.
  */
 import { createHash } from 'node:crypto';
-import { jwtVerify } from 'jose';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from '../portal/auth.js';
+import { COOKIE_NAME, verifySession } from '../portal/auth.js';
 import { resolveOperator } from '../preHandlers/operatorAuth.js';
 import { NousSponsorStore } from '../../economy/nous-sponsor-store.js';
 import { NousRegistrationStore, type NousRegListRow, type NousRegStatus } from '../../portal-workflows/nous-registration-store.js';
 import { NOUS_REJECT_REASONS, type NousRejectReason } from '../../portal-workflows/nous-registration-types.js';
 import { reviewNousRegistration } from '../../civic-registry/nous-charter-review.js';
 import { NOUS_OR_SYSTEM_DID_WITH_COLONS_RE as NOUS_DID_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
+import { parseBrainKeyCode } from '../civic-oath-pq.js';
+import { notify } from '../../operator-services/notifications.js';
 
 const FOUNDING_NOUS_RE = /^did:noesis:(sophia|hermes|themis)$/i;
-/** A 32-byte Ed25519 public key, base64url without padding (JWK `x`). */
-const ED25519_X_RE = /^[A-Za-z0-9_-]{43}$/;
 const VALID_STATUS: readonly NousRegStatus[] = ['requested', 'polis_pending', 'approved', 'rejected'];
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -49,8 +50,7 @@ async function humanFromSession(req: FastifyRequest, reply: FastifyReply): Promi
     const token = (req.cookies as Record<string, string | undefined>)[COOKIE_NAME];
     if (!token) { await reply.code(401).send({ error: 'not_authenticated' }); return null; }
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         const did = payload['did'];
         if (typeof did !== 'string' || !HUMAN_DID_RE.test(did)) { await reply.code(401).send({ error: 'invalid_token' }); return null; }
         return did;
@@ -77,12 +77,15 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
 
             const nousDid = req.params.nousId;
             if (!NOUS_DID_RE.test(nousDid)) return reply.code(404).send({ error: 'unknown_nous' });
-            if (services.registry && !services.registry.get(nousDid)) return reply.code(404).send({ error: 'unknown_nous' });
+            // No registry check (P-NFILE-01): a new Nous has no registry record until its first
+            // act gives it one (P-PLACE-01), and that act needs the Civic-DID this filing leads to.
 
-            // The Ed25519 public key of the Brain that will run this Nous. Issuance is
-            // bound to it, so an approval cannot be redeemed by anyone else.
-            const brainKeyX = req.body?.brain_public_key_x;
-            if (typeof brainKeyX !== 'string' || !ED25519_X_RE.test(brainKeyX)) {
+            // The key code of the Brain that will run this Nous: its Ed25519 public key and, after a
+            // dot, its ML-DSA-44 token key's thumbprint (D-PQC-07); a Brain from before files the
+            // Ed25519 key alone. Issuance is bound to them, so an approval cannot be redeemed by
+            // anyone else.
+            const keyCode = parseBrainKeyCode(req.body?.brain_public_key_x);
+            if (!keyCode) {
                 return reply.code(400).send({ error: 'invalid_brain_public_key' });
             }
 
@@ -104,7 +107,8 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
             if (live) return reply.code(409).send({ error: 'registration_exists', status: live.status, request_id: live.request_id });
 
             try {
-                const r = await store.request({ type: 'A', registrantDid: humanDid, nousDid, targetGrid: grid, tick: tick(), brainKeyX });
+                const r = await store.request({ type: 'A', registrantDid: humanDid, nousDid, targetGrid: grid, tick: tick(), brainKeyX: keyCode.x, brainPqKid: keyCode.pqKid });
+                void notify(services, 'nous_registration.filed', { request_id: r.requestId, nous_type: 'A', nous_did: nousDid });
                 return reply.code(201).send({ status: 'requested', request_id: r.requestId });
             } catch (err) {
                 // The request id is derived from (registrant, Nous, tick): a re-filing in the

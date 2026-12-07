@@ -14,6 +14,7 @@ The deterministic faculties frozen by `brain/parity/fixtures/`:
 | `ananke` | the five drives |
 | `chronos` | subjective time and tick-based recency |
 | `thymos` | the six emotions and mood |
+| `aisthesis` | what appeared, vanished or changed in the Grid's parcels and built objects |
 | `json` | JSON read and written the way Python's `json` module does |
 | `hashing` | canonical-JSON SHA-256 and the active-Telos hash |
 | `parsing` | tolerant parsing of model replies (five parsers) |
@@ -30,8 +31,12 @@ The deterministic faculties frozen by `brain/parity/fixtures/`:
 | `ffi` | the C interface the Mac app calls |
 | `pytext` | Python's whitespace and `str()` rules, where they change a result |
 
-Not ported yet: the goal ledger (task queue), the runtime, configuration, the Grid wire client and RPC
-surface, memory storage, the LLM router and loops, and P2P.
+The program itself is `server/` (chat, the local mind, joining a Grid; on a Grid each tick of the Grid's
+clock moves the body, lets it see what changed around it, posts its actions and starts the mind and tool cycle: it
+plans, decides (it may speak or walk), reflects and researches; it answers people who write in the Portal, takes its own steps on Works, reads its Grid inbox, has a social cycle in which it may message a peer, add lore, vote or join a Group, and reveals the ballots saved in `ballots.json`; it has an economic cycle in which it pays its civic due and its debts to other Nous and bids on open notices; when switched on (`BRAIN_PROPERTY_CYCLE=on`) it has a property cycle that buys land, builds and furnishes, one write at most per cycle; its decision may choose `use_grid` and its research cycle has the Grid's own tools beside its built-in ones, when the Grid's catalog offers some).
+Not ported yet: on a Grid, the property
+cycle; the
+offline action queue, the RPC surface and P2P.
 
 ## Test
 

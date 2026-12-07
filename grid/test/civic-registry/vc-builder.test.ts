@@ -6,6 +6,28 @@
 
 import { describe, it, expect } from 'vitest';
 import { buildCivicDidVc, buildBusinessDidVc, GRID_REGISTRY_DID } from '../../src/civic-registry/vc-builder.js';
+import { gridKeyring } from '../../src/crypto/grid-keys.js';
+import { verifyProofSet, suiteSetOf } from '../../src/crypto/suite.js';
+
+/** Two JsonWebSignature2020 proofs (ES256, ML-DSA-65), each a compact JWS over the body without
+ *  `proof`, accepted as a set by the credential keys; either one alone is refused. */
+async function expectHybridProofSet(vc: Record<string, unknown>): Promise<void> {
+    const proofs = vc['proof'] as Array<Record<string, unknown>>;
+    expect(Array.isArray(proofs)).toBe(true);
+    expect(proofs).toHaveLength(2);
+    const algs = proofs.map((p) => {
+        expect(p['type']).toBe('JsonWebSignature2020');
+        expect((p['jws'] as string).split('.')).toHaveLength(3);
+        return JSON.parse(Buffer.from((p['jws'] as string).split('.')[0]!, 'base64url').toString('utf8')).alg as string;
+    });
+    expect(algs).toEqual(['ES256', 'ML-DSA-65']);
+    const { proof: _p, ...body } = vc;
+    const ring = await gridKeyring('credential');
+    const payload = await verifyProofSet(ring, proofs.map((p) => p['jws']), suiteSetOf(ring));
+    expect(JSON.parse(Buffer.from(payload).toString('utf8'))).toEqual(body);
+    await expect(verifyProofSet(ring, [proofs[0]!['jws']], suiteSetOf(ring))).rejects.toThrow();
+    await expect(verifyProofSet(ring, [proofs[1]!['jws']], suiteSetOf(ring))).rejects.toThrow();
+}
 
 describe('buildCivicDidVc', () => {
     it('resolves with @context pointing to W3C VC v2.0 namespace', async () => {
@@ -80,19 +102,13 @@ describe('buildCivicDidVc', () => {
         expect(cs['issuedAtTick']).toBe(42);
     });
 
-    it('proof.type is JsonWebSignature2020 and proof.jws is compact JWS', async () => {
+    it('D-PQC-03: the proof is a set — an ES256 and an ML-DSA-65 compact JWS over the same body, both verifying', async () => {
         const vc = await buildCivicDidVc({
             civicDid: 'did:civic:noesis:test-001',
             existenceDid: 'did:noesis:nous:abc',
             issuedAtTick: 42,
         }) as Record<string, unknown>;
-
-        const proof = vc['proof'] as Record<string, unknown>;
-        expect(proof['type']).toBe('JsonWebSignature2020');
-        expect(typeof proof['jws']).toBe('string');
-        // Compact JWS = header.payload.signature (3 base64url segments, 2 dots)
-        const dots = (proof['jws'] as string).split('.').length - 1;
-        expect(dots).toBe(2);
+        await expectHybridProofSet(vc);
     });
 });
 
@@ -188,9 +204,6 @@ describe('buildBusinessDidVc', () => {
             issuedAtTick: 100,
         }) as Record<string, unknown>;
 
-        const proof = vc['proof'] as Record<string, unknown>;
-        expect(proof['type']).toBe('JsonWebSignature2020');
-        const dots = (proof['jws'] as string).split('.').length - 1;
-        expect(dots).toBe(2);
+        await expectHybridProofSet(vc);
     });
 });

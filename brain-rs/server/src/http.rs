@@ -1,0 +1,440 @@
+//! The Brain's HTTP surface for the Mac app, answering as the Python Brain's aiohttp
+//! server does: same routes, same status codes, same bodies.
+//!
+//! Served: the read routes (`GET /local/state`, `/local/memory/recent`, `/local/wiki/pages`),
+//! the chat (`POST /local/chat`) and the local-AI routes (`GET /local-ai/models`,
+//! `/local-ai/status`). The Python Brain's Grid-facing routes answer 501 until their piece of
+//! the port lands.
+
+use std::sync::Arc;
+
+use axum::body::{Body, HttpBody};
+use axum::extract::{Request, State};
+use axum::http::{header, HeaderValue, Method, StatusCode};
+use axum::response::Response;
+use axum::Router;
+use noesis_brain::json::{dumps_python, Value};
+use noesis_brain::pyint::parse_int;
+
+use crate::brain::{Brain, ChatAnswer};
+use crate::chat::{read_request, BODY_MAX};
+use crate::llm::Failure;
+use crate::store::{self, Fault, WIKI_CATEGORIES};
+
+/// One page of memories at most; the inspector pages, it never dumps.
+pub const MEMORY_LIMIT_MAX: i64 = 200;
+pub const MEMORY_LIMIT_DEFAULT: i64 = 50;
+
+/// The routes this Brain serves (GET and HEAD).
+pub const READ_ROUTES: [&str; 3] = ["/local/state", "/local/memory/recent", "/local/wiki/pages"];
+
+/// The local-AI routes (GET and HEAD).
+pub const LOCAL_AI_ROUTES: [&str; 2] = ["/local-ai/models", "/local-ai/status"];
+
+pub const CHAT_ROUTE: &str = "/local/chat";
+/// D-MIND-16 working messages: the chat turn as one JSON event per line, and Stop.
+pub const CHAT_STREAM_ROUTE: &str = "/local/chat/stream";
+pub const CHAT_STOP_ROUTE: &str = "/local/chat/stop";
+/// The Grid this Nous lives in, for the Live State screen (owner 2026-12-04).
+pub const GRID_ROUTE: &str = "/local/grid";
+/// The tools a streamed chat turn would offer right now.
+pub const TOOLS_ROUTE: &str = "/local/tools";
+
+/// The Python Brain's other routes, not in the Rust Brain yet: (prefix of a path with one
+/// more segment, the method aiohttp registered). Both serve a Nous on a Grid.
+const LATER_ROUTES: [(&str, &str); 2] = [("/cognitive-snapshot/", "GET"), ("/skills/", "GET")];
+
+pub struct App {
+    pub brain: Arc<Brain>,
+    pub secret: String,
+    /// Chat streams running now (`/local/chat/stop` says whether one is).
+    pub streaming: std::sync::atomic::AtomicUsize,
+}
+
+pub fn router(app: Arc<App>) -> Router {
+    Router::new().fallback(handle).with_state(app)
+}
+
+fn text(status: StatusCode, body: String) -> Response {
+    let mut response = Response::new(Body::from(body));
+    *response.status_mut() = status;
+    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("text/plain; charset=utf-8"));
+    response
+}
+
+fn json(value: &Value) -> Response {
+    let mut response = Response::new(Body::from(dumps_python(value)));
+    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json; charset=utf-8"));
+    response
+}
+
+/// aiohttp's answer when a handler raises.
+fn internal_error() -> Response {
+    text(StatusCode::INTERNAL_SERVER_ERROR, "500 Internal Server Error\n\nServer got itself in trouble".to_string())
+}
+
+fn not_found() -> Response {
+    text(StatusCode::NOT_FOUND, "404: Not Found".to_string())
+}
+
+fn method_not_allowed(allow: &'static str) -> Response {
+    let mut response = text(StatusCode::METHOD_NOT_ALLOWED, "405: Method Not Allowed".to_string());
+    response.headers_mut().insert(header::ALLOW, HeaderValue::from_static(allow));
+    response
+}
+
+/// `%XX` escapes decoded the way yarl decodes them: a run of escapes is read as UTF-8,
+/// and any byte that is not part of a valid character is kept as `%XX` (upper case).
+/// In a query, `+` is a space. In a path, `%2F` stays as it is.
+pub fn unquote(raw: &str, query: bool) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = String::new();
+    let mut run: Vec<u8> = Vec::new();
+    let mut i = 0;
+    let hex = |b: u8| (b as char).to_digit(16).map(|d| d as u8);
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                let byte = hi * 16 + lo;
+                if !query && byte == b'/' {
+                    flush(&mut run, &mut out);
+                    out.push_str(&raw[i..i + 3]);
+                } else {
+                    run.push(byte);
+                }
+                i += 3;
+                continue;
+            }
+        }
+        flush(&mut run, &mut out);
+        let ch = raw[i..].chars().next().expect("i is on a character boundary");
+        out.push(if query && ch == '+' { ' ' } else { ch });
+        i += ch.len_utf8();
+    }
+    flush(&mut run, &mut out);
+    out
+}
+
+fn flush(run: &mut Vec<u8>, out: &mut String) {
+    let mut rest = &run[..];
+    while !rest.is_empty() {
+        match std::str::from_utf8(rest) {
+            Ok(valid) => {
+                out.push_str(valid);
+                break;
+            }
+            Err(e) => {
+                let (good, bad) = rest.split_at(e.valid_up_to());
+                out.push_str(std::str::from_utf8(good).expect("checked"));
+                let n = e.error_len().unwrap_or(bad.len());
+                for b in &bad[..n] {
+                    out.push_str(&format!("%{b:02X}"));
+                }
+                rest = &bad[n..];
+            }
+        }
+    }
+    run.clear();
+}
+
+/// `request.query.get(name)`: the first parameter with that name, decoded.
+pub fn query_get(raw_query: Option<&str>, name: &str) -> Option<String> {
+    raw_query?.split('&').find_map(|part| {
+        let (k, v) = part.split_once('=').unwrap_or((part, ""));
+        (unquote(k, true) == name).then(|| unquote(v, true))
+    })
+}
+
+/// The page size: Python's `int()` of the parameter, 50 when absent or unreadable,
+/// then held to 1…200.
+pub fn memory_limit(raw: Option<&str>) -> i64 {
+    let limit = raw.map_or(Some(MEMORY_LIMIT_DEFAULT), parse_int).unwrap_or(MEMORY_LIMIT_DEFAULT);
+    limit.clamp(1, MEMORY_LIMIT_MAX)
+}
+
+/// The secret, compared in time that does not depend on where the first difference is.
+///
+/// Spaces and tabs around the header value are not part of it (RFC 9110 §5.5), and hyper
+/// drops them before the Brain sees the request; they are dropped here too so the answer
+/// does not depend on the transport. The Python Brain (aiohttp) keeps trailing ones and
+/// refuses `secret␠` — a known difference, `brain/parity/README.md`.
+fn secret_matches(given: Option<&HeaderValue>, secret: &str) -> bool {
+    let given = given.map_or(&b""[..], HeaderValue::as_bytes);
+    let ows = |b: &u8| *b == b' ' || *b == b'\t';
+    let start = given.iter().position(|b| !ows(b)).unwrap_or(given.len());
+    let end = given.iter().rposition(|b| !ows(b)).map_or(start, |i| i + 1);
+    let given = &given[start..end];
+    let expected = secret.as_bytes();
+    let mut diff = given.len() ^ expected.len();
+    for (i, b) in expected.iter().enumerate() {
+        diff |= usize::from(given.get(i).copied().unwrap_or(0) ^ b);
+    }
+    diff == 0
+}
+
+fn unauthorized() -> Response {
+    text(StatusCode::UNAUTHORIZED, "401: Unauthorized".to_string())
+}
+
+/// The body, read the way aiohttp reads it: at most [`BODY_MAX`] bytes. `Err` is the 413
+/// answer. aiohttp reports how much it had read when it stopped; that figure depends on how
+/// the body arrived, so the declared length (or what was read) is reported here.
+async fn read_body(request: Request) -> Result<Vec<u8>, Response> {
+    let declared = request.headers().get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<usize>().ok());
+    let too_large = |size: usize| {
+        text(StatusCode::PAYLOAD_TOO_LARGE, format!("Maximum request body size {BODY_MAX} exceeded, actual body size {size}"))
+    };
+    if let Some(size) = declared.filter(|n| *n > BODY_MAX) {
+        return Err(too_large(size));
+    }
+    let mut body = request.into_body();
+    let mut out = Vec::new();
+    while let Some(frame) = std::future::poll_fn(|cx| std::pin::Pin::new(&mut body).poll_frame(cx)).await {
+        let Ok(frame) = frame else { return Err(internal_error()) };
+        if let Ok(data) = frame.into_data() {
+            out.extend_from_slice(&data);
+            if out.len() > BODY_MAX {
+                return Err(too_large(out.len()));
+            }
+        }
+    }
+    Ok(out)
+}
+
+async fn chat(app: &App, request: Request) -> Response {
+    let body = match read_body(request).await {
+        Ok(body) => body,
+        Err(answer) => return answer,
+    };
+    let chat = match read_request(&body) {
+        Ok(chat) => chat,
+        Err(why) => return text(StatusCode::BAD_REQUEST, why),
+    };
+    let (answer, actions) = app.brain.chat_turn(&chat).await;
+    match answer {
+        ChatAnswer::Reply(reply) if !actions.is_empty() => json(&obj(vec![("reply", Value::Str(reply)), ("actions", Value::List(actions))])),
+        ChatAnswer::Reply(reply) => json(&obj(vec![("reply", Value::Str(reply))])),
+        ChatAnswer::ModelFailed(why) => {
+            let mut answer = json(&obj(vec![("error", Value::Str(format!("The model could not answer: {why}")))]));
+            *answer.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+            answer
+        }
+        ChatAnswer::Crash => internal_error(),
+    }
+}
+
+/// `POST /local/chat/stream`: the same checks as `/local/chat`; then the turn's events, one JSON
+/// object per line as the Python Brain writes them (`json.dumps`), each sent as it happens, ending
+/// with `done`. On a Grid they include the working messages (D-MIND-16).
+async fn chat_stream(app: &Arc<App>, request: Request) -> Response {
+    let body = match read_body(request).await {
+        Ok(body) => body,
+        Err(answer) => return answer,
+    };
+    let chat = match read_request(&body) {
+        Ok(chat) => chat,
+        Err(why) => return text(StatusCode::BAD_REQUEST, why),
+    };
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Result<String, std::convert::Infallible>>();
+    let app = app.clone();
+    tokio::spawn(async move {
+        app.streaming.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let line = |v: &Value| format!("{}\n", dumps_python(v));
+        let events_tx = tx.clone();
+        let events: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |e: Value| {
+            let _ = events_tx.send(Ok(format!("{}\n", dumps_python(&e))));
+        });
+        let (answer, actions) = app.brain.chat_turn_with(&chat, Some(events)).await;
+        app.streaming.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        let event = match answer {
+            ChatAnswer::Reply(reply) if !actions.is_empty() => obj(vec![("type", Value::Str("reply".into())), ("text", Value::Str(reply)), ("actions", Value::List(actions))]),
+            ChatAnswer::Reply(reply) => obj(vec![("type", Value::Str("reply".into())), ("text", Value::Str(reply))]),
+            ChatAnswer::ModelFailed(why) => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str(format!("The model could not answer: {why}")))]),
+            ChatAnswer::Crash => obj(vec![("type", Value::Str("error".into())), ("text", Value::Str("The Brain could not finish.".into()))]),
+        };
+        let _ = tx.send(Ok(line(&event)));
+        let _ = tx.send(Ok(line(&obj(vec![("type", Value::Str("done".into()))]))));
+    });
+    let mut response = Response::new(Body::from_stream(Lines(rx)));
+    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/x-ndjson; charset=utf-8"));
+    response
+}
+
+/// The stream's lines, as body chunks, as they are sent.
+struct Lines(tokio::sync::mpsc::UnboundedReceiver<Result<String, std::convert::Infallible>>);
+
+impl futures_core::Stream for Lines {
+    type Item = Result<String, std::convert::Infallible>;
+    fn poll_next(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Option<Self::Item>> {
+        self.0.poll_recv(cx)
+    }
+}
+
+/// `GET /local-ai/models` and `GET /local-ai/status`.
+async fn local_ai(app: &App, path: &str) -> Response {
+    let llm = &app.brain.llm;
+    if path == "/local-ai/models" {
+        return match llm.list_models().await {
+            Ok(models) => json(&obj(vec![("models", Value::List(models)), ("ollama_available", Value::Bool(true))])),
+            Err(Failure::Llm(_)) => json(&obj(vec![("models", Value::List(Vec::new())), ("ollama_available", Value::Bool(false))])),
+            Err(Failure::Crash(_)) => internal_error(),
+        };
+    }
+    let available = llm.is_available().await;
+    json(&obj(vec![
+        ("status", Value::Str(if available { "ok" } else { "degraded" }.to_string())),
+        ("provider", Value::Str("ollama".to_string())),
+        ("fallback_provider", Value::Null), // a Nous off the Grid has no cloud fallback
+    ]))
+}
+
+async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
+    let path = unquote(request.uri().path(), false);
+    let method = request.method().clone();
+    let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
+    if path == CHAT_ROUTE {
+        if method != Method::POST {
+            return method_not_allowed("POST");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        return chat(&app, request).await;
+    }
+    if path == CHAT_STREAM_ROUTE || path == CHAT_STOP_ROUTE {
+        if method != Method::POST {
+            return method_not_allowed("POST");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        if path == CHAT_STOP_ROUTE {
+            // Stop the running turn before its next tool (`request_chat_stop`); say whether one runs.
+            let running = app.streaming.load(std::sync::atomic::Ordering::SeqCst) > 0;
+            if running {
+                app.brain.chat_stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+            return json(&obj(vec![("stopping", Value::Bool(running))]));
+        }
+        return chat_stream(&app, request).await;
+    }
+    if LOCAL_AI_ROUTES.contains(&path.as_str()) {
+        if method != Method::GET && method != Method::HEAD {
+            return method_not_allowed("GET,HEAD");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        return local_ai(&app, &path).await;
+    }
+    if path == TOOLS_ROUTE {
+        if method != Method::GET && method != Method::HEAD {
+            return method_not_allowed("GET,HEAD");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        return json(&app.brain.local_tools().await);
+    }
+    if path == GRID_ROUTE {
+        if method != Method::GET && method != Method::HEAD {
+            return method_not_allowed("GET,HEAD");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        return json(&app.brain.local_grid().await);
+    }
+    if READ_ROUTES.contains(&path.as_str()) {
+        if method != Method::GET && method != Method::HEAD {
+            return method_not_allowed("GET,HEAD");
+        }
+    } else {
+        for (prefix, allowed) in LATER_ROUTES {
+            if !(path.len() > prefix.len() && path.starts_with(prefix) && !path[prefix.len()..].contains('/')) {
+                continue;
+            }
+            if method.as_str() != allowed && method != Method::HEAD {
+                return method_not_allowed("GET,HEAD");
+            }
+            // The secret first, as on every Python route; then say what is missing.
+            if !secret_ok {
+                return unauthorized();
+            }
+            return text(StatusCode::NOT_IMPLEMENTED, format!("501: {path} is not in the Rust Brain yet"));
+        }
+        return not_found();
+    }
+
+    if !secret_ok {
+        return unauthorized();
+    }
+    let query = request.uri().query();
+    let answer = match path.as_str() {
+        "/local/state" => app.brain.state(),
+        "/local/memory/recent" => memory_recent(&app.brain, memory_limit(query_get(query, "limit").as_deref())),
+        _ => {
+            let category = query_get(query, "category").unwrap_or_default();
+            if !category.is_empty() && !WIKI_CATEGORIES.contains(&category.as_str()) {
+                return text(StatusCode::BAD_REQUEST, format!("unknown category: {category}"));
+            }
+            wiki_pages(&app.brain, &category)
+        }
+    };
+    match answer {
+        Ok(value) => json(&value),
+        Err(_) => internal_error(),
+    }
+}
+
+fn obj(entries: Vec<(&str, Value)>) -> Value {
+    Value::Object(entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn memory_recent(brain: &Brain, limit: i64) -> Result<Value, Fault> {
+    let memories = brain.with_memory(|conn| store::recent_memories(conn, limit))?;
+    let out: Vec<Value> = memories
+        .into_iter()
+        .map(|m| {
+            obj(vec![
+                ("memory_type", Value::Str(m.memory_type)),
+                ("content", m.content),
+                ("importance", m.importance),
+                ("source_did", m.source_did),
+                ("location", m.location),
+                ("tick", m.tick),
+                ("created_at", Value::Str(m.created_at)),
+            ])
+        })
+        .collect();
+    Ok(obj(vec![("count", Value::Int(out.len() as i64)), ("memories", Value::List(out))]))
+}
+
+fn wiki_pages(brain: &Brain, category: &str) -> Result<Value, Fault> {
+    let pages = match &brain.db {
+        None => Vec::new(),
+        Some(db) => {
+            let db = db.lock().unwrap_or_else(|p| p.into_inner());
+            if category.is_empty() {
+                store::all_wiki_pages(&db.nous)?
+            } else {
+                store::wiki_pages_by_category(&db.nous, category)?
+            }
+        }
+    };
+    let out: Vec<Value> = pages
+        .into_iter()
+        .map(|p| {
+            obj(vec![
+                ("title", p.title),
+                ("category", Value::Str(p.category)),
+                ("content", p.content),
+                ("confidence", p.confidence),
+                ("source", p.source),
+                ("version", p.version),
+                ("updated_at", Value::Str(p.updated_at)),
+            ])
+        })
+        .collect();
+    Ok(obj(vec![("count", Value::Int(out.len() as i64)), ("pages", Value::List(out))]))
+}

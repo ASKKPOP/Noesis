@@ -1,7 +1,7 @@
 """
 brain/src/noesis_brain/wire/token_manager.py
 
-Phase 38 WIRE-02 — EdDSA JWT creation + proactive rotation.
+Phase 38 WIRE-02 — bearer JWT creation + proactive rotation (algorithm and kid: crypto/suite.py, D-PQC-02).
 
 Brain produces a short-lived JWT (24h) signed with the operator's Ed25519
 existence-key (PyNaCl SigningKey).  Grid verifies via jose.jwtVerify with
@@ -18,18 +18,12 @@ Token rotation policy:
 
 from __future__ import annotations
 
-import base64
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
-import jwt  # PyJWT
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import (
-    Encoding,
-    NoEncryption,
-    PrivateFormat,
-)
 from nacl.signing import SigningKey  # type: ignore[import]
+
+from noesis_brain.crypto import suite
 
 __all__ = ["TokenManager", "TokenRecord", "WireError"]
 
@@ -50,27 +44,13 @@ class TokenRecord:
     expires_at: int   # unix seconds
 
 
-def _signing_key_to_pem(signing_key: SigningKey) -> bytes:
-    """Convert a PyNaCl SigningKey to a PKCS8 PEM-encoded Ed25519 private key.
-
-    PyJWT accepts cryptography-library PEM bytes directly for algorithm="EdDSA".
-    """
-    seed: bytes = bytes(signing_key)  # 32-byte raw seed
-    private_key = Ed25519PrivateKey.from_private_bytes(seed)
-    return private_key.private_bytes(
-        encoding=Encoding.PEM,
-        format=PrivateFormat.PKCS8,
-        encryption_algorithm=NoEncryption(),
-    )
-
-
 def _b64url_no_pad(data: bytes) -> str:
     """Return base64url encoding without padding characters."""
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+    return suite.b64url(data)
 
 
 class TokenManager:
-    """Create and rotate EdDSA JWTs for Brain → Grid authentication.
+    """Create and rotate bearer JWTs for Brain → Grid authentication.
 
     Usage::
 
@@ -90,11 +70,13 @@ class TokenManager:
         civic_did: str,
         signing_key: SigningKey,
         clock: Optional[Callable[[], float]] = None,
+        pq_key: Any = None,
     ) -> None:
         self._existence_did = existence_did
         self._civic_did = civic_did
         self._signing_key = signing_key
-        self._pem_private: bytes = _signing_key_to_pem(signing_key)
+        # D-PQC-06: the ML-DSA-44 token key, once the Grid has bound it; tokens are then signed with it.
+        self._pq_key = pq_key
         self._clock: Callable[[], float] = clock if clock is not None else __import__("time").time
         self._current: Optional[TokenRecord] = None
 
@@ -114,7 +96,10 @@ class TokenManager:
             "exp": expires_at,
             "scope": "brain_wire",
         }
-        token_str: str = jwt.encode(payload, self._pem_private, algorithm="EdDSA")
+        token_str: str = (
+            suite.pq_sign_jwt(self._pq_key, payload) if self._pq_key is not None
+            else suite.sign_jwt(self._signing_key, payload)
+        )
         record = TokenRecord(token=token_str, issued_at=now, expires_at=expires_at)
         self._current = record
         return record
@@ -138,15 +123,6 @@ class TokenManager:
         return now >= record.expires_at - ROTATE_BEFORE_EXPIRY_SECONDS
 
     def public_jwk(self) -> dict:  # type: ignore[type-arg]
-        """Return the Ed25519 verify key as a JWK dict suitable for registration.
-
-        Format: {"kty": "OKP", "crv": "Ed25519", "x": "<b64url>", "alg": "EdDSA"}
-        where "x" is the 32-byte public key, base64url-encoded without padding.
-        """
-        raw_pub: bytes = bytes(self._signing_key.verify_key)  # 32 bytes
-        return {
-            "kty": "OKP",
-            "crv": "Ed25519",
-            "x": _b64url_no_pad(raw_pub),
-            "alg": "EdDSA",
-        }
+        """Return the verify key as a JWK dict suitable for registration (crypto/suite.py:
+        kty, crv, x, alg; "x" is the public key, base64url without padding)."""
+        return suite.public_jwk(self._signing_key)

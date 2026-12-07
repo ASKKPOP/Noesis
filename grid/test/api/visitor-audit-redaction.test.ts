@@ -71,18 +71,11 @@ describe('visitor audit trail — actor_did redaction by tier', () => {
     });
 
     it('civic-DID bearer request receives full actor_did', async () => {
-        // tryDid (preHandlers/tryDid.ts step 1b) resolves an ES256 JWT whose `sub` is a
+        // tryDid (preHandlers/tryDid.ts step 1b) resolves a session bearer whose `sub` is a
         // valid DID to the civic_member tier, which makes the trail return un-redacted
-        // (full) actor_did. Mint a real token signed with the Grid keypair.
-        const { SignJWT } = await import('jose');
-        const { keyPairPromise } = await import('../../src/api/portal/auth.js');
-        const { privateKey } = await keyPairPromise;
-        const token = await new SignJWT({})
-            .setProtectedHeader({ alg: 'ES256' })
-            .setSubject(CIVIC_DID)
-            .setIssuedAt()
-            .setExpirationTime('1h')
-            .sign(privateKey);
+        // (full) actor_did. Start a real session (an opaque id since D-PQC-04).
+        const { startSession } = await import('../../src/api/portal/auth.js');
+        const token = await startSession({ sub: CIVIC_DID }, 3600);
         const res = await app.inject({
             method: 'GET',
             url: '/api/v1/audit/trail',

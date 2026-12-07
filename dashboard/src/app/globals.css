@@ -7,8 +7,8 @@
  * Editorial portal theme tokens from nexus.eklotho.com/docs/design-theme-showcase.html
  */
 
-/* ── Google Fonts: Cormorant Garamond + Inter Tight + JetBrains Mono ── */
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@900&display=swap');
+/* ── Google Fonts: DM Sans + Inter Tight — the one font stack for every text (owner, 2026-12-05) ── */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 @import "tailwindcss";
 
@@ -29,8 +29,16 @@
 
     --spacing-firehose-row: 28px;
 
-    --font-family-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-    --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-sans: "DM Sans", "Inter Tight", sans-serif;
+    --font-family-sans: "DM Sans", "Inter Tight", sans-serif;
+    --font-family-mono: "DM Sans", "Inter Tight", sans-serif;
+    --font-mono: "DM Sans", "Inter Tight", sans-serif;
+    --font-serif: "DM Sans", "Inter Tight", sans-serif;
+}
+
+/* Code, numbers and form text use the same stack (one font everywhere). */
+code, pre, kbd, samp, input, textarea, select, button {
+    font-family: "DM Sans", "Inter Tight", sans-serif;
 }
 
 :root {
@@ -67,9 +75,9 @@ body {
     --bronze:       #8a6a3b;
     --rule:         rgba(11,18,32,0.12);
     --muted:        rgba(11,18,32,0.50);
-    --serif:        "Cormorant Garamond", Georgia, serif;
-    --sans-portal:  "Inter Tight", "Helvetica Neue", Arial, sans-serif;
-    --mono-portal:  "JetBrains Mono", ui-monospace, monospace;
+    --serif:        "DM Sans", "Inter Tight", sans-serif;
+    --sans-portal:  "DM Sans", "Inter Tight", sans-serif;
+    --mono-portal:  "DM Sans", "Inter Tight", sans-serif;
 
     font-family: var(--sans-portal);
     color: var(--ink);
@@ -90,6 +98,108 @@ body {
 
 .portal-theme .mono {
     font-family: var(--mono-portal);
+}
+
+/* ── System (administration) theme — the eKlotho EMR design ──────────── */
+/* system.<domain> (D-SITE-01). The one token set for every admin page:       */
+/* components/system/* read --sys-*; the older page tokens (--ink, --muted,  */
+/* --rule, --parchment, --bronze, --terracotta) map onto them.               */
+.system-theme {
+    --sys-terra:            #D97757;
+    --sys-terra-dark:       #C06640;
+    --sys-terra-tint:       #FFF0E8;
+    --sys-terra-text:       #A84A28;  /* terra cotta you may read: 4.6:1 on the page */
+    --sys-sidebar-bg:       #1E1C1A;
+    --sys-sidebar-text:     #C8C0B8;
+    --sys-sidebar-section:  #A89F96;
+    --sys-sidebar-hover:    #2A2826;
+    --sys-page-bg:          #FAF9F5;
+    --sys-card:             #FFFFFF;
+    --sys-border:           #E4E4E7;
+    --sys-radius:           0.45rem;
+    --sys-text:             #09090B;
+    --sys-text-2:           #52525B;
+    --sys-muted:            #6a6a73;
+    --sys-thead:            rgb(87 87 93);
+    --sys-danger:           #B91C1C;
+    --sys-warning:          #D97706;
+    --sys-info:             #3B82F6;
+    --sys-good:             #15803D;
+    --sys-unread:           #FFF8F1;
+    --sys-sans:             "DM Sans", "Inter Tight", sans-serif;
+    --sys-mono:             "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --ink:          var(--sys-text);
+    --muted:        var(--sys-muted);
+    --rule:         var(--sys-border);
+    --parchment:    var(--sys-card);
+    --bronze:       var(--sys-terra-text);
+    --terracotta:   var(--sys-danger);
+    --terracotta-2: var(--sys-terra);
+    --serif:        var(--sys-sans);
+    --sans-portal:  var(--sys-sans);
+    --mono-portal:  var(--sys-mono);
+
+    font-family: var(--sys-sans);
+    font-size: 14px;
+    color: var(--sys-text);
+    background: var(--sys-page-bg);
+    color-scheme: light;
+    font-feature-settings: "tnum";
+}
+.system-theme .sys-mono { font-family: var(--sys-mono); }
+/* Tailwind 4 draws an uncoloured border in currentColor; on the admin site it is the EMR's #E4E4E7.
+   In the base layer, so a border colour utility or an inline colour still wins. */
+@layer base {
+    .system-theme *, .system-theme ::before, .system-theme ::after { border-color: var(--sys-border); }
+}
+
+/* Focus: a 2px page-colour gap and a 4px terra ring on every control, keyboard only.
+   Drawers and modals render outside the shell, so their root carries .system-theme too. */
+.system-theme :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--sys-page-bg, #FAF9F5), 0 0 0 4px var(--sys-terra, #D97757);
+    border-radius: 4px;
+}
+
+/* Tables: one dark header everywhere. */
+.system-theme thead th {
+    background: var(--sys-thead);
+    color: #FFFFFF;
+}
+.system-theme thead th > button { color: inherit; }
+
+/* Mobile: a DataTable becomes stacked cards, each cell labelled by its column. */
+@media (max-width: 767px) {
+    .system-theme table.sys-cards,
+    .system-theme table.sys-cards tbody { display: block; border: 0; }
+    .system-theme table.sys-cards thead { display: none; }
+    .system-theme table.sys-cards tr {
+        display: block; border: 1px solid var(--sys-border); border-radius: 0.5rem;
+        padding: 0.25rem 0; margin-bottom: 0.75rem; background: var(--sys-card);
+    }
+    .system-theme table.sys-cards td {
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+        text-align: right; border: 0; padding: 0.375rem 0.75rem;
+    }
+    .system-theme table.sys-cards td::before {
+        content: attr(data-label); flex: 0 0 auto; text-align: left; font-size: 11px; font-weight: 600;
+        text-transform: uppercase; letter-spacing: 0.03em; color: var(--sys-muted); font-family: var(--sys-sans);
+    }
+    .system-theme table.sys-cards td:not([data-label])::before,
+    .system-theme table.sys-cards td[data-label='']::before { content: none; }
+    .system-theme table.sys-cards td:empty { display: none; }
+}
+
+/* Touch: 44px targets under a coarse pointer (a mouse keeps the dense layout). */
+@media (pointer: coarse) {
+    .system-theme :where(button, select, summary, [role="button"], [role="menuitem"]) {
+        min-height: 44px;
+        min-width: 44px;
+    }
+    .system-theme :where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea) {
+        min-height: 44px;
+    }
 }
 
 /* ── Sidebar layout ──────────────────────────────────────────────────────── */

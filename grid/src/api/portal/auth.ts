@@ -1,13 +1,13 @@
 /**
- * Portal auth routes — SIWE authentication, JWT issuance.
+ * Portal auth routes — SIWE and email sign-in; sessions are opaque ids (D-PQC-04).
  *
  * Phase 22 WEB3-01 through WEB3-06.
  *
  * Routes:
  *   GET  /api/v1/portal/auth/nonce   — fresh nonce (5-min TTL)
- *   POST /api/v1/portal/auth/verify  — SIWE verify → JWT cookie
- *   POST /api/v1/portal/auth/logout  — clear JWT cookie
- *   GET  /api/v1/portal/auth/me      — current user from JWT
+ *   POST /api/v1/portal/auth/verify  — SIWE verify → session cookie
+ *   POST /api/v1/portal/auth/logout  — end the session, clear the cookie
+ *   GET  /api/v1/portal/auth/me      — current user from the session
  *
  * NOTE: server.ts must register @fastify/cookie before these routes are called.
  * This is handled in buildServerWithHub via: import fastifyCookie from '@fastify/cookie';
@@ -17,7 +17,7 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { SiweMessage } from 'siwe';
-import { SignJWT, jwtVerify, generateKeyPair } from 'jose';
+import { createSession, readSession, revokeSession, SESSION_TTL_S, type SessionClaims } from './session-store.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { HumanRecord } from '../../human/types.js';
@@ -27,6 +27,7 @@ import { appendPortalAuthLogin } from '../../audit/append-portal-auth-login.js';
 import { appendPortalAuthRegister } from '../../audit/append-portal-auth-register.js';
 import { registerOAuthStubRoutes } from './oauth-stub.js';
 import { registerGoogleSignInRoute } from './google-signin.js';
+import { verifySiwe } from '../../crypto/ethereum.js';
 import type { FastifyReply } from 'fastify';
 
 const scryptAsync = promisify(scrypt);
@@ -97,26 +98,31 @@ const NONCE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 /** In-memory nonce store. Key = nonce string, Value = created timestamp (ms). */
 const nonceMap = new Map<string, number>();
 
-/** ES256 key pair — generated once at module load (WEB3-03). Exported for wallet route JWT verification. */
-export const keyPairPromise = generateKeyPair('ES256');
+/**
+ * Start a Portal session (24 h) for `claims` and return its cookie value: an opaque id the Grid
+ * looks up, nothing signed (D-PQC-04, P-SESSION-01..03; see session-store.ts).
+ */
+export async function startSession(claims: SessionClaims, ttlS: number = SESSION_TTL_S): Promise<string> {
+    return createSession(claims, ttlS);
+}
+
+/** The claims of a live Portal session (P-SESSION-01/02). Throws when the token is not one. */
+export async function verifySession(token: unknown): Promise<{ payload: SessionClaims & { iat: number; exp: number } }> {
+    return readSession(token);
+}
 
 /**
- * Set the Portal session cookie for `human` — the same ES256 JWT (24 h) and cookie the email
+ * Set the Portal session cookie for `human` — the same session (24 h) and cookie the email
  * and SIWE paths issue. Used by Google sign-in (google-signin.ts).
  */
 export async function issuePortalSession(reply: FastifyReply, human: HumanRecord, gridName: string): Promise<void> {
-    const { privateKey } = await keyPairPromise;
-    const token = await new SignJWT({
+    const token = await startSession({
         did: human.did,
         eth_address: human.eth_address,
         grid_name: gridName,
         region: human.region,
         created_at: human.created_at.toISOString(),
-    })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('24h')
-        .sign(privateKey);
+    });
     reply.setCookie(COOKIE_NAME, token, {
         httpOnly: true,
         sameSite: 'strict',
@@ -201,7 +207,8 @@ export function registerPortalAuthRoutes(
 
         let verifyResult: Awaited<ReturnType<typeof siweMessage.verify>>;
         try {
-            verifyResult = await siweMessage.verify({ signature, nonce, ...(allowedDomains ? { domain: siweMessage.domain } : {}) });
+            // D-PQC-10: only a signature form of the `ethereum-message` set reaches siwe (P-ALGSET-01).
+            verifyResult = await verifySiwe(siweMessage, { signature, nonce, ...(allowedDomains ? { domain: siweMessage.domain } : {}) });
         } catch {
             return reply.status(401).send({ error: 'invalid_signature' });
         }
@@ -261,19 +268,14 @@ export function registerPortalAuthRoutes(
             tick: services.clock.state.tick,
         });
 
-        // Issue JWT (ES256, 24h, WEB3-03).
-        const { privateKey } = await keyPairPromise;
-        const token = await new SignJWT({
+        // Start the session (24h, WEB3-03; an opaque id since D-PQC-04).
+        const token = await startSession({
             did: human.did,
             eth_address: human.eth_address,
             grid_name: gridName,
             region: human.region,                        // NEW — per D-03/D-07
             created_at: human.created_at.toISOString(), // NEW — per D-07
-        })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuedAt()
-            .setExpirationTime('24h')
-            .sign(privateKey);
+        });
 
         reply.setCookie(COOKIE_NAME, token, {
             httpOnly: true,
@@ -293,7 +295,9 @@ export function registerPortalAuthRoutes(
     });
 
     // POST /api/v1/portal/auth/logout
-    app.post('/api/v1/portal/auth/logout', async (_req, reply) => {
+    app.post('/api/v1/portal/auth/logout', async (req, reply) => {
+        // P-SESSION-03: signing out ends the session on the Grid, not only in this browser.
+        await revokeSession((req.cookies as Record<string, string | undefined>)[COOKIE_NAME]);
         reply.clearCookie(COOKIE_NAME, { path: '/' });
         return reply.send({ ok: true });
     });
@@ -350,18 +354,13 @@ export function registerPortalAuthRoutes(
             tick: services.clock.state.tick,
         });
 
-        const { privateKey } = await keyPairPromise;
-        const token = await new SignJWT({
+        const token = await startSession({
             did: human.did,
             eth_address: human.eth_address,
             grid_name: gridName,
             region: human.region,
             created_at: human.created_at.toISOString(),
-        })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuedAt()
-            .setExpirationTime('24h')
-            .sign(privateKey);
+        });
 
         reply.setCookie(COOKIE_NAME, token, {
             httpOnly: true,
@@ -419,18 +418,13 @@ export function registerPortalAuthRoutes(
             tick: services.clock.state.tick,
         });
 
-        const { privateKey } = await keyPairPromise;
-        const token = await new SignJWT({
+        const token = await startSession({
             did: human.did,
             eth_address: human.eth_address,
             grid_name: gridName,
             region: human.region,
             created_at: human.created_at.toISOString(),
-        })
-            .setProtectedHeader({ alg: 'ES256' })
-            .setIssuedAt()
-            .setExpirationTime('24h')
-            .sign(privateKey);
+        });
 
         reply.setCookie(COOKIE_NAME, token, {
             httpOnly: true,
@@ -461,8 +455,7 @@ export function registerPortalAuthRoutes(
             return reply.status(401).send({ error: 'not_authenticated' });
         }
         try {
-            const { publicKey } = await keyPairPromise;
-            const { payload } = await jwtVerify(token, publicKey);
+            const { payload } = await verifySession(token);
 
             // Phase 26 ONBOARD-04: query onboarding_goal to derive onboarded boolean.
             // Fail-safe: DB unavailability returns onboarded: false rather than 503.
@@ -530,8 +523,7 @@ export function registerPortalAuthRoutes(
         if (!token) return reply.status(401).send({ error: 'not_authenticated' });
         let did: unknown;
         try {
-            const { publicKey } = await keyPairPromise;
-            const { payload } = await jwtVerify(token, publicKey);
+            const { payload } = await verifySession(token);
             did = payload['did'];
         } catch {
             return reply.status(401).send({ error: 'invalid_token' });

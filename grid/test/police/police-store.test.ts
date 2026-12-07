@@ -4,7 +4,8 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import { PoliceStore } from '../../src/police/police-store.js';
+import { PoliceStore, ChargeNotConvictedError } from '../../src/police/police-store.js';
+import { makePoliceDb } from '../helpers/police-db.js';
 import { AuditChain } from '../../src/audit/chain.js';
 
 function pool(rows: unknown[] = []): Pool {
@@ -78,16 +79,29 @@ describe('PoliceStore.fileCharges (POL-03)', () => {
 });
 
 describe('PoliceStore.recordSanction (POL-04)', () => {
-    it('inserts the sanction, marks the charge executed, emits police.sanction_executed', async () => {
-        const p = pool(); const audit = new AuditChain();
-        const id = await new PoliceStore(p, audit).recordSanction({
+    it('claims the convicted charge, inserts the sanction, emits police.sanction_executed', async () => {
+        const db = makePoliceDb(); const audit = new AuditChain();
+        db.seedCharge({ charge_id: CHG, accused: ACCUSED, sanction: 'warning', status: 'convicted' });
+        const id = await new PoliceStore(db.pool, audit).recordSanction({
             gridName: 'genesis', chargeId: CHG, accusedDid: ACCUSED, sanctionType: 'warning', tick: 9,
         });
         expect(id).toMatch(/^[0-9a-f-]{36}$/i);
-        const calls = (p.query as ReturnType<typeof vi.fn>).mock.calls;
-        expect(calls.some((c) => /INSERT INTO police_sanctions/i.test(c[0]))).toBe(true);
-        expect(calls.some((c) => /UPDATE police_charges SET status = 'executed'/i.test(c[0]))).toBe(true);
+        expect(db.sanctions.size).toBe(1);
+        expect(db.charges.get(CHG)?.status).toBe('executed');
         expect((audit.query({ eventType: 'police.sanction_executed' })[0].payload as Record<string, unknown>).sanction_type).toBe('warning');
+    });
+    it('🔒 P-POLICE-04: on a charge that is not convicted it writes nothing and throws ChargeNotConvictedError', async () => {
+        for (const status of ['filed', 'acquitted', 'executed']) {
+            const db = makePoliceDb(); const audit = new AuditChain();
+            db.seedCharge({ charge_id: CHG, accused: ACCUSED, sanction: 'exile', status });
+            await expect(new PoliceStore(db.pool, audit).recordSanction({
+                gridName: 'genesis', chargeId: CHG, accusedDid: ACCUSED, sanctionType: 'exile', tick: 9,
+            })).rejects.toBeInstanceOf(ChargeNotConvictedError);
+            expect(db.sanctions.size).toBe(0);
+            expect(db.register.size).toBe(0);
+            expect(db.charges.get(CHG)?.status).toBe(status);
+            expect(audit.query({ eventType: 'police.sanction_executed' })).toHaveLength(0);
+        }
     });
 });
 
@@ -99,10 +113,5 @@ describe('PoliceStore appeals (POL-04 tail) — no broadcast event (+0)', () => 
         expect(id).toMatch(/^[0-9a-f-]{36}$/i);
         expect((p.query as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/INSERT INTO police_appeals/i);
         expect(audit.query({}).length).toBe(0); // appeals are private — no broadcast
-    });
-    it('resolveAppeal flips status (overturned/upheld)', async () => {
-        const p = pool();
-        await new PoliceStore(p, new AuditChain()).resolveAppeal('genesis', 'a1', true, 12);
-        expect((p.query as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/UPDATE police_appeals SET status = \?/i);
     });
 });

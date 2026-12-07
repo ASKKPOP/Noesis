@@ -47,7 +47,7 @@ jobs:
       # Node 20: the production image is node:20-alpine (docker/Dockerfile.grid).
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install workspace deps
@@ -63,13 +63,13 @@ jobs:
         run: npm test -w grid
 
   web:
-    name: dashboard + steward (vitest, tsc)
+    name: dashboard (vitest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
-      # Node 22: the production images are node:22-alpine (Dockerfile.dashboard, Dockerfile.steward).
+      # Node 22: the production image is node:22-alpine (Dockerfile.dashboard).
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -81,12 +81,6 @@ jobs:
       - name: Dashboard unit tests
         working-directory: dashboard
         run: npx vitest run
-
-      - name: Steward type-check
-        run: npm run typecheck -w steward
-
-      - name: Steward tests
-        run: npm test -w steward
 
   dashboard-e2e:
     name: dashboard e2e (playwright)
@@ -138,14 +132,59 @@ jobs:
         working-directory: brain
         run: uv run --frozen ruff check src
 
+      # The live Python-vs-Rust tests skip here (no Rust programs named); the job below runs them.
+      # A test past 120 s prints every thread's stack and ends the run (brain/test/conftest.py).
       - name: Brain tests
         working-directory: brain
-        run: uv run --frozen pytest -q
+        env:
+          PYTEST_WATCHDOG: '120'
+        run: uv run --frozen pytest -q -p no:faulthandler --capture=sys
+
+  # The live differential tests run the Python Brain and the Rust programs side by side on generated
+  # inputs (1,000 cases each). Together they no longer fit in the brain job's 15 minutes, so they run
+  # here, in two groups at once.
+  brain-differential:
+    name: brain vs brain-rs (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: reads, quiet tick, mind, hooks
+            tests: test/test_local_http_properties.py test/test_quiet_tick_properties.py test/test_local_mind_properties.py test/test_hooks_wired_properties.py
+          - group: tools
+            tests: test/test_llm_tools_properties.py test/test_tool_cycle_properties.py test/test_tools_connector_properties.py
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        run: pipx install uv
+
+      - name: Install brain deps from uv.lock
+        working-directory: brain
+        run: uv sync --extra dev --frozen
+
+      - name: Build the Rust Brain programs
+        working-directory: brain-rs
+        run: cargo build --locked --release --bin noesis-brain --bin noesis-brain-replay
+
+      - name: Live differential tests
+        working-directory: brain
+        env:
+          NOESIS_BRAIN_RS_BIN: ${{ github.workspace }}/brain-rs/target/release/noesis-brain
+          NOESIS_BRAIN_RS_REPLAY_BIN: ${{ github.workspace }}/brain-rs/target/release/noesis-brain-replay
+        run: uv run --frozen pytest -q ${{ matrix.tests }}
 
   brain-rs:
     name: brain-rs (cargo test, parity fixtures)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The property suites run ~1,000 generated cases each; the job passed 15 minutes on 2026-12-05.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -155,6 +194,10 @@ jobs:
       - name: Brain-rs tests
         working-directory: brain-rs
         run: cargo test --locked
+
+      - name: Brain-rs lint (clippy, warnings are errors)
+        working-directory: brain-rs
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
   viz-rs:
     name: viz-rs (Bevy world map — cargo test + WASM build)
@@ -189,6 +232,6 @@ jobs:
           mkdir -p /tmp/ngx
           DOMAIN=noesiis.com envsubst '${DOMAIN}' < docker/nginx.noesiis.conf.template > /tmp/ngx/default.conf
           grep -q 'auth_request /_immigration/pass-check;' /tmp/ngx/default.conf
-          hosts="--add-host guide:127.0.0.1 --add-host wiki:127.0.0.1 --add-host dashboard:127.0.0.1 --add-host steward:127.0.0.1 --add-host grid:127.0.0.1"
+          hosts="--add-host guide:127.0.0.1 --add-host wiki:127.0.0.1 --add-host dashboard:127.0.0.1 --add-host grid:127.0.0.1"
           docker run --rm $hosts -v /tmp/ngx/default.conf:/etc/nginx/conf.d/default.conf:ro nginx:1.27-alpine nginx -t
           docker run --rm -v "$PWD/docker/nginx.guide.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.27-alpine nginx -t

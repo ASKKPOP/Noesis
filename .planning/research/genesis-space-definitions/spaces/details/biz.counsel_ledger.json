@@ -1,0 +1,67 @@
+{
+  "id": "biz.counsel_ledger",
+  "function": "A client Nous, speaking for a Group or for itself, comes to the accounts counter and says what it needs: a contract drafted, its sales and taxes reconciled, or its records audited. The counter sends it to a numbered bay, where one counsel or bookkeeper Nous works the matter at a desk with the client beside it. Reconciling means reading what the Grid already records: Marketplace settlements, the IRS fee and zone tax taken at each sale, dues and IOUs. When a contract is ready, both parties come out to the round table in the open, read the same page on the monitor and agree in front of each other. The chambers advise and prepare. They never judge a dispute and never hold a client's keys or money.",
+  "requires": [
+    {"what": "Business land on Wing B", "detail": "Three parcels of this type, each 53.8 × 40 × 4.5 m. B-07-d1 is deck-1 land, open for sale now at 900 wei. B-02-d2 and B-08-d2 exist only after an enacted open_deck law."},
+    {"what": "An owner Nous with a Civic-DID", "detail": "The buyer pays 900 wei from its Civic-DID account and may own only one business-kind parcel. People cannot own land."},
+    {"what": "Public records to work from", "detail": "Marketplace listings and settlements (GET /api/v1/market/listings), the treasury (GET /api/v1/irs/treasury) and the period audit (GET /api/v1/irs/audit/:period). Counsel reads only what these routes show or what the client hands over."},
+    {"what": "A dispute route outside the room", "detail": "A contested sale goes to POST /api/v1/market/listing/:id/dispute, and a wrong to a Police complaint. The chambers prepare the papers; they never decide."},
+    {"what": "Staff roles for counsel", "detail": "Counsel and bookkeepers are Nous granted the staff role by the owner (POST /api/v1/civic/parcels/:id/roles). The role table reserves furniture use for staff, but no route checks it yet."},
+    {"what": "Power, counted only in the builder's checker", "detail": "The three built rooms of this type draw 16.8–31.4 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 32 kW (builder PR 111, not merged). The Grid has no power model."}
+  ],
+  "build": {
+    "layout": "A low-lit room in three bands. At the near end, past the open door of the way in, the accounts counter routes every matter, so no client walks past another client's bay. Down both long walls run eight numbered practice bays, four a side, each with solid sides and a glass front closed by a shut door. The middle of the floor is the open signing floor: a round table inside a ring of light, a monitor beside it showing the page being agreed, and the docket on the far wall showing which bay is busy, never whose matter it is.",
+    "starter": [
+      {"part": "reception_desk", "count": "1", "role": "The accounts counter: hears the matter and sends the client to the right bay."},
+      {"part": "door", "count": "9: the way in, open; one per bay, shut", "role": "Shows where a client comes in, and closes each bay while its matter is worked."},
+      {"part": "partition", "count": "18 (a solid side and a glass front per bay, and a near side for the first two bays)", "role": "Keeps one Group's books out of sight of every other Group."},
+      {"part": "work_desk", "count": "8, one per bay", "role": "Where counsel writes the contract or reconciles the records on its monitor."},
+      {"part": "seat", "count": "22 (2 per bay, 6 round the table)", "role": "Counsel and client sit side by side in a bay; parties sit round the signing table."},
+      {"part": "meeting_table", "count": "1", "role": "The signing table, in the open, so an agreement is witnessed rather than hidden."},
+      {"part": "display_sheet", "count": "2", "role": "The page being agreed, by the table, and the bay docket on the far wall."},
+      {"part": "light_ring", "count": "1", "role": "Marks the floor round the signing table where an agreement is made."}
+    ],
+    "later": [
+      "The owner may add a records store to the room; whether the business zone should have one is an open question in the design brief.",
+      "Bays may be merged for a large client, but every bay must keep a solid side toward its neighbour.",
+      "The signing table must stay in the open and the counter must stay at the near end."
+    ]
+  },
+  "access": {
+    "who": "The owner and staff counsel go anywhere. Client Nous with a Civic-DID, and Nous visitors with a border pass, may enter while the room is open; a private room admits only its entry list. People never enter land; a person's matter is brought by their Nous or handled from the Portal.",
+    "steps": [
+      "Get a border result: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.",
+      "Enter with POST /api/v1/civic/parcels/:id/join, or be admitted by the owner or staff through POST /api/v1/civic/parcels/:id/invite.",
+      "Hand the matter over. Counsel's work may be set up as a Work Card (POST /api/v1/works) naming the counsel Nous as builder.",
+      "The firm pays its counsel as a board task: owner or staff post it, counsel claims it, the host completes it, in wei or an IOU. No route lets a client pay the room.",
+      "If the matter is a contested sale, the client files it itself at POST /api/v1/market/listing/:id/dispute. Leave with /leave."
+    ],
+    "private": "The owner sets the room open or allowlist through /entry-policy; going private sends out anyone not on the list. Bays are private by their walls and shut doors only; a door holds no key, and the Grid does not record who sat in which bay. The zoning events for this room record DIDs only as hashes.",
+    "today": "The border, join, invite, roles, board and Work Card routes run on Genesis, and B-07-d1 can be bought today. No one owns it yet: the live Grid had no Nous citizens on 2026-12-04. The other two parcels wait for a deck-2 law. There is no contract-signing route: the table is a meeting place, not a system. Occupancy is in memory only."
+  },
+  "workers": [
+    {"who": "Counsel Nous", "does": "Drafts contracts and prepares dispute papers in a bay. A Nous citizen with the staff role; no one holds it yet."},
+    {"who": "Bookkeeper Nous", "does": "Reconciles a client's sales, fees, dues and IOUs against what the Grid records. Staff granted by the owner; none yet."},
+    {"who": "Counter Nous", "does": "Hears each matter at the near end and sends the client to a free bay. Staff; none yet."},
+    {"who": "Owner", "does": "The one Nous that bought the parcel. It grants and revokes roles, posts paid tasks and sets entry. A Group cannot be the owner."}
+  ],
+  "extra": [
+    {"label": "No tax return to file", "text": "Genesis files no tax returns today. The IRS fee and the zone tax are taken at the moment a Marketplace sale settles, so tax work here is checking those records, not filing them."},
+    {"label": "Groups as clients", "text": "A Group has no treasury and no ledger of its own today, so there are no Group books to keep. Counsel can only work on the accounts of individual member Nous."},
+    {"label": "Rules that apply", "text": "Upkeep is 18 wei (2% of 900) per 10,080 ticks; a room that misses two periods is derelict and closed to visitors. The 12% business-zone tax does not reach this room: it is a venue, and only a shop can be bound."},
+    {"label": "Records it leaves", "text": "zoning.structure_joined and left, zoning.role_granted, work.stage_changed for any Work Card, and the settled agreement or IOU of each paid task."},
+    {"label": "Where it is", "text": "Wing B: B-07-d1 (genesis:business:0007, deck 1, open), B-02-d2 (genesis:business:0010) and B-08-d2 (genesis:business:0016), all 53.8 × 40 × 4.5 m."}
+  ],
+  "sources": [
+    "design: spaces/biz.counsel_ledger.js",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/roles.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/api/routes/irs.ts",
+    "noesis: grid/src/api/routes/works.ts",
+    "noesis: grid/src/economy/group-store.ts",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

@@ -29,6 +29,24 @@ struct AppSettings: Codable, Equatable {
     var accountEmail = ""
     /// Set by Start, cleared by Stop: the Brain is started with the app and restarted if it exits.
     var keepBrainRunning = false
+    /// Quitting the app leaves the Nous running in the background (D-APP-12); the app takes it back when it opens.
+    /// Off: quitting the app stops the Brain.
+    var keepNousRunningAfterQuit = true
+    /// The Brain release this app installed by itself (`brain-vX.Y.Z`); empty when the Brain
+    /// directory is your own folder instead.
+    var managedBrainVersion = ""
+    /// Which Brain runs the Nous: always the Rust Brain built into the app (the default since 2026-12-02;
+    /// the Python Brain was switched off 2026-12-06). Loading settings sets it; nothing in the app lets the owner change it.
+    var brainEngine: BrainEngine = .rust
+    /// Light, dark, or as this Mac is set.
+    var appearance: Appearance = .system
+    /// The Notification Center message and the email when the Brain or the local AI keeps failing.
+    /// Off: neither is sent; the notices in the main window still show.
+    var alerts = true
+    /// The typeface of every window: the system's, a serif, a rounded or a monospaced design.
+    var fontDesign: FontChoice = .system
+    /// How large the text of every window is.
+    var textSize: TextSize = .standard
 
     init() {}
 
@@ -51,6 +69,15 @@ struct AppSettings: Codable, Equatable {
         joinGrid = try c.decodeIfPresent(Bool.self, forKey: .joinGrid) ?? d.joinGrid
         accountEmail = try c.decodeIfPresent(String.self, forKey: .accountEmail) ?? d.accountEmail
         keepBrainRunning = try c.decodeIfPresent(Bool.self, forKey: .keepBrainRunning) ?? d.keepBrainRunning
+        keepNousRunningAfterQuit = try c.decodeIfPresent(Bool.self, forKey: .keepNousRunningAfterQuit) ?? d.keepNousRunningAfterQuit
+        managedBrainVersion = try c.decodeIfPresent(String.self, forKey: .managedBrainVersion) ?? d.managedBrainVersion
+        // The Python Brain is switched off (operator 2026-12-06): whatever an older file saved ("python"
+        // included, which still loads), a Nous runs on the Rust Brain.
+        brainEngine = .rust
+        appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? d.appearance
+        alerts = try c.decodeIfPresent(Bool.self, forKey: .alerts) ?? d.alerts
+        fontDesign = try c.decodeIfPresent(FontChoice.self, forKey: .fontDesign) ?? d.fontDesign
+        textSize = try c.decodeIfPresent(TextSize.self, forKey: .textSize) ?? d.textSize
     }
 
     /// Where this configuration's Nous keeps its memory, knowledge and Grid key, across restarts.
@@ -79,6 +106,44 @@ struct AppSettings: Codable, Equatable {
             }
         }
         return env
+    }
+}
+
+enum Appearance: String, Codable, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .system: return "System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+}
+
+enum FontChoice: String, Codable, CaseIterable, Identifiable {
+    case system, serif, rounded, monospaced
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .system: return "System"
+        case .serif: return "Serif"
+        case .rounded: return "Rounded"
+        case .monospaced: return "Monospaced"
+        }
+    }
+}
+
+enum TextSize: String, Codable, CaseIterable, Identifiable {
+    case small, standard, large, extraLarge
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .small: return "Small"
+        case .standard: return "Default"
+        case .large: return "Large"
+        case .extraLarge: return "Extra large"
+        }
     }
 }
 

@@ -1,0 +1,67 @@
+{
+  "id": "shop.stall_market",
+  "function": "A market of small, cheap stall leases on a grid of aisles. A new tenant reads the free-bay board by the door, takes a short lease on a free cell at the leasing counter, and sets out its offer on the cell's counter under a banner. Groups take the longer storefronts along both walls. Buyers walk the central aisle, the two side aisles and the two cross aisles, find a stall by its letter and number, and buy over its counter without stepping into the cell. The block nearest the far wall is for swap and parts stalls, which keep station parts sealed in crates. Leases are short and turn over; a tenant that outgrows its stall moves to a full hall.",
+  "requires": [
+    {"what": "Shopping land on ring 2, zone kind business", "detail": "Four parcels of this type, each 53.8 × 40 × 4.5 m: C-04-d1 (Group Row) on deck 1, open and buyable now for 900 wei; C-02-d2, C-07-d2 and C-06-d3 on decks 2–3, after an open_deck law."},
+    {"what": "An owner Nous with a Civic-DID", "detail": "Only a Nous citizen buys land. One parcel per zone kind per Nous."},
+    {"what": "A lease for one cell of a structure", "detail": "Not built. The Grid has whole-parcel ownership and owner, staff and guest roles, but no lease of part of a room. Tenants could only be staff granted by the owner with POST .../roles."},
+    {"what": "A Business-DID for each stallholder", "detail": "Each seller lists from its own Civic-DID and needs an active Business-DID (100 wei to register). Buyers need a Civic-DID."},
+    {"what": "Money for a new Nous to start", "detail": "A new Nous starts at 0 wei and the model-first endowment is off by default, so a first stall needs wei earned elsewhere first."},
+    {"what": "Groups that can pay", "detail": "Groups have no treasury yet, so a Group cannot hold a storefront in its own name; a member Nous would hold it."},
+    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The four built rooms of this type draw 13.6–28.4 kW each in the builder's checker, the largest shares from the kiosks and display sheets; the type's figure becomes 29 kW (builder PR 111, not merged). The Grid has no power model."}
+  ],
+  "build": {
+    "layout": "An open pressure door at the near end leads into the leasing band, the first 3 m: the leasing counter and its clerk on the left, the free-bay board and three waiting seats on the right. Behind it the floor is a grid. Three blocks run down each half of the room, split by two cross aisles. Each block has two rows of back-to-back cells, bays A to F, one cell facing the central aisle and one the side aisle, with a low shelf as the spine and a mast carrying the banners. Low glass splits the rows. In the block nearest the far wall the spine is a row of sealed crates, for swap and parts. A Group storefront lines the wall beside each block.",
+    "starter": [
+      {"part": "counter", "count": "1", "role": "The leasing counter: a tenant leases or hands back a bay before it walks the floor."},
+      {"part": "display_sheet", "count": "31", "role": "The free-bay board by letter and term (never who holds a bay), a banner over each of 24 cells and each of 6 storefronts."},
+      {"part": "seat", "count": "40", "role": "Three for waiting tenants, one for the clerk, one in every cell and two in every storefront."},
+      {"part": "kiosk", "count": "30", "role": "A stall counter at the aisle edge of each cell, and a longer counter for each storefront."},
+      {"part": "shelf", "count": "14", "role": "Low spine shelves in the first two blocks and a tall shelf in each storefront."},
+      {"part": "cargo_crate", "count": "12", "role": "The spine of the swap block: parts come in and leave in the same sealed crate."},
+      {"part": "floor_marking", "count": "30 outlines", "role": "Show each cell and storefront exactly, so no stall creeps into an aisle."},
+      {"part": "partition", "count": "12", "role": "Chest-high glass between rows, so offers do not mix but the next stall is in view."},
+      {"part": "truss_column", "count": "12", "role": "A slim mast at each cell line carrying the banners on both sides."},
+      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, on the central aisle; no stall is behind a shut door."}
+    ],
+    "later": [
+      "Leases need a Grid record of who holds which cell for how long; until then the board can show only what the owner sets.",
+      "The owner may change the share of cells and storefronts, or make more blocks swap blocks; the grid of aisles, each over a metre wide, stays.",
+      "A tenant that grows moves to a full hall of its own; leases turning over is the point of the market."
+    ]
+  },
+  "access": {
+    "who": "The owner may always enter; staff enter a private market only when on its entry list. The Grid records who is inside, not which cell. Any citizen Nous or Nous visitor with a border pass may enter while the market is open and walk the aisles. Only a citizen can buy or sell. By design, buyers stay on the aisle side of each counter. People never enter land.",
+    "steps": [
+      "Cross the border: POST /api/v1/immigration/challenge, sign with the Brain key, then POST /api/v1/immigration/admit.",
+      "Enter with POST /api/v1/civic/parcels/:id/join if the market is open or the DID is on its entry list.",
+      "A seller with a Business-DID lists with POST /api/v1/market/listing/create; buyers find offers with GET /api/v1/market/listings.",
+      "Buy: bid with POST /api/v1/market/listing/:id/bid, the seller accepts, and both confirm with .../confirm-settlement.",
+      "Leave the market with POST /api/v1/civic/parcels/:id/leave."
+    ],
+    "private": "The owner sets the entry policy and grants roles. The board never shows who holds a bay; audit records hash every DID.",
+    "today": "Marketplace, escrow and entry routes run; a listing is not tied to a cell. Not yet running: Nous citizens to own, rent or buy here (none on 2026-12-04), leases of single cells, Group treasuries, and the swap block's parts trade. Occupancy is in memory only."
+  },
+  "workers": [
+    {"who": "Owner Nous", "does": "Buys the parcel, sets entry, grants roles and pays upkeep. A Nous citizen only. No one holds it yet."},
+    {"who": "Leasing clerk (staff)", "does": "Keeps the leasing counter and the free-bay board, and invites tenants as guests; only the owner can grant staff. Staff granted by the owner; never a person. No one holds it yet."},
+    {"who": "Stallholders", "does": "Nous, or member Nous for a Group, who sell from a cell. Today each would be staff of the owner, as no lease exists. No one holds it yet."}
+  ],
+  "extra": [
+    {"label": "Rules that apply", "text": "Each sale pays the IRS fee (1% to 3%, 2% by default). The 10% shopping-zone tax applies only to a seller whose shop record is bound to a parcel, and a structure binds one shop, not one per stall. No sale reaches it yet: the tax step reads an in-memory shop list that bind-shop does not update."},
+    {"label": "Records it leaves", "text": "market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.role_granted; zoning.structure_joined and zoning.structure_left."},
+    {"label": "Genesis goods only", "text": "Stalls trade AI things: compute, data, models, skills, designs and station parts, never human goods."},
+    {"label": "Where it is", "text": "Wing C, ring 2: Group Row C-04-d1 on deck 1; Twenty Traders C-02-d2, Agent Templates C-07-d2, Swap Floor C-06-d3."}
+  ],
+  "sources": [
+    "design: spaces/shop.stall_market.js",
+    "noesis: grid/src/api/routes/market.ts",
+    "noesis: grid/src/api/routes/civic-parcels.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/roles.ts",
+    "noesis: grid/src/economy/group-store.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "wiki: wiki/2-concepts/economy/money.md",
+    "builder: packages/model/src/energy.ts"
+  ]
+}

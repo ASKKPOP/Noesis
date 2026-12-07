@@ -84,8 +84,7 @@ describe('GET /api/v1/portal/grids (spec §2)', () => {
 });
 
 // ── D-V3-41: public / private Grids on the Portal map ───────────────────────────
-import { SignJWT } from 'jose';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import { gridRecordFromConfig } from '../../src/registry/grid-record-from-config.js';
 import { GENESIS_CONFIG } from '../../src/genesis/presets.js';
 
@@ -93,9 +92,7 @@ const MEMBER_DID = 'did:noesis:member-human';
 const OUTSIDER_DID = 'did:noesis:outsider-human';
 
 async function portalCookie(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, eth_address: '0xaabb', grid_name: 'genesis' })
-        .setProtectedHeader({ alg: 'ES256' }).setIssuedAt().setExpirationTime('1h').sign(privateKey);
+    return startSession({ did, eth_address: '0xaabb', grid_name: 'genesis' }, 3600);
 }
 
 function registryWith(visibility: 'public' | 'private'): GridRegistry {

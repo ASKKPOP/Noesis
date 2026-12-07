@@ -6,12 +6,36 @@ description = "Noēsis Brain — Rust port (D-V3-42). Each module reproduces the
 license = "MIT"
 publish = false
 
+# The Brain as a program (P1 of the Rust port, docs/superpowers/specs/2026-12-02-rust-brain-port-plan.md)
+# lives in its own crate so this library — linked into the Mac app — stays free of the server's
+# dependencies. `cargo test` and `cargo build` here cover both.
+[workspace]
+members = ["server"]
+default-members = [".", "server"]
+
 [lib]
 crate-type = ["rlib", "staticlib"]
 
 [dependencies]
 sha2 = "0.10"
 yaml-rust2 = "0.13.0"
+regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
+# P2 enrolment (D-V3-39): Ed25519 signing, deterministic (RFC 8032), byte-for-byte with PyNaCl.
+ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
+# D-PQC-06: the Brain's ML-DSA-44 bearer-token key (FIPS 204), behind feature `pq`, which the
+# server program enables. A workspace build (`cargo build --release`, as apps/nous-mac/build.sh runs)
+# unifies features, so libnoesis_brain.a carries aws-lc too: unused there, and the app links with it.
+aws-lc-rs = { version = "1.19", optional = true, default-features = false, features = ["aws-lc-sys"] }
+# D-PQC-09: the Brain's ML-KEM-768 key (FIPS 203) for hybrid whispers and P2P offers. RustCrypto's
+# ml-kem, because it builds a key from the 64-byte seed d || z the Python Brain writes (aws-lc-rs has
+# no seeded key generation) and encapsulates deterministically for the shared vectors. X25519 comes
+# from curve25519-dalek (already in the tree through ed25519-dalek); HKDF and ChaCha20-Poly1305 from
+# aws-lc-rs. All behind `pq`.
+ml-kem = { version = "0.3.4", optional = true, default-features = false }
+curve25519-dalek = { version = "4.1", optional = true, default-features = false }
+
+[features]
+pq = ["dep:aws-lc-rs", "dep:ml-kem", "dep:curve25519-dalek"]
 
 [dev-dependencies]
 proptest = "1.12.0"

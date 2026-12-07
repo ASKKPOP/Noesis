@@ -8,9 +8,9 @@
  *   JS-encrypted → Python-decrypted: test_roundtrip.py TestJSEncryptedPythonDecrypts
  *   Python-encrypted → JS-decrypted: THIS FILE
  *
- * D-11-02: libsodium-wrappers crypto_box_seed_keypair
- * D-11-03: seed = SHA256(DID)[:32]; nonce = blake2b(seed ‖ tick_le64 ‖ counter_le32)[:24]
- * RESEARCH §2.2 A2: nacl.bindings.crypto_box_seed_keypair byte-compatible with libsodium-wrappers
+ * D-PQC-01: keys are explicit test private keys (never derived from a DID);
+ *   nonce = blake2b(recipient_pub ‖ tick_le64 ‖ counter_le32 ‖ data, key = sender secret, 24 bytes)
+ * RESEARCH §2.2 A2: nacl.bindings (crypto_scalarmult_base, crypto_box) byte-compatible with libsodium-wrappers
  */
 import { describe, expect, it, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -18,8 +18,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     initSodium,
-    keypairFromDid,
-    seedForDid,
+    keypairFromPrivateKey,
     deriveNonce,
     decryptFrom,
     encryptFor,
@@ -38,86 +37,49 @@ beforeAll(async () => {
     await initSodium();
 });
 
+const b = (env: Record<string, unknown>, k: string) => new Uint8Array(Buffer.from(env[k] as string, 'base64'));
+const read = (p: string) => JSON.parse(readFileSync(p, 'utf8')) as Record<string, unknown>;
+
 // ── Direction: Python encrypted → JS decrypted ───────────────────────────────
 
-describe('whisper-keyring: Python-encrypted → JS-decrypted (A2 proof)', () => {
-    it('py fixture file exists on disk', () => {
-        expect(() => readFileSync(PY_FIXTURE_PATH, 'utf8')).not.toThrow();
+describe('whisper-keyring: Python-encrypted → JS-decrypted (A2 proof, D-PQC-01 keys)', () => {
+    it('JS decrypts the Python-encrypted envelope', () => {
+        const env = read(PY_FIXTURE_PATH);
+        const bob = keypairFromPrivateKey(b(env, 'recipient_private_key_b64'));
+        const got = decryptFrom(b(env, 'sender_pub_b64'), bob.privateKey, b(env, 'ciphertext_b64'), b(env, 'nonce_b64'));
+        expect(new TextDecoder().decode(got)).toBe('hello from Python');
     });
 
-    it('JS decrypts Python-encrypted envelope → correct plaintext', () => {
-        const env = JSON.parse(readFileSync(PY_FIXTURE_PATH, 'utf8'));
-
-        const senderPub = new Uint8Array(Buffer.from(env.sender_pub_b64, 'base64'));
-        const nonce = new Uint8Array(Buffer.from(env.nonce_b64, 'base64'));
-        const ciphertext = new Uint8Array(Buffer.from(env.ciphertext_b64, 'base64'));
-        const expectedPlaintext = new Uint8Array(Buffer.from(env.plaintext_b64, 'base64'));
-
-        // Reconstruct recipient keypair from DID (same derivation as Python side)
-        const recipientKp = keypairFromDid(env.recipient_did);
-
-        const decrypted = decryptFrom(senderPub, recipientKp.privateKey, ciphertext, nonce);
-        expect(decrypted).toEqual(expectedPlaintext);
-
-        // Verify decoded plaintext is "hello from Python"
-        const text = new TextDecoder().decode(decrypted);
-        expect(text).toBe('hello from Python');
+    it('JS public keys equal the Python ones', () => {
+        const env = read(PY_FIXTURE_PATH);
+        expect(keypairFromPrivateKey(b(env, 'sender_private_key_b64')).publicKey).toEqual(b(env, 'sender_pub_b64'));
+        expect(keypairFromPrivateKey(b(env, 'recipient_private_key_b64')).publicKey).toEqual(b(env, 'recipient_pub_b64'));
     });
 
-    it('JS-derived sender pub matches Python sender pub in fixture', () => {
-        const env = JSON.parse(readFileSync(PY_FIXTURE_PATH, 'utf8'));
-        const fixturePub = new Uint8Array(Buffer.from(env.sender_pub_b64, 'base64'));
-        const jsPub = keypairFromDid(env.sender_did).publicKey;
-        expect(jsPub).toEqual(fixturePub);
-    });
-
-    it('JS-derived recipient pub matches Python recipient pub in fixture', () => {
-        const env = JSON.parse(readFileSync(PY_FIXTURE_PATH, 'utf8'));
-        const fixturePub = new Uint8Array(Buffer.from(env.recipient_pub_b64, 'base64'));
-        const jsPub = keypairFromDid(env.recipient_did).publicKey;
-        expect(jsPub).toEqual(fixturePub);
-    });
-
-    it('JS-computed nonce matches fixture nonce', () => {
-        const env = JSON.parse(readFileSync(PY_FIXTURE_PATH, 'utf8'));
-        const fixtureNonce = new Uint8Array(Buffer.from(env.nonce_b64, 'base64'));
-        const senderSeed = seedForDid(env.sender_did);
-        const computedNonce = deriveNonce(senderSeed, env.tick, env.counter);
-        expect(computedNonce).toEqual(fixtureNonce);
+    it('JS nonce equals the Python one', () => {
+        const env = read(PY_FIXTURE_PATH);
+        const n = deriveNonce(b(env, 'sender_private_key_b64'), b(env, 'recipient_pub_b64'),
+            env['tick'] as number, env['counter'] as number, b(env, 'plaintext_b64'));
+        expect(n).toEqual(b(env, 'nonce_b64'));
     });
 
     it('ciphertext_hash matches SHA256(ciphertext)', () => {
-        const env = JSON.parse(readFileSync(PY_FIXTURE_PATH, 'utf8'));
-        const ciphertext = new Uint8Array(Buffer.from(env.ciphertext_b64, 'base64'));
-        const computed = hashCiphertext(ciphertext);
-        expect(computed).toBe(env.ciphertext_hash);
+        const env = read(PY_FIXTURE_PATH);
+        expect(hashCiphertext(b(env, 'ciphertext_b64'))).toBe(env['ciphertext_hash']);
     });
 });
 
-// ── Direction: JS encrypted → verify pub consistency ────────────────────────
+// ── Direction: JS fixture is reproducible from its inputs ────────────────────
 
-describe('whisper-keyring: JS fixture pub bytes match Python pub bytes', () => {
-    it('js fixture file exists on disk', () => {
-        expect(() => readFileSync(JS_FIXTURE_PATH, 'utf8')).not.toThrow();
-    });
-
-    it('JS alice pub in fixture matches JS keypairFromDid output', () => {
-        const env = JSON.parse(readFileSync(JS_FIXTURE_PATH, 'utf8'));
-        const fixturePub = new Uint8Array(Buffer.from(env.sender_pub_b64, 'base64'));
-        const jsPub = keypairFromDid(env.sender_did).publicKey;
-        expect(jsPub).toEqual(fixturePub);
-    });
-
-    it('JS can re-encrypt and hash matches — determinism check', () => {
-        const env = JSON.parse(readFileSync(JS_FIXTURE_PATH, 'utf8'));
-        const recipientPub = new Uint8Array(Buffer.from(env.recipient_pub_b64, 'base64'));
-        const nonce = new Uint8Array(Buffer.from(env.nonce_b64, 'base64'));
-        const plaintext = new Uint8Array(Buffer.from(env.plaintext_b64, 'base64'));
-
-        const senderKp = keypairFromDid(env.sender_did);
-        const ciphertext = encryptFor(recipientPub, senderKp.privateKey, plaintext, nonce);
-        const hash = hashCiphertext(ciphertext);
-        // Same inputs → same ciphertext_hash as recorded in fixture
-        expect(hash).toBe(env.ciphertext_hash);
+describe('whisper-keyring: JS fixture is reproducible', () => {
+    it('re-encrypting gives the recorded ciphertext and hash', () => {
+        const env = read(JS_FIXTURE_PATH);
+        const alice = keypairFromPrivateKey(b(env, 'sender_private_key_b64'));
+        const data = b(env, 'plaintext_b64');
+        const nonce = deriveNonce(alice.privateKey, b(env, 'recipient_pub_b64'), env['tick'] as number, env['counter'] as number, data);
+        expect(nonce).toEqual(b(env, 'nonce_b64'));
+        const ct = encryptFor(b(env, 'recipient_pub_b64'), alice.privateKey, data, nonce);
+        expect(ct).toEqual(b(env, 'ciphertext_b64'));
+        expect(hashCiphertext(ct)).toBe(env['ciphertext_hash']);
     });
 });

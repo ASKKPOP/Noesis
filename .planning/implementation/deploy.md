@@ -27,7 +27,7 @@ flowchart LR
 
 `deploy.sh [services]` connects to the production host, fast-forwards the checkout (`git pull --ff-only`), then rebuilds and restarts the named Compose services (`docker compose up -d --build <services>`). The stack is served behind **nginx**, with TLS terminated upstream. Host, key, directory, and branch are all environment-overridable; the script refuses to run without a valid key.
 
-Typical service sets: `grid dashboard` for app changes; the documented full stack adds `nginx guide mysql steward`.
+Typical service sets: `grid dashboard` for app changes; the documented full stack adds `nginx guide mysql` (the steward service was retired on 2026-12-07; its container is stopped and removed by hand, see [system-site.md](system-site.md)).
 
 ## Deploy-time invariants (learned the hard way)
 

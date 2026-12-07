@@ -14,62 +14,75 @@
  *
  * Verification uses Node.js built-in crypto (KeyObject from JWK, verify(null, ...))
  * so no extra npm packages are needed.
+ *
+ * D-PQC-06: POST /api/v1/brain/token/register-pq — PUBLIC — binds the Brain's ML-DSA-44
+ * bearer-token key once, next to its Ed25519 key; from then on its bearer tokens verify only
+ * under the ML-DSA key (api/brain-bearer-key.ts, P-BRAINPQ-01/02).
  */
 
-import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
+import { verifyDetached, isRoleJwk, kidOf } from '../../crypto/suite.js';
+import { decidePqBind, PQ_BIND_PURPOSE } from '../brain-bearer-key.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import type { BrainTokenStore } from '../../db/stores/brain-token-store.js';
+import type { BrainTokenStore, FirstKeyAllowance } from '../../db/stores/brain-token-store.js';
 import { NousRegistrationStore } from '../../portal-workflows/nous-registration-store.js';
 import { setOwner, countActiveByOperator } from '../../operator/data/operator-brain-store.js';
 import { getQuotaLimit } from '../../operator/data/operator-quota-store.js';
 import { NOUS_OR_SYSTEM_DID_RE as BRAIN_DID_RE, CIVIC_DID_RE } from '../../util/id-patterns.js';
 import { admitVerified, type RefusalReason } from '../../immigration/border.js';
+import { notify } from '../../operator-services/notifications.js';
 
 function currentTick(services: GridServices): number {
     return services.clock?.state?.tick ?? 0;
 }
 
+/** The signature of `message` by the Brain key `publicKeyJwk` (suite: crypto/suite.ts role `brain`). False on any error. */
+function verifyEd25519Sig(publicKeyJwk: Record<string, unknown>, message: Buffer, signatureB64url: string): boolean {
+    return verifyDetached('brain', publicKeyJwk, message, signatureB64url);
+}
+
+/** PKCS#8 DER prefix of a raw 32-byte Ed25519 seed (RFC 8410). */
+const ED25519_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex');
+
 /**
- * Verify that `signatureB64url` is the Ed25519 signature of `message`
- * produced by the private key whose public component is the Ed25519 JWK
- * `{ kty:"OKP", crv:"Ed25519", x:"<b64url>" }`.
- *
- * Uses Node.js built-in crypto.verify (available from Node 15+, well-tested on 18+).
- * Returns false on any error (invalid JWK, wrong key type, bad signature).
+ * D-PQC-01 — the Ed25519 public key (JWK `x`) that anyone can compute from a DID: the key of
+ * seed SHA-256(UTF-8(did)). The Brain used it as a fallback signing key until 2026-12-05
+ * (finding F-2 of the post-quantum analysis); since the DID is public, a token signed with it
+ * proves nothing. The register route refuses it.
  */
-function verifyEd25519Sig(
-    publicKeyJwk: Record<string, unknown>,
-    message: Buffer,
-    signatureB64url: string,
-): boolean {
-    try {
-        if (
-            publicKeyJwk['kty'] !== 'OKP' ||
-            publicKeyJwk['crv'] !== 'Ed25519' ||
-            typeof publicKeyJwk['x'] !== 'string'
-        ) {
-            return false;
-        }
+export function didDerivedEd25519X(did: string): string {
+    const seed = createHash('sha256').update(did, 'utf8').digest();
+    const priv = createPrivateKey({ key: Buffer.concat([ED25519_PKCS8_PREFIX, seed]), format: 'der', type: 'pkcs8' });
+    return createPublicKey(priv).export({ format: 'jwk' }).x as string;
+}
 
-        // createPublicKey accepts { key: jwk, format: 'jwk' } directly (Node 15+)
-        // Use 'unknown as ...' to satisfy the TypeScript overload for JsonWebKeyInput
-        const jwkInput = {
-            key: {
-                kty: publicKeyJwk['kty'] as string,
-                crv: publicKeyJwk['crv'] as string,
-                x: publicKeyJwk['x'] as string,
-            },
-            format: 'jwk' as const,
-        };
-        const keyObject = createPublicKey(jwkInput as unknown as import('node:crypto').JsonWebKeyInput);
+export type FirstRegistrationVerdict =
+    | { readonly kind: 'enrolled' }
+    | { readonly kind: 'registered' }
+    | { readonly kind: 'allowed'; readonly pqKid: string | null }
+    | { readonly kind: 'refuse'; readonly status: 403; readonly error: 'brain_key_not_enrolled' | 'brain_key_not_allowed' };
 
-        const sigBuf = Buffer.from(signatureB64url, 'base64url');
-        // crypto.verify(algo, data, key, signature) — null algo → uses key type algorithm
-        return cryptoVerify(null, message, keyObject, sigBuf);
-    } catch {
-        return false;
+/**
+ * P-FIRSTKEY-02, the decision itself (pure): may this key (`x`, the JWK `x` it signed with) register
+ * a citizen's Brain? `enrolledX`: the Brain key its Civic-DID was issued to (D-V3-39), null for a
+ * Civic-DID issued without one. `rowExists`: the Brain already has a token row (registering again
+ * changes nothing, D-SEC-05). `allowance`: the first key a tier-5 administrator allowed (D-SEC-13).
+ * A Civic-DID with a key takes only that key, as before; one without takes, for its first row, only
+ * the key the administrator allowed — never whoever comes first.
+ */
+export function decideFirstRegistration(i: {
+    readonly enrolledX: string | null;
+    readonly rowExists: boolean;
+    readonly allowance: FirstKeyAllowance | null;
+    readonly x: unknown;
+}): FirstRegistrationVerdict {
+    if (i.enrolledX !== null) {
+        return i.x === i.enrolledX ? { kind: 'enrolled' } : { kind: 'refuse', status: 403, error: 'brain_key_not_enrolled' };
     }
+    if (i.rowExists) return { kind: 'registered' };
+    if (i.allowance !== null && i.x === i.allowance.x) return { kind: 'allowed', pqKid: i.allowance.pqKid };
+    return { kind: 'refuse', status: 403, error: 'brain_key_not_allowed' };
 }
 
 /** How far a Brain's issued_at may be from the Grid clock, in seconds (a replay window). */
@@ -173,8 +186,15 @@ export async function registerBrainTokenRoutes(
 
             const jwk = public_key_jwk as Record<string, unknown>;
 
+            // D-PQC-01: a key computable from the public DID proves nothing — never bind it.
+            if (jwk['x'] === didDerivedEd25519X(brain_did)) {
+                return reply.code(403).send({ error: 'brain_key_derivable' });
+            }
+
             // Verify civic_did is active in the registry (when store is wired)
             const civicStore = services.civicDidStore;
+            let issuedPq: Record<string, unknown> | null = null;
+            let firstKey: FirstRegistrationVerdict | null = null;
             if (civicStore) {
                 const civicRecord = await civicStore.get(services.gridName, civic_did);
                 if (!civicRecord || civicRecord.status !== 'active') {
@@ -194,12 +214,25 @@ export async function registerBrainTokenRoutes(
                     return reply.code(403).send({ error: 'civic_did_not_this_nous' });
                 }
                 // D-V3-39: when the Civic-DID was issued to an enrolled Brain key, only that
-                // key may register the Brain token (first-registration is otherwise open
-                // to whoever arrives first, and the Nous existence DID is public).
+                // key may register the Brain token. D-SEC-13: when it was issued without one, the
+                // first registration takes only the key a tier-5 administrator allowed (the Nous
+                // existence DID is public, so first-come would let anyone bind their own key).
                 const enrolledX = (civicRecord.existencePublicKeyJwk as { x?: unknown } | null | undefined)?.x;
-                if (typeof enrolledX === 'string' && enrolledX !== jwk['x']) {
-                    return reply.code(403).send({ error: 'brain_key_not_enrolled' });
+                const enrolled = typeof enrolledX === 'string' ? enrolledX : null;
+                const rowExists = enrolled === null && (await store.getByDid(brain_did)) !== null;
+                firstKey = decideFirstRegistration({
+                    enrolledX: enrolled,
+                    rowExists,
+                    allowance: enrolled === null && !rowExists ? await store.getFirstKeyAllowance(brain_did) : null,
+                    x: jwk['x'],
+                });
+                if (firstKey.kind === 'refuse') {
+                    // D-SITE-03: tell the administrators a Brain waits for an allowance (once a day per Nous).
+                    if (firstKey.error === 'brain_key_not_allowed') void notify(services, 'brain_key.requested', { brain_did, reason: 'first_key' }, { dedupeKey: `brain_key.first_key:${brain_did}:${new Date().toISOString().slice(0, 10)}` });
+                    return reply.code(firstKey.status).send({ error: firstKey.error });
                 }
+                // D-PQC-07: issued on the hybrid oath — the token row starts with that ML-DSA key bound.
+                issuedPq = civicRecord.existencePqPublicKeyJwk ?? null;
             }
 
             // Verify Ed25519 signature over the canonical message.
@@ -227,14 +260,25 @@ export async function registerBrainTokenRoutes(
             // (follow-up), never this anonymous route.
             // operatorDid is not set by the insert (D-39-01): it is bound just below from the
             // approved Portal registration (D-V3-39), or claimed via POST /api/v1/operator/me/brains.
-            await store.insert({
+            const rec = {
                 brainDid: brain_did,
                 publicKeyJwk: jwk,
+                pqPublicKeyJwk: issuedPq,
                 issuedAt: issued_at,
                 expiresAt: expires_at,
                 revoked: false,
                 operatorDid: null,
-            });
+            };
+            if (firstKey?.kind === 'allowed') {
+                // D-SEC-13: inserted only while the allowance still names this key (one statement),
+                // with its ML-DSA thumbprint pinned; the allowance is used up. A row that appeared
+                // meanwhile is answered like every re-registration.
+                if (!(await store.insertFirstKey(rec, jwk['x'] as string)) && (await store.getByDid(brain_did)) === null) {
+                    return reply.code(403).send({ error: 'brain_key_not_allowed' });
+                }
+            } else {
+                await store.insert(rec);
+            }
 
             // D-V3-39: the approved Portal registration already names this Nous's sponsor, so
             // ownership is bound here rather than left to a separate first-come claim. The
@@ -253,6 +297,60 @@ export async function registerBrainTokenRoutes(
             req.log.info({ event: 'brain_token.registered', brain_did, civic_did });
 
             return reply.code(200).send({ ok: true, brain_did, expires_at });
+        },
+    );
+
+    // ── POST /api/v1/brain/token/register-pq (D-PQC-06) ──────────────────────
+    // PUBLIC (ROUTE_DID_POLICY 'public'): the body is signed twice over the same text
+    //   JSON.stringify({ purpose, brain_did, pq_public_key_jwk: {kty, alg, pub}, issued_at })
+    // by the Brain's bound Ed25519 key (`signature`) and by the new ML-DSA-44 key (`signature_pq`).
+    app.post<{ Body: Record<string, unknown> }>(
+        '/api/v1/brain/token/register-pq',
+        async (req, reply) => {
+            const store = services.brainTokenStore;
+            if (!store) return reply.code(503).send({ error: 'brain_token_store_unavailable' });
+            const body = (req.body ?? {}) as Record<string, unknown>;
+            const brain_did = body['brain_did'];
+            const sent = body['pq_public_key_jwk'] as Record<string, unknown> | null | undefined;
+            const issued_at = body['issued_at'];
+            const signature = body['signature'];
+            const signature_pq = body['signature_pq'];
+            if (typeof brain_did !== 'string' || !BRAIN_DID_RE.test(brain_did)
+                || typeof sent !== 'object' || sent === null || typeof issued_at !== 'number'
+                || typeof signature !== 'string' || typeof signature_pq !== 'string') {
+                return reply.code(400).send({ error: 'invalid_request' });
+            }
+            // Only these three members are signed and stored, in this order.
+            const pq_public_key_jwk = { kty: sent['kty'], alg: sent['alg'], pub: sent['pub'] };
+            if (!isRoleJwk('brain-token', pq_public_key_jwk) || Object.keys(sent).length !== 3) {
+                return reply.code(400).send({ error: 'invalid_request' });
+            }
+            const message = Buffer.from(JSON.stringify({ purpose: PQ_BIND_PURPOSE, brain_did, pq_public_key_jwk, issued_at }), 'utf8');
+            const rec = await store.getByDid(brain_did);
+            const kid = await kidOf(pq_public_key_jwk as Parameters<typeof kidOf>[0]);
+            const verdict = decidePqBind({
+                rec,
+                nowS: Math.floor(Date.now() / 1000),
+                issuedAt: issued_at,
+                edOk: rec !== null && verifyEd25519Sig(rec.publicKeyJwk, message, signature),
+                pqOk: verifyDetached('brain-token', pq_public_key_jwk, message, signature_pq),
+                pub: pq_public_key_jwk.pub as string,
+                kid,
+            });
+            if (verdict.kind === 'refuse') {
+                // D-SITE-03: both signatures held and a key is bound: the Brain lost its key and asks for a rebind.
+                if (verdict.error === 'pq_key_already_bound') void notify(services, 'brain_key.requested', { brain_did, reason: 'pq_rebind' }, { dedupeKey: `brain_key.pq_rebind:${brain_did}:${new Date().toISOString().slice(0, 10)}` });
+                return reply.code(verdict.status).send({ error: verdict.error });
+            }
+            if (verdict.kind === 'bind' && !(await store.bindPqKey(brain_did, pq_public_key_jwk, kid))) {
+                // Lost a race with another binding (or a revoke): answer by what is stored now.
+                const now = await store.getByDid(brain_did);
+                if (!now || now.revoked || now.pqPublicKeyJwk?.['pub'] !== pq_public_key_jwk.pub) {
+                    return reply.code(409).send({ error: 'pq_key_already_bound' });
+                }
+            }
+            req.log.info({ event: 'brain_token.pq_key_bound', brain_did, again: verdict.kind === 'same', replaced: verdict.kind === 'bind' && !!rec?.pqPublicKeyJwk });
+            return reply.code(200).send({ ok: true, brain_did, suite: 'ml-dsa-44' });
         },
     );
 

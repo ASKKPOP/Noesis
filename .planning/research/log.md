@@ -997,3 +997,50 @@ Operator: "build Wing D receptions". Builder PR 34 lets a build-yourself home ca
 Operator chose items 2, 3, 4, 6 of the build list. Builder PRs 35 (interior.frontdesk) and 36 (interior.gallery); rounds landed
 20 front desks (2175b94), way-finding sheets in the Immigration Center (3599dde), a gallery rail in the Polis chamber (33872ca).
 Item 6 (second deck) waits on the first Mac's answer about the parcel set. No research page changed.
+
+## [2026-12-06] design | Doors in every Genesis room; power figures from built parts
+
+Operator reversed the 2026-12-04 no-door rule ("need door ... so build door", so the inside reads clearly). The space
+designs in `genesis-space-definitions/` now draw doors (open way in, shut see-through doors at private parts; KIT.md
+rule and `K.door`), the Immigration Center has its entry_gates, and the Power Hall text says 120 MW heat / 42 MW
+electric. Each type's power figure now comes from its largest built room (builder PR 111). Refused parts (59 of 61
+designs, 81 distinct parts) are held for discussion. No research page changed.
+
+## [2026-12-06] build | Genesis pass 15: structure and work layer (build plan steps 5-6)
+
+Crew run 9ikiqx3i4tlg, append only: 1,266 parts with the seven kinds of builder PR 112 in the 115 parcel rooms, a parcel
+plate at every door; live at dd6f0cc. The lead's walkway test (1 m, 0.1 m grid, origin at the room) is a script, not
+yet a checker rule (build plan step 7). Steps 4 (hull kinds), 9 (publishing definitions) and plan C wait for the first
+Mac's ok. No research page changed.
+
+## [2026-12-06] build | Checker rule interior.reach (build plan step 7)
+
+Builder PR 117 (merged 4160b21): in a parcel room every part on the floor has a walkway from the entry door; a 0.6 m
+passage is always found, under 0.45 m never counts; halls not covered. P-REACH-01..05 in TLA+ (Reach.tla), Lean
+(Reach.lean) and fast-check. All 115 Genesis parcel rooms pass at f8e7d21; no room changed (a crew fix ordered against
+a too strict first version was put back). No research page changed.
+
+## [2026-12-06] measure | Genesis power budget (build plan step 8)
+
+Run ekx1o1zc396j, nothing landed. Draw 19.58 of 32 MW (61%), heat 55.94 of 81.14 MW, reserve 47.2 h, wing E 3.73 of
+12 MW, hub feeder the heaviest at 72%. Steps 5 to 8 of the build plan are done; step 9 and step 4's hull kinds wait
+for the first Mac's ok. No research page changed.
+
+
+## 2026-12-06 — studio — hull kinds and published parcel definitions (build plan steps 4 and 9)
+
+Builder PRs 120 and 121; crew run x47zbmf98zet, Genesis d9b09b3: +705 hull parts (115 address plates, 115 status
+lights, 220 vent grilles, 251 edge lights, 4 control gyros); checker rule detail.parcel; the open file now carries 115
+definitions (homes: hull look only). Decision D-V3-52; wiki page 2-concepts/city/parcel-definitions.md. Not done:
+frozen at purchase, the other step-4 fields, the readers on the first Mac's side. No research page changed.
+
+## 2026-12-07 — studio — walkways in the halls; plates on both sides
+
+Builder PR 123: halls held to interior.reach (P-REACH-06); the Polis chamber gallery and a Civic Center table
+re-spaced first (run x8vqads8hwsv, Genesis 9e46afd). Run jmngdilj7h9w, Genesis f59d288: address plates, status lights
+and edge lights mirrored onto each wing's other side (+481). Plan C waits: wing F's nine rooms no longer fit the
+four-module plan as chosen. No research page changed.
+
+2026-12-07 (studio) Plan C built: Genesis plant rooms moved from wing F into four plant modules beside the power
+plant (12 rooms P-01-d1..P-04-d3), wing F's nine parcels closed (zone null). Builder PRs 126, 127; Genesis 8452f4c;
+D-V3-53; properties P-PLANT-01..04, P-UPG-04. Consulted genesis-space-definitions; no research page changed.

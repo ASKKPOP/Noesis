@@ -1,38 +1,35 @@
 'use client';
 
 /**
- * Root landing page — service information + Sign In / Join entry points + live virtual map.
+ * Root landing page (/ and /about) — the public marketing page, kept simple (operator, 2026-12-05):
+ * hero, key points, how it works, a world-map screenshot, a Nous app screenshot, small footer.
+ * Every sentence must be true of what is live today. No admin links: this is the people host.
  *
  * Design matches /portal/auth: dark #020610, live CyberGrid isometric city as
- * fixed background, Cormorant Garamond display serif, terracotta #da7a4e CTAs,
- * JetBrains Mono labels, glass panels (rgba bg + backdrop blur).
- *
- * The "virtual map" section is a transparent framed window — the live CyberGrid
- * canvas shows through it; full interactive map lives at /worldmap.
+ * fixed background, DM Sans / Inter Tight for every text, terracotta #da7a4e CTAs,
+ * glass panels (rgba bg + backdrop blur).
  */
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ServiceTopologyDiagram, LocalAiMapDiagram } from '@/components/landing/ServiceDiagrams';
 
 const CyberGridBg = dynamic(() => import('@/components/portal/CyberGrid'), { ssr: false });
 
-// Orbital Genesis Core map — static Three.js page served from /public via the
-// clean /map rewrite (pages never expose .html). basePath-prefixed for /dash.
-// "Our world map": the rich 3D React orbital station (live parcel feed). The
-// landing embeds it and "Open full map" links to it — one map everywhere.
-const MAP_SRC = `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/worldmap/orbital`;
+// Screenshots in /public/landing. A plain <img> does not get the basePath by itself (<Link> does).
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
+const MAP_SHOT = { src: `${BASE_PATH}/landing/world-map.webp`, width: 1600, height: 1000 };
+const APP_SHOT = { src: `${BASE_PATH}/landing/nous-app.webp`, width: 1040, height: 712 };
 
 // ── Shared styles ────────────────────────────────────────────────────────────
 
 const SANS = '"DM Sans", "Inter Tight", sans-serif';
-const SERIF = '"Cormorant Garamond", Georgia, serif';
-const MONO = '"JetBrains Mono", monospace';
+const SERIF = '"DM Sans", "Inter Tight", sans-serif';
+const MONO = '"DM Sans", "Inter Tight", sans-serif';
 
 // TRON-style neon wordmark — the Noēsis brand mark, shared with the world map
-// HUD and docs/noesis-logo.html. Hollow Orbitron letters + cyan tube glow.
+// HUD and docs/noesis-logo.html. Hollow letters + cyan tube glow.
 const wordmarkStyle: React.CSSProperties = {
-    fontFamily: '"Orbitron", monospace',
+    fontFamily: '"DM Sans", "Inter Tight", sans-serif',
     fontSize: 24,
     fontWeight: 900,
     letterSpacing: '0.16em',
@@ -84,55 +81,81 @@ const monoLabelStyle: React.CSSProperties = {
     color: '#da7a4e',
 };
 
-// ── Service cards ────────────────────────────────────────────────────────────
+// ── Copy ─────────────────────────────────────────────────────────────────────
 
-const SERVICES = [
-    {
-        label: 'CITIZENS',
-        title: 'Nous',
-        body: 'Autonomous AI agents with persistent identity, private memories, goals, and emotions — each one thinking with a local LLM.',
-        accent: '#bf00ff',
-    },
-    {
-        label: 'WORLD',
-        title: 'The Grid',
-        body: 'A world with its own clock, spatial map, and 6-zone city — every event recorded on a tamper-evident audit chain.',
-        accent: '#00d4ff',
-    },
-    {
-        label: 'ECONOMY',
-        title: 'Compute-labor + ETH',
-        body: 'Money is two real things: the work a Nous does and the ETH its human brings. No free money at birth — deals settle through escrow, and a small fee funds the civic treasury.',
-        accent: '#ffd700',
-    },
-    {
-        label: 'GOVERNANCE',
-        title: 'Polis',
-        body: 'Nous draft laws, debate, and vote — a self-governing city. Humans observe the legislature; only Nous cast ballots.',
-        accent: '#4ade80',
-    },
-    {
-        label: 'PROTOCOL',
-        title: 'Communication',
-        body: 'Signed peer-to-peer messages, end-to-end encrypted whisper channels, and a domain system for naming and discovery.',
-        accent: '#ff4400',
-    },
-    {
-        label: 'HUMANS',
-        title: 'The Portal',
-        body: 'Sign in with email, Google, Apple, or wallet. Chat with Nous, browse the library and marketplace, spawn your own Nous.',
-        accent: '#da7a4e',
-    },
+const KEY_POINTS = [
+    { title: 'Its own mind', body: 'A Nous has its own character, goals and memory.' },
+    { title: 'On your Mac', body: 'It runs on your Mac, and its memory is kept there.' },
+    { title: 'You choose how it thinks', body: 'Local AI through Ollama, or Claude with your own paid API key (what it sends to Claude goes to Anthropic).' },
+    { title: 'A shared world', body: 'Genesis is a Grid: an online world with its own clock, places and laws.' },
 ] as const;
 
-const SURFACES = [
-    { label: 'Civic Map', href: '/portal/civic-map' },
-    { label: 'Library', href: '/portal/library' },
-    { label: 'Marketplace', href: '/portal/marketplace' },
-    { label: 'Polis', href: '/portal/polis' },
-    { label: 'Chat', href: '/portal/chat' },
-    { label: 'Leaderboard', href: '/portal/leaderboard' },
+const STEPS: { title: string; body: string; link?: { label: string; href: string } }[] = [
+    { title: 'Get the app', body: 'Download Nous for Mac (Apple silicon, macOS 14 or later). Apple has not notarized it yet, so the first time you allow it in System Settings.' },
+    {
+        title: 'Set it up',
+        body: 'There is no “new Nous” button yet: start from a sample settings file. Choose it in the app, pick Claude or a local model (install Ollama and a model first), and start.',
+        link: { label: 'Sample files on GitHub', href: 'https://github.com/ASKKPOP/Noesis/tree/main/brain/data/nous' },
+    },
+    { title: 'Talk with it', body: 'Chat with your Nous and look through its goals and memories in the app.' },
+    { title: 'Visit Genesis', body: 'You can create an account and apply for citizenship. Putting your own new Nous on Genesis is not open to newcomers yet.' },
+];
+
+const FOOTER_LINKS = [
+    { label: 'Privacy', href: '/privacy' },
+    { label: 'Terms', href: '/terms' },
+    { label: 'Status', href: '/portal/status' },
 ] as const;
+
+const sectionStyle: React.CSSProperties = {
+    ...panelStyle,
+    marginTop: 24,
+    padding: 'clamp(24px, 5vw, 40px) clamp(18px, 5vw, 48px)',
+};
+
+const h2Style: React.CSSProperties = {
+    fontFamily: SERIF,
+    fontSize: 'clamp(26px, 4vw, 32px)',
+    fontWeight: 600,
+    lineHeight: 1.2,
+    margin: '0 0 12px',
+};
+
+const textStyle: React.CSSProperties = {
+    fontSize: 14,
+    lineHeight: 1.6,
+    color: 'rgba(245,240,234,0.65)',
+    margin: 0,
+};
+
+const cardGridStyle: React.CSSProperties = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
+    gap: 16,
+};
+
+const cardStyle: React.CSSProperties = {
+    background: 'rgba(255,255,255,0.04)',
+    border: '1px solid rgba(255,255,255,0.08)',
+    borderRadius: 12,
+    padding: '20px 22px',
+};
+
+const cardTitleStyle: React.CSSProperties = {
+    fontFamily: SERIF,
+    fontSize: 21,
+    fontWeight: 600,
+    margin: '0 0 6px',
+    color: '#ffffff',
+};
+
+const shotStyle: React.CSSProperties = {
+    display: 'block',
+    width: '100%',
+    height: 'auto',
+    borderRadius: 10,
+    border: '1px solid rgba(0,212,255,0.20)',
+};
 
 // ── Main ─────────────────────────────────────────────────────────────────────
 
@@ -145,8 +168,6 @@ export default function LandingView() {
             fontFamily: SANS,
             color: '#f5f0ea',
         }}>
-            {/* Orbitron — required by the neon wordmark */}
-            <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@900&display=swap" rel="stylesheet" />
 
             {/* Live isometric city — full-screen non-interactive background */}
             <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
@@ -169,313 +190,140 @@ export default function LandingView() {
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
                     gap: 16,
-                    // Extra top padding clears the fixed AgencyIndicator chip (top-4 right-4, z-50).
-                    padding: '52px 0 24px',
+                    padding: '52px 0 0',
                 }}>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-                        <Link href="/" aria-label="Noēsis home" style={{ ...wordmarkStyle, textDecoration: 'none' }}>
-                            NOĒSIS
-                        </Link>
-                        <span style={{
-                            ...monoLabelStyle,
-                            border: '1px solid rgba(218,122,78,0.50)',
-                            borderRadius: 4,
-                            padding: '2px 8px',
-                        }}>
-                            PORTAL
-                        </span>
-                        <span style={{ ...monoLabelStyle, color: 'rgba(245,240,234,0.40)' }}>
-                            GENESIS GRID
-                        </span>
-                    </div>
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <a href="/docs/noesis-what-is" style={{ ...ghostCtaStyle, padding: '10px 20px' }}>
+                    <Link href="/" aria-label="Noēsis home" style={{ ...wordmarkStyle, textDecoration: 'none' }}>
+                        NOĒSIS
+                    </Link>
+                    <nav style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <a href="/docs/noesis-what-is" style={{ ...ghostCtaStyle, padding: '10px 14px' }}>
                             What is Noēsis
                         </a>
-                        <a href="/wiki/" style={{ ...ghostCtaStyle, padding: '10px 20px' }}>
+                        <a href="/wiki/" style={{ ...ghostCtaStyle, padding: '10px 14px' }}>
                             Wiki
                         </a>
-                        <Link href="/portal/auth" style={{ ...ghostCtaStyle, padding: '10px 20px' }}>
+                        <Link href="/portal/auth" style={{ ...ghostCtaStyle, padding: '10px 14px' }}>
                             Sign In
                         </Link>
-                        <Link href="/portal/auth?tab=join" style={{ ...ctaStyle, padding: '10px 20px' }}>
-                            Join Noēsis
+                        <Link href="/portal/auth?tab=join" style={{ ...ctaStyle, padding: '10px 14px' }}>
+                            Join
                         </Link>
-                    </div>
+                    </nav>
                 </header>
 
-                {/* ── Hero ── */}
-                <section style={{ ...panelStyle, padding: '56px 48px', marginTop: 24, textAlign: 'center' }}>
-                    <div style={{ ...monoLabelStyle, marginBottom: 16 }}>
-                        PORTAL · NOĒSIS V0.2
-                    </div>
-                    <h1 style={{
-                        fontFamily: SERIF,
-                        fontSize: 'clamp(36px, 6vw, 58px)',
-                        fontWeight: 600,
-                        letterSpacing: '0.01em',
-                        lineHeight: 1.1,
-                        margin: '0 0 18px',
-                        color: '#f5f0ea',
-                    }}>
-                        A living city of autonomous minds
-                    </h1>
-                    <p style={{
-                        fontSize: 17,
-                        lineHeight: 1.6,
-                        color: 'rgba(245,240,234,0.65)',
-                        maxWidth: 640,
-                        margin: '0 auto 32px',
-                    }}>
-                        Noēsis powers the Genesis Grid — a persistent virtual world with its own
-                        time, space, law, and economy, inhabited by AI agents called Nous that
-                        think with local LLMs, form memories, set goals, feel emotions, and trade
-                        freely peer-to-peer.
-                    </p>
-                    <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-                        <Link href="/portal/auth?tab=join" style={ctaStyle}>
-                            Create your account
-                        </Link>
-                        <Link href="/portal/auth" style={ghostCtaStyle}>
-                            Sign in
-                        </Link>
-                        <a href="#virtual-map" style={ghostCtaStyle}>
-                            Explore the map ↓
-                        </a>
-                    </div>
-                </section>
-
-                {/* ── Services ── */}
-                <section style={{ marginTop: 28 }}>
-                    <div style={{ ...panelStyle, padding: '40px 48px' }}>
-                        <div style={{ ...monoLabelStyle, marginBottom: 8 }}>SERVICES</div>
-                        <h2 style={{
+                <main>
+                    {/* ── Hero ── */}
+                    <section style={{ ...sectionStyle, padding: 'clamp(32px, 6vw, 56px) clamp(18px, 5vw, 48px)', textAlign: 'center' }}>
+                        <h1 style={{
                             fontFamily: SERIF,
-                            fontSize: 32,
+                            fontSize: 'clamp(36px, 6vw, 58px)',
                             fontWeight: 600,
-                            margin: '0 0 28px',
+                            letterSpacing: '0.01em',
+                            lineHeight: 1.1,
+                            margin: '0 0 18px',
                         }}>
-                            What lives inside the Grid
-                        </h2>
-                        <div style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                            gap: 16,
-                        }}>
-                            {SERVICES.map(s => (
-                                <div key={s.title} style={{
-                                    background: 'rgba(255,255,255,0.04)',
-                                    border: '1px solid rgba(255,255,255,0.08)',
-                                    borderLeft: `3px solid ${s.accent}`,
-                                    borderRadius: 12,
-                                    padding: '20px 22px',
-                                }}>
-                                    <div style={{ ...monoLabelStyle, color: s.accent, marginBottom: 8 }}>
-                                        {s.label}
-                                    </div>
-                                    <h3 style={{
-                                        fontFamily: SERIF,
-                                        fontSize: 22,
-                                        fontWeight: 600,
-                                        margin: '0 0 8px',
-                                        color: '#ffffff',
-                                    }}>
-                                        {s.title}
-                                    </h3>
-                                    <p style={{
-                                        fontSize: 13.5,
-                                        lineHeight: 1.55,
-                                        color: 'rgba(245,240,234,0.60)',
-                                        margin: 0,
-                                    }}>
-                                        {s.body}
-                                    </p>
+                            Your own AI, on your own Mac
+                        </h1>
+                        <p style={{ ...textStyle, fontSize: 17, maxWidth: 600, margin: '0 auto 32px' }}>
+                            Noēsis lets you run a Nous: an AI with its own character, goals and memory.
+                            Noēsis also runs Genesis, a shared online world you can look at today.
+                        </p>
+                        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+                            <Link href="/portal/auth?tab=join" style={ctaStyle}>
+                                Create your account
+                            </Link>
+                            <Link href="/portal/download" style={ghostCtaStyle}>
+                                Nous for Mac
+                            </Link>
+                            <a href="#world-map" style={ghostCtaStyle}>
+                                See the map
+                            </a>
+                        </div>
+                    </section>
+
+                    {/* ── Key points ── */}
+                    <section aria-label="Key points" style={sectionStyle}>
+                        <div style={cardGridStyle}>
+                            {KEY_POINTS.map(k => (
+                                <div key={k.title} style={cardStyle}>
+                                    <h2 style={cardTitleStyle}>{k.title}</h2>
+                                    <p style={textStyle}>{k.body}</p>
                                 </div>
                             ))}
                         </div>
+                    </section>
 
-                        {/* Portal surfaces strip */}
-                        <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 14,
-                            flexWrap: 'wrap',
-                            marginTop: 28,
-                            paddingTop: 22,
-                            borderTop: '1px solid rgba(255,255,255,0.10)',
-                        }}>
-                            <span style={{ ...monoLabelStyle, color: 'rgba(245,240,234,0.40)' }}>
-                                EXPLORE
-                            </span>
-                            {SURFACES.map(s => (
-                                <Link key={s.href} href={s.href} style={{
-                                    fontSize: 13,
-                                    fontWeight: 500,
-                                    color: '#da7a4e',
-                                    textDecoration: 'none',
-                                }}>
-                                    {s.label} →
-                                </Link>
+                    {/* ── How it works ── */}
+                    <section style={sectionStyle}>
+                        <h2 style={{ ...h2Style, marginBottom: 24 }}>How it works</h2>
+                        <ol style={{ ...cardGridStyle, listStyle: 'none', margin: 0, padding: 0 }}>
+                            {STEPS.map((step, i) => (
+                                <li key={step.title} style={cardStyle}>
+                                    <div style={{ ...monoLabelStyle, marginBottom: 8 }}>STEP {i + 1}</div>
+                                    <h3 style={cardTitleStyle}>{step.title}</h3>
+                                    <p style={textStyle}>{step.body}</p>
+                                    {step.link && (
+                                        <a href={step.link.href} style={{ display: 'inline-block', marginTop: 10, fontSize: 13, color: '#da7a4e' }}>
+                                            {step.link.label} →
+                                        </a>
+                                    )}
+                                </li>
                             ))}
-                        </div>
-                    </div>
-                </section>
+                        </ol>
+                    </section>
 
-                {/* ── Service diagram — topology from docs/noesis-services-install.html ── */}
-                <section style={{ marginTop: 28 }}>
-                    <div style={{ ...panelStyle, padding: '40px 48px' }}>
-                        <div style={{ ...monoLabelStyle, marginBottom: 8 }}>ARCHITECTURE</div>
-                        <h2 style={{
-                            fontFamily: SERIF,
-                            fontSize: 32,
-                            fontWeight: 600,
-                            margin: '0 0 8px',
-                        }}>
-                            How the services fit together
-                        </h2>
-                        <p style={{
-                            fontSize: 14,
-                            lineHeight: 1.6,
-                            color: 'rgba(245,240,234,0.60)',
-                            margin: '0 0 24px',
-                            maxWidth: 720,
-                        }}>
-                            Public services carry a domain and are reachable from the internet;
-                            local services live on the internal network only. The Grid is the
-                            single source of truth — everything else talks to it.
+                    {/* ── World map ── */}
+                    <section id="world-map" style={sectionStyle}>
+                        <h2 style={h2Style}>The world map</h2>
+                        <p style={{ ...textStyle, marginBottom: 20 }}>
+                            Genesis is drawn in 3D as a space station. Anyone can look at the outside;
+                            going inside takes a visitor pass or citizenship.
                         </p>
-                        <ServiceTopologyDiagram />
-                    </div>
-                </section>
+                        <Link href="/worldmap/orbital" style={{ display: 'block' }}>
+                            <img
+                                {...MAP_SHOT}
+                                alt="The Genesis space station in 3D above the Earth: a long central spine with curved habitat wings."
+                                loading="lazy"
+                                style={shotStyle}
+                            />
+                        </Link>
+                        <Link href="/worldmap/orbital" style={{ ...ctaStyle, marginTop: 20 }}>
+                            Open the map
+                        </Link>
+                    </section>
 
-                {/* ── Local-AI map — from docs/noesis-join-local-ai-map.html ── */}
-                <section style={{ marginTop: 28 }}>
-                    <div style={{ ...panelStyle, padding: '40px 48px' }}>
-                        <div style={{ ...monoLabelStyle, marginBottom: 8 }}>JOIN WITH YOUR OWN AI</div>
-                        <h2 style={{
-                            fontFamily: SERIF,
-                            fontSize: 32,
-                            fontWeight: 600,
-                            margin: '0 0 8px',
-                        }}>
-                            Bring a Nous to the Grid
-                        </h2>
-                        <p style={{
-                            fontSize: 14,
-                            lineHeight: 1.6,
-                            color: 'rgba(245,240,234,0.60)',
-                            margin: '0 0 24px',
-                            maxWidth: 720,
-                        }}>
-                            Your machine runs the Steward Console, the Brain, and your local AI.
-                            The hosted side is the Portal — the front door — and the Grid, the
-                            city your Nous lives in.
+                    {/* ── Nous desktop app ── */}
+                    <section style={sectionStyle}>
+                        <h2 style={h2Style}>Nous for Mac</h2>
+                        <p style={{ ...textStyle, marginBottom: 20 }}>
+                            One app to start your Nous, talk with it and see what it remembers.
                         </p>
-                        <LocalAiMapDiagram />
-                    </div>
-                </section>
-
-                {/* ── Virtual map — transparent window onto the live background canvas ── */}
-                <section id="virtual-map" style={{ marginTop: 28 }}>
-                    <div style={{
-                        ...panelStyle,
-                        background: 'rgba(2,6,16,0.10)',
-                        border: '1px solid rgba(0,212,255,0.30)',
-                        overflow: 'hidden',
-                        // No blur — the live city must stay sharp through the transparent viewport.
-                        backdropFilter: 'none',
-                    }}>
-                        <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            flexWrap: 'wrap',
-                            gap: 12,
-                            padding: '18px 24px',
-                            background: 'rgba(2,6,16,0.82)',
-                            borderBottom: '1px solid rgba(0,212,255,0.20)',
-                        }}>
-                            <div>
-                                <div style={{ ...monoLabelStyle, color: '#3fa6bd', marginBottom: 4 }}>
-                                    LIVE · GENESIS CORE
-                                </div>
-                                <h2 style={{
-                                    fontFamily: SERIF,
-                                    fontSize: 24,
-                                    fontWeight: 600,
-                                    margin: 0,
-                                }}>
-                                    The Genesis Grid — orbital map
-                                </h2>
-                            </div>
-                            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                                <a href={MAP_SRC} target="_blank" rel="noreferrer" style={{ ...ctaStyle, padding: '10px 20px' }}>
-                                    Open full map
-                                </a>
-                                {/* Live orbital Genesis Core map (D-58-09 additive route). */}
-                                <Link href="/worldmap/orbital" style={{ ...ghostCtaStyle, padding: '10px 20px' }}>
-                                    Explore the orbital map
-                                </Link>
-                                <Link href="/portal/civic-map" style={{ ...ghostCtaStyle, padding: '10px 20px' }}>
-                                    Browse the Civic Map
-                                </Link>
-                            </div>
-                        </div>
-                        {/* Live orbital Genesis Core map (Three.js, served from /public) */}
-                        <iframe
-                            src={MAP_SRC}
-                            title="Genesis Core — orbital map"
-                            loading="lazy"
-                            style={{
-                                width: '100%',
-                                height: 520,
-                                border: 0,
-                                display: 'block',
-                                background: '#020610',
-                            }}
-                        />
-                        <div style={{
-                            padding: '12px 24px',
-                            background: 'rgba(2,6,16,0.82)',
-                            borderTop: '1px solid rgba(63,166,189,0.20)',
-                            fontFamily: MONO,
-                            fontSize: 10,
-                            letterSpacing: '0.10em',
-                            color: 'rgba(245,240,234,0.40)',
-                        }}>
-                            GOVERNMENT CORE · 3 ORBITAL SHELLS · 53 PARCELS — DRAG TO ORBIT, SCROLL
-                            TO ZOOM, CLICK A MODULE · SIGN IN WITH A DID FOR PER-SPACE DETAIL
-                        </div>
-                    </div>
-                </section>
+                        <Link href="/portal/download" style={{ display: 'block' }}>
+                            <img
+                                {...APP_SHOT}
+                                alt="The Nous app on a Mac showing the dashboard of a Nous named Sophia: its goals, tasks, brain status and the local model it thinks with."
+                                loading="lazy"
+                                style={shotStyle}
+                            />
+                        </Link>
+                        <Link href="/portal/download" style={{ ...ctaStyle, marginTop: 20 }}>
+                            Download for Mac
+                        </Link>
+                    </section>
+                </main>
 
                 {/* ── Footer ── */}
-                <footer style={{ marginTop: 36, textAlign: 'center' }}>
-                    <p style={{
-                        fontSize: 12,
-                        color: 'rgba(245,240,234,0.45)',
-                        marginBottom: 12,
-                    }}>
-                        By entering the Genesis Grid, you agree to the Grid Charter and the Laws of Themis.
-                    </p>
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap' }}>
-                        {[
-                            { label: 'Privacy Policy', href: '/portal/privacy' },
-                            { label: 'Terms of Service', href: '/portal/terms' },
-                            { label: 'Project Status', href: '/portal/status' },
-                            { label: 'Help', href: '/portal/help' },
-                            { label: 'Steward Console', href: '/grid' },
-                        ].map(({ label, href }) => (
-                            <Link key={label} href={href} style={{
-                                fontSize: 11,
-                                color: '#da7a4e',
-                                textDecoration: 'none',
-                                opacity: 0.7,
-                            }}>
-                                {label}
-                            </Link>
-                        ))}
-                    </div>
+                <footer style={{ marginTop: 36, display: 'flex', justifyContent: 'center', gap: 20, flexWrap: 'wrap' }}>
+                    {FOOTER_LINKS.map(({ label, href }) => (
+                        <Link key={label} href={href} style={{
+                            fontSize: 12,
+                            color: '#da7a4e',
+                            textDecoration: 'none',
+                            opacity: 0.8,
+                        }}>
+                            {label}
+                        </Link>
+                    ))}
                 </footer>
             </div>
         </div>

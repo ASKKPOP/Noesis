@@ -772,6 +772,52 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     //   sole-producer grid/src/audit/append-treasury-founding-grant.ts
     //   closed 4-key {amount_wei, grid_name, law_ref_hash, tick}
     'treasury.founding_grant',             // (168)
+    // D-POL-01 Police officers (operator 2026-12-04, "build police role with crew") — Allowlist
+    // 168 → 170. The Polis appoints and removes Police officers by an enacted law; only an active
+    // officer may open an investigation, file a charge or execute a convicted sanction.
+    // police.officer_appointed (169) / police.officer_removed (170): actorDid = law_id.
+    //   sole-producer grid/src/audit/append-police-officer-changed.ts
+    //   closed 3-key {law_id, officer_did_hash, tick}
+    'police.officer_appointed',            // (169)
+    'police.officer_removed',              // (170)
+    // D-POL-03 jury court (operator 2026-12-04: a jury of Nous drawn at random) — Allowlist 170 → 172.
+    // court.jury_drawn (171): {case_id, jury_size, kind, nonce_commit, tick} — no juror named.
+    // court.verdict (172): {case_id, cast, draw_nonce, jury_size, kind, outcome, tick, votes_for}.
+    //   actorDid = case_id; sole producer grid/src/audit/append-court-event.ts
+    'court.jury_drawn',                    // (171)
+    'court.verdict',                       // (172)
+    // D-PQC-08 (post-quantum plan P2): a tier-5 Portal administrator allows one ML-DSA-44 key to
+    // replace a Brain's bound bearer-token key (a Brain that lost its key) — Allowlist 172 → 173.
+    // portal.brain_pq_rebind_allowed (173): closed 6-key {brain_did_hash, new_kid, old_kid,
+    //   operator_id, reason_hash, tick}; actorDid = brain_did_hash;
+    //   sole producer grid/src/audit/append-portal-brain-pq-rebind-allowed.ts
+    'portal.brain_pq_rebind_allowed',      // (173)
+    // D-SEC-13: a tier-5 Portal administrator allows the first Brain key of a Nous whose Civic-DID
+    // names none — Allowlist 173 → 174.
+    // portal.brain_first_key_allowed (174): closed 6-key {brain_did_hash, key_kid, operator_id,
+    //   pq_kid, reason_hash, tick}; actorDid = brain_did_hash;
+    //   sole producer grid/src/audit/append-portal-brain-first-key-allowed.ts
+    'portal.brain_first_key_allowed',      // (174)
+    // D-SITE-02: a super user (a GRID_OPERATOR_DIDS entry) adds or removes a system user of
+    // system.noesiis.com — Allowlist 174 → 176.
+    // operator.system_operator_added (175) / operator.system_operator_removed (176): closed 6-key
+    //   {action, granted_tier, operator_id, target_did_hash, target_operator_id, tier:'H5'};
+    //   actorDid = the super user's operator_id; sole producer appendOperatorEvent
+    //   (grid/src/api/portal/system-operators.ts)
+    'operator.system_operator_added',      // (175)
+    'operator.system_operator_removed',    // (176)
+    // D-SITE-03: the admin site's own services — Allowlist 176 → 181. actorDid = the operator id;
+    // sole producer appendOperatorEvent (grid/src/api/operator/operator-services.ts). No body text,
+    // no setting value, no session id is carried.
+    // operator.session_revoked (177): closed 4-key {action:'revoke'|'revoke_others', count, operator_id, tier}
+    // operator.system_settings_changed (178): closed 4-key {action:'changed', keys, operator_id, tier}
+    // operator.support_replied (179): closed 5-key {action:'replied', operator_id, reply_id, ticket_id, tier}
+    // operator.support_closed (180) / operator.support_reopened (181): closed 4-key {action, operator_id, ticket_id, tier}
+    'operator.session_revoked',            // (177)
+    'operator.system_settings_changed',    // (178)
+    'operator.support_replied',            // (179)
+    'operator.support_closed',             // (180)
+    'operator.support_reopened',           // (181)
 ] as const;
 
 /**

@@ -3,7 +3,7 @@
 /**
  * PortalSidebar — editorial theme (nexus.eklotho.com design system).
  *
- * Navy background · Cormorant Garamond logo · dot-style nav links
+ * Navy background · wordmark logo · dot-style nav links
  * · terracotta active state · auth-aware footer
  */
 
@@ -47,6 +47,7 @@ const NAV: NavSection[] = [
     {
         label: 'Nous',
         items: [
+            { href: '/portal/download', label: 'Download for Mac' },
             { href: '/portal/chat',    label: 'Chat',      phase: '26' },
             { href: '/portal/my-nous', label: 'My Nous',   phase: '27' },
         ],
@@ -190,7 +191,7 @@ export function PortalSidebar({ isOpen, onClose }: { isOpen: boolean; onClose: (
             }}>
                 {/* Canonical Noēsis wordmark — identical across every page (matches noesiis.com). */}
                 <div style={{
-                    fontFamily: '"Orbitron", monospace',
+                    fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                     fontSize: 24,
                     fontWeight: 900,
                     letterSpacing: '0.16em',

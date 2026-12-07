@@ -13,8 +13,7 @@ import { SpatialMap } from '../../src/space/map.js';
 import { LogosEngine } from '../../src/logos/engine.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { NousRegistry } from '../../src/registry/registry.js';
-import { SignJWT } from 'jose';
-import { COOKIE_NAME, keyPairPromise } from '../../src/api/portal/auth.js';
+import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import type { FastifyInstance } from 'fastify';
 
 // QA fix: tryDid.ts's portal-cookie path now correctly uses DID_RE
@@ -27,12 +26,7 @@ const OP_B_DID = 'did:noesis:human:operator-b';
 const CIVIC_DID = 'did:civic:noesis:civic001';
 
 async function makePortalCookie(did: string): Promise<string> {
-    const { privateKey } = await keyPairPromise;
-    return new SignJWT({ did, eth_address: '0xaabb', grid_name: 'genesis' })
-        .setProtectedHeader({ alg: 'ES256' })
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    return startSession({ did, eth_address: '0xaabb', grid_name: 'genesis' }, 3600);
 }
 
 function buildTestApp(): FastifyInstance {

@@ -1,0 +1,63 @@
+---
+canonical: true
+topic: system-site
+status: live
+last_verified: 2026-12-07
+owners: [henry, claude]
+---
+
+# The administration site — system.noesiis.com
+
+> One admin app (the dashboard's `/system/**`), one EMR-style shell, every page behind sign-in. Rebuilt
+> 2026-12-07 from the audit `docs/reports/system-site-audit-2026-12-07.html` (operator-approved plan, section 8).
+> Decisions: D-SITE-01 (hosts), D-SITE-02 (system users), D-SITE-03 (this rebuild). Results:
+> `docs/reports/system-site-rebuild-2026-12-07.html`.
+
+## What shipped (PRs, all merged and live 2026-12-07)
+
+| PR | Worker | What |
+|---|---|---|
+| 384 | lead | Dropped the "LOCAL ADMIN" menu section |
+| 390 | W1 | Grid operator services: `whoami`, notifications, sessions, preferences, system settings, support (operator side); migrations 102–104 |
+| 387 | W2 | Grid Manager oversight: read-only `GET /api/v1/grid-manager/*` (overview, nous, humans, laws, proposals, bills, economy, justice, works, registry, immigration, brain-keys, regions, audit) |
+| 388 | W3 | EMR shell + UI kit (`dashboard/src/components/system/`), final menu (`dashboard/src/lib/system-nav.ts`), sign-in gate, Home, restyled Portal pages |
+| 403 | W4 | Grid · Genesis pages (`/system/grid/**`); steward app retired; `/console/*` → 301 `/system/grid/*` |
+| 407 | W5 | Settings, Notifications, Support inbox, Releases, Server & backups; `GET /api/v1/operator/ops/status`; `scripts/ops/*` |
+
+## How the gate works
+
+- The portal session cookie belongs to `api.noesiis.com`, so the admin host cannot read it. The gate is two layers:
+  the dashboard middleware and nginx send every non-admin path on the system host to `/system`; the shell asks
+  `GET /api/v1/operator/whoami` and draws nothing until it answers 200 (401 → `/portal/auth?next=…`, 403 → "not a
+  system user"). The **Grid** enforces every operator route itself; the host is convenience, not authority.
+- Every route the site calls lives under `/api/v1/operator/`, `/api/v1/grid-manager/` or `/api/v1/portal-manager/`
+  (exempt from the inside border, `operator_only`). Never send `x-operator-tier`.
+- Super users = `GRID_OPERATOR_DIDS` in the Grid's `.env`; other system users come from table `system_operators`
+  (added on System users). Only super users may change System settings.
+- D-V3-36: Grid pages are read-only oversight. The only Grid actions are clock pause/resume (H3), Grid visibility
+  (H5), Nous memory query (H2) and replay export (H5). There is no operator Brain-token revoke route
+  (`POST /api/v1/brain/token/revoke` is `government_only`), so the site has no such button.
+
+## Ops snapshot and backups (prod)
+
+- Cron on the host (ec2-user): nightly `scripts/ops/backup-mysql.sh` 03:10 UTC (keeps the newest 14
+  `noesis-YYYYMMDD-HHMM.sql.gz` in `~/noesiis-backups`; hand-made dumps there are never touched), weekly
+  `scripts/ops/prune-images.sh` Sunday 04:00 (only `noesiis-*`/`noesis-*` images older than 7 days and unused),
+  `scripts/ops/status-snapshot.sh` every 5 minutes into `~/noesiis-ops/status.json`. Logs: `~/noesiis-logs`.
+- The Grid mounts `~/noesiis-ops` read-only at `/ops` (`docker-compose.aws.yml`); the Releases and Server pages read
+  it through `GET /api/v1/operator/ops/status`. Create the three folders as ec2-user before the first Grid
+  deploy, or Docker makes `noesiis-ops` root-owned.
+- Restore drill and details: [backups.md](backups.md).
+
+## Retiring steward on prod (done 2026-12-07)
+
+Compose no longer names `steward`, so a deploy does not remove its container. It was stopped and removed by hand
+(`docker stop noesis-steward && docker rm noesis-steward`), never with `--remove-orphans` (the host is shared).
+Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
+
+## Known follow-ups
+
+- The Grid's system-map still reports a `steward` surface ("Steward Console" on /system-map and /portal/status);
+  changing it changes that API's shape.
+- `scripts/backup-mysql.sh` (old) can be deleted once nothing calls it.
+- `system_operators` is empty on prod: add system users on System users (super users only).

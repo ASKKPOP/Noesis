@@ -48,6 +48,37 @@ from noesis_brain.thymos.tracker import ThymosTracker
 from noesis_brain.thymos.types import Emotion
 from types import SimpleNamespace
 
+from scripts.parity_local import local_http_fixture, pyyaml_fixture, sqlite_fixture
+from scripts.parity_chat import llm_wire_fixture, local_chat_fixture
+from scripts.parity_grid_relay import grid_relay_fixture
+from scripts.parity_enrollment import enrollment_fixture
+from scripts.parity_pq_token import pq_token_fixture
+from scripts.parity_pq_oath import pq_oath_fixture
+from scripts.parity_hybrid_kem import hybrid_kem_fixture
+from scripts.parity_grid_models import grid_models_fixture
+from scripts.parity_grid_chat import grid_chat_fixture
+from scripts.parity_float_repr import float_repr_fixture
+from scripts.parity_ticks import ticks_quiet_fixture
+from scripts.parity_grid_inbox import ticks_grid_inbox_fixture
+from scripts.parity_grid_mind import ticks_grid_mind_fixture
+from scripts.parity_grid_talk import ticks_grid_talk_fixture
+from scripts.parity_grid_ticks import ticks_grid_body_fixture
+from scripts.parity_work_logic import work_logic_fixture
+from scripts.parity_grid_social import ticks_grid_social_fixture
+from scripts.parity_grid_economic import ticks_grid_economic_fixture
+from scripts.parity_grid_property import ticks_grid_property_fixture
+from scripts.parity_property_logic import property_logic_fixture
+from scripts.parity_grid_tools import ticks_grid_tools_fixture
+from scripts.parity_grid_reveal import ticks_grid_reveal_fixture
+from scripts.parity_grid_work import ticks_grid_work_fixture
+from scripts.parity_clock import own_clock_fixture
+from scripts.parity_wire_queue import wire_queue_fixture
+from scripts.parity_hooks_wired import hooks_wired_fixture
+from scripts.parity_mind import ticks_mind_fixture
+from scripts.parity_tool_cycle import ticks_tools_fixture
+from scripts.parity_tools import llm_tools_fixture
+from scripts.parity_hooks import hooks_fixture
+
 FIXTURE_DIR = Path(__file__).resolve().parent.parent / "parity" / "fixtures"
 FIXTURE_VERSION = 1
 
@@ -486,6 +517,17 @@ def prompts_fixture() -> dict[str, Any]:
         ("build_decision_prompt", ["learn the market", None, None]),
         ("build_decision_prompt", ["learn the market", "survey the stalls", ["never bid above budget"]]),
         ("build_decision_prompt", ["learn the market", "", []]),
+        ("build_decision_prompt", ["learn the market", None, None, {"here": "a", "here_name": "Agora", "reachable": []}]),
+        ("build_decision_prompt", ["learn the market", "survey the stalls", ["never bid above budget"],
+                                   {"here": "a", "here_name": "광장", "reachable": [
+                                       {"id": "g", "name": "Garden", "description": "é" * 130},
+                                       {"id": "l", "name": "Library", "description": ""}]}]),
+        ("build_decision_prompt", ["learn the market", None, None,
+                                   {"here": "a", "here_name": "Agora", "reachable": [{"id": "g", "name": "Garden", "description": "Roses."}]}]),
+        # The Grid's tools are usable (D-MIND-16): `use_grid` joins the options, before `rest`.
+        ("build_decision_prompt", ["learn the market", None, None, None, True]),
+        ("build_decision_prompt", ["learn the market", "survey the stalls", ["never bid above budget"],
+                                   {"here": "a", "here_name": "Agora", "reachable": [{"id": "g", "name": "Garden", "description": "Roses."}]}, True]),
         ("build_skill_distill_prompt", ["earn a living", ["survey the market", "post a listing", "settle"]]),
         ("build_skill_distill_prompt", ["nothing done", []]),
         ("build_social_prompt", [[], [], [], None]),
@@ -510,7 +552,29 @@ def prompts_fixture() -> dict[str, Any]:
         "build_social_prompt": decision_prompts.build_social_prompt,
         "build_economic_decision_prompt": economic_prompts.build_economic_decision_prompt,
     }
-    return {"cases": [{"builder": name, "args": args, "prompt": fns[name](*args)} for name, args in calls]}
+    return {"cases": [{"builder": name, "args": args, "prompt": fns[name](*args)} for name, args in calls],
+            "places": [{"args": list(a), "places": decision_prompts.places_from(*a)} for a in _places_cases()]}
+
+
+def _places_cases() -> list[tuple[Any, ...]]:
+    """The roster and region feeds of ``ticks_grid_mind`` (the same shapes, a fixed DID)."""
+    from scripts.parity_grid_mind import DECISIONS, REGIONS, ROSTER  # noqa: PLC0415
+
+    did = "did:noesis:nous:kai"
+    out = []
+    for _, feeds in DECISIONS:
+        def read(path: str, key: str, feeds: dict[str, Any] = feeds) -> list[Any]:
+            status, text = feeds[path]
+            try:
+                data = json.loads(text.replace("{did}", did))
+            except ValueError:
+                return []
+            return data[key] if 200 <= status < 300 and isinstance(data, dict) and isinstance(data.get(key), list) else []
+
+        case = (did, read(ROSTER, "nous"), read(REGIONS, "regions"), read(REGIONS, "connections"))
+        if case not in out:
+            out.append(case)
+    return out
 
 
 # ── telos manager (goal handling) ───────────────────────────────────────────
@@ -741,6 +805,7 @@ INLINE_NOUS_CONFIGS: list[tuple[str, str]] = [
     ("empty_document", "{}\n"),
     ("identity_only", "identity:\n  name: Solo\n"),
     ("opted_out_of_earning", "identity: {name: Monk, archetype: The Hermit}\ntelos:\n  earn_money: false\n  long_term: [\"sit still\"]\n"),
+    ("yaml_1_1_scalars", "identity: {name: Ok, archetype: Sage}\npsyche:\n  values: [\"on\", 1e3]\ntelos:\n  earn_money: no\n"),
     ("unknown_style_and_levels", "identity:\n  name: \"Odd — 이상\"\n  archetype: 'Trickster'\npsyche:\n  personality: {openness: extreme, ambition: low, not_a_dimension: high}\n  values: [mischief]\n  communication_style: sarcastic\nthymos:\n  emotional_intensity: high\n  triggers:\n    fear: [\"being ignored\"]\ntelos:\n  short_term:\n    - \"make someone laugh\"\n"),
 ]
 
@@ -830,6 +895,39 @@ FIXTURES = {
     "system_prompt": system_prompt_fixture,
     "spawn": spawn_fixture,
     "body": body_fixture,
+    "local_http": local_http_fixture,
+    "sqlite": sqlite_fixture,
+    "pyyaml": pyyaml_fixture,
+    "llm_wire": llm_wire_fixture,
+    "local_chat": local_chat_fixture,
+    "ticks_quiet": ticks_quiet_fixture,
+    "ticks_grid_body": ticks_grid_body_fixture,
+    "ticks_grid_mind": ticks_grid_mind_fixture,
+    "ticks_grid_talk": ticks_grid_talk_fixture,
+    "ticks_grid_inbox": ticks_grid_inbox_fixture,
+    "work_logic": work_logic_fixture,
+    "ticks_grid_work": ticks_grid_work_fixture,
+    "ticks_grid_reveal": ticks_grid_reveal_fixture,
+    "ticks_grid_social": ticks_grid_social_fixture,
+    "ticks_grid_economic": ticks_grid_economic_fixture,
+    "ticks_grid_property": ticks_grid_property_fixture,
+    "property_logic": property_logic_fixture,
+    "ticks_grid_tools": ticks_grid_tools_fixture,
+    "own_clock": own_clock_fixture,
+    "wire_queue": wire_queue_fixture,
+    "ticks_mind": ticks_mind_fixture,
+    "llm_tools": llm_tools_fixture,
+    "ticks_tools": ticks_tools_fixture,
+    "hooks_wired": hooks_wired_fixture,
+    "hooks": hooks_fixture,
+    "grid_relay": grid_relay_fixture,
+    "enrollment": enrollment_fixture,
+    "pq_token": pq_token_fixture,
+    "pq_oath": pq_oath_fixture,
+    "hybrid_kem": hybrid_kem_fixture,
+    "grid_models": grid_models_fixture,
+    "grid_chat": grid_chat_fixture,
+    "float_repr": float_repr_fixture,
 }
 
 

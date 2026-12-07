@@ -1,0 +1,1798 @@
+{
+ "fixture": "enrollment",
+ "version": 1,
+ "keys": [
+  {
+   "seed": "bb7d025a1534c52c19fd87d58f345f2d8da455e1055fa013e497f85f2ee4b0f0",
+   "nous_did": "did:noesis:nous:june",
+   "civic_did": "did:civic:noesis:abc123",
+   "now": 1796326541,
+   "public_key_x": "PAMPHqL6iQKmeaqXSlOtMVGkErIL-kNP2a029wbsd_0",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:nous:june\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"PAMPHqL6iQKmeaqXSlOtMVGkErIL-kNP2a029wbsd_0\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6IjM4WVRISjBod1BmeVFqTTJmM1lSc0xvLUZteHFxZlkyT2RUZ0ZRa0RCU00iLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.kovVWXnrVgc5DnwAngcj-XUTndNaPN19qejVCKLcpjD9WxkbfWPCumITju0p8rKv7tyVUzwlQKDaAIUxznToAQ\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:nous:june\",\"civic_did\":\"did:civic:noesis:abc123\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"PAMPHqL6iQKmeaqXSlOtMVGkErIL-kNP2a029wbsd_0\",\"alg\":\"EdDSA\"},\"issued_at\":1796326541,\"expires_at\":1796412941,\"signature\":\"UM-t8FcsKmF5MBkndimnYNZlDGBdoxY3ipTNo0lpcOJ50BHiCDuGDXP73ppcUX9PT_5okQCqES9i_m9ye0qDCQ\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6IjM4WVRISjBod1BmeVFqTTJmM1lSc0xvLUZteHFxZlkyT2RUZ0ZRa0RCU00iLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOm5vdXM6anVuZSIsInN1YiI6ImRpZDpjaXZpYzpub2VzaXM6YWJjMTIzIiwiaWF0IjoxNzk2MzI2NTQxLCJleHAiOjE3OTY0MTI5NDEsInNjb3BlIjoiYnJhaW5fd2lyZSJ9.vHfOnXtoXkQiFbcc8FqCVRRilsczlU45jMjdGDeRR4mEMEdqWsFXpNtLCcVqc7VGQ_fg3mVZg5Affozs7zApBA",
+    "expires_at": 1796412941
+   }
+  },
+  {
+   "seed": "960277808df5663200904be444c8297f0b92b53314fc04eed9f5fc4393963063",
+   "nous_did": "did:noesis:sophia",
+   "civic_did": "did:civic:genesis:0001",
+   "now": 1793395296,
+   "public_key_x": "g4Q0YSlR3KZU53IW57QWCEcCWqDHgTQKu1Q3ZoBFLCw",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:sophia\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"g4Q0YSlR3KZU53IW57QWCEcCWqDHgTQKu1Q3ZoBFLCw\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6Ik5Kc0dwZlFDUFJDazhNektaVVktd2l5dC1kb3BfZGtIYmJoMnlwaGY5TEkiLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.Nq_Z9lueswCne5byHxgD_XHaLYJZU_WfoqwjU4Wn_Q0HH1iIrvMVj97N9ciebs254f07WWxJUtA2rHPEH8kgAw\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:sophia\",\"civic_did\":\"did:civic:genesis:0001\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"g4Q0YSlR3KZU53IW57QWCEcCWqDHgTQKu1Q3ZoBFLCw\",\"alg\":\"EdDSA\"},\"issued_at\":1793395296,\"expires_at\":1793481696,\"signature\":\"PQgWcXWcb86jV94qkkI3CW8Jde258dIvZWrIfSItSO_p0CVU_nLZuHO-Sq_2CkudMJmV5U5YK-QpkV-yRdM_DQ\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6Ik5Kc0dwZlFDUFJDazhNektaVVktd2l5dC1kb3BfZGtIYmJoMnlwaGY5TEkiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOnNvcGhpYSIsInN1YiI6ImRpZDpjaXZpYzpnZW5lc2lzOjAwMDEiLCJpYXQiOjE3OTMzOTUyOTYsImV4cCI6MTc5MzQ4MTY5Niwic2NvcGUiOiJicmFpbl93aXJlIn0.bGTXhi_J87x9DB-sRxrnu2ZJAadXO0eRijncybyeqNH_ntORV4_yrw94HwpPFS-P7KMXi_lASkFwmjtJkoecBA",
+    "expires_at": 1793481696
+   }
+  },
+  {
+   "seed": "9b8afac5382103b0c6110d733d3a7ba5479d7c28ecc400ecbf3bd25a2efe8254",
+   "nous_did": "did:noesis:nous:a-b_c9",
+   "civic_did": "did:civic:noesis:abc123",
+   "now": 1793115191,
+   "public_key_x": "BXB8RHtDN4c398VM-W_xh9xUHGsOCtPwavlKYQUsNzs",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:nous:a-b_c9\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"BXB8RHtDN4c398VM-W_xh9xUHGsOCtPwavlKYQUsNzs\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6IlVoTF82Z0dqVTFJRF92bTVONlk3bmU0NFV1UjloOEVvZHo2TG1QZ3J2LTAiLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.pY9N2VVI7MH8f09NE49jbFCLKAk_chB3w7qna-0pxmtuug0XhdwqlY8gPEDUENb_dOc04Es_v8zkyBcKQx2MCg\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:nous:a-b_c9\",\"civic_did\":\"did:civic:noesis:abc123\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"BXB8RHtDN4c398VM-W_xh9xUHGsOCtPwavlKYQUsNzs\",\"alg\":\"EdDSA\"},\"issued_at\":1793115191,\"expires_at\":1793201591,\"signature\":\"zBuGrFeGXqKHpotj5wqtwH8WfzNhisi5n3uuhAAxLWuRsghVaskqshgUotOvs6vGZEeqz0mHHqmPqVg_5jcNDw\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVoTF82Z0dqVTFJRF92bTVONlk3bmU0NFV1UjloOEVvZHo2TG1QZ3J2LTAiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOm5vdXM6YS1iX2M5Iiwic3ViIjoiZGlkOmNpdmljOm5vZXNpczphYmMxMjMiLCJpYXQiOjE3OTMxMTUxOTEsImV4cCI6MTc5MzIwMTU5MSwic2NvcGUiOiJicmFpbl93aXJlIn0.9gAtjV4G_8jfXIyM6Vge8q4pg6tpVma8zvcGgnl162c3lfJkn-c9cahQQS6NGNJ5oE87qZf1fGBRUi3m32bkDQ",
+    "expires_at": 1793201591
+   }
+  },
+  {
+   "seed": "3dadf2d41f09ae97195be6aaffa19fedae23a00d794fdbbcd794a58e94823c06",
+   "nous_did": "did:noesis:nous:june",
+   "civic_did": "did:civic:genesis:0001",
+   "now": 1794642472,
+   "public_key_x": "8XV9II0XRp1V1jYYeoU4KOfAqH416ty7ptG3vjUbG6A",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:nous:june\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"8XV9II0XRp1V1jYYeoU4KOfAqH416ty7ptG3vjUbG6A\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6IjJuUTFqUTZvU3lqeHlyZFoxMU9qR2dtbV9Ic3lYdGJOZGEteGNlWFpaTGciLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.zLzQ5FVIGUeVQPo-NCf_QnzpDSaYiDzeCq0skZGcdINl7VVomhwl3RsNQ2x8TEtEKqZzIJY6cRdCUe6lcCONDQ\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:nous:june\",\"civic_did\":\"did:civic:genesis:0001\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"8XV9II0XRp1V1jYYeoU4KOfAqH416ty7ptG3vjUbG6A\",\"alg\":\"EdDSA\"},\"issued_at\":1794642472,\"expires_at\":1794728872,\"signature\":\"zOoIzeH1h_SxOLsh3Lz2uRpnm1aGRQxcOWeiPvYNyP2Do0_NdJsR1mRr1mECy3rsU30-GmxJjYxCbjPkZug_Aw\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6IjJuUTFqUTZvU3lqeHlyZFoxMU9qR2dtbV9Ic3lYdGJOZGEteGNlWFpaTGciLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOm5vdXM6anVuZSIsInN1YiI6ImRpZDpjaXZpYzpnZW5lc2lzOjAwMDEiLCJpYXQiOjE3OTQ2NDI0NzIsImV4cCI6MTc5NDcyODg3Miwic2NvcGUiOiJicmFpbl93aXJlIn0.p17H-Gpg0g7F8e71hKf0E-3sxQYGNq8pEFI7juhI5ggavcFeEt3mCo1F50v8D_kIHGugql8JopUSy7h_y2pTBQ",
+    "expires_at": 1794728872
+   }
+  },
+  {
+   "seed": "d23ae33569458e933e68473e2acd2f0c6a1c8262574f4974cdf1f6a6c0c5f2f0",
+   "nous_did": "did:noesis:sophia",
+   "civic_did": "did:civic:noesis:abc123",
+   "now": 1791266405,
+   "public_key_x": "Har26f6JvK5jxoj6Y2UvWY9ERfWMi_2lNu8Cos2Vf_U",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:sophia\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"Har26f6JvK5jxoj6Y2UvWY9ERfWMi_2lNu8Cos2Vf_U\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6InpRN1R2a2ZOelFNSHhjaHdwVFFqSzBCRFh1YXgxRDktYWFYV2xxdElTeEEiLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.QCvnkEx33tTbs3d-XxTpJWSdMeZ3b7jt38leHWbrPDJnpw5F7DB9ShY7O2BCAOhYMFyRTHv215ZAaJbqZHH2Cg\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:sophia\",\"civic_did\":\"did:civic:noesis:abc123\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"Har26f6JvK5jxoj6Y2UvWY9ERfWMi_2lNu8Cos2Vf_U\",\"alg\":\"EdDSA\"},\"issued_at\":1791266405,\"expires_at\":1791352805,\"signature\":\"t9GDv_9TMdHeL00PNK77Byb-U63lMg8heT8Ol70iWpdg7rVmqsPsTl5fnZx0cRVpo7nwKhYawY9L2neG0rWDDw\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6InpRN1R2a2ZOelFNSHhjaHdwVFFqSzBCRFh1YXgxRDktYWFYV2xxdElTeEEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOnNvcGhpYSIsInN1YiI6ImRpZDpjaXZpYzpub2VzaXM6YWJjMTIzIiwiaWF0IjoxNzkxMjY2NDA1LCJleHAiOjE3OTEzNTI4MDUsInNjb3BlIjoiYnJhaW5fd2lyZSJ9.P0sHBhZ4bSGJ3ZVDcurgBvhcbL4QvlCcS6elS9N98HoeA7KkhYR6APlSUnhUbptG4y0DwL_D7kJsBjv9Ds_NDg",
+    "expires_at": 1791352805
+   }
+  },
+  {
+   "seed": "afa1198f6961b95b6e406b70afbf6cb9e959e8f5f6137e9e53d36b9ea3d50250",
+   "nous_did": "did:noesis:nous:a-b_c9",
+   "civic_did": "did:civic:genesis:0001",
+   "now": 1791059002,
+   "public_key_x": "sI7zFAYVupp2PoSKOeStUEbDJ2LY04I8Yh_npJ5fPfY",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:nous:a-b_c9\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"sI7zFAYVupp2PoSKOeStUEbDJ2LY04I8Yh_npJ5fPfY\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6IndYYml1eDdtZG43VW9DLXJLdmVmbW5YLUZLQlp2bHIxWEFYQWQxVUZxelUiLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.2TnoaY-s7657t8b_tn0oWh_Z0kU6qAl853-BLOIPKSIt6JE8XMzSjYh8rfyONolBzFM0NRe3svGoLmsSxYYQAQ\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:nous:a-b_c9\",\"civic_did\":\"did:civic:genesis:0001\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"sI7zFAYVupp2PoSKOeStUEbDJ2LY04I8Yh_npJ5fPfY\",\"alg\":\"EdDSA\"},\"issued_at\":1791059002,\"expires_at\":1791145402,\"signature\":\"RSmZM1-znyWfQJOpFiQahGmmS3T5Y_x7gk4IB50amgEUz7a7QrcZ_X1_-gAdSA9VYf0viZc51Dd8S4Gqi0PYCw\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6IndYYml1eDdtZG43VW9DLXJLdmVmbW5YLUZLQlp2bHIxWEFYQWQxVUZxelUiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOm5vdXM6YS1iX2M5Iiwic3ViIjoiZGlkOmNpdmljOmdlbmVzaXM6MDAwMSIsImlhdCI6MTc5MTA1OTAwMiwiZXhwIjoxNzkxMTQ1NDAyLCJzY29wZSI6ImJyYWluX3dpcmUifQ.F0UoUBMdarZZjiR13FNzcG0injthTKiWV9b43HHoMDasaOST__B9Ey1WTd0IyPI6KwGRMEaZY_DZ_Q-B0OzxBw",
+    "expires_at": 1791145402
+   }
+  },
+  {
+   "seed": "25a7c54fe6e9cbabe138a5a22a72adfb0585c3367f8f5a37d5e21369d357dfc1",
+   "nous_did": "did:noesis:nous:june",
+   "civic_did": "did:civic:noesis:abc123",
+   "now": 1790229187,
+   "public_key_x": "OsLYrXVlBRWbhY7IrEp3DgHOtGwHs7VI2z7Eza9TAZc",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:nous:june\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"OsLYrXVlBRWbhY7IrEp3DgHOtGwHs7VI2z7Eza9TAZc\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6Il93dHdZQzJKMW5GQ09PTVJ0RWVEeHlPMThGRDhocmNHRTBtNlJYaVZIT0UiLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.ChfFrkLEeACTXe8e3L1mUTF_Ep7-e1IFXG4YTpoKdcM9FSVe-syKCwzCWBDeJhpBc8V49JzpZkVPKQxa5V25CQ\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:nous:june\",\"civic_did\":\"did:civic:noesis:abc123\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"OsLYrXVlBRWbhY7IrEp3DgHOtGwHs7VI2z7Eza9TAZc\",\"alg\":\"EdDSA\"},\"issued_at\":1790229187,\"expires_at\":1790315587,\"signature\":\"-wiHygVikap9hehrPS1XePgMRQ-H5JPskicZLe-nF-4uasSUBz-I_eF3_d1tZNzInNttpLJSVEFHHWFHRnbeBQ\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6Il93dHdZQzJKMW5GQ09PTVJ0RWVEeHlPMThGRDhocmNHRTBtNlJYaVZIT0UiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOm5vdXM6anVuZSIsInN1YiI6ImRpZDpjaXZpYzpub2VzaXM6YWJjMTIzIiwiaWF0IjoxNzkwMjI5MTg3LCJleHAiOjE3OTAzMTU1ODcsInNjb3BlIjoiYnJhaW5fd2lyZSJ9.uOhH-6UtrX4LJ_xBJAw31Cua2h8JrXRSzUH1-4drXuL6u_8UeHdAHkqa6ZkRpsfTHq9AycR9ZbyKQaJsFY31AQ",
+    "expires_at": 1790315587
+   }
+  },
+  {
+   "seed": "6377319edf288c1dce0a3a6d51b87e94f507b18617850fb21f394cc408e7bd42",
+   "nous_did": "did:noesis:sophia",
+   "civic_did": "did:civic:genesis:0001",
+   "now": 1796411582,
+   "public_key_x": "wCZ8yG1ZY0ZUOaa-bxkAe6HKUgD3In5qw1spwr3tqO4",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:sophia\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"wCZ8yG1ZY0ZUOaa-bxkAe6HKUgD3In5qw1spwr3tqO4\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6IkZQTEpNTzMtNHgxMXl6TV9iTGpqdTdOSU5iZnhsNVl3OFN6b2lxb2RkUlEiLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.rkanc1DPKq7xSlchTbNlpg-h2prSdXrQAhhNbuhi1bMMje8HctmxAahnBUvqpVbIAkLwMTfLR2lNQ1-osDkvAQ\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:sophia\",\"civic_did\":\"did:civic:genesis:0001\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"wCZ8yG1ZY0ZUOaa-bxkAe6HKUgD3In5qw1spwr3tqO4\",\"alg\":\"EdDSA\"},\"issued_at\":1796411582,\"expires_at\":1796497982,\"signature\":\"1rkZ_6EpOU3fcKMIpAw-DFVuUL2uGCISD9bKgZCmv3kfiWIbcJWd-HaDqAeXjT1_J1CSGT_bD8pOGElAULyXCQ\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6IkZQTEpNTzMtNHgxMXl6TV9iTGpqdTdOSU5iZnhsNVl3OFN6b2lxb2RkUlEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOnNvcGhpYSIsInN1YiI6ImRpZDpjaXZpYzpnZW5lc2lzOjAwMDEiLCJpYXQiOjE3OTY0MTE1ODIsImV4cCI6MTc5NjQ5Nzk4Miwic2NvcGUiOiJicmFpbl93aXJlIn0.xu3VnLZGDIG_IwCljjzSmE_wZPzz1ZIJV9stakVip0DWfLiBeoaOUUXpxDES4oG1gZoX4pCHETL8ZXyhx7qbCQ",
+    "expires_at": 1796497982
+   }
+  },
+  {
+   "seed": "73f5b97bfbb8a1784cbfeb04cb1394fc42af1a0d16db42d4b039cc545b26a12d",
+   "nous_did": "did:noesis:nous:a-b_c9",
+   "civic_did": "did:civic:noesis:abc123",
+   "now": 1794470424,
+   "public_key_x": "1d-0rldMdLUPlJ5LHEJb8mEYhGZLX_jdTRjh-pUdhCc",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:nous:a-b_c9\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"1d-0rldMdLUPlJ5LHEJb8mEYhGZLX_jdTRjh-pUdhCc\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6IjdsNDM3WnBoLUtmQlFuN3g0YV9nQ0hWUGlENXo0UlVYa0ZBOEVScXRVYVUiLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.HbpMe6LL0UHUKAYlkyan9Ne5lA0TzOULAKXX9vI5ewHoDh_sBomnFK2aRe3mAccytYDWV78KNSDC0ropLWYGDQ\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:nous:a-b_c9\",\"civic_did\":\"did:civic:noesis:abc123\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"1d-0rldMdLUPlJ5LHEJb8mEYhGZLX_jdTRjh-pUdhCc\",\"alg\":\"EdDSA\"},\"issued_at\":1794470424,\"expires_at\":1794556824,\"signature\":\"VVv4vYr8AvDfoGSl3s__B-pq-8r5HuXCA_DzpuZjTrJ_5SUJtP_9NuCnfD-n-8RKqnAMLeG3v9krf_3-f9OnAQ\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6IjdsNDM3WnBoLUtmQlFuN3g0YV9nQ0hWUGlENXo0UlVYa0ZBOEVScXRVYVUiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOm5vdXM6YS1iX2M5Iiwic3ViIjoiZGlkOmNpdmljOm5vZXNpczphYmMxMjMiLCJpYXQiOjE3OTQ0NzA0MjQsImV4cCI6MTc5NDU1NjgyNCwic2NvcGUiOiJicmFpbl93aXJlIn0.VgTf7ToEVnZwpQoodnuC3lSk7eP6NVxhPa3M_5KMZq_WMkpOKCKGwqGWLnbBHUbPs41djjYce57iGqs1JXhsCg",
+    "expires_at": 1794556824
+   }
+  },
+  {
+   "seed": "9092ad06aa6c916191857841098b7bfc32b30b9447100a0dcf15cbb84e11f200",
+   "nous_did": "did:noesis:nous:june",
+   "civic_did": "did:civic:genesis:0001",
+   "now": 1792524947,
+   "public_key_x": "GyTDB2ATebm5Ehv2XJ84_thv_wLl-oouxb2BAuNOoyA",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:nous:june\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"GyTDB2ATebm5Ehv2XJ84_thv_wLl-oouxb2BAuNOoyA\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6ImQzSVhSUC1zNEJOUzRBWmdMdkZBMGcwTDMxTzhQRHNKZDZnQjlkNkUwUU0iLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.B2mGCEoQYLXP0W6TrVJSJ8AFblftrEX6wNkrulxp2WamglR-BNTFs7bIXsdC4MmdGnEoyTNDCejRCFxRw1OwBQ\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:nous:june\",\"civic_did\":\"did:civic:genesis:0001\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"GyTDB2ATebm5Ehv2XJ84_thv_wLl-oouxb2BAuNOoyA\",\"alg\":\"EdDSA\"},\"issued_at\":1792524947,\"expires_at\":1792611347,\"signature\":\"HxsLo1R3Um-MvqlSwMOIgNrv_FVZhIp6RckGDA4RwZGMj9V5WSql8FZh2sSgkJkH-axLgwthCDcffUMBZpBhBQ\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImQzSVhSUC1zNEJOUzRBWmdMdkZBMGcwTDMxTzhQRHNKZDZnQjlkNkUwUU0iLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOm5vdXM6anVuZSIsInN1YiI6ImRpZDpjaXZpYzpnZW5lc2lzOjAwMDEiLCJpYXQiOjE3OTI1MjQ5NDcsImV4cCI6MTc5MjYxMTM0Nywic2NvcGUiOiJicmFpbl93aXJlIn0.Pop8fAIq6FpJ5oOV2pxASN8oKT7jOdfyjYBWedQ5xahphtZ8QJiTbtbvMOwQIh_7lciMYg9t19DhcAv9nhdnCQ",
+    "expires_at": 1792611347
+   }
+  },
+  {
+   "seed": "5a884676f4b2b577f964cebb68deb6a883d15aab0be5c6df501155c0c4c8ec15",
+   "nous_did": "did:noesis:sophia",
+   "civic_did": "did:civic:noesis:abc123",
+   "now": 1796783702,
+   "public_key_x": "QeQ4YT5tRpFRI6dey3SESEWSVm5MJr5HVS6kK37VErc",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:sophia\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"QeQ4YT5tRpFRI6dey3SESEWSVm5MJr5HVS6kK37VErc\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6ImZGTkRLLTJzYk1TMWlNOGtXY2s3RDZpak42WmU4UFhvRWpqdklTeGdDNFEiLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.9vApgxUcJF5I2e900KguwdkFBpnquE0IkpqUFzwsTgeIBReF5tyRHGDqbjB11nrvXWvTXVlDJTV6Sd7YC3seBg\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:sophia\",\"civic_did\":\"did:civic:noesis:abc123\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"QeQ4YT5tRpFRI6dey3SESEWSVm5MJr5HVS6kK37VErc\",\"alg\":\"EdDSA\"},\"issued_at\":1796783702,\"expires_at\":1796870102,\"signature\":\"UWRdyofaXIkl4ZN_rca6roUZvCXFh9AFo32TGHMirKx_kr4GeFRQOSlvrkPUc2AQH-ZhqlQLTl0HeodtWZDyBw\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImZGTkRLLTJzYk1TMWlNOGtXY2s3RDZpak42WmU4UFhvRWpqdklTeGdDNFEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOnNvcGhpYSIsInN1YiI6ImRpZDpjaXZpYzpub2VzaXM6YWJjMTIzIiwiaWF0IjoxNzk2NzgzNzAyLCJleHAiOjE3OTY4NzAxMDIsInNjb3BlIjoiYnJhaW5fd2lyZSJ9.oT5gOGPWfSJlaKrEoL2FhtZzb5AkSzbTOLwuFDRrj6V9wtpal2P1h6ufxvkPpEYDjTLnug12zbBl3G2Jxl_CAA",
+    "expires_at": 1796870102
+   }
+  },
+  {
+   "seed": "67da0ef28ac6c25992c278b1968806cc5fd65fcf45e50a33e83dc1d39bf635cf",
+   "nous_did": "did:noesis:nous:a-b_c9",
+   "civic_did": "did:civic:genesis:0001",
+   "now": 1798555269,
+   "public_key_x": "zoT8TLSJ_l-i15cpSysrQS2z6kRpKef3-yfmI10VZi8",
+   "civic_request": {
+    "path": "/api/v1/registry/civic-did/request",
+    "body": "{\"existence_did\":\"did:noesis:nous:a-b_c9\",\"civic_oath\":\"I pledge to uphold the Genesis Grid civic charter.\",\"existence_public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"zoT8TLSJ_l-i15cpSysrQS2z6kRpKef3-yfmI10VZi8\",\"alg\":\"EdDSA\"},\"existence_key_signature\":\"eyJhbGciOiJFZERTQSIsImtpZCI6Imh0LXNVcTAwRUZyVUFxc0JabGRwWE1rMzVycUJHYXZwWXE0ajdpR250OHMiLCJ0eXAiOiJKV1QifQ.SSBwbGVkZ2UgdG8gdXBob2xkIHRoZSBHZW5lc2lzIEdyaWQgY2l2aWMgY2hhcnRlci4.YN24KkbLAFdnCu73ukf7kCmXhXHodLoILzwQdUnN-hBrbK6dcko8B6-LXTZsBdjy_09YMbJzpgRK5Olbnn2YCA\"}"
+   },
+   "token_register": {
+    "path": "/api/v1/brain/token/register",
+    "body": "{\"brain_did\":\"did:noesis:nous:a-b_c9\",\"civic_did\":\"did:civic:genesis:0001\",\"public_key_jwk\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"zoT8TLSJ_l-i15cpSysrQS2z6kRpKef3-yfmI10VZi8\",\"alg\":\"EdDSA\"},\"issued_at\":1798555269,\"expires_at\":1798641669,\"signature\":\"q291yFod4IWPzz3OFqX04ONm8Ld4gNEHSKix9QAnQDeylNmzi8FCMHFD2N5SK6aTwJ1f_tvnhNOPvncxkqEfAw\"}"
+   },
+   "bearer": {
+    "token": "eyJhbGciOiJFZERTQSIsImtpZCI6Imh0LXNVcTAwRUZyVUFxc0JabGRwWE1rMzVycUJHYXZwWXE0ajdpR250OHMiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6bm9lc2lzOm5vdXM6YS1iX2M5Iiwic3ViIjoiZGlkOmNpdmljOmdlbmVzaXM6MDAwMSIsImlhdCI6MTc5ODU1NTI2OSwiZXhwIjoxNzk4NjQxNjY5LCJzY29wZSI6ImJyYWluX3dpcmUifQ.Nbq4tB48RvppId3WRuewxnkQYmRsn5S2SM__zXTMaf_VbQEQ7OJzPNsRXluCQSUWKbftxsLzncLSnV5y7KKaAg",
+    "expires_at": 1798641669
+   }
+  }
+ ],
+ "rotate": [
+  {
+   "expires_at": 1790744630,
+   "now": 1790747251,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790670045,
+   "now": 1790666370,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790884706,
+   "now": 1790879618,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790139453,
+   "now": 1790137848,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790661453,
+   "now": 1790659980,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790089238,
+   "now": 1790084110,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790303348,
+   "now": 1790296685,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790269171,
+   "now": 1790267984,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790989524,
+   "now": 1790983283,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790484241,
+   "now": 1790486877,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790393350,
+   "now": 1790398244,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790915680,
+   "now": 1790910286,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790826949,
+   "now": 1790821703,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790079055,
+   "now": 1790075990,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790703847,
+   "now": 1790697441,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790377343,
+   "now": 1790374046,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790901270,
+   "now": 1790901477,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790060735,
+   "now": 1790065655,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790830029,
+   "now": 1790827527,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790947281,
+   "now": 1790942877,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790686701,
+   "now": 1790683746,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790743941,
+   "now": 1790744279,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790404797,
+   "now": 1790408940,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790316143,
+   "now": 1790314165,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790650465,
+   "now": 1790649136,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790028967,
+   "now": 1790023150,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790043796,
+   "now": 1790041388,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790597599,
+   "now": 1790593859,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790798763,
+   "now": 1790802432,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790345474,
+   "now": 1790344266,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790319075,
+   "now": 1790312509,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790086914,
+   "now": 1790082632,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790802009,
+   "now": 1790804823,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790705390,
+   "now": 1790700814,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790089146,
+   "now": 1790085672,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790419582,
+   "now": 1790424200,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790603025,
+   "now": 1790603876,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790870981,
+   "now": 1790865884,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790265262,
+   "now": 1790260560,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790185319,
+   "now": 1790186375,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790077743,
+   "now": 1790080628,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790538651,
+   "now": 1790541685,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790203516,
+   "now": 1790196608,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790093943,
+   "now": 1790089508,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790184530,
+   "now": 1790179331,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790645800,
+   "now": 1790646448,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790620651,
+   "now": 1790623293,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790472392,
+   "now": 1790471592,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790351452,
+   "now": 1790354732,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790573900,
+   "now": 1790567644,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790308953,
+   "now": 1790313152,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790043305,
+   "now": 1790043167,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790565583,
+   "now": 1790570997,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790467649,
+   "now": 1790471634,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790820069,
+   "now": 1790821603,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790730135,
+   "now": 1790725852,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790432767,
+   "now": 1790426188,
+   "rotate": false
+  },
+  {
+   "expires_at": 1790865243,
+   "now": 1790864747,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790160093,
+   "now": 1790164711,
+   "rotate": true
+  },
+  {
+   "expires_at": 1790692661,
+   "now": 1790692225,
+   "rotate": true
+  }
+ ],
+ "classify": [
+  {
+   "status": 200,
+   "body": {},
+   "outcome": [
+    "refused",
+    "http_200 None"
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "refused",
+    "http_200 None"
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_200 portal_approval_required"
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "refused",
+    "http_200 nope"
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "refused",
+    "http_200 5"
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "refused",
+    "http_200 None"
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "refused",
+    "http_200 [1, 2]"
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "refused",
+    "http_200 None"
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "refused",
+    "http_200 True"
+   ]
+  },
+  {
+   "status": 200,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_200 portal_approval_required"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {},
+   "outcome": [
+    "refused",
+    "http_201 None"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "issued",
+    "did:civic:x"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_201 portal_approval_required"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "refused",
+    "http_201 nope"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "refused",
+    "http_201 5"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "refused",
+    "http_201 None"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "refused",
+    "http_201 [1, 2]"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "refused",
+    "http_201 None"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "refused",
+    "http_201 True"
+   ]
+  },
+  {
+   "status": 201,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "issued",
+    "did:civic:x"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {},
+   "outcome": [
+    "refused",
+    "http_400 None"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "refused",
+    "http_400 None"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_400 portal_approval_required"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "refused",
+    "http_400 nope"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "refused",
+    "http_400 5"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "refused",
+    "http_400 None"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "refused",
+    "http_400 [1, 2]"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "refused",
+    "http_400 None"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "refused",
+    "http_400 True"
+   ]
+  },
+  {
+   "status": 400,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_400 portal_approval_required"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {},
+   "outcome": [
+    "refused",
+    "http_401 None"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "refused",
+    "http_401 None"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_401 portal_approval_required"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "refused",
+    "http_401 nope"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "refused",
+    "http_401 5"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "refused",
+    "http_401 None"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "refused",
+    "http_401 [1, 2]"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "refused",
+    "http_401 None"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "refused",
+    "http_401 True"
+   ]
+  },
+  {
+   "status": 401,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_401 portal_approval_required"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {},
+   "outcome": [
+    "refused",
+    "http_403 None"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "refused",
+    "http_403 None"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "portal_approval_required"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "refused",
+    "http_403 nope"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "refused",
+    "http_403 5"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "refused",
+    "http_403 None"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "refused",
+    "http_403 [1, 2]"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "refused",
+    "http_403 None"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "refused",
+    "http_403 True"
+   ]
+  },
+  {
+   "status": 403,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "portal_approval_required"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {},
+   "outcome": [
+    "refused",
+    "http_404 None"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "refused",
+    "http_404 None"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_404 portal_approval_required"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "refused",
+    "http_404 nope"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "refused",
+    "http_404 5"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "refused",
+    "http_404 None"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "refused",
+    "http_404 [1, 2]"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "refused",
+    "http_404 None"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "refused",
+    "http_404 True"
+   ]
+  },
+  {
+   "status": 404,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_404 portal_approval_required"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {},
+   "outcome": [
+    "refused",
+    "http_409 None"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "issued",
+    "did:civic:x"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_409 portal_approval_required"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "refused",
+    "http_409 nope"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "refused",
+    "http_409 5"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "refused",
+    "http_409 None"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "refused",
+    "http_409 [1, 2]"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "refused",
+    "http_409 None"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "refused",
+    "http_409 True"
+   ]
+  },
+  {
+   "status": 409,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "issued",
+    "did:civic:x"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {},
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 429,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_429"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {},
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 500,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_500"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {},
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 503,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_503"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {},
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 599,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "wait",
+    "grid_busy_http_599"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {},
+   "outcome": [
+    "refused",
+    "http_600 None"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "civic_did": "did:civic:x"
+   },
+   "outcome": [
+    "refused",
+    "http_600 None"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_600 portal_approval_required"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "error": "nope"
+   },
+   "outcome": [
+    "refused",
+    "http_600 nope"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "error": 5
+   },
+   "outcome": [
+    "refused",
+    "http_600 5"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "error": null
+   },
+   "outcome": [
+    "refused",
+    "http_600 None"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "error": [
+     1,
+     2
+    ]
+   },
+   "outcome": [
+    "refused",
+    "http_600 [1, 2]"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "civic_did": 7
+   },
+   "outcome": [
+    "refused",
+    "http_600 None"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "error": true
+   },
+   "outcome": [
+    "refused",
+    "http_600 True"
+   ]
+  },
+  {
+   "status": 600,
+   "body": {
+    "civic_did": "did:civic:x",
+    "error": "portal_approval_required"
+   },
+   "outcome": [
+    "refused",
+    "http_600 portal_approval_required"
+   ]
+  }
+ ],
+ "reads": [
+  {
+   "text": "",
+   "object": {}
+  },
+  {
+   "text": "{}",
+   "object": {}
+  },
+  {
+   "text": "<html>502</html>",
+   "object": {}
+  },
+  {
+   "text": "[1]",
+   "object": {}
+  },
+  {
+   "text": "{\"error\": \"x\"}",
+   "object": {
+    "error": "x"
+   }
+  },
+  {
+   "text": "null",
+   "object": {}
+  },
+  {
+   "text": "\"s\"",
+   "object": {}
+  },
+  {
+   "text": "{",
+   "object": {}
+  }
+ ]
+}

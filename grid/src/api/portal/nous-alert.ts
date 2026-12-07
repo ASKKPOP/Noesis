@@ -9,10 +9,9 @@
  * nor the wording, only which of two fixed notices and the Nous's name. One mail per
  * kind per account per hour. A private account notice — no audit event, allowlist +0.
  */
-import { jwtVerify } from 'jose';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
-import { COOKIE_NAME, keyPairPromise } from './auth.js';
+import { COOKIE_NAME, verifySession } from './auth.js';
 import { sesMailerFromEnv } from './alert-mailer.js';
 
 const NOTICES = {
@@ -34,8 +33,7 @@ async function sessionDid(req: FastifyRequest): Promise<string | null> {
     const token = (req.cookies as Record<string, string | undefined> | undefined)?.[COOKIE_NAME];
     if (!token) return null;
     try {
-        const { publicKey } = await keyPairPromise;
-        const { payload } = await jwtVerify(token, publicKey);
+        const { payload } = await verifySession(token);
         return typeof payload['did'] === 'string' ? payload['did'] : null;
     } catch {
         return null;

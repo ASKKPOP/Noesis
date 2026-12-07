@@ -1,27 +1,28 @@
 /**
  * grid/src/whisper/crypto.ts
  *
- * Phase 11 Wave 1 — D-11-02, D-11-03, D-11-13
- * Deterministic libsodium-wrappers wrapper: keypair derivation, nonce derivation,
- * AEAD encrypt/decrypt, and ciphertext hash.
+ * Phase 11 Wave 1 — D-11-02, D-11-03, D-11-13; key model amended by D-PQC-01 (2026-12-05).
+ * libsodium-wrappers wrapper: key pairs, nonce derivation, AEAD encrypt/decrypt, ciphertext hash.
+ *
+ * The running Grid never holds a whisper key: it only relays ciphertext. This module is the
+ * reference implementation the Brain (brain/src/noesis_brain/whisper) is tested against, byte
+ * for byte, through the fixtures in brain/test/fixtures/whisper.
  *
  * SECURITY:
- *   - No Date.now, Math.random, performance.now anywhere in this file.
- *   - Nonce is blake2b(sender_priv_seed ‖ tick_le64 ‖ counter_le32)[:24] — deterministic.
- *   - Keypair seed = SHA256(DID)[:32] passed to crypto_box_seed_keypair.
+ *   - A private key is a secret its Brain holds (in production its enrolled Ed25519 key converted
+ *     to X25519). It is NEVER derived from a DID: until D-PQC-01 the seed was SHA-256(DID), so
+ *     anyone could compute any Nous's private key (finding F-1 of the post-quantum analysis).
+ *   - Nonce = keyed BLAKE2b(recipient_pub ‖ tick_le64 ‖ counter_le32 ‖ message), key = the
+ *     sender's 32-byte secret, 24-byte output. The same nonce comes back only for the same
+ *     message to the same recipient (same ciphertext), so a tick that restarts from 0 after a
+ *     Grid restart cannot make two messages share a nonce.
+ *   - No Date.now, Math.random, performance.now in this file; fresh key pairs come from
+ *     libsodium's own CSPRNG (crypto_box_keypair).
  *   - crypto_box_easy / crypto_box_open_easy (XSalsa20-Poly1305) — AEAD.
  *   - MAC failure in decryptFrom throws — never returns garbage.
  *
- * Cross-language compatibility:
- *   Python: nacl.bindings.crypto_box_seed_keypair(hashlib.sha256(did.encode()).digest()[:32])
- *   JS:     sodium.crypto_box_seed_keypair(nodeCrypto.createHash('sha256').update(did).digest())
- *   Both use SHA-256 of the UTF-8 DID as the 32-byte seed passed to crypto_box_seed_keypair.
- *   SHA-256 via Node built-in `crypto` — libsodium-wrappers (non-sumo) omits crypto_hash_sha256.
- *
  * Initialization:
  *   initSodium() memoizes the ready promise. Must be resolved before any call.
- *   Module-level top-level await ensures sodium is ready for synchronous API callers
- *   (used by test fixtures that call functions directly after dynamic import).
  */
 import sodium from 'libsodium-wrappers';
 import { createHash } from 'node:crypto';
@@ -95,63 +96,52 @@ function sha256(input: Uint8Array | string): Uint8Array {
     return new Uint8Array(h.digest());
 }
 
-// ── Keypair derivation ────────────────────────────────────────────────────────
+// ── Key pairs ─────────────────────────────────────────────────────────────────
 
-/**
- * Derive a deterministic X25519 keypair from a 32-byte seed.
- * Uses crypto_box_seed_keypair: internally SHA-512s the seed, uses first 32 bytes
- * as clamped scalar — matches Python nacl.bindings.crypto_box_seed_keypair exactly.
- *
- * Synchronous — safe to call after initSodium() has resolved.
- */
-export function deriveKeypairFromSeed(seed: Uint8Array): { publicKey: Uint8Array; privateKey: Uint8Array } {
-    const kp = s().crypto_box_seed_keypair(seed);
+export interface WhisperKeypair { publicKey: Uint8Array; privateKey: Uint8Array }
+
+/** A fresh X25519 key pair from libsodium's CSPRNG. */
+export function generateKeypair(): WhisperKeypair {
+    const kp = s().crypto_box_keypair();
     return { publicKey: kp.publicKey, privateKey: kp.privateKey };
 }
 
 /**
- * Derive a deterministic keypair from a DID string.
- * Seed = SHA256(UTF-8(did))[:32] → crypto_box_seed_keypair.
- * Same DID always yields same keypair.
- *
- * Uses Node's built-in crypto.createHash('sha256') — libsodium-wrappers non-sumo
- * does not expose crypto_hash_sha256. Byte-compatible with Python hashlib.sha256.
+ * The key pair whose 32-byte X25519 private key is `privateKey` (a secret the Brain holds).
+ * Matches Python `nacl.bindings.crypto_scalarmult_base(private_key)`.
  */
-export function keypairFromDid(did: string): { publicKey: Uint8Array; privateKey: Uint8Array } {
-    const seed = sha256(did);   // 32 bytes — SHA256 always yields 32 bytes
-    return deriveKeypairFromSeed(seed);
-}
-
-/**
- * Derive the 32-byte seed for a given DID (SHA256(UTF-8(did))).
- * Used for nonce derivation — never exposed on wire.
- */
-export function seedForDid(did: string): Uint8Array {
-    return sha256(did);  // 32 bytes
+export function keypairFromPrivateKey(privateKey: Uint8Array): WhisperKeypair {
+    if (privateKey.length !== 32) throw new Error('privateKey must be 32 bytes');
+    return { publicKey: s().crypto_scalarmult_base(privateKey), privateKey: Uint8Array.from(privateKey) };
 }
 
 // ── Nonce derivation ──────────────────────────────────────────────────────────
 
 /**
- * Derive a deterministic 24-byte nonce via blake2b.
- * Formula: blake2b(sender_priv_seed_32 ‖ tick_le64 ‖ counter_le32, digest_size=24)
+ * Derive the 24-byte nonce for one message:
+ *   blake2b(recipientPub_32 ‖ tick_le64 ‖ counter_le32 ‖ data, key = nonceKey_32, 24 bytes)
  *
- * Matches Python: hashlib.blake2b(buf, digest_size=24).digest()
- * Nonce is unique per (sender_seed, tick, counter) — no Math.random, no Date.now.
- *
- * Synchronous — safe to call after initSodium() has resolved.
+ * Matches Python: hashlib.blake2b(buf, digest_size=24, key=sender_secret).digest()
+ * `nonceKey` is the sender's secret (its X25519 private key); never put on the wire.
  */
-export function deriveNonce(senderPrivSeed: Uint8Array, tick: number, counter: number): Uint8Array {
-    const tickBuf = new Uint8Array(8);
-    new DataView(tickBuf.buffer).setBigUint64(0, BigInt(tick), /* littleEndian */ true);
-    const ctrBuf = new Uint8Array(4);
-    new DataView(ctrBuf.buffer).setUint32(0, counter, /* littleEndian */ true);
-    const input = new Uint8Array(senderPrivSeed.length + 8 + 4);
-    input.set(senderPrivSeed, 0);
-    input.set(tickBuf, senderPrivSeed.length);
-    input.set(ctrBuf, senderPrivSeed.length + 8);
-    // crypto_generichash = blake2b; 24-byte output; null key = keyless BLAKE2b
-    return s().crypto_generichash(24, input, null);
+export function deriveNonce(
+    nonceKey: Uint8Array,
+    recipientPub: Uint8Array,
+    tick: number,
+    counter: number,
+    data: Uint8Array,
+): Uint8Array {
+    if (nonceKey.length !== 32) throw new Error('nonceKey must be 32 bytes');
+    if (recipientPub.length !== 32) throw new Error('recipientPub must be 32 bytes');
+    if (!Number.isSafeInteger(tick) || tick < 0) throw new Error('tick must be a non-negative integer');
+    if (!Number.isInteger(counter) || counter < 0 || counter > 0xffffffff) throw new Error('counter must fit in 32 bits');
+    const input = new Uint8Array(32 + 8 + 4 + data.length);
+    input.set(recipientPub, 0);
+    new DataView(input.buffer).setBigUint64(32, BigInt(tick), /* littleEndian */ true);
+    new DataView(input.buffer).setUint32(40, counter, /* littleEndian */ true);
+    input.set(data, 44);
+    // crypto_generichash = BLAKE2b; 24-byte output, keyed by the sender's secret.
+    return s().crypto_generichash(24, input, nonceKey);
 }
 
 // ── AEAD encrypt / decrypt ────────────────────────────────────────────────────

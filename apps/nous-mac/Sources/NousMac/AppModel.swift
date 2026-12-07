@@ -3,9 +3,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Pane: String, CaseIterable, Identifiable {
-    case dashboard, chat, map, grid, works, profile, overview, memory, wiki, localAI, logs, config
+    case dashboard, chat, map, grid, works, profile, overview, memory, wiki, skills, connectors, localAI, logs, config
     case helpCenter, guide, faq, glossary, support
-    case settings
 
     var id: String { rawValue }
 
@@ -20,6 +19,8 @@ enum Pane: String, CaseIterable, Identifiable {
         case .overview: return "Live State"
         case .memory: return "Memory"
         case .wiki: return "Personal Wiki"
+        case .skills: return "Skills"
+        case .connectors: return "Connectors"
         case .localAI: return "Local AI"
         case .logs: return "Brain Process"
         case .config: return "Configuration"
@@ -28,7 +29,6 @@ enum Pane: String, CaseIterable, Identifiable {
         case .faq: return "FAQ"
         case .glossary: return "Glossary"
         case .support: return "Support"
-        case .settings: return "Settings"
         }
     }
 
@@ -43,6 +43,8 @@ enum Pane: String, CaseIterable, Identifiable {
         case .overview: return "waveform.path.ecg"
         case .memory: return "clock.arrow.circlepath"
         case .wiki: return "book"
+        case .skills: return "wand.and.stars"
+        case .connectors: return "point.3.connected.trianglepath.dotted"
         case .localAI: return "cpu"
         case .logs: return "terminal"
         case .config: return "doc.text"
@@ -51,7 +53,6 @@ enum Pane: String, CaseIterable, Identifiable {
         case .faq: return "text.bubble"
         case .glossary: return "character.book.closed"
         case .support: return "lifepreserver"
-        case .settings: return "gearshape"
         }
     }
 
@@ -77,6 +78,12 @@ struct ChatMessage: Codable, Identifiable, Equatable {
     let role: Role
     let text: String
     var date = Date()
+    /// What the Nous did to give this reply (tools it ran); nil for older saved chats.
+    var actions: [ChatAction]? = nil
+    /// The answers the Nous offered when it asked its owner a question (D-MIND-16); nil otherwise.
+    var choices: [String]? = nil
+    /// The Nous's step list at the end of a longer job (three or more steps); nil otherwise.
+    var plan: [PlanStep]? = nil
 }
 
 /// Everything the window shows: settings, the Brain process, and the conversation.
@@ -87,7 +94,19 @@ final class AppModel: ObservableObject {
     @Published private(set) var secret: String
     @Published private(set) var messages: [ChatMessage] = []
     @Published private(set) var waitingForReply = false
+    /// What the Nous is doing right now, while it answers (D-MIND-16 working messages).
+    @Published private(set) var liveSteps: [LiveStep] = []
+    /// The step list the Nous is working through (D-MIND-16); empty unless the job has three or more steps.
+    @Published private(set) var livePlan: [PlanStep] = []
+    /// Stop was pressed for the running turn.
+    @Published private(set) var stopping = false
+    /// The running turn's working words (`WorkingWords`) and when the turn began.
+    @Published private(set) var workingWords: [String] = WorkingWords.all
+    @Published private(set) var workingSince = Date()
     @Published var startProblem: String?
+    /// A connector the owner confirmed in chat that needs secret values: Chat opens the Add connector sheet
+    /// filled in with it, and nothing is written until the owner types the values and clicks Add.
+    @Published var connectorToAdd: Connectors.Connector?
     /// Why the Brain is not up right now while it is meant to be, and what the app is doing about it.
     @Published private(set) var brainNotice: String?
     /// Set while the local model server does not answer.
@@ -102,6 +121,7 @@ final class AppModel: ObservableObject {
     let help = MapBrowser()
     let account = GridAccount()
     let localAI = LocalAIMonitor()
+    let installer = BrainInstaller()
 
     init() {
         settings = AppFiles.loadSettings()
@@ -110,17 +130,34 @@ final class AppModel: ObservableObject {
         messages = loadMessages()
         stopBrainWhenKilled()
         brain.onExit = { [weak self] in self?.brainExited() }
+        // No Brain yet: get the latest one by itself. A Brain this app installed: look for a newer one.
+        Task { [weak self] in
+            guard let self else { return }
+            if BrainLaunch.needsPythonInstall(self.settings) { await self.installBrain() }
+            else if !self.settings.managedBrainVersion.isEmpty { await self.installer.check(installedTag: self.settings.managedBrainVersion) }
+        }
+    }
+
+    /// Download, check and install the latest Brain, then use it. A running Brain is restarted on
+    /// the new one; on any failure nothing changes (the installer says why).
+    func installBrain() async {
+        guard let done = await installer.installLatest() else { return }
+        settings = BrainRelease.settings(settings, after: (done.tag, done.brainDir))
+        if brain.isRunning {
+            brain.stop()
+            startProblem = launchBrain()
+        }
     }
 
     private var termination: DispatchSourceSignal?
 
-    /// Quitting stops the Brain; so must being terminated from outside, or the Brain would
-    /// be left running with nothing managing it.
+    /// Being terminated from outside is quitting: the Nous keeps running or stops exactly as on Quit (D-APP-12),
+    /// and a Brain left running has its record, so the app takes it back when it opens.
     private func stopBrainWhenKilled() {
         signal(SIGTERM, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-        source.setEventHandler { [brain] in
-            brain.stop()
+        source.setEventHandler { [weak self] in
+            self?.quit()
             exit(0)
         }
         source.resume()
@@ -177,10 +214,16 @@ final class AppModel: ObservableObject {
 
     private func settingsChanged(from old: AppSettings) {
         AppFiles.save(settings)
+        if settings.appearance != old.appearance { applyAppearance() }
         if settings.configPath != old.configPath {
             viewer.load(path: settings.configPath)
             messages = loadMessages()
         }
+    }
+
+    /// Light, dark or as this Mac is set, for every window of the app (Settings → Appearance).
+    func applyAppearance() {
+        NSApp.appearance = settings.appearance.nsAppearance
     }
 
     func regenerateSecret() {
@@ -206,18 +249,29 @@ final class AppModel: ObservableObject {
     /// Start the Brain and keep it running from now on: it is started again with the app
     /// and restarted whenever it exits, until Stop.
     func startBrain() {
-        startProblem = launchBrain()
-        guard startProblem == nil else { return }
+        Task {
+            startProblem = await resumeOrLaunch()
+            guard startProblem == nil else { return }
+            started()
+        }
+    }
+
+    private func started() {
         settings.keepBrainRunning = true
         brainWatch = FailureWatch()
         brainNotice = nil
         Alerts.askPermission()
     }
 
-    /// The app is closing: the Brain goes with it and comes back the next time the app opens.
+    /// Quitting leaves the Nous running in the background unless the setting says otherwise (D-APP-12); a Brain
+    /// that was stopped stays stopped.
     func quit() {
         quitting = true
-        brain.stop()
+        if settings.keepNousRunningAfterQuit, settings.keepBrainRunning, brain.isRunning {
+            brain.detach()
+        } else {
+            brain.stop()
+        }
     }
 
     /// The only way the Brain stays stopped.
@@ -234,11 +288,69 @@ final class AppModel: ObservableObject {
     func keepAlive() async {
         guard !watching else { return }
         watching = true
-        if settings.keepBrainRunning, !brain.isRunning, launchBrain() != nil { brainFailed() }
+        if settings.keepBrainRunning, !brain.isRunning {
+            // A Brain left running when the app last quit: take it back rather than start a second one.
+            if let problem = await resumeOrLaunch() {
+                startProblem = problem
+                brainFailed()
+            }
+        }
         while !Task.isCancelled {
             if settings.keepBrainRunning { await checkLocalAI() }
             try? await Task.sleep(for: .seconds(15))
         }
+    }
+
+    /// Decide from the Brain's record what to do (BrainRecord.decide, P-BGRUN-01) and do it; why it could not, or nil.
+    private func resumeOrLaunch() async -> String? {
+        let dir = settings.brainDataDir
+        let record = BrainRecord.read(dir)
+        // A Brain an older version of this app left running has no record, and its output still goes into a pipe to
+        // that app, which is gone: every line it writes fails, and so do its replies. If it is one of the app's own
+        // Brains (answers this app's secret, the app's program), restart it once so its output goes to brain.log —
+        // never take over or stop another program.
+        if record == nil, await PortProbe.inUse(settings.httpPort), await brainAnswers(port: settings.httpPort),
+           let found = BrainRecord.listener(port: settings.httpPort, brainsDir: AppFiles.directory.appendingPathComponent("brains").path,
+                                            bundledProgram: BrainLaunch.bundledRustProgram()) {
+            brain.note("[app] a Brain an older version of the app started (pid \(found.pid)) is still running; restarting it so its output goes to brain.log")
+            await end(found.pid)
+            return launchBrain()
+        }
+        var seen: BrainRecord.Seen?
+        if let record {
+            let look = BrainRecord.look(record)
+            let answers = look.alive && look.sameProgram ? await brainAnswers(port: record.port) : false
+            seen = .init(alive: look.alive, sameProgram: look.sameProgram, answers: answers)
+        }
+        let portBusy = await PortProbe.inUse(settings.httpPort)
+        switch BrainRecord.decide(record: record, seen: seen, port: settings.httpPort, portAnswers: portBusy) {
+        case .adopt:
+            if let record { brain.adopt(record, dataDir: dir) }
+            brainStartedAt = Date()
+            return nil
+        case .replace(let pid):
+            await end(pid)
+            BrainRecord.forget(dir)
+            return launchBrain()
+        case .portTaken:
+            return "Port \(settings.httpPort) is already in use by another program, so the Brain cannot start. Quit that program, or choose another local port in Settings."
+        case .start:
+            BrainRecord.forget(dir)
+            return launchBrain()
+        }
+    }
+
+    /// Stop a Brain of this Nous the app did not start this time: asked, then ended by force after 5 seconds.
+    private func end(_ pid: Int32) async {
+        kill(pid, SIGTERM)
+        for _ in 0..<20 where kill(pid, 0) == 0 { try? await Task.sleep(for: .milliseconds(250)) }
+        if kill(pid, 0) == 0 { kill(pid, SIGKILL) }
+        for _ in 0..<8 where await PortProbe.inUse(settings.httpPort) { try? await Task.sleep(for: .milliseconds(250)) }
+    }
+
+    /// The Brain on `port` answers this app's secret.
+    private func brainAnswers(port: Int) async -> Bool {
+        (try? await BrainAPI(port: port, secret: secret).get("/local/state")) != nil
     }
 
     private func launchBrain() -> String? {
@@ -250,6 +362,14 @@ final class AppModel: ObservableObject {
 
     private func brainExited() {
         guard settings.keepBrainRunning, !quitting else { return }
+        // The Grid refused this Nous: starting again would only be refused again (P-ENROLL-02).
+        if let why = BrainExit.refusal(status: brain.lastExitStatus ?? 0, logs: brain.logs) {
+            settings.keepBrainRunning = false
+            brainNotice = "The Grid refused this Nous (\(why)). The Brain was not restarted. "
+                + "Turn off “This Nous joins the Grid” in Grid Access to run it on this Mac only, "
+                + "or fix its registration on the Portal, then press Start."
+            return
+        }
         if Date().timeIntervalSince(brainStartedAt) >= FailureWatch.settledAfter { brainWatch.recovered() }
         brainFailed()
     }
@@ -257,23 +377,28 @@ final class AppModel: ObservableObject {
     /// The Brain is down while it should be up: tell the user if this has gone on, then try again.
     private func brainFailed() {
         if brainWatch.failed() {
-            Alerts.send(title: "\(nousName)'s Brain keeps stopping",
-                        message: "It has failed to stay running \(FailureWatch.alertAfter) times in a row. The app keeps trying. Open Brain Process to see why.")
-            emailAlert(.brainDown)
+            alert("\(nousName)'s Brain keeps stopping",
+                  "It has failed to stay running \(FailureWatch.alertAfter) times in a row. The app keeps trying. Open Brain Process to see why.",
+                  email: .brainDown)
         }
         let wait = brainWatch.retryDelay
         brainNotice = "The Brain stopped. Starting it again in \(Int(wait)) seconds (try \(brainWatch.failures))."
         Task {
             try? await Task.sleep(for: .seconds(wait))
             guard settings.keepBrainRunning, !quitting, !brain.isRunning else { return }
-            if launchBrain() == nil { brainNotice = nil } else { brainFailed() }
+            // a start the settings refuse is shown, not only retried; a Brain still holding the port is taken back
+            startProblem = await resumeOrLaunch()
+            if startProblem == nil { brainNotice = nil } else { brainFailed() }
         }
     }
 
-    /// The same alert by email, through the signed-in account on the Grid.
-    private func emailAlert(_ alert: GridAccount.Alert) {
-        guard let grid = settings.grid else { return }
-        Task { emailNotice = await account.emailAlert(alert, nous: nousName, email: settings.accountEmail, grid: grid) }
+    /// A Notification Center message and, given `email`, the same alert by email through the signed-in
+    /// account on the Grid; neither when the owner turned alerts off in Settings → Notifications.
+    private func alert(_ title: String, _ message: String, email: GridAccount.Alert? = nil) {
+        guard settings.alerts else { return }
+        Alerts.send(title: title, message: message)
+        guard let email, let grid = settings.grid else { return }
+        Task { emailNotice = await account.emailAlert(email, nous: nousName, email: settings.accountEmail, grid: grid) }
     }
 
     /// The Brain asks the model server afresh for every thought, so it reconnects by
@@ -284,14 +409,14 @@ final class AppModel: ObservableObject {
         do {
             _ = try await LocalModels.installed(host: settings.ollamaHost)
             if localAIWatch.recovered() {
-                Alerts.send(title: "Local AI is connected again", message: "\(nousName) can think again.")
+                alert("Local AI is connected again", "\(nousName) can think again.")
             }
             localAINotice = nil
         } catch {
             if localAIWatch.failed() {
-                Alerts.send(title: "\(nousName) cannot reach its local AI",
-                            message: "The model server at \(settings.ollamaHost) has not answered \(FailureWatch.alertAfter) times in a row. The app keeps trying. Check that Ollama is running.")
-                emailAlert(.localAIDown)
+                alert("\(nousName) cannot reach its local AI",
+                      "The model server at \(settings.ollamaHost) has not answered \(FailureWatch.alertAfter) times in a row. The app keeps trying. Check that Ollama is running.",
+                      email: .localAIDown)
             }
             localAINotice = "Local AI is not answering. Trying again every 15 seconds (try \(localAIWatch.failures))."
         }
@@ -322,26 +447,164 @@ final class AppModel: ObservableObject {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !waitingForReply else { return }
         // What the Nous is shown of the conversation so far (the Brain keeps the most recent part).
-        let history = messages.filter { $0.role != .problem }.suffix(20)
-            .map { (human: $0.role == .human, text: String($0.text.prefix(4000))) }
+        let history = ChatContext.history(messages)
         messages.append(ChatMessage(role: .human, text: text))
         saveMessages()
         waitingForReply = true
+        liveSteps = []
+        livePlan = []
+        stopping = false
+        var rng = SystemRandomNumberGenerator()
+        workingWords = WorkingWords.order(using: &rng)
+        workingSince = Date()
         let api = api
         Task {
+            let turn = TurnState()
             do {
-                let reply = try await api.chat(text, history: history)
-                messages.append(ChatMessage(role: .nous, text: reply.isEmpty ? "(no reply)" : reply))
+                let streamed = try await api.chatStream(text, history: history) { [weak self] event in
+                    guard let self else { return }
+                    self.liveSteps = LiveTurn.apply(self.liveSteps, event)
+                    switch event {
+                    case .plan(let steps): self.livePlan = PlanStep.shown(steps)
+                    case .setting(let setting, let value): turn.setting = (setting, value)
+                    case .connector(let change): turn.connector = change
+                    case .ask(_, let offered): turn.choices = offered.isEmpty ? nil : offered
+                    case .stopped: turn.stopped = true
+                    case .reply(let reply):
+                        turn.answered = true
+                        let shown = reply.text.isEmpty ? (turn.stopped ? "(stopped)" : "(no reply)") : reply.text
+                        let acts = ChatActions.withDetail(reply.actions, self.liveSteps)
+                        self.messages.append(ChatMessage(role: .nous, text: shown,
+                                                         actions: acts.isEmpty ? nil : acts, choices: turn.choices,
+                                                         plan: self.livePlan.isEmpty ? nil : self.livePlan))
+                    case .error(let why):
+                        turn.answered = true
+                        self.messages.append(ChatMessage(role: .problem, text: why))
+                    default: break
+                    }
+                }
+                if !streamed {  // an older Brain: no stream, ask the plain way
+                    let reply = try await api.chat(text, history: history)
+                    turn.answered = true
+                    messages.append(ChatMessage(role: .nous, text: reply.text.isEmpty ? "(no reply)" : reply.text,
+                                                actions: reply.actions.isEmpty ? nil : reply.actions))
+                }
+                if !turn.answered { messages.append(ChatMessage(role: .problem, text: "The Brain stopped answering before it replied.")) }
             } catch {
-                messages.append(ChatMessage(role: .problem, text: error.localizedDescription))
+                messages.append(ChatMessage(role: .problem, text: BrainWait.explain(error, running: brain.isRunning, logs: brain.logs)))
             }
+            liveSteps = []
+            livePlan = []
             waitingForReply = false
+            stopping = false
+            if let change = turn.setting { applyChatSetting(change.0, change.1) }
+            if let change = turn.connector { applyChatConnector(change) }
             saveMessages()
         }
+    }
+
+    /// Apply a change the owner confirmed in chat, and restart a running Brain on it.
+    private func applyChatSetting(_ setting: String, _ value: String) {
+        if setting == "connector_on" || setting == "connector_off" {
+            switchConnector(value, on: setting == "connector_on")
+            return
+        }
+        switch ChatSetting.apply(settings, setting, value, hasAnthropicKey: AnthropicKey.read() != nil) {
+        case .failure(let refused):
+            messages.append(ChatMessage(role: .problem, text: refused.why))
+        case .success(let changed):
+            guard changed != settings else { return }
+            settings = changed
+            restartRunningBrain()
+        }
+    }
+
+    private func restartRunningBrain() {
+        guard brain.isRunning else { return }
+        brain.stop()
+        startProblem = launchBrain()
+    }
+
+    /// Where this Nous's `mcp.json` lives, and its Keychain service (as the Connectors pane has them).
+    private var connectorHome: URL { BrainEnv.home(configPath: BrainLaunch.configFile(settings)) }
+    private var connectorService: String { Connectors.keychainService(nous: nousName) }
+
+    /// The connector names `mcp.json` lists now.
+    var connectorNames: [String] { Connectors.list(Connectors.read(home: connectorHome)).map(\.name) }
+
+    /// Apply a connector change the owner confirmed in chat (P-CHATCONN-03); connectors are read at Brain start.
+    private func applyChatConnector(_ change: ChatConnector.Change) {
+        let doc = Connectors.read(home: connectorHome)
+        switch ChatConnector.apply(doc, change) {
+        case .failure(let refused):
+            messages.append(ChatMessage(role: .problem, text: refused.why))
+        case .success(.needsSecrets(let c)):
+            connectorToAdd = c
+        case .success(.written(let next, let gone)):
+            do {
+                try Connectors.write(next, home: connectorHome)
+            } catch {
+                messages.append(ChatMessage(role: .problem, text: "Could not write mcp.json: \(error.localizedDescription)"))
+                return
+            }
+            for s in gone { Keychain.delete(account: s, service: connectorService) }
+            switch change {
+            case .add(let name, _, _, _): messages.append(ChatMessage(role: .nous, text: "Added the connector \(name)."))
+            case .remove(let name): messages.append(ChatMessage(role: .nous, text: "Removed the connector \(name)."))
+            }
+            restartRunningBrain()
+        }
+    }
+
+    /// The owner finished the Add connector sheet opened from chat: save as the pane does, then restart.
+    func saveChatConnector(_ c: Connectors.Connector, _ values: [String: String]) {
+        switch Connectors.save(c, values: values, to: Connectors.read(home: connectorHome), home: connectorHome, service: connectorService) {
+        case .failure(let failed):
+            messages.append(ChatMessage(role: .problem, text: failed.why))
+        case .success:
+            messages.append(ChatMessage(role: .nous, text: "Added the connector \(c.name)."))
+            saveMessages()
+            restartRunningBrain()
+        }
+    }
+
+    /// A connector the owner confirmed in chat: the app writes `mcp.json` and restarts a running Brain.
+    private func switchConnector(_ name: String, on: Bool) {
+        let home = BrainEnv.home(configPath: BrainLaunch.configFile(settings))
+        guard let doc = Connectors.switching(name, on: on, in: Connectors.read(home: home)) else {
+            messages.append(ChatMessage(role: .problem, text: "There is no connector named “\(name)”."))
+            return
+        }
+        do { try Connectors.write(doc, home: home) } catch {
+            messages.append(ChatMessage(role: .problem, text: "Could not save the connectors: \(error.localizedDescription)"))
+            return
+        }
+        if brain.isRunning {
+            brain.stop()
+            startProblem = launchBrain()
+        }
+    }
+
+    /// Stop the Nous's running turn after its current tool (D-MIND-16).
+    func stopReply() {
+        guard waitingForReply, !stopping else { return }
+        stopping = true
+        let api = api
+        Task { await api.stopChat() }
     }
 
     func clearChat() {
         messages = []
         saveMessages()
     }
+}
+
+/// What one streamed chat turn has seen so far (D-MIND-16).
+@MainActor
+private final class TurnState {
+    var choices: [String]?
+    var setting: (String, String)?
+    var connector: ChatConnector.Change?
+    var stopped = false
+    var answered = false
 }

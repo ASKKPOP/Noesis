@@ -49,7 +49,7 @@ async function buildApp(): Promise<{ app: FastifyInstance; pendingStore: Pending
         keyGenerator: (req) => (req.params as { did?: string }).did ?? req.ip,
     });
     await app.register(whisperRoutes, {
-        deps: { whisperRouter: router, pendingStore, registry, worldClock, metricsCounter },
+        deps: { whisperRouter: router, pendingStore, registry, worldClock, metricsCounter, kemBound: async () => false },
     });
     await app.ready();
 
