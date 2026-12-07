@@ -12,7 +12,7 @@ use crate::crew_detail;
 use crate::geo;
 use crate::crew_grids::{aim_after, grid_target, ray_sphere, resolve_click, Click, GridTarget};
 use crate::crew_labels::{self, LabelBox};
-use crate::crew_layout::{self, cell_triangles, layout_crew, pick, pick_scene, station_ray, wing_point, CrewLayout, CrewModel, PickScene, V3};
+use crate::crew_layout::{self, cell_surface, layout_crew, pick, pick_scene, plant_point, station_ray, wing_point, CellIn, CrewLayout, CrewModel, PickScene, V3};
 use crate::scene::{basic, hex, lin, lines, points, Blend, Cmd, HostRes, Kit, MainCam, Spin};
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::RenderLayers;
@@ -219,10 +219,20 @@ pub fn pick_through(world: &mut World, id: &str) -> Option<String> {
     let c = world.resource::<Crew>();
     let (l, ps) = (c.layout.as_ref()?, c.picks.as_ref()?);
     let cell = l.parcels.iter().find(|p| p.id == id)?;
-    let a = &l.wings[cell.wing];
-    let side = wing_point(a, (cell.u0 + cell.u1) / 2.0, (cell.r_lo + cell.r_hi) / 2.0, a.w / 2.0);
-    let o = [side[0] + 50.0, side[1], side[2]];
-    pick(ps, o, [-1.0, 0.0, 0.0]).map(|k| l.parcels[k].id.clone())
+    let (o, d) = match cell.on {
+        CellIn::Wing(w) => {
+            let a = &l.wings[w];
+            let side = wing_point(a, (cell.u0 + cell.u1) / 2.0, (cell.r_lo + cell.r_hi) / 2.0, a.w / 2.0);
+            ([side[0] + 50.0, side[1], side[2]], [-1.0, 0.0, 0.0])
+        }
+        CellIn::Plant(m) => {
+            // at the middle of the room's +across side of its module, from 50 m out
+            let (pl, mid_r) = (l.plant.as_ref()?, (cell.r_lo + cell.r_hi) / 2.0);
+            let a = pl.modules[m].angle;
+            (plant_point(a, pl.xc, mid_r, pl.half_width + 50.0), [0.0, a.sin(), -a.cos()])
+        }
+    };
+    pick(ps, o, d).map(|k| l.parcels[k].id.clone())
 }
 
 /// Where a point of the station (its own coordinates) is in the world now (for tests).
@@ -797,6 +807,26 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         }
     }
 
+    // the plant modules (crew plan C, scene.js): a panelled box beside the spine each, dark bands around
+    // it, and the links from the spine to its inner face
+    if let Some(pl) = &l.plant {
+        for m in &pl.modules {
+            let [e1, e2, e3] = m.basis;
+            let rot = Quat::from_mat3(&Mat3::from_cols(v(e1), v(e2), v(e3)));
+            let (len, th, w) = (m.size[0] as f32, m.size[1] as f32, m.size[2] as f32);
+            let mh = k.meshes.add(Cuboid::new(len, th, w).mesh().build());
+            let e = k.cmd.spawn((Mesh3d(mh), MeshMaterial3d(hull_mat.clone()), Transform::from_translation(v(m.center)).with_rotation(rot), RenderLayers::layer(LAYER))).id();
+            k.cmd.entity(station).add_child(e);
+            for &bx in &pl.bands {
+                let at = plant_point(m.angle, bx, (pl.r_in + pl.r_out) / 2.0, 0.0);
+                k.mesh(Some(station), Cuboid::new(1.2, th + 0.8, w + 0.8).mesh().build(), hull_dark(), Transform::from_translation(v(at)).with_rotation(rot));
+            }
+        }
+        for lk in &pl.links {
+            rod(k, station, v(lk.p0), v(lk.p1), (lk.width / 2.0) as f32, truss(), 8);
+        }
+    }
+
     // hub, the gravity generator ring, the hub's stiffening rings, nav lights at the ends
     cyl_x(k, station, l.hub.x0, l.hub.x1, l.hub.r, hull(), 64);
     ring_x(k, station, l.hub.gen_x, l.hub.gen_r, 2.4 * rs, glow(0xb48cff, 1.4));
@@ -809,7 +839,15 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     }
 
     // wings: panelled inner and outer hull faces, the window bands on both sides, foil end caps, ribs at the parcel walls
-    let built: std::collections::HashSet<(usize, u32, u32)> = l.parcels.iter().filter(|p| p.built).map(|p| (p.wing, p.section, p.deck)).collect();
+    let built: std::collections::HashSet<(usize, u32, u32)> = l
+        .parcels
+        .iter()
+        .filter(|p| p.built)
+        .filter_map(|p| match p.on {
+            CellIn::Wing(w) => Some((w, p.section, p.deck)),
+            CellIn::Plant(_) => None,
+        })
+        .collect();
     for (wi, a) in l.wings.iter().enumerate() {
         let n = crew_layout::SHELL_SEG;
         let ring = |c: usize| -> Vec<Vec3> { a.shell.iter().map(|r| v(r[c])).collect() };
@@ -839,10 +877,9 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     // parcels: one cell each, drawn only while picked (the hull and its window band show the parcels)
     c.cells.clear();
     for p in &l.parcels {
-        let a = &l.wings[p.wing];
         let m = StandardMaterial { base_color: Color::srgba(0.56, 0.9, 0.95, 0.0), emissive: LinearRgba::BLACK, unlit: true, alpha_mode: AlphaMode::Blend, cull_mode: None, double_sided: true, ..default() };
         let mh = k.mats.add(m);
-        let mesh = k.meshes.add(tri_mesh(&cell_triangles(a, p), None));
+        let mesh = k.meshes.add(tri_mesh(&cell_surface(l, p), None));
         let e = k.cmd.spawn((Mesh3d(mesh), MeshMaterial3d(mh.clone()), Transform::default(), RenderLayers::layer(LAYER))).id();
         k.cmd.entity(station).add_child(e);
         c.cells.push(Cell { mat: mh, glow: LinearRgba::BLACK });

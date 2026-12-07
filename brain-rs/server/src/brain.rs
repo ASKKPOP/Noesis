@@ -457,7 +457,9 @@ impl Brain {
             input.location = &location;
             build_system_prompt(&input)
         };
-        let prompt = chat::prompt(&self.nous.psyche.name, &request.history, &request.text);
+        let fixed = [self.with_home(&system), chat::prompt(&self.nous.psyche.name, &[], &request.text)];
+        let history = self.chat_history(&request.history, &fixed.each_ref().map(String::as_str), CHAT_MAX_TOKENS).await;
+        let prompt = chat::prompt(&self.nous.psyche.name, &history, &request.text);
         let options = Options {
             system_prompt: Some(self.with_home(&system)),
             temperature: CHAT_TEMPERATURE,
@@ -480,6 +482,16 @@ impl Brain {
             }
         }
         ChatAnswer::Reply(reply_text)
+    }
+
+    /// A chat's history as its prompt shows it (D-MIND-15, P-COMPACT-09): with a context window, compacted against
+    /// what the window leaves beside `fixed` (the system prompt as sent, the prompt without history, the tool
+    /// specs) and the reply's `max_tokens`; without one, as the app sent it.
+    pub(crate) async fn chat_history(&self, history: &[(chat::Role, String)], fixed: &[&str], max_tokens: i64) -> Vec<(chat::Role, String)> {
+        let Some(window) = self.llm.window() else { return history.to_vec() };
+        let budget = noesis_brain::compact::budget(window, fixed, max_tokens.max(0) as usize);
+        let summarise = |prompt: String| crate::compact::summarise(&self.llm, prompt);
+        crate::compact::compact_history(history, budget, noesis_brain::compact::summary_room(window), crate::compact::SUMMARY_TIMEOUT, summarise).await
     }
 
     /// `_chat_grid_tools`: the Grid catalog's tools, or none off a Grid, when the catalog cannot be
@@ -708,11 +720,19 @@ impl Brain {
         let research = self.tools.get().cloned();
         let has_research = research.is_some();
         let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan, propose }, research, grid, connectors };
-        let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text, on_grid);
         let plain_system = system.clone();
         let system = if on_grid { format!("{system}{}", chat::tools_note(&self.grid_name)) } else { format!("{system}{}", chat::OWN_TOOLS_NOTE) };
         let system = format!("{system}{}{}{}", if has_research { chat::RESEARCH_NOTE } else { "" }, chat::RECAP_NOTE, if streamed { chat::PLAN_NOTE } else { "" });
         let system = format!("{system}{}", self.connectors.get().map(|c| c.section()).unwrap_or_default());
+        let history = match self.llm.window() {
+            Some(_) => {
+                let specs = crate::compact::specs_text(&crate::tool_loop::ToolSet::specs(&crate::tool_loop::WithSkill::new(self, &tools)));
+                let fixed = [self.with_home(&system), chat::tool_prompt(&self.nous.psyche.name, &[], &request.text, on_grid), specs];
+                self.chat_history(&request.history, &fixed.each_ref().map(String::as_str), Options::default().max_tokens).await
+            }
+            None => request.history.clone(),
+        };
+        let user = chat::tool_prompt(&self.nous.psyche.name, &history, &request.text, on_grid);
         let (stop_brain, stop_asked) = (self.clone(), asked.clone());
         let should_stop = move || stop_brain.chat_stop.load(std::sync::atomic::Ordering::SeqCst) || !lock(&stop_asked).is_empty();
         let on_event = events.clone();
@@ -750,7 +770,7 @@ impl Brain {
         let result = match result {
             Ok(r) => r,
             // a model without tools talks on, and says so; only if nothing has run
-            Err(Failure::Llm(why)) if !ran.load(std::sync::atomic::Ordering::SeqCst) && why.contains(crate::llm::NO_TOOLS) => return self.chat_without_tools(request, plain_system).await,
+            Err(Failure::Llm(why)) if !ran.load(std::sync::atomic::Ordering::SeqCst) && why.contains(crate::llm::NO_TOOLS) => return self.chat_without_tools(request, &history, plain_system).await,
             Err(Failure::Llm(why)) => return (ChatAnswer::ModelFailed(why), Vec::new()),
             Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
         };
@@ -790,9 +810,10 @@ impl Brain {
         (ChatAnswer::Reply(reply_text), actions)
     }
 
-    /// The plain chat of a model that cannot use tools: one reply, with `NO_TOOLS_NOTE` under it.
-    async fn chat_without_tools(&self, request: &ChatRequest, system: String) -> (ChatAnswer, Vec<Value>) {
-        let prompt = chat::prompt(&self.nous.psyche.name, &request.history, &request.text);
+    /// The plain chat of a model that cannot use tools: one reply, with `NO_TOOLS_NOTE` under it. `history` is
+    /// the tool chat's, already compacted for a larger prompt than this one (P-COMPACT-09).
+    async fn chat_without_tools(&self, request: &ChatRequest, history: &[(chat::Role, String)], system: String) -> (ChatAnswer, Vec<Value>) {
+        let prompt = chat::prompt(&self.nous.psyche.name, history, &request.text);
         let options = Options {
             system_prompt: Some(self.with_home(&system)),
             temperature: CHAT_TEMPERATURE,

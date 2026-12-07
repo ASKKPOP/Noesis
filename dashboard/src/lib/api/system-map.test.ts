@@ -23,7 +23,7 @@ const FIXTURE = {
     surfaces: {
         grid: { status: 'up', metric: 2, headline: 'world running', tick: 65, client_count: 2, chain_valid: true },
         portal: { status: 'up', metric: 1, headline: '1 awaiting review', pending: 1, approved: 2, rejected: 0, total: 3 },
-        steward: { status: 'up', metric: 'operator console', headline: 'reads the Grid' },
+        admin: { status: 'up', metric: 'system.noesiis.com', headline: 'reads the Grid' },
         brain: { status: 'up', metric: 3, headline: '3 active', total: 4, unowned: 1, active: 3 },
     },
     institutions: {

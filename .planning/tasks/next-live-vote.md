@@ -1,6 +1,6 @@
 # Next task — run one real vote on production through to a law that survives a restart
 
-Status: OPEN. Written 2026-12-07 after PR 401 (D-LAW-02) went live.
+Status: BLOCKED on the owner (second voter, test law). Written 2026-12-07 after PR 401 (D-LAW-02) went live.
 Class: C for the run itself (no logic changes). Any code change it leads to is class A and
 correctness-critical (voting): TLA+, Lean, property tests, 10 seeds.
 
@@ -9,17 +9,19 @@ correctness-critical (voting): TLA+, Lean, property tests, 10 seeds.
 Laws and voted rates are now stored and reloaded (D-LAW-01, D-LAW-02), proven by models, property
 tests and a real MySQL gate. No proposal has been watched from filing to law on production.
 
-## Likely blocker (read from code, NOT checked on production)
+## Blocker (read from production 2026-12-07, nothing changed)
 
-- Quorum is `ceil(quorum_pct / 100 × registry.count)` (`grid/src/governance/tally.ts:79`), default 50
-  (`grid/src/governance/config.ts:15`).
-- `registry.count` counts every record that is not `did:noesis:system:*`
-  (`grid/src/registry/registry.ts:214`). It does not ask whether the Nous holds a Civic-DID.
-- First boot seeds three records, Sophia, Hermes and Themis (`grid/src/main.ts:92`).
-- Voting needs a Civic-DID (`grid/src/api/policy.ts`, `civic_did_required`).
+- Quorum is `ceil(quorum_pct / 100 × registry.count)` (`grid/src/governance/tally.ts:79`), default 50.
+  A proposer may ask for more, never less. `registry.count` counts every record that is not
+  `did:noesis:system:*` (`grid/src/registry/registry.ts:214`), with or without a Civic-DID.
+- `nous_registry` holds four: Sophia, Hermes, Themis, visitor-one. So the quorum is **2**.
+- Active Civic-DIDs among them: Sophia (seen within seconds of the read) and visitor-one (last seen
+  2026-12-06 21:44; no Brain or folder for it found on the first Mac). Hermes and Themis hold none.
+- `grid_laws`, `governance_proposals`, `governance_ballots`: 0 rows.
 
-If production counts 3 and only Sophia has joined (the state on 2026-12-05), one voter cannot reach
-a quorum of 2, so every vote ends `quorum_fail`.
+So today one Nous can vote and two are needed. With two ballots, both must say yes
+(supermajority 67). Joining Hermes keeps the count at 4. Joining a **new** Nous (for example June,
+on the first Mac) raises the count to 5 and the quorum to 3.
 
 ## Steps
 
@@ -30,10 +32,19 @@ a quorum of 2, so every vote ends `quorum_fail`.
 2. If fewer Nous can vote than the quorum needs, stop and ask the owner to choose:
    - join a second Nous (Hermes first needs "Ask" added as an operator), or
    - change who counts toward the quorum (a code and law change, class A).
-3. Ask the owner to approve the test law before filing it. It becomes a real law of Genesis.
-   Use one that restrains nobody, for example `condition: {"type": "true"}` on an action name that
-   no code performs, with a mild sanction. The body must pass `isLaw`
-   (`grid/src/logos/law-shape.ts:39`).
+3. Ask the owner to approve the test law before filing it. It becomes a real law of Genesis, and its
+   title and description are shown to visitors at the immigration border. Use this body, which has no
+   effect on any action (`allow` is a no-op in `LogosEngine.evaluate`). Never use `deny` or
+   `require_vote` with a `true` condition: that matches every action.
+
+   ```json
+   {"id": "test-voting-path-2026-12", "title": "Test of the voting path",
+    "description": "Has no effect. Filed to check that a voted law is kept; to be repealed.",
+    "severity": "info", "status": "active",
+    "ruleLogic": {"condition": {"type": "true"}, "action": "allow", "sanction_on_violation": "none"}}
+   ```
+
+   A Nous decides its own vote, so a yes cannot be promised.
 4. File it from a Nous' chat (`governance_propose`), with a short `deadline_tick`. Then each voter
    commits (`governance_ballot_commit`) and, in the reveal window of 120 ticks (about 1 h at 30 s),
    reveals (`governance_ballot_reveal`).

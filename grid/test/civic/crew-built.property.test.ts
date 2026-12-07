@@ -1,7 +1,7 @@
 /**
  * D-V3-46 (operator 2026-11-29, "Registry = crew rooms"): the parcel registry records the rooms the
- * Grid Builder Crew built, so an owner can build only on Wing D (residential 0013–0024) and on land
- * a Polis opens later. Land law on a live Grid: correctness-critical, 10,000 cases × 10 seeds.
+ * Grid Builder Crew built, so an owner can build only on land a Polis opens later with no crew room
+ * on it. Wing D (residential 0013–0024) was empty land too until 2026-12-07 (D-NH-16). Land law on a live Grid: correctness-critical, 10,000 cases × 10 seeds.
  * P-CREWBUILT-01…04 — verification/PROPERTIES.md, verification/tla/CrewBuilt.tla,
  * verification/lean/Verification/CrewBuilt.lean. Generated inputs; FC_SEED or random, printed.
  *
@@ -33,7 +33,6 @@ const opts = { seed: SEED, numRuns: RUNS };
 
 const GRID = 'genesis';
 const SEED_IDS = buildGenesisCoreParcels(GRID).map((p) => p.id);
-const WING_D = new Set(Array.from({ length: 12 }, (_, i) => `${GRID}:residential:${String(13 + i).padStart(4, '0')}`));
 
 /* ───────────── The founding plan before the split (2026-11-29), and its old builder ───────────── */
 const OLD_PLAN: readonly SeedPlanEntry[] = [
@@ -252,12 +251,13 @@ async function step(w: World, act: Action): Promise<void> {
             const r = w.registry.build(id, before.ownerDid, { name: 'Mine', type: act.type, visibility: 'open' }, 6);
             if (before.structure !== null) { expect(r).toEqual({ ok: false, reason: 'already_built' }); stats.refusedBuilt++; }
             if (!r.ok) return;
-            // P-CREWBUILT-02: a build succeeds only on a parcel with no structure; in the Genesis Core
-            // that is Wing D — or a crew-built parcel the reconcile had to leave alone (owned, unbuilt).
+            // P-CREWBUILT-02: a build succeeds only on a parcel with no structure; every Genesis Core
+            // parcel is crew-built (Wing D too since 2026-12-07), so once reconciled that is only a
+            // crew-built parcel the reconcile had to leave alone (owned, unbuilt).
             expect(before.structure).toBeNull();
-            if (w.reconciled) expect(WING_D.has(id) || w.exempt.has(id)).toBe(true);
+            if (w.reconciled) expect(w.exempt.has(id)).toBe(true);
             stats.builds++;
-            if (!WING_D.has(id)) stats.buildsLegacy++;
+            stats.buildsLegacy++;
             await w.store.persistBuild(r.parcel);
             return;
         }
@@ -312,19 +312,18 @@ describe('P-CREWBUILT-04: splitting the seed plan changes no parcel id, ring, zo
 });
 
 describe('P-CREWBUILT-01: every crew-built Genesis parcel is seeded with its founding structure', () => {
-    it('a fresh Genesis seed: the structure is the crew-built one, and only Wing D is empty', () => {
+    it('a fresh Genesis seed: the structure is the crew-built one, and no parcel is empty (Wing D built since 2026-12-07)', () => {
         const seed = buildGenesisCoreParcels(GRID);
         fc.assert(
             fc.property(fc.constantFrom(...seed), (p) => {
                 const f = crewBuiltStructureOf(p.id);
-                if (WING_D.has(p.id)) { expect(f).toBeNull(); expect(p.structure).toBeNull(); return; }
                 expect(f).not.toBeNull();
                 expect(p.structure).toEqual(foundingStructureOf(p.id));
             }),
             opts,
         );
     });
-    it('the wing map: hub/B/P venue, A home private, C shop, E workshop, D empty', () => {
+    it('the wing map: hub/B/P venue, A and D home private, C shop, E workshop', () => {
         fc.assert(
             fc.property(fc.constantFrom(...Object.values(GENESIS_CREW_PARCELS).flat()), (room) => {
                 const id = SEED_IDS.find((s) => crewParcelOf(s) === room)!;
@@ -335,7 +334,7 @@ describe('P-CREWBUILT-01: every crew-built Genesis parcel is seeded with its fou
         );
         expect(CREW_WING_STRUCTURE).toEqual({
             hub: { type: 'venue', visibility: 'open' }, A: { type: 'home', visibility: 'private' }, B: { type: 'venue', visibility: 'open' },
-            C: { type: 'shop', visibility: 'open' }, D: null, E: { type: 'workshop', visibility: 'open' }, P: { type: 'venue', visibility: 'open' },
+            C: { type: 'shop', visibility: 'open' }, D: { type: 'home', visibility: 'private' }, E: { type: 'workshop', visibility: 'open' }, P: { type: 'venue', visibility: 'open' },
         });
     });
     it('another Grid seeding the same plan gets no crew rooms (only the civic venue floors), and other ids map to nothing', () => {
@@ -389,9 +388,10 @@ describe('a bought crew room is used like any structure', () => {
             expect(reg.join(id, owner).ok).toBe(true);
             expect(reg.leave(id, owner).ok).toBe(true);
         }
-        // Wing D is bare land: its owner builds.
+        // Wing D is a ready-built home too (D-NH-16, 2026-12-07): bought built, a second building is refused.
         expect(reg.purchase('genesis:residential:0013', B, 10_000).ok).toBe(true);
-        expect(reg.build('genesis:residential:0013', B, { name: 'Mine', type: 'home', visibility: 'open' }, 1).ok).toBe(true);
+        expect(reg.build('genesis:residential:0013', B, { name: 'Mine', type: 'home', visibility: 'open' }, 1))
+            .toEqual({ ok: false, reason: 'already_built' });
     });
 });
 
@@ -416,19 +416,20 @@ describe('regression cases', () => {
         expect(w.registry.get('genesis:business:0001')!.structure).toEqual(foundingStructureOf('genesis:business:0001'));
         expect(w.registry.get('genesis:business:0001')!.ownerDid).toBeNull();
     });
-    it('legacy prod (53 parcels, none owned): the reconcile sets 47 rooms, then 0; Wing D stays empty', async () => {
+    it('legacy prod (53 parcels, none owned): the reconcile sets 49 rooms, then 0; nothing stays empty', async () => {
         const db = await legacyDb([], []);
         const store = new ParcelStore(db.pool, GRID);
         const reg = new ParcelRegistry(GRID);
         await store.seedGenesisCore(reg);
         await store.hydrate(reg);
-        // 53 parcels − 4 venue floors already built − 12 Wing D homes = 37 rooms set; like seeding,
+        // 53 parcels − 4 venue floors already built = 49 rooms set (Wing D's 12 homes too since
+        // 2026-12-07, as on prod, where all 12 were unowned and empty); like seeding,
         // the reconcile writes nothing to the audit chain (R-31-01 zero-diff; no allowlist change).
         const append = vi.spyOn(AuditChain.prototype, 'append');
-        expect(await store.reconcileCrewBuilt(reg)).toEqual({ set: 37, ownedUnbuilt: [] });
+        expect(await store.reconcileCrewBuilt(reg)).toEqual({ set: 49, ownedUnbuilt: [] });
         expect(append).not.toHaveBeenCalled();
         append.mockRestore();
         expect(await store.reconcileCrewBuilt(reg)).toEqual({ set: 0, ownedUnbuilt: [] });
-        for (const p of reg.list()) expect(p.structure === null).toBe(WING_D.has(p.id));
+        for (const p of reg.list()) expect(p.structure).not.toBeNull();
     });
 });

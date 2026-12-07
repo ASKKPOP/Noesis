@@ -1044,3 +1044,7 @@ four-module plan as chosen. No research page changed.
 2026-12-07 (studio) Plan C built: Genesis plant rooms moved from wing F into four plant modules beside the power
 plant (12 rooms P-01-d1..P-04-d3), wing F's nine parcels closed (zone null). Builder PRs 126, 127; Genesis 8452f4c;
 D-V3-53; properties P-PLANT-01..04, P-UPG-04. Consulted genesis-space-definitions; no research page changed.
+
+2026-12-07 (studio) After plan C: builder PR 128, the object index knows the plant modules and tells a parcel with
+no zone as a closed shell (P-METAPLANT-01, 02). Report genesis-space-definitions: table of the twelve plant rooms
+that exist. Hull parts on the plant modules wait for the operator (new area name plant:<n>). No research page changed.

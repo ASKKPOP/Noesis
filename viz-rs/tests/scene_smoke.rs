@@ -292,6 +292,19 @@ fn crew_grid_opens_draws_picks_and_closes() {
     let far = noesis_viz::crew::station_to_world(app.world_mut(), [mid[0], -3.0 * mid[1], -3.0 * mid[2]]).unwrap();
     assert_eq!(noesis_viz::crew::pick_world_ray(app.world_mut(), far, (at - far).normalize()), None);
 
+    // The Genesis with its plant modules (crew plan C): a cell per room, the 12 P rooms among them, and a
+    // click on a module's side picks the room of that deck.
+    let plant: Value = serde_json::from_str(include_str!("../fixtures/crew-parity.json")).unwrap();
+    scene::push(Cmd::CrewModel(plant["genesisPlant"]["model"].to_string()));
+    for _ in 0..3 {
+        app.update();
+    }
+    let rooms = plant["genesisPlant"]["model"]["parcels"].as_array().unwrap().len();
+    assert_eq!(cstats().2, rooms, "a cell per room, the plant's 12 included");
+    for id in ["P-01-d1", "P-02-d2", "P-03-d3", "P-04-d1", "A-01-d1"] {
+        assert_eq!(noesis_viz::crew::pick_through(app.world_mut(), id).as_deref(), Some(id));
+    }
+
     // A second model replaces the first (no duplicates), and closing puts the ring station back.
     scene::push(Cmd::CrewModel(crew_genesis()));
     app.update();

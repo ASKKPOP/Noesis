@@ -115,8 +115,8 @@ CrewRoomsBuilt == reconciled => \A p \in Crew : structure[p] # "none" \/ p \in e
 FoundingOnlyOnCrew == \A p \in Parcels : structure[p] = "founding" => p \in Crew
 
 \* P-CREWBUILT-02: an owner can build only where there is no structure; once reconciled, among the
-\* crew-built parcels that is only one the reconcile had to leave alone — otherwise it is Wing D
-\* (or land a Polis opened later).
+\* crew-built parcels that is only one the reconcile had to leave alone — otherwise it is land with
+\* no crew room (land a Polis opened later; Wing D too until 2026-12-07).
 OnlyEmptyLandBuildable == reconciled => \A p \in Parcels : CanBuild(p) => p \notin Crew \/ p \in exempt
 
 \* P-CREWBUILT-03: reconcile ∘ reconcile = reconcile.

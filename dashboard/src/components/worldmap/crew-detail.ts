@@ -8,9 +8,11 @@
  *
  * The layout is one definition: viz-rs/src/crew_detail.rs is the same code in Rust, held together by
  * the parity fixture (viz-rs/fixtures/crew-parity.json, test/crew-layout-parity.test.ts).
+ * A plant module's parts (area `plant:<n>`, n = the module's section) are placed like a wing face's on
+ * a straight box: u along the module, `across` along its width, faces inner / outer / side.
  * Properties P-CREWDETAIL-01…02 (verification/PROPERTIES.md).
  */
-import { DEG, radial, type CrewLayout, type V3, type WingLayout } from './crew-layout';
+import { DEG, plantPoint, radial, type CrewLayout, type PlantLayout, type PlantModuleLayout, type V3, type WingLayout } from './crew-layout';
 
 export const DETAIL_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch'] as const;
 export type DetailKind = (typeof DETAIL_KINDS)[number];
@@ -222,6 +224,17 @@ export function wingFrame(a: WingLayout, u: number, face: 'inner' | 'outer' | 's
     const f = face === 'inner' ? -1 : 1;
     return basis(t, scale(rh, f), radial(f < 0 ? a.rIn : a.rOut, ang, wX(a, u) + across));
 }
+/**
+ * A plant module's surface frame: e1 along the spine (+x), e3 out of the face. u ∈ [−1, 1] along the
+ * module; on the inner / outer face `across` is along its width (0, −sin a, cos a), on a side (sign ±1,
+ * at ±width/2) it is out from the box's middle radius.
+ */
+export function plantFrame(p: PlantLayout, m: PlantModuleLayout, u: number, face: 'inner' | 'outer' | 'side', across: number, sign: number): M4 {
+    const a = m.angle, x = p.xc + (u * (p.x1 - p.x0)) / 2;
+    if (face === 'side') return basis(XAX, [0, -sign * Math.sin(a), sign * Math.cos(a)], plantPoint(a, x, (p.rIn + p.rOut) / 2 + across, sign * p.halfWidth));
+    const f = face === 'inner' ? -1 : 1;
+    return basis(XAX, [0, f * Math.cos(a), f * Math.sin(a)], plantPoint(a, x, f < 0 ? p.rIn : p.rOut, across));
+}
 export function axisFrame(r: number, angDeg: number, x: number): M4 {
     const ang = angDeg * DEG;
     return basis(XAX, [0, Math.cos(ang), Math.sin(ang)], radial(r, ang, x));
@@ -232,7 +245,7 @@ const WRAPPED = new Set<DetailKind>(['plating_band', 'radiator_fin']);
 
 export type DetailLayout = {
     instances: DetailInstance[];
-    /** Parts placed, and parts not placed (in a file whose area is neither a wing of the model, the spine nor the hub). */
+    /** Parts placed, and parts not placed (in a file whose area is neither a wing, a plant module, the spine nor the hub). */
     built: number;
     skipped: number;
     /** Every frame a part was built in (for checks): [area, frame]. */
@@ -256,25 +269,34 @@ export function layoutDetails(l: CrewLayout, details: readonly DetailFile[], len
         const wm = /^wing:(.+)$/.exec(d.area);
         const a = wm ? wings.get(wm[1]) : undefined;
         if (wm && !a) continue;
+        const pm = /^plant:(\d{1,6})$/.exec(d.area);
+        const mod = pm && l.plant ? l.plant.modules.find((q) => q.section === Number(pm[1])) : undefined;
+        if (pm && !mod) continue;
+        // the face a part stands on: a wing's (curved) or a plant module's (straight), the same rules on both
+        const surf = a
+            ? { frame: (u: number, f: 'inner' | 'outer' | 'side', ac: number, sg: number) => wingFrame(a, u, f, ac, sg), half: (lengths.get(a.id) ?? a.R * a.span) / 2, W: a.W, rIn: a.rIn, rOut: a.rOut }
+            : mod && l.plant
+              ? { frame: (u: number, f: 'inner' | 'outer' | 'side', ac: number, sg: number) => plantFrame(l.plant!, mod, u, f, ac, sg), half: (l.plant.x1 - l.plant.x0) / 2, W: 2 * l.plant.halfWidth, rIn: l.plant.rIn, rOut: l.plant.rOut }
+              : null;
         for (const p of d.parts) {
             const size: V3 = [0, 1, 2].map((i) => Math.max(0.05, Math.min(200, p.size[i] || 0))) as V3;
-            if (a) {
-                const half = (lengths.get(a.id) ?? a.R * a.span) / 2, u = Math.max(-1, Math.min(1, p.u));
+            if (surf) {
+                const half = surf.half, u = Math.max(-1, Math.min(1, p.u));
                 if (p.kind === 'hull_rib') {
-                    const t = size[0], so = size[2], depth = a.rOut - a.rIn;
-                    cur = { area: d.area, slot: 'inner', r: a.rIn }; build(wingFrame(a, u, 'inner', 0, 1), p, [t, a.W + 2 * so, so], p.lit, 0);
-                    cur = { area: d.area, slot: 'outer', r: a.rOut }; build(wingFrame(a, u, 'outer', 0, 1), p, [t, a.W + 2 * so, so], p.lit, 0);
+                    const t = size[0], so = size[2], depth = surf.rOut - surf.rIn;
+                    cur = { area: d.area, slot: 'inner', r: surf.rIn }; build(surf.frame(u, 'inner', 0, 1), p, [t, surf.W + 2 * so, so], p.lit, 0);
+                    cur = { area: d.area, slot: 'outer', r: surf.rOut }; build(surf.frame(u, 'outer', 0, 1), p, [t, surf.W + 2 * so, so], p.lit, 0);
                     cur = { area: d.area, slot: 'side', r: 0 };
-                    for (const s of [-1, 1]) build(wingFrame(a, u, 'side', 0, s), p, [t, depth, so], p.lit, 0);
+                    for (const s of [-1, 1]) build(surf.frame(u, 'side', 0, s), p, [t, depth, so], p.lit, 0);
                     built++;
                     continue;
                 }
                 const face = p.face === 'inner' || p.face === 'side' ? p.face : 'outer';
                 const n = SEGMENTED.has(p.kind) ? Math.max(1, Math.ceil(size[0] / 6)) : 1, seg = size[0] / n;
-                cur = { area: d.area, slot: face, r: face === 'inner' ? a.rIn : face === 'outer' ? a.rOut : 0 };
+                cur = { area: d.area, slot: face, r: face === 'inner' ? surf.rIn : face === 'outer' ? surf.rOut : 0 };
                 for (let k = 0; k < n; k++) {
                     const uk = (u * half - size[0] / 2 + (k + 0.5) * seg) / half;
-                    build(wingFrame(a, uk, face, p.across, p.sign), p, [seg, size[1], size[2]], p.lit, k);
+                    build(surf.frame(uk, face, p.across, p.sign), p, [seg, size[1], size[2]], p.lit, k);
                 }
                 built++;
             } else if (d.area === 'spine' || d.area === 'hub') {

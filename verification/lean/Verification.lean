@@ -59,6 +59,7 @@ import Verification.NousHomeApp
 import Verification.NousHomeWired
 import Verification.Board
 import Verification.Compact
+import Verification.CompactWired
 import Verification.ToolWire
 import Verification.ToolCycle
 import Verification.AppDownload
