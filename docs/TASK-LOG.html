@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑06 · hull kinds and published parcel definitions (build plan steps 4 and 9)</h2>
+  <p class="sub">Class B — pure logic (the hull-parcel rule and the public projection of a definition). Operator: “keep going, build step 9 and step 4 hull kinds”. Decision D‑V3‑52.</p>
+  <ul>
+    <li><b>Builder</b> (PR 120 <code>0b3f1dc</code>, fix PR 121 <code>ce1b9ff</code>): five hull kinds (address plate, status light, edge light, vent grille, control gyro), the field <code>parcel</code> on a hull part, the checker rule <code>detail.parcel</code>, and <code>definitions</code> in the open station file (a home publishes its hull look only).</li>
+    <li><b>Crew run</b> <code>x47zbmf98zet</code> (lead and six helpers, one per wing): 7 lands, Genesis <code>d9b09b3</code>, +705 parts: 115 address plates, 115 status lights, 220 vent grilles, 251 edge lights, 4 control gyros. Earlier parts unchanged. <code>crew verify</code> clean twice. Live, checked twice: 2,333 checks, 0 failed; 115 definitions (52 homes with the five public keys only, 63 others with charter); inside file 401; draw 19.61 of 32 MW.</li>
+    <li><b>Verification</b>: P‑HULLPARCEL‑01…04 and P‑PUBDEF‑01…03. TLA+ N/A (V‑9.2, pure functions). Lean: <code>HullParcel.lean</code>, <code>PublicDefs.lean</code>, built clean 3 times, no sorry/admit/axiom. Generated-input tests: 1,000 cases per property × 2 seeds on the real code. Each leg broken once on purpose and caught.</li>
+    <li><b>Viewer page</b>: <code>docs/grids/index.html</code> rebuilt by a three-way merge (hand edits kept); it now draws the five hull kinds, and also the seven interior kinds of pass 15 and the per-deck cut, which the live page had not drawn since pass 15 (studio’s miss). Reaches the site only with a guide deploy; none was made.</li>
+    <li><b>Wiki</b>: new page <code>wiki/2-concepts/city/parcel-definitions.md</code>; decision D‑V3‑52; links from the Grid page and the concepts index. Report status rows 4 and 9 updated (HTML and Markdown).</li>
+    <li><b>Errors (studio)</b>: the first publish sent no definitions, because the loader read the store’s files as objects while the store hands them over as JSON text; the test had the same wrong assumption. Fixed in PR 121 with a regression test. crewd was restarted twice without first checking for another session’s run.</li>
+    <li><b>Not done</b>: <code>frozen</code> at purchase (no sale signal from the Grid); the other step‑4 fields (pitch, phase, bundle, split, trim, chamfer; exterior block style, tier, parcel); the dashboard and the Rust view do not draw the new kinds (first Mac’s code); plates and edge lights are all on one side of each wing; published shell fields are still named <code>windowPitch</code> and <code>windowSplit</code>, which does not fit D‑V3‑50’s wording. The first Mac was told on the stack (#497) and did not answer before the publish.</li>
+  </ul>
   <h2>first — 2026‑12‑06 · wiki tables were silently dropping text</h2>
   <p class="sub">Class B (a parser added to <code>scripts/check-wiki.mjs</code>); the page fix itself is Class C.</p>
   <ul>
@@ -160,6 +171,22 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 109 — 2026‑12‑06 · a law that cannot be stored is not made; a config edit wins (D‑LAW‑02)</h2>
+  <p class="sub">Class A, correctness-critical (zone law, voting). Operator: “fix” the two limits of Session 108.</p>
+  <ul>
+    <li><b>Failed writes</b>: every law change is written first and made only if that worked. A vote stays open until its law is stored; an operator change is refused with <code>law_not_saved</code>.</li>
+    <li><b>Config edits</b>: each row records the founding law it was made over (migration 106); an edit made later wins and the row is marked superseded, kept and logged.</li>
+    <li><b>Also</b>: a bill the table could never hold (id over 255 characters, half a surrogate pair, nesting past 64) is no longer a law, or its vote would stay open for ever.</li>
+    <li><b>Left</b>: a crash exactly between storing a passed law and closing its vote recounts the vote on the next boot; a config override is logged on the server, not in the audit chain.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ LawKeep.tla                    Lean LawKeep.lean                  PBT (cases x seeds)  Mutation caught
+P-LAWKEEP-01..03 Synced                              kept_after_any_changes             10,000 x 10          TLA+, PBT (changes not one at a time)
+P-LAWKEEP-04    OnlySavedInForce, TalliedWasSaved    unsaved_changes_nothing            10,000 x 10          TLA+ (failure applied, vote closed unsaved), PBT (applied before saved, vote closed unsaved)
+P-LAWKEEP-05    StaleNeverApplied, Synced            edit_wins, edit_wins_for_good      10,000 x 10          TLA+ (edit ignored, not marked), Lean (not marked), PBT (both)
+TLC bounds: 2 ids, 2 versions, 3 changes, 3 restarts, 2 config edits, 1 failed write: 567,989 states generated, 165,992 distinct, 2 clean runs.
+Real MySQL 8.0: migrations to 106; restarts, a refused unsaved law, a config edit and its undoing (check-governance-real-mysql).</pre>
+
   <h2>Session 108 — 2026‑12‑06 · a law survives a Grid restart (D‑LAW‑01)</h2>
   <p class="sub">Class A (behaviour over time), correctness-critical (zone law, voting). Operator: “Yes, fix it”.</p>
   <ul>
