@@ -14,17 +14,24 @@
  * IMPORTANT: uses validFrom (v2.0 field). The v1.x deprecated field is NOT used.
  */
 
-import { signProofSet } from '../crypto/suite.js';
+import { signProofSet, type Keyring } from '../crypto/suite.js';
 import { gridKeyring } from '../crypto/grid-keys.js';
 import { randomUUID } from 'node:crypto';
 
 export const GRID_REGISTRY_DID = 'did:grid:noesis:genesis-registry';
 
-/** The proof (one suite) or proof set (hybrid) over the credential body's JSON bytes. */
-async function proofFor(vcBody: object): Promise<object> {
-    const jwss = await signProofSet(await gridKeyring('credential'), new TextEncoder().encode(JSON.stringify(vcBody)));
-    const proofs = jwss.map((jws) => ({ type: 'JsonWebSignature2020', jws }));
+export interface CredentialProof { readonly type: 'JsonWebSignature2020'; readonly jws: string }
+
+/** The proof (one suite) or proof set (hybrid) over `payload`: one compact JWS per suite of the
+ *  ring's set. Issuance and re-issue (D-PQC-11, civic-registry/reissue.ts) both make it here. */
+export async function proofOver(ring: Keyring, payload: Uint8Array): Promise<CredentialProof | CredentialProof[]> {
+    const proofs = (await signProofSet(ring, payload)).map((jws): CredentialProof => ({ type: 'JsonWebSignature2020', jws }));
     return proofs.length === 1 ? proofs[0]! : proofs;
+}
+
+/** The proof over the credential body's JSON bytes. */
+async function proofFor(vcBody: object): Promise<object> {
+    return proofOver(await gridKeyring('credential'), new TextEncoder().encode(JSON.stringify(vcBody)));
 }
 
 /**

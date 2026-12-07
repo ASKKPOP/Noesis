@@ -98,7 +98,8 @@ def pq_token_fixture() -> dict[str, Any]:
             "bearer": {"token": token, "expires_at": rec.expires_at},
         })
     bodies = [{}, {"error": "pq_key_already_bound"}, {"error": "brain_revoked"}, {"error": 5}, {"error": None},
-              {"error": [1, "a"]}, {"error": True}, {"error": {"k": "v"}}, {"ok": True}]
+              {"error": [1, "a"]}, {"error": True}, {"error": {"k": "v"}}, {"ok": True},
+              {"error": "did_required"}, {"error": "did_required_x"}]
     classify = [{"status": s, "body": b, "outcome": list(enrollment.classify_pq_bind(s, b))}
                 for s in (200, 201, 400, 401, 403, 404, 409, 429, 500, 503, 599, 600) for b in bodies]
     return {"keys": keys, "classify": classify}
