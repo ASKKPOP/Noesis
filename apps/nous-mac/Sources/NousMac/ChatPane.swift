@@ -63,8 +63,12 @@ struct ChatPane: View {
                                     if !app.livePlan.isEmpty { PlanList(steps: app.livePlan) }
                                     HStack(spacing: 8) {
                                         ProgressView().controlSize(.small)
-                                        Text(app.stopping ? "Stopping after this step…" : "\(app.nousName) is working…")
-                                            .foregroundStyle(.secondary)
+                                        TimelineView(.periodic(from: app.workingSince, by: WorkingWords.interval)) { context in
+                                            let tick = Int(context.date.timeIntervalSince(app.workingSince) / WorkingWords.interval)
+                                            Text(app.stopping ? "Stopping after this step…" : WorkingWords.word(app.workingWords, tick: tick) + "…")
+                                                .foregroundStyle(.secondary)
+                                                .accessibilityLabel(app.stopping ? "Stopping after this step" : "\(app.nousName) is working")
+                                        }
                                     }
                                 }
                                 .id("waiting")
