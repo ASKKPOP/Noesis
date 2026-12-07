@@ -17,6 +17,8 @@
 //! Every loop goes through [`run_tools_with`], which adds the owner's home (D-MIND-12): the home layer
 //! after the loop's system prompt, once, last (P-NOUSMD-03), and, when the home has a skill, the
 //! `Skill` tool first among the tools ([`WithSkill`], P-SKILLFILE-04). Without a home both are as before.
+//! With a context window (D-MIND-15, `NOUS_CONTEXT_TOKENS`), the messages are compacted before each model turn
+//! against what the window leaves (P-COMPACT-07/08); without one they are as before.
 
 use std::sync::{Arc, Mutex};
 
@@ -112,10 +114,18 @@ pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet,
     let options = Options { system_prompt: Some(brain.with_home(system)), ..Options::default() };
     let tools = WithSkill::new(brain, tools);
     let mut calls = Vec::new();
+    let window = router.window();
     for _ in 0..max_iterations {
         // Read each turn: a connector's tool is offered once a `ToolSearch` returned it.
         let specs = tools.specs();
         let known: Vec<String> = specs.iter().map(|s| s.name.clone()).collect();
+        if let Some(window) = window {
+            let system = options.system_prompt.as_deref().unwrap_or_default();
+            let budget = noesis_brain::compact::budget(window, &[system, &crate::compact::specs_text(&specs), user], options.max_tokens.max(0) as usize);
+            let summarise = |prompt: String| crate::compact::summarise(router, prompt);
+            let room = noesis_brain::compact::summary_room(window);
+            messages = crate::compact::compact_messages(messages, budget, room, crate::compact::SUMMARY_TIMEOUT, summarise).await;
+        }
         let reply = router.generate_with_tools(&Value::List(messages.clone()), &specs, &options).await?;
         if reply.stop_reason != Value::Str("tool_use".into()) {
             return Ok(RunResult { final_text: reply.text, truncated: false, calls, stopped: false });

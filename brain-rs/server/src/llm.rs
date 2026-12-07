@@ -168,6 +168,8 @@ pub struct Ollama {
     pub model: Value,
     pub base: url::Url,
     http: reqwest::Client,
+    /// D-MIND-15: the context window sent as `options.num_ctx` on every chat request; none (off) sends nothing.
+    pub num_ctx: Option<usize>,
 }
 
 pub const OLLAMA_DEFAULT_HOST: &str = "http://localhost:11434";
@@ -176,7 +178,7 @@ impl Ollama {
     /// `OllamaAdapter(model, base_url)`: the base loses trailing slashes, as Python strips them.
     pub fn new(model: Value, base_url: &str) -> Result<Ollama, String> {
         let base = url::Url::parse(base_url.trim_end_matches('/')).map_err(|e| format!("OLLAMA_HOST {base_url:?}: {e}"))?;
-        Ok(Ollama { model, base, http: client(Duration::from_secs(120), Duration::from_secs(120)) })
+        Ok(Ollama { model, base, http: client(Duration::from_secs(120), Duration::from_secs(120)), num_ctx: None })
     }
 
     pub fn url(&self, path: &str) -> url::Url {
@@ -184,7 +186,7 @@ impl Ollama {
     }
 
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
-        let body = ollama_chat_body(&self.model, prompt, options)?;
+        let body = ollama_chat_body(&self.model, prompt, options, self.num_ctx)?;
         let url = self.url("api/chat");
         let sent = self.http.post(url.clone()).header(CONTENT_TYPE, "application/json").header(ACCEPT, "*/*").body(body).send().await;
         let answer = match sent {
@@ -217,8 +219,9 @@ impl Ollama {
     }
 }
 
-/// The `/api/chat` request body `OllamaAdapter.generate` sends.
-pub fn ollama_chat_body(model: &Value, prompt: &str, options: &Options) -> Outcome<String> {
+/// The `/api/chat` request body `OllamaAdapter.generate` sends; with `num_ctx` (D-MIND-15, P-COMPACT-06) the
+/// options end with it, otherwise the body is Python's.
+pub fn ollama_chat_body(model: &Value, prompt: &str, options: &Options, num_ctx: Option<usize>) -> Outcome<String> {
     let mut messages = Vec::new();
     if let Some(system) = options.system_prompt.as_deref().filter(|p| !p.is_empty()) {
         messages.push(obj(vec![("role", s("system")), ("content", s(system))]));
@@ -227,6 +230,9 @@ pub fn ollama_chat_body(model: &Value, prompt: &str, options: &Options) -> Outco
     let mut model_options = vec![("temperature", Value::Float(options.temperature)), ("num_predict", Value::Int(options.max_tokens))];
     if !options.stop_sequences.is_empty() {
         model_options.push(("stop", Value::List(options.stop_sequences.iter().map(|x| s(x)).collect())));
+    }
+    if let Some(n) = num_ctx {
+        model_options.push(("num_ctx", Value::Int(n as i64)));
     }
     let think = options.think.unwrap_or(false);
     // gpt-oss cannot switch reasoning off; "low" is its floor.
@@ -322,6 +328,8 @@ pub struct Claude {
     http: reqwest::Client,
     /// Set once the model has refused `temperature`; from then on it is not sent (P-CLAUDETEMP-01).
     omit_temperature: AtomicBool,
+    /// D-MIND-15: the window compaction works to (200,000) when the setting is on; nothing is sent for it.
+    pub window: Option<usize>,
 }
 
 /// A failed call to the Messages API, as the SDK raises it.
@@ -474,6 +482,7 @@ impl Claude {
             base,
             http: client(Duration::from_secs(600), Duration::from_secs(5)),
             omit_temperature: AtomicBool::new(false),
+            window: None,
         })
     }
 
@@ -632,6 +641,25 @@ impl Router {
         self.primary.list_models().await
     }
 
+    /// D-MIND-15: the context window `NOUS_CONTEXT_TOKENS` set, on every tier: Ollama is sent it as `num_ctx`; a
+    /// Claude model is sent nothing new and is compacted to its 200,000. None (off): nothing is sent or compacted.
+    pub fn set_context(&mut self, tokens: Option<usize>) {
+        for adapter in [&mut self.small, &mut self.primary, &mut self.large] {
+            match adapter {
+                Adapter::Ollama(a) => a.num_ctx = tokens,
+                Adapter::Claude(a) => a.window = tokens.map(|_| noesis_brain::compact::CLAUDE_WINDOW),
+            }
+        }
+    }
+
+    /// The window compaction works to (P-COMPACT-07): the primary model's, as every tier is on one server.
+    pub fn window(&self) -> Option<usize> {
+        match &self.primary {
+            Adapter::Ollama(a) => a.num_ctx,
+            Adapter::Claude(a) => a.window,
+        }
+    }
+
     pub async fn is_available(&self) -> bool {
         self.primary.is_available().await
     }
@@ -749,8 +777,8 @@ pub fn to_ollama_messages(messages: &Value, system_prompt: Option<&str>) -> Outc
     Ok(out)
 }
 
-/// The `/api/chat` body `OllamaAdapter.generate_with_tools` sends.
-pub fn ollama_tools_body(model: &Value, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<String> {
+/// The `/api/chat` body `OllamaAdapter.generate_with_tools` sends; `num_ctx` as in [`ollama_chat_body`].
+pub fn ollama_tools_body(model: &Value, messages: &Value, tools: &[ToolSpec], options: &Options, num_ctx: Option<usize>) -> Outcome<String> {
     let tools = tools
         .iter()
         .map(|t| {
@@ -760,12 +788,16 @@ pub fn ollama_tools_body(model: &Value, messages: &Value, tools: &[ToolSpec], op
             ])
         })
         .collect();
+    let mut model_options = vec![("temperature", Value::Float(options.temperature)), ("num_predict", Value::Int(options.max_tokens))];
+    if let Some(n) = num_ctx {
+        model_options.push(("num_ctx", Value::Int(n as i64)));
+    }
     let payload = obj(vec![
         ("model", model.clone()),
         ("messages", Value::List(to_ollama_messages(messages, options.system_prompt.as_deref())?)),
         ("tools", Value::List(tools)),
         ("stream", Value::Bool(false)),
-        ("options", obj(vec![("temperature", Value::Float(options.temperature)), ("num_predict", Value::Int(options.max_tokens))])),
+        ("options", obj(model_options)),
     ]);
     dumps_compact(&payload).ok_or(Failure::Crash("ValueError"))
 }
@@ -872,7 +904,7 @@ fn anthropic_tools(tools: &[ToolSpec]) -> Value {
 
 impl Ollama {
     pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
-        let body = ollama_tools_body(&self.model, messages, tools, options)?;
+        let body = ollama_tools_body(&self.model, messages, tools, options, self.num_ctx)?;
         let url = self.url("api/chat");
         let sent = self.http.post(url.clone()).header(CONTENT_TYPE, "application/json").header(ACCEPT, "*/*").body(body).send().await;
         let answer = match sent {

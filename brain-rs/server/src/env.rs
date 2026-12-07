@@ -31,6 +31,11 @@ pub struct Launch {
     pub uv: Option<String>,
     /// `GRID_URL` (port piece P3a): the Grid this Nous joins, or none.
     pub grid: Option<GridLaunch>,
+    /// `NOUS_CONTEXT_TOKENS` (D-MIND-15, P-COMPACT-05): the local model's context window, default 16,384; none
+    /// (`0`) is off: no `num_ctx` is sent and nothing is compacted.
+    pub context_tokens: Option<usize>,
+    /// The value of `NOUS_CONTEXT_TOKENS` when it was not one the Brain takes (the default is used instead).
+    pub context_bad: Option<String>,
 }
 
 /// Joining a Grid: where, and the Civic-DID when one is given (else the Brain enrols).
@@ -78,6 +83,7 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
         Some(text) => text.trim().parse().map_err(|_| format!("BRAIN_HTTP_PORT is not a port: {text:?}"))?,
     };
     let llm = llm_settings(&get)?;
+    let (context_tokens, context_bad) = noesis_brain::compact::context_tokens(get("NOUS_CONTEXT_TOKENS").as_deref());
     let config_path = get("NOUS_CONFIG").ok_or("NOUS_CONFIG (the Nous's YAML file) is required")?;
     let yaml = std::fs::read_to_string(&config_path).map_err(|e| format!("cannot read {config_path}: {e}"))?;
     let name = get("NOUS_NAME").unwrap_or_else(|| "sophia".to_string());
@@ -104,6 +110,8 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
         tools: crate::builtin_tools::server_from_env(get("NOUS_TOOLS").as_deref()),
         uv: get("NOUS_UV").filter(|u| !u.is_empty()),
         grid,
+        context_tokens,
+        context_bad: context_bad.then(|| get("NOUS_CONTEXT_TOKENS").unwrap_or_default()),
     })
 }
 

@@ -109,7 +109,7 @@ async fn main() {
         eprintln!("[Brain] on the Grid {} as {civic_did}", g.url);
         grid_link = Some(link);
     }
-    let brain = match Brain::open_with(&launch.settings, grid_tiers.as_ref()) {
+    let mut brain = match Brain::open_with(&launch.settings, grid_tiers.as_ref()) {
         Ok(brain) => brain,
         Err(why) => {
             eprintln!("[Brain] cannot start: {why}");
@@ -117,6 +117,16 @@ async fn main() {
         }
     };
     let name = brain.nous.psyche.name.clone();
+    // The context window (D-MIND-15): sent to a local model as `num_ctx`; long conversations are compacted to it.
+    if let Some(bad) = &launch.context_bad {
+        eprintln!("[Brain:{name}] NOUS_CONTEXT_TOKENS={bad:?} is not a whole number from {} to {}: using {}",
+            noesis_brain::compact::CONTEXT_TOKENS_MIN, noesis_brain::compact::CONTEXT_TOKENS_MAX, noesis_brain::compact::DEFAULT_CONTEXT_TOKENS);
+    }
+    brain.llm.set_context(launch.context_tokens);
+    match brain.llm.window() {
+        Some(window) => eprintln!("[Brain:{name}] context window {window} tokens; long conversations are compacted"),
+        None => eprintln!("[Brain:{name}] context window off (NOUS_CONTEXT_TOKENS=0): nothing is compacted"),
+    }
     let brain = Arc::new(brain);
     // The Nous's hooks (D-MIND-11): only with a home folder that holds a valid hooks.json.
     if let Some(home) = &launch.nous_home {
