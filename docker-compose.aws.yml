@@ -101,8 +101,14 @@ services:
       GRID_CREW_INSPECTOR_PQ_PUBKEY: "${GRID_CREW_INSPECTOR_PQ_PUBKEY:-}"
       # D-MONEY-12: the Portal's server-held inspector key (made on first use, mode 0600; never leaves the server).
       GRID_PORTAL_INSPECTOR_KEY_PATH: /var/lib/noesis-grid/portal-inspector-key.pem
+      # D-SITE-03: the server snapshot scripts/ops/status-snapshot.sh writes (cron, every 5 min);
+      # GET /api/v1/operator/ops/status serves it to system users. Missing file = { available: false }.
+      OPS_STATUS_FILE: /ops/status.json
     volumes:
       - grid_secrets:/var/lib/noesis-grid
+      # Read-only: the Grid only reads the snapshot. Create the folder on the host (as the cron user)
+      # before the first deploy, or Docker makes it owned by root and the script cannot write it.
+      - ${OPS_STATUS_DIR:-/home/ec2-user/noesiis-ops}:/ops:ro
 
   # ── Dashboard → ${DOMAIN}/ (apex — the landing page is the first page) ──────
   dashboard:
