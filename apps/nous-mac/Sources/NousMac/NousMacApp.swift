@@ -1,9 +1,20 @@
 import AppKit
 import SwiftUI
 
+/// The app's own life, apart from its window (P-BGRUN-02): macOS tells the delegate when the app has opened and
+/// when it quits, with or without a window.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
+    let app = AppModel()
+
+    func applicationDidFinishLaunching(_ notification: Notification) { app.happened(.launched) }
+    func applicationWillTerminate(_ notification: Notification) { app.happened(.terminating) }
+}
+
 @main
 struct NousMacApp: App {
-    @StateObject private var app = AppModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    private var app: AppModel { delegate.app }
 
     var body: some Scene {
         WindowGroup("Nous", id: "main") {
@@ -15,23 +26,15 @@ struct NousMacApp: App {
                 .environmentObject(app.account)
                 .environmentObject(app.localAI)
                 .environmentObject(app.installer)
-                .task { await app.restoreAccount() }
-                .task { await app.keepAlive() }
-                .task { await app.localAI.watch { app.settings.ollamaHost } }
                 .frame(minWidth: 1040, minHeight: 660)
                 .tint(coral)
                 .onAppear {
                     app.applyAppearance()
                     NSApp.setActivationPolicy(.regular)
                     NSApp.activate(ignoringOtherApps: true)
-                    // A configuration path may be given on the command line.
-                    if let path = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") }) {
-                        app.useConfig(at: path)
-                    }
+                    app.happened(.windowOpened)
                 }
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-                    app.quit()
-                }
+                .onDisappear { app.happened(.windowClosed) }
         }
         .commands {
             CommandGroup(replacing: .newItem) {
