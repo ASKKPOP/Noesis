@@ -18,6 +18,7 @@ import { registerPortalInspectionRoutes } from '../../src/api/portal/inspections
 import { ephemeralPortalInspector } from '../../src/civic/portal-inspector-key.js';
 import { crewInspectorKeys, checkInspection } from '../../src/civic/crew-inspector.js';
 import type { GridServices } from '../../src/api/server.js';
+import { createOperatorServices } from '../../src/operator-services/index.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
 import '../../src/api/preHandlers/types.js';
 
@@ -44,13 +45,14 @@ function setup() {
         (req as never as { didContext: DIDContext | null }).didContext =
             typeof did === 'string' ? { did, tier: 'civic_member' } : null;
     });
+    const operatorServices = createOperatorServices();
     registerProcurementRoutes(app, {
         parcels: { registry, store: {} }, audit: new AuditChain(), pool: db.pool,
-        gridName: 'genesis', currentTick: () => 9,
+        gridName: 'genesis', currentTick: () => 9, operatorServices,
     } as unknown as GridServices);
     const post = (did: string | null, url: string, payload: Record<string, unknown> = {}) =>
         app.inject({ method: 'POST', url, payload, headers: did ? { 'x-test-did': did } : {} });
-    return { registry, db, app, post };
+    return { registry, db, app, post, operatorServices };
 }
 
 function verdict(contractId: string, v: 'pass' | 'fail', note = 'checked', ts = Math.floor(Date.now() / 1000)) {
@@ -243,6 +245,32 @@ describe('build jobs', () => {
         const id = await takeAndBuild();
         expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).statusCode).toBe(200);
         expect(outstandingFor(NOUS)).toBe(100);           // 400 − 300, as the database now holds
+    });
+});
+
+describe('D-SITE-03 P-NOTIF-04 — an important job said to be built tells the system users (inspection.requested)', () => {
+    const notes = async () => {
+        await new Promise((r) => setImmediate(r));
+        return (await h.operatorServices.notifications.list('genesis', 'op:any', { limit: 50, unreadOnly: false, muted: new Set() })).items;
+    };
+    it('a routine job raises none; an important one raises exactly one naming its contract', async () => {
+        await takeAndBuild();
+        expect(await notes()).toEqual([]);
+        const N3 = '33333333-3333-4333-8333-333333333333';
+        h.db.seedParcel('genesis:infrastructure:0002');
+        await new ProcurementStore(h.db.pool).issueNotice({
+            gridName: 'genesis', noticeId: N3, polisAuthorizationRef: 'pps:plant', title: 'Power plant', spec: 's',
+            budgetWei: 300n, zone: 'infrastructure', functionType: 'power_plant', deadlineTick: 99, currentTick: 1,
+            parcelId: 'genesis:infrastructure:0002', structureName: 'Plant',
+        });
+        expect(h.db.notices.get(N3)!.importance).toBe('important');
+        // One live job per Nous: another Nous takes the important one.
+        const other = 'did:civic:noesis:worker-d';
+        const id = (await h.post(other, `/api/v1/procurement/notices/${N3}/take`)).json().contract_id as string;
+        expect((await h.post(other, `/api/v1/procurement/contracts/${id}/built`)).statusCode).toBe(200);
+        const got = await notes();
+        expect(got.map((n) => n.kind)).toEqual(['inspection.requested']);
+        expect(got[0]!.body).toContain(id.slice(0, 8));
     });
 });
 

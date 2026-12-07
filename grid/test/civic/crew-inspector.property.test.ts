@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { generateKeyPairSync, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { checkInspection, crewInspectorKeys, inspectionMessage, INSPECTION_MAX_SKEW_S, type InspectionClaim } from '../../src/civic/crew-inspector.js';
 
 const SEED = Number(process.env.FC_SEED ?? Date.now() % 2 ** 31);
@@ -62,6 +63,24 @@ describe('cross-repo vector (noesis-grid-builder packages/crewd/test/inspect.tes
         const sig = 'Y/S5or19qe241Bs0CnU75BE/wLPby4wmjFE4r3m335dk2SGiIbodDbBpYUO20FxVtRhfT0GUbtQfvl41DVzJAA==';
         const c: InspectionClaim = { gridName: 'genesis', contractId: '11111111-1111-4111-8111-111111111111', verdict: 'pass', timestamp: 1_800_000_000, note: 'door and hall as tasked' };
         expect(checkInspection(crewInspectorKey(pub)!, c, S(sig), 1_800_000_000)).toEqual({ ok: true, version: 1 });
+    });
+
+    // D-PQC-03 v2: the same JSON file is noesis-grid-builder packages/crewd/test/fixtures/crew-inspection-v2-vector.json.
+    it('v2: the crew tool and the Grid sign and check the identical hybrid text', () => {
+        const v = JSON.parse(readFileSync(new URL('./fixtures/crew-inspection-v2-vector.json', import.meta.url), 'utf8')) as {
+            claim: { grid: string; contractId: string; verdict: 'pass' | 'fail'; timestamp: number; note: string };
+            message: string; ed25519_public: string; ed25519_signature: string; ml_dsa_65_public: string; ml_dsa_65_signature: string;
+        };
+        const c: InspectionClaim = { gridName: v.claim.grid, contractId: v.claim.contractId, verdict: v.claim.verdict, timestamp: v.claim.timestamp, note: v.claim.note };
+        expect(inspectionMessage(c, 'crew', 2)).toBe(v.message);
+        const keys = crewInspectorKeys(v.ed25519_public, v.ml_dsa_65_public)!;
+        expect(keys.pq).not.toBeNull();
+        const sigs = { signature: v.ed25519_signature, signaturePq: v.ml_dsa_65_signature };
+        expect(checkInspection(keys, c, sigs, c.timestamp)).toEqual({ ok: true, version: 2 });
+        // the same pair under a v1-only Grid is a conflict (the crew then resends v1), never a pass
+        expect(checkInspection(crewInspectorKeys(v.ed25519_public, undefined)!, c, sigs, c.timestamp)).toEqual({ ok: false, reason: 'pq_key_not_configured' });
+        // and a v2 Grid refuses the classical half alone
+        expect(checkInspection(keys, c, { signature: v.ed25519_signature }, c.timestamp)).toEqual({ ok: false, reason: 'pq_signature_required' });
     });
 });
 

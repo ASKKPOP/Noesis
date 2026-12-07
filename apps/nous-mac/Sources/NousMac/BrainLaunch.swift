@@ -1,11 +1,12 @@
 import Foundation
 
-/// Which Brain runs the Nous (port piece P1 step 3, D-V3-42): the Python Brain the app installs,
-/// or the Rust Brain built into the app (`Contents/MacOS/noesis-brain`), which needs no Python.
-/// The Rust Brain serves the app's own routes (chat, dashboard, live state, memory, wiki, local
-/// AI) and, on the Nous's own clock, plans, decides and reflects (P4L step 2); its research tools come
-/// from the installed Brain package as the `noesis-tools` connector (P4L step 5c), and joining a Grid
-/// still needs the Python Brain.
+/// Which Brain runs the Nous (port piece P1 step 3, D-V3-42). Only the Rust Brain built into the app
+/// (`Contents/MacOS/noesis-brain`) runs a Nous: the Python Brain is switched off (operator 2026-12-06,
+/// "only use Rust brain"). The Rust Brain serves the app's own routes (chat, dashboard, live state,
+/// memory, wiki, local AI), joins a Grid and, on its own clock or the Grid's, plans, decides and
+/// reflects; its research tools come from the installed Brain package as the `noesis-tools`
+/// connector (P4L step 5c), which is the only thing the Python in that package still does.
+/// `python` stays a case only so that a settings file saved earlier still reads; it never starts.
 enum BrainEngine: String, Codable, CaseIterable, Identifiable {
     case python, rust
     var id: String { rawValue }
@@ -34,9 +35,8 @@ enum BrainLaunch {
 
     static let notInstalled = "The Brain is not installed yet: Settings → Brain → Install the Brain."
     static let noConfig = "Choose a Nous configuration first."
-    static let rustMissing = "This copy of the app has no Rust Brain inside. Build it with build.sh, or choose the Python Brain in Settings → Brain."
-
-    static func pythonMissing(_ path: String) -> String { "Python was not found at \(path). Check Settings." }
+    static let rustMissing = "This copy of the app has no Rust Brain inside. Build it with build.sh."
+    static let pythonOff = "The Python Brain is switched off. Nous runs on the Rust Brain built into the app."
 
     /// Whether the Nous is set to join a Grid: the switch in Grid Access, or GRID_URL in the
     /// extra environment.
@@ -64,10 +64,7 @@ enum BrainLaunch {
         let executable: String, arguments: [String], directory: String, config: String
         switch s.brainEngine {
         case .python:
-            guard !s.brainDir.isEmpty else { return .failure(LaunchProblem(notInstalled)) }
-            guard isExecutable(s.python) else { return .failure(LaunchProblem(pythonMissing(s.python))) }
-            guard !s.configPath.isEmpty else { return .failure(LaunchProblem(noConfig)) }
-            (executable, arguments, directory, config) = (s.python, ["-m", "noesis_brain"], s.brainDir, s.configPath)
+            return .failure(LaunchProblem(pythonOff))
         case .rust:
             // It joins a Grid too since port piece P3a (2026-12-04): it enrols, stays present and keeps the
             // Grid's time, and acts through chat. Each Grid tick moves its body, lets it see what changed and starts its mind and tool
@@ -84,7 +81,6 @@ enum BrainLaunch {
         env["NOUS_CONFIG"] = config
         // Its Claude Code-shaped home (hooks.json, …), beside the configuration (D-MIND-11).
         env["NOUS_HOME"] = BrainEnv.home(configPath: config).path
-        if s.brainEngine == .python { env["PYTHONUNBUFFERED"] = "1" }
         env["BRAIN_DATA_DIR"] = s.brainDataDir.path
         // The Brain takes its name, and from it its Nous ID, from here, not from the file.
         env["NOUS_NAME"] = nousName.lowercased()
@@ -102,7 +98,7 @@ enum BrainLaunch {
         // The Rust Brain's research tools (P4L step 5c; operator 2026-12-02: "Automatic"): the installed
         // Brain package's own tools, served by its `noesis-tools` connector. Without an installed Brain
         // the Rust Brain starts anyway, with no tools, and is restarted once the app has installed one.
-        if s.brainEngine == .rust, let tools = toolsCommand(s, isExecutable: isExecutable) {
+        if let tools = toolsCommand(s, isExecutable: isExecutable) {
             env["NOUS_TOOLS"] = tools
         }
         return .success(BrainCommand(executable: executable, arguments: arguments, directory: directory, environment: env))
@@ -131,9 +127,8 @@ enum BrainLaunch {
         return FileManager.default.isExecutableFile(atPath: built) ? built : nil
     }
 
-    /// The app downloads the Brain package by itself when it has none: the Python engine runs it, and
-    /// the Rust engine runs its research tools from it (operator 2026-12-02: "Automatic"). A Rust Brain
-    /// never waits for it.
+    /// The app downloads the Brain package by itself when it has none: the Rust engine runs its research
+    /// tools from it (operator 2026-12-02: "Automatic"). A Rust Brain never waits for it.
     static func needsPythonInstall(_ s: AppSettings) -> Bool {
         s.brainDir.isEmpty
     }

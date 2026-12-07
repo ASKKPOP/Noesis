@@ -61,6 +61,8 @@ import { createMysqlSystemOperatorStore, type SystemOperatorStore } from './db/s
 import { mergeOperatorGrants, parseOperatorAllowlist, type OperatorGrant } from './api/preHandlers/operatorAuth.js';
 import type { FastifyInstance } from 'fastify';
 import type { SpawnNousDeps } from './api/operator/spawn-system-nous.js';
+import { createOperatorServices } from './operator-services/index.js';
+import { notify } from './operator-services/notifications.js';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -594,6 +596,9 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         console.log(`[operators] super users and added system users: ${operatorAllowlist.size} (added: ${operatorAllowlist.size - [...operatorAllowlist.values()].filter((g) => g.source === 'env').length})`);
     }
 
+    // D-SITE-03: the admin site's notifications, settings, preferences and support tickets.
+    const operatorServices = createOperatorServices(dbConn?.getPool());
+
     // D-V3-48: the border. With a database its passes live in immigration_passes (opaque ids since
     // D-PQC-05: no key to load).
     const immigration = createImmigration({
@@ -680,6 +685,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         ...(businessDidStore ? { businessDidStore } : {}),
         ...(brainTokenStore ? { brainTokenStore } : {}),
         ...(systemOperatorStore && operatorAllowlist ? { systemOperatorStore, operatorAllowlist } : {}),
+        operatorServices,
         // Phase 58 HOUSE-1 (R-58-05 / D-58-07): civic-land registry + store attached to
         // GridServices so civic-parcels routes (Wave 3) can read/persist parcels.
         ...(parcels ? { parcels } : {}),
@@ -712,6 +718,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             launcher.start();
             await server.listen({ port: config.port, host: '0.0.0.0' });
             console.log(`[Grid] ${launcher.gridName} started on port ${config.port}`);
+            void notify({ gridName: launcher.gridName, operatorServices }, 'grid.started', { grid_name: launcher.gridName });
             // Shops are constructed by the launcher from GENESIS_SHOPS but REST wiring
             // lands in Plan 04-03; log the count so operators can confirm seed shops
             // registered (or were skipped for missing owners) on boot.
