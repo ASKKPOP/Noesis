@@ -32,7 +32,6 @@ const BASELINE = '.planning/implementation/pqc-inventory.tsv';
 const DIRS = [
     { dir: 'grid/src', ext: ['.ts'] },
     { dir: 'dashboard/src', ext: ['.ts', '.tsx'] },
-    { dir: 'steward/src', ext: ['.ts', '.tsx'] },
     { dir: 'cli/src', ext: ['.ts'] },
     { dir: 'protocol/src', ext: ['.ts'] },
     { dir: 'brain/src/noesis_brain', ext: ['.py'] },
