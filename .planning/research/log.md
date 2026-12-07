@@ -1019,3 +1019,10 @@ Builder PR 117 (merged 4160b21): in a parcel room every part on the floor has a 
 passage is always found, under 0.45 m never counts; halls not covered. P-REACH-01..05 in TLA+ (Reach.tla), Lean
 (Reach.lean) and fast-check. All 115 Genesis parcel rooms pass at f8e7d21; no room changed (a crew fix ordered against
 a too strict first version was put back). No research page changed.
+
+## [2026-12-06] measure | Genesis power budget (build plan step 8)
+
+Run ekx1o1zc396j, nothing landed. Draw 19.58 of 32 MW (61%), heat 55.94 of 81.14 MW, reserve 47.2 h, wing E 3.73 of
+12 MW, hub feeder the heaviest at 72%. Steps 5 to 8 of the build plan are done; step 9 and step 4's hull kinds wait
+for the first Mac's ok. No research page changed.
+
