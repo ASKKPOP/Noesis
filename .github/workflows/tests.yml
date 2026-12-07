@@ -12,7 +12,9 @@ permissions:
 
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces a pull request's run. A run on main is left to finish: merges arrive
+  # faster than the suites run, and cancelling left main without a completed run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   protocol:
@@ -180,11 +182,23 @@ jobs:
           NOESIS_BRAIN_RS_REPLAY_BIN: ${{ github.workspace }}/brain-rs/target/release/noesis-brain-replay
         run: uv run --frozen pytest -q ${{ matrix.tests }}
 
+  # The property suites run ~1,000 generated cases each. In one job they passed 35 minutes on
+  # 2026-12-07, so the test files run in three parts at once, split by first letter. The three
+  # sets of patterns cover every file name exactly once: a new file lands in a part by itself.
   brain-rs:
-    name: brain-rs (cargo test, parity fixtures)
+    name: brain-rs (cargo test, part ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
-    # The property suites run ~1,000 generated cases each; the job passed 15 minutes on 2026-12-05.
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            targets: --lib --bins --test '[!g-z]*' --test '[i-m]*'
+          - part: 2
+            targets: --test 'g*'
+          - part: 3
+            targets: --test 'h*' --test '[n-z]*'
     steps:
       - uses: actions/checkout@v4
 
@@ -193,9 +207,15 @@ jobs:
 
       - name: Brain-rs tests
         working-directory: brain-rs
-        run: cargo test --locked
+        run: cargo test --locked --workspace ${{ matrix.targets }}
+
+      - name: Brain-rs doc tests
+        if: matrix.part == 1
+        working-directory: brain-rs
+        run: cargo test --locked --workspace --doc
 
       - name: Brain-rs lint (clippy, warnings are errors)
+        if: matrix.part == 1
         working-directory: brain-rs
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
