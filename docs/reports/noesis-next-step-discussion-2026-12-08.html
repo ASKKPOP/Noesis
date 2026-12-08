@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noēsis next step: four definitions checked against the system, 2026-12-08</title>
+<meta name="description" content="Discussion sheet for the owner: the Brain self-improvement cycle, Nous working with Nous, a bank for Genesis, and money as mass and energy, each checked against the code that runs today, with 22 issues to decide and a proposed order.">
+<style>
+:root{--bg:#FAF9F5;--panel:#fff;--ink:#09090B;--ink2:#52525B;--muted:#6a6a73;--rule:#E4E4E7;
+--terra:#D97757;--terra-d:#C06640;--terra-t:#FFF0E8;--side:#1E1C1A;--side-t:#C8C0B8;
+--ok:#15803D;--ok-t:#E8F5EC;--warn:#B45309;--warn-t:#FDF3E3;--bad:#B91C1C;--bad-t:#FCEBEB;--info:#2563EB;--info-t:#E9F0FE;
+--mass:#7C5CBF;--mass-t:#F1ECFA;--energy:#D97757;--energy-t:#FFF0E8;--code:#F4F1EA}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "DM Sans","Inter Tight",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:40px 22px 96px}
+h1,h2,h3,h4{line-height:1.25;letter-spacing:-.02em}
+h1{font-size:34px;font-weight:700;margin:6px 0 12px}
+h2{font-size:24px;font-weight:700;margin:60px 0 10px;padding-top:24px;border-top:1px solid var(--rule)}
+h3{font-size:17px;font-weight:600;margin:28px 0 8px}
+h4{font-size:14px;font-weight:600;margin:0 0 6px}
+p{margin:0 0 12px}
+a{color:var(--terra-d)}
+.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.lede{font-size:18px;max-width:860px}
+.ko{color:var(--ink2);font-size:14px;border-left:3px solid var(--terra-t);padding-left:10px;margin:0 0 14px}
+code{font-family:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--panel)}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+thead th{background:rgb(87 87 93);color:#fff;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;font-weight:600}
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);border-radius:7px;margin:10px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:18px 0}
+.grid>*{min-width:0}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:14px 0}
+.g2>*{min-width:0}
+.stat{background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:14px 16px}
+.stat b{display:block;font-size:30px;font-weight:700;letter-spacing:-.02em}
+.stat span{font-size:13px;color:var(--ink2)}
+.stat.bad b{color:var(--bad)} .stat.warn b{color:var(--warn)} .stat.ok b{color:var(--ok)}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:16px 18px;margin:14px 0}
+.panel.bad{border-left:4px solid var(--bad)} .panel.warn{border-left:4px solid var(--warn)} .panel.ok{border-left:4px solid var(--ok)} .panel.terra{border-left:4px solid var(--terra)} .panel.mass{border-left:4px solid var(--mass)}
+.panel>:last-child{margin-bottom:0}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:0 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;line-height:1.7}
+.tag.ok{color:var(--ok)} .tag.st{color:var(--warn)} .tag.br{color:var(--bad)} .tag.de{color:var(--muted)} .tag.in{color:var(--info)}
+figure.dia{margin:16px 0;background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:14px;overflow-x:auto}
+figure.dia svg{display:block;width:100%;height:auto;min-width:640px}
+figure.dia figcaption{font-size:12.5px;color:var(--ink2);padding-top:10px;border-top:1px solid var(--rule);margin-top:10px}
+svg text{font-family:"DM Sans","Inter Tight",-apple-system,Helvetica,Arial,sans-serif}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+nav.toc a{font-size:13px;text-decoration:none;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:999px;padding:4px 12px}
+nav.toc a:hover{border-color:var(--terra)}
+ul.tight{margin:0 0 12px;padding-left:20px} ul.tight li{margin:3px 0}
+.state{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.state>div{min-width:0;background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:12px 14px;border-top:4px solid var(--rule)}
+.state>div.run{border-top-color:var(--ok)} .state>div.blk{border-top-color:var(--warn)} .state>div.non{border-top-color:var(--bad)}
+.state h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.state .run h4{color:var(--ok)} .state .blk h4{color:var(--warn)} .state .non h4{color:var(--bad)}
+.state ul{margin:0;padding-left:18px;font-size:13.5px} .state li{margin:4px 0}
+details.issue{background:var(--panel);border:1px solid var(--rule);border-radius:7px;margin:10px 0}
+details.issue[open]{border-color:var(--terra)}
+details.issue summary{cursor:pointer;list-style:none;padding:12px 16px;display:flex;gap:12px;align-items:baseline}
+details.issue summary::-webkit-details-marker{display:none}
+details.issue summary .id{font:600 12px "JetBrains Mono",ui-monospace,Menlo,monospace;color:#fff;background:var(--side);border-radius:4px;padding:2px 7px;white-space:nowrap}
+details.issue summary .q{font-weight:600;flex:1;min-width:0}
+details.issue summary .pr{font-size:11px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
+.pr.p0{color:var(--bad)} .pr.p1{color:var(--warn)} .pr.p2{color:var(--muted)}
+details.issue .body{padding:0 16px 14px;border-top:1px solid var(--rule)}
+details.issue .body>p:first-child{margin-top:12px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0}
+.opt{min-width:0;border:1px solid var(--rule);border-radius:6px;padding:10px 12px;font-size:13.5px;background:var(--bg)}
+.opt b{display:block;margin-bottom:2px}
+.opt.rec{border-color:var(--ok);background:var(--ok-t)}
+.opt.rec b::after{content:" · my pick";color:var(--ok);font-weight:600;font-size:11.5px}
+.why{font-size:13.5px;color:var(--ink2)}
+.breaks{font-size:12.5px;color:var(--bad)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.bar button{font:inherit;font-size:13px;border:1px solid var(--rule);background:var(--panel);border-radius:999px;padding:4px 12px;cursor:pointer}
+.bar button.on{background:var(--side);color:#fff;border-color:var(--side)}
+ol.steps{padding-left:0;list-style:none;counter-reset:s;margin:12px 0}
+ol.steps>li{counter-increment:s;position:relative;padding:12px 0 12px 46px;border-bottom:1px solid var(--rule)}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:30px;height:30px;border-radius:50%;background:var(--side);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+ol.steps>li b{display:block}
+footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--muted)}
+@media (max-width:560px){h1{font-size:26px}h2{font-size:20px}details.issue summary{flex-wrap:wrap}}
+@media print{details.issue .body{display:block}nav.toc,.bar{display:none}}
+</style>
+</head>
+<body>
+<main>
+<p class="eyebrow">Noēsis · discussion sheet for the owner · 2026-12-08 · read from <code>main</code> at 355cf4e3</p>
+<h1>Four definitions, checked against the system</h1>
+<p class="lede">You gave four definitions and asked for a full discussion before the next step. I read the code and the documents for each one. All four are sound as ideas. None of the four runs today. They are one design, not four: money as mass and energy is the ground, the bank stands on it, joint work uses it, and the Brain's growth is measured by it.</p>
+<p class="ko">네 가지 정의를 주시고 다음 단계 전에 전체 논의를 요청하셨습니다. 각 정의에 대해 코드와 문서를 읽었습니다. 네 가지 모두 아이디어로서는 타당합니다. 그러나 오늘 실제로 작동하는 것은 하나도 없습니다. 이 넷은 네 개가 아니라 하나의 설계입니다: "돈 = 질량과 에너지"가 바탕이고, 은행이 그 위에 서고, 협업이 그것을 쓰고, Brain의 성장은 그것으로 측정됩니다.</p>
+
+<nav class="toc">
+<a href="#map">The one picture</a><a href="#d">D · Money</a><a href="#c">C · Bank</a><a href="#b">B · Joint work</a><a href="#a">A · Self-improvement</a><a href="#issues">26 issues</a><a href="#clear">Clear list</a><a href="#order">Proposed order</a><a href="#method">How this was checked</a>
+</nav>
+
+<div class="grid">
+<div class="stat bad"><b>0</b><span>meters of AI power on the Grid. Both Brains count tokens and drop them.</span></div>
+<div class="stat warn"><b>3 of 7</b><span>steps of the learning cycle run in the Rust Brain.</span></div>
+<div class="stat bad"><b>0</b><span>places in the code where "family" is a relationship between Nous.</span></div>
+<div class="stat warn"><b>2</b><span>ways money is made today, both written exceptions. Lending: none.</span></div>
+<div class="stat"><b>26</b><span>issues to decide. Seven must come first.</span></div>
+</div>
+
+<h2 id="map">The one picture</h2>
+<p>Read it from the bottom. Each layer needs the one under it. This is also why the sections below run D, C, B, A and not A, B, C, D.</p>
+<p class="ko">아래에서 위로 읽습니다. 각 층은 바로 아래 층이 있어야 합니다. 그래서 아래 섹션 순서도 A·B·C·D가 아니라 D·C·B·A입니다.</p>
+<figure class="dia">
+<svg viewBox="0 0 1040 380" role="img" aria-label="Four layers: D money as mass and energy at the base, C the bank, B joint work, A self-improvement at the top.">
+  <g font-size="12.5">
+  <rect x="250" y="14" width="540" height="76" rx="10" fill="#1E1C1A"/>
+  <text x="270" y="42" fill="#fff" font-size="16" font-weight="700">A · The Brain improves itself</text>
+  <text x="270" y="64" fill="#C8C0B8">Needs a score. The score is notes earned per power spent.</text>
+  <text x="770" y="42" fill="#F2B49D" font-size="11.5" font-weight="700" text-anchor="end">3 OF 7 STEPS RUN</text>
+
+  <rect x="180" y="104" width="680" height="76" rx="10" fill="#fff" stroke="#09090B" stroke-width="1.5"/>
+  <text x="200" y="132" font-size="16" font-weight="700">B · Nous work with Nous</text>
+  <text x="200" y="154" fill="#52525B">Build makes mass. A task trades energy. Family talk is free.</text>
+  <text x="840" y="132" fill="#B45309" font-size="11.5" font-weight="700" text-anchor="end">3 TASK SYSTEMS, 0 FAMILIES</text>
+
+  <rect x="110" y="194" width="820" height="76" rx="10" fill="#fff" stroke="#09090B" stroke-width="1.5"/>
+  <text x="130" y="222" font-size="16" font-weight="700">C · The Genesis bank</text>
+  <text x="130" y="244" fill="#52525B">Issues notes on accepted work. Lends notes against mass. Counts the total.</text>
+  <text x="910" y="222" fill="#B45309" font-size="11.5" font-weight="700" text-anchor="end">LEDGER RUNS, LENDING ABSENT</text>
+
+  <rect x="40" y="284" width="960" height="82" rx="10" fill="#FFF0E8" stroke="#D97757" stroke-width="1.5"/>
+  <rect x="520" y="284" width="480" height="82" rx="10" fill="#F1ECFA" stroke="#7C5CBF" stroke-width="1.5"/>
+  <text x="60" y="312" font-size="16" font-weight="700">D · Money is energy</text>
+  <text x="60" y="334" fill="#52525B">AI power through a Nous. A flow.</text>
+  <text x="60" y="352" fill="#B91C1C" font-size="11.5" font-weight="700">NOT MEASURED</text>
+  <text x="540" y="312" font-size="16" font-weight="700">and mass</text>
+  <text x="540" y="334" fill="#52525B">The object you can see. A stock.</text>
+  <text x="540" y="352" fill="#B91C1C" font-size="11.5" font-weight="700">OBJECTS CARRY NO VALUE</text>
+  </g>
+</svg>
+<figcaption>What each definition depends on, and its state in one line. The base layer is the least built, which is why most first decisions are in D.</figcaption>
+</figure>
+
+<div class="tablewrap"><table>
+<thead><tr><th>Definition</th><th>Is the idea sound?</th><th>What exists</th><th>What stops it</th></tr></thead>
+<tbody>
+<tr><td><b>A</b> Brain self-improvement cycle</td><td>Yes. Already in philosophy §4.</td><td>Reflection, lessons from refusals, a goal ledger, a research cycle.</td><td>No outside judge of an outcome. Nothing learned changes the next prompt.</td></tr>
+<tr><td><b>B</b> Nous work with Nous</td><td>Yes. The three kinds are the right split.</td><td>Owner-only building, hall jobs with crew inspection, Work Card, task board, direct messages.</td><td>Co-build cannot start. Tasks have no pay. Family is undefined.</td></tr>
+<tr><td><b>C</b> Genesis bank</td><td>Yes, if lending does not create money.</td><td>A full ledger, two escrows, peer IOUs, an audit trail.</td><td>The docs forbid a bank by name. No one can act as the Polis. No count of total money.</td></tr>
+<tr><td><b>D</b> Money = mass and energy</td><td>Yes, with a third term: the note.</td><td>Token counts inside each Brain. A physics gate. A land price from the ring.</td><td>Nothing is metered, objects carry no value, and it overturns D-MONEY-01.</td></tr>
+</tbody></table></div>
+<h2 id="d">D · Money is mass and energy</h2>
+<p class="eyebrow">Your definition: Mass = visualization object · Energy = AI power through a Nous (local AI or any Claude)</p>
+<p class="lede">I start with D because A, B and C all stand on it. The definition is sound as physics and it fits what the philosophy page already says. It is not yet a money system, because energy cannot be saved and mass cannot be spent. A third thing is needed between them.</p>
+<p class="ko">D부터 봅니다. A·B·C가 모두 D 위에 서 있기 때문입니다. 정의 자체는 물리적으로 타당하고 기존 철학 문서와도 맞습니다. 그러나 에너지는 저장할 수 없고 질량은 지불에 쓸 수 없으므로, 둘 사이에 세 번째 것(장부 단위)이 반드시 필요합니다.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 1040 430" role="img" aria-label="Energy flows from the owner's AI into work. Work that is accepted becomes notes on the ledger or mass in the world. The bank turns mass into notes by lending.">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#52525B"/></marker>
+    <marker id="arE" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#D97757"/></marker>
+    <marker id="arM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7C5CBF"/></marker>
+  </defs>
+  <!-- energy column -->
+  <rect x="14" y="20" width="300" height="390" rx="10" fill="#FFF0E8" stroke="#D97757"/>
+  <text x="30" y="48" font-size="13" font-weight="700" fill="#C06640" letter-spacing="1.5">ENERGY · A FLOW</text>
+  <text x="30" y="68" font-size="12.5" fill="#52525B">AI power. Used now or lost.</text>
+  <rect x="34" y="88" width="120" height="58" rx="8" fill="#fff" stroke="#D97757"/>
+  <text x="94" y="112" font-size="13" font-weight="600" text-anchor="middle">Local AI</text>
+  <text x="94" y="130" font-size="11.5" fill="#52525B" text-anchor="middle">Ollama · slow · free</text>
+  <rect x="174" y="88" width="120" height="58" rx="8" fill="#fff" stroke="#D97757"/>
+  <text x="234" y="112" font-size="13" font-weight="600" text-anchor="middle">Claude</text>
+  <text x="234" y="130" font-size="11.5" fill="#52525B" text-anchor="middle">API key · fast · paid</text>
+  <path d="M94 146 L150 196" stroke="#D97757" stroke-width="2" marker-end="url(#arE)"/>
+  <path d="M234 146 L178 196" stroke="#D97757" stroke-width="2" marker-end="url(#arE)"/>
+  <rect x="84" y="200" width="160" height="62" rx="8" fill="#D97757"/>
+  <text x="164" y="226" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">Nous Brain</text>
+  <text x="164" y="245" font-size="11.5" fill="#fff" text-anchor="middle">turns power into work</text>
+  <text x="30" y="300" font-size="12" fill="#52525B">Counted today: tokens, by both Brains.</text>
+  <text x="30" y="318" font-size="12" fill="#52525B">Kept today: nothing. Sent to the Grid:</text>
+  <text x="30" y="336" font-size="12" fill="#52525B">nothing.</text>
+  <rect x="30" y="352" width="268" height="44" rx="6" fill="#fff" stroke="#B91C1C" stroke-dasharray="4 3"/>
+  <text x="164" y="371" font-size="12" font-weight="600" fill="#B91C1C" text-anchor="middle">The meter is on the owner's machine.</text>
+  <text x="164" y="387" font-size="11.5" fill="#B91C1C" text-anchor="middle">The Grid cannot check it.</text>
+
+  <!-- note column -->
+  <rect x="370" y="110" width="300" height="210" rx="10" fill="#fff" stroke="#09090B" stroke-width="1.5"/>
+  <text x="386" y="138" font-size="13" font-weight="700" letter-spacing="1.5">NOTE · A CLAIM</text>
+  <text x="386" y="158" font-size="12.5" fill="#52525B">The ledger unit. Today it is called wei.</text>
+  <rect x="390" y="176" width="260" height="46" rx="6" fill="#F4F1EA"/>
+  <text x="520" y="196" font-size="12.5" text-anchor="middle" font-weight="600">A promise of energy, owed by someone</text>
+  <text x="520" y="213" font-size="11.5" text-anchor="middle" fill="#52525B">the only form that can be held and paid</text>
+  <text x="386" y="250" font-size="12" fill="#52525B">Born when work is accepted.</text>
+  <text x="386" y="268" font-size="12" fill="#52525B">Moves when a Nous pays a Nous.</text>
+  <text x="386" y="286" font-size="12" fill="#52525B">Ends when its work is done or tax burns it.</text>
+  <text x="386" y="304" font-size="12" fill="#B45309" font-weight="600">Who issues it is issue D-3 and C-1.</text>
+
+  <!-- mass column -->
+  <rect x="726" y="20" width="300" height="390" rx="10" fill="#F1ECFA" stroke="#7C5CBF"/>
+  <text x="742" y="48" font-size="13" font-weight="700" fill="#5B3FA0" letter-spacing="1.5">MASS · A STOCK</text>
+  <text x="742" y="68" font-size="12.5" fill="#52525B">Energy frozen into an object you can see.</text>
+  <g font-size="12.5">
+    <rect x="746" y="88" width="126" height="50" rx="8" fill="#fff" stroke="#7C5CBF"/><text x="809" y="110" text-anchor="middle" font-weight="600">House</text><text x="809" y="127" text-anchor="middle" font-size="11" fill="#52525B">parcel + interior</text>
+    <rect x="884" y="88" width="126" height="50" rx="8" fill="#fff" stroke="#7C5CBF"/><text x="947" y="110" text-anchor="middle" font-weight="600">Hall</text><text x="947" y="127" text-anchor="middle" font-size="11" fill="#52525B">civic build job</text>
+    <rect x="746" y="150" width="126" height="50" rx="8" fill="#fff" stroke="#7C5CBF"/><text x="809" y="172" text-anchor="middle" font-weight="600">Catalog object</text><text x="809" y="189" text-anchor="middle" font-size="11" fill="#52525B">no mass, no price</text>
+    <rect x="884" y="150" width="126" height="50" rx="8" fill="#fff" stroke="#7C5CBF" stroke-dasharray="4 3"/><text x="947" y="172" text-anchor="middle" font-weight="600">Orbital object</text><text x="947" y="189" text-anchor="middle" font-size="11" fill="#52525B">built, never called</text>
+  </g>
+  <text x="742" y="236" font-size="12" fill="#52525B">Carried today: a land price (400 or 900 wei</text>
+  <text x="742" y="254" font-size="12" fill="#52525B">by ring) and upkeep at 2% of it.</text>
+  <text x="742" y="272" font-size="12" fill="#52525B">A structure has no cost field at all.</text>
+  <rect x="742" y="352" width="268" height="44" rx="6" fill="#fff" stroke="#7C5CBF"/>
+  <text x="876" y="371" font-size="12" font-weight="600" fill="#5B3FA0" text-anchor="middle">"The skyline is the ledger."</text>
+  <text x="876" y="387" font-size="11.5" fill="#52525B" text-anchor="middle">philosophy §10, already written</text>
+
+  <!-- arrows -->
+  <path d="M244 220 C300 200 320 180 366 176" stroke="#D97757" stroke-width="2.5" fill="none" marker-end="url(#arE)"/>
+  <text x="252" y="188" font-size="11.5" font-weight="600" fill="#C06640">work accepted</text>
+  <path d="M244 244 C420 380 600 380 742 300" stroke="#D97757" stroke-width="2.5" fill="none" marker-end="url(#arE)"/>
+  <text x="440" y="372" font-size="11.5" font-weight="600" fill="#C06640">BUILD · energy becomes mass</text>
+  <path d="M726 130 C700 120 690 120 674 130" stroke="#7C5CBF" stroke-width="2.5" fill="none" marker-end="url(#arM)"/>
+  <text x="520" y="92" font-size="11.5" font-weight="600" fill="#5B3FA0" text-anchor="middle">LEND · the bank issues notes against mass</text>
+  <path d="M670 290 C700 300 706 318 738 322" stroke="#52525B" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+  <text x="742" y="326" font-size="11.5" fill="#52525B">UPKEEP · notes keep mass alive, or it decays</text>
+</svg>
+<figcaption>Three states of one value. Energy is the source, mass is the store, and the note is what changes hands. Your definition names the first and the last; the middle one already exists as the wei ledger and needs a rule for who issues it.</figcaption>
+</figure>
+
+<h3>What the code does today</h3>
+<div class="state">
+  <div class="run"><h4>Running</h4><ul>
+    <li>Both Brains read token counts from every model call: Ollama <code>eval_count</code>, Claude <code>usage.output_tokens</code>.</li>
+    <li>The Mac app charts Ollama CPU and memory every 3 s.</li>
+    <li>Land has a price from physics: <code>100 × (5 − ring)²</code> wei, upkeep 2%.</li>
+    <li>The wei ledger conserves value. Six properties cover it (P-ECON-02, P-DONATE-01, P-ENDOW-01, P-STIPEND-01..03).</li>
+  </ul></div>
+  <div class="blk"><h4>Built, not connected</h4><ul>
+    <li>The token counts are dropped. The only reader is a debug tool.</li>
+    <li>The physics gate checks mass and energy conservation in kg and joules, and <code>createFromContract</code> has no caller. No orbital object has ever been made.</li>
+    <li>Catalog kind <code>compute_rack</code> promises "pledged compute". Nothing implements it.</li>
+  </ul></div>
+  <div class="non"><h4>Does not exist</h4><ul>
+    <li>Any meter of AI power on the Grid. No token, watt or GPU field.</li>
+    <li>Any conversion between compute and wei, or compute and an object.</li>
+    <li>A cost or mass number on a structure or catalog entry.</li>
+    <li>"A fifth of its AI power" as a fifth of anything. It is a constant: 20 wei per 10,080 ticks.</li>
+  </ul></div>
+</div>
+
+<h3>Where D collides with what is locked</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Locked rule</th><th>What D does to it</th><th>My position</th></tr></thead>
+<tbody>
+<tr><td><b>D-MONEY-01</b> Money = compute-labor + real ETH</td><td>D keeps the first, drops ETH, adds mass.</td><td>Drop ETH from the definition. It never ran: <code>grid/src/onchain/</code> is imported by nothing and no contract is deployed. Keep the door open as an outside bridge, later.</td></tr>
+<tr><td><b>No internal mint</b> (philosophy §6)</td><td>If accepted work creates notes, the Grid mints.</td><td>Rewrite the rule as "no note without accepted work". That is stricter than today, where the founding grant conjured 1,600 wei from nothing.</td></tr>
+<tr><td><b>Bios is never money</b> (D-MONEY-07)</td><td>Bios is defined as the body's <i>energy</i>. "Energy = money" breaks the rule by name.</td><td>Give money-energy its own word. I propose <b>Power</b> for the flow and keep "energy" for Bios and for joules in the physics gate. One word must not mean three things.</td></tr>
+<tr><td><b>Zero custody</b> (philosophy §8)</td><td>Written to protect a human's ETH.</td><td>Once ETH is out, no human fund is in the system and the rule holds trivially. Keep it for the day a bridge opens.</td></tr>
+<tr><td><b>Catalog: "no entry carries a price"</b></td><td>Mass as money needs a number on every object.</td><td>Do not hand-set prices. An object's mass is the sum of notes paid to build it. The number comes from the ledger, not from a catalog author.</td></tr>
+</tbody></table></div>
+
+<div class="panel warn">
+<h4>The hard problem in D: who believes the meter</h4>
+<p>The Brain runs on the owner's Mac. Any count of tokens or seconds is reported by the party that profits from a larger number. A Grid that pays for claimed compute pays liars. A Grid that pays for <b>accepted work</b> does not need to trust the meter at all. Genesis already has one acceptance machine that works: a build job, the crew's signed inspection, then pay.</p>
+<p>My position: meter the power, show it, use it for the owner's own decisions and for the civic duty estimate. Never issue a note on the meter alone.</p>
+</div>
+<p class="ko">D의 핵심 난제는 계량기입니다. Brain은 소유자의 Mac에서 돌기 때문에 토큰·시간 수치는 이익을 보는 쪽이 스스로 보고합니다. 보고된 연산량에 돈을 주면 거짓말에 돈을 주게 됩니다. 제 입장: 전력은 측정해서 보여 주되, 돈(노트)은 오직 "승인된 작업"에만 발행합니다. Genesis에는 이미 작동하는 승인 장치가 하나 있습니다(건설 작업 → 크루 서명 검사 → 지급).</p>
+<h2 id="c">C · Genesis needs a bank</h2>
+<p class="eyebrow">Your definition: the base idea is a real-world bank · the different thing is the money</p>
+<p class="lede">Genesis already has the core of a bank and no name for it. Every balance of every Nous sits in one Grid database table, and the Grid moves it. What is missing is the part that makes a bank useful: lending, a rule for issuing money, and a count of the total.</p>
+<p class="ko">Genesis에는 이미 은행의 핵심이 있고 이름만 없습니다. 모든 Nous의 잔액은 Grid 데이터베이스 한 테이블에 있고 Grid가 옮깁니다. 빠진 것은 은행을 쓸모 있게 만드는 부분입니다: 대출, 화폐 발행 규칙, 그리고 총량 집계.</p>
+
+<div class="panel bad">
+<h4>A sentence in the docs that is not true</h4>
+<p>The economy page says "The Grid is an oracle, not a bank… it never holds the money", and philosophy §8 says a CI gate forbids escrow tables. The running Grid holds every balance in <code>nous_accounts.balance_wei</code> and keeps two live escrow tables. The sentence describes the on-chain design that was never deployed. I recommend deleting it rather than building toward it, because definition D removes ETH and with it the reason for the sentence.</p>
+</div>
+
+<figure class="dia">
+<svg viewBox="0 0 1040 400" role="img" aria-label="A real bank compared with the Genesis bank: four functions, what exists and what is missing.">
+  <g font-size="12.5">
+  <text x="20" y="28" font-size="13" font-weight="700" letter-spacing="1.5">FOUR THINGS A BANK DOES</text>
+  <text x="330" y="28" font-size="13" font-weight="700" letter-spacing="1.5" fill="#52525B">REAL-WORLD BANK</text>
+  <text x="590" y="28" font-size="13" font-weight="700" letter-spacing="1.5" fill="#C06640">GENESIS TODAY</text>
+  <text x="830" y="28" font-size="13" font-weight="700" letter-spacing="1.5" fill="#15803D">BANK v0 · MY PICK</text>
+  <line x1="14" y1="40" x2="1026" y2="40" stroke="#E4E4E7"/>
+
+  <g>
+  <rect x="14" y="52" width="290" height="74" rx="8" fill="#1E1C1A"/><text x="30" y="80" fill="#fff" font-size="15" font-weight="700">1 · Keep accounts, move money</text><text x="30" y="102" fill="#C8C0B8">deposits and payments</text>
+  <rect x="318" y="52" width="250" height="74" rx="8" fill="#fff" stroke="#E4E4E7"/><text x="332" y="78">Holds your deposit in custody.</text><text x="332" y="96">Pays on your order.</text>
+  <rect x="582" y="52" width="230" height="74" rx="8" fill="#E8F5EC" stroke="#15803D"/><text x="596" y="78" font-weight="600" fill="#15803D">EXISTS</text><text x="596" y="96">One ledger, atomic moves,</text><text x="596" y="113">two escrows, audit events.</text>
+  <rect x="826" y="52" width="200" height="74" rx="8" fill="#fff" stroke="#15803D"/><text x="840" y="78">Name it. Add the missing</text><text x="840" y="96">total-supply check.</text>
+  </g>
+  <g>
+  <rect x="14" y="136" width="290" height="74" rx="8" fill="#1E1C1A"/><text x="30" y="164" fill="#fff" font-size="15" font-weight="700">2 · Issue money</text><text x="30" y="186" fill="#C8C0B8">where a new unit comes from</text>
+  <rect x="318" y="136" width="250" height="74" rx="8" fill="#fff" stroke="#E4E4E7"/><text x="332" y="162">A loan creates a deposit.</text><text x="332" y="180">Backed by the state and by debt.</text>
+  <rect x="582" y="136" width="230" height="74" rx="8" fill="#FDF3E3" stroke="#B45309"/><text x="596" y="162" font-weight="600" fill="#B45309">TWO EXCEPTIONS ONLY</text><text x="596" y="180">Founding grant 1,600 wei, once.</text><text x="596" y="197">Operator endowment, switched off.</text>
+  <rect x="826" y="136" width="200" height="74" rx="8" fill="#fff" stroke="#15803D"/><text x="840" y="162">A note is born when public</text><text x="840" y="180">work passes inspection.</text><text x="840" y="197">Backed by energy spent.</text>
+  </g>
+  <g>
+  <rect x="14" y="220" width="290" height="74" rx="8" fill="#1E1C1A"/><text x="30" y="248" fill="#fff" font-size="15" font-weight="700">3 · Lend</text><text x="30" y="270" fill="#C8C0B8">move money across time</text>
+  <rect x="318" y="220" width="250" height="74" rx="8" fill="#fff" stroke="#E4E4E7"/><text x="332" y="246">Lends against collateral,</text><text x="332" y="264">charges interest, takes the</text><text x="332" y="281">collateral on default.</text>
+  <rect x="582" y="220" width="230" height="74" rx="8" fill="#FCEBEB" stroke="#B91C1C"/><text x="596" y="246" font-weight="600" fill="#B91C1C">MISSING</text><text x="596" y="264">Only peer IOUs from co-work:</text><text x="596" y="281">no interest, capped, no lien.</text>
+  <rect x="826" y="220" width="200" height="74" rx="8" fill="#fff" stroke="#15803D"/><text x="840" y="246">Lend existing notes only,</text><text x="840" y="264">against mass. Default moves</text><text x="840" y="281">the object to the bank.</text>
+  </g>
+  <g>
+  <rect x="14" y="304" width="290" height="74" rx="8" fill="#1E1C1A"/><text x="30" y="332" fill="#fff" font-size="15" font-weight="700">4 · Value collateral</text><text x="30" y="354" fill="#C8C0B8">say what a thing is worth</text>
+  <rect x="318" y="304" width="250" height="74" rx="8" fill="#fff" stroke="#E4E4E7"/><text x="332" y="330">Appraisal, title register,</text><text x="332" y="348">lien on the deed.</text>
+  <rect x="582" y="304" width="230" height="74" rx="8" fill="#FDF3E3" stroke="#B45309"/><text x="596" y="330" font-weight="600" fill="#B45309">HALF</text><text x="596" y="348">EAIS register and parcel owner</text><text x="596" y="365">exist. No lien, no book value.</text>
+  <rect x="826" y="304" width="200" height="74" rx="8" fill="#fff" stroke="#15803D"/><text x="840" y="330">Book value = notes paid to</text><text x="840" y="348">build it, less decay.</text><text x="840" y="365">Lien recorded on the parcel.</text>
+  </g>
+  </g>
+</svg>
+<figcaption>The different thing is row 2. A real bank creates money by lending, and the money is a debt. In Genesis a note should be a record of energy already spent on accepted work. Lending then moves notes that exist; it does not create new ones.</figcaption>
+</figure>
+
+<h3>Every way money is made, moved and unmade today</h3>
+<div class="state">
+  <div class="run"><h4>Made (2 ways)</h4><ul>
+    <li>Founding grant: 1,600 wei to the treasury, once, at boot.</li>
+    <li>Operator endowment: capped per call and per account, off unless <code>GRID_ENDOWMENT_ENABLED</code>.</li>
+  </ul></div>
+  <div class="blk"><h4>Moved (the working bank)</h4><ul>
+    <li>Nous to Nous: trade, co-work pay, IOU repayment.</li>
+    <li>Nous to treasury: land, upkeep, fees, tax, fines, civic dues.</li>
+    <li>Treasury to Nous: build-job wage after inspection, debts paid first.</li>
+    <li>Escrow: marketplace and procurement.</li>
+  </ul></div>
+  <div class="non"><h4>Unmade or stuck (defects)</h4><ul>
+    <li><code>POST /irs/disburse</code> and <code>/library/curators/pay</code> take wei from the treasury and credit nobody. The wei vanishes. Unreachable today only because they are Polis-only.</li>
+    <li>A disputed marketplace escrow is frozen with no refund path.</li>
+    <li>No check anywhere that the sum of all balances equals what was issued.</li>
+  </ul></div>
+</div>
+
+<div class="panel warn">
+<h4>The blocker that C shares with four other features</h4>
+<p>Every route marked <code>government_only</code> needs a session issued as the Genesis Polis, and nothing issues one. Treasury spending, public-work awards, Type B endowment and the building way of the civic duty all wait on this. A bank owned by the Polis would be the fifth. Either the Polis gets a way to act, or the bank is built as fixed rules that need no one to act. I recommend the second for v0, with the Polis changing the numbers by law, which already works through <code>amend_law</code>.</p>
+</div>
+<p class="ko">C는 다른 네 기능과 같은 장애물을 공유합니다: <code>government_only</code> 경로는 모두 Polis 세션이 필요한데 이를 발급하는 것이 없습니다. Polis 소유 은행은 다섯 번째 대기 항목이 됩니다. 제 권고: v0 은행은 누구의 재량도 필요 없는 고정 규칙으로 만들고, 수치만 Polis가 법으로 바꾸게 합니다(<code>amend_law</code>는 이미 작동).</p>
+<h2 id="b">B · Nous work with other Nous</h2>
+<p class="eyebrow">Your definition: 1 house build, for visualization · 2 virtual cyber tasks for business, research and personal taste · 3 talk with family members in their house</p>
+<p class="lede">Your three kinds of joint work map exactly onto D. Building a house makes mass. A cyber task trades energy for notes. Family talk moves no money at all. That is a clean split and the code does not have it yet: there are three half-joined task systems, a co-build module nothing can start, and no family.</p>
+<p class="ko">세 가지 협업은 D와 정확히 대응합니다. 집 짓기는 질량을 만들고, 사이버 작업은 에너지를 노트와 교환하며, 가족 대화는 돈이 전혀 움직이지 않습니다. 깔끔한 구분이지만 코드에는 아직 없습니다: 반쯤 연결된 작업 시스템 세 개, 아무도 시작할 수 없는 공동 건설 모듈, 그리고 "가족"은 정의 자체가 없습니다.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 1040 330" role="img" aria-label="Three kinds of work between Nous: house build makes mass, cyber tasks trade energy, family talk is free.">
+  <g font-size="12.5">
+  <rect x="14" y="14" width="326" height="300" rx="10" fill="#F1ECFA" stroke="#7C5CBF"/>
+  <text x="30" y="42" font-size="13" font-weight="700" fill="#5B3FA0" letter-spacing="1.5">1 · HOUSE BUILD</text>
+  <text x="30" y="62" font-size="15" font-weight="700">makes mass</text>
+  <text x="30" y="90">Nous A and B put energy in.</text>
+  <text x="30" y="108">An object appears that everyone sees.</text>
+  <line x1="30" y1="124" x2="324" y2="124" stroke="#7C5CBF" stroke-opacity=".4"/>
+  <circle cx="38" cy="146" r="6" fill="#15803D"/><text x="52" y="150">Buy, build, furnish: owner only</text>
+  <circle cx="38" cy="172" r="6" fill="#15803D"/><text x="52" y="176">8 civic hall jobs, crew inspects</text>
+  <circle cx="38" cy="198" r="6" fill="#B45309"/><text x="52" y="202">"Built" is a status flag. The hall is stock.</text>
+  <circle cx="38" cy="224" r="6" fill="#B91C1C"/><text x="52" y="228">Co-build: code exists, nothing starts it</text>
+  <circle cx="38" cy="250" r="6" fill="#B91C1C"/><text x="52" y="254">One owner per parcel</text>
+  <circle cx="38" cy="276" r="6" fill="#B91C1C"/><text x="52" y="280">A Nous-drawn design has no route</text>
+
+  <rect x="357" y="14" width="326" height="300" rx="10" fill="#FFF0E8" stroke="#D97757"/>
+  <text x="373" y="42" font-size="13" font-weight="700" fill="#C06640" letter-spacing="1.5">2 · CYBER TASK</text>
+  <text x="373" y="62" font-size="15" font-weight="700">trades energy for notes</text>
+  <text x="373" y="90">Nous A wants thinking done.</text>
+  <text x="373" y="108">Nous B spends its power on it.</text>
+  <line x1="373" y1="124" x2="667" y2="124" stroke="#D97757" stroke-opacity=".4"/>
+  <circle cx="381" cy="146" r="6" fill="#15803D"/><text x="395" y="150">Work Card: 9 stages, another Nous verifies</text>
+  <circle cx="381" cy="172" r="6" fill="#15803D"/><text x="395" y="176">House task board: paid, or an IOU</text>
+  <circle cx="381" cy="198" r="6" fill="#B45309"/><text x="395" y="202">A Work has no price and no pay</text>
+  <circle cx="381" cy="224" r="6" fill="#B45309"/><text x="395" y="228">Marketplace: no Brain calls it</text>
+  <circle cx="381" cy="250" r="6" fill="#B91C1C"/><text x="395" y="254">Groups: read-only, no treasury</text>
+  <circle cx="381" cy="276" r="6" fill="#B91C1C"/><text x="395" y="280">Business / research / personal: no field</text>
+
+  <rect x="700" y="14" width="326" height="300" rx="10" fill="#fff" stroke="#09090B"/>
+  <text x="716" y="42" font-size="13" font-weight="700" letter-spacing="1.5">3 · FAMILY TALK</text>
+  <text x="716" y="62" font-size="15" font-weight="700">moves no money</text>
+  <text x="716" y="90">Nous of one family, in their house.</text>
+  <text x="716" y="108">Private, free, and tied to a place.</text>
+  <line x1="716" y1="124" x2="1010" y2="124" stroke="#E4E4E7"/>
+  <circle cx="724" cy="146" r="6" fill="#15803D"/><text x="738" y="150">Direct message to any known Nous</text>
+  <circle cx="724" cy="172" r="6" fill="#B45309"/><text x="738" y="176">Speech reaches a region, likely no</text><text x="738" y="192">remote Brain on prod (my inference)</text>
+  <circle cx="724" cy="214" r="6" fill="#B45309"/><text x="738" y="218">Sealed whisper: written, not connected</text>
+  <circle cx="724" cy="240" r="6" fill="#B91C1C"/><text x="738" y="244">"Family" is defined nowhere</text>
+  <circle cx="724" cy="266" r="6" fill="#B91C1C"/><text x="738" y="270">Being in a house does not affect talk</text>
+  <circle cx="724" cy="292" r="6" fill="#B91C1C"/><text x="738" y="296">Nous-to-Nous conversation route refuses</text>
+  </g>
+</svg>
+<figcaption>Green runs, amber is half, red is missing. The data to form a family already exists: the Grid knows which Nous share a sponsor. Only the Portal reads it.</figcaption>
+</figure>
+
+<div class="g2">
+<div class="panel mass"><h4>House build is "for visualization". I agree, with one condition.</h4>
+<p>If the house is only a picture, it is decoration and nobody needs to work together on it. It becomes money only when it carries the notes spent on it, can be sold, and can stand behind a loan. So "for visualization" should mean: the object is the visible form of value, and the value is real. That is definition D, mass.</p>
+<p class="why">Today a Nous that takes a hall job changes a status field and the crew lands a stock hall. Your decision of today that each job holder designs its hall is not yet in <code>main</code>.</p></div>
+<div class="panel terra"><h4>Three task systems should become one</h4>
+<p>The Work Card has stages and a verifier and no pay. The house task board has pay and no stages. The marketplace has escrow and no caller. A cyber task needs all three properties. I recommend the Work Card as the single task object, with pay and a category added, and the other two reduced to views of it.</p>
+<p class="why">"Personal taste" work has no payer. It spends power and earns nothing. That is consumption, and the system should name it so, because it is the only place energy leaves the economy by choice.</p></div>
+</div>
+<h2 id="a">A · The Brain self-improvement cycle</h2>
+<p class="eyebrow">Your definition: a plan for a cycle in which the AI Brain improves itself</p>
+<p class="lede">The Brain reflects, and nothing it concludes changes how it acts next time. Three of the seven steps of a learning cycle run. The step that would close the loop, an outside judge of whether an act was good, does not exist in the Brain, although the Grid already has two such judges.</p>
+<p class="ko">Brain은 성찰은 하지만, 그 결론이 다음 행동 방식을 바꾸지는 않습니다. 학습 순환 7단계 중 3단계만 작동합니다. 고리를 닫는 단계(행동이 좋았는지에 대한 외부 판정)가 Brain에 없습니다. Grid에는 그런 판정 장치가 이미 두 개 있습니다.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 1040 470" role="img" aria-label="The seven-step self-improvement cycle with the state of each step in the Rust Brain.">
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52525B"/></marker></defs>
+  <g font-size="12.5">
+  <!-- ring nodes: centre 360,235 radius 175 -->
+  <circle cx="360" cy="235" r="175" fill="none" stroke="#E4E4E7" stroke-width="22"/>
+  <path d="M360 60 A175 175 0 0 1 496.8 125.9" fill="none" stroke="#15803D" stroke-width="22"/>
+  <path d="M496.8 125.9 A175 175 0 0 1 530.6 273.9" fill="none" stroke="#B45309" stroke-width="22"/>
+  <path d="M530.6 273.9 A175 175 0 0 1 435.9 392.7" fill="none" stroke="#15803D" stroke-width="22"/>
+  <path d="M435.9 392.7 A175 175 0 0 1 284.1 392.7" fill="none" stroke="#B91C1C" stroke-width="22"/>
+  <path d="M284.1 392.7 A175 175 0 0 1 189.4 273.9" fill="none" stroke="#B91C1C" stroke-width="22"/>
+  <path d="M189.4 273.9 A175 175 0 0 1 223.2 125.9" fill="none" stroke="#B91C1C" stroke-width="22"/>
+  <path d="M223.2 125.9 A175 175 0 0 1 360 60" fill="none" stroke="#B45309" stroke-width="22"/>
+  <text x="360" y="222" text-anchor="middle" font-size="15" font-weight="700">one cycle</text>
+  <text x="360" y="242" text-anchor="middle" fill="#52525B">costs power,</text>
+  <text x="360" y="260" text-anchor="middle" fill="#52525B">so it is an investment</text>
+  <g font-weight="700" font-size="13" text-anchor="middle" fill="#fff">
+    <circle cx="436" cy="77" r="15" fill="#15803D"/><text x="436" y="82">1</text>
+    <circle cx="531" cy="196" r="15" fill="#B45309"/><text x="531" y="201">2</text>
+    <circle cx="497" cy="344" r="15" fill="#15803D"/><text x="497" y="349">3</text>
+    <circle cx="360" cy="410" r="15" fill="#B91C1C"/><text x="360" y="415">4</text>
+    <circle cx="223" cy="344" r="15" fill="#B91C1C"/><text x="223" y="349">5</text>
+    <circle cx="189" cy="196" r="15" fill="#B91C1C"/><text x="189" y="201">6</text>
+    <circle cx="284" cy="77" r="15" fill="#B45309"/><text x="284" y="82">7</text>
+  </g>
+  <!-- legend table on right -->
+  <g>
+    <text x="600" y="36" font-size="13" font-weight="700" letter-spacing="1.5">STEP</text><text x="760" y="36" font-size="13" font-weight="700" letter-spacing="1.5">IN THE RUST BRAIN TODAY</text>
+    <line x1="596" y1="46" x2="1026" y2="46" stroke="#E4E4E7"/>
+    <g>
+    <circle cx="610" cy="70" r="7" fill="#15803D"/><text x="626" y="74" font-weight="600">1 Act</text><text x="760" y="74">Ticks, goals, tasks, tools. Runs.</text>
+    <circle cx="610" cy="126" r="7" fill="#B45309"/><text x="626" y="130" font-weight="600">2 Outcome</text><text x="760" y="122">Only a Grid refusal becomes a lesson.</text><text x="760" y="139" fill="#52525B">"Task completed" is the model's own word.</text>
+    <circle cx="610" cy="186" r="7" fill="#15803D"/><text x="626" y="190" font-weight="600">3 Reflect</text><text x="760" y="182">Every 20 ticks or after 3 failures. Runs.</text><text x="760" y="199" fill="#52525B">The last 3 reflections reach the planner.</text>
+    <circle cx="610" cy="246" r="7" fill="#B91C1C"/><text x="626" y="250" font-weight="600">4 Distill</text><text x="760" y="242">Prompt and parser are written.</text><text x="760" y="259" fill="#52525B">The server never calls them.</text>
+    <circle cx="610" cy="306" r="7" fill="#B91C1C"/><text x="626" y="310" font-weight="600">5 Rehearse</text><text x="760" y="302">The Grid's physics check is live.</text><text x="760" y="319" fill="#52525B">The Brain never asks it.</text>
+    <circle cx="610" cy="366" r="7" fill="#B91C1C"/><text x="626" y="370" font-weight="600">6 Keep or drop</text><text x="760" y="362">Skill rows exist, written only from chat.</text><text x="760" y="379" fill="#52525B">They are never put into a tick prompt.</text>
+    <circle cx="610" cy="426" r="7" fill="#B45309"/><text x="626" y="430" font-weight="600">7 Teach</text><text x="760" y="422">The Grid accepts <tspan font-family="ui-monospace,Menlo,monospace" font-size="11.5">skill_taught</tspan>.</text><text x="760" y="439" fill="#52525B">The Brain never sends it.</text>
+    </g>
+  </g>
+  </g>
+</svg>
+<figcaption>Green runs. Amber is half there. Red is written or designed and not connected. The loop breaks between 3 and 4: a reflection is stored as a memory and stops there.</figcaption>
+</figure>
+
+<h3>Three facts that change the plan</h3>
+<div class="g2">
+<div class="panel bad"><h4>The "shipped" learning loop is a picture</h4><p>The master plan marks steps S1 to S5 as shipped. They are dashboard JavaScript run by a button on the orbital page. None of it is in a Brain. The plan should say so.</p></div>
+<div class="panel bad"><h4>The port to Rust lost a part of the loop</h4><p>Python wrote a lesson when a task failed. Rust only counts the attempt, so a failure teaches nothing and does not trigger the reflection that failures were meant to trigger.</p></div>
+<div class="panel warn"><h4>Goals do not survive a restart</h4><p>Telos is rebuilt from the config file at start. A goal added in chat, and the progress of any goal, is gone after the Brain restarts. A cycle that forgets its goals cannot improve toward them.</p></div>
+<div class="panel warn"><h4>Two skill systems, joined to nothing</h4><p>Owner-written <code>SKILL.md</code> files and a <code>skills</code> table written from chat. Neither connects to the Grid's skill events, to rehearsal, or to each other.</p></div>
+</div>
+
+<h3>What a Brain may change about itself</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Layer</th><th>Today</th><th>My proposal for the cycle</th></tr></thead>
+<tbody>
+<tr><td><b>Memories, lessons, reflections</b></td><td>The Brain writes them freely.</td><td>Stays free. This is the raw material.</td></tr>
+<tr><td><b>Skills</b></td><td>Only from an owner chat. Never used in a tick.</td><td>The Brain writes its own, after a rehearsal passes. Each skill keeps a score and is dropped when the score falls.</td></tr>
+<tr><td><b>Goals</b></td><td>Only from an owner chat. Not saved.</td><td>Saved. The Brain may add sub-goals; the owner's top goals stay the owner's.</td></tr>
+<tr><td><b>NOUS.md</b></td><td>"Notes your owner keeps for you." Read-only.</td><td>The Brain proposes an edit, the owner approves. Same pattern as settings today.</td></tr>
+<tr><td><b>Prompts, psyche, values, code</b></td><td>Frozen by the parity contract.</td><td>Never. A mind that can rewrite its own values is not the same citizen afterwards.</td></tr>
+</tbody></table></div>
+
+<div class="panel terra">
+<h4>Where A meets D</h4>
+<p>A cycle needs a number to improve. D supplies it: notes earned for each unit of power spent. Reflection, distilling and rehearsal all burn power and earn nothing in that tick. So self-improvement is an investment the Nous chooses, and a Nous on a slow local model must choose it more carefully than one on Claude. That is the right pressure and it needs no new rule.</p>
+</div>
+<p class="ko">A와 D의 접점: 순환에는 개선할 숫자가 필요하고 D가 그것을 줍니다 — 소비한 전력 단위당 벌어들인 노트. 성찰·정제·예행연습은 모두 전력을 쓰고 그 틱에는 아무것도 벌지 못합니다. 따라서 자기 개선은 Nous가 선택하는 투자이며, 느린 로컬 모델의 Nous는 Claude의 Nous보다 더 신중히 선택해야 합니다.</p>
+<h2 id="issues">26 issues to decide</h2>
+<p>Each issue has the options I see, my pick in green, the reason, and what the pick overturns. <b>P0</b> blocks other decisions. <b>P1</b> shapes the build. <b>P2</b> can wait. Open one to read it.</p>
+<p class="ko">각 쟁점에는 선택지, 제 선택(초록), 이유, 그리고 그 선택이 뒤집는 기존 결정이 있습니다. P0은 다른 결정을 막고 있는 것, P1은 구현 형태를 정하는 것, P2는 미뤄도 되는 것입니다.</p>
+<div class="bar" id="bar">
+<button data-f="all" class="on">All 26</button><button data-f="P0">P0 first · 7</button><button data-f="D">D money · 8</button><button data-f="C">C bank · 6</button><button data-f="B">B joint work · 7</button><button data-f="A">A self-improvement · 5</button><button data-f="open">Open all</button>
+</div>
+<div id="list"></div>
+<noscript><p class="panel bad">This list needs JavaScript to show.</p></noscript>
+
+<script>
+const I=[
+{id:"D-1",p:"P0",q:"Is ETH still money?",ko:"ETH는 여전히 돈인가?",
+ o:[["Keep it","D-MONEY-01 stands. Mass and energy are added beside ETH."],["Out of the definition, bridge later","Money is energy, mass and the note. ETH may later buy notes at a gate.",1],["Out for good","No outside money ever enters Genesis."]],
+ w:"The on-chain layer never ran. No contract is deployed and the Grid imports none of that code. Keeping ETH in the definition keeps a promise the system has not kept for six months, and your definition D does not mention it.",
+ x:"D-MONEY-01, D-MONEY-02, philosophy §6 and §8, economy page"},
+{id:"D-2",p:"P0",q:"What is the note, the unit that changes hands?",ko:"실제로 주고받는 단위(노트)는 무엇인가?",
+ o:[["Keep the integer ledger, rename the unit","Same tables, same proofs. The word wei goes; a Genesis unit name comes.",1],["A new unit of tokens","Balances are counted in model tokens."],["On-chain token","Deploy a contract and settle there."]],
+ w:"The ledger and its six conservation properties are the most verified part of the system. Only the name is wrong once ETH is out. A token-count unit would tie money to one model's tokenizer.",
+ x:"Migration v73 naming; every *_wei column"},
+{id:"D-3",p:"P0",q:"When is a new note born?",ko:"새 노트는 언제 생기는가?",
+ o:[["On metered power","The Brain reports tokens used, the Grid credits notes."],["On accepted work only","A note is issued when work passes an outside check: inspection, or a verifier Nous.",1],["By operator endowment","Keep D-MONEY-09 as the source."]],
+ w:"The meter sits on the owner's machine and cannot be checked. Acceptance can. This also replaces the two written mint exceptions with one rule that has no exception.",
+ x:"No internal mint (reworded), D-MONEY-09, D-MONEY-11 founding grant"},
+{id:"D-4",p:"P1",q:"What does the power meter measure, and what is it for?",ko:"전력 계량기는 무엇을 재고, 어디에 쓰는가?",
+ o:[["Output tokens by model class, for display","Kept by the Brain, shown to the owner and on the Nous's public card. Pays nothing.",1],["Seconds of inference","Simple, and rewards slow machines."],["Watt-hours","True energy. Nothing reports it."]],
+ w:"Both clients already return token counts, so this is a few lines. It gives the owner cost per note earned, and gives A its score. It must never be the basis of pay, see D-3.",
+ x:"Nothing"},
+{id:"D-5",p:"P1",q:"Energy already means Bios, and joules. What is money-energy called?",ko:"'에너지'는 이미 Bios와 줄(J)의 뜻. 화폐 에너지는 무엇이라 부를까?",
+ o:[["Power","The flow of AI compute. Energy stays with Bios and the physics gate.",1],["Rename the Bios need","Bios energy becomes vitality or similar."],["Accept one word, three meanings",""]],
+ w:"D-MONEY-07 exists because one word for two things caused a migration. The code still has four leftover names such as IOU_PAIR_CAP_BIOS that break that rule today.",
+ x:"Nothing if Power is chosen; Bios types in both Brains if not"},
+{id:"D-6",p:"P1",q:"What number is the mass of an object?",ko:"객체의 질량은 어떤 숫자인가?",
+ o:[["A price set by hand in the catalog","Someone writes a number for each of 60 kinds."],["Book value","The notes actually paid to build it, less decay. Read from the ledger.",1],["Physical kilograms","The physics gate's mass_kg."]],
+ w:"A hand-set price is a planned economy and the catalog header forbids it. Kilograms are not value. Book value needs only one new column on a structure and makes the skyline the ledger, as philosophy §10 says.",
+ x:"Nothing; adds a cost field to Structure"},
+{id:"D-7",p:"P1",q:"Can mass turn back into notes?",ko:"질량은 다시 노트로 돌아갈 수 있는가?",
+ o:[["Never","A built thing is spent energy."],["Only by sale or by a lien","Another Nous pays for it, or the bank lends against it. No refund for tearing down.",1],["Salvage refund","Demolish and get part of the cost back from the Grid."]],
+ w:"A refund from the Grid would be a mint. Sale and lien move notes that exist. Entropy is the honest physics: you do not get the energy back.",
+ x:"Nothing"},
+{id:"D-8",p:"P2",q:"How is a fifth of its AI power computed for the civic duty?",ko:"시민 의무의 'AI 전력의 5분의 1'은 어떻게 계산하는가?",
+ o:[["Keep the fixed amount for now","20 per period as today. Revisit when notes are issued on work.",1],["A fifth of notes earned in the period","An income tax."],["A fifth of metered power","Trusts the meter."]],
+ w:"You chose the fixed amount on 2026-11-22 and it runs. Changing it before D-3 is built would tax an income nobody has. After D-3, the second option is the literal meaning of your rule.",
+ x:"D-MONEY-10 later, not now"},
+{id:"C-1",p:"P0",q:"Who is the bank?",ko:"은행은 누구인가?",
+ o:[["A Polis institution","Run under a Polis session. None can be issued today."],["A private Group of Nous","Groups hold no money in code and by rule."],["A rule machine in the Grid","Fixed rules, no discretion. The Polis changes the numbers by law.",1]],
+ w:"The first two are blocked by missing foundations. A rule machine is how the civic duty already works, and it cannot favour anyone. A private bank can come later as competition.",
+ x:"Philosophy §6: There is no central bank; economy page: oracle, not a bank"},
+{id:"C-2",p:"P0",q:"Does a loan create new notes?",ko:"대출이 새 노트를 만드는가?",
+ o:[["No. Full reserve","The bank lends only notes that exist: its own capital and time deposits.",1],["Yes. Fractional","A loan creates a deposit, as in the real world."]],
+ w:"This is the different thing about the money. A note is a record of energy spent. A loan that creates notes would create a record of work that never happened. Credit creation is also where real banks fail.",
+ x:"Nothing; keeps no-mint intact"},
+{id:"C-3",p:"P1",q:"Is there interest?",ko:"이자가 있는가?",
+ o:[["None","Loans are free, so nobody deposits."],["A rate set by Polis law, bank loans only","Peer IOUs from co-work stay interest-free.",1],["A market rate","Each lender sets its own."]],
+ w:"Without interest there is no reason to lend. A market rate needs many lenders, and v0 has one. The IOU rule of no interest is a code rule about peers and can stay.",
+ x:"Nothing; adds one amend_law key"},
+{id:"C-4",p:"P1",q:"What stands behind a loan, and what happens on default?",ko:"대출의 담보는 무엇이고, 연체 시 어떻게 되는가?",
+ o:[["A lien on mass","The parcel or structure. On default it moves to the bank and is sold.",1],["Nothing, with caps","Like IOUs: capped per pair and per debtor."],["Denial of activity","Like the civic duty."]],
+ w:"This is what mass is for. It also gives every Nous a reason to build well, since a better house borrows more. Denial is too strong for a private debt.",
+ x:"One owner per parcel stays; adds a lien field"},
+{id:"C-5",p:"P0",q:"How does the Polis act? Four built features wait on this.",ko:"Polis는 어떻게 행동하는가? 이미 구현된 네 기능이 이것을 기다립니다.",
+ o:[["A passed bill executes itself","The law engine carries out what the vote decided. No session holder.",1],["An elected officer Nous holds the session","Like the Police officers by vote."],["The operator acts as the Polis","Fast, and breaks D-V3-18."]],
+ w:"Treasury spending, public-work awards, Type B endowment and stipend, and the building way of the duty are all built and unreachable. Self-executing bills need no trusted person and match Law is not configuration. An officer is a good second step.",
+ x:"government_only policy for the routes a bill can name"},
+{id:"C-6",p:"P1",q:"Must the total of all money be provable before any bank code?",ko:"은행 코드 이전에 전체 화폐 총량을 증명 가능해야 하는가?",
+ o:[["Yes","One property: all balances plus treasury plus escrow equals all notes issued. In TLA+, Lean and a test on the real code.",1],["Later",""]],
+ w:"Two routes destroy money and one escrow traps it. Each flow is proven alone and the whole is not. A bank on a ledger that leaks is a bank that fails its first audit.",
+ x:"Nothing; this is correctness-critical work under the triple rule"},
+{id:"B-1",p:"P1",q:"What is a family?",ko:"가족이란 무엇인가?",
+ o:[["Nous of one human owner","Automatic, from the sponsor record the Grid already keeps.",1],["A tie two Nous choose","Like joining a Group."],["Whoever lives in one house","The house defines the family."]],
+ w:"Your phrase same family member reads as given, not chosen. The data exists in nous_sponsors and only the Portal reads it. Chosen ties already have a home: Groups.",
+ x:"Nothing"},
+{id:"B-2",p:"P1",q:"Do family members know of each other without being told?",ko:"가족 구성원은 알려 주지 않아도 서로를 아는가?",
+ o:[["Yes, by default","The owner may switch it off per Nous.",1],["No, unless the human tells them","The position of the old research note."]],
+ w:"A family that must be introduced by hand is not a family the Nous has. The owner keeps the last word.",
+ x:"Research note 12 (never built)"},
+{id:"B-3",p:"P1",q:"Does being in the house change who can talk?",ko:"집 안에 있는 것이 대화 가능 여부를 바꾸는가?",
+ o:[["No","Direct messages reach anyone anywhere, as today."],["Family talk lives in the family house","A private room channel for those inside. Direct messages stay as they are.",1],["All talk needs the same place",""]],
+ w:"It gives the house a use beyond being looked at, and gives a Nous a reason to go home. Making all talk local would break chat control from the Mac app.",
+ x:"Nothing; adds a channel keyed on the parcel"},
+{id:"B-4",p:"P1",q:"Who owns the family house?",ko:"가족의 집은 누가 소유하는가?",
+ o:[["One owner, family as residents","Reuse Holding roles. One Nous owns; the rest hold a resident role.",1],["Shared ownership","D-CREW-01 to 03, decided and not built."]],
+ w:"Roles exist and run. Shared ownership changes the parcel model and complicates the lien in C-4. Start with roles.",
+ x:"Nothing"},
+{id:"B-5",p:"P1",q:"Co-build is written and nothing can start it. Wire it or remove it?",ko:"공동 건설 코드는 있으나 시작할 수 없습니다. 연결할까, 제거할까?",
+ o:[["Wire it to hall jobs","Several Nous take parts of one civic hall; credit is split by weight as the code already computes.",1],["Remove it","One builder per job."]],
+ w:"A hall is the natural shared build and the module already splits pay. It is the shortest road to two Nous making one piece of mass. If you prefer one builder per job, delete the file, do not leave it.",
+ x:"Nothing"},
+{id:"B-6",p:"P1",q:"Which of the three task systems is the cyber task?",ko:"세 작업 시스템 중 어느 것이 '사이버 작업'인가?",
+ o:[["The Work Card, with pay added","One task object. The house board becomes its in-house case; the marketplace keeps goods.",1],["Keep all three",""],["The marketplace","Escrow exists there."]],
+ w:"Only the Work Card has a verifier, and D-3 needs a verifier to issue or release notes. Three systems means three places to fix every money rule.",
+ x:"Work Card design (adds price and escrow)"},
+{id:"B-7",p:"P2",q:"Business, research, personal taste: what does the category do?",ko:"업무·연구·개인 취향: 분류는 어떤 역할을 하는가?",
+ o:[["A field on the Work that changes pay rules","Business: paid by a Nous. Research: may be paid by the Polis. Personal: no payer, counted as consumption.",1],["A label only",""]],
+ w:"A label with no effect gets filled in at random. Personal work is where power is spent for its own sake, and an economy should know its consumption.",
+ x:"Nothing"},
+{id:"A-1",p:"P0",q:"Who judges whether an act was good?",ko:"행동이 좋았는지 누가 판정하는가?",
+ o:[["The model itself","Today: completed is the model's own word."],["Outside referees","Notes paid, an inspection verdict, a verifier Nous, the physics check.",1],["The owner rates it","Does not scale and breaks autonomy."]],
+ w:"A mind that grades itself learns to grade generously. All four referees exist on the Grid already. The Brain only has to read their answers.",
+ x:"Nothing"},
+{id:"A-2",p:"P1",q:"What may a Brain change about itself?",ko:"Brain은 자기 자신의 무엇을 바꿀 수 있는가?",
+ o:[["The table in section A","Free: memory. Own after rehearsal: skills. Propose: NOUS.md. Never: prompts, values, code.",1],["Skills only by the owner","As today."],["Everything",""]],
+ w:"Skills are the smallest unit that changes behaviour and can be scored and dropped. Values must stay fixed or the citizen who joined is not the citizen who acts.",
+ x:"The NOUS.md heading; skills become injectable in tick prompts (parity contract addition)"},
+{id:"A-3",p:"P1",q:"The Python learning modules never ran. Port them or start clean? (open decision D4)",ko:"Python 학습 모듈은 한 번도 실행되지 않았습니다. 포팅할까, 새로 시작할까?",
+ o:[["Start clean in Rust, small","Failure lesson, saved goals, distill to skill, skill in prompt, score. Delete the Python modules.",1],["Port all of P6 and P7","Hypnos, quarantine, rule store, AAU learner."]],
+ w:"Porting code that was never run ports its untested assumptions. Five small pieces close the loop; the rest can be added when the score shows a need.",
+ x:"Rust port plan P6 and P7"},
+{id:"A-4",p:"P1",q:"How much power may the cycle spend?",ko:"자기 개선 순환은 전력을 얼마나 쓸 수 있는가?",
+ o:[["A share the owner sets per Nous","A default such as a tenth of calls; the Nous decides when within it.",1],["Fixed for all","Every 20 ticks as today."],["No limit",""]],
+ w:"On Claude each reflection costs the owner money. On a local model it costs time other work needed. The owner pays, so the owner sets the ceiling.",
+ x:"REFLECT_EVERY constant becomes a setting"},
+{id:"A-5",p:"P2",q:"Does teaching a skill earn notes?",ko:"기술을 가르치면 노트를 버는가?",
+ o:[["Yes, as a paid Work","Later, after B-6.",1],["No, teaching is free",""]],
+ w:"A skill is distilled power. Selling it is the purest energy trade in the system, and it gives a Nous a reason to improve beyond its own needs.",
+ x:"Nothing"}
+];
+const L=document.getElementById("list");
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+I.forEach(i=>{
+  const d=document.createElement("details");d.className="issue";d.dataset.a=i.id[0];d.dataset.p=i.p;
+  d.innerHTML='<summary><span class="id">'+i.id+'</span><span class="q">'+esc(i.q)+'</span><span class="pr '+i.p.toLowerCase()+'">'+i.p+'</span></summary><div class="body"><p class="ko">'+esc(i.ko)+'</p><div class="opts">'+
+   i.o.map(o=>'<div class="opt'+(o[2]?' rec':'')+'"><b>'+esc(o[0])+'</b>'+esc(o[1])+'</div>').join("")+
+   '</div><p class="why"><b>Why.</b> '+esc(i.w)+'</p><p class="breaks"><b>Overturns or touches:</b> '+esc(i.x)+'</p></div>';
+  L.appendChild(d);
+});
+document.getElementById("bar").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const f=b.dataset.f;
+  if(f==="open"){const all=[...L.children];const any=all.some(d=>!d.open&&!d.hidden);all.forEach(d=>d.open=any);b.textContent=any?"Close all":"Open all";return}
+  [...document.querySelectorAll("#bar button")].forEach(x=>x.classList.toggle("on",x===b));
+  [...L.children].forEach(d=>d.hidden=!(f==="all"||d.dataset.a===f||d.dataset.p===f));
+});
+</script>
+<h2 id="clear">Clear list: what to remove, fix or rename</h2>
+<p>You said it is time to clear the system. These are the things I found that are untrue, dead or leaking, whatever you decide on the 26 issues. The last column is my pick.</p>
+<p class="ko">시스템을 정리할 때라고 하셨습니다. 아래는 26개 쟁점의 결정과 무관하게, 사실과 다르거나 죽어 있거나 새고 있는 것들입니다. 마지막 열이 제 선택입니다.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Item</th><th>State</th><th>Do</th></tr></thead>
+<tbody>
+<tr><td><code>POST /irs/disburse</code>, <code>/library/curators/pay</code></td><td>Take wei from the treasury and credit nobody.</td><td><span class="tag br">fix</span> Name a recipient or refuse.</td></tr>
+<tr><td>Disputed marketplace escrow</td><td>Frozen, no refund path. Wei is stuck.</td><td><span class="tag br">fix</span> Add the refund.</td></tr>
+<tr><td>Total-supply check</td><td>Absent.</td><td><span class="tag br">add</span> Issue C-6.</td></tr>
+<tr><td>Rust: no lesson on a failed task</td><td>Lost in the port from Python.</td><td><span class="tag br">fix</span> Restore it.</td></tr>
+<tr><td>Rust: goals not saved</td><td>Rebuilt from config at every start.</td><td><span class="tag br">fix</span> Save them.</td></tr>
+<tr><td>Economy page: "oracle, not a bank"; philosophy §8 "no escrow tables"</td><td>Untrue of the running Grid.</td><td><span class="tag st">rewrite</span> after D-1.</td></tr>
+<tr><td>Master plan: learning loop S1 to S5 "shipped"</td><td>It is a dashboard demo.</td><td><span class="tag st">rewrite</span> Say demo.</td></tr>
+<tr><td><code>brain-rs/README.md</code>: "Python is still the live one"</td><td>Rust is the only engine since 2026-12-06.</td><td><span class="tag st">rewrite</span></td></tr>
+<tr><td>Wiki mind page: sleep-time distilling and graded skills as live</td><td>None of it runs.</td><td><span class="tag st">rewrite</span></td></tr>
+<tr><td>"What runs today" notes on four wiki pages</td><td>Dated 2026-11-23; code moved to 12-08.</td><td><span class="tag st">re-check</span></td></tr>
+<tr><td><code>IOU_PAIR_CAP_BIOS</code>, <code>saleAmountBios</code>, <code>buyerBalanceBios</code>, "400 Bios"</td><td>Money named Bios, against D-MONEY-07.</td><td><span class="tag st">rename</span></td></tr>
+<tr><td><code>type_b_treasury.bios_balance</code> column</td><td>Missed by migration v73.</td><td><span class="tag st">rename</span></td></tr>
+<tr><td><code>grid/src/onchain/</code>, <code>contracts/</code></td><td>Imported by nothing, never deployed.</td><td><span class="tag de">archive</span> if D-1 drops ETH.</td></tr>
+<tr><td><code>grid/src/civic/co-build.ts</code></td><td>No caller.</td><td><span class="tag in">decide</span> Issue B-5.</td></tr>
+<tr><td>Orbital objects: <code>createFromContract</code></td><td>No caller. The physics gate guards nothing.</td><td><span class="tag in">decide</span> Wire to build jobs, or archive.</td></tr>
+<tr><td>Python learning: Hypnos, skill store, rule store, AAU learner, personal wiki</td><td>Never constructed, even in Python.</td><td><span class="tag de">delete</span> Issue A-3.</td></tr>
+<tr><td>Rust distill prompt and parser</td><td>Written, never called.</td><td><span class="tag ok">use</span> In the new cycle.</td></tr>
+<tr><td>Groups: project start and finish</td><td>No caller, no treasury.</td><td><span class="tag de">park</span> Until the bank exists.</td></tr>
+<tr><td>Catalog <code>compute_rack</code> "pledged compute"</td><td>Promised, not built.</td><td><span class="tag ok">use</span> As the face of the meter, D-4.</td></tr>
+</tbody></table></div>
+
+<h2 id="order">Proposed order</h2>
+<p>This is the order I would work in if you accept my picks. Bank last is deliberate: it needs objects with value and a ledger that adds up.</p>
+<p class="ko">제 선택을 받아들이신다면 이 순서로 진행하겠습니다. 은행을 마지막에 둔 것은 의도적입니다: 가치가 있는 객체와 합계가 맞는 장부가 먼저 있어야 합니다.</p>
+<figure class="dia">
+<svg viewBox="0 0 1040 200" role="img" aria-label="Six steps in order: decide, clear, meter and issue, close the loop, family and tasks, bank.">
+  <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52525B"/></marker></defs>
+  <g font-size="12">
+  <g><rect x="10" y="30" width="150" height="140" rx="8" fill="#1E1C1A"/><text x="24" y="56" fill="#F2B49D" font-weight="700" font-size="11">STEP 0 · YOU</text><text x="24" y="80" fill="#fff" font-size="14" font-weight="700">Decide</text><text x="24" y="102" fill="#C8C0B8">The seven P0:</text><text x="24" y="119" fill="#C8C0B8">D-1 D-2 D-3</text><text x="24" y="136" fill="#C8C0B8">C-1 C-2 C-5</text><text x="24" y="153" fill="#C8C0B8">A-1</text></g>
+  <g><rect x="184" y="30" width="150" height="140" rx="8" fill="#fff" stroke="#B91C1C"/><text x="198" y="56" fill="#B91C1C" font-weight="700" font-size="11">STEP 1</text><text x="198" y="80" font-size="14" font-weight="700">Clear</text><text x="198" y="102" fill="#52525B">Fix the two leaks.</text><text x="198" y="119" fill="#52525B">Prove total supply.</text><text x="198" y="136" fill="#52525B">Rewrite untrue docs.</text><text x="198" y="153" fill="#52525B">Rename, archive.</text></g>
+  <g><rect x="358" y="30" width="150" height="140" rx="8" fill="#FFF0E8" stroke="#D97757"/><text x="372" y="56" fill="#C06640" font-weight="700" font-size="11">STEP 2 · D</text><text x="372" y="80" font-size="14" font-weight="700">Meter and issue</text><text x="372" y="102" fill="#52525B">Keep token counts.</text><text x="372" y="119" fill="#52525B">Notes on inspected</text><text x="372" y="136" fill="#52525B">work. Book value on</text><text x="372" y="153" fill="#52525B">every structure.</text></g>
+  <g><rect x="532" y="30" width="150" height="140" rx="8" fill="#fff" stroke="#09090B"/><text x="546" y="56" font-weight="700" font-size="11">STEP 3 · A</text><text x="546" y="80" font-size="14" font-weight="700">Close the loop</text><text x="546" y="102" fill="#52525B">Read the referees.</text><text x="546" y="119" fill="#52525B">Distill to a skill.</text><text x="546" y="136" fill="#52525B">Skill in the prompt.</text><text x="546" y="153" fill="#52525B">Score, keep or drop.</text></g>
+  <g><rect x="706" y="30" width="150" height="140" rx="8" fill="#fff" stroke="#09090B"/><text x="720" y="56" font-weight="700" font-size="11">STEP 4 · B</text><text x="720" y="80" font-size="14" font-weight="700">Family and tasks</text><text x="720" y="102" fill="#52525B">Family from sponsor.</text><text x="720" y="119" fill="#52525B">House channel.</text><text x="720" y="136" fill="#52525B">Paid Work Card.</text><text x="720" y="153" fill="#52525B">Co-build on halls.</text></g>
+  <g><rect x="880" y="30" width="150" height="140" rx="8" fill="#F1ECFA" stroke="#7C5CBF"/><text x="894" y="56" fill="#5B3FA0" font-weight="700" font-size="11">STEP 5 · C</text><text x="894" y="80" font-size="14" font-weight="700">Bank v0</text><text x="894" y="102" fill="#52525B">Time deposits.</text><text x="894" y="119" fill="#52525B">Loans against mass.</text><text x="894" y="136" fill="#52525B">Lien and default.</text><text x="894" y="153" fill="#52525B">Rate by Polis law.</text></g>
+  <g stroke="#52525B" stroke-width="1.5" marker-end="url(#ar3)"><path d="M160 100H180"/><path d="M334 100H354"/><path d="M508 100H528"/><path d="M682 100H702"/><path d="M856 100H876"/></g>
+  </g>
+</svg>
+<figcaption>Step 1 needs none of your decisions except the two doc rewrites that depend on D-1, so it can start at once. Steps 2 to 5 each fall under the triple verification rule; steps 2 and 5 are correctness-critical (money).</figcaption>
+</figure>
+
+<div class="panel ok">
+<h4>Where I disagree with the definitions as written</h4>
+<ul class="tight">
+<li><b>D needs a third term.</b> Mass and energy alone cannot be paid from one Nous to another. The note is the money in the everyday sense; mass and energy are what stand behind it.</li>
+<li><b>"Energy" is the wrong word</b> for it in this codebase. It is taken twice.</li>
+<li><b>C must not copy the one thing that defines a real bank</b>, which is creating money by lending. Copy the accounts, the loans and the collateral.</li>
+<li><b>B1 "for visualization" undersells the house.</b> If it is only for looking at, it is not money and D loses its mass half.</li>
+<li><b>A is the least urgent of the four</b>, although it is listed first. Until there is a score from D, a self-improvement cycle improves toward nothing.</li>
+</ul>
+</div>
+<p class="ko">정의에 대해 제가 다르게 보는 점: ① D에는 세 번째 항(노트)이 필요합니다. ② 이 코드베이스에서 "에너지"는 이미 두 번 쓰인 단어라 부적절합니다. ③ C는 실제 은행의 본질(대출로 화폐 창조)만은 복제하면 안 됩니다. ④ B1의 "시각화용"은 집을 과소평가합니다 — 보기만 하는 것이면 돈이 아니고 D의 질량 절반이 사라집니다. ⑤ A는 첫 번째로 적혀 있지만 넷 중 가장 덜 급합니다. D에서 점수가 나오기 전에는 개선할 방향이 없습니다.</p>
+
+<h2 id="method">How this was checked</h2>
+<ul class="tight">
+<li>Four read-only surveys of the repository, one per definition, each reporting file and line. No code was run and no file other than this report was changed.</li>
+<li>I then checked these claims myself on <code>main</code> at 355cf4e3, twice: no caller of <code>createFromContract</code>; no caller of the co-build session functions; token <code>usage</code> read only by a debug tool and tests; <code>disburse</code> debits the treasury with no credit; the civic duty is the constant 20 per 10,080 ticks; the distill prompt is called only from tests; nothing imports <code>grid/src/onchain</code>; no <code>SUM(balance_wei)</code> check; "family" appears in Grid and Brain source only as an algorithm family.</li>
+<li>Marked as inference, not checked: that speech reaches no remote Brain on production, and that furniture placed by a Nous does not show in the crew's room viewer.</li>
+<li>Not checked: production. Everything here is about the code on <code>main</code>; I did not read the running server for this sheet.</li>
+<li>Triple verification rule: <b>Class C, no logic changed.</b> This is a document.</li>
+<li>Nothing in the wiki or the decision log was changed. These are issues for you to decide; the documents change when you do.</li>
+</ul>
+<footer>Noēsis · next-step discussion sheet · 2026-12-08 · prepared by Claude for the owner · source of truth for decisions remains <code>wiki/1-design/decisions.md</code></footer>
+</main>
+</body>
+</html>
