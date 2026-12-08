@@ -236,15 +236,22 @@ final class GridAccount: ObservableObject {
     }
 
     @Published private(set) var handoff = Handoff.idle
-    /// The wallet the Portal named for an account at its last hand-off.
-    @Published private var linked: (did: String, address: String)?
+    /// The account the browser last handed over, and the wallet the Portal named for it: nil when
+    /// the sign-in there was by email or Google.
+    @Published private var linked: (did: String, address: String?)?
     private var handoffTask: Task<Void, Never>?
 
-    /// The 0x address of the signed-in account, when a hand-off from the browser named one.
-    var wallet: String? {
+    /// The account the browser handed over, while it is the signed-in one.
+    private var handedOver: (did: String, address: String?)? {
         guard case .signedIn(let did) = state, let linked, linked.did == did else { return nil }
-        return linked.address
+        return linked
     }
+
+    /// The 0x address of the signed-in account, when a hand-off from the browser named one.
+    var wallet: String? { handedOver?.address }
+
+    /// The browser handed this sign-in over, but it was by email or Google, so no wallet is linked.
+    var signedInWithoutWallet: Bool { handedOver.map { $0.address == nil } ?? false }
 
     /// The Portal's wallet page: where the browser goes on to once signed in, and what it
     /// opens instead on a Grid from before hand-offs.
@@ -369,7 +376,7 @@ final class GridAccount: ObservableObject {
             await install(cookie)
             sessionCookie = cookie
             signedInAt = Date()
-            if let address { linked = (did, address) }
+            linked = (did, address)
             state = .signedIn(did: did)
             handoff = .idle
         case .expired:
