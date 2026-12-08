@@ -31,7 +31,7 @@ th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertic
 th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .ok{color:var(--ok)}.bad{color:var(--bad);font-weight:600}
 tr.fail td{background:#1d1012}
-code{font:12.5px "DM Sans","Inter Tight",sans-serif;background:#16203a;padding:0 4px;border-radius:4px;word-break:break-all}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:#16203a;padding:0 4px;border-radius:4px;word-break:break-all}
 #summary{font-weight:600}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .pick{position:absolute;left:10px;right:10px;bottom:10px;max-height:46%;overflow:auto;z-index:3;background:rgba(12,17,29,.94);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}
@@ -45,15 +45,11 @@ code{font:12.5px "DM Sans","Inter Tight",sans-serif;background:#16203a;padding:0
 #fresh{display:none;margin:8px 0;padding:8px 12px;border:1px solid var(--a);border-radius:8px;background:#0d2630}
 #fresh.on{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 /* embed mode (?embed=1): only the view and its controls, for the Noesis Grid Station View */
-body.embed{background:#000}
-body.embed .wrap{max-width:none;padding:0}
+body.embed .wrap{max-width:none;padding:8px}
 body.embed .wrap>p.meta,body.embed h1,body.embed #summary,body.embed h2,body.embed .scroll{display:none}
-body.embed .layout{margin-top:0;grid-template-columns:minmax(0,1fr)}
-/* inside the Noesis map the controls are in the map's side panel (or the Nous app's); the map presses these hidden ones */
-body.embed .layout>.panel{display:none}
-/* the space backdrop fills the whole map, edge to edge, like the Bevy view beside it */
-body.embed .view{border:0;border-radius:0;background:#000}
-body.embed canvas{height:100vh}
+body.embed .layout{margin-top:0}
+body.embed canvas{height:calc(100vh - 24px)}
+@media (max-width:880px){body.embed canvas{height:62vh}}
 </style>
 </head>
 <body>
@@ -116,19 +112,19 @@ const CITIZEN_CSS = `
 #citizen .c-strip,#citizen .c-card{pointer-events:auto;background:var(--c-bg);color:var(--c-ink);border:1px solid var(--c-line);box-shadow:0 4px 18px rgba(0,0,0,.28)}
 #citizen .c-strip{display:flex;align-items:center;gap:10px;padding:5px 6px 5px 14px;border-radius:999px;max-width:100%}
 #citizen .c-msg{flex:1 1 auto;min-width:0}
-#citizen .c-msg b{font-family:"DM Sans","Inter Tight",sans-serif;font-weight:600}
+#citizen .c-msg b{font-family:Georgia,"Times New Roman",serif;font-weight:600}
 #citizen button{font:inherit;cursor:pointer;border-radius:999px;max-width:none}
 #citizen .c-how{background:var(--c-clay);color:var(--c-clay-ink);border:0;padding:5px 13px;font-size:13px;font-weight:600;white-space:nowrap}
 #citizen .c-x{background:transparent;color:var(--c-muted);border:0;padding:0 9px;font-size:18px;line-height:1.6}
 #citizen .c-how:focus-visible,#citizen .c-x:focus-visible,#citizen a:focus-visible{outline:2px solid var(--c-clay);outline-offset:2px}
 #citizen .c-card{width:100%;border-radius:14px;padding:16px 18px 14px;max-height:calc(100vh - 80px);overflow:auto}
 #citizen .c-card[hidden]{display:none}
-#citizen .c-card h2{font:600 19px/1.25 "DM Sans","Inter Tight",sans-serif;margin:0 0 4px;padding:0;border:0}
+#citizen .c-card h2{font:600 19px/1.25 Georgia,"Times New Roman",serif;margin:0 0 4px;padding:0;border:0}
 #citizen .c-card h2:focus{outline:none} /* focused only by script, when the card opens */
 #citizen .c-card p{margin:0 0 10px;color:var(--c-muted)}
 #citizen .c-card ol{margin:0 0 12px;padding-left:22px}
 #citizen .c-card li{margin:0 0 8px}
-#citizen .c-card li b{display:block;font-family:"DM Sans","Inter Tight",sans-serif;font-weight:600}
+#citizen .c-card li b{display:block;font-family:Georgia,"Times New Roman",serif;font-weight:600}
 #citizen .c-card li span{color:var(--c-muted)}
 #citizen .c-card a{color:var(--c-clay)}
 #citizen .c-go{display:inline-block;background:var(--c-clay);color:var(--c-clay-ink)!important;text-decoration:none;font-weight:600;padding:7px 15px;border-radius:999px}
@@ -554,12 +550,12 @@ const GridGuide = (() => {
 .gg.gg-open{z-index:41} /* open, above the fixed citizenship strip (z-index 40), which can scroll over the panel */
 .gg-bar{flex:none;display:inline-flex;max-width:100%;align-items:center;gap:0;padding:5px 12px;border-radius:999px;border:1px solid var(--gg-line);background:var(--gg-bg);color:var(--gg-ink);font:inherit;font-size:13px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .gg-bar:hover{border-color:var(--gg-accent)}.gg-bar:focus-visible{outline:2px solid var(--gg-accent);outline-offset:2px}
-.gg-name{font-family:"DM Sans","Inter Tight",sans-serif;font-weight:600}.gg-dot{color:var(--gg-muted);white-space:pre}
+.gg-name{font-family:ui-serif,Georgia,"Times New Roman",serif;font-weight:600}.gg-dot{color:var(--gg-muted);white-space:pre}
 .gg-chev{display:inline-block;color:var(--gg-accent);white-space:pre;transition:transform .15s}.gg-open .gg-chev{transform:rotate(90deg)}
 .gg-panel{margin-top:8px;width:min(400px,100%);max-height:560px;min-height:0;flex:0 1 auto;overflow:auto;overscroll-behavior:contain;background:var(--gg-bg);color:var(--gg-ink);border:1px solid var(--gg-line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
 .gg-panel[hidden]{display:none}
 .gg-head{position:sticky;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px 8px;background:var(--gg-bg);border-bottom:1px solid var(--gg-line)}
-.gg-head h2{margin:0;font:600 19px/1.25 "DM Sans","Inter Tight",sans-serif}
+.gg-head h2{margin:0;font:600 19px/1.25 ui-serif,Georgia,"Times New Roman",serif}
 .gg-sub{margin:2px 0 0;font-size:12px;color:var(--gg-muted)}
 .gg-map{display:inline-block;margin-top:4px;font-size:12.5px;color:var(--gg-accent);text-decoration:underline;text-underline-offset:2px}.gg-map:hover{text-decoration-thickness:2px}
 .gg-x{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--gg-muted);font-size:20px;line-height:1;cursor:pointer}
@@ -685,7 +681,7 @@ else {
     if (!EMBED) try { GridGuide.mount(document.querySelector('.view'), data, { fetch: window.fetch.bind(window) }); } catch (e) { console.error('guide', e); } // guide.js: the top-left guide bar
     watch(grid, data.commit); // before the scene: a page without WebGL still tells you about new lands
     window.GRID_MODEL = data.model;
-    window.GRID_KINDS = {"detail":{"hull_rib":"Structural hoop round a wing or spine section that carries the hull loads between bulkheads.","plating_band":"Raised strip of armour plating that shields the hull from debris and micrometeoroids.","window_row":"Row of windows that lets the decks behind it see out; lit when the decks are in use.","antenna":"Communications mast for radio links to craft, Earth and the other Grids.","sensor_dish":"Dish antenna for high-gain links and tracking craft and debris.","radiator_fin":"Array of heat radiator panels that sheds the waste heat of the plant into space.","docking_port":"Berth for craft: a collar that seals to a craft's hatch, with a guide light.","thruster":"Attitude thruster quad that holds the station's orientation and orbit.","truss":"Lattice beam that carries equipment and ties structure together.","beacon":"Navigation light that marks the hull's extent for craft (blinks).","conduit":"Pipe and cable run along the hull carrying coolant, power and data between sections.","hatch":"Service hatch for crews and robots to reach the hull and what is mounted on it.","vent_grille":"Relief vent: a grille of hexagonal cells that lets purge gas and pressure out of the hull space behind it.","edge_light":"Light strip along a hull edge that shows craft and service robots where the hull ends.","status_light":"Small lamp that shows the state of the hatch or equipment beside it.","gyro_housing":"Housing of a control-moment gyroscope, which turns the station without spending propellant.","address_plate":"Plate that carries a parcel's address on the hull, so craft and service robots find the parcel from outside.","hull_camera":"Camera pod that watches the hull and gives the rooms behind it their view outside.","grapple_fixture":"Fixture that a craft's or a service robot's arm holds on to while it works on the hull.","robot_rail":"Rail along the hull that service robots travel and anchor on."},"drawW":{"corridor_panel":0,"wall_rib":0,"window":0,"door":60,"seat":0,"light_ring":120,"light":40,"display_sheet":150,"round_wall":0,"compute_column":40000,"column_platform":0,"console_table":400,"reception_desk":200,"work_desk":300,"meeting_table":100,"partition":0,"counter":200,"shelf":0,"kiosk":500,"fabricator":25000,"workbench":800,"storage_rack":0,"robot_arm":4000,"server_rack":12000,"battery_bank":0,"life_support_unit":15000,"pipe_run":0,"assembly_seat":30,"speaker_dais":300,"vote_display":1000,"records_archive":500,"power_core":0,"turbine_generator":0,"switchgear":0,"control_console":1500,"library_stack":200,"service_desk":300,"police_desk":400,"info_wall":1200,"search_terminal":400,"passport_booth":600,"entry_gate":300,"floor_marking":0,"guard_rail":0,"cargo_crate":0,"gantry_crane":8000,"fan_housing":3000,"conveyor":1500,"truss_column":0,"cable_tray":0,"suppression_unit":0,"heat_exchanger":2000,"charging_dock":1500},"detailDrawW":{"hull_rib":0,"plating_band":0,"window_row":0,"antenna":400,"sensor_dish":1500,"radiator_fin":0,"docking_port":2000,"thruster":500,"truss":0,"beacon":100,"conduit":0,"hatch":0,"vent_grille":0,"edge_light":60,"status_light":5,"gyro_housing":3000,"address_plate":0,"hull_camera":20,"grapple_fixture":0,"robot_rail":0}};
+    window.GRID_KINDS = {"detail":{"hull_rib":"Structural hoop round a wing or spine section that carries the hull loads between bulkheads.","plating_band":"Raised strip of armour plating that shields the hull from debris and micrometeoroids.","window_row":"Row of windows that lets the decks behind it see out; lit when the decks are in use.","antenna":"Communications mast for radio links to craft, Earth and the other Grids.","sensor_dish":"Dish antenna for high-gain links and tracking craft and debris.","radiator_fin":"Array of heat radiator panels that sheds the waste heat of the plant into space.","docking_port":"Berth for craft: a collar that seals to a craft's hatch, with a guide light.","thruster":"Attitude thruster quad that holds the station's orientation and orbit.","truss":"Lattice beam that carries equipment and ties structure together.","beacon":"Navigation light that marks the hull's extent for craft (blinks).","conduit":"Pipe and cable run along the hull carrying coolant, power and data between sections.","hatch":"Service hatch for crews and robots to reach the hull and what is mounted on it.","vent_grille":"Relief vent: a grille of hexagonal cells that lets purge gas and pressure out of the hull space behind it.","edge_light":"Light strip along a hull edge that shows craft and service robots where the hull ends.","status_light":"Small lamp that shows the state of the hatch or equipment beside it.","gyro_housing":"Housing of a control-moment gyroscope, which turns the station without spending propellant.","address_plate":"Plate that carries a parcel's address on the hull, so craft and service robots find the parcel from outside.","hull_camera":"Camera pod that watches the hull and gives the rooms behind it their view outside.","grapple_fixture":"Fixture that a craft's or a service robot's arm holds on to while it works on the hull.","robot_rail":"Rail along the hull that service robots travel and anchor on.","star_tracker":"Small optical sensor that reads the station's attitude from the stars for the gyros.","laser_link":"Gimballed optical terminal that carries the Grid's data link to a relay or another Grid.","power_coupling":"Socket by a berth that feeds a docked craft from the station's bus."},"drawW":{"corridor_panel":0,"wall_rib":0,"window":0,"door":60,"seat":0,"light_ring":120,"light":40,"display_sheet":150,"round_wall":0,"compute_column":40000,"column_platform":0,"console_table":400,"reception_desk":200,"work_desk":300,"meeting_table":100,"partition":0,"counter":200,"shelf":0,"kiosk":500,"fabricator":25000,"workbench":800,"storage_rack":0,"robot_arm":4000,"server_rack":12000,"battery_bank":0,"life_support_unit":15000,"pipe_run":0,"assembly_seat":30,"speaker_dais":300,"vote_display":1000,"records_archive":500,"power_core":0,"turbine_generator":0,"switchgear":0,"control_console":1500,"library_stack":200,"service_desk":300,"police_desk":400,"info_wall":1200,"search_terminal":400,"passport_booth":600,"entry_gate":300,"floor_marking":0,"guard_rail":0,"cargo_crate":0,"gantry_crane":8000,"fan_housing":3000,"conveyor":1500,"truss_column":0,"cable_tray":0,"suppression_unit":0,"heat_exchanger":2000,"charging_dock":1500,"power_panel":0,"network_switch":300,"air_monitor":10,"data_vault":500},"detailDrawW":{"hull_rib":0,"plating_band":0,"window_row":0,"antenna":400,"sensor_dish":1500,"radiator_fin":0,"docking_port":2000,"thruster":500,"truss":0,"beacon":100,"conduit":0,"hatch":0,"vent_grille":0,"edge_light":60,"status_light":5,"gyro_housing":3000,"address_plate":0,"hull_camera":20,"grapple_fixture":0,"robot_rail":0,"star_tracker":10,"laser_link":200,"power_coupling":0}};
     try {
       (function(){
 // ===================== Grid result — 3D view built from the landed model (three.js r160, MIT) =====================
@@ -1513,6 +1509,29 @@ const DETAIL = (() => {
       box(F, 'frame', [0, 0, c * 0.86], [a, b, c * 0.22]);
       for (let i = 0; i < m; i++) box(F, 'nozzle', [-a / 2 + (i + 0.5) * a / m, 0, c * 0.97], [Math.min(0.15, a / 4), b * 0.5, c * 0.06]);
     },
+    // hull station-system kinds (operator, 2026-12-07)
+    star_tracker(F, p, [a, b, c]) { // a dark base, an electronics block, a light-grey baffle tube looking out at the stars and a dark lens at its foot
+      const s = Math.min(a, b);
+      box(F, 'dark', [0, 0, c * 0.075], [a, b, c * 0.15]);
+      box(F, 'frame', [0, 0, c * 0.25], [a * 0.6, b * 0.6, c * 0.2]);
+      cyl(F, 'tube', 'plate', [0, 0, c * 0.675], 'out', s * 0.3, c * 0.65);
+      cyl(F, 'cyl', 'nozzle', [0, 0, c * 0.38], 'out', s * 0.22, c * 0.06);
+    },
+    laser_link(F, p, [a, b, c]) { // a dark base, a turntable, a yoke of two arms and the telescope barrel between them along the hull, its dark aperture at the +along end
+      const s = Math.min(a, b), r = Math.min(b * 0.28, c * 0.3);
+      box(F, 'dark', [0, 0, c * 0.05], [a, b, c * 0.1]);
+      cyl(F, 'cyl', 'frame', [0, 0, c * 0.2], 'out', s * 0.2, c * 0.2);
+      for (const e of [-1, 1]) box(F, 'frame', [0, e * b * 0.35, c * 0.5], [a * 0.2, b * 0.1, c * 0.4]);
+      cyl(F, 'cyl', 'plate', [-a * 0.02, 0, c * 0.7], 'along', r, a * 0.96);
+      cyl(F, 'cyl', 'nozzle', [a * 0.48, 0, c * 0.7], 'along', r * 0.8, a * 0.04);
+    },
+    power_coupling(F, p, [a, b, c]) { // a dark mounting rim, a light-grey socket housing, the dark socket face a craft's plug meets and two guide pins beside it
+      const s = Math.min(a, b);
+      box(F, 'dark', [0, 0, c * 0.1], [a, b, c * 0.2]);
+      box(F, 'plate', [0, 0, c * 0.45], [a * 0.8, b * 0.8, c * 0.5]);
+      cyl(F, 'cyl', 'nozzle', [0, 0, c * 0.8], 'out', s * 0.28, c * 0.2);
+      for (const e of [-1, 1]) cyl(F, 'cyl', 'frame', [e * a * 0.3, 0, c * 0.85], 'out', s * 0.05, c * 0.3);
+    },
   };
   // --- frames ---
   const basis = (e1, e3, at) => { const e2 = new T.Vector3().crossVectors(e3, e1).normalize(), e1o = new T.Vector3().crossVectors(e2, e3).normalize(); return new T.Matrix4().makeBasis(e1o, e2, e3).setPosition(at); };
@@ -1686,11 +1705,11 @@ function drawCourtBoard(b) {
   const c = b.canvas, x = c.getContext('2d'), lines = courtLines(COURT.status, COURT.body);
   x.fillStyle = '#071018'; x.fillRect(0, 0, c.width, c.height);
   x.strokeStyle = 'rgba(111,216,255,.8)'; x.lineWidth = 4; x.strokeRect(6, 6, c.width - 12, c.height - 12);
-  x.fillStyle = '#bff4fb'; x.font = '600 44px "DM Sans", "Inter Tight", sans-serif'; x.fillText(COURT_LABEL, 34, 74);
+  x.fillStyle = '#bff4fb'; x.font = '600 44px system-ui, sans-serif'; x.fillText(COURT_LABEL, 34, 74);
   x.fillStyle = 'rgba(111,216,255,.6)'; x.fillRect(34, 96, c.width - 68, 3);
-  x.fillStyle = '#e8f6fa'; x.font = '34px "DM Sans", "Inter Tight", sans-serif';
+  x.fillStyle = '#e8f6fa'; x.font = '34px system-ui, sans-serif';
   lines.forEach((l, i) => x.fillText(l.length > 52 ? l.slice(0, 51) + '…' : l, 34, 150 + i * 46));
-  x.fillStyle = 'rgba(191,244,251,.55)'; x.font = '24px "DM Sans", "Inter Tight", sans-serif'; x.fillText('Votes stay sealed until the verdict. Names are never shown here.', 34, c.height - 26);
+  x.fillStyle = 'rgba(191,244,251,.55)'; x.font = '24px system-ui, sans-serif'; x.fillText('Votes stay sealed until the verdict. Names are never shown here.', 34, c.height - 26);
   b.tex.needsUpdate = true;
 }
 function setCourt(r) { // r: the route's JSON, or { status: 401 | 'error' | <http code> }
@@ -1814,7 +1833,7 @@ const LAB = (() => { // shared lab-style materials and textures
   });
   const haloTex = cnv(128, 128, (x, w, h) => { const gr = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
   const halo = (c, op) => new T.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending });
-  const decal = (txt, fg) => cnv(512, 96, (x, w, h) => { x.fillStyle = fg; x.textBaseline = 'middle'; x.font = '500 44px "DM Sans", "Inter Tight", sans-serif'; x.fillText(String(txt).slice(0, 40), 12, h / 2); });
+  const decal = (txt, fg) => cnv(512, 96, (x, w, h) => { x.fillStyle = fg; x.textBaseline = 'middle'; x.font = '500 44px -apple-system, Segoe UI, sans-serif'; x.fillText(String(txt).slice(0, 40), 12, h / 2); });
   return {
     mat, emis, wall, ceiling, hudTex, holoTex, floorTex, halo, decal,
     steel: mat(0x9aa1a8, 0.3, 0.85), white: mat(0xe8ebee, 0.32, 0.15), black: mat(0x0d0f11, 0.12, 0.5), seat: mat(0xc9cdd1, 0.45, 0.1),
@@ -2301,6 +2320,55 @@ const BUILD = {
     const ay = -sy / 2 + pt + (sy - pt) * 0.3, al = Math.min(0.3, (sz - td) * 0.4);
     for (const e of [-1, 1]) mesh(new T.BoxGeometry(0.04, 0.04, al), LAB.steel, k, e * tw * 0.3, ay, tz - td / 2 - al / 2); // the contact arms
     mesh(new T.BoxGeometry(tw * 0.5, 0.03, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, -sy / 2 + pt + (sy - pt) * 0.8, tz - td / 2 - 0.007); // the status light
+  },
+  // ---- station systems (operator, 2026-12-07). Fronts face −z; turn with rotY. ----
+  power_panel(k, it, [sx, sy, sz]) { // a white cabinet on a black plinth; on its −z face a black breaker field with rows of steel breaker toggles and a steel bus-bar cover above it; a steel feeder conduit rises from its top
+    const pb = Math.min(0.06, sy / 12), hc = Math.min(0.2, sy * 0.1), hy = sy - pb - hc, d = Math.min(0.04, sz * 0.1), cy = -sy / 2 + pb + hy / 2, fz = -sz / 2 + d;
+    mesh(new T.BoxGeometry(sx, pb, sz), LAB.black, k, 0, -sy / 2 + pb / 2, 0);                                        // the plinth
+    mesh(new T.BoxGeometry(sx, hy, sz - d), tint(LAB.white, it.color), k, 0, cy, d / 2);                               // the cabinet
+    const fw = sx * 0.8, fh = hy * 0.6, fy = cy - hy * 0.05;
+    mesh(new T.BoxGeometry(fw, fh, d * 0.5), LAB.black, k, 0, fy, fz - d * 0.25);                                      // the breaker field
+    const nc = Math.max(2, Math.min(12, Math.round(fw / 0.1))), nr = Math.max(2, Math.min(8, Math.round(fh / 0.3)));
+    for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) mesh(new T.BoxGeometry(fw / nc * 0.5, Math.min(0.06, fh / nr * 0.4), d * 0.6), LAB.steel, k, -fw / 2 + (c + 0.5) * fw / nc, fy - fh / 2 + (r + 0.5) * fh / nr, fz - d * 0.6); // the breaker toggles
+    mesh(new T.BoxGeometry(fw, Math.min(0.1, hy * 0.08), d * 0.5), LAB.steel, k, 0, cy + hy * 0.4, fz - d * 0.25);    // the bus-bar cover
+    const pr = Math.min(0.06, sx * 0.08, sz * 0.2);
+    mesh(new T.CylinderGeometry(pr, pr, hc, 16), LAB.steel, k, 0, sy / 2 - hc / 2, d / 2);                              // the feeder conduit
+  },
+  network_switch(k, it, [sx, sy, sz]) { // a white cabinet on a black plinth; on its −z face a black front with rows of steel port strips, each with a cyan link light; a steel cable entry on top
+    const pb = Math.min(0.06, sy / 12), hc = Math.min(0.15, sy * 0.08), hy = sy - pb - hc, d = Math.min(0.05, sz * 0.1), cy = -sy / 2 + pb + hy / 2, fz = -sz / 2 + d;
+    mesh(new T.BoxGeometry(sx, pb, sz), LAB.black, k, 0, -sy / 2 + pb / 2, 0);                                        // the plinth
+    mesh(new T.BoxGeometry(sx, hy, sz - d), LAB.white, k, 0, cy, d / 2);                                               // the cabinet
+    const fw = sx * 0.9, fh = hy * 0.9;
+    mesh(new T.BoxGeometry(fw, fh, d * 0.5), LAB.black, k, 0, cy, fz - d * 0.25);                                      // the front
+    const n = Math.max(2, Math.min(12, Math.round(fh / 0.18))), link = it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan;
+    for (let i = 0; i < n; i++) {
+      const y = cy - fh / 2 + (i + 0.5) * fh / n, h = Math.min(0.04, fh / n * 0.5);
+      mesh(new T.BoxGeometry(fw * 0.7, h, d * 0.6), LAB.steel, k, -fw * 0.1, y, fz - d * 0.6);                          // a port strip
+      mesh(new T.BoxGeometry(fw * 0.12, h * 0.75, d * 0.6), link, k, fw * 0.36, y, fz - d * 0.6);                      // its link light
+    }
+    mesh(new T.BoxGeometry(sx * 0.5, hc, sz * 0.5), LAB.steel, k, 0, sy / 2 - hc / 2, d / 2);                          // the cable entry
+  },
+  air_monitor(k, it, [sx, sy, sz]) { // on a wall or the ceiling: a white housing; on its −z face a black sensor grille with steel slats and a steel sampling inlet below it
+    const d = Math.min(0.03, sz * 0.15), fz = -sz / 2 + d;
+    mesh(new T.BoxGeometry(sx, sy, sz - d), tint(LAB.white, it.color), k, 0, 0, d / 2);                                // the housing
+    const gw = sx * 0.7, gh = sy * 0.5, gy = sy * 0.1;
+    mesh(new T.BoxGeometry(gw, gh, d * 0.5), LAB.black, k, 0, gy, fz - d * 0.25);                                      // the sensor grille
+    const n = Math.max(3, Math.min(10, Math.round(gh / 0.03)));
+    for (let i = 0; i < n; i++) mesh(new T.BoxGeometry(gw * 0.94, Math.min(0.008, gh / n * 0.4), d * 0.6), LAB.steel, k, 0, gy - gh / 2 + (i + 0.5) * gh / n, fz - d * 0.6); // the slats
+    mesh(new T.BoxGeometry(sx * 0.3, sy * 0.12, d * 0.6), LAB.steel, k, 0, -sy * 0.3, fz - d * 0.6);                   // the sampling inlet
+  },
+  data_vault(k, it, [sx, sy, sz]) { // a white sealed body on a black plinth; on its −z face a steel vault door between two black seams, a black lock panel with a cyan status light above it; two steel coolant pipes on top
+    const pb = Math.min(0.08, sy / 12), hc = Math.min(0.2, sy * 0.09), hy = sy - pb - hc, d = Math.min(0.06, sz * 0.1), cy = -sy / 2 + pb + hy / 2, fz = -sz / 2 + d;
+    mesh(new T.BoxGeometry(sx, pb, sz), LAB.black, k, 0, -sy / 2 + pb / 2, 0);                                        // the plinth
+    mesh(new T.BoxGeometry(sx, hy, sz - d), LAB.white, k, 0, cy, d / 2);                                               // the body
+    const dw = sx * 0.84, dh = hy * 0.88;
+    mesh(new T.BoxGeometry(dw, dh, d * 0.5), LAB.steel, k, 0, cy, fz - d * 0.25);                                      // the vault door
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(Math.min(0.03, sx * 0.04), dh, d * 0.6), LAB.black, k, e * (dw / 2 + Math.min(0.015, sx * 0.02)), cy, fz - d * 0.3); // the seams
+    const lw = Math.min(0.25, sx * 0.2), lh = Math.min(0.35, hy * 0.2), lx = dw * 0.3;
+    mesh(new T.BoxGeometry(lw, lh, d * 0.8), LAB.black, k, lx, cy, fz - d * 0.6);                                     // the lock panel
+    mesh(new T.BoxGeometry(lw * 0.6, 0.03, d * 0.2), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, lx, cy + lh / 2 + 0.04, fz - d * 0.6); // the status light
+    const pr = Math.min(0.08, sx * 0.08, sz * 0.2);
+    for (const e of [-1, 1]) mesh(new T.CylinderGeometry(pr, pr, hc, 16), LAB.steel, k, e * sx * 0.3, sy / 2 - hc / 2, d / 2); // the coolant pipes
   },
   light(k, it, [sx, sy, sz], ctx) { // a light fitting; the first few also light the room
     // a brass-rimmed fitting with a warm glowing pane (deco interiors, operator 2026-11-28)
