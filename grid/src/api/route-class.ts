@@ -36,6 +36,9 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/portal/auth/me': 'outside', // sign-in: who is signed in
     'POST /api/v1/portal/auth/email/signup': 'outside', // sign-up
     'POST /api/v1/portal/auth/email/signin': 'outside', // sign-in
+    'POST /api/v1/portal/auth/handoff/start': 'outside', // sign-in hand-off to the Nous app
+    'POST /api/v1/portal/auth/handoff/complete': 'outside', // sign-in hand-off to the Nous app
+    'GET /api/v1/portal/auth/handoff/:handoff': 'outside', // sign-in hand-off to the Nous app
     'POST /portal/auth/siwe': 'outside', // sign-in
     'POST /portal/auth/email/signup': 'outside', // sign-up
     'POST /portal/auth/email/signin': 'outside', // sign-in
