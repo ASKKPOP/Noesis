@@ -1058,3 +1058,7 @@ Consulted genesis-space-definitions; no research page changed.
 (16 plating bands naming the deck 1 or deck 3 room, 4 radiator trusses); 97 parts per module, 1,544 hull parts name
 a parcel. Checked other Studio sessions first (stack #579 to #581). Wiki: `2-concepts/city/parcel-definitions.md`,
 `grid.md`, `decisions.md` (D-V3-53 count).
+
+2026-12-08 (studio) Plant modules: coolant pumps, coolant tanks, tool cabinets. Class C. Crew run 2ou37l0i5lem,
+Genesis c7015ea: 16 coolant pumps on the plant hull (101 parts per module), 11 coolant tanks and 10 tool cabinets in
+the plant rooms. Kinds from builder PR 138 (studio B). No research page changed.
