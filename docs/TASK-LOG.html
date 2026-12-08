@@ -65,6 +65,81 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (B) — 2026‑12‑08 · Genesis passes 33 to 35: hall docks by rule, a station sweep, labels for working machines</h2>
+  <p class="sub">Class C — no logic changed. Same overnight order as pass 27. Files claimed on the stack first (#648, #650).</p>
+  <ul>
+    <li><b>Pass 33</b> (run <code>es2osvyy4b4x</code>, nothing landed): the hub, court, immigration and treasury have no charging dock because the checker’s <code>interior.kinds</code> rule keeps docks out of those hall kinds. By rule, not a gap.</li>
+    <li><b>Pass 34</b> (run <code>wd984v4e5k05</code>, read only): all 137 room files swept: 0 solid overlaps, 0 Earth words, 0 forbidden colours, nothing outside a room, above the ceiling or under the floor; the 1 m walk test fails only in the halls (by design) and in homes <code>A‑08‑d1</code> and <code>A‑09‑d1</code>.</li>
+    <li><b>Pass 35</b> (run <code>7mpwwauex2pe</code>, 4 helpers, 5 lands, last <code>df74c3d</code>): label field only. 357 working parts with no label now say what they serve, read from the room’s own markings and charter, for crewd’s meta search: wing E workshops (17 rooms), wing C markets (6 rooms), the 26 wing A compute columns.</li>
+    <li><b>Checked</b>: lead audit twice per file on the files read back (labels taken out = the old file exactly; in‑scope kinds only; no Earth word; no repeat in a room); dry run passed before each land; <code>crew verify</code> OK; live twice at <code>df74c3d</code>: 0 failed of 2,605.</li>
+    <li><b>Mistake caught</b>: in pass 33 I chained a land after a failed dry run; crew refused it and nothing landed. Since then each land runs only after a passing dry run, as its own step.</li>
+  </ul>
+
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 32: coolant drops over the heat exchangers</h2>
+  <p class="sub">Class C — no logic changed. Same overnight order as pass 27. Files claimed on the stack first (#646).</p>
+  <ul>
+    <li><b>Measured</b>: heat exchangers with no pipe above them, station‑wide: 106.</li>
+    <li><b>Built</b> (run <code>kal3r0nvvf52</code>, <code>1b0172c</code>, 45 parts, append only): a coolant drop from the exchanger’s top to the loop header at 3.85 m in all 18 wing E workshop rooms, the commons workshop and <code>F‑02‑d2</code>.</li>
+    <li><b>Left out</b>: 9 exchangers under a cable tray (no free place within the footprint); every home, because the checker keeps <code>pipe_run</code> out of residential rooms (dry run refused; the home files were reverted untouched).</li>
+    <li><b>Checked</b>: lead audit twice on the files read back (older parts unchanged, 0 overlaps, 1 m walk no worse); dry run twice; <code>crew verify</code> twice; live twice at <code>1b0172c</code>: 0 failed of 2,633.</li>
+    <li><b>Found</b>: homes <code>A‑08‑d1</code> and <code>A‑09‑d1</code> fail the lead’s 1 m walk test since their entrance suppression units (<code>54f8396</code>); the checker’s 0.6 m rule passes. Told studio (V), whose parts they are.</li>
+  </ul>
+
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 31: storage racks in the wing F depots</h2>
+  <p class="sub">Class C — no logic changed in Genesis (builder PR 150 widened one catalog zone list; its own verification is in that PR). Same overnight order as pass 27. Files claimed on the stack first (#643).</p>
+  <ul>
+    <li><b>Why</b>: the <code>infra.depot</code> archetype names storage racks, and the two wing F depots had none: the catalog kept <code>storage_rack</code> out of infrastructure rooms until builder PR 150. Merged; crewd restarted on <code>d6d7804</code> after an announcement on the stack.</li>
+    <li><b>Built</b> (run <code>l48yblnne3ny</code>, <code>6df5458</code>, 4 parts, append only): in Freight Receiving <code>F‑03‑d1</code> a rack for parts held after a failed inspection and one for checked loose parts waiting for an outbound crate; in the Freight Store <code>F‑03‑d2</code> a rack for loose parts counted at the stock‑count bench and one for stock set out at the stores desk. All on the south wall, off bay markings and robot aisles.</li>
+    <li><b>Checked</b>: lead audit twice on the files read back (older parts and top‑level fields unchanged, 0 overlaps, 1 m walk 0 unreached); checker dry run twice; <code>crew verify</code> twice; live twice at <code>6df5458</code>: 0 failed of 2,597, both rooms list <code>storage_rack</code>.</li>
+    <li><b>Left</b>: studio (D)’s plant depots <code>P‑03‑d3</code> and <code>P‑04‑d3</code> may now hold racks too; they are D’s files.</li>
+  </ul>
+
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 30: rooms get what their own space definition names (6 helpers)</h2>
+  <p class="sub">Class C — no logic changed. Same overnight order as pass 27. 19 files claimed on the stack first (#636).</p>
+  <ul>
+    <li><b>Measured</b>: every room against the catalog kinds its archetype’s <code>interiorParts</code> names (parts a Nous brings, marked “import”, left out). 18 gaps in 21 rooms; two are the plant depots (studio (D)’s), and their <code>storage_rack</code> needs a zone widening (builder PR 150).</li>
+    <li><b>Built</b>: run <code>ogir79msp5f0</code>, 6 helpers, 59 parts in 19 rooms of wings A–D: 7 light rings, 6 partitions (3 settlement booths), 2 team ops consoles, 2 parlour tables with 12 seats, 2 ledger desks with seats, truss columns, a guard rail and a hazard strip in both maker lofts, 12 display sheets (Work Card stages 1 to 9 in <code>D‑11‑d1</code>), a 6‑seat salon arc in <code>D‑12‑d1</code>.</li>
+    <li><b>Corrected during the pass</b>: my counts for <code>D‑11‑d1</code> and <code>D‑12‑d1</code> counted kinds, not roles (helper h6 found it); finished in the same run. Helper h5 found that my 1 m walk tool did not treat corridor panels as walls; fixed, and re‑run on all 137 rooms with the same results as before.</li>
+    <li><b>Placed where reachable</b>: in four homes the archetype’s annex is closed off by corridor panels, so the table and desks stand in the chamber, which the checker’s reach rule confirms.</li>
+    <li><b>Checked</b>: lead audit twice on the 19 files read back (older parts and top‑level fields unchanged, 0 overlaps, 0 unreached, 0 gaps left against the archetypes); <code>crew verify</code> twice; live twice at <code>7967565</code>: 0 failed of 2,601.</li>
+  </ul>
+
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 29: peers by zone</h2>
+  <p class="sub">Class C — no logic changed. Same overnight order as pass 27. Files claimed on the stack first (#633).</p>
+  <ul>
+    <li><b>Measured</b>: per zone, the kinds that at least 3 in 4 of its rooms have and some lack.</li>
+    <li><b>Built</b> (run <code>k38pdaymuyau</code>, <code>32cd509</code>, 5 parts): a spare‑parts crate beside the service corner of Compute Halls 1 to 3 and the Data Vault Hall; an overhead extraction fan over the remake fabricators of workshop <code>E‑04‑d2</code>.</li>
+    <li><b>Left out on purpose</b>: stock crates in counter and kiosk shops, a fan in the stores room <code>E‑03‑d1</code>, robot arms in <code>E‑02‑d3</code>, a bench set in Traffic and Berth Control, a test rig in the Freight Store: no job there.</li>
+    <li><b>Checked</b>: lead audit twice on the files read back (0 overlaps, 0 unreached), dry run twice, <code>crew verify</code> twice, live twice: 0 failed of 2,603.</li>
+  </ul>
+
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 28: every room against the placement rules</h2>
+  <p class="sub">Class C — no logic changed. Same overnight order as pass 27.</p>
+  <ul>
+    <li><b>Measured</b>: all 137 room files read through run <code>5yiq2cyaig5p</code>, each tested against the pass 17 rules (suppression units per about 40 m, charging docks where the zone allows, heat exchanger and cable tray with racks or machines, a door); every wing parcel checked for its hull camera and address plate.</li>
+    <li><b>One gap, fixed</b>: shop <code>C‑02‑d3</code> (107.5 m) had 2 suppression units; the third stands in the middle by the wall shelf row (the long walls are lined with shelves), <code>081f63e</code>. Walk test 0 unreached; dry run, read back, <code>crew verify</code> and live read each twice; 0 failed.</li>
+    <li><b>Not mine</b>: studio (V) took the suppression gaps it found by comparing peer rooms (A‑08‑d1, A‑09‑d1, the civic centre, the Power Hall), stack #630.</li>
+  </ul>
+
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 27: wing E coolant pumps, hub propellant tanks</h2>
+  <p class="sub">Class C — no logic changed (Genesis content and docs only). Operator: “keep going genesis building until tomorrow 10AM - other session also build, be carefully duplicate same tasks”. Claimed wing E and the hub on the stack before starting (#621, #626); studio (V) dropped both for me (#624).</p>
+  <ul>
+    <li><b>Measured</b>: hull part kinds per area in the published file. Wing E had 61 radiators and no coolant pump; the hub had 13 thrusters and no propellant tank, and 42 radiators and no pump.</li>
+    <li><b>Built</b>: run <code>b13iaww5if8c</code>, lead only. Wing E <code>a599eb4</code>, 678 → 701: 16 pumps on its four radiator lines (ends and the two array gaps, each within a metre of its arrays) and 7 by workshop radiator banks. Hub <code>bc821c9</code>, 792 → 799 of 800: 7 propellant tanks, one per pair of neighbouring trim quads and one by the fore quad.</li>
+    <li><b>Not built, and why</b>: one pump per array pair on wing E (the outer face is 99.5% covered by arrays and exterior blocks); pumps for workshops E‑04 and E‑05 (no free patch); pumps for the hub’s radiators (one part left under the 800 limit).</li>
+    <li><b>Checked</b>: placed by the checker’s own overlap rule; dry run twice per file; read back twice (older parts unchanged, equal to what was written); <code>crew verify</code> twice, 0 problems; live twice at <code>bc821c9</code>: 0 failed, 23 pumps on wing E, 7 tanks and 799 parts on the hub.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 147); wiki <code>2-concepts/city/parcel-definitions.md</code>, where I also corrected a stale sentence saying the 3D view does not draw these kinds.</li>
+  </ul>
+
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 26: wing F service parts</h2>
+  <p class="sub">Class C — no logic changed (Genesis content and docs only). Operator: “keep going genesis building”. Checked first: the stack (#613 to #616) and the local sessions; studio (D) was working again on the plant files, so I kept to wing F and said so (#616).</p>
+  <ul>
+    <li><b>Measured</b>: the nine wing F rooms against the 12 plant rooms, kind by kind. I added only parts with a job in wing F; guard rails, truss columns and gantry cranes stay in the plant rooms, whose machines need them.</li>
+    <li><b>Built</b>: crew run <code>tob6s2a6ewk5</code>, lead only, 1 land, <code>7783c5f</code>, 44 parts appended, existing kinds. Added: a rack service corner (workbench, tool cabinet, test rig) in Compute Halls 1 to 3 and the Data Vault Hall; 7 hot‑aisle fans; a coolant drop over each of the 24 heat exchangers that had no pipe; a door keep‑clear in Traffic and Berth Control.</li>
+    <li><b>Error caught before landing</b>: my placement script first wrote the room files without their top‑level <code>parcel</code> and <code>schemaVersion</code>; the checker’s dry run refused them, nothing landed, and the files were rebuilt from the originals with only <code>items</code> replaced.</li>
+    <li><b>Checked</b>: lead audit twice on the files read back (older parts and top‑level fields unchanged, 0 overlaps, the 1 m walk test 0 unreached); <code>crew verify</code> twice, 0 problems; live <code>genesis.json</code> read twice at <code>5567e82</code> (with studio (D)’s plant land): 0 failed of 2,605, 127 definitions, inside file 401; draw 24.60 of 32 MW.</li>
+    <li><b>Kept as is</b>: Freight Receiving’s outbound bays A to E (flagged after pass 25). Every room on those wings runs service kit that takes spare parts, so the labels are true.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 147); wiki <code>2-concepts/city/parcel-definitions.md</code>.</li>
   <h2>studio (V) — 2026‑12‑08 · leftovers built: D‑10‑d1’s network switch, the Power Hall’s heat exchangers 2 to 4, five fire-suppression units</h2>
   <p class="sub">Class C: Genesis content and docs only, no code. Operator: “keep going genesis building until tomorrow 10AM, other session also build, be careful not to duplicate”. Checked first: the stack (#616 to #627); studio (B) held wing F, wing E and the hub, studio (D) the plant files. I claimed only the files I changed (#623, narrowed in #624; #630) and announced each land before landing (#628, #632).</p>
   <ul>
