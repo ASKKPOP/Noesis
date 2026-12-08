@@ -3,7 +3,8 @@ Model of the deck rule in grid/src/civic/founding-law.ts (crewParcelOf / registr
 deckParcels). A zone has `n` rooms on deck 1; registry seq (1-based) maps to (deck, k), k < n, with
 seq = (deck − 1)·n + k + 1, for decks 1 … 3 (GENESIS_DECKS_OPEN).
 P-DECK-01: the map is one-to-one both ways, and nothing past deck 3 is a room.
-P-DECK-02: homes above deck 1 are sold empty; other rooms are built as the room below.
+P-DECK-02: every room above deck 1 is built as its room on deck 1; every Genesis home is built
+(D-NH-16, registry since 2026-12-07; homes above deck 1 were sold empty before).
 P-DECK-03: opening skips land that exists, so opening again opens nothing.
 Nothing is bounded.
 -/
@@ -69,20 +70,21 @@ theorem open_twice (rooms existing : List Nat) : openMissing rooms (existing ++ 
   · simp [h]
   · simp [h, hr]
 
-/-- P-DECK-02: what a room is built as on a deck. Above deck 1 every home (Wings A and D) is sold
-empty; every other room is built exactly as its deck-1 room (crewBuiltStructureOf). -/
-def builtOn (wing : String) (deck : Nat) (d1Built : Bool) : Bool :=
-  if 1 < deck ∧ (wing = "A" ∨ wing = "D") then false else d1Built
+/-- Whether the crew built a room in each wing (CREW_WING_STRUCTURE in founding-law.ts: a wing
+with a structure). Wing F holds only empty shells since crew plan C; any other name is no wing. -/
+def wingBuilt (wing : String) : Bool :=
+  wing = "hub" ∨ wing = "A" ∨ wing = "B" ∨ wing = "C" ∨ wing = "D" ∨ wing = "E" ∨ wing = "P"
 
-theorem homes_empty_above (wing : String) (deck : Nat) (b : Bool) (hd : 1 < deck) (hw : wing = "A" ∨ wing = "D") :
-    builtOn wing deck b = false := by
-  simp [builtOn, hd, hw]
+/-- P-DECK-02: what a room is built as on a deck (crewBuiltStructureOf): as its wing, on every deck. -/
+def builtOn (wing : String) (_deck : Nat) : Bool := wingBuilt wing
 
-theorem others_as_below (wing : String) (deck : Nat) (b : Bool) (hw : wing ≠ "A" ∧ wing ≠ "D") :
-    builtOn wing deck b = b := by
-  simp [builtOn, hw.1, hw.2]
+/-- Every home (Wings A and D) is built, on every deck (D-NH-16). -/
+theorem homes_built (wing : String) (deck : Nat) (hw : wing = "A" ∨ wing = "D") :
+    builtOn wing deck = true := by
+  rcases hw with h | h <;> simp [builtOn, wingBuilt, h]
 
-theorem deck1_unchanged (wing : String) (b : Bool) : builtOn wing 1 b = b := by
+/-- A room above deck 1 is built exactly as its room on deck 1. -/
+theorem as_below (wing : String) (deck : Nat) : builtOn wing deck = builtOn wing 1 := by
   simp [builtOn]
 
 end OpenDeck
@@ -92,6 +94,5 @@ end OpenDeck
 #print axioms OpenDeck.past_decks
 #print axioms OpenDeck.open_skips
 #print axioms OpenDeck.open_twice
-#print axioms OpenDeck.homes_empty_above
-#print axioms OpenDeck.others_as_below
-#print axioms OpenDeck.deck1_unchanged
+#print axioms OpenDeck.homes_built
+#print axioms OpenDeck.as_below

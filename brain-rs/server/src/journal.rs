@@ -10,12 +10,13 @@ use noesis_brain::json::{dumps_python, Value};
 
 pub const JOURNAL_FILE: &str = "chat-journal.jsonl";
 
-/// Append one line for a call that has just ended. Never fails the turn.
-pub fn record(data_dir: &Path, tick: i64, tool: &Value, input: &Value, output_sha256: &str, is_error: bool) {
+/// Append one line for a call that has just ended. Never fails the turn. `who` is `chat` for the Nous in the chat,
+/// `helper:<name>` for one of its helpers (D-MIND-14).
+pub fn record(data_dir: &Path, tick: i64, who: &str, tool: &Value, input: &Value, output_sha256: &str, is_error: bool) {
     let entry = Value::Object(vec![
         ("time".into(), Value::Str(crate::brain::now_isoformat())),
         ("tick".into(), Value::Int(tick)),
-        ("who".into(), Value::Str("chat".into())),
+        ("who".into(), Value::Str(who.into())),
         ("tool".into(), tool.clone()),
         ("input".into(), input.clone()),
         ("output_sha256".into(), Value::Str(output_sha256.into())),

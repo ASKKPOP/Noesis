@@ -1,18 +1,26 @@
 /**
  * crew-detail — the structure detail of the crew-built Grid (`model.details`, the crew's
  * detail/<area>.json: ribs, plating, window rows, antennas, dishes, radiators, docking ports,
- * thrusters, trusses, beacons, conduits, hatches), placed for the Bevy outside view exactly as the
+ * thrusters, trusses, beacons, conduits, hatches, vent grilles, edge lights, status lights, gyro
+ * housings, address plates, hull cameras, grapple fixtures, robot rails: all 20 kinds the crew
+ * publishes, P-CREWDETAIL-02), placed for the Bevy outside view exactly as the
  * crew's three.js viewer places it (scene.js "structure detail"): every part is built in its own
  * surface frame — e1 along (the wing / the spine axis), e2 across, e3 out of the hull, origin on the
  * hull — from a few shared primitives; each (primitive, finish) is one instanced draw.
  *
  * The layout is one definition: viz-rs/src/crew_detail.rs is the same code in Rust, held together by
  * the parity fixture (viz-rs/fixtures/crew-parity.json, test/crew-layout-parity.test.ts).
- * Properties P-CREWDETAIL-01…02 (verification/PROPERTIES.md).
+ * A plant module's parts (area `plant:<n>`, n = the module's section) are placed like a wing face's on
+ * a straight box: u along the module, `across` along its width, faces inner / outer / side.
+ * Properties P-CREWDETAIL-01, P-CREWDETAIL-02 (verification/PROPERTIES.md).
  */
-import { DEG, radial, type CrewLayout, type V3, type WingLayout } from './crew-layout';
+import { DEG, plantPoint, radial, type CrewLayout, type PlantLayout, type PlantModuleLayout, type V3, type WingLayout } from './crew-layout';
 
-export const DETAIL_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch'] as const;
+export const DETAIL_KINDS = [
+    'hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch',
+    // the crew's hull kinds of 2026-12-07 (builder model/src/detail.ts; operator, 2026-12-07: "Yes, fix it here")
+    'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail',
+] as const;
 export type DetailKind = (typeof DETAIL_KINDS)[number];
 /** At most this many parts of one detail file are read (the crew's MAX_DETAIL_PARTS; the viewer slices too). */
 export const MAX_DETAIL_PARTS = 800;
@@ -25,6 +33,8 @@ export type DetailPart = {
     /** 0..1 (the viewer's default 1). */
     lit: number;
     u: number; across: number; face: 'inner' | 'outer' | 'side' | null; sign: 1 | -1; x: number; angle: number;
+    /** What an address plate's marks are made from: the viewer's String(label || parcel || ''). */
+    mark: string;
 };
 export type DetailFile = { area: string; parts: DetailPart[] };
 
@@ -60,6 +70,7 @@ export function parseDetails(x: unknown): DetailFile[] | null {
                 kind: p.kind, size: [n0(p.size[0]), n0(p.size[1]), n0(p.size[2])],
                 lit: Math.max(0, Math.min(1, p.lit == null ? 1 : n0(p.lit))),
                 u: n0(p.u), across: n0(p.across), face, sign: Number(p.sign) < 0 ? -1 : 1, x: n0(p.x), angle: n0(p.angle),
+                mark: String(p.label || p.parcel || ''),
             });
         }
         out.push({ area: d.area, parts });
@@ -125,6 +136,13 @@ const AX = { out: quatAxisAngle([1, 0, 0], Math.PI / 2), along: quatAxisAngle([0
 
 // ── the builders, one per kind (scene.js `B`) ───────────────────────────────
 
+/** An address plate's marks: FNV-1a (32 bit) over the mark's UTF-16 units, as the viewer computes it. */
+export function addressHash(text: string): number {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+    return h;
+}
+
 type Emit = (F: M4, prim: Prim, fin: Finish, at: V3, q: Q | null, s: V3, color?: V3) => void;
 
 function builders(emit: Emit) {
@@ -140,10 +158,10 @@ function builders(emit: Emit) {
             const n = Math.max(1, Math.round(a / 4)), w = a / n;
             for (let i = 0; i < n; i++) box(F, (i + (seg || 0)) % 2 ? 'plate' : 'dark', [-a / 2 + (i + 0.5) * w, 0, c / 2], [w * 0.96, b, c]);
         },
-        window_row(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void {
+        window_row(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void { // drawn as a thermal louvre (D-V3-50: no windows): a dark frame and slats whose cool glow is the heat behind them
             box(F, 'dark', [0, 0, c * 0.3], [a, b * 1.3, c * 0.6]);
-            const n = Math.max(1, Math.round(a / 2)), w = a / n, col = glow(lit);
-            for (let i = 0; i < n; i++) box(F, 'glow', [-a / 2 + (i + 0.5) * w, 0, c * 0.65], [w * 0.7, b, c * 0.1], col);
+            const rows = 4, col = glow(lit, 0x5fd4e6);
+            for (let r = 0; r < rows; r++) box(F, 'glow', [0, -b / 2 + ((r + 0.5) * b) / rows, c * 0.65], [a * 0.96, (b / rows) * 0.35, c * 0.1], col);
         },
         antenna(F: M4, _p: DetailPart, [a, b, c]: V3): void {
             const r = Math.max(0.08, Math.min(a, b) / 6);
@@ -204,6 +222,60 @@ function builders(emit: Emit) {
             box(F, 'plate', [0, 0, c * 0.2], [a - 0.32, b - 0.32, c * 0.4]);
             box(F, 'frame', [0, 0, c * 0.45], [a * 0.4, 0.08, 0.1]);
         },
+        vent_grille(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a frame round a dark well of round cells, every other row shifted half a cell
+            for (const s of [-1, 1]) { box(F, 'frame', [s * (a / 2 - 0.05), 0, c / 2], [0.1, b, c]); box(F, 'frame', [0, s * (b / 2 - 0.05), c / 2], [a, 0.1, c]); }
+            box(F, 'nozzle', [0, 0, c * 0.15], [a - 0.2, b - 0.2, c * 0.3]);
+            const cell = Math.max(0.2, Math.min(a, b) / 3, Math.max(a, b) / 8), nx = Math.max(1, Math.floor((a - 0.2) / cell)), ny = Math.max(1, Math.floor((b - 0.2) / cell));
+            for (let j = 0; j < ny; j++) {
+                const odd = j % 2 === 1 && nx > 1;
+                for (let i = 0; i < nx - (odd ? 1 : 0); i++) cyl(F, 'tube', 'dark', [(-(nx - 1) * cell) / 2 + (i + (odd ? 0.5 : 0)) * cell, (-(ny - 1) * cell) / 2 + j * cell, c * 0.55], 'out', cell * 0.42, c * 0.5);
+            }
+        },
+        edge_light(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void { // a dark rail carrying one strip of cool light
+            box(F, 'dark', [0, 0, c * 0.25], [a, b, c * 0.5]);
+            box(F, 'glow', [0, 0, c * 0.6], [a * 0.98, b * 0.5, c * 0.2], glow(lit, 0xbfe9f2));
+        },
+        status_light(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void { // a small collar and a dim cyan lamp (no status green)
+            cyl(F, 'cyl', 'dark', [0, 0, c * 0.2], 'out', Math.min(a, b) * 0.45, c * 0.4);
+            cyl(F, 'sphere', 'glow', [0, 0, c * 0.6], 'out', Math.min(a, b) * 0.3, c * 0.6, hexLinear(0x5fd4e6, (0.25 + 0.75 * lit) * 0.7));
+        },
+        gyro_housing(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a drum on a base plate, a hoop round its middle and four hold-down blocks
+            const r = Math.min(a, b) * 0.4;
+            box(F, 'dark', [0, 0, c * 0.1], [a, b, c * 0.2]);
+            cyl(F, 'cyl', 'plate', [0, 0, c * 0.6], 'out', r, c * 0.8);
+            cyl(F, 'tube', 'frame', [0, 0, c * 0.6], 'out', r * 1.06, c * 0.14);
+            for (const sx of [-1, 1]) for (const sy of [-1, 1]) box(F, 'frame', [sx * (a / 2 - a * 0.08), sy * (b / 2 - b * 0.08), c * 0.3], [a * 0.12, b * 0.12, c * 0.2]);
+        },
+        address_plate(F: M4, p: DetailPart, [a, b, c]: V3): void { // a light plate in a dark rim; a row of machine-read marks made from the label
+            box(F, 'dark', [0, 0, c * 0.3], [a, b, c * 0.6]);
+            box(F, 'plate', [0, 0, c * 0.65], [a - 0.16, b - 0.16, c * 0.7]);
+            const n = Math.max(4, Math.min(16, Math.round((a - 0.4) / 0.3))), w = (a - 0.4) / n, h = addressHash(p.mark);
+            for (let i = 0; i < n; i++) {
+                const end = i === 0 || i === n - 1;
+                if ((h >>> (i % 32)) & 1 || end) box(F, 'nozzle', [-(a - 0.4) / 2 + (i + 0.5) * w, 0, c * 1.01], [w * 0.6, (b - 0.4) * (end ? 1 : 0.6), c * 0.06]);
+            }
+        },
+        hull_camera(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a dark base, a post, a pod housing and a lens barrel looking along the hull
+            const lr = Math.min(0.15 * Math.min(a, b), 0.2 * c);
+            box(F, 'dark', [0, 0, c * 0.075], [a, b, c * 0.15]);
+            cyl(F, 'cyl', 'frame', [0, 0, c * 0.3], 'out', 0.12 * Math.min(a, b), c * 0.3);
+            box(F, 'plate', [-a * 0.1, 0, c * 0.7], [a * 0.7, b * 0.6, c * 0.4]);
+            cyl(F, 'cyl', 'nozzle', [a * 0.375, 0, c * 0.7], 'along', lr, a * 0.25);
+        },
+        grapple_fixture(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a base plate, four guide cams round a shaft, and the knob the arm's end closes on
+            const s = Math.min(a, b);
+            box(F, 'frame', [0, 0, c * 0.1], [a, b, c * 0.2]);
+            for (const e of [-1, 1]) { box(F, 'plate', [e * a * 0.3, 0, c * 0.3], [a * 0.12, b * 0.5, c * 0.2]); box(F, 'plate', [0, e * b * 0.3, c * 0.3], [a * 0.5, b * 0.12, c * 0.2]); }
+            cyl(F, 'cyl', 'dark', [0, 0, c * 0.55], 'out', s * 0.08, c * 0.7);
+            cyl(F, 'cyl', 'dark', [0, 0, c * 0.95], 'out', s * 0.14, c * 0.1);
+        },
+        robot_rail(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a steel rail on dark standoff clamps every ≈2 m, with dark anchor sockets in its top every ≈3 m
+            const n = Math.max(1, Math.round(a / 2)), m = Math.max(1, Math.round(a / 3));
+            for (let i = 0; i < n; i++) box(F, 'dark', [-a / 2 + ((i + 0.5) * a) / n, 0, c * 0.125], [Math.min(0.2, a / 4), b, c * 0.25]);
+            box(F, 'frame', [0, 0, c * 0.5], [a, b * 0.3, c * 0.5]);
+            box(F, 'frame', [0, 0, c * 0.86], [a, b, c * 0.22]);
+            for (let i = 0; i < m; i++) box(F, 'nozzle', [-a / 2 + ((i + 0.5) * a) / m, 0, c * 0.97], [Math.min(0.15, a / 4), b * 0.5, c * 0.06]);
+        },
     } satisfies Record<DetailKind, (F: M4, p: DetailPart, s: V3, lit: number, seg: number) => void>;
 }
 
@@ -222,24 +294,35 @@ export function wingFrame(a: WingLayout, u: number, face: 'inner' | 'outer' | 's
     const f = face === 'inner' ? -1 : 1;
     return basis(t, scale(rh, f), radial(f < 0 ? a.rIn : a.rOut, ang, wX(a, u) + across));
 }
+/**
+ * A plant module's surface frame: e1 along the spine (+x), e3 out of the face. u ∈ [−1, 1] along the
+ * module; on the inner / outer face `across` is along its width (0, −sin a, cos a), on a side (sign ±1,
+ * at ±width/2) it is out from the box's middle radius.
+ */
+export function plantFrame(p: PlantLayout, m: PlantModuleLayout, u: number, face: 'inner' | 'outer' | 'side', across: number, sign: number): M4 {
+    const a = m.angle, x = p.xc + (u * (p.x1 - p.x0)) / 2;
+    if (face === 'side') return basis(XAX, [0, -sign * Math.sin(a), sign * Math.cos(a)], plantPoint(a, x, (p.rIn + p.rOut) / 2 + across, sign * p.halfWidth));
+    const f = face === 'inner' ? -1 : 1;
+    return basis(XAX, [0, f * Math.cos(a), f * Math.sin(a)], plantPoint(a, x, f < 0 ? p.rIn : p.rOut, across));
+}
 export function axisFrame(r: number, angDeg: number, x: number): M4 {
     const ang = angDeg * DEG;
     return basis(XAX, [0, Math.cos(ang), Math.sin(ang)], radial(r, ang, x));
 }
 
-const SEGMENTED = new Set<DetailKind>(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin']);
+const SEGMENTED = new Set<DetailKind>(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light', 'robot_rail']); // long parts follow the wing's curve
 const WRAPPED = new Set<DetailKind>(['plating_band', 'radiator_fin']);
 
 export type DetailLayout = {
     instances: DetailInstance[];
-    /** Parts placed, and parts not placed (in a file whose area is neither a wing of the model, the spine nor the hub). */
+    /** Parts placed, and parts not placed (in a file whose area is neither a wing, a plant module, the spine nor the hub). */
     built: number;
     skipped: number;
     /** Every frame a part was built in (for checks): [area, frame]. */
     frames: { area: string; slot: 'inner' | 'outer' | 'side' | 'axis'; F: M4; r: number }[];
 };
 
-/** P-CREWDETAIL-01/02: every part of every file, placed and built. Pure. `lengths`: each wing's length (m). */
+/** P-CREWDETAIL-02: every part of every file, placed and built. Pure. `lengths`: each wing's length (m). */
 export function layoutDetails(l: CrewLayout, details: readonly DetailFile[], lengths: ReadonlyMap<string, number>): DetailLayout {
     const instances: DetailInstance[] = [];
     const frames: DetailLayout['frames'] = [];
@@ -256,25 +339,34 @@ export function layoutDetails(l: CrewLayout, details: readonly DetailFile[], len
         const wm = /^wing:(.+)$/.exec(d.area);
         const a = wm ? wings.get(wm[1]) : undefined;
         if (wm && !a) continue;
+        const pm = /^plant:(\d{1,6})$/.exec(d.area);
+        const mod = pm && l.plant ? l.plant.modules.find((q) => q.section === Number(pm[1])) : undefined;
+        if (pm && !mod) continue;
+        // the face a part stands on: a wing's (curved) or a plant module's (straight), the same rules on both
+        const surf = a
+            ? { frame: (u: number, f: 'inner' | 'outer' | 'side', ac: number, sg: number) => wingFrame(a, u, f, ac, sg), half: (lengths.get(a.id) ?? a.R * a.span) / 2, W: a.W, rIn: a.rIn, rOut: a.rOut }
+            : mod && l.plant
+              ? { frame: (u: number, f: 'inner' | 'outer' | 'side', ac: number, sg: number) => plantFrame(l.plant!, mod, u, f, ac, sg), half: (l.plant.x1 - l.plant.x0) / 2, W: 2 * l.plant.halfWidth, rIn: l.plant.rIn, rOut: l.plant.rOut }
+              : null;
         for (const p of d.parts) {
             const size: V3 = [0, 1, 2].map((i) => Math.max(0.05, Math.min(200, p.size[i] || 0))) as V3;
-            if (a) {
-                const half = (lengths.get(a.id) ?? a.R * a.span) / 2, u = Math.max(-1, Math.min(1, p.u));
+            if (surf) {
+                const half = surf.half, u = Math.max(-1, Math.min(1, p.u));
                 if (p.kind === 'hull_rib') {
-                    const t = size[0], so = size[2], depth = a.rOut - a.rIn;
-                    cur = { area: d.area, slot: 'inner', r: a.rIn }; build(wingFrame(a, u, 'inner', 0, 1), p, [t, a.W + 2 * so, so], p.lit, 0);
-                    cur = { area: d.area, slot: 'outer', r: a.rOut }; build(wingFrame(a, u, 'outer', 0, 1), p, [t, a.W + 2 * so, so], p.lit, 0);
+                    const t = size[0], so = size[2], depth = surf.rOut - surf.rIn;
+                    cur = { area: d.area, slot: 'inner', r: surf.rIn }; build(surf.frame(u, 'inner', 0, 1), p, [t, surf.W + 2 * so, so], p.lit, 0);
+                    cur = { area: d.area, slot: 'outer', r: surf.rOut }; build(surf.frame(u, 'outer', 0, 1), p, [t, surf.W + 2 * so, so], p.lit, 0);
                     cur = { area: d.area, slot: 'side', r: 0 };
-                    for (const s of [-1, 1]) build(wingFrame(a, u, 'side', 0, s), p, [t, depth, so], p.lit, 0);
+                    for (const s of [-1, 1]) build(surf.frame(u, 'side', 0, s), p, [t, depth, so], p.lit, 0);
                     built++;
                     continue;
                 }
                 const face = p.face === 'inner' || p.face === 'side' ? p.face : 'outer';
                 const n = SEGMENTED.has(p.kind) ? Math.max(1, Math.ceil(size[0] / 6)) : 1, seg = size[0] / n;
-                cur = { area: d.area, slot: face, r: face === 'inner' ? a.rIn : face === 'outer' ? a.rOut : 0 };
+                cur = { area: d.area, slot: face, r: face === 'inner' ? surf.rIn : face === 'outer' ? surf.rOut : 0 };
                 for (let k = 0; k < n; k++) {
                     const uk = (u * half - size[0] / 2 + (k + 0.5) * seg) / half;
-                    build(wingFrame(a, uk, face, p.across, p.sign), p, [seg, size[1], size[2]], p.lit, k);
+                    build(surf.frame(uk, face, p.across, p.sign), p, [seg, size[1], size[2]], p.lit, k);
                 }
                 built++;
             } else if (d.area === 'spine' || d.area === 'hub') {

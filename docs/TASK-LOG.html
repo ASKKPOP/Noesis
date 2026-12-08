@@ -65,6 +65,153 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · seven station-system part kinds, and Genesis pass 22 that places them</h2>
+  <p class="sub">Class B for the kinds (constant tables in the builder), Class C for the Genesis content. Operator: “add new part kinds and keep going genesis building”. The first Mac was told on the stack (#568, #575, #576).</p>
+  <ul>
+    <li><b>Kinds</b> (builder PR 135, main <code>95a354c</code>; written by a helper agent from my brief, reviewed by me): interior <code>power_panel</code> (0 W), <code>network_switch</code> (300 W), <code>air_monitor</code> (10 W) in every zone; <code>data_vault</code> (500 W) in offices, markets, plant rooms, the Civic Center, the Archive and the Treasury; hull <code>star_tracker</code> (10 W), <code>laser_link</code> (200 W), <code>power_coupling</code> (0 W) on every slot, no light. No zone lost a kind; the required and shell lists are unchanged. Same published shape: new values of <code>kind</code> only.</li>
+    <li><b>Verification (V‑11)</b>: P‑SPACEPARTS‑03 and P‑HULLKINDS‑02.
+      <table><tr><th>Leg</th><th>What was checked</th></tr>
+      <tr><td>TLA+</td><td>N/A — V‑9 reason 2: constant tables with no state (as P‑SPACEPARTS‑02)</td></tr>
+      <tr><td>Lean</td><td>N/A — the same reason</td></tr>
+      <tr><td>Property tests</td><td>fast-check on the real checker, 2,000 cases per property per seed, seeds 20261207, 424242, 178276902, 65590815, 166923997 (helper) and 20261207, 99887766 (my own re-run, 20 of 20 tests each); exhaustive zone × kind and slot × kind tables</td></tr>
+      <tr><td>Shown able to fail</td><td><code>data_vault</code> added to residential: 5 tests failed; <code>laser_link</code> max 2 → 2.1 m: 2; <code>star_tracker</code> given a light: 3; <code>air_monitor</code> made a border obstacle: 1. Each reverted.</td></tr>
+      <tr><td>Whole suite</td><td>839 of 839, three full runs (helper’s report); CI green on the PR</td></tr></table>
+      The tests run the checker’s code; nothing here is a proof.</li>
+    <li><b>Built</b>: crew run <code>hzwtr0wo6zaj</code>, 8 lands, last <code>ba3bda2</code>; 471 parts, append only in 130 files. Rooms, on the entry door’s wall: 126 power panels, 120 network switches, 128 air monitors, 49 data vaults. Hull: 40 power couplings (the spine’s 28 berths, the hub’s 12 freight and service craft berths), 4 star trackers by the control gyros, 4 laser links. Placed by a script on the files read from the run; the checker’s dry run decided (21 homes failed the walkway rule on the first try and were re-placed).</li>
+    <li><b>Lead audit</b> (once, on the files read back): every earlier part unchanged and in order; only the seven kinds added; every part labelled; no colour set; no new solid through another solid; hull files spine 577, hub 792 (limit 800).</li>
+    <li><b>Checked</b>: checker dry run passed on all 130 files; <code>crew verify</code> OK twice (8 commits); live <code>genesis.json</code> twice at <code>ba3bda2</code>, 0 failed of 2,481; inside file 401; draw 20.25 of 32 MW, heat 57.85 of 84.02 MW.</li>
+    <li><b>Not built / known</b>: no network switch in seven wing D deck‑1 homes and the Immigration Center, no power panel in D‑05‑d1 and D‑09‑d1 (no free wall a walkway reaches in the lobby); no data vault in the Civic Center, the Archive and the Treasury; no power coupling at the hub’s 14 taxi berths (the file limit); the 1 m walkway test was not run; the audit ran once, not twice; the dashboard’s outside view skips the three hull kinds.</li>
+    <li><b>Helper’s slips</b>: it linked the builder’s <code>.env</code> into its scratch worktree to run the database tests, against the brief (it reports it never opened the file; the link is gone); it reverted one file too broadly during a break test, restored it and redid every break.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 136); wiki <code>2-concepts/city/parcel-definitions.md</code>; the crew’s 3D page <code>docs/grids/index.html</code> regenerated.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · Genesis passes 20 and 21: the Court and the Treasury halls</h2>
+  <p class="sub">Class C — no logic changed (Genesis content only, landed through the crew’s checker). Operator: “keep going genesis building”. The first Mac was told on the stack (#561–#564). Before that, the same session answered the first Mac’s three points on <code>plant:&lt;n&gt;</code> (#539).</p>
+  <ul>
+    <li><b>Measured first</b>: parts per room from the crew’s object index. The Court was the thinnest hall (57 parts), the Treasury next (89). Wing D’s deck‑1 homes are thinner on purpose (serviced apartments, D‑NH‑16) and were left.</li>
+    <li><b>Pass 20, the Court</b> (run <code>8532briu6six</code>, 1 land, Genesis <code>df0d83d</code>): 57 → 97 parts, append only. A table for the accused Nous and one for the charge, a stand, four waiting seats, two sealed-vote booths behind screens, a record console, a case archive for decided cases, a second suppression unit, three wall sheets, lights, trays, markings. Labels follow D‑POL‑03 (5 jurors for a trial, 7 for an appeal, sealed votes, the draw’s hash and nonce).</li>
+    <li><b>Pass 21, the Treasury</b> (run <code>chuol1zcwta9</code>, 1 land, Genesis <code>fd318ee</code>): 89 → 111 parts, append only. Two self-check consoles, a public accounts table with six seats, two sheets, a second suppression unit, lights, trays, markings.</li>
+    <li><b>Lead audit</b> (twice per file): every earlier part unchanged and in order; no new solid through another solid; every new part inside the 26 × 14 × 4.5 m hall and labelled.</li>
+    <li><b>Checked</b>: checker dry run twice before each land; <code>crew verify</code> OK twice per run; live <code>genesis.json</code> twice at each commit, 0 failed of 2,479; inside file 401; draw 20.18 of 32 MW.</li>
+    <li><b>Not done</b>: the lead’s 1 m walkway test was not run on the two halls (the checker’s 0.6 m reach rule passed); 30 older Treasury seats keep an empty label; no helper was used (one file per pass).</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 133, stacked on PR 131); wiki <code>2-concepts/city/grid.md</code> (the Court line).</li>
+  <h2>studio — 2026‑12‑07 · plant modules: debris plating and radiator trusses</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going building ( but other session building others - checking before doing )”.</p>
+  <ul>
+    <li><b>Checked first</b>: the session stack, the list of local sessions and the build queue (empty). Two other Studio sessions were building; I told both I would work only on the four plant modules, and studio (B) wrote that it would not touch them.</li>
+    <li><b>Built</b>: crew run <code>iwtpyfcngi68</code>, lead only, one land, Genesis <code>18d4ca6</code>. <code>detail/plant-1..4.json</code>: 77 → 97 parts each, append only. Per module: 16 plating bands (8 on the outer face over the deck 1 room, 8 on the inner face over the deck 3 room, each naming its room) and 4 trusses that carry the two radiator arrays. Existing kinds, same published shape.</li>
+    <li><b>Lead audit</b>: the first 77 parts of each file are unchanged; no new part overlaps any other part on its face. The first draft put one plate under the spine-view camera on each module; the checker allows it (linear kinds may cross), I narrowed the plate.</li>
+    <li><b>Checked</b>: dry-run check twice; <code>crew verify</code> twice (1 commit, 0 problems); live <code>genesis.json</code> read twice: 0 failed of 2,485, 97 parts in each plant area, 5,599 hull parts in all, 1,544 name a parcel; the inside file answers 401 and <code>/grids/map</code> 200.</li>
+    <li><b>Not done</b>: no power couplings on the plant hull (the kind’s job is to feed a craft at a berth; the modules have none). The plant rooms’ interiors were read and left as they are.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>, <code>2-concepts/city/grid.md</code>, <code>1-design/decisions.md</code> (D‑V3‑53 count); the space-definitions report (HTML and Markdown); builder <code>docs/build-queue.md</code>.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · hull parts on the plant modules (area <code>plant:&lt;n&gt;</code>)</h2>
+  <p class="sub">Class B (pure functions in the builder: a placement frame and checker rules). Operator, in this chat: “Yes, build them”. The first Mac was told on the stack (#558, #560); the frame was agreed with it beforehand (#541, #542, #544).</p>
+  <ul>
+    <li><b>Builder</b> (PR 132, main <code>8fb41b4</code>): <code>plant:&lt;n&gt;</code> is a hull detail area, file <code>detail/plant-&lt;n&gt;.json</code>, the same part shape as a wing’s. <code>plantPartFrame</code> gives where a part stands. The <code>detail.*</code> rules check a module as a wing, with its own length, width and hull depth; nothing on the inner face, and no hoop, stands on a strut’s foot; a part names a room of its own module only. The viewer draws them; the object index tells them by module and face. No field added to the published file.</li>
+    <li><b>Verification (V‑11)</b>: properties P‑PLANTHULL‑01 … 04. <b>TLA+</b> N/A (V‑9 reason 2: pure functions, no state over time); the ten existing specs pass, run twice. <b>Lean</b> <code>PlantHull.lean</code>, 16 theorems, no <code>sorry</code>, standard axioms only, <code>lake build</code> clean twice (102 headline theorems in all); not modelled: EPS, real numbers, the viewer’s drawing. <b>Generated-input tests</b> (fast-check on the real checker and model): 1,000 cases per property, seeds 11, 22, 33, 44 and three clock seeds; full suite 822 tests in 75 files, run twice locally and green in CI. <b>Shown able to fail</b>: two Lean statements broken (build failed); seven code breaks (inner face at the outer radius, side limit from the width, hoops left out of the strut check, any module’s room accepted, viewer side sign flipped, overlap test short by half a part, the index calling a module a wing), each caught. This says what was checked, not that the code is proven correct.</li>
+    <li><b>Found before landing</b>: the feeder rule read every hull area that is not the hub or the spine as a wing, so a lit part on a module stood in no area and <code>energy.feeders</code> would have failed. Fixed in the same PR with a test (the parts draw from the plant modules’ feeder, area P). Also: fast-check’s <code>fc.double</code> favours numbers near 0; the generators use evenly spread numbers.</li>
+    <li><b>Built</b>: crew run <code>nsxf2spcc5g9</code>, one land, <code>d55f56a</code>: four files, 77 parts each (308): 7 hoops, 2 radiator arrays, 4 lines, 4 service rails, 4 edge lights, 8 hatches, 8 grapple fixtures, 12 status lights, 4 corner lights, 4 cameras, 14 relief vents, 6 address plates. 192 name a room.</li>
+    <li><b>Checked</b>: dry-run check twice before the land; <code>crew verify</code> OK; live <code>genesis.json</code> twice at <code>d55f56a</code>, 0 failed of 2,485, 5,471 hull parts, 1,480 name a parcel; draw 20.17 of 32 MW, heat 57.64 of 84.02 MW, 13 feeders. A local page of the reference skeleton with the four files drew 308 parts, none skipped, on the modules’ faces.</li>
+    <li><b>The crew’s 3D page</b> (<code>docs/grids/index.html</code>) was still the output of builder <code>996c9d8</code>: against today’s file it left out 799 hull parts (555 hull cameras, grapple fixtures and robot rails of pass 17, 244 on the modules). Regenerated here from builder <code>8fb41b4</code>, keeping the page’s own styling; against the live file it now builds 5,471, skips 0. It is live after the next guide deploy (the first Mac’s).</li>
+    <li><b>Not done / known</b>: wing F’s 109 hull parts that name a closed room still stand (operator’s call). The regenerated page’s canvas stayed black in the local preview pane with the full live file, for the old page too, so its picture was checked on the reference skeleton only. I did not deploy.</li>
+    <li><b>Docs</b>: wiki <code>1-design/decisions.md</code> (D‑V3‑53, point 5), <code>2-concepts/city/grid.md</code>, <code>2-concepts/city/parcel-definitions.md</code>; report <code>docs/reports/genesis-space-definitions-2026-12-03</code> (HTML and Markdown); builder spec, guide for the other Mac, property registry, build queue.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · the 3D station view: the rest of the exterior design (hull skins, plating, trim, armour facade)</h2>
+  <p class="sub">Class C (drawing: textures, shapes, colours; no rule or state changes). Operator: “port the rest of the design too”. Same PR as the two entries below (PR 429).</p>
+  <ul>
+    <li><b>What was left</b>: the four parts of the crew viewer’s exterior (<code>packages/crewd/src/result/scene.js</code>) that the previous entry listed as not ported.</li>
+    <li><b>Change</b> (<code>viz-rs/src/crew.rs</code>, <code>viz-rs/src/crew_forms.rs</code>):
+      <ul>
+        <li><b>Hull skins</b>: each wing’s own skin colour, from <code>SKIN</code>.</li>
+        <li><b>Deck plating</b>: <code>deckTexture</code>, with plates, rivets, a walkway stripe, recessed channels, slat vents, hex hardpoints and conduit channels. It is tiled in metres: 24 m tiles of 3 m plates, along the arc and across the width.</li>
+        <li><b>Trim tubes</b>: radius 1.4 m along the four long corners of each wing.</li>
+        <li><b>Collar lips</b>: a trim torus at each end of every spoke ring and docking collar.</li>
+        <li><b>Armour facade</b>: the viewer draws this in its crust shader (<code>CRUST_FS_COLOR</code>). Here it is built from two parts:
+          <ul>
+            <li>seam tiles in metres (1.5 m columns, 2.25 m and 3.75 m staggered seams, a 1.5 m top grid);</li>
+            <li>real parts for what glows: a recessed vent grille per side face, with slats every 0.15 m that glow by the block’s <code>lit</code>, and the cool edge strip under the top cut.</li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+    <li><b>Differences from the viewer</b>:
+      <ul>
+        <li>The block’s seam stagger shifts both horizontal seam pitches. The viewer shifts only the 2.25 m one.</li>
+        <li>The grille is a thin part on the face, not paint.</li>
+        <li>Trim and lips are always drawn. In the viewer they appear only in High quality.</li>
+        <li>No custom shader was used: Bevy 0.20 would need a WESL shader that could not be run on this Mac.</li>
+      </ul>
+    </li>
+    <li><b>Checked</b>: class C needs no V‑11 legs, but these checks were run anyway.
+      <ul>
+        <li>proptest on the facade, 1,000 cases × seeds 20261207 and 4242. Every facade part stays on its body, at most 0.02 m proud. No slat glows on a cold block, and a lit grille has slats. The seam tiles repeat without a break.</li>
+        <li>Shown able to fail three times: a strip 0.06 m proud, a 3.7 m seam pitch, and slats on a cold block. Each was caught and reverted.</li>
+        <li>Full <code>cargo test</code> twice (35 + 4 + 4 + 17 + 6).</li>
+        <li>Textures dumped and looked at.</li>
+        <li>Rendered locally in WebGL2 with the live Genesis data, with no console errors. The bundle was the release WASM bound with <code>wasm-bindgen</code> 0.2.130; the Docker build ran out of memory on this Mac.
+          <ul>
+            <li>Seen: wing E’s gunmetal chamfered halls with fan discs and small cyan vent glows, the trim tubes, the collar lips, and wings A and C in their forms.</li>
+            <li>Not made out at that distance: the 0.12 m edge strip.</li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · the 3D station view follows the station design: no box crust, no windows</h2>
+  <p class="sub">Class C (drawing: shapes, textures, colours; no rule or state changes). Operator: “remove the box crust and window texture too”, then “just follow our design”. Same PR as the entry below (PR 429).</p>
+  <ul>
+    <li><b>Cause</b>: the Bevy outside view (<code>viz-rs/src/crew.rs</code>) still drew each wing’s exterior blocks as plain boxes (2,291 on Genesis <code>2cd4a80</code>) and the wing sides with a lit window texture. The crew viewer (<code>packages/crewd/src/result/scene.js</code>) had already been redrawn to D‑V3‑50 and <code>docs/EXTERIOR.md</code>.</li>
+    <li><b>Change</b>: ported the crew viewer’s exterior. Wing sides: an armour band (24 px panel columns, a conduit tray, a work-light strip with cyan pips over built parcels, a red marker pip), no windows. Each exterior block: a dark chamfered standoff mount (0.55 m), then the wing’s module form (new <code>viz-rs/src/crew_forms.rs</code>, a port of <code>blockForm</code>): hab pods (A), faceted pods (B), cargo containers (C), banded cylinders (D), armoured hall with vents and a fan (E), tanks with fins (F). Wing E, and any block with no form, gets a chamfered armour body. <code>window_row</code> is drawn as the viewer’s thermal louvre (dark frame, four slats glowing <code>#5fd4e6</code>) in both ports. Parity fixture re-recorded.</li>
+    <li><b>Checked</b> (class C needs no V‑11 legs; these checks were run anyway): proptest on <code>crew_forms</code>, 1,000 cases × seeds 20261207, 4242 (every part stays inside its block; a chamfered box stays in its size and every face with area points outward). Shown able to fail: block length × 1.3 (a part leaves the block) and one triangle turned inward; both caught, then reverted. Full <code>cargo test</code> twice (33 + 4 + 4 + 17 + 6), TS = Rust parity 17/17 twice, dashboard crew tests 17/17 × FC_SEED 20261207, 4242, WASM release build clean twice.</li>
+    <li><b>Not ported in this step</b>: hull skins, deck textures, trim tubes and the facade. They were ported next, in the entry above.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · the 3D station view draws all 20 hull part kinds</h2>
+  <p class="sub">Class B (pure drawing code). Operator, on a screenshot of a bare wing: “The surface is still bare … Is it still under construction?”, then “Yes, fix it here”. The first Mac was told on the stack (#554).</p>
+  <ul>
+    <li><b>Cause</b>: the Bevy outside view (<code>viz-rs/src/crew_detail.rs</code>, ported from <code>dashboard/src/components/worldmap/crew-detail.ts</code>) knew 12 of the crew’s 20 hull kinds and skipped the rest: 2,044 of 4,983 parts on Genesis <code>2cd4a80</code> (659 edge lights, 396 status lights, 260 vent grilles, 230 address plates, 174 hull cameras, 165 robot rails, 152 grapple fixtures, 4 gyro housings). The “High quality” button only drives the crew’s room viewer, not this view.</li>
+    <li><b>Change</b>: drawers for the 8 kinds in both ports, shapes as the crew viewer’s <code>scene.js</code> draws them; edge lights and robot rails follow the wing’s curve as long parts; an address plate’s marks are FNV‑1a over its label (else its parcel), as the viewer computes them. Parity fixture re-recorded (the generator now makes all 20 kinds and labels).</li>
+    <li><b>Verification (V‑11)</b>: P‑CREWDETAIL‑02. TLA+ N/A (V‑9.2, pure function). Lean <code>crew_kinds_drawn</code>, <code>every_kind_has_pieces</code>, <code>read_part_drawn</code>: <code>lake build</code> clean twice, no sorry/admit/axiom. Property tests on the real code: fast-check 1,000 cases × seeds 1, 11, 22; proptest 1,000 cases × seeds 20261207, 4242. TS = Rust parity 17/17 twice. Shown able to fail: robot_rail out of the Lean list (decide failed); edge_light without its light strip (TS: 1 piece, want 2); address_plate without marks (Rust: 2 pieces, want 4); each reverted. The models are checked, the code is tested: not proven correct.</li>
+    <li><b>Not changed in this step</b>: the wings’ box crust and the lit window texture. The operator then ordered them removed (next entry).</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>; <code>verification/PROPERTIES.md</code>. Live after the first Mac deploys the dashboard.</li>
+  <h2>studio — 2026‑12‑07 · Genesis pass 18: a 1 m walkway in ten rooms, a camera at every hub berth</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going genesis building”. The first Mac was told on the stack (#552); this session signs “studio (B)” there since #550, because two Studio sessions shared one name.</p>
+  <ul>
+    <li><b>Measured</b>: the lead’s 1 m walkway test (the checker’s rule is 0.6 m) on all 128 rooms, before and after pass 17: 225 parts without a 1 m way in 12 rooms, all older than pass 17; pass 17 added one (a suppression unit behind the Immigration gates).</li>
+    <li><b>Built</b>: crew run <code>n5y33rcnthaz</code>, 4 helpers, 5 lands, last <code>1fe87a1</code>. Ten rooms brought to 0 by moving 198 parts at most 0.5 m (position only): office B‑05‑d2 96 → 0, markets C‑05‑d1 24, C‑02‑d1 18, C‑08‑d1 8, C‑04‑d1 6, C‑01‑d1 3, offices B‑01‑d1, B‑02‑d1, B‑06‑d1 2 each, Civic Center 4. Hub hull 761 → 778: a hull camera at each of the 26 docking ports.</li>
+    <li><b>Lead audit</b> (twice, on files read back): only positions changed; no new solid through another; walkway test 0 in the ten rooms; hub append only. One stale tray label in C‑01‑d1 corrected by the lead.</li>
+    <li><b>Checked</b>: <code>crew verify</code> OK twice (5 commits, 0 problems); live <code>genesis.json</code> twice at <code>1fe87a1</code>, 0 failed of 2,435; inside file 401; map 200.</li>
+    <li><b>Left</b>: the hub chamber’s 54 tiered assembly seats and 6 parts behind the Immigration gates still fail the 1 m test by design of the test (it does not walk through a gate or between tiers). The new ways are exactly 1.0 m wide.</li>
+    <li><b>Pass 19</b>, run <code>yicphuaep9ma</code>, 2 helpers, 4 lands, last <code>0a9d2fc</code>: 45 cable trays appended in 18 rooms over the rows pass 17 left out (five market halls +31, two workshops +3, 11 desks in wing A homes); one workshop row skipped (fans and display sheets fill the height). Lead audit twice; <code>crew verify</code> OK twice; live twice, 0 failed of 2,435.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 131). No wiki page states room walkways, so the wiki is unchanged.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · seven new part kinds, and Genesis pass 17 that places them</h2>
+  <p class="sub">Class B for the kinds (constant tables in the builder), Class C for the Genesis content. Operator: “add new part kinds and keep going genesis building”. The first Mac was told on the stack (#535, #540).</p>
+  <ul>
+    <li><b>Kinds</b> (builder PR 129, main <code>9264677</code>): interior <code>cable_tray</code> and <code>suppression_unit</code> (every zone), <code>heat_exchanger</code> (homes, workshops, plant rooms, the Power Hall; 2 kW), <code>charging_dock</code> (offices, markets, workshops, plant rooms, Power Hall, Civic Center, Guest Hall, Archive; 1.5 kW); hull <code>hull_camera</code> (20 W), <code>grapple_fixture</code>, <code>robot_rail</code>. Same published shape: new values of the existing <code>kind</code> string. Nothing removed from any zone.</li>
+    <li><b>Verification (V‑11)</b>: P‑SPACEPARTS‑02 and P‑HULLKINDS‑01. TLA+ N/A and Lean N/A (V‑9 reason 2: constant tables with no state, as P‑SPACEPARTS‑01). Property tests on the real checker: fast-check, 2,000 cases per property, seeds 20261207 and 424242 plus three random seeds; exhaustive zone × kind and slot × kind tables. Shown able to fail: <code>charging_dock</code> out of civic failed 4 tests; <code>hull_camera</code> max 1.5 → 1.6 failed 2; <code>robot_rail</code> without the hub slot failed 2; each reverted. Suite 802/802 three times, typecheck clean, CI green twice. What was checked: the tables and the checker’s answers on generated parts; not proven correct.</li>
+    <li><b>Built</b>: crew run <code>2mc2woo7h187</code>, 9 helpers, 25 lands, last <code>44036a8</code>; 2,258 parts, append only in all 136 files: 1,235 cable trays, 275 suppression units, 148 heat exchangers, 126 charging docks; 157 hull cameras, 165 robot rails, 152 grapple fixtures.</li>
+    <li><b>Lead audit</b> (run twice on files read back before and after): every earlier part unchanged and in order; only the seven kinds added; every part labelled; no colour set; no new solid through another solid; no tray under 2.9 m; no hull file over 800 parts (largest: hub 761).</li>
+    <li><b>Checked</b>: <code>crew verify</code> OK twice (25 commits); live <code>genesis.json</code> twice at <code>44036a8</code>, 0 failed of 2,445; inside file 401; map 200; draw 20.1 of 32 MW, heat 57.4 of 81.14 MW.</li>
+    <li><b>Not built / known</b>: no floor for heat exchangers and suppression units at Power Hall groups 2–4; a few rooms lack one suppression unit or some trays (no free wall or height); the lead’s 1 m walkway test was not re-run (the checker’s reach rule passed on every land); a cable tray is never an obstacle at the border whatever its height; the dashboard’s outside view skips the three new hull kinds until drawers are added.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 130); wiki <code>2-concepts/city/parcel-definitions.md</code> (hull cameras).</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · after plan C: the object index knows the plant; the report lists the plant rooms that exist</h2>
+  <p class="sub">Class B (a pure function in the builder’s object index); the report change is class C. Operator: “keep going building” (relayed by the Studio stack-watcher session), on the standing order “keep going build without my confim until tomorrow”.</p>
+  <ul>
+    <li><b>Object index</b> (builder PR 128, main <code>996c9d8</code>): the plant is one object and each module one (<code>structure/plant</code>, <code>structure/plant#module-1</code>…<code>4</code>). A parcel with no zone was described as “null zone” since Genesis <code>8452f4c</code>; it now reads “closed shell (no zone)”. A plant module’s parcel names its module. Genesis reindexed: 34,207 objects, 5 new, 21 changed; searched twice.</li>
+    <li><b>Checked</b>: P‑METAPLANT‑01, 02 — Lean <code>MetaPlant.lean</code> (6 theorems, 2 clean builds, 1 break caught); fast-check 1,000 plants and 200 closings per seed, 10 seeds, 3 code breaks caught; TLA+ N/A (a pure function, no behaviour over time: V‑9 reason 2). Builder suite 788 passed, twice. Lean models the ids and the choice of words, not the text.</li>
+    <li><b>Report</b> <code>docs/reports/genesis-space-definitions-2026-12-03</code> (MD + HTML): a table of the twelve plant rooms that exist, read from the published definitions, and a note that the texts below show the plant in wing F as proposed.</li>
+    <li><b>Not done</b>: hull parts on the plant modules. They need a new hull area name (<code>plant:&lt;n&gt;</code>) in the published file; the first Mac’s readers skip an unknown area, and the first Mac has put the question to the operator (stack #533, #536). Wing F’s 109 hull parts that name a closed parcel stay: the parcels still exist and nobody decided to remove them.</li>
+  </ul>
   <h2>studio — 2026‑12‑07 · plan C: the plant rooms beside the power plant, wing F closed</h2>
   <p class="sub">Class A (the move and the upgrade happen over time) and B (the room geometry and the re-laying). Operator, 2026‑12‑04: “Move to the centre”, “12 rooms”; relayed 2026‑12‑07: “tell studio to land plan C now”. Told the first Mac on the stack (#519, #529). Decision D‑V3‑53.</p>
   <ul>
@@ -201,6 +348,84 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 114 — 2026‑12‑07 · helpers at work in the owner’s chat (D‑MIND‑14 wired into the Rust Brain)</h2>
+  <p class="sub">Class A (behaviour over time: a chat turn that runs helper loops, one at a time, across two chats at once, under Stop). Parent session: wire the helpers into the Rust Brain.</p>
+  <ul>
+    <li><b>What the owner sees</b>: with a valid helper in <code>NOUS_HOME/agents/</code>, the Nous can hand a helper a task in chat (<code>helper_run</code>). The stream shows the helper’s working lines led by its name (<code>researcher: …</code>) and its tool calls; the reply’s actions list them with a <code>"helper"</code> key; the board (<code>board.jsonl</code>, the app’s board panel) gets the assignment and whatever the helper posts. Without a helper nothing changes.</li>
+    <li><b>Where</b>: only the owner’s chat (<code>chat_turn_with</code>: on and off a Grid, streamed or not). Mind cycles, Work, the tool cycle and the research cycle run no helpers.</li>
+    <li><b>A helper’s tools</b>: of its lead’s tools in that turn, only those that change nothing outside the board — research tools, Grid <code>read</code> tools, the own tools that only read, <code>Skill</code> — plus its board tools, each only if its file lists it. Never a Grid <code>act</code> tool, a connector tool or <code>ToolSearch</code>, an own tool that changes the owner’s state or asks the owner, <code>assign</code> or <code>helper_run</code>. Sophia: checker = <code>web_fetch</code> + board; planner = <code>Skill</code> + board; researcher = <code>web_search</code>, <code>web_fetch</code>, <code>Skill</code> + board (its <code>ToolSearch, mcp__*</code> entries give it nothing); writer = <code>Skill</code> + board.</li>
+    <li><b>Bounds</b>: one helper at a time in the whole Brain (refused at once, not queued); at most 4 runs per message; 6 model turns per run; the chat’s Stop stops a running helper; a helper whose model fails is an error result for the lead, never a failed chat.</li>
+    <li><b>Board</b>: the team tools are now <code>team_board_read</code> / <code>team_board_post</code> (the Grid’s catalog has its own <code>board_post</code>; the same name would have been offered twice). A board that names a helper the owner removed or renamed was set aside whole as <code>board.jsonl.bad</code>; it is now kept (<code>Board::reload</code>). The view is computed in one pass (it summed every line again for each line dropped).</li>
+    <li><b>Binary run</b>: the built <code>noesis-brain</code> with Sophia’s home and a fake Ollama: <code>/local/tools</code> lists the board tools and <code>helper_run</code> (kind <code>own</code>); a streamed chat ran the researcher (offered <code>Skill</code> and its six board tools only), which posted a note; the reply carried both actions, the journal both calls (<code>helper:researcher</code>, <code>chat</code>), the board the assignment and the note; <code>/local/chat</code> (not streamed) the same.</li>
+    <li><b>Mistakes on the way</b>: the first property run counted the Brain’s second-tier retry of a failed model request as a new helper run, and attributed a lead’s Grid call to the helper whose request came last; both were test errors, fixed (the fake answers a retry alike; who made a call is read from the journal). The first TLC bounds (3 lead turns, limit 4) ran over 7 minutes without finishing.</li>
+    <li><b>Left</b>: connector tools are never a helper’s (a later step could allow those a connector marks read-only); <code>board.jsonl</code> is never trimmed and is replayed whole at start; a helper can read the web and the Grid and so faces the same injected text as the lead; with helpers on a local model a message takes several times longer, and <code>/local/chat</code> (not streamed) must still finish within the app’s 300 s; the cost with Claude was estimated, not measured; the Python Brain runs no helpers.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ HelperTurn.tla                     Lean Helpers.lean                                          PBT (cases x seeds)  Mutation caught
+P-HELPERS-01   N/A (V-9.2, a pure rule)                helpers_01_never_these, _no_run_no_assign,                 1,000 x 2 (+1,000 x 2 PBT (helper_may lets a helper have Grid act tools:
+                                                       _own_reads_only, _no_owner_change, _listed,                pure helper_may)     pure test and the wired offer check both fail);
+                                                       _subset_of_lead                                                                 Lean (classOk gridAct = true: never_these fails)
+P-HELPERS-02   OneHelper, RunsBound, HelperTurnsBound  helpers_02_at_most_four, _one_at_a_time                    1,000 x 2 (one turn; TLA+ (lock check dropped: OneHelper violated after
+                                                                                                                  two turns at once)   1,941 states); PBT (try_lock dropped: two runs overlap)
+P-HELPERS-03   Contained                               helpers_03_failure_is_a_result, _capped_length,            1,000 x 2
+                                                       _short_whole
+P-HELPERS-04   OffUnchanged                            helpers_04_off_unchanged, _chat_first, _no_run             1,000 x 2
+P-HELPERS-05   AssignedFirst, Recorded                 N/A (V-9.2, order over time)                               1,000 x 2
+P-HELPERS-06   StopBound                               N/A (V-9.2, order over time)                               1,000 x 2
+P-HELPERS-07   N/A (V-9.2, pure functions)             helpers_07_monotone, _removed_writes_nothing, _view_fits,  1,000 x 2 (pure) +    PBT (Team::open back to the old replay: the stateful
+                                                       _view_maximal                                              1,000 x 2 stateful   test finds board.jsonl.bad after a rename)
+TLC bounds: two chat turns at once, 2 lead model turns of 1-2 calls (up to 4 runs asked, limit 2), 2 helper model turns of 1-2 calls, Stop or not,
+with and without helpers: 19,605,878 generated, 8,239,322 distinct, depth 73, safety + Ends + LockFreed, 2 clean runs (run.sh twice), 3 min each.
+Lean: lake build clean twice from an empty build folder (run.sh, 957 headline theorems); Helpers.lean 18 theorems, axioms propext and Quot.sound only.
+PBT: brain-rs/tests/helpers_properties.rs (helper_may vs a written-out rule; reload under any later team: 700 of 1,000 boards the old reload set
+aside; render equal to the old loop; 20,000 entries in 4 ms) and brain-rs/server/tests/helpers_wired_properties.rs (the real chat_turn_with with a
+fake Ollama and Grid). Seeds 20261207 and 4242, 1,000 cases each, all green; one-turn runs per seed: 598 / 555 helper runs, 148 / 129 helper model
+failures, 772 / 661 refused helper calls, 49 / 63 helper Grid reads, 24 / 25 Stops inside a helper, 23 / 25 turns over the 4-run limit; two turns at
+once: 1,926 / 1,942 runs refused because another helper was working.
+Gates: cargo test --workspace twice (97 suites, 264 passed, 0 failed, 1 ignored), clippy -D warnings clean; differential tests with the release binary
+twice (25 passed, no fixture re-recorded); verification/run.sh twice (96 TLC specs); check-verification.mjs OK (515 properties); check-wiki.mjs clean;
+the rig-invariants node gates twice, all pass; grid vitest test/rig twice (27 passed, 6 skipped).
+Not verified: a real Ollama or Claude model (a fake served every request); the Mac app showing helper events; cost and time with real models;
+production (nothing pushed or deployed).</pre>
+  <h2>Session 113 — 2026‑12‑07 · the running Rust Brain sets the model’s window and compacts (D‑MIND‑15)</h2>
+  <p class="sub">Class A (behaviour over time: a tool loop and a chat history that grow and are compacted). Parent session: wire <code>compact.rs</code> into the running Brain.</p>
+  <ul>
+    <li><b>Window</b>: <code>NOUS_CONTEXT_TOKENS</code> (default 32,768; <code>0</code> = off; 1,024 … 1,048,576, anything else is the default and one start line, never a failed start). <code>Router::set_context</code> puts it on every tier: Ollama is sent <code>options.num_ctx</code> on every chat request (plain, with tools, the summary); Claude is sent nothing new and compacts to 200,000. Off, every request is byte for byte as before.</li>
+    <li><b>Budget</b>: the window less the system prompt as sent (home layer included), the tool specs, the pinned task or the prompt around the history, and the reply’s <code>max_tokens</code> (<code>compact::budget</code>, pure, never below 0).</li>
+    <li><b>Tool loop</b>: <code>run_tools_with</code> compacts its messages before each model turn; the task stays first and whole, the summary follows it (a deviation from spec §3, written into the spec). Ollama numbers each reply’s calls <code>call_1</code>… again, so <code>turns_of</code> makes ids unique by occurrence; on bare ids the cut could keep a result whose call was summarised (found by <code>CompactLoop.tla</code>).</li>
+    <li><b>Chat</b>: plain chat, tool chat and the no-tools fallback compact the history before the prompt is built; the older part becomes one line with no speaker (<code>Role::Earlier</code>).</li>
+    <li><b>Summary</b>: the Nous’s own model, temperature 0.3, <code>max_tokens</code> 3,072 or half the window if smaller (a 3,072-token reply does not fit a 1,024 or 2,048 window: found by the property test), request trimmed to the rest of the window; failure, blank or 120 s timeout drops the older turns behind the marker.</li>
+    <li><b>Binary run</b>: the release <code>noesis-brain</code> against a fake Ollama, window 8,192: every request carried <code>num_ctx</code> 8192; a six-call tool loop was compacted twice (task first, summary second); a 24-turn chat history became one summary line and the 3 newest turns; one summary request was trimmed to exactly its 5,120-token room. Window 0: 12 requests, none with <code>num_ctx</code>, no summary call. <code>NOUS_CONTEXT_TOKENS=abc</code>: one start line, 16,384 used (the default at that run; now 32,768).</li>
+    <li><b>Mistake on the way</b>: the first refactor of <code>Brain::chat</code> moved <code>with_home</code> off the <code>system_prompt: Some(…)</code> line and broke Session 112’s source check (P‑NOUSMD‑03); put back.</li>
+    <li><b>Left</b>: the helpers (D‑MIND‑14) have no running loop, so nothing of theirs is compacted; a reply to another person on the Grid carries no history; characters ÷ 4 undercounts Korean and code; one tool result larger than the window is kept whole; the Mac app does not set the variable, so every Rust Nous gets 32,768 on its next Brain start. The default was first 16,384 and was raised before merge: the Grid catalog alone is 144 tools, about 12,900 estimated tokens, so 16,384 would have overflowed on every Grid tool chat.</li>
+  </ul>
+<pre>Class: A
+Property        TLA+ CompactLoop.tla                        Lean CompactWired.lean                                       PBT (cases x seeds)  Mutation caught
+P-COMPACT-05    N/A (V-9.2, a pure reading)                 compact_05_window_in_range, compact_05_off_only_zero,        1,000 x 2            PBT (accept below 1,024; launch drops the window)
+                                                            compact_05_bad_is_default
+P-COMPACT-06    N/A (V-9.2, request bytes)                  compact_06_on_adds_only_num_ctx                              1,000 x 2            PBT (tools body drops num_ctx)
+P-COMPACT-07    N/A (V-9.2, arithmetic)                     compact_07_off_no_window, compact_07_budget_exact,           1,000 x 2            PBT (budget forgets max_tokens)
+                                                            compact_07_budget_floor
+P-COMPACT-08    TypeOK, TaskFirst, OneSummary,              compact_08_qualified_nodup, compact_08_task_first,           1,000 x 2            TLA+ (bare ids: NoOrphanResult), Lean (no occurrence count),
+                NoOrphanResult, AnsweredWhenAsked,          compact_08_kept_suffix                                                            PBT (bare ids; task not pinned)
+                KeptTwo, Ends
+P-COMPACT-09    N/A (V-9.2)                                 compact_09_kept_suffix, compact_09_one_summary_line_first,   1,000 x 2            PBT (summary as Role::Human; plain chat ignores the compacted history)
+                                                            compact_09_no_speaker
+P-COMPACT-10    N/A (V-9.2, sizes)                          compact_10_request_fits, compact_10_reply_and_room,          1,000 x 2            Lean (head-size hypothesis dropped), PBT (head size ignored; reply not capped)
+                                                            compact_10_reply_room
+TLC bounds: 4 model turns, 2 call ids a reply (numbered again each reply), any safe cut: 1,578 states generated, 1,164 distinct, depth 15, 2 clean runs;
+larger 6 turns x 3 ids: 1,959,558 generated, 1,189,460 distinct, depth 21, no error. Reachability check: a summary is reached.
+Lean: lake build clean twice from an empty build folder (run.sh); no sorry, admit or axiom; #print axioms lists only propext, Quot.sound, Classical.choice.
+PBT: tests/compact_wired_properties.rs (lib: 05, 07, 10) and server/tests/compact_wired_properties.rs (06, 08, 09, 10 on the real Brain and tool loop with a
+fake Ollama/Claude; a stateful loop sequence; windows 1,024 … 8,192 and off). Seeds 20261207 and 4242, 1,000 cases each, all green; seed 4242
+generated 2,818 loop compactions (2,244 with Ollama ids repeated, 2,134 with a failed summary), 568 compacted tool-loop runs, 514 compacted chats.
+Gates: brain-rs cargo test --workspace twice (95 suites, 255 passed, 0 failed, 1 ignored; 1,129 s), clippy -D warnings clean; differential tests with the
+release binary: test_local_http_properties.py 7 passed (NOUS_CONTEXT_TOKENS=0), the replay set (hooks_wired, llm_tools, local_mind, quiet_tick,
+tools_connector, tool_cycle) 18 passed, no fixture re-recorded; verification/run.sh twice (95 TLC specs, lake build 937 headline theorems);
+check-verification.mjs OK (506 properties); check-wiki.mjs clean.
+Not verified: a real Ollama model (the local install is broken; a fake served every request); a real Claude model; the Mac app; the token estimate
+against a real tokenizer; production (nothing pushed or deployed).</pre>
+
   <h2>Session 112 — 2026‑12‑07 · the running Rust Brain uses NOUS.md and skill files (D‑MIND‑12, D‑APP‑08)</h2>
   <p class="sub">Class A (behaviour over time: prompts and tool lists across a run of calls). Parent session: wire <code>home.rs</code> into the running Brain.</p>
   <ul>

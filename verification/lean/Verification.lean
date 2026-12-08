@@ -59,6 +59,7 @@ import Verification.NousHomeApp
 import Verification.NousHomeWired
 import Verification.Board
 import Verification.Compact
+import Verification.CompactWired
 import Verification.ToolWire
 import Verification.ToolCycle
 import Verification.AppDownload
@@ -133,7 +134,10 @@ import Verification.SystemGrid
 import Verification.BrainWait
 import Verification.ToolNote
 import Verification.ChatResearch
+import Verification.WebSearch
+import Verification.AppLife
 import Verification.OperatorServices
 import Verification.SystemOps
 import Verification.WikiTables
 import Verification.Embedded
+import Verification.Helpers

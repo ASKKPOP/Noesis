@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from hypothesis import HealthCheck, given, seed, settings
+from hypothesis import HealthCheck, example, given, seed, settings
 from hypothesis import strategies as st
 
 from noesis_brain.llm.types import LLMResponse, ToolCall
@@ -235,10 +235,35 @@ def _home(text: str | None) -> tempfile.TemporaryDirectory:
 APPLIED = {"add": 0, "remove": 0, "refused": 0}
 REFUSED: set[str] = set()  # each refusal class seen
 
+# One conversation that reaches every outcome on every run, whatever the seed: each refusal in the spec's
+# order, then an add and a remove the owner confirms. The generated cases still run in full; this only
+# makes the coverage check below independent of the seed (a seed once missed PACKAGE_ERR).
+_EVERY_OUTCOME_FILE = json.dumps({"mcpServers": {"github": {"command": "uvx"}}})
+_EVERY_OUTCOME_TURNS = [
+    ("hello", True, [("my_connector_add", call)]) for call in (
+        {"name": "Bad Name", "package": "pkg"},                                 # NAME_ERR
+        {"name": "github", "package": "pkg"},                                   # already
+        {"name": "new-one"},                                                    # ONE_ERR
+        {"name": "new-one", "package": " "},                                    # PACKAGE_ERR
+        {"name": "new-one", "package": "pkg", "args": ["-v"]},                  # ARGS_WITH_PACKAGE
+        {"name": "new-one", "command": " "},                                    # COMMAND_ERR
+        {"name": "new-one", "command": "npx", "args": "--stdio"},               # ARGS_ERR
+        {"name": "new-one", "package": "pkg", "secrets": ["github_token"]},     # SECRETS_ERR
+        {"name": "new-one", "package": "pkg", "allow": [" "]},                  # ALLOW_ERR
+    )
+] + [
+    ("hello", True, [("my_connector_remove", {"name": "nope"})]),              # REMOVE_ERR
+    ("hello", True, [("my_connector_add", {"name": "new-one", "package": "pkg"})]),
+    (YES, True, []),                                                            # add applied
+    ("hello", True, [("my_connector_remove", {"name": "github"})]),
+    (YES, True, []),                                                            # remove applied
+]
+
 
 @seed(SEED)
 @SETTINGS
 @given(_file, st.lists(_turn, min_size=1, max_size=8))
+@example(_EVERY_OUTCOME_FILE, _EVERY_OUTCOME_TURNS)
 def test_p_chatconn_01_only_the_owner_s_yes_changes_a_connector(text: str | None, turns: list[tuple]) -> None:
     with _home(text) as home:
         names = _names(text)

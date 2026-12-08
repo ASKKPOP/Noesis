@@ -57,7 +57,8 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
 
 ## Known follow-ups
 
-- The Grid's system-map still reports a `steward` surface ("Steward Console" on /system-map and /portal/status);
-  changing it changes that API's shape.
-- `scripts/backup-mysql.sh` (old) can be deleted once nothing calls it.
+- Done 2026-12-07 (PR 415): the system-map surface is `surfaces.admin` ("Admin site"), renamed from `steward`;
+  old `scripts/backup-mysql.sh` deleted; prod build cache pruned (6.06 GB), but the next deploy rebuilt 5.0 GB
+  and disk went back to 80%: ~5 GB is one deploy's working cache, not waste. Do not prune it for space; the
+  space that comes back is old rollback tags (weekly prune, after 7 days).
 - `system_operators` is empty on prod: add system users on System users (super users only).

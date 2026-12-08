@@ -157,11 +157,35 @@ final class AppModel: ObservableObject {
         signal(SIGTERM, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
         source.setEventHandler { [weak self] in
-            self?.quit()
+            self?.happened(.terminating)
             exit(0)
         }
         source.resume()
         termination = source
+    }
+
+    private var life = AppLife.State()
+
+    /// The app opened, quit, or its window opened or closed (P-BGRUN-02): the work runs for the app's whole life.
+    func happened(_ event: AppLife.Event) {
+        let (state, steps) = AppLife.next(life, event)
+        life = state
+        for step in steps {
+            switch step {
+            case .startWork: startWork()
+            case .quit: quit()
+            }
+        }
+    }
+
+    private func startWork() {
+        // A configuration path may be given on the command line.
+        if let path = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") }) {
+            useConfig(at: path)
+        }
+        Task { await restoreAccount() }
+        Task { await keepAlive() }
+        Task { await localAI.watch { self.settings.ollamaHost } }
     }
 
     var api: BrainAPI { BrainAPI(port: settings.httpPort, secret: secret) }
@@ -265,7 +289,7 @@ final class AppModel: ObservableObject {
 
     /// Quitting leaves the Nous running in the background unless the setting says otherwise (D-APP-12); a Brain
     /// that was stopped stays stopped.
-    func quit() {
+    private func quit() {
         quitting = true
         if settings.keepNousRunningAfterQuit, settings.keepBrainRunning, brain.isRunning {
             brain.detach()
@@ -285,7 +309,7 @@ final class AppModel: ObservableObject {
 
     /// Called once when the app opens: bring the Brain back if it was left running, and
     /// keep watching the local model server.
-    func keepAlive() async {
+    private func keepAlive() async {
         guard !watching else { return }
         watching = true
         if settings.keepBrainRunning, !brain.isRunning {

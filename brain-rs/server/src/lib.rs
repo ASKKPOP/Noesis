@@ -21,6 +21,7 @@ pub mod conversation;
 pub mod env;
 pub mod grid;
 pub mod grid_tools;
+pub mod helpers;
 pub mod home;
 pub mod hooks;
 pub mod http;

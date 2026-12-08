@@ -36,7 +36,7 @@ const MAP = {
     surfaces: {
         grid: item('up', 'world running'),
         portal: item('up', 'no applications'),
-        steward: item('up', 'reads the Grid'),
+        admin: item('up', 'reads the Grid'),
         brain: item('empty', 'no Brains registered'),
     },
     institutions: {
@@ -87,6 +87,9 @@ describe('StatusPage', () => {
         expect(screen.getByText('1d 1h')).toBeTruthy();
         expect(screen.getByText('infant').parentElement?.textContent).toBe('infant2');
         expect(screen.queryByText(/Phase 22/)).toBeNull();
+        // The retired Steward console is listed as the admin site (D-SITE-03).
+        expect(screen.getByText('Admin site')).toBeTruthy();
+        expect(screen.queryByText(/Steward/)).toBeNull();
     });
 
     it('says the Grid is not answering when every read fails', async () => {

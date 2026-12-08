@@ -329,6 +329,11 @@ pub struct Brain {
     pub chat_action_log: Mutex<Vec<Value>>,
     /// D-MIND-16 / port piece P3: the Grid this Nous lives in (token, HTTP, the Grid's tick), or none.
     pub grid: std::sync::OnceLock<std::sync::Arc<crate::grid::GridLink>>,
+    /// D-MIND-14: the helpers of `NOUS_HOME/agents/` and their board, set at start only when there is a valid
+    /// helper; unset, a chat turn is exactly as before (P-HELPERS-04).
+    pub team: std::sync::OnceLock<Mutex<crate::board::Team>>,
+    /// Held while a helper runs: one at a time in the whole Brain (P-HELPERS-02).
+    pub helper_running: tokio::sync::Mutex<()>,
 }
 
 impl Brain {
@@ -366,6 +371,8 @@ impl Brain {
             hooks: std::sync::OnceLock::new(),
             tools: std::sync::OnceLock::new(),
             grid: std::sync::OnceLock::new(),
+            team: std::sync::OnceLock::new(),
+            helper_running: tokio::sync::Mutex::new(()),
             chat_stop: AtomicBool::new(false),
             pending_setting: Default::default(),
             pending_connector: Default::default(),
@@ -457,7 +464,9 @@ impl Brain {
             input.location = &location;
             build_system_prompt(&input)
         };
-        let prompt = chat::prompt(&self.nous.psyche.name, &request.history, &request.text);
+        let fixed = [self.with_home(&system), chat::prompt(&self.nous.psyche.name, &[], &request.text)];
+        let history = self.chat_history(&request.history, &fixed.each_ref().map(String::as_str), CHAT_MAX_TOKENS).await;
+        let prompt = chat::prompt(&self.nous.psyche.name, &history, &request.text);
         let options = Options {
             system_prompt: Some(self.with_home(&system)),
             temperature: CHAT_TEMPERATURE,
@@ -480,6 +489,16 @@ impl Brain {
             }
         }
         ChatAnswer::Reply(reply_text)
+    }
+
+    /// A chat's history as its prompt shows it (D-MIND-15, P-COMPACT-09): with a context window, compacted against
+    /// what the window leaves beside `fixed` (the system prompt as sent, the prompt without history, the tool
+    /// specs) and the reply's `max_tokens`; without one, as the app sent it.
+    pub(crate) async fn chat_history(&self, history: &[(chat::Role, String)], fixed: &[&str], max_tokens: i64) -> Vec<(chat::Role, String)> {
+        let Some(window) = self.llm.window() else { return history.to_vec() };
+        let budget = noesis_brain::compact::budget(window, fixed, max_tokens.max(0) as usize);
+        let summarise = |prompt: String| crate::compact::summarise(&self.llm, prompt);
+        crate::compact::compact_history(history, budget, noesis_brain::compact::summary_room(window), crate::compact::SUMMARY_TIMEOUT, summarise).await
     }
 
     /// `_chat_grid_tools`: the Grid catalog's tools, or none off a Grid, when the catalog cannot be
@@ -505,12 +524,16 @@ impl Brain {
         };
         let connectors = self.connectors.get().map(|c| c.session());
         let tools = crate::own_tools::ChatTools { own, research: self.tools.get().cloned(), grid: self.chat_grid_tools(&tick).await, connectors };
+        // with helpers, the board's tools and `helper_run` after the chat's (D-MIND-14)
+        let lead = self.team.get().map(|team| crate::helpers::lead_specs(&team.lock().unwrap_or_else(|p| p.into_inner()), &tools));
+        let fixed = crate::tool_loop::FixedTools { specs: lead.unwrap_or_default(), answers: Vec::new() };
+        let offered: &dyn ToolSet = if self.team.get().is_some() { &fixed } else { &tools };
         // as the tool loop offers them: the home's `Skill` first when it has a skill (P-SKILLFILE-04)
-        let list = crate::tool_loop::WithSkill::new(self, &tools)
+        let list = crate::tool_loop::WithSkill::new(self, offered)
             .specs()
             .into_iter()
             .map(|s| {
-                let kind = tools.kind(&s.name);
+                let kind = crate::helpers::kind(&tools, &s.name);
                 Value::Object(vec![("name".into(), Value::Str(s.name)), ("kind".into(), Value::Str(kind)), ("description".into(), Value::Str(s.description))])
             })
             .collect();
@@ -704,44 +727,77 @@ impl Brain {
         });
         let connectors = self.connectors.get().map(|c| c.session());
         let sent = grid.as_ref().map(|g| g.sent.clone()).unwrap_or_default();
-        let to_grid: Mutex<(usize, Vec<Value>)> = Mutex::new((0, Vec::new())); // requests seen, tool_used actions
+        let to_grid: Arc<Mutex<(usize, Vec<Value>)>> = Arc::default(); // requests seen, tool_used actions
         let research = self.tools.get().cloned();
         let has_research = research.is_some();
-        let tools = crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan, propose }, research, grid, connectors };
-        let user = chat::tool_prompt(&self.nous.psyche.name, &request.history, &request.text, on_grid);
+        let tools = Arc::new(crate::own_tools::ChatTools { own: crate::own_tools::OwnTools { brain: self.clone(), tick, ask, plan, propose }, research, grid, connectors });
         let plain_system = system.clone();
         let system = if on_grid { format!("{system}{}", chat::tools_note(&self.grid_name)) } else { format!("{system}{}", chat::OWN_TOOLS_NOTE) };
         let system = format!("{system}{}{}{}", if has_research { chat::RESEARCH_NOTE } else { "" }, chat::RECAP_NOTE, if streamed { chat::PLAN_NOTE } else { "" });
         let system = format!("{system}{}", self.connectors.get().map(|c| c.section()).unwrap_or_default());
         let (stop_brain, stop_asked) = (self.clone(), asked.clone());
-        let should_stop = move || stop_brain.chat_stop.load(std::sync::atomic::Ordering::SeqCst) || !lock(&stop_asked).is_empty();
+        let should_stop: Arc<dyn Fn() -> bool + Send + Sync> =
+            Arc::new(move || stop_brain.chat_stop.load(std::sync::atomic::Ordering::SeqCst) || !lock(&stop_asked).is_empty());
+        let journal_dir = self.data_dir.clone();
+        let ran = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        // every call as it ends, the lead's (`None`) and its helpers' alike: (name, refused, helper)
+        let log: crate::helpers::CallLog = Arc::default();
+        let record: crate::helpers::Record = {
+            let (ran, to_grid, log) = (ran.clone(), to_grid.clone(), log.clone());
+            Arc::new(move |c: crate::tool_loop::Call<'_>, helper: Option<&str>| {
+                ran.store(true, std::sync::atomic::Ordering::SeqCst);
+                let now = sent.load(std::sync::atomic::Ordering::SeqCst);
+                let mut mirrored = lock(&to_grid);
+                if now != mirrored.0 {
+                    mirrored.0 = now;
+                    mirrored.1.push(tool_used(c.tool, c.output_sha256, c.is_error));
+                }
+                drop(mirrored);
+                lock(&log).push((crate::tool_loop::name_text(c.tool), c.is_error, helper.map(str::to_string)));
+                if let Some(dir) = &journal_dir {
+                    let who = helper.map_or_else(|| "chat".to_string(), |h| format!("helper:{h}"));
+                    crate::journal::record(dir, journal_tick(), &who, c.tool, c.input, c.output_sha256, c.is_error);
+                }
+            })
+        };
+        // D-MIND-14: with helpers, the lead is offered the team board and `helper_run` after its chat tools
+        let lead = self.team.get().map(|_| {
+            crate::helpers::LeadTools(Arc::new(crate::helpers::Turn {
+                brain: self.clone(),
+                tools: tools.clone(),
+                events: events.clone(),
+                should_stop: should_stop.clone(),
+                record: record.clone(),
+                tick: seen,
+                runs: Default::default(),
+            }))
+        });
+        let offered: &dyn crate::tool_loop::ToolSet = match &lead {
+            Some(lead) => lead,
+            None => &*tools,
+        };
+        let history = match self.llm.window() {
+            Some(_) => {
+                let specs = crate::compact::specs_text(&crate::tool_loop::ToolSet::specs(&crate::tool_loop::WithSkill::new(self, offered)));
+                let fixed = [self.with_home(&system), chat::tool_prompt(&self.nous.psyche.name, &[], &request.text, on_grid), specs];
+                self.chat_history(&request.history, &fixed.each_ref().map(String::as_str), Options::default().max_tokens).await
+            }
+            None => request.history.clone(),
+        };
+        let user = chat::tool_prompt(&self.nous.psyche.name, &history, &request.text, on_grid);
         let on_event = events.clone();
         let emit = move |e: Value| {
             if let Some(f) = &on_event {
                 f(e);
             }
         };
-        let journal_dir = self.data_dir.clone();
-        let ran = std::sync::atomic::AtomicBool::new(false);
-        let record = |c: crate::tool_loop::Call<'_>| {
-            ran.store(true, std::sync::atomic::Ordering::SeqCst);
-            let now = sent.load(std::sync::atomic::Ordering::SeqCst);
-            let mut mirrored = lock(&to_grid);
-            if now != mirrored.0 {
-                mirrored.0 = now;
-                mirrored.1.push(tool_used(c.tool, c.output_sha256, c.is_error));
-            }
-            drop(mirrored);
-            if let Some(dir) = &journal_dir {
-                crate::journal::record(dir, journal_tick(), c.tool, c.input, c.output_sha256, c.is_error);
-            }
-        };
+        let lead_record = |c: crate::tool_loop::Call<'_>| record(c, None);
         let hooks = crate::tool_loop::RunHooks {
             on_event: events.as_ref().map(|_| &emit as &(dyn Fn(Value) + Send + Sync)),
-            should_stop: Some(&should_stop),
-            on_call: Some(&record),
+            should_stop: Some(&*should_stop),
+            on_call: Some(&lead_record),
         };
-        let result = crate::tool_loop::run_tools_with(self, &self.llm, &tools, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await;
+        let result = crate::tool_loop::run_tools_with(self, &self.llm, offered, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await;
         // the Grid's audit chain gets the digests, also when the turn then fails
         let actions = std::mem::take(&mut lock(&to_grid).1);
         if let (Some(link), false) = (&link, actions.is_empty()) {
@@ -750,16 +806,21 @@ impl Brain {
         let result = match result {
             Ok(r) => r,
             // a model without tools talks on, and says so; only if nothing has run
-            Err(Failure::Llm(why)) if !ran.load(std::sync::atomic::Ordering::SeqCst) && why.contains(crate::llm::NO_TOOLS) => return self.chat_without_tools(request, plain_system).await,
+            Err(Failure::Llm(why)) if !ran.load(std::sync::atomic::Ordering::SeqCst) && why.contains(crate::llm::NO_TOOLS) => return self.chat_without_tools(request, &history, plain_system).await,
             Err(Failure::Llm(why)) => return (ChatAnswer::ModelFailed(why), Vec::new()),
             Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
         };
-        let actions: Vec<Value> = result
-            .calls
-            .iter()
-            .map(|(name, refused)| {
-                let kind = tools.kind(name);
-                Value::Object(vec![("tool".into(), Value::Str(name.clone())), ("kind".into(), Value::Str(kind)), ("refused".into(), Value::Bool(*refused))])
+        // every call of the turn in the order it ended, a helper's marked with its name (P-HELPERS-05); without
+        // helpers exactly `result.calls`
+        let actions: Vec<Value> = std::mem::take(&mut *lock(&log))
+            .into_iter()
+            .map(|(name, refused, helper)| {
+                let kind = crate::helpers::kind(&tools, &name);
+                let mut action = vec![("tool".into(), Value::Str(name)), ("kind".into(), Value::Str(kind)), ("refused".into(), Value::Bool(refused))];
+                if let Some(h) = helper {
+                    action.push(("helper".into(), Value::Str(h)));
+                }
+                Value::Object(action)
             })
             .collect();
         if on_grid {
@@ -790,9 +851,10 @@ impl Brain {
         (ChatAnswer::Reply(reply_text), actions)
     }
 
-    /// The plain chat of a model that cannot use tools: one reply, with `NO_TOOLS_NOTE` under it.
-    async fn chat_without_tools(&self, request: &ChatRequest, system: String) -> (ChatAnswer, Vec<Value>) {
-        let prompt = chat::prompt(&self.nous.psyche.name, &request.history, &request.text);
+    /// The plain chat of a model that cannot use tools: one reply, with `NO_TOOLS_NOTE` under it. `history` is
+    /// the tool chat's, already compacted for a larger prompt than this one (P-COMPACT-09).
+    async fn chat_without_tools(&self, request: &ChatRequest, history: &[(chat::Role, String)], system: String) -> (ChatAnswer, Vec<Value>) {
+        let prompt = chat::prompt(&self.nous.psyche.name, history, &request.text);
         let options = Options {
             system_prompt: Some(self.with_home(&system)),
             temperature: CHAT_TEMPERATURE,

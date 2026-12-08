@@ -127,7 +127,7 @@ describe('GridStationModel', () => {
 
 describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
     // a fake viz-rs module (jsdom has no WebGL2 and no /viz/ bundle); the real mount code runs
-    async function withBevy() {
+    async function withBevy(opts: { outside?: boolean } = {}) {
         // one fresh module registry, so the page and the fake share one orbital-bevy (another test resets modules)
         vi.resetModules();
         const { __testing } = await import('../orbital-bevy');
@@ -151,6 +151,10 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         };
         __testing.use({ module: async () => mod as never, webgl2: true });
         mockFetch(genesis);
+        if (opts.outside) {
+            // a person with no pass (pass/check 401): the map stays outside the border
+            vi.stubGlobal('fetch', vi.fn(async (u: string) => (u.includes('/api/v1/immigration/pass/check') ? { ok: false, status: 401, json: async () => ({}) } : route(u, genesis))));
+        }
         return { Model, genesis, calls, last: () => cbs[cbs.length - 1] };
     }
 
@@ -233,6 +237,22 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         await waitFor(() => expect(frame().style.visibility).toBe('hidden'));
         cleanup();
         expect(calls.slice(-2)).toEqual(['crew.close', 'paused:true']);
+    });
+
+    it('before the border, a picked room says its inside is shown past the border, not that nothing is built', async () => {
+        const { Model, genesis, last } = await withBevy({ outside: true });
+        render(<Model />);
+        await screen.findByTestId('wings');
+        await waitFor(() => expect(last()).toBeTruthy());
+        act(() => last().onReady());
+        act(() => last().onCrewReady(true));
+        await waitFor(() => expect(screen.getByTestId('grid-bevy').dataset.renderer).toBe('bevy'));
+        fromViewer({ source: 'noesis-grid-viewer', type: 'ready', grid: 'genesis', commit: genesis.commit, parcels: ['A-01-d1', 'A-02-d1'] });
+        const post = vi.spyOn(frame().contentWindow!, 'postMessage');
+        act(() => last().onCrewPick('A-02-d1')); // built or not, the border keeps it closed: nothing opens
+        await screen.findByText(/A-02-d1: what is inside is shown past the border\./);
+        expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'enter' }), expect.anything());
+        expect(screen.queryByText(/no room built here yet/)).toBeNull();
     });
 
     it('the map arrows (buttons and arrow keys) pan whichever renderer draws, and only the map (P-MAPCTL-03)', async () => {

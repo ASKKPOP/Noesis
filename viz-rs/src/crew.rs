@@ -1,6 +1,6 @@
 //! The Grid as the Grid Builder Crew built it (D-V3-46), drawn by Bevy (D-V3-45): the outside of
 //! the station — spine and its sections, the hub with its gravity generator, spokes, the twisted
-//! wings with one cell per parcel, the exterior city blocks. A port of the outside of the crew's
+//! wings with one cell per parcel, each wing's hull modules (crew_forms). A port of the outside of the crew's
 //! three.js viewer (`/grids/`, scene.js); rooms (interiors) stay in that viewer.
 //!
 //! Laid out by [`crate::crew_layout`] (the same code as the dashboard's crew-layout.ts). It lives in
@@ -9,10 +9,11 @@
 //! parcel cell tells the page its id ([`crate::scene::Host::crew_pick`]).
 
 use crate::crew_detail;
+use crate::crew_forms;
 use crate::geo;
 use crate::crew_grids::{aim_after, grid_target, ray_sphere, resolve_click, Click, GridTarget};
 use crate::crew_labels::{self, LabelBox};
-use crate::crew_layout::{self, cell_triangles, layout_crew, pick, pick_scene, station_ray, wing_point, CrewLayout, CrewModel, PickScene, V3};
+use crate::crew_layout::{self, cell_surface, layout_crew, pick, pick_scene, plant_point, station_ray, wing_point, CellIn, CrewLayout, CrewModel, PickScene, V3};
 use crate::scene::{basic, hex, lin, lines, points, Blend, Cmd, HostRes, Kit, MainCam, Spin};
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::RenderLayers;
@@ -219,10 +220,20 @@ pub fn pick_through(world: &mut World, id: &str) -> Option<String> {
     let c = world.resource::<Crew>();
     let (l, ps) = (c.layout.as_ref()?, c.picks.as_ref()?);
     let cell = l.parcels.iter().find(|p| p.id == id)?;
-    let a = &l.wings[cell.wing];
-    let side = wing_point(a, (cell.u0 + cell.u1) / 2.0, (cell.r_lo + cell.r_hi) / 2.0, a.w / 2.0);
-    let o = [side[0] + 50.0, side[1], side[2]];
-    pick(ps, o, [-1.0, 0.0, 0.0]).map(|k| l.parcels[k].id.clone())
+    let (o, d) = match cell.on {
+        CellIn::Wing(w) => {
+            let a = &l.wings[w];
+            let side = wing_point(a, (cell.u0 + cell.u1) / 2.0, (cell.r_lo + cell.r_hi) / 2.0, a.w / 2.0);
+            ([side[0] + 50.0, side[1], side[2]], [-1.0, 0.0, 0.0])
+        }
+        CellIn::Plant(m) => {
+            // at the middle of the room's +across side of its module, from 50 m out
+            let (pl, mid_r) = (l.plant.as_ref()?, (cell.r_lo + cell.r_hi) / 2.0);
+            let a = pl.modules[m].angle;
+            (plant_point(a, pl.xc, mid_r, pl.half_width + 50.0), [0.0, a.sin(), -a.cos()])
+        }
+    };
+    pick(ps, o, d).map(|k| l.parcels[k].id.clone())
 }
 
 /// Where a point of the station (its own coordinates) is in the world now (for tests).
@@ -347,20 +358,51 @@ fn tri_mesh(tris: &[[V3; 3]], colors: Option<&[[f32; 4]]>) -> Mesh {
     m
 }
 
-/// The 12 triangles of a box at `pos` with axes `basis` (columns) and full extents `size`.
-fn box_tris(pos: V3, basis: [V3; 3], size: V3, out: &mut Vec<[V3; 3]>) {
-    let corner = |sx: f64, sy: f64, sz: f64| -> V3 {
-        let mut p = pos;
-        for i in 0..3 {
-            p[i] += basis[0][i] * sx * size[0] / 2.0 + basis[1][i] * sy * size[1] / 2.0 + basis[2][i] * sz * size[2] / 2.0;
+/// Triangles as a flat-shaded mesh with a colour and a uv per corner.
+fn tri_mesh_uv(tris: &[[V3; 3]], colors: &[[f32; 4]], uv: &[[f32; 2]]) -> Mesh {
+    let mut m = tri_mesh(tris, Some(colors));
+    m.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv.to_vec());
+    m
+}
+
+/// Tubes of radius r along polylines (three's TubeGeometry along each wing corner), smooth normals.
+fn tube_mesh(lines: &[Vec<Vec3>], r: f32, sides: usize) -> Mesh {
+    let (mut pos, mut nor, mut idx) = (Vec::new(), Vec::new(), Vec::<u32>::new());
+    for pts in lines {
+        let n = pts.len();
+        if n < 2 {
+            continue;
         }
-        p
-    };
-    let c: Vec<V3> = (0..8).map(|k| corner(if k & 1 != 0 { 1.0 } else { -1.0 }, if k & 2 != 0 { 1.0 } else { -1.0 }, if k & 4 != 0 { 1.0 } else { -1.0 })).collect();
-    for q in [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]] {
-        out.push([c[q[0]], c[q[1]], c[q[2]]]);
-        out.push([c[q[0]], c[q[2]], c[q[3]]]);
+        let base = pos.len() as u32;
+        for i in 0..n {
+            let t = (pts[(i + 1).min(n - 1)] - pts[i.saturating_sub(1)]).normalize_or(Vec3::X);
+            // the frame turns with the radial direction off the spine (x), so the tube does not twist
+            let mut up = Vec3::new(0.0, pts[i].y, pts[i].z).normalize_or(Vec3::Y);
+            if up.cross(t).length_squared() < 1e-6 {
+                up = Vec3::X;
+            }
+            let b = t.cross(up).normalize();
+            let nn = b.cross(t);
+            for q in 0..=sides {
+                let ang = q as f32 / sides as f32 * 2.0 * PI;
+                let d = nn * ang.cos() + b * ang.sin();
+                pos.push((pts[i] + d * r).to_array());
+                nor.push(d.to_array());
+            }
+        }
+        let ring = (sides + 1) as u32;
+        for i in 0..(n - 1) as u32 {
+            for q in 0..sides as u32 {
+                let a = base + i * ring + q;
+                let b2 = a + ring;
+                idx.extend_from_slice(&[a, b2, a + 1, a + 1, b2, b2 + 1]);
+            }
+        }
     }
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nor)
+        .with_inserted_indices(Indices::U32(idx))
 }
 
 // ── textures (the crew viewer's procedural canvases) ──────────────────────────
@@ -400,21 +442,120 @@ fn panel_texture(base: u32, seed: i64) -> Image {
     }
     rgba_image(n, n, d, true)
 }
-/// The window band along a wing's side: a row per deck, a column per section; a built parcel is lit
-/// (scene.js windowTexture). Row 0 is the floor side (deck 1), as the side strips' UVs expect.
-fn window_texture(a: &crew_layout::WingLayout, lit: &std::collections::HashSet<(u32, u32)>, infra: bool) -> Image {
-    let (w, h) = (1024u32, 32 * a.decks);
-    let row_h = h as f64 / a.decks as f64;
-    let mut d = vec![0u8; (w * h * 4) as usize];
-    for y in 0..h {
-        for x in 0..w {
-            let o = ((y * w + x) * 4) as usize;
-            d[o..o + 4].copy_from_slice(&[0x5d, 0x65, 0x72, 255]);
-            let col = (x / 8) as i64;
-            over(&mut d[o..o + 4], [0.0; 3], 0.05 + 0.08 * hashi(col * 16, 1, 2, 3));
+/// Each wing's own hull skin (scene.js SKIN, builder EXTERIOR.md): white plating on the home and office wings,
+/// weathered dark on the cargo wing, gunmetal on the workshop wing, light grey on the plant wing.
+const SKIN: [(&str, u32); 6] = [("A", 0xe9e7e2), ("B", 0xeeece8), ("C", 0x5e4d40), ("D", 0xdddbd6), ("E", 0x41464d), ("F", 0xd3d6d8)];
+/// One deck plating tile (m): 8 plates of 3 m along and across (scene.js DECK_TILE).
+const DECK_TILE: f64 = 24.0;
+/// The trim tube along each long corner of a wing (scene.js EDGE_R, m).
+const EDGE_R: f32 = 1.4;
+
+/// Deck plating for a wing's inner and outer faces (scene.js `deckTexture`): plates with seams, rivets, a
+/// walkway stripe, recessed channels round each plate, and on some plates slat vents, a hex hardpoint or a
+/// conduit channel. One tile is DECK_TILE m square.
+fn deck_texture(base: u32, seed: i64) -> Image {
+    const N: usize = 512;
+    const P: f64 = 64.0;
+    let b = [((base >> 16) & 255) as u8, ((base >> 8) & 255) as u8, (base & 255) as u8];
+    let mut d = vec![0u8; N * N * 4];
+    for px in d.chunks_mut(4) {
+        px.copy_from_slice(&[b[0], b[1], b[2], 255]);
+    }
+    // canvas fillRect: the pixels whose centres lie in [x, x + w) x [y, y + h)
+    let fill = |d: &mut [u8], x: f64, y: f64, w: f64, h: f64, rgb: [f64; 3], a: f64| {
+        let (x0, x1) = ((x - 0.5).ceil().max(0.0) as usize, ((x + w - 0.5).ceil().max(0.0) as usize).min(N));
+        let (y0, y1) = ((y - 0.5).ceil().max(0.0) as usize, ((y + h - 0.5).ceil().max(0.0) as usize).min(N));
+        for yy in y0..y1 {
+            for xx in x0..x1 {
+                let o = (yy * N + xx) * 4;
+                over(&mut d[o..o + 4], rgb, a);
+            }
+        }
+    };
+    const W: [f64; 3] = [255.0; 3];
+    const K: [f64; 3] = [0.0; 3];
+    for i in 0..8 {
+        for j in 0..8 {
+            let v = hashi(i, j, seed, 9);
+            fill(&mut d, i as f64 * P, j as f64 * P, P, P, if v > 0.5 { W } else { K }, 0.025 + 0.05 * (v - 0.5).abs());
         }
     }
-    let per = w as f64 / a.n as f64;
+    for i in 0..=8 {
+        let g = i as f64 * P;
+        fill(&mut d, g - 1.0, 0.0, 2.0, N as f64, K, 0.42);
+        fill(&mut d, 0.0, g - 1.0, N as f64, 2.0, K, 0.42);
+    }
+    for i in 0..8 {
+        for j in 0..8 {
+            for (dx, dy) in [(6.0, 6.0), (P - 6.0, 6.0), (6.0, P - 6.0), (P - 6.0, P - 6.0)] {
+                fill(&mut d, i as f64 * P + dx - 1.5, j as f64 * P + dy - 1.5, 3.0, 3.0, K, 0.35); // rivets
+            }
+        }
+    }
+    fill(&mut d, 0.0, 250.0, N as f64, 12.0, W, 0.07); // walkway stripe
+    for i in 0..8 {
+        for j in 0..8 {
+            let (v, x, y) = (hashi(i, j, seed, 13), i as f64 * P, j as f64 * P);
+            // the recessed channel round the plate (a 3 px outline on the rectangle inset 7 px)
+            fill(&mut d, x + 5.5, y + 5.5, P - 11.0, 3.0, K, 0.5);
+            fill(&mut d, x + 5.5, y + P - 8.5, P - 11.0, 3.0, K, 0.5);
+            fill(&mut d, x + 5.5, y + 8.5, 3.0, P - 17.0, K, 0.5);
+            fill(&mut d, x + P - 8.5, y + 8.5, 3.0, P - 17.0, K, 0.5);
+            if v < 0.22 {
+                for q in 0..4 {
+                    fill(&mut d, x + 14.0, y + 16.0 + q as f64 * 7.0, P * 0.45, 3.0, K, 0.55); // slat vent
+                }
+            } else if v < 0.36 {
+                // hex hardpoint (radius 6, a vertex on each side along x)
+                let (cx, cy, r) = (x + P - 9.0, y + P - 9.0, 6.0f64);
+                for yy in (cy - r).floor() as usize..=(cy + r).ceil() as usize {
+                    for xx in (cx - r).floor() as usize..=(cx + r).ceil() as usize {
+                        let (dx, dy) = ((xx as f64 + 0.5 - cx).abs(), (yy as f64 + 0.5 - cy).abs());
+                        if dy <= r * 3f64.sqrt() / 2.0 && 3f64.sqrt() * dx + dy <= r * 3f64.sqrt() && xx < N && yy < N {
+                            let o = (yy * N + xx) * 4;
+                            over(&mut d[o..o + 4], [20.0, 24.0, 30.0], 0.8);
+                        }
+                    }
+                }
+            } else if v < 0.5 {
+                fill(&mut d, x + 7.0, y + P / 2.0 - 2.0, P - 14.0, 4.0, K, 0.45); // conduit channel
+            }
+        }
+    }
+    rgba_image(N as u32, N as u32, d, true)
+}
+
+/// The armour seam tiles of the crust (scene.js CRUST_FS_COLOR in metres): white, darkened on the seams, so the
+/// block's tone (its vertex colour) shows through. Side: SIDE_TILE m; top: a TOP_TILE m grid.
+fn seam_texture(side: bool) -> Image {
+    const PX_M: f64 = 64.0;
+    let (tw, th) = if side { (crew_forms::SIDE_TILE[0], crew_forms::SIDE_TILE[1]) } else { (crew_forms::TOP_TILE, crew_forms::TOP_TILE) };
+    let (w, h) = ((tw * PX_M).round() as u32, (th * PX_M).round() as u32);
+    let mut d = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let (a, b) = ((x as f64 + 0.5) / w as f64 * tw, (y as f64 + 0.5) / h as f64 * th);
+            let dark = if side { crew_forms::side_seam(a, b) } else { crew_forms::top_seam(a, b) };
+            let c = Color::linear_rgb((1.0 - dark) as f32, (1.0 - dark) as f32, (1.0 - dark) as f32).to_srgba();
+            let g = (c.red * 255.0).round() as u8;
+            d.extend_from_slice(&[g, g, g, 255]);
+        }
+    }
+    rgba_image(w, h, d, true)
+}
+
+/// A wing's long side, one band per deck (scene.js `windowTexture` since D-V3-50: no windows): armour panels
+/// with seams, a conduit tray along each deck, and where a parcel is built a cool work-light strip and a pair of
+/// cyan status pips; a red marker pip at each parcel wall. Nothing here is glass. Row 0 is the floor side
+/// (deck 1), as the side strips' UVs expect; `n_at[d]` is deck d+1's parcel count (each deck cut to its plan).
+fn side_texture(n_at: &[u32], lit: &std::collections::HashSet<(u32, u32)>) -> Image {
+    let decks = n_at.len().max(1) as u32;
+    let (w, h) = (2048u32, 32 * decks);
+    let row_h = h as f64 / decks as f64;
+    let mut d = vec![0u8; (w * h * 4) as usize];
+    for px in d.chunks_mut(4) {
+        px.copy_from_slice(&[0x5d, 0x65, 0x72, 255]);
+    }
     let rect = |d: &mut Vec<u8>, x0: f64, y0: f64, rw: f64, rh: f64, rgb: [f64; 3], al: f64| {
         for y in (y0.floor().max(0.0) as u32)..((y0 + rh).ceil().min(h as f64) as u32) {
             for x in (x0.floor().max(0.0) as u32)..((x0 + rw).ceil().min(w as f64) as u32) {
@@ -423,25 +564,25 @@ fn window_texture(a: &crew_layout::WingLayout, lit: &std::collections::HashSet<(
             }
         }
     };
-    for p in 0..a.n {
-        for dk in 0..a.decks {
-            let y = dk as f64 * row_h + row_h * 0.3;
-            let on = lit.contains(&(p + 1, dk + 1));
-            let mut x = p as f64 * per + 3.0;
-            while x < (p + 1) as f64 * per - 3.0 {
-                let xi = x as i64;
-                let (rgb, al) = if on {
-                    if infra { ([235.0, 242.0, 255.0], 0.75 + 0.25 * hashi(xi, dk as i64, p as i64, 4)) } else { ([255.0, 196.0 + 30.0 * hashi(xi, dk as i64, 1, 5), 120.0], 0.7 + 0.3 * hashi(xi, dk as i64, p as i64, 6)) }
-                } else if dk == 0 && hashi(xi, dk as i64, p as i64, 7) < 0.12 {
-                    ([120.0, 150.0, 190.0], 0.55)
-                } else {
-                    ([20.0, 26.0, 36.0], 1.0)
-                };
-                rect(&mut d, x, y, 2.0, row_h * 0.4, rgb, al);
-                x += 3.5;
+    for i in (0..w).step_by(24) {
+        rect(&mut d, i as f64, 0.0, 24.0, h as f64, [0.0; 3], 0.05 + 0.08 * hashi(i as i64, 1, 2, 3));
+        rect(&mut d, i as f64, 0.0, 1.0, h as f64, [0.0; 3], 0.25);
+    }
+    for (dk, &n) in n_at.iter().enumerate() {
+        let n = n.max(1);
+        let (per, y) = (w as f64 / n as f64, dk as f64 * row_h);
+        for p in 0..n {
+            let x = p as f64 * per;
+            rect(&mut d, x, y + row_h * 0.58, per, row_h * 0.12, [20.0, 24.0, 30.0], 0.9); // the deck's conduit tray
+            if lit.contains(&(p + 1, dk as u32 + 1)) {
+                rect(&mut d, x + 6.0, y + row_h * 0.2, per - 12.0, 2.0, [225.0, 238.0, 255.0], 0.85); // work-light strip
+                for dx in [-6.0, 2.0] {
+                    rect(&mut d, x + per * 0.5 + dx, y + row_h * 0.36, 4.0, 4.0, [95.0, 212.0, 230.0], 0.95); // status pips
+                }
             }
+            rect(&mut d, x, y, 2.0, row_h, [0.0; 3], 0.6); // parcel wall
+            rect(&mut d, x + 3.0, y + 2.0, 3.0, 3.0, [255.0, 64.0, 64.0], 0.8); // marker pip
         }
-        rect(&mut d, p as f64 * per, 0.0, 1.0, h as f64, [0.0; 3], 0.6); // parcel wall
     }
     rgba_image(w, h, d, false)
 }
@@ -673,9 +814,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     let station = k.group(Some(root), Transform::from_xyz(-l.xm as f32, 0.0, 0.0));
     let rs = l.rs;
     let hull_tex = k.images.add(panel_texture(0xc4c8cf, 1));
-    let dark_tex = k.images.add(panel_texture(0x80868f, 2));
     let hull_mat = k.mats.add(StandardMaterial { base_color: hex(0xc9cdd4), base_color_texture: Some(hull_tex.clone()), metallic: 0.55, perceptual_roughness: 0.42, cull_mode: None, double_sided: true, ..default() });
-    let dark_mat = k.mats.add(StandardMaterial { base_color: hex(0x8a919c), base_color_texture: Some(dark_tex), metallic: 0.6, perceptual_roughness: 0.5, cull_mode: None, double_sided: true, ..default() });
     let hull = || mat(0xc4c8cf, 0.55, 0.42);
     let hull_dark = || mat(0x80868f, 0.6, 0.5);
     let truss = || mat(0x9aa1ab, 0.7, 0.38);
@@ -797,6 +936,26 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         }
     }
 
+    // the plant modules (crew plan C, scene.js): a panelled box beside the spine each, dark bands around
+    // it, and the links from the spine to its inner face
+    if let Some(pl) = &l.plant {
+        for m in &pl.modules {
+            let [e1, e2, e3] = m.basis;
+            let rot = Quat::from_mat3(&Mat3::from_cols(v(e1), v(e2), v(e3)));
+            let (len, th, w) = (m.size[0] as f32, m.size[1] as f32, m.size[2] as f32);
+            let mh = k.meshes.add(Cuboid::new(len, th, w).mesh().build());
+            let e = k.cmd.spawn((Mesh3d(mh), MeshMaterial3d(hull_mat.clone()), Transform::from_translation(v(m.center)).with_rotation(rot), RenderLayers::layer(LAYER))).id();
+            k.cmd.entity(station).add_child(e);
+            for &bx in &pl.bands {
+                let at = plant_point(m.angle, bx, (pl.r_in + pl.r_out) / 2.0, 0.0);
+                k.mesh(Some(station), Cuboid::new(1.2, th + 0.8, w + 0.8).mesh().build(), hull_dark(), Transform::from_translation(v(at)).with_rotation(rot));
+            }
+        }
+        for lk in &pl.links {
+            rod(k, station, v(lk.p0), v(lk.p1), (lk.width / 2.0) as f32, truss(), 8);
+        }
+    }
+
     // hub, the gravity generator ring, the hub's stiffening rings, nav lights at the ends
     cyl_x(k, station, l.hub.x0, l.hub.x1, l.hub.r, hull(), 64);
     ring_x(k, station, l.hub.gen_x, l.hub.gen_r, 2.4 * rs, glow(0xb48cff, 1.4));
@@ -808,17 +967,33 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         k.cmd.entity(e).insert(Nav(i as f32));
     }
 
-    // wings: panelled inner and outer hull faces, the window bands on both sides, foil end caps, ribs at the parcel walls
-    let built: std::collections::HashSet<(usize, u32, u32)> = l.parcels.iter().filter(|p| p.built).map(|p| (p.wing, p.section, p.deck)).collect();
+    // wings: inner and outer faces in each wing's hull skin, plated in metres; armour-banded long sides, foil end
+    // caps, ribs at the parcel walls, and a trim tube along each long corner so the wing reads as one finished hull
+    let mut trims: Vec<Vec<Vec3>> = Vec::new();
     for (wi, a) in l.wings.iter().enumerate() {
         let n = crew_layout::SHELL_SEG;
         let ring = |c: usize| -> Vec<Vec3> { a.shell.iter().map(|r| v(r[c])).collect() };
-        let along8 = |i: usize| i as f32 / n as f32 * 8.0;
-        put(k, strip_uv(&ring(0), &ring(1), move |i| [along8(i), 0.0], move |i| [along8(i), 1.0]), &hull_mat);
-        put(k, strip_uv(&ring(3), &ring(2), move |i| [along8(i), 0.0], move |i| [along8(i), 1.0]), &dark_mat);
-        let lit: std::collections::HashSet<(u32, u32)> = built.iter().filter(|b| b.0 == wi).map(|b| (b.1, b.2)).collect();
-        let wt = k.images.add(window_texture(a, &lit, a.zone == "infrastructure"));
-        let side_mat = k.mats.add(StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(wt.clone()), emissive: LinearRgba::rgb(1.25, 1.25, 1.25), emissive_texture: Some(wt), metallic: 0.4, perceptual_roughness: 0.5, cull_mode: None, double_sided: true, ..default() });
+        // scene.js wingDeck: a skinned wing gets its own plating; a wing not listed keeps the shared deck plating
+        let skin = SKIN.iter().find(|(id, _)| *id == a.id).map(|(_, c)| *c);
+        for (inner, r, c0, c1) in [(true, a.r_in, 0, 1), (false, a.r_out, 3, 2)] {
+            let (tex, color, metal, rough) = match skin {
+                Some(base) => (deck_texture(base, if inner { 21 } else { 22 }), Color::WHITE, 0.5, 0.45),
+                None if inner => (deck_texture(0xc4c8cf, 11), hex(0xc9cdd4), 0.55, 0.42),
+                None => (deck_texture(0x80868f, 12), hex(0x8a919c), 0.6, 0.5),
+            };
+            let m = k.mats.add(StandardMaterial { base_color: color, base_color_texture: Some(k.images.add(tex)), metallic: metal, perceptual_roughness: rough, cull_mode: None, double_sided: true, ..default() });
+            let along = move |i: usize| (i as f64 / n as f64 * r * a.span / DECK_TILE) as f32;
+            let across = (a.w / DECK_TILE) as f32;
+            put(k, strip_uv(&ring(c0), &ring(c1), move |i| [along(i), 0.0], move |i| [along(i), across]), &m);
+        }
+        trims.extend((0..4).map(ring));
+        // the long sides: the armour band of the crew viewer's design, no windows (D-V3-50; operator, 2026-12-07:
+        // "remove the box crust and window texture too", "just follow our design")
+        let mine = || l.parcels.iter().filter(move |p| p.on == CellIn::Wing(wi));
+        let n_at: Vec<u32> = (1..=a.decks).map(|dk| mine().filter(|p| p.deck == dk).map(|p| p.section).max().unwrap_or(a.n)).collect();
+        let lit: std::collections::HashSet<(u32, u32)> = mine().filter(|p| p.built).map(|p| (p.section, p.deck)).collect();
+        let st = k.images.add(side_texture(&n_at, &lit));
+        let side_mat = k.mats.add(StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(st.clone()), emissive: LinearRgba::rgb(1.25, 1.25, 1.25), emissive_texture: Some(st), metallic: 0.4, perceptual_roughness: 0.5, cull_mode: None, double_sided: true, ..default() });
         let along1 = |i: usize| i as f32 / n as f32;
         // v: 1 on the inner edge, 0 on the outer (floor) edge — image row 0 is deck 1, the floor side
         put(k, strip_uv(&ring(0), &ring(3), move |i| [along1(i), 1.0], move |i| [along1(i), 0.0]), &side_mat);
@@ -835,20 +1010,23 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
             }
         }
     }
+    let trim = || mat(0xd8dbe0, 0.7, 0.3);
+    k.mesh(Some(station), tube_mesh(&trims, EDGE_R, 12), trim(), Transform::default());
 
-    // parcels: one cell each, drawn only while picked (the hull and its window band show the parcels)
+    // parcels: one cell each, drawn only while picked
     c.cells.clear();
     for p in &l.parcels {
-        let a = &l.wings[p.wing];
         let m = StandardMaterial { base_color: Color::srgba(0.56, 0.9, 0.95, 0.0), emissive: LinearRgba::BLACK, unlit: true, alpha_mode: AlphaMode::Blend, cull_mode: None, double_sided: true, ..default() };
         let mh = k.mats.add(m);
-        let mesh = k.meshes.add(tri_mesh(&cell_triangles(a, p), None));
+        let mesh = k.meshes.add(tri_mesh(&cell_surface(l, p), None));
         let e = k.cmd.spawn((Mesh3d(mesh), MeshMaterial3d(mh.clone()), Transform::default(), RenderLayers::layer(LAYER))).id();
         k.cmd.entity(station).add_child(e);
         c.cells.push(Cell { mat: mh, glow: LinearRgba::BLACK });
     }
 
-    // spokes: shafts with stiffening rings, docking collars at both ends and two utility rails
+    // spokes: shafts with stiffening rings, docking collars at both ends and two utility rails; a trim lip at
+    // each end of every ring and collar (scene.js COLLAR_LIPS)
+    let mut lips: Vec<(Vec3, Vec3, f32)> = Vec::new();
     let spoke_mat = k.mats.add(StandardMaterial { base_color: hex(0xc9cdd4), base_color_texture: Some(hull_tex), metallic: 0.55, perceptual_roughness: 0.42, ..default() });
     for s in &l.spokes {
         let (p0, p1) = (v(s.p0), v(s.p1));
@@ -862,11 +1040,14 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         let mut t = cl;
         while t < len - cl * 0.6 {
             rod(k, station, p0 + d * (t - 1.1), p0 + d * (t + 1.1), r + 0.9, hull_dark(), 24);
+            lips.extend([(p0 + d * (t - 1.1), d, r + 0.9), (p0 + d * (t + 1.1), d, r + 0.9)]);
             t += step;
         }
         if cl > 0.0 {
-            rod(k, station, p0, p0 + d * (cl / 2.0), (s.width * 0.8) as f32, foil(), 24);
-            rod(k, station, p1 - d * (cl / 2.0), p1, (s.width * 0.8) as f32, foil(), 24);
+            let rc = (s.width * 0.8) as f32;
+            rod(k, station, p0, p0 + d * (cl / 2.0), rc, foil(), 24);
+            rod(k, station, p1 - d * (cl / 2.0), p1, rc, foil(), 24);
+            lips.extend([(p0, d, rc), (p0 + d * (cl / 2.0), d, rc), (p1 - d * (cl / 2.0), d, rc), (p1, d, rc)]);
         }
         if s.elevator {
             // a lit car running the shaft (scene.js CARS)
@@ -887,29 +1068,120 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         }
     }
 
-    // the wings' city crust: one mesh of blocks (shaded per block), one of roof lights
-    let mut tris = Vec::with_capacity(l.blocks.len() * 12);
-    let mut cols = Vec::with_capacity(l.blocks.len() * 36);
-    let mut lit_tris = Vec::new();
-    let mut lit_cols = Vec::new();
-    for b in &l.blocks {
-        box_tris(b.pos, b.basis, b.size, &mut tris);
-        let c = Color::srgb(b.shade[0] as f32, b.shade[1] as f32, b.shade[2] as f32).to_linear();
-        cols.extend(std::iter::repeat_n([c.red, c.green, c.blue, 1.0], 36));
-        if b.lit > 0.0 {
-            let n = b.basis[1];
-            let top = [b.pos[0] + n[0] * (b.size[1] / 2.0 + 0.05), b.pos[1] + n[1] * (b.size[1] / 2.0 + 0.05), b.pos[2] + n[2] * (b.size[1] / 2.0 + 0.05)];
-            box_tris(top, b.basis, [(b.size[0] * 0.6).min(2.5), 0.08, (b.size[2] * 0.6).min(2.5)], &mut lit_tris);
-            let k2 = b.lit as f32;
-            let lc = Color::srgb(k2, 0.82 * k2, 0.5 * k2).to_linear();
-            lit_cols.extend(std::iter::repeat_n([lc.red, lc.green, lc.blue, 1.0], 36));
+    if !lips.is_empty() {
+        let tc = Color::srgb_u8(0xd8, 0xdb, 0xe0).to_linear();
+        let list: Vec<crew_detail::DetailInstance> = lips
+            .iter()
+            .map(|&(p, d, r)| {
+                let e1 = d.any_orthonormal_vector();
+                let e3 = e1.cross(d);
+                let s = (r + 0.1) as f64;
+                let col = |e: Vec3| [e.x as f64 * s, e.y as f64 * s, e.z as f64 * s, 0.0];
+                let (a, b, c) = (col(e1), col(d), col(e3));
+                crew_detail::DetailInstance { prim: crew_detail::Prim::Box, fin: crew_detail::Finish::Plate, m: [a[0], a[1], a[2], 0.0, b[0], b[1], b[2], 0.0, c[0], c[1], c[2], 0.0, p.x as f64, p.y as f64, p.z as f64, 1.0], color: [tc.red as f64, tc.green as f64, tc.blue as f64] }
+            })
+            .collect();
+        let unit = TorusMeshBuilder { torus: Torus::new(0.92, 1.08), minor_resolution: 10, major_resolution: 48, angle_range: 0.0..=(2.0 * PI) }.build();
+        let refs: Vec<&crew_detail::DetailInstance> = list.iter().collect();
+        k.mesh(Some(station), merged(&unit, &refs), StandardMaterial { base_color: Color::WHITE, metallic: 0.7, perceptual_roughness: 0.3, ..default() }, Transform::default());
+    }
+
+    // the wings' hull modules (the crew viewer's design, D-V3-50; operator, 2026-12-07: "remove the box crust and
+    // window texture too", "just follow our design"): every exterior block on a dark standoff mount narrower than
+    // itself, and in it its wing's module form (crew_forms); wing E's halls and a block with no form are a
+    // chamfered armour body. No plain boxes, no roof lights.
+    {
+        // the crust (mounts and armour bodies), split by the seam tile its faces read: (triangles, colours, uvs)
+        type Faces = (Vec<[V3; 3]>, Vec<[f32; 4]>, Vec<[f32; 2]>);
+        let (mut sides, mut tops): (Faces, Faces) = Default::default();
+        let mut crust = |centre: V3, basis: [V3; 3], size: V3, rad: f64, seed: f64, col: [f32; 4]| {
+            let mut tris = Vec::new();
+            crew_forms::chamfer_box_tris(centre, basis, size, rad, &mut tris);
+            for t in tris {
+                let loc = t.map(|p| {
+                    let d = [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]];
+                    basis.map(|e| e[0] * d[0] + e[1] * d[1] + e[2] * d[2])
+                });
+                let (u, w) = ([0, 1, 2].map(|q| loc[1][q] - loc[0][q]), [0, 1, 2].map(|q| loc[2][q] - loc[0][q]));
+                let nm = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+                let len = (nm[0] * nm[0] + nm[1] * nm[1] + nm[2] * nm[2]).sqrt();
+                if len < 1e-12 {
+                    continue;
+                }
+                let nm = nm.map(|x| x / len);
+                let side = crew_forms::facade_uv(loc[0], nm, size, seed).0;
+                let f = if side { &mut sides } else { &mut tops };
+                f.0.push(t);
+                for p in loc {
+                    let uv = crew_forms::facade_uv(p, nm, size, seed).1;
+                    f.1.push(col);
+                    f.2.push([uv[0] as f32, uv[1] as f32]);
+                }
+            }
+        };
+        let mut forms: Vec<((crew_forms::FormPrim, bool), crew_detail::DetailInstance)> = Vec::new();
+        let lin = |c: V3| -> [f32; 4] {
+            let x = Color::srgb(c[0] as f32, c[1] as f32, c[2] as f32).to_linear();
+            [x.red, x.green, x.blue, 1.0]
+        };
+        for (i, b) in l.blocks.iter().enumerate() {
+            let a = &l.wings[b.wing];
+            let code = a.id.encode_utf16().next().unwrap_or(0) as i64;
+            let hh = |k: i64| hashi(i as i64, code, 5, k);
+            let [t, nrm, c] = b.basis;
+            let [bl, bh, bw] = b.size;
+            let foot = [0, 1, 2].map(|q| b.pos[q] - nrm[q] * bh / 2.0);
+            let at = |hgt: f64| [0, 1, 2].map(|q| foot[q] + nrm[q] * hgt);
+            let seed = (hh(38) * 997.0).floor();
+            crust(at(crew_forms::SKIRT_H / 2.0), b.basis, [(bl - 1.2).max(0.6), crew_forms::SKIRT_H, (bw - 1.2).max(0.6)], 0.15, seed, lin(crew_forms::MOUNT));
+            let form = crew_forms::block_form(&a.id, bl, bw, bh, &hh);
+            let mut parts: Vec<(crew_forms::FormPart, f64)> = Vec::new();
+            if a.id == "E" || form.is_empty() {
+                let hb = bh - crew_forms::SKIRT_H;
+                crust(at(crew_forms::SKIRT_H + hb / 2.0), b.basis, [bl, hb, bw], 0.5, seed, lin(crew_forms::armour_tone(&a.id, &hh)));
+                // what glows on the armour: vent grilles lit by the block's work, the edge strip under the top cut
+                parts.extend(crew_forms::facade_parts(bl, hb, bw, 0.5, b.lit).into_iter().map(|p| (p, crew_forms::SKIRT_H)));
+            }
+            parts.extend(form.into_iter().map(|p| (p, 0.0)));
+            for (pt, y0) in parts {
+                let p = [0, 1, 2].map(|q| foot[q] + t[q] * pt.c[0] + nrm[q] * (pt.c[1] + y0) + c[q] * pt.c[2]);
+                // unit primitive (axis y) -> the block frame: a cylinder lies along x, a disc stands on y
+                let (e1, e2, e3, s) = match pt.prim {
+                    crew_forms::FormPrim::Cyl | crew_forms::FormPrim::Cyl8 => (nrm, t, c, [pt.s[1], pt.s[0], pt.s[2]]),
+                    _ => (t, nrm, c, pt.s),
+                };
+                let m: crew_detail::M4 = [
+                    e1[0] * s[0], e1[1] * s[0], e1[2] * s[0], 0.0,
+                    e2[0] * s[1], e2[1] * s[1], e2[2] * s[1], 0.0,
+                    e3[0] * s[2], e3[1] * s[2], e3[2] * s[2], 0.0,
+                    p[0], p[1], p[2], 1.0,
+                ];
+                let col = lin(pt.col);
+                forms.push(((pt.prim, pt.glow), crew_detail::DetailInstance { prim: crew_detail::Prim::Box, fin: crew_detail::Finish::Plate, m, color: [col[0] as f64, col[1] as f64, col[2] as f64] }));
+            }
         }
-    }
-    if !tris.is_empty() {
-        k.mesh(Some(station), tri_mesh(&tris, Some(&cols)), StandardMaterial { base_color: Color::WHITE, metallic: 0.55, perceptual_roughness: 0.5, ..default() }, Transform::default());
-    }
-    if !lit_tris.is_empty() {
-        k.mesh(Some(station), tri_mesh(&lit_tris, Some(&lit_cols)), StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() }, Transform::default());
+        for (f, side) in [(&sides, true), (&tops, false)] {
+            if !f.0.is_empty() {
+                let tex = k.images.add(seam_texture(side));
+                k.mesh(Some(station), tri_mesh_uv(&f.0, &f.1, &f.2), StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(tex), metallic: 0.45, perceptual_roughness: 0.55, ..default() }, Transform::default());
+            }
+        }
+        let mut keys: Vec<(crew_forms::FormPrim, bool)> = Vec::new();
+        for (key, _) in &forms {
+            if !keys.contains(key) {
+                keys.push(*key);
+            }
+        }
+        for key in keys {
+            let list: Vec<&crew_detail::DetailInstance> = forms.iter().filter(|(k2, _)| *k2 == key).map(|(_, d)| d).collect();
+            let prim = match key.0 {
+                crew_forms::FormPrim::Box => Cuboid::new(1.0, 1.0, 1.0).mesh().build(),
+                crew_forms::FormPrim::Cyl | crew_forms::FormPrim::Disc => Cylinder::new(0.5, 1.0).mesh().resolution(24).build(),
+                crew_forms::FormPrim::Cyl8 => Cylinder::new(0.5, 1.0).mesh().resolution(8).build(),
+            };
+            let m = if key.1 { StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() } } else { StandardMaterial { base_color: Color::WHITE, metallic: 0.45, perceptual_roughness: 0.48, ..default() } };
+            k.mesh(Some(station), merged(&prim, &list), m, Transform::default());
+        }
     }
 
     // the structure detail: one merged mesh per (primitive, finish)
