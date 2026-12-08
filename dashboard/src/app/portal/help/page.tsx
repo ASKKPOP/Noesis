@@ -4,6 +4,7 @@
  */
 
 import Link from 'next/link';
+import { supportEmail } from '@/lib/help-content';
 
 const SECTIONS = [
     {
@@ -150,7 +151,7 @@ export default function HelpPage() {
                 letterSpacing: '0.04em',
                 opacity: 0.7,
             }}>
-                Need immediate help? Email us at support@noesis.ai
+                Need immediate help? Email us at {supportEmail}
             </p>
         </div>
     );
