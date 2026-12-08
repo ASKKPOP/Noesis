@@ -163,6 +163,9 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
     // CIVLIB-04 — curator compensation from the civic treasury, via the Phase 45 IRS
     // disburse flow (government_only). Auditable through GET /api/v1/irs/audit/:period
     // (reuses irs.disbursement_authorized/executed — no new allowlist entries).
+    // One transaction per curator, in order; each one's wei goes to that curator's own
+    // account (P-DISBURSE-05). A refusal part-way stops the run: the curators already paid
+    // keep their pay and `paid` says how many.
     app.post<{ Body: { rate_bios?: unknown } }>(
         '/api/v1/library/curators/pay',
         async (req, reply) => {
@@ -185,7 +188,7 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
                     grid_name: grid, legislation_ref_hash: sha256Hex(legislationRef), tick: t,
                 });
                 try {
-                    await irs.disburse({ gridName: grid, amountWei: rate, legislationRef, currentTick: t });
+                    await irs.disburse({ gridName: grid, recipientCivicDid: c.curator_civic_did, amountWei: rate, legislationRef, currentTick: t });
                 } catch (err) {
                     const msg = err instanceof Error ? err.message : 'unknown';
                     if (msg === 'insufficient_treasury_balance') {
