@@ -9,7 +9,7 @@ For the operator to check. Nothing below is built.
 | Question | Decision |
 |---|---|
 | Wing F's plant: stay as public plant, move to the centre, or a hybrid? | **Move to the centre** (option 2). |
-| Wing F once its plant has moved | **Wing F stays**; its 12 parcels are empty shells with no offer and no zone until the Polis zones them (D-V3-40). |
+| Wing F once its plant has moved | **Wing F stays**; its 12 parcels are empty shells with no offer and no zone until the Polis zones them (D-V3-40). **Overridden 2026-12-08:** Wing F reopened (2026-12-08, operator: "open wing F's closed rooms and keep going building"; D-V3-54): its nine rooms have zone kind infrastructure again and are fitted out (crew pass 25, Genesis `04049e4`, 0 failed of 2,595; 127 definitions). |
 | Ids of the moved rooms | **New ids** P-01-d1 … P-04-d3, with an old-to-new table; wing F keeps the F ids. |
 | The Life Support Watch | **Stays with the plant**, in its module. |
 | The 616 outer hull hatches | **Stay**, drawn as flush, low-key docking hatches. |

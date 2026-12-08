@@ -65,6 +65,24 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (B) — 2026‑12‑08 · Wing F reopened (D‑V3‑54) and fitted out: crew pass 25 with 10 helpers</h2>
+  <p class="sub">Class A for the builder change (P‑UPG‑05, all three legs, builder PR 145); class C for the Genesis content and docs. Operator: “open wing F’s closed rooms and keep going building”, then “with 10 agents”. Checked first: the stack (#607 to #612); studio (D) had stopped and freed the plant files.</p>
+  <ul>
+    <li><b>Decision</b>: this overrides the answer of 2026‑12‑04 that wing F’s closed rooms stay without a zone until the Genesis Polis zones them (D‑V3‑40, D‑V3‑53 point 2). Recorded as operator decision D‑V3‑54; the Polis may still rezone them by law.</li>
+    <li><b>Builder PR 145</b> (merged <code>2db61f8</code>): wing F back to zone infrastructure in the reference; a skeleton upgrade may now reopen a closed shell, but only if it is empty and only to its own wing’s zone (P‑UPG‑05); nine wing F space definitions, so the published file keeps its <code>definitions</code> (127 of 127). crewd restarted; <code>crew skeleton-upgrade genesis</code> made exactly 9 zone changes.</li>
+    <li><b>Pass 25</b>: run <code>nu07ufehauiu</code>, 10 helpers (one per room, one on the hull) plus the lead. Rooms: Robot Service Bay, Hull Works Base, Freight Receiving, Data Vault Hall, Compute Halls 1 to 3, Freight Store, Traffic and Berth Control (145 to 1,088 parts each). <code>detail/wing-F.json</code> 525 → 564 parts (coolant pumps, a hull camera for each room, propellant tanks, grapple fixtures), append only.</li>
+    <li><b>Fixed by the lead</b>: 92 old hull labels still named the plant rooms that had moved out (masts, hatches, beacons, radiator arrays, the telemetry dish, hull‑watch cameras). They were relabelled, labels only, to the room under each part (by deck and section) or to “wing F section F‑0n”. 3 battery banks carried an amber colour copied from the plant; the colour field was removed.</li>
+    <li><b>Checked</b>: lead audit twice on all ten files read back: required kinds present, 0 parts outside a room, 0 real overlaps (353 face‑to‑face touches in rack and crate rows, separated by a nanometre), 0 Earth words, the 1 m walk test 0 unreached; wing F’s old 525 hull parts unchanged except the 92 labels. <code>crew verify</code> OK twice; live <code>genesis.json</code> read twice at <code>04049e4</code>: 0 failed of 2,595, draw 24.57 of 32 MW.</li>
+    <li><b>Left / known</b>: h3 named its outbound bays after wings A–E without a check that those wings take freight there; <code>F‑03‑d2</code> holds 960 crates, the densest room; the space-definitions report’s wing F drawings are still the 2026‑12‑03 plant design. I did not look at any room’s picture. Nothing deployed.</li>
+    <li><b>Docs</b>: wiki <code>1-design/decisions.md</code> (D‑V3‑54, D‑V3‑53), <code>2-concepts/city/parcel-definitions.md</code>, <code>2-concepts/city/grid.md</code>; notes in the plans and space-definitions reports (HTML and Markdown); builder <code>docs/build-queue.md</code> (builder PR 146).</li>
+  </ul>
+  <table>
+    <tr><th>V‑11 leg (P‑UPG‑05)</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ (TLC 1.7.4)</td><td><code>ZoneReopen.tla</code>: <code>ZoneMoves</code>, <code>NeverRezone</code>, <code>ReopenToWing</code>, <code>ReopenedEmpty</code>; 3 rooms, 2 zones; 115,814,772 states generated, 157,464 distinct. Liveness <code>ZoneReopenLive</code> <code>Settles</code>: 411,156 generated, 157,464 distinct</td><td>2 clean</td><td>reopen to any zone, fitted room reopened, upgrade taking the reference’s zone; no fairness breaks <code>Settles</code></td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>ZoneReopen.lean</code>: <code>upgrade_change</code>, <code>upgrade_never_rezones</code>, <code>reopen_to_wing</code>, <code>reopen_no_wing</code>, <code>reopen_other_zone</code>, <code>upgrade_fitted</code>, <code>reopen_does</code>, <code>upgrade_open_is_close</code>, <code>upgrade_idem</code>; no sorry, admit or axiom</td><td>2 clean builds</td><td>rule changed to reopen to any zone: three theorems fail</td></tr>
+    <tr><td>Property tests (fast‑check)</td><td>real <code>planSkeletonUpgrade</code>, 10,000 cases per seed (seed 1: 2,220 reopened; seed 2: 2,370)</td><td>seeds 1 and 2</td><td>reopen to any zone, fit‑out check dropped: both caught</td></tr>
+  </table>
+
   <h2>studio — 2026‑12‑08 · plant rooms: the service parts their peer rooms have</h2>
   <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going building ( but other session building others - checking before doing )”.</p>
   <ul>
