@@ -1062,3 +1062,7 @@ a parcel. Checked other Studio sessions first (stack #579 to #581). Wiki: `2-con
 2026-12-08 (studio) Plant modules: coolant pumps, coolant tanks, tool cabinets. Class C. Crew run 2ou37l0i5lem,
 Genesis c7015ea: 16 coolant pumps on the plant hull (101 parts per module), 11 coolant tanks and 10 tool cabinets in
 the plant rooms. Kinds from builder PR 138 (studio B). No research page changed.
+
+2026-12-08 (studio) Plant rooms: the service parts their peer rooms have. Class C. Crew run e8g3zdbxw1xx, Genesis
+5645754: 10 test rigs, the third suppression unit in P-04-d1, a heat exchanger and a coolant tank in P-04-d3.
+No research page changed.
