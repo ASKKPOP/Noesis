@@ -1,7 +1,7 @@
-"""Property test for the economic cycle: P-ECON-01, P-ECON-02, P-ECON-03, P-ECON-04, P-ECON-05.
+"""Property test for the economic cycle: P-ECON-01, P-ECON-02, P-ECON-03, P-ECON-04, P-ECON-05, P-ECON-06.
 
 Generated sequences of ticks, changes at the Grid (balance, due, notices, debts), slow model
-answers, refused payments and Grid restarts, run through the real on_tick and
+answers, refused payments, build jobs (notices naming a parcel) and Grid restarts, run through the real on_tick and
 _run_economic_cycle. What may be sent is worked out here, apart from the Brain, from what the
 Grid listed when the model was asked. The same IDs mark verification/tla/EconomicCycle.tla and
 verification/lean/Verification/EconomicCycle.lean; the Rust twins are
@@ -39,6 +39,9 @@ DEBTS = ["i0", "i1", "i2"]
 HUGE = 10**24  # wei beyond 64 bits
 AMOUNTS = [0, 1, 100, 1000, HUGE]
 RETRY = 500
+ABSENT = object()  # a notice with no parcel_id key
+# what a notice's parcel_id may be: absent or null is a request for proposals, anything else a build job
+PARCELS = [ABSENT, None, "genesis:infrastructure:0001", "", 0]
 SEEN: Counter = Counter()
 
 
@@ -63,7 +66,7 @@ said = st.one_of(
 # answers that usually name something listed, so payments and bids really happen
 likely = st.one_of(
     st.sampled_from([("pay_due", "labor"), ("pay_due", "wei"), ("pay_iou", "i0"), ("pay_iou", "i1")]),
-    st.tuples(st.just("bid_rfp"), st.sampled_from(NOTICES[:2]), st.sampled_from(["1", "100", "1000"])),
+    st.tuples(st.just("bid_rfp"), st.sampled_from(NOTICES), st.sampled_from(["1", "100", "1000"])),
 )
 answers = st.one_of(likely, said)
 cycle = st.tuples(st.just("cycle"), st.sampled_from([50, 50, 60, 500]), answers, st.booleans())
@@ -76,7 +79,7 @@ ops = st.one_of(
     st.tuples(st.just("nothing listed")),
     st.tuples(st.just("balance"), amounts),
     st.tuples(st.just("due"), st.one_of(st.none(), st.tuples(st.sampled_from(["assessed", "paid"]), amounts))),
-    st.tuples(st.just("notice"), st.sampled_from(NOTICES), st.one_of(st.none(), amounts)),
+    st.tuples(st.just("notice"), st.sampled_from(NOTICES), st.one_of(st.none(), amounts), st.sampled_from(PARCELS)),
     st.tuples(st.just("debt"), st.sampled_from(DEBTS), st.one_of(st.none(), amounts)),
     st.tuples(st.just("grid restart")),
 )
@@ -86,7 +89,8 @@ class _World:
     def __init__(self):
         self.balance = 1000
         self.due = ("assessed", 100)
-        self.notices = {"n0": 100, "n1": 1000}
+        self.notices = {"n0": 100, "n1": 1000, "n2": 300}
+        self.parcels: dict = {"n2": "genesis:infrastructure:0001"}  # notice -> its parcel_id, when the key is there
         self.debts = {"i0": 100, "i1": 1000}
         self.tick = 100
         self.waiting: list[asyncio.Future] = []
@@ -123,7 +127,9 @@ class _World:
         return [] if self.due is None else [{"due_id": "d", "status": self.due[0], "amount_wei": str(self.due[1])}]
 
     async def rfps(self):
-        return [{"notice_id": n, "status": "open", "budget_wei": str(b)} for n, b in sorted(self.notices.items())]
+        return [{"notice_id": n, "status": "open", "budget_wei": str(b),
+                 **({"parcel_id": self.parcels[n]} if n in self.parcels else {})}
+                for n, b in sorted(self.notices.items())]
 
     async def ious(self):
         return {"i_owe": [{"iou_id": i, "amount_wei": a} for i, a in sorted(self.debts.items())]}
@@ -146,7 +152,8 @@ class _World:
         """What a cycle starting at ``tick`` may offer, from what the Grid lists now."""
         due = self.due[1] if self.due and self.due[0] == "assessed" else None
         self.bid &= set(self.notices)
-        notices = {n: b for n, b in self.notices.items() if n not in self.bid}
+        jobs = {n for n in self.notices if self.parcels.get(n) is not None}
+        notices = {n: b for n, b in self.notices.items() if n not in self.bid and n not in jobs}
         if due is None and not notices and not self.debts:
             return None
         payable = {i: a for i, a in self.debts.items() if 0 < a <= self.balance}
@@ -154,7 +161,7 @@ class _World:
         debts = {i: a for i, a in payable.items() if i not in self.refused}
         if due is None and not notices and not debts:
             return None
-        return {"tick": tick, "due": due, "balance": self.balance, "notices": notices, "debts": debts}
+        return {"tick": tick, "due": due, "balance": self.balance, "notices": notices, "debts": debts, "jobs": jobs}
 
 
 def _expected(said, snap):
@@ -229,6 +236,10 @@ async def _run(steps):
                 assert len(new) <= 1, "P-ECON-04: more than one payment in a cycle"
                 want = _expected(answer_said, snap)
                 got = (new[0].action_type, new[0].metadata) if new else None
+                if new and got[0] == ActionType.BID_RFP:
+                    assert got[1]["notice_id"] not in snap["jobs"], "P-ECON-06: a bid on a build job"
+                if answer_said[0] == "bid_rfp" and answer_said[1] in snap["jobs"]:
+                    SEEN["bid_on_job_dropped"] += 1
                 assert got == want, f"P-ECON-02/03: {answer_said} over {snap}"
                 if want is None:
                     continue
@@ -252,6 +263,10 @@ async def _run(steps):
                     table.pop(step[1], None)
                 else:
                     table[step[1]] = step[2]
+                if op == "notice":
+                    world.parcels.pop(step[1], None)
+                    if step[3] is not ABSENT:
+                        world.parcels[step[1]] = step[3]
             elif op == "grid restart":
                 world.tick = 0
                 h.reset_tick_markers()
@@ -265,7 +280,8 @@ async def _run(steps):
 @seed(SEED)
 @settings(max_examples=CASES, deadline=None, database=None, suppress_health_check=[HealthCheck.too_slow])
 @given(steps=st.lists(ops, min_size=8, max_size=24))
-def test_p_econ_01_to_05_one_cycle_that_sends_only_what_was_offered(steps):
-    """P-ECON-01..05: the model is asked only with something to decide; what is sent is exactly
-    what the offer allows; one cycle and one send at a time; a refused debt waits."""
+def test_p_econ_01_to_06_one_cycle_that_sends_only_what_was_offered(steps):
+    """P-ECON-01..06: the model is asked only with something to decide; what is sent is exactly
+    what the offer allows; one cycle and one send at a time; a refused debt waits; a build job
+    is never put to the model, so never bid on."""
     asyncio.run(_run(steps))

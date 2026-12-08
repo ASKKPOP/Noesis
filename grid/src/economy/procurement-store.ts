@@ -641,7 +641,7 @@ export class ProcurementStore {
 
     async listNotices(gridName: string, status = 'open'): Promise<RowDataPacket[]> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-            `SELECT notice_id, title, spec, budget_wei, zone, function_type, status, deadline_tick, polis_authorization_ref
+            `SELECT notice_id, title, spec, budget_wei, zone, function_type, status, deadline_tick, polis_authorization_ref, parcel_id
              FROM procurement_notices WHERE grid_name = ? AND status = ? ORDER BY deadline_tick ASC LIMIT 200`,
             [gridName, status],
         );
@@ -650,7 +650,7 @@ export class ProcurementStore {
 
     async getNotice(gridName: string, noticeId: string): Promise<RowDataPacket | undefined> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-            `SELECT notice_id, title, spec, budget_wei, zone, function_type, status, deadline_tick
+            `SELECT notice_id, title, spec, budget_wei, zone, function_type, status, deadline_tick, parcel_id
              FROM procurement_notices WHERE grid_name = ? AND notice_id = ?`,
             [gridName, noticeId],
         );

@@ -8,6 +8,7 @@
 //! - P-ECON-03 a bid only on a listed notice, in ASCII digits, within its budget, once.
 //! - P-ECON-04 one cycle at a time, one send a cycle at most.
 //! - P-ECON-05 a debt whose payment was refused waits 500 ticks.
+//! - P-ECON-06 a build job (a notice naming a parcel) is never put to the model, so never bid on.
 //!
 //! What may be sent is worked out here, apart from the Brain, from what the Grid listed when the
 //! cycle started. Same rules as verification/tla/EconomicCycle.tla and
@@ -41,6 +42,12 @@ const DEBTS: [&str; 3] = ["i0", "i1", "i2"];
 const HUGE: u128 = 1_000_000_000_000_000_000_000_000;
 const RETRY: i64 = 500;
 
+/// A notice's `parcel_id`: index 0 is no key; absent or `null` is a request for proposals,
+/// anything else a build job.
+fn parcel(i: usize) -> Option<J> {
+    [None, Some(J::Null), Some(json!("genesis:infrastructure:0001")), Some(json!("")), Some(json!(0))][i].clone()
+}
+
 fn runner(name: &str) -> TestRunner {
     let seed: u64 = std::env::var("PBT_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or_else(|| {
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64)
@@ -58,6 +65,8 @@ struct World {
     /// The due: whether it is assessed, and its amount.
     due: Option<(bool, u128)>,
     notices: BTreeMap<&'static str, u128>,
+    /// A notice's `parcel_id`, when the key is there.
+    parcels: BTreeMap<&'static str, J>,
     debts: BTreeMap<&'static str, u128>,
     /// How many times the dues were read: one a cycle.
     cycles: u64,
@@ -73,7 +82,8 @@ impl Default for World {
         World {
             balance: 1000,
             due: Some((true, 100)),
-            notices: BTreeMap::from([("n0", 100), ("n1", HUGE)]),
+            notices: BTreeMap::from([("n0", 100), ("n1", HUGE), ("n2", 300)]),
+            parcels: BTreeMap::from([("n2", json!("genesis:infrastructure:0001"))]),
             debts: BTreeMap::from([("i0", 100), ("i1", 1000)]),
             cycles: 0,
             takes: true,
@@ -103,8 +113,17 @@ async fn serve(State(world): State<Arc<Mutex<World>>>, request: Request) -> Resp
         }
         ("GET", "/api/v1/procurement/notices") => {
             let w = world.lock().unwrap();
-            let listed: Vec<J> =
-                w.notices.iter().map(|(id, budget)| json!({"notice_id": id, "status": "open", "budget_wei": budget.to_string()})).collect();
+            let listed: Vec<J> = w
+                .notices
+                .iter()
+                .map(|(id, budget)| {
+                    let mut notice = json!({"notice_id": id, "status": "open", "budget_wei": budget.to_string()});
+                    if let Some(parcel) = w.parcels.get(id) {
+                        notice["parcel_id"] = parcel.clone();
+                    }
+                    notice
+                })
+                .collect();
             json!({"notices": listed}).to_string()
         }
         ("GET", "/api/v1/civic/ious") => {
@@ -188,7 +207,7 @@ enum Op {
     NothingListed,
     Balance(u128),
     Due(Option<(bool, u128)>),
-    Notice(usize, Option<u128>),
+    Notice(usize, Option<u128>, usize),
     Debt(usize, Option<u128>),
     GridRestart,
     BrainRestart,
@@ -201,6 +220,8 @@ struct Snapshot {
     balance: u128,
     notices: BTreeMap<&'static str, u128>,
     debts: BTreeSet<&'static str>,
+    /// The build jobs listed: never offered.
+    jobs: BTreeSet<&'static str>,
 }
 
 /// What the Brain has to remember, worked out here.
@@ -214,8 +235,10 @@ impl Held {
     fn look(&mut self, w: &World, tick: i64) -> Option<Snapshot> {
         let due = w.due.filter(|(assessed, _)| *assessed).map(|(_, amount)| amount);
         self.bid.retain(|n| w.notices.contains_key(n));
+        let jobs: BTreeSet<&'static str> =
+            w.notices.keys().copied().filter(|n| w.parcels.get(n).is_some_and(|p| !p.is_null())).collect();
         let mut notices = w.notices.clone();
-        notices.retain(|n, _| !self.bid.contains(n));
+        notices.retain(|n, _| !self.bid.contains(n) && !jobs.contains(n));
         if due.is_none() && notices.is_empty() && w.debts.is_empty() {
             return None;
         }
@@ -225,7 +248,7 @@ impl Held {
         if due.is_none() && notices.is_empty() && debts.is_empty() {
             return None;
         }
-        Some(Snapshot { tick, due, balance: w.balance, notices, debts })
+        Some(Snapshot { tick, due, balance: w.balance, notices, debts, jobs })
     }
 }
 
@@ -271,6 +294,7 @@ struct Seen {
     refused_debts: u64,
     waiting_debt_named: u64,
     bid_notice_named: u64,
+    bid_on_job_named: u64,
     held_ticks: u64,
     quiet_cycles: u64,
     grid_restarts_in_flight: u64,
@@ -321,6 +345,12 @@ async fn answer(
     }
     if let Said::Bid(notice, _) = said {
         seen.bid_notice_named += u64::from(held.bid.contains(notice));
+        seen.bid_on_job_named += u64::from(snap.jobs.contains(notice));
+    }
+    if let Some((path, _)) = got {
+        if snap.jobs.iter().any(|job| path == &format!("/api/v1/procurement/notices/{job}/bids")) {
+            return Err(format!("P-ECON-06: a bid on a build job: {path}"));
+        }
     }
     match (want, said) {
         (Some(("pay_due", ..)), _) => seen.dues_paid += 1,
@@ -358,7 +388,7 @@ fn said() -> impl Strategy<Value = Said> {
         2 => Just(Said::Due("wei")),
         3 => Just(Said::Debt("i0")),
         2 => Just(Said::Debt("i1")),
-        4 => (prop::sample::select(vec!["n0", "n1"]), prop::sample::select(vec!["1", "100", "1000"])).prop_map(|(n, p)| Said::Bid(n, p)),
+        4 => (prop::sample::select(vec!["n0", "n1", "n2"]), prop::sample::select(vec!["1", "100", "1000"])).prop_map(|(n, p)| Said::Bid(n, p)),
         3 => prop::sample::select(vec!["n0", "n1"]).prop_map(|n| Said::Bid(n, "1000000000000000000000000")),
         1 => prop::sample::select(vec!["wei", "labor", "gold"]).prop_map(Said::Due),
         1 => prop::sample::select(vec!["i0", "i1", "i2", "zz"]).prop_map(Said::Debt),
@@ -371,7 +401,7 @@ fn said() -> impl Strategy<Value = Said> {
 }
 
 #[test]
-fn p_econ_01_to_05_one_cycle_that_sends_only_what_was_offered() {
+fn p_econ_01_to_06_one_cycle_that_sends_only_what_was_offered() {
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let total = Mutex::new(Seen::default());
     let takes = || prop::bool::weighted(0.6);
@@ -382,12 +412,12 @@ fn p_econ_01_to_05_one_cycle_that_sends_only_what_was_offered() {
         1 => Just(Op::NothingListed),
         1 => amount().prop_map(Op::Balance),
         1 => prop::option::of((any::<bool>(), amount())).prop_map(Op::Due),
-        1 => (0..NOTICES.len(), prop::option::of(amount())).prop_map(|(n, a)| Op::Notice(n, a)),
+        1 => (0..NOTICES.len(), prop::option::of(amount()), 0..5usize).prop_map(|(n, a, p)| Op::Notice(n, a, p)),
         1 => (0..DEBTS.len(), prop::option::of(amount())).prop_map(|(n, a)| Op::Debt(n, a)),
         1 => Just(Op::GridRestart),
         1 => Just(Op::BrainRestart),
     ];
-    runner("P-ECON-01..05")
+    runner("P-ECON-01..06")
         .run(&prop::collection::vec(op, 8..24), |ops| {
             let tmp = tempfile::tempdir().unwrap();
             let outcome: Result<Seen, String> = rt.block_on(async {
@@ -458,11 +488,15 @@ fn p_econ_01_to_05_one_cycle_that_sends_only_what_was_offered() {
                         }
                         Op::Balance(balance) => world.lock().unwrap().balance = balance,
                         Op::Due(due) => world.lock().unwrap().due = due,
-                        Op::Notice(n, budget) => {
+                        Op::Notice(n, budget, p) => {
                             let mut w = world.lock().unwrap();
                             match budget {
                                 Some(budget) => w.notices.insert(NOTICES[n], budget),
                                 None => w.notices.remove(NOTICES[n]),
+                            };
+                            match parcel(p) {
+                                Some(parcel) => w.parcels.insert(NOTICES[n], parcel),
+                                None => w.parcels.remove(NOTICES[n]),
                             };
                         }
                         Op::Debt(n, amount) => {
@@ -504,6 +538,7 @@ fn p_econ_01_to_05_one_cycle_that_sends_only_what_was_offered() {
             n.refused_debts += seen.refused_debts;
             n.waiting_debt_named += seen.waiting_debt_named;
             n.bid_notice_named += seen.bid_notice_named;
+            n.bid_on_job_named += seen.bid_on_job_named;
             n.held_ticks += seen.held_ticks;
             n.quiet_cycles += seen.quiet_cycles;
             n.grid_restarts_in_flight += seen.grid_restarts_in_flight;
@@ -515,7 +550,7 @@ fn p_econ_01_to_05_one_cycle_that_sends_only_what_was_offered() {
     eprintln!("{n:?}");
     assert!(
         n.dues_paid > 0 && n.debts_paid > 0 && n.bids > 0 && n.huge_bids > 0 && n.refused_debts > 0 && n.waiting_debt_named > 0
-            && n.bid_notice_named > 0 && n.held_ticks > 0 && n.quiet_cycles > 0 && n.grid_restarts_in_flight > 0
+            && n.bid_notice_named > 0 && n.bid_on_job_named > 0 && n.held_ticks > 0 && n.quiet_cycles > 0 && n.grid_restarts_in_flight > 0
             && n.brain_restarts_with_refusals > 0
     );
 }

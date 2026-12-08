@@ -1,7 +1,7 @@
 //! The economic cycle on a Grid (port piece P4 PR 8a), as the Python Brain's
 //! `BrainHandler._run_economic_cycle`: read what the Nous owes and what it may bid on; when there
 //! is something to decide, ask the model once and send at most one payment or bid
-//! (P-ECON-01..05). The rules of what may be sent are in `noesis_brain::economic_logic`.
+//! (P-ECON-01..06). The rules of what may be sent are in `noesis_brain::economic_logic`.
 //!
 //! One cycle at a time. A payment the Grid refuses, or does not answer, leaves its debt alone for
 //! a while. `brain/parity/fixtures/ticks_grid_economic.json`.
@@ -9,7 +9,7 @@
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-use noesis_brain::economic_logic::{choose, offered_debts, text_of, whole_or_zero, Act};
+use noesis_brain::economic_logic::{biddable, choose, offered_debts, text_of, whole_or_zero, Act};
 use noesis_brain::json::{get, Object, Value};
 use noesis_brain::parsing::parse_economic_decision;
 use noesis_brain::prompts::build_economic_decision_prompt;
@@ -84,9 +84,13 @@ impl Brain {
             }
         }
         let mut open = objects(rfps)?;
-        open.retain(|r| match get(r, "status") {
-            None => true,
-            Some(status) => matches!(status, Value::Str(s) if s == "open"),
+        // A build job (a notice naming a parcel) is taken, never bid on (P-ECON-06).
+        open.retain(|r| {
+            let open = match get(r, "status") {
+                None => true,
+                Some(status) => matches!(status, Value::Str(s) if s == "open"),
+            };
+            open && biddable(r)
         });
         // The notices already bid on are not put to it again; one that closed is forgotten.
         {

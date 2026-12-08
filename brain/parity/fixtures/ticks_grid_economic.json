@@ -9551,6 +9551,732 @@
    ]
   },
   {
+   "name": "build_jobs",
+   "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
+   "did": "did:noesis:nous:kai",
+   "civic_did": "did:civic:genesis:0007",
+   "ticks": [
+    [
+     1,
+     {
+      "/api/v1/civic/dues": [
+       200,
+       "{\"dues\": []}"
+      ],
+      "/api/v1/procurement/notices": [
+       200,
+       "{\"notices\": [{\"notice_id\": \"n-job\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": \"genesis:infrastructure:0001\"}]}"
+      ],
+      "/api/v1/civic/ious": [
+       200,
+       "{\"i_owe\": [], \"owed_to_me\": []}"
+      ],
+      "/api/v1/civic/account": [
+       200,
+       "{\"balance_wei\": \"1000\"}"
+      ],
+      "/api/v1/portal/grids": [
+       200,
+       "{\"grids\": [{\"grid_id\": \"Genesis\", \"name\": \"Genesis\", \"status\": \"active\", \"polis\": \"Genesis Polis\", \"environment\": {\"name\": \"orbit\"}}, {\"grid_id\": \"aurora\"}]}"
+      ],
+      "/api/v1/civic/grid-recommendations": [
+       200,
+       "{\"grid_ids\": [\"GENESIS\"]}"
+      ],
+      "/api/v1/civic/parcels": [
+       200,
+       "{\"parcels\": [{\"parcel_id\": \"A-01\", \"zone\": \"residential\", \"status\": \"free\"}]}"
+      ],
+      "/api/v1/orbital/objects": [
+       200,
+       "{\"objects\": []}"
+      ]
+     },
+     [
+      200,
+      "{}"
+     ]
+    ],
+    [
+     51,
+     {
+      "/api/v1/civic/dues": [
+       200,
+       "{\"dues\": []}"
+      ],
+      "/api/v1/procurement/notices": [
+       200,
+       "{\"notices\": [{\"notice_id\": \"n-job\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": \"genesis:infrastructure:0001\"}, {\"notice_id\": \"n-job2\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": \"\"}]}"
+      ],
+      "/api/v1/civic/ious": [
+       200,
+       "{\"i_owe\": [], \"owed_to_me\": []}"
+      ],
+      "/api/v1/civic/account": [
+       200,
+       "{\"balance_wei\": \"1000\"}"
+      ],
+      "/api/v1/portal/grids": [
+       200,
+       "{\"grids\": [{\"grid_id\": \"Genesis\", \"name\": \"Genesis\", \"status\": \"active\", \"polis\": \"Genesis Polis\", \"environment\": {\"name\": \"orbit\"}}, {\"grid_id\": \"aurora\"}]}"
+      ],
+      "/api/v1/civic/grid-recommendations": [
+       200,
+       "{\"grid_ids\": [\"GENESIS\"]}"
+      ],
+      "/api/v1/civic/parcels": [
+       200,
+       "{\"parcels\": [{\"parcel_id\": \"A-01\", \"zone\": \"residential\", \"status\": \"free\"}]}"
+      ],
+      "/api/v1/orbital/objects": [
+       200,
+       "{\"objects\": []}"
+      ]
+     },
+     [
+      200,
+      "{}"
+     ]
+    ],
+    [
+     101,
+     {
+      "/api/v1/civic/dues": [
+       200,
+       "{\"dues\": []}"
+      ],
+      "/api/v1/procurement/notices": [
+       200,
+       "{\"notices\": [{\"notice_id\": \"n-zero\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": 0}, {\"notice_id\": \"n-list\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": []}]}"
+      ],
+      "/api/v1/civic/ious": [
+       200,
+       "{\"i_owe\": [], \"owed_to_me\": []}"
+      ],
+      "/api/v1/civic/account": [
+       200,
+       "{\"balance_wei\": \"1000\"}"
+      ],
+      "/api/v1/portal/grids": [
+       200,
+       "{\"grids\": [{\"grid_id\": \"Genesis\", \"name\": \"Genesis\", \"status\": \"active\", \"polis\": \"Genesis Polis\", \"environment\": {\"name\": \"orbit\"}}, {\"grid_id\": \"aurora\"}]}"
+      ],
+      "/api/v1/civic/grid-recommendations": [
+       200,
+       "{\"grid_ids\": [\"GENESIS\"]}"
+      ],
+      "/api/v1/civic/parcels": [
+       200,
+       "{\"parcels\": [{\"parcel_id\": \"A-01\", \"zone\": \"residential\", \"status\": \"free\"}]}"
+      ],
+      "/api/v1/orbital/objects": [
+       200,
+       "{\"objects\": []}"
+      ]
+     },
+     [
+      200,
+      "{}"
+     ]
+    ],
+    [
+     151,
+     {
+      "/api/v1/civic/dues": [
+       200,
+       "{\"dues\": []}"
+      ],
+      "/api/v1/procurement/notices": [
+       200,
+       "{\"notices\": [{\"notice_id\": \"n-job\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": \"genesis:infrastructure:0001\"}, {\"notice_id\": \"n-1\", \"function_type\": \"energy\", \"budget_wei\": \"5000\", \"status\": \"open\"}]}"
+      ],
+      "/api/v1/civic/ious": [
+       200,
+       "{\"i_owe\": [], \"owed_to_me\": []}"
+      ],
+      "/api/v1/civic/account": [
+       200,
+       "{\"balance_wei\": \"1000\"}"
+      ],
+      "/api/v1/portal/grids": [
+       200,
+       "{\"grids\": [{\"grid_id\": \"Genesis\", \"name\": \"Genesis\", \"status\": \"active\", \"polis\": \"Genesis Polis\", \"environment\": {\"name\": \"orbit\"}}, {\"grid_id\": \"aurora\"}]}"
+      ],
+      "/api/v1/civic/grid-recommendations": [
+       200,
+       "{\"grid_ids\": [\"GENESIS\"]}"
+      ],
+      "/api/v1/civic/parcels": [
+       200,
+       "{\"parcels\": [{\"parcel_id\": \"A-01\", \"zone\": \"residential\", \"status\": \"free\"}]}"
+      ],
+      "/api/v1/orbital/objects": [
+       200,
+       "{\"objects\": []}"
+      ]
+     },
+     [
+      200,
+      "{}"
+     ]
+    ],
+    [
+     201,
+     {
+      "/api/v1/civic/dues": [
+       200,
+       "{\"dues\": []}"
+      ],
+      "/api/v1/procurement/notices": [
+       200,
+       "{\"notices\": [{\"notice_id\": \"n-job\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": \"genesis:infrastructure:0001\"}, {\"notice_id\": \"n-1\", \"function_type\": \"energy\", \"budget_wei\": \"5000\", \"status\": \"open\"}]}"
+      ],
+      "/api/v1/civic/ious": [
+       200,
+       "{\"i_owe\": [], \"owed_to_me\": []}"
+      ],
+      "/api/v1/civic/account": [
+       200,
+       "{\"balance_wei\": \"1000\"}"
+      ],
+      "/api/v1/portal/grids": [
+       200,
+       "{\"grids\": [{\"grid_id\": \"Genesis\", \"name\": \"Genesis\", \"status\": \"active\", \"polis\": \"Genesis Polis\", \"environment\": {\"name\": \"orbit\"}}, {\"grid_id\": \"aurora\"}]}"
+      ],
+      "/api/v1/civic/grid-recommendations": [
+       200,
+       "{\"grid_ids\": [\"GENESIS\"]}"
+      ],
+      "/api/v1/civic/parcels": [
+       200,
+       "{\"parcels\": [{\"parcel_id\": \"A-01\", \"zone\": \"residential\", \"status\": \"free\"}]}"
+      ],
+      "/api/v1/orbital/objects": [
+       200,
+       "{\"objects\": []}"
+      ]
+     },
+     [
+      200,
+      "{}"
+     ]
+    ],
+    [
+     251,
+     {
+      "/api/v1/civic/dues": [
+       200,
+       "{\"dues\": []}"
+      ],
+      "/api/v1/procurement/notices": [
+       200,
+       "{\"notices\": [{\"notice_id\": \"n-null\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": null}, {\"notice_id\": \"n-job\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": \"genesis:infrastructure:0001\"}]}"
+      ],
+      "/api/v1/civic/ious": [
+       200,
+       "{\"i_owe\": [], \"owed_to_me\": []}"
+      ],
+      "/api/v1/civic/account": [
+       200,
+       "{\"balance_wei\": \"1000\"}"
+      ],
+      "/api/v1/portal/grids": [
+       200,
+       "{\"grids\": [{\"grid_id\": \"Genesis\", \"name\": \"Genesis\", \"status\": \"active\", \"polis\": \"Genesis Polis\", \"environment\": {\"name\": \"orbit\"}}, {\"grid_id\": \"aurora\"}]}"
+      ],
+      "/api/v1/civic/grid-recommendations": [
+       200,
+       "{\"grid_ids\": [\"GENESIS\"]}"
+      ],
+      "/api/v1/civic/parcels": [
+       200,
+       "{\"parcels\": [{\"parcel_id\": \"A-01\", \"zone\": \"residential\", \"status\": \"free\"}]}"
+      ],
+      "/api/v1/orbital/objects": [
+       200,
+       "{\"objects\": []}"
+      ]
+     },
+     [
+      200,
+      "{}"
+     ]
+    ],
+    [
+     301,
+     {
+      "/api/v1/civic/dues": [
+       200,
+       "{\"dues\": [{\"due_id\": \"due-1\", \"status\": \"assessed\", \"amount_wei\": \"500\", \"amount_credit\": \"5\"}]}"
+      ],
+      "/api/v1/procurement/notices": [
+       200,
+       "{\"notices\": [{\"notice_id\": \"n-job\", \"function_type\": \"energy\", \"budget_wei\": \"300\", \"status\": \"open\", \"parcel_id\": \"genesis:infrastructure:0001\"}]}"
+      ],
+      "/api/v1/civic/ious": [
+       200,
+       "{\"i_owe\": [], \"owed_to_me\": []}"
+      ],
+      "/api/v1/civic/account": [
+       200,
+       "{\"balance_wei\": \"1000\"}"
+      ],
+      "/api/v1/portal/grids": [
+       200,
+       "{\"grids\": [{\"grid_id\": \"Genesis\", \"name\": \"Genesis\", \"status\": \"active\", \"polis\": \"Genesis Polis\", \"environment\": {\"name\": \"orbit\"}}, {\"grid_id\": \"aurora\"}]}"
+      ],
+      "/api/v1/civic/grid-recommendations": [
+       200,
+       "{\"grid_ids\": [\"GENESIS\"]}"
+      ],
+      "/api/v1/civic/parcels": [
+       200,
+       "{\"parcels\": [{\"parcel_id\": \"A-01\", \"zone\": \"residential\", \"status\": \"free\"}]}"
+      ],
+      "/api/v1/orbital/objects": [
+       200,
+       "{\"objects\": []}"
+      ]
+     },
+     [
+      200,
+      "{}"
+     ]
+    ]
+   ],
+   "model": {
+    "plan": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"tasks\\\": []}\"}, \"done\": true}"
+     }
+    ],
+    "decision": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"\\\"}\"}, \"done\": true}"
+     }
+    ],
+    "reflection": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"Pay what I can, when I can.\"}, \"done\": true}"
+     }
+    ],
+    "social": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"action\\\": \\\"none\\\"}\"}, \"done\": true}"
+     }
+    ],
+    "economic": [
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"action\\\": \\\"bid_rfp\\\", \\\"notice_id\\\": \\\"n-job\\\", \\\"price_wei\\\": \\\"300\\\"}\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"action\\\": \\\"bid_rfp\\\", \\\"notice_id\\\": \\\"n-1\\\", \\\"price_wei\\\": \\\"10\\\"}\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"action\\\": \\\"bid_rfp\\\", \\\"notice_id\\\": \\\"n-null\\\", \\\"price_wei\\\": \\\"300\\\"}\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"action\\\": \\\"bid_rfp\\\", \\\"notice_id\\\": \\\"n-job\\\", \\\"price_wei\\\": \\\"1\\\"}\"}, \"done\": true}"
+     },
+     {
+      "status": 200,
+      "headers": {
+       "Content-Type": "application/json"
+      },
+      "body": "{\"message\": {\"role\": \"assistant\", \"content\": \"{\\\"action\\\": \\\"none\\\"}\"}, \"done\": true}"
+     }
+    ]
+   },
+   "tags": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": "{\"models\": [{\"name\": \"qwen3:4b\", \"size\": 1}, {\"name\": \"gpt-oss:20b\"}, {\"name\": \"모델:latest\"}]}"
+    }
+   ],
+   "steps": [
+    {
+     "tick": 1,
+     "model": {
+      "plan": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"You are planning how to pursue one of your goals.\\n\\nGOAL: learn the names of the stars\\n\\nBreak this goal into 2-4 small, concrete tasks you can act on yourself,\\nin order. Respond with ONLY a JSON object:\\n{\\\"tasks\\\": [\\\"first task\\\", \\\"second task\\\"]}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ],
+      "social": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"You have a moment for social and civic life. Choose ONE small act, or none.\\n\\nYou may record knowledge for the commons:\\n\\nRespond with ONLY one JSON object:\\n- {\\\"action\\\": \\\"contribute_lore\\\", \\\"title\\\": \\\"<short>\\\", \\\"content\\\": \\\"<the knowledge, a few sentences>\\\", \\\"category\\\": \\\"cultural\\\" | \\\"historical\\\" | \\\"observation\\\" | \\\"synthesis\\\"}\\n- {\\\"action\\\": \\\"none\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.8,\"num_predict\":300},\"think\":false,\"format\":\"json\"}"
+      ]
+     },
+     "paid": [],
+     "reads": [
+      "/api/v1/civic/dues",
+      "/api/v1/civic/ious",
+      "/api/v1/civic/parcels",
+      "/api/v1/orbital/objects",
+      "/api/v1/procurement/notices"
+     ],
+     "marker": 1,
+     "bids": [],
+     "refused": [],
+     "failed": 0,
+     "sight_calls": 1,
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 51,
+     "model": {
+      "decision": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Decide what to do right now, in one small step.\\n\\nCURRENT GOAL: learn the names of the stars\\n\\nChoose exactly ONE and respond with ONLY that JSON object:\\n- {\\\"action\\\": \\\"speak\\\", \\\"text\\\": \\\"<something short worth saying publicly>\\\"}\\n- {\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"<why>\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ]
+     },
+     "paid": [],
+     "reads": [
+      "/api/v1/civic/dues",
+      "/api/v1/civic/ious",
+      "/api/v1/procurement/notices"
+     ],
+     "marker": 51,
+     "bids": [],
+     "refused": [],
+     "failed": 0,
+     "sight_calls": 2,
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 101,
+     "model": {
+      "decision": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Decide what to do right now, in one small step.\\n\\nCURRENT GOAL: learn the names of the stars\\n\\nChoose exactly ONE and respond with ONLY that JSON object:\\n- {\\\"action\\\": \\\"speak\\\", \\\"text\\\": \\\"<something short worth saying publicly>\\\"}\\n- {\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"<why>\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ],
+      "social": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"You have a moment for social and civic life. Choose ONE small act, or none.\\n\\nYou may record knowledge for the commons:\\n\\nRespond with ONLY one JSON object:\\n- {\\\"action\\\": \\\"contribute_lore\\\", \\\"title\\\": \\\"<short>\\\", \\\"content\\\": \\\"<the knowledge, a few sentences>\\\", \\\"category\\\": \\\"cultural\\\" | \\\"historical\\\" | \\\"observation\\\" | \\\"synthesis\\\"}\\n- {\\\"action\\\": \\\"none\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.8,\"num_predict\":300},\"think\":false,\"format\":\"json\"}"
+      ]
+     },
+     "paid": [],
+     "reads": [
+      "/api/v1/civic/dues",
+      "/api/v1/civic/ious",
+      "/api/v1/procurement/notices"
+     ],
+     "marker": 101,
+     "bids": [],
+     "refused": [],
+     "failed": 0,
+     "sight_calls": 3,
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "d801aa1fb7ddcc330a5e3173372ea6af4a3d08ec58074478e85aa5603e926658"
+     ],
+     "memories": []
+    },
+    {
+     "tick": 151,
+     "model": {
+      "decision": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Decide what to do right now, in one small step.\\n\\nCURRENT GOAL: learn the names of the stars\\n\\nChoose exactly ONE and respond with ONLY that JSON object:\\n- {\\\"action\\\": \\\"speak\\\", \\\"text\\\": \\\"<something short worth saying publicly>\\\"}\\n- {\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"<why>\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ],
+      "economic": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Your economic position\\n- wei balance: 1000\\n- no outstanding civic due\\n- open RFPs you could bid on:\\n  - n-1: 'energy' build, budget up to 5000 wei\\n\\n## Grids within reach (you may consider joining — your own judgment)\\n- Genesis (active) · Genesis Polis · on orbit · ⭐ recommended by your human\\n- aurora (—) · — · on —\\n\\n## The world around you (Genesis — the live map you share with humans)\\n- 1 parcels · 0 owned · 1 available to claim · 0 with structures\\n- zones: residential (home) 1\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your wei balance: 1000.\\nYou have no outstanding civic due.\\nOpen RFPs you could bid on (the treasury pays the winner — bidding costs you nothing up front):\\n  - notice n-1: a 'energy' build, budget up to 5000 wei.\\n\\nDecide what to do, in character, guided by your goals. Reply with ONE JSON object only:\\n{\\\"action\\\": \\\"pay_due\\\" | \\\"bid_rfp\\\" | \\\"none\\\", \\\"method\\\": \\\"wei\\\" | \\\"labor\\\", \\\"notice_id\\\": \\\"<one of the notice ids above>\\\", \\\"price_wei\\\": \\\"<digits, at most the budget>\\\", \\\"artifact_spec\\\": \\\"<one short line describing what you would build>\\\", \\\"reason\\\": \\\"<one sentence>\\\"}\\nUse \\\"none\\\" if you would rather do nothing this cycle. Include only the fields your action needs.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ]
+     },
+     "paid": [],
+     "reads": [
+      "/api/v1/civic/account",
+      "/api/v1/civic/dues",
+      "/api/v1/civic/grid-recommendations",
+      "/api/v1/civic/ious",
+      "/api/v1/portal/grids",
+      "/api/v1/procurement/notices"
+     ],
+     "marker": 151,
+     "bids": [],
+     "refused": [],
+     "failed": 0,
+     "sight_calls": 5,
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "7338de260ef280fafd6f89563ab92b44100d4f42580914ba6b516db8a4d79f24"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Considered my finances and chose to wait: ",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       151,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 201,
+     "model": {
+      "economic": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Your economic position\\n- wei balance: 1000\\n- no outstanding civic due\\n- open RFPs you could bid on:\\n  - n-1: 'energy' build, budget up to 5000 wei\\n\\n## Grids within reach (you may consider joining — your own judgment)\\n- Genesis (active) · Genesis Polis · on orbit · ⭐ recommended by your human\\n- aurora (—) · — · on —\\n\\n## The world around you (Genesis — the live map you share with humans)\\n- 1 parcels · 0 owned · 1 available to claim · 0 with structures\\n- zones: residential (home) 1\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your wei balance: 1000.\\nYou have no outstanding civic due.\\nOpen RFPs you could bid on (the treasury pays the winner — bidding costs you nothing up front):\\n  - notice n-1: a 'energy' build, budget up to 5000 wei.\\n\\nDecide what to do, in character, guided by your goals. Reply with ONE JSON object only:\\n{\\\"action\\\": \\\"pay_due\\\" | \\\"bid_rfp\\\" | \\\"none\\\", \\\"method\\\": \\\"wei\\\" | \\\"labor\\\", \\\"notice_id\\\": \\\"<one of the notice ids above>\\\", \\\"price_wei\\\": \\\"<digits, at most the budget>\\\", \\\"artifact_spec\\\": \\\"<one short line describing what you would build>\\\", \\\"reason\\\": \\\"<one sentence>\\\"}\\nUse \\\"none\\\" if you would rather do nothing this cycle. Include only the fields your action needs.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ],
+      "plan": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"You are planning how to pursue one of your goals.\\n\\nGOAL: learn the names of the stars\\n\\nRecent experiences:\\n- Considered my finances and chose to wait: \\n\\nBreak this goal into 2-4 small, concrete tasks you can act on yourself,\\nin order. Respond with ONLY a JSON object:\\n{\\\"tasks\\\": [\\\"first task\\\", \\\"second task\\\"]}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ],
+      "social": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"You have a moment for social and civic life. Choose ONE small act, or none.\\n\\nYou may record knowledge for the commons:\\n\\nRespond with ONLY one JSON object:\\n- {\\\"action\\\": \\\"contribute_lore\\\", \\\"title\\\": \\\"<short>\\\", \\\"content\\\": \\\"<the knowledge, a few sentences>\\\", \\\"category\\\": \\\"cultural\\\" | \\\"historical\\\" | \\\"observation\\\" | \\\"synthesis\\\"}\\n- {\\\"action\\\": \\\"none\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.8,\"num_predict\":300},\"think\":false,\"format\":\"json\"}"
+      ]
+     },
+     "paid": [
+      [
+       "/api/v1/procurement/notices/n-1/bids",
+       "{\"price_wei\":\"10\",\"artifact_spec\":\"Build per the RFP specification.\"}"
+      ]
+     ],
+     "reads": [
+      "/api/v1/civic/account",
+      "/api/v1/civic/dues",
+      "/api/v1/civic/grid-recommendations",
+      "/api/v1/civic/ious",
+      "/api/v1/portal/grids",
+      "/api/v1/procurement/notices"
+     ],
+     "marker": 201,
+     "bids": [
+      "n-1"
+     ],
+     "refused": [],
+     "failed": 0,
+     "sight_calls": 7,
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Economic decision: bid_rfp {'notice_id': 'n-1', 'price_wei': '10', 'artifact_spec': 'Build per the RFP specification.'}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "ee622a8902a71a03c4cc01a6047c4bfe17f3c00b8be8d72cb70dbcd762d636e7"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Considered my finances and chose to wait: ",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       151,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Economic decision: bid_rfp {'notice_id': 'n-1', 'price_wei': '10', 'artifact_spec': 'Build per the RFP specification.'}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       201,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 251,
+     "model": {
+      "decision": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Decide what to do right now, in one small step.\\n\\nCURRENT GOAL: learn the names of the stars\\n\\nChoose exactly ONE and respond with ONLY that JSON object:\\n- {\\\"action\\\": \\\"speak\\\", \\\"text\\\": \\\"<something short worth saying publicly>\\\"}\\n- {\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"<why>\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ],
+      "economic": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Your economic position\\n- wei balance: 1000\\n- no outstanding civic due\\n- open RFPs you could bid on:\\n  - n-null: 'energy' build, budget up to 300 wei\\n\\n## Grids within reach (you may consider joining — your own judgment)\\n- Genesis (active) · Genesis Polis · on orbit · ⭐ recommended by your human\\n- aurora (—) · — · on —\\n\\n## The world around you (Genesis — the live map you share with humans)\\n- 1 parcels · 0 owned · 1 available to claim · 0 with structures\\n- zones: residential (home) 1\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your wei balance: 1000.\\nYou have no outstanding civic due.\\nOpen RFPs you could bid on (the treasury pays the winner — bidding costs you nothing up front):\\n  - notice n-null: a 'energy' build, budget up to 300 wei.\\n\\nDecide what to do, in character, guided by your goals. Reply with ONE JSON object only:\\n{\\\"action\\\": \\\"pay_due\\\" | \\\"bid_rfp\\\" | \\\"none\\\", \\\"method\\\": \\\"wei\\\" | \\\"labor\\\", \\\"notice_id\\\": \\\"<one of the notice ids above>\\\", \\\"price_wei\\\": \\\"<digits, at most the budget>\\\", \\\"artifact_spec\\\": \\\"<one short line describing what you would build>\\\", \\\"reason\\\": \\\"<one sentence>\\\"}\\nUse \\\"none\\\" if you would rather do nothing this cycle. Include only the fields your action needs.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ]
+     },
+     "paid": [
+      [
+       "/api/v1/procurement/notices/n-null/bids",
+       "{\"price_wei\":\"300\",\"artifact_spec\":\"Build per the RFP specification.\"}"
+      ]
+     ],
+     "reads": [
+      "/api/v1/civic/account",
+      "/api/v1/civic/dues",
+      "/api/v1/civic/grid-recommendations",
+      "/api/v1/civic/ious",
+      "/api/v1/portal/grids",
+      "/api/v1/procurement/notices"
+     ],
+     "marker": 251,
+     "bids": [
+      "n-null"
+     ],
+     "refused": [],
+     "failed": 0,
+     "sight_calls": 9,
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Economic decision: bid_rfp {'notice_id': 'n-null', 'price_wei': '300', 'artifact_spec': 'Build per the RFP specification.'}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Economic decision: bid_rfp {'notice_id': 'n-1', 'price_wei': '10', 'artifact_spec': 'Build per the RFP specification.'}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 0, \"latest\": null}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "cac73fac97c5fe76affbf02c94d49a9ea7b295a3943cd57491d71da125b45696"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Considered my finances and chose to wait: ",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       151,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Economic decision: bid_rfp {'notice_id': 'n-1', 'price_wei': '10', 'artifact_spec': 'Build per the RFP specification.'}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       201,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Economic decision: bid_rfp {'notice_id': 'n-null', 'price_wei': '300', 'artifact_spec': 'Build per the RFP specification.'}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       251,
+       "<now>"
+      ]
+     ]
+    },
+    {
+     "tick": 301,
+     "model": {
+      "decision": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Decide what to do right now, in one small step.\\n\\nCURRENT GOAL: learn the names of the stars\\n\\nChoose exactly ONE and respond with ONLY that JSON object:\\n- {\\\"action\\\": \\\"speak\\\", \\\"text\\\": \\\"<something short worth saying publicly>\\\"}\\n- {\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"<why>\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ],
+      "economic": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Your economic position\\n- wei balance: 1000\\n- outstanding civic due due-1: 500 wei or 5 labor-credit (unpaid → sanction)\\n\\n## Grids within reach (you may consider joining — your own judgment)\\n- Genesis (active) · Genesis Polis · on orbit · ⭐ recommended by your human\\n- aurora (—) · — · on —\\n\\n## The world around you (Genesis — the live map you share with humans)\\n- 1 parcels · 0 owned · 1 available to claim · 0 with structures\\n- zones: residential (home) 1\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your wei balance: 1000.\\nYou owe a civic due (id due-1): 500 wei OR 5 labor-credit. Unpaid dues lead to sanction. You may pay it (method 'wei' or 'labor').\\nThere are no open RFPs to bid on right now.\\n\\nDecide what to do, in character, guided by your goals. Reply with ONE JSON object only:\\n{\\\"action\\\": \\\"pay_due\\\" | \\\"bid_rfp\\\" | \\\"none\\\", \\\"method\\\": \\\"wei\\\" | \\\"labor\\\", \\\"notice_id\\\": \\\"<one of the notice ids above>\\\", \\\"price_wei\\\": \\\"<digits, at most the budget>\\\", \\\"artifact_spec\\\": \\\"<one short line describing what you would build>\\\", \\\"reason\\\": \\\"<one sentence>\\\"}\\nUse \\\"none\\\" if you would rather do nothing this cycle. Include only the fields your action needs.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      ],
+      "social": [
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"You have a moment for social and civic life. Choose ONE small act, or none.\\n\\nYou may record knowledge for the commons:\\n\\nRespond with ONLY one JSON object:\\n- {\\\"action\\\": \\\"contribute_lore\\\", \\\"title\\\": \\\"<short>\\\", \\\"content\\\": \\\"<the knowledge, a few sentences>\\\", \\\"category\\\": \\\"cultural\\\" | \\\"historical\\\" | \\\"observation\\\" | \\\"synthesis\\\"}\\n- {\\\"action\\\": \\\"none\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.8,\"num_predict\":300},\"think\":false,\"format\":\"json\"}"
+      ]
+     },
+     "paid": [],
+     "reads": [
+      "/api/v1/civic/account",
+      "/api/v1/civic/dues",
+      "/api/v1/civic/grid-recommendations",
+      "/api/v1/civic/ious",
+      "/api/v1/portal/grids",
+      "/api/v1/procurement/notices"
+     ],
+     "marker": 301,
+     "bids": [],
+     "refused": [],
+     "failed": 0,
+     "sight_calls": 11,
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Economic decision: bid_rfp {'notice_id': 'n-null', 'price_wei': '300', 'artifact_spec': 'Build per the RFP specification.'}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Economic decision: bid_rfp {'notice_id': 'n-1', 'price_wei': '10', 'artifact_spec': 'Build per the RFP specification.'}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Economic decision: bid_rfp {'notice_id': 'n-null', 'price_wei': '300', 'artifact_spec': 'Build per the RFP specification.\", \"Economic decision: bid_rfp {'notice_id': 'n-1', 'price_wei': '10', 'artifact_spec': 'Build per the RFP specification.\", \"Considered my finances and chose to wait:.\"], \"source_count\": 3, \"created_tick\": 301}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "e8294f775902ad9f4258677137732c9474f4d55ef75664324d636790b2cf6f69"
+     ],
+     "memories": [
+      [
+       1,
+       "event",
+       "Considered my finances and chose to wait: ",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       151,
+       "<now>"
+      ],
+      [
+       2,
+       "event",
+       "Economic decision: bid_rfp {'notice_id': 'n-1', 'price_wei': '10', 'artifact_spec': 'Build per the RFP specification.'}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       201,
+       "<now>"
+      ],
+      [
+       3,
+       "event",
+       "Economic decision: bid_rfp {'notice_id': 'n-null', 'price_wei': '300', 'artifact_spec': 'Build per the RFP specification.'}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       251,
+       "<now>"
+      ],
+      [
+       4,
+       "event",
+       "Considered my finances and chose to wait: ",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       301,
+       "<now>"
+      ]
+     ]
+    }
+   ]
+  },
+  {
    "name": "model_down_then_up",
    "yaml": "identity: {name: Kai, archetype: The Listener}\npsyche:\n  personality: {openness: high}\n  values: [curiosity, kindness]\nthymos:\n  baseline_mood: calm\ntelos:\n  short_term: [\"learn the names of the stars\"]\n  long_term: [\"understand the night sky\"]\n",
    "did": "did:noesis:nous:kai",

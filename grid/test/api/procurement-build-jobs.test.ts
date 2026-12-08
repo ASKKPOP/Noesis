@@ -285,6 +285,17 @@ describe('a job past its deadline never holds its parcel', () => {
     });
 });
 
+describe('the notices feed says which notices are build jobs (P-ECON-06)', () => {
+    it('a build job carries its parcel_id; an ordinary request for proposals carries null', async () => {
+        const store = new ProcurementStore(h.db.pool);
+        await store.issueNotice({ gridName: 'genesis', noticeId: N2, polisAuthorizationRef: 'law:rfp', title: 'Solar array', spec: 's', budgetWei: 50n, zone: 'infrastructure', functionType: 'energy', deadlineTick: 200, currentTick: 1 });
+        const res = await h.app.inject({ method: 'GET', url: '/api/v1/procurement/notices' });
+        expect(res.statusCode).toBe(200);
+        const byId = Object.fromEntries((res.json().notices as { notice_id: string; parcel_id: unknown }[]).map((n) => [n.notice_id, n.parcel_id]));
+        expect(byId).toEqual({ [N1]: PARCEL, [N2]: null });
+    });
+});
+
 describe('build jobs cannot be paid the Polis way', () => {
     it('a build job cannot be bid on, awarded, or settled outside the crew inspection', async () => {
         const store = new ProcurementStore(h.db.pool);

@@ -1304,7 +1304,9 @@ class BrainHandler:
             dues = await wire.fetch_dues()
             rfps = await wire.fetch_open_rfps()
             due = next((d for d in dues if d.get("status") == "assessed"), None)
-            open_rfps = [r for r in rfps if r.get("status", "open") == "open"]
+            # A build job (a notice naming a parcel) is taken, never bid on: the Grid refuses
+            # every bid on one (build_job_use_take), so it is not put to the model (P-ECON-06).
+            open_rfps = [r for r in rfps if r.get("status", "open") == "open" and self._biddable(r)]
             # Prune bid-guard to only still-open notices (bounds memory), then
             # hide notices we've already bid on — no double-bidding one RFP.
             open_ids = {str(r.get("notice_id")) for r in open_rfps}
@@ -1424,6 +1426,11 @@ class BrainHandler:
             and isinstance(amount, int) and not isinstance(amount, bool)
             and 0 < amount <= balance
         )
+
+    @staticmethod
+    def _biddable(notice: dict[str, Any]) -> bool:
+        """A notice that is not a build job: it names no parcel (the Grid's own test)."""
+        return notice.get("parcel_id") is None
 
     def _economic_action_from_decision(
         self, decision: "dict | None", due: "dict | None", open_rfps: list, balance: int,
