@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use noesis_brain_server::brain::{Brain, LlmSettings, Provider, Settings};
-use noesis_brain_server::store;
+use noesis_brain_server::{mind, store};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use rusqlite::Connection;
@@ -465,4 +465,121 @@ fn regression_stale_goal_is_demoted_before_the_mind_looks() {
         assert!(kinds.contains(&"plan"), "{kinds:?}");
         assert_eq!(brain.lock_mind().last_plan_tick, 500);
     });
+}
+
+/// A step of the failure-lesson state machine, named after the operations in
+/// `verification/tla/FailedLesson.tla`.
+#[derive(Debug, Clone)]
+enum LessonOp {
+    /// `add_tasks`: the planner puts tasks on the top goal's ledger.
+    Plan(Vec<String>),
+    /// `Brain::decide` with this answer from the model.
+    Decide(Decision),
+    /// A tick: the reflection starts when it is due and, when it ends, the count is reset.
+    Tick,
+}
+
+#[derive(Debug, Clone)]
+struct Task {
+    description: String,
+    attempts: i64,
+    status: &'static str,
+}
+
+/// P-LOCALMIND-06 and 07: over generated sequences of plans, decisions and ticks on the real Brain,
+/// every task that reaches `failed` leaves exactly one memory, of type `event`, importance 7, from
+/// this Nous, at the failing tick, `Lesson: failed '<task>' — <note>` (first 400 characters), and no
+/// other step leaves a lesson; the count of failures since the last reflection rises by one when a
+/// task fails and by nothing otherwise; at 3 a tick starts a reflection, and when it ends the count
+/// is 0.
+#[test]
+fn p_localmind_06_07_failed_task_lesson_and_count() {
+    let rt = runtime();
+    let description = prop_oneof![
+        "[a-z星é' ]{1,8}[a-z]",
+        "[a-z]{1,3}[ \u{3000}]{0,2}[a-zA-Z0-9星' ]{380,420}[a-z]",
+    ];
+    let completed = prop_oneof![Just(None), Just(Some(json!(true))), Just(Some(json!(false))), Just(Some(json!("yes")))];
+    let decision = prop_oneof![
+        6 => (prop::option::of(long_text()), completed).prop_map(|(n, c)| Decision::Work(n, c)),
+        1 => prop::option::of(long_text()).prop_map(Decision::Rest),
+        1 => prop::option::of(long_text()).prop_map(Decision::Speak),
+        1 => Just(Decision::Move),
+    ];
+    let op = prop_oneof![
+        1 => prop::collection::vec(description, 1..4).prop_map(LessonOp::Plan),
+        6 => decision.prop_map(LessonOp::Decide),
+        1 => Just(LessonOp::Tick),
+    ];
+    const GOAL: &str = "learn the names of the stars";
+    runner("P-LOCALMIND-06/07")
+        .run(&prop::collection::vec(op, 1..40), |ops| {
+            rt.block_on(async {
+                let stub = Stub::start(&script(true, r#"{"action": "rest"}"#)).await;
+                let tmp = tempfile::tempdir().unwrap();
+                let brain = open(tmp.path(), KAI, &stub.url);
+                let ledger = Connection::open(tmp.path().join("ledger_did_noesis_nous_kai.db")).unwrap();
+                let nous = Connection::open(tmp.path().join("nous.db")).unwrap();
+                let mut tasks: Vec<Task> = Vec::new();
+                let mut lessons: Vec<(String, i64)> = Vec::new();
+                let mut failed: i64 = 0;
+                let mut t = 0i64;
+                for op in &ops {
+                    t += 1; // well inside the 500 ticks after which a stale goal is demoted
+                    match op {
+                        LessonOp::Plan(descs) => {
+                            store::add_tasks(&ledger, GOAL, descs, t).unwrap();
+                            tasks.extend(descs.iter().map(|d| Task { description: ref_strip(d), attempts: 0, status: "pending" }));
+                        }
+                        LessonOp::Decide(decision) => {
+                            stub.set_script(&script(true, &decision.json()));
+                            brain.decide(t).await;
+                            if let (Decision::Work(note, c), Some(task)) = (decision, tasks.iter_mut().find(|k| k.status == "pending")) {
+                                if c == &Some(json!(true)) {
+                                    task.status = "done";
+                                } else {
+                                    task.attempts += 1;
+                                    if task.attempts == 3 {
+                                        task.status = "failed";
+                                        failed += 1;
+                                        let note = note.as_deref().map_or(String::new(), |n| first(n, 300));
+                                        lessons.push((first(&format!("Lesson: failed '{}' — {note}", task.description), 400), t));
+                                    }
+                                }
+                            }
+                        }
+                        LessonOp::Tick => {
+                            stub.set_script(&script(true, r#"{"action": "rest"}"#));
+                            let due_by_failures = brain.lock_mind().failed_since_reflection >= mind::REFLECT_AFTER_FAILURES;
+                            prop_assert!(brain.tick(t).await);
+                            brain.settle().await;
+                            let reflected = stub.sent().iter()
+                                .any(|r| r["path"] == "/api/chat" && kind(r["body"].as_str().unwrap()) == "reflect");
+                            prop_assert!(!due_by_failures || reflected, "tick {}: {} failures and no reflection", t, failed);
+                            if reflected {
+                                failed = 0;
+                            }
+                        }
+                    }
+                    prop_assert_eq!(brain.lock_mind().failed_since_reflection, failed, "after {:?}", op);
+                    let rows: Vec<(String, String, f64, String, i64)> = nous
+                        .prepare("SELECT memory_type, content, importance, source_did, tick FROM memories WHERE content LIKE 'Lesson:%' ORDER BY id").unwrap()
+                        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).unwrap()
+                        .map(Result::unwrap).collect();
+                    let want: Vec<(String, String, f64, String, i64)> = lessons.iter()
+                        .map(|(text, at)| ("event".to_string(), text.clone(), 7.0, "did:noesis:nous:kai".to_string(), *at)).collect();
+                    prop_assert_eq!(&rows, &want, "after {:?}", op);
+                    let statuses: Vec<(String, i64)> = ledger
+                        .prepare("SELECT status, attempts FROM goal_tasks ORDER BY task_id").unwrap()
+                        .query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+                    let model: Vec<(String, i64)> = tasks.iter().map(|k| (k.status.to_string(), k.attempts)).collect();
+                    prop_assert_eq!(&statuses, &model, "after {:?}", op);
+                    // one lesson per failed task, none for any other
+                    let n_failed = tasks.iter().filter(|k| k.status == "failed").count();
+                    prop_assert_eq!(rows.len(), n_failed);
+                }
+                Ok(())
+            })
+        })
+        .unwrap();
 }
